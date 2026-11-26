@@ -265,7 +265,11 @@ export function Cases(props) {
     : null;
   var openItem = function (item) {
     if (!item || item.row.error) return;
-    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path });
+    openSelected(item.workspace.workspaceId, item.row.path, {
+      view: item.row.session === 'linked',
+      workspacePath: item.workspace.path,
+      sessionId: item.row.sessionId || undefined,
+    });
   };
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;

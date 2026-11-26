@@ -9,8 +9,17 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     var storeGeneration = createGeneration();
     var passiveBySession = {};
     var passiveListeners = {};
+    var autoOpenedSessions = {};
     var resetHooks = [];
     var subscribeHooks = [];
+
+    export function hasAutoOpenedSession(sessionId) {
+      return Boolean(sessionId && autoOpenedSessions[sessionId]);
+    }
+
+    export function markAutoOpenedSession(sessionId) {
+      if (sessionId) autoOpenedSessions[sessionId] = true;
+    }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
@@ -362,6 +371,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       store = {};
       passiveBySession = {};
       passiveListeners = {};
+      autoOpenedSessions = {};
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }

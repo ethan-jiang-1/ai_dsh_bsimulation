@@ -1,6 +1,7 @@
 // Client module: surfaces/actions.js.
 
-import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
+import { KIND, MAX_VIEW_CANDIDATES } from '../constants.mjs';
+import { hasAutoOpenedSession, markAutoOpenedSession } from '../store.mjs';
 
 function readHttpError(response) {
   return response.json().catch(function () { return null; }).then(function (body) {
@@ -8,16 +9,46 @@ function readHttpError(response) {
   });
 }
 
+function liveLinkedSessionId(sessions, listed, options) {
+  var linkedId = options && options.view && typeof options.sessionId === 'string' ? options.sessionId : '';
+  if (!linkedId || !sessions || !sessions.list || typeof sessions.list.getSnapshot !== 'function') return '';
+  var snapshot = sessions.list.getSnapshot();
+  var summary = snapshot && snapshot.byId ? snapshot.byId[linkedId] : null;
+  if (!summary || summary.blank !== false || summary.archived) return '';
+  var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+  return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
+}
+
+function activateCaseSession(ctx, sessionId, runPath) {
+  var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+  if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+    throw new Error('uiWorkspace.openSession is unavailable');
+  }
+  uiWorkspace.openSession(sessionId);
+  var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
+  if (runPath && sidebarRight && typeof sidebarRight.openTab === 'function' && !hasAutoOpenedSession(sessionId)) {
+    markAutoOpenedSession(sessionId);
+    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+  }
+  return sessionId;
+}
+
 export function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
-      if (!sessions || typeof sessions.create !== 'function') {
-        return Promise.reject(new Error('sessions.create is unavailable'));
-      }
       var mode = options && options.view ? 'view' : 'bind';
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
       var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
         ? workspaces.list.getSnapshot()
         : null;
+      var linkedId = liveLinkedSessionId(sessions, listed, options);
+      if (linkedId) {
+        return Promise.resolve().then(function () {
+          return activateCaseSession(ctx, linkedId, runPath);
+        });
+      }
+      if (!sessions || typeof sessions.create !== 'function') {
+        return Promise.reject(new Error('sessions.create is unavailable'));
+      }
       var match = listed && Array.isArray(listed.items)
         ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
         : null;
@@ -73,12 +104,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
           });
         })
         .then(function (sessionId) {
-          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
-          if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
-            throw new Error('uiWorkspace.openSession is unavailable');
-          }
-          uiWorkspace.openSession(sessionId);
-          return sessionId;
+          return activateCaseSession(ctx, sessionId, runPath);
         });
     }
 

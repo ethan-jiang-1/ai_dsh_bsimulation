@@ -2438,3 +2438,121 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     resetStore();
   }
 });
+
+test('openCase reuses live non-blank linked session and CaseProgressDock triggers one-shot right sidebar auto-open', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const created = [];
+  const openedSessions = [];
+  const openedTabs = [];
+  const regs = [];
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { path: '/ws/runs/case-live', isRun: true, slug: 'case-live', question: 'Live?', phase: 'reviewed', updatedAt: '2026-11-27T00:00:00.000Z', ready: 'ready', session: 'linked', sessionId: 'session-live', pending: null, error: null },
+            ],
+          }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-dock', path: '/ws/runs/case-dock', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: null },
+        reliability: { evidence: { state: 'ok' } },
+        final: { exists: false },
+      }),
+    };
+  };
+  try {
+    const mod = createClient(runtime.React, {
+      Button: (p) => ({ type: 'dsh-btn', props: p }),
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    });
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: {
+        bind: () => (k) => k,
+        register: () => () => {},
+        getLocale: () => ({ active: 'en', locales: [], revision: 1 }),
+        subscribe: () => () => {},
+      },
+      sessions: {
+        create: (options) => { created.push(options); return Promise.resolve('session-created'); },
+        list: {
+          getSnapshot: () => ({
+            ids: ['session-live', 'session-dock-auto'],
+            byId: {
+              'session-live': { id: 'session-live', blank: false, cwd: '/ws' },
+              'session-dock-auto': { id: 'session-dock-auto', blank: false, cwd: '/ws' },
+            },
+          }),
+        },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({
+            items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: ['session-live', 'session-dock-auto'] }],
+            archivedSessionIds: [],
+            phase: 'ready',
+            state: 'idle',
+            error: null,
+          }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => name === 'uiWorkspace' ? { openSession: (id) => openedSessions.push(id) } : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: { getSnapshot: () => 'session-dock-auto', subscribe: () => () => {} },
+        openTab: (kind, opts) => openedTabs.push({ kind, opts }),
+      },
+      slots: {
+        inject: (_n, cb) => cb(),
+        register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; },
+      },
+    };
+    mod.apply(ctx);
+
+    const casesReg = regs.find((r) => r.key === 'dsh-bizsim-cases');
+    const surface = casesReg.component({ sessionId: 'session-x', t: (k) => k, locale: () => 'en' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const liveCard = findElement(tree, (n) => n.props && n.props.row && n.props.row.slug === 'case-live' && typeof n.props.open === 'function');
+    assert.ok(liveCard, 'live case card renders');
+    await liveCard.props.open();
+    await flushMicro();
+    assert.deepEqual(created, [], 'opening a case with a live non-blank linked session must reuse it instead of creating a blank hero session');
+    assert.deepEqual(openedSessions, ['session-live'], 'uiWorkspace opens the live linked session directly');
+    assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'opening a case activates the BizSim right-sidebar brief tab');
+
+    openedTabs.length = 0;
+    const dockReg = regs.find((r) => r.name === 'conversation.input.dock');
+    const hdrReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
+    const dockEl = dockReg.component({ sessionId: 'session-dock-auto', cwd: '/ws' });
+    await settle(runtime, dockEl.type, dockEl.props);
+    assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'CaseProgressDock triggers one-shot right-sidebar auto-open');
+
+    const hdrEl = hdrReg.component({ sessionId: 'session-dock-auto', cwd: '/ws' });
+    await settle(runtime, hdrEl.type, hdrEl.props);
+    assert.equal(openedTabs.length, 1, 'SessionHeaderChip shares autoOpenedSessions with CaseProgressDock so openTab fires once');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

@@ -4,15 +4,13 @@ import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
 import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { cwdKey, onStoreReset, usePassiveProjection, useProjection } from '../store.mjs';
+import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
-var autoOpenedSessions = {};
 var latestTurnBySession = {};
 var turnListenersBySession = {};
 
 export function resetAmbientState() {
-  autoOpenedSessions = {};
   latestTurnBySession = {};
   turnListenersBySession = {};
 }
@@ -74,12 +72,12 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
   }, [sidebarRight]);
 
   React.useEffect(function () {
-    if (!sessionId || autoOpenedSessions[sessionId]) return undefined;
+    if (!sessionId || hasAutoOpenedSession(sessionId)) return undefined;
     var mounted = sidebarRight && sidebarRight.mounted;
     if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
     if (mounted.getSnapshot() !== sessionId) return undefined;
     if (!shouldAutoOpen(view.data, view)) return undefined;
-    autoOpenedSessions[sessionId] = true;
+    markAutoOpenedSession(sessionId);
     if (typeof sidebarRight.openTab === 'function') {
       sidebarRight.openTab(KIND, { params: { section: 'brief' } });
     }
@@ -162,6 +160,7 @@ export function CaseProgressDock(props) {
   var t = props.t || function (key) { return key; };
   var cwd = useSessionCwd(props);
   var view = useProjection(cwdKey(props, cwd));
+  useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
   var collapsedState = React.useState(false);
   var collapsed = collapsedState[0];
   var setCollapsed = collapsedState[1];

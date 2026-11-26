@@ -998,8 +998,17 @@ function isCurrent(seq, generation, token) {
     var storeGeneration = createGeneration();
     var passiveBySession = {};
     var passiveListeners = {};
+    var autoOpenedSessions = {};
     var resetHooks = [];
     var subscribeHooks = [];
+
+    function hasAutoOpenedSession(sessionId) {
+      return Boolean(sessionId && autoOpenedSessions[sessionId]);
+    }
+
+    function markAutoOpenedSession(sessionId) {
+      if (sessionId) autoOpenedSessions[sessionId] = true;
+    }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
@@ -1351,6 +1360,7 @@ function isCurrent(seq, generation, token) {
       store = {};
       passiveBySession = {};
       passiveListeners = {};
+      autoOpenedSessions = {};
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }
@@ -2937,7 +2947,11 @@ function Cases(props) {
     : null;
   var openItem = function (item) {
     if (!item || item.row.error) return;
-    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path });
+    openSelected(item.workspace.workspaceId, item.row.path, {
+      view: item.row.session === 'linked',
+      workspacePath: item.workspace.path,
+      sessionId: item.row.sessionId || undefined,
+    });
   };
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
@@ -3019,16 +3033,46 @@ function readHttpError(response) {
   });
 }
 
+function liveLinkedSessionId(sessions, listed, options) {
+  var linkedId = options && options.view && typeof options.sessionId === 'string' ? options.sessionId : '';
+  if (!linkedId || !sessions || !sessions.list || typeof sessions.list.getSnapshot !== 'function') return '';
+  var snapshot = sessions.list.getSnapshot();
+  var summary = snapshot && snapshot.byId ? snapshot.byId[linkedId] : null;
+  if (!summary || summary.blank !== false || summary.archived) return '';
+  var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+  return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
+}
+
+function activateCaseSession(ctx, sessionId, runPath) {
+  var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+  if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+    throw new Error('uiWorkspace.openSession is unavailable');
+  }
+  uiWorkspace.openSession(sessionId);
+  var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
+  if (runPath && sidebarRight && typeof sidebarRight.openTab === 'function' && !hasAutoOpenedSession(sessionId)) {
+    markAutoOpenedSession(sessionId);
+    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+  }
+  return sessionId;
+}
+
 function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
-      if (!sessions || typeof sessions.create !== 'function') {
-        return Promise.reject(new Error('sessions.create is unavailable'));
-      }
       var mode = options && options.view ? 'view' : 'bind';
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
       var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
         ? workspaces.list.getSnapshot()
         : null;
+      var linkedId = liveLinkedSessionId(sessions, listed, options);
+      if (linkedId) {
+        return Promise.resolve().then(function () {
+          return activateCaseSession(ctx, linkedId, runPath);
+        });
+      }
+      if (!sessions || typeof sessions.create !== 'function') {
+        return Promise.reject(new Error('sessions.create is unavailable'));
+      }
       var match = listed && Array.isArray(listed.items)
         ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
         : null;
@@ -3084,12 +3128,7 @@ function openCase(ctx, workspaceId, runPath, options) {
           });
         })
         .then(function (sessionId) {
-          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
-          if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
-            throw new Error('uiWorkspace.openSession is unavailable');
-          }
-          uiWorkspace.openSession(sessionId);
-          return sessionId;
+          return activateCaseSession(ctx, sessionId, runPath);
         });
     }
 
@@ -3714,12 +3753,10 @@ function CockpitHub(props) {
 // Client module: surfaces/ambient.js.
 
 
-var autoOpenedSessions = {};
 var latestTurnBySession = {};
 var turnListenersBySession = {};
 
 function resetAmbientState() {
-  autoOpenedSessions = {};
   latestTurnBySession = {};
   turnListenersBySession = {};
 }
@@ -3781,12 +3818,12 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
   }, [sidebarRight]);
 
   React.useEffect(function () {
-    if (!sessionId || autoOpenedSessions[sessionId]) return undefined;
+    if (!sessionId || hasAutoOpenedSession(sessionId)) return undefined;
     var mounted = sidebarRight && sidebarRight.mounted;
     if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
     if (mounted.getSnapshot() !== sessionId) return undefined;
     if (!shouldAutoOpen(view.data, view)) return undefined;
-    autoOpenedSessions[sessionId] = true;
+    markAutoOpenedSession(sessionId);
     if (typeof sidebarRight.openTab === 'function') {
       sidebarRight.openTab(KIND, { params: { section: 'brief' } });
     }
@@ -3869,6 +3906,7 @@ function CaseProgressDock(props) {
   var t = props.t || function (key) { return key; };
   var cwd = useSessionCwd(props);
   var view = useProjection(cwdKey(props, cwd));
+  useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
   var collapsedState = React.useState(false);
   var collapsed = collapsedState[0];
   var setCollapsed = collapsedState[1];
