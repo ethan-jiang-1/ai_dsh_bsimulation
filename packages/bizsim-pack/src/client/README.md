@@ -39,9 +39,11 @@ no tab label is a literal.
 | `surfaces/brief.mjs` | Brief and Decision documents |
 | `surfaces/cases.mjs` | the Cases page |
 | `surfaces/actions.mjs` | open/choose/create entry actions |
-| `surfaces/process.mjs` | the Process section and document |
-| `surfaces/settings.mjs` | the Run settings section and composer entry |
+| `surfaces/process.mjs` | the Process section and document (incl. subagent chat links) |
+| `surfaces/settings.mjs` | the Run settings section, composer entry, and quick-pace menu |
 | `surfaces/cockpit-hub.mjs` | unified right-sidebar `BizSim` `SegmentedTabs` hub |
+| `surfaces/ambient.mjs` | ambient conversation perception slots & one-shot auto-open |
+| `enhancements.mjs` | optional runtime `ctx.inject` (`commandUi`, `shortcuts`, `remote`) |
 | `registration.mjs` | `apply` and the slot/registry contributions |
 | `index.mjs` | `createClient(react)`: the module the tests import |
 

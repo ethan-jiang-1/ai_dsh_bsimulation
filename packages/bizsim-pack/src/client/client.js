@@ -544,6 +544,17 @@ var ZH = {
       'doc.assessment': 'ASSESSMENT.md',
       'doc.panel': 'PANEL.md',
       'doc.previewFinal': '分屏预览 FINAL',
+      'ambient.openBrief': '打开简报',
+      'ambient.openProcess': '查看过程',
+      'ambient.openSettings': '推演设置',
+      'ambient.openCases': '案件总览',
+      'ambient.expand': '展开进度',
+      'ambient.collapse': '收起进度',
+      'ambient.deliverable': '已生成决策简报',
+      'cmd.bizsimDesc': '打开 BizSim 简报、过程、设置或案件面板',
+      'cmd.paceDesc': '设置下一次新推演的默认档位',
+      'process.subagentSection': '角色推演对话',
+      'process.openSubagent': '查看子会话',
     };
 
 // The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
@@ -829,6 +840,17 @@ var EN = {
       'doc.assessment': 'ASSESSMENT.md',
       'doc.panel': 'PANEL.md',
       'doc.previewFinal': 'Preview FINAL',
+      'ambient.openBrief': 'Open brief',
+      'ambient.openProcess': 'View process',
+      'ambient.openSettings': 'Run settings',
+      'ambient.openCases': 'Cases hub',
+      'ambient.expand': 'Expand phases',
+      'ambient.collapse': 'Collapse phases',
+      'ambient.deliverable': 'Decision deliverable',
+      'cmd.bizsimDesc': 'Open BizSim Brief, Process, Settings, or Cases hub',
+      'cmd.paceDesc': 'Set default pace for upcoming runs',
+      'process.subagentSection': 'Subagent chats',
+      'process.openSubagent': 'Open subagent chat',
     };
 
 // Client module: style.js.
@@ -963,9 +985,40 @@ function isCurrent(seq, generation, token) {
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     var store = {};
-    // resetStore() bumps the generation so an in-flight response cannot write an
-    // orphaned entry or wake the listeners a re-applied client left behind.
     var storeGeneration = createGeneration();
+    var passiveBySession = {};
+    var resetHooks = [];
+    var subscribeHooks = [];
+
+    function onStoreReset(fn) {
+      if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
+    }
+
+    function onStoreSubscribe(fn) {
+      if (typeof fn !== 'function') return function () {};
+      if (subscribeHooks.indexOf(fn) < 0) subscribeHooks.push(fn);
+      return function () {
+        subscribeHooks = subscribeHooks.filter(function (item) { return item !== fn; });
+      };
+    }
+
+    function getCachedProjection(sessionId) {
+      if (!sessionId) return null;
+      return passiveBySession[sessionId] || null;
+    }
+
+    function refreshProjection(key) {
+      if (!key) return;
+      var current = store[key];
+      if (current && (current.started || current.listeners.length > 0)) load(key);
+    }
+
+    function refreshAllProjections() {
+      Object.keys(store).forEach(function (key) {
+        var current = store[key];
+        if (current && (current.started || current.listeners.length > 0)) load(key);
+      });
+    }
     function entry(key) {
       if (!store[key]) {
         store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
@@ -1034,6 +1087,9 @@ function isCurrent(seq, generation, token) {
           current.error = null;
           current.failure = null;
           current.loading = false;
+          if (/^session:/.test(key)) {
+            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+          }
           notify(current);
           schedule(key);
         })
@@ -1046,9 +1102,10 @@ function isCurrent(seq, generation, token) {
             ...(error.workspace ? { workspace: error.workspace } : {}),
           };
           current.loading = false;
-          // A session without a case must not keep rendering the last case: the
-          // classification and the data are both about the answer that just landed.
           if (current.failure.code === 'no-run') current.data = null;
+          if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+          }
           notify(current);
           schedule(key);
         });
@@ -1059,6 +1116,7 @@ function isCurrent(seq, generation, token) {
       if (!current.started) {
         current.started = true;
         load(key);
+        subscribeHooks.slice().forEach(function (fn) { fn(key, true); });
       } else {
         listener(snapshot(current));
       }
@@ -1067,6 +1125,7 @@ function isCurrent(seq, generation, token) {
         if (current.listeners.length === 0) {
           current.started = false;
           pause(key);
+          subscribeHooks.slice().forEach(function (fn) { fn(key, false); });
         }
       };
     }
@@ -1220,6 +1279,21 @@ function isCurrent(seq, generation, token) {
             var currentRun = data && typeof data === 'object' && !Array.isArray(data) && 'currentRun' in data
               ? (typeof data.currentRun === 'string' ? data.currentRun : null)
               : undefined;
+            rows.forEach(function (ws) {
+              var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
+              runs.forEach(function (run) {
+                if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
+                  passiveBySession[run.sessionId] = {
+                    noCase: false,
+                    data: {
+                      run: { id: run.slug, path: run.path },
+                      readiness: { state: run.ready || 'not_ready' },
+                      ask: { hitl: run.pending ? { type: run.pending } : null },
+                    },
+                  };
+                }
+              });
+            });
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
@@ -1238,6 +1312,9 @@ function isCurrent(seq, generation, token) {
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
+      passiveBySession = {};
+      subscribeHooks = [];
+      resetHooks.forEach(function (fn) { fn(); });
     }
 
 // Client module: cases.js.
@@ -2043,6 +2120,23 @@ var SHELL = {
       '.bsim-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 10px; }',
       '.bsim-case--selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }',
       '@media (max-width: 820px) { .bsim-cases-page { grid-template-columns: minmax(0, 1fr); } }',
+      '.bsim-header-chip { position: relative; display: inline-flex; align-items: center; }',
+      '.bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }',
+      '.bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }',
+      '.bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }',
+      '.bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin-bottom: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); font-size: 12px; }',
+      '.bsim-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
+      '.bsim-dock-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }',
+      '.bsim-dock-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
+      '.bsim-dock-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11px; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-dock-step { display: inline-flex; align-items: center; gap: 4px; }',
+      '.bsim-row-mark { display: inline-flex; align-items: center; color: var(--dsw-alias-state-business-primary); }',
+      '.bsim-row-hover { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
+      '.bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }',
+      '.bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }',
+      '.bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; }',
+      '.bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }',
+      '.bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
     ].join('\n');
 
@@ -3071,6 +3165,23 @@ function openCase(ctx, workspaceId, runPath, options) {
 // Client module: surfaces/process.js.
 
 
+function subagentChatAddress(parentSessionId, childSessionId, mode) {
+  var validMode = mode === 'one-shot' || mode === 'continuable' ? mode : 'unknown';
+  return 'dsh-resource://subagentchat/session/' + encodeURIComponent(String(childSessionId || ''))
+    + '?parent=' + encodeURIComponent(String(parentSessionId || ''))
+    + '&mode=' + encodeURIComponent(validMode);
+}
+
+function collectSubagents(d) {
+  var list = Array.isArray(d && d.subagents) ? d.subagents.slice() : [];
+  (d && Array.isArray(d.steps) ? d.steps : []).forEach(function (step) {
+    if (step && step.subagentSessionId) {
+      list.push({ sessionId: step.subagentSessionId, mode: step.mode || 'unknown', role: step.id });
+    }
+  });
+  return list.filter(function (item) { return item && item.sessionId; });
+}
+
 function ProcessTab(props) {
       var t = props.t;
       var cwd = props.useSessions
@@ -3114,7 +3225,7 @@ function ProcessTab(props) {
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
       var header = React.createElement(SurfaceHeader, {
         t: t,
@@ -3153,6 +3264,7 @@ function ProcessTab(props) {
       var attempts = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.attempts || 0); }, 0);
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
+      var subagents = collectSubagents(d);
       return React.createElement('div', { className: 'bsim-doc' },
         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
           React.createElement(Tag, { tone: scopeTone }, scopeText),
@@ -3262,6 +3374,20 @@ function ProcessTab(props) {
         trigger
           ? React.createElement(Section, { title: tr(t, 'view.trigger') },
             React.createElement(Paragraph, null, trigger))
+          : null,
+        subagents.length && props.sessionId && typeof props.openResource === 'function'
+          ? React.createElement(Section, { title: tr(t, 'process.subagentSection') },
+            React.createElement('div', { className: 'bsim-doc-actions' }, subagents.map(function (sub) {
+              return React.createElement(DshButton, {
+                key: sub.sessionId,
+                variant: 'ghost',
+                size: 'sm',
+                className: 'bsim-button',
+                onClick: function () {
+                  props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
+                },
+              }, tr(t, 'process.openSubagent') + (sub.role ? ' (' + sub.role + ')' : ''));
+            })))
           : null,
         EvidenceFooter({
           t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
@@ -3415,15 +3541,52 @@ function ProcessTab(props) {
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
+      var menuState = React.useState(false);
+      var openMenu = menuState[0];
+      var setOpenMenu = menuState[1];
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
-      return React.createElement(useHost ? DshButton : 'button', {
-        type: 'button',
-        variant: 'ghost',
-        size: 'sm',
-        className: 'bsim-button',
-        title: props.title,
-        onClick: props.open,
-      }, settingsEntryLabel(props.t, view));
+      var choosePace = function (pace) {
+        setOpenMenu(false);
+        if (!workspace) return;
+        var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
+        updateSettings(workspace, next);
+        saveSettingsDraft(workspace, next);
+      };
+      return React.createElement('span', { className: 'bsim-entry-split' },
+        React.createElement(useHost ? DshButton : 'button', {
+          type: 'button',
+          variant: 'ghost',
+          size: 'sm',
+          className: 'bsim-button',
+          title: props.title,
+          onClick: props.open,
+        }, settingsEntryLabel(props.t, view)),
+        React.createElement('button', {
+          type: 'button',
+          className: 'bsim-button bsim-pace-toggle',
+          'aria-label': tr(props.t, 'settings.pace'),
+          'aria-haspopup': 'menu',
+          'aria-expanded': openMenu,
+          onClick: function () { setOpenMenu(!openMenu); },
+        }, '▾'),
+        openMenu
+          ? React.createElement(DshMenuSurface, { className: 'bsim-pace-menu' },
+            ['auto', 'fast', 'medium', 'slow'].map(function (pace) {
+              var active = view && view.settings && view.settings.pace === pace;
+              return React.createElement('button', {
+                key: pace,
+                type: 'button',
+                className: 'bsim-button' + (active ? ' bsim-pace-item--active' : ''),
+                onClick: function () { choosePace(pace); },
+              }, tr(props.t, 'settings.pace.' + pace));
+            }),
+            React.createElement('button', {
+              key: 'full',
+              type: 'button',
+              className: 'bsim-button',
+              onClick: function () { setOpenMenu(false); if (typeof props.open === 'function') props.open(); },
+            }, tr(props.t, 'settings.title')))
+          : null);
     }
 
 // Client module: surfaces/cockpit-hub.js.
@@ -3506,6 +3669,459 @@ function CockpitHub(props) {
   });
 }
 
+// Client module: surfaces/ambient.js.
+
+
+var autoOpenedSessions = {};
+var latestTurnBySession = {};
+
+function resetAmbientState() {
+  autoOpenedSessions = {};
+  latestTurnBySession = {};
+}
+
+onStoreReset(resetAmbientState);
+
+function isBizSimView(view, props) {
+  if (!props || (!props.sessionId && !props.cwd)) return false;
+  if (view.failure && (view.failure.code === 'no-run' || view.failure.code === 'no-case' || view.failure.code === 'run-set-as-workspace')) {
+    return false;
+  }
+  var p = view.data;
+  return Boolean(p && p.run && !p.error);
+}
+
+function useSessionCwd(props) {
+  return props.useSessions
+    ? props.useSessions(function (state) {
+      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+      return session ? session.cwd : undefined;
+    })
+    : undefined;
+}
+
+function shouldAutoOpen(p, view) {
+  if (!p || (view && view.failure)) return false;
+  var state = p.readiness && p.readiness.state;
+  if (state === 'ready' || state === 'ready_with_gaps') return true;
+  return Boolean(p.ask && p.ask.hitl && p.ask.hitl.type);
+}
+
+function useOneShotAutoOpen(sessionId, view, sidebarRight) {
+  var tickState = React.useState(0);
+  var tick = tickState[0];
+  var setTick = tickState[1];
+  React.useEffect(function () {
+    var mounted = sidebarRight && sidebarRight.mounted;
+    if (!mounted || typeof mounted.subscribe !== 'function') return undefined;
+    return mounted.subscribe(function () {
+      setTick(function (v) { return v + 1; });
+    });
+  }, [sidebarRight]);
+
+  React.useEffect(function () {
+    if (!sessionId || autoOpenedSessions[sessionId]) return undefined;
+    var mounted = sidebarRight && sidebarRight.mounted;
+    if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
+    if (mounted.getSnapshot() !== sessionId) return undefined;
+    if (!shouldAutoOpen(view.data, view)) return undefined;
+    autoOpenedSessions[sessionId] = true;
+    if (typeof sidebarRight.openTab === 'function') {
+      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+    }
+    return undefined;
+  }, [sessionId, view.data, view.failure, sidebarRight, tick]);
+}
+
+function callSummaryTag(t, p) {
+  var call = p && p.brief && p.brief.call ? p.brief.call : null;
+  if (call && call.recommendation) {
+    return {
+      label: tr(t, 'recommendation.' + call.recommendation, call.recommendation),
+      tone: toneForRecommendation(call.recommendation),
+    };
+  }
+  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
+  return {
+    label: tr(t, 'readiness.' + state, state),
+    tone: toneForReadiness(state),
+  };
+}
+
+function activeDotState(p) {
+  if (p && p.ask && p.ask.hitl && p.ask.hitl.type === 'blocked') return 'blocked';
+  if (p && p.ask && p.ask.hitl && p.ask.hitl.type) return 'rework';
+  var state = p && p.readiness && p.readiness.state;
+  return state === 'ready' || state === 'ready_with_gaps' ? 'done' : 'active';
+}
+
+function SessionHeaderChip(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
+  var openState = React.useState(false);
+  var menuOpen = openState[0];
+  var setMenuOpen = openState[1];
+  if (!isBizSimView(view, props)) return null;
+  var p = view.data;
+  var summary = callSummaryTag(t, p);
+  var openSection = function (section) {
+    setMenuOpen(false);
+    if (props.sidebarRight && typeof props.sidebarRight.openTab === 'function') {
+      props.sidebarRight.openTab(KIND, { params: { section: section } });
+    }
+  };
+  return React.createElement('div', { className: 'bsim-header-chip' },
+    React.createElement(DshButton, {
+      variant: 'ghost',
+      size: 'sm',
+      className: 'bsim-button bsim-header-trigger',
+      'aria-expanded': menuOpen,
+      onClick: function () { setMenuOpen(!menuOpen); },
+    },
+    React.createElement(DshStateDot, { state: activeDotState(p), size: 7 }),
+    React.createElement('span', null, tr(t, 'tab.title')),
+    React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+    menuOpen
+      ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
+        React.createElement('div', { className: 'bsim-popover-meta' }, text(p.run.id, '')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')),
+        p.final && p.final.exists && typeof props.openDocument === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            onClick: function () {
+              setMenuOpen(false);
+              props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
+            },
+          }, tr(t, 'doc.previewFinal'))
+          : null,
+        typeof props.openCases === 'function'
+          ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { setMenuOpen(false); props.openCases(); } }, tr(t, 'ambient.openCases'))
+          : null)
+      : null);
+}
+
+function CaseProgressDock(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  var collapsedState = React.useState(false);
+  var collapsed = collapsedState[0];
+  var setCollapsed = collapsedState[1];
+  if (!isBizSimView(view, props)) return null;
+  var p = view.data;
+  var steps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
+  var summary = callSummaryTag(t, p);
+  var hitl = p.ask && p.ask.hitl && p.ask.hitl.type ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
+  return React.createElement('div', { className: 'bsim-dock' },
+    React.createElement('div', { className: 'bsim-dock-head' },
+      React.createElement('span', { className: 'bsim-dock-title' },
+        React.createElement(BizSimMark, { size: 14 }),
+        React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title'))),
+        React.createElement(DshTag, { tone: summary.tone }, summary.label),
+        hitl ? React.createElement(DshTag, { tone: 'warn' }, hitl) : null),
+      React.createElement('div', { className: 'bsim-dock-actions' },
+        props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+          }, tr(t, 'ambient.openBrief'))
+          : null,
+        React.createElement(DshButton, {
+          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          onClick: function () { setCollapsed(!collapsed); },
+        }, tr(t, collapsed ? 'ambient.expand' : 'ambient.collapse')))),
+    !collapsed && steps.length
+      ? React.createElement('div', { className: 'bsim-dock-steps' }, steps.map(function (step) {
+        var dotState = step.state === 'ran' ? 'done' : step.state === 'blocked' ? 'blocked' : 'pending';
+        return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: tr(t, 'phase.' + step.id, step.id) },
+          React.createElement(DshStateDot, { state: dotState, size: 6 }),
+          React.createElement('span', null, tr(t, 'phase.' + step.id, step.id)));
+      }))
+      : null);
+}
+
+function SessionRowMark(props) {
+  var t = props.t || function (key) { return key; };
+  var cached = getCachedProjection(props.sessionId);
+  if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+  return React.createElement('span', {
+    className: 'bsim-row-mark',
+    title: text(cached.data.run.id, tr(t, 'tab.title')),
+    'aria-label': tr(t, 'tab.title'),
+  }, React.createElement(BizSimMark, { size: 13 }));
+}
+
+function SessionRowHover(props) {
+  var t = props.t || function (key) { return key; };
+  var cached = getCachedProjection(props.sessionId);
+  if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+  var summary = callSummaryTag(t, cached.data);
+  return React.createElement('div', { className: 'bsim-row-hover' },
+    React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'tab.title') + ': ' + text(cached.data.run.id, '')),
+    React.createElement(DshTag, { tone: summary.tone }, summary.label));
+}
+
+function DeliverableTurnCard(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  var sid = props.sessionId || '';
+  var seq = typeof props.seq === 'number' ? props.seq : (typeof props.turn === 'number' ? props.turn : 0);
+  if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
+  if (!isBizSimView(view, props)) return null;
+  if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
+  var p = view.data;
+  var ready = p.readiness && (p.readiness.state === 'ready' || p.readiness.state === 'ready_with_gaps');
+  if (!ready && !(p.final && p.final.exists)) return null;
+  var summary = callSummaryTag(t, p);
+  return React.createElement('div', { className: 'bsim-turn-card' },
+    React.createElement('div', { className: 'bsim-turn-meta' },
+      React.createElement(BizSimMark, { size: 14 }),
+      React.createElement('strong', null, tr(t, 'ambient.deliverable') + ' · ' + text(p.run.id, '')),
+      React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+    React.createElement('div', { className: 'bsim-dock-actions' },
+      props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+        ? React.createElement(DshButton, {
+          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+        }, tr(t, 'ambient.openBrief'))
+        : null,
+      p.final && p.final.exists
+        ? React.createElement(DshButton, {
+          variant: 'primary', size: 'sm', className: 'bsim-button bsim-button--primary',
+          onClick: function () {
+            if (typeof props.openDocument === 'function') {
+              var ok = props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
+              if (ok) return;
+            }
+            if (typeof props.openFile === 'function' && p.run && p.run.path) {
+              props.openFile(p.run.path + '/deliverables/FINAL.md');
+            }
+          },
+        }, tr(t, 'doc.previewFinal'))
+        : null));
+}
+
+// Client module: enhancements.js.
+
+
+function warnOptional(scope, err) {
+  if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+    console.warn('bizsim: optional ' + scope + ' unavailable', err);
+  }
+}
+
+function getService(scope, name) {
+  if (!scope) return null;
+  return (typeof scope.get === 'function' ? scope.get(name) : null) || scope[name] || null;
+}
+
+function sessionCwdOf(ctx, sessionId) {
+  var list = ctx && ctx.sessions && ctx.sessions.list && typeof ctx.sessions.list.getSnapshot === 'function'
+    ? ctx.sessions.list.getSnapshot()
+    : null;
+  var rec = list && list.byId && sessionId ? list.byId[sessionId] : null;
+  return rec ? rec.cwd : undefined;
+}
+
+function registerCommands(ctx, commandUi, t) {
+  var regBizSim = commandUi.register({
+    name: 'bizsim',
+    label: function () { return tr(t, 'tab.title'); },
+    description: function () { return tr(t, 'cmd.bizsimDesc'); },
+    icon: dshIcon('IconCompassOutlineRegular', { size: 16 }),
+    ui: {
+      kind: 'popupSelect',
+      options: function () {
+        return [
+          { id: 'brief', label: tr(t, 'hub.brief') },
+          { id: 'process', label: tr(t, 'process.title') },
+          { id: 'settings', label: tr(t, 'settings.title') },
+          { id: 'cases', label: tr(t, 'cases.title') },
+        ];
+      },
+      onSelect: function (option) {
+        if (option && option.id === 'cases') {
+          var layout = getService(ctx, 'layout');
+          if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
+          return undefined;
+        }
+        var section = option && option.id ? option.id : 'brief';
+        if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+          ctx.sidebarRight.openTab(KIND, { params: { section: section } });
+        }
+        return undefined;
+      },
+    },
+  });
+  var regPace = commandUi.register({
+    name: 'pace',
+    label: function () { return tr(t, 'settings.pace'); },
+    description: function () { return tr(t, 'cmd.paceDesc'); },
+    ui: {
+      kind: 'popupSelect',
+      options: function () {
+        return ['auto', 'fast', 'medium', 'slow'].map(function (id) {
+          return { id: id, label: tr(t, 'settings.pace.' + id) };
+        });
+      },
+      onSelect: function (option, session) {
+        var sid = session && session.sessionId;
+        var cwd = sessionCwdOf(ctx, sid);
+        if (!cwd) throw new Error(tr(t, 'settings.noWorkspace'));
+        var rec = settingsEntry(cwd);
+        var base = rec && (rec.persisted || rec.settings)
+          ? Object.assign({}, rec.persisted || rec.settings)
+          : { pace: 'auto', evidence: 'auto', output: 'auto' };
+        var next = Object.assign(base, { pace: option.id });
+        updateSettings(cwd, next);
+        return Promise.resolve(saveSettingsDraft(cwd, next));
+      },
+    },
+  });
+  return function () {
+    if (typeof regBizSim === 'function') regBizSim();
+    if (typeof regPace === 'function') regPace();
+  };
+}
+
+function watchWorkspaceFiles(ctx, scope, remote) {
+  if (!remote || typeof remote.$stream !== 'function' || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== 'function') {
+    return undefined;
+  }
+  var streamsByKey = {};
+  var attach = function (key) {
+    if (!key || !/^session:/.test(key) || streamsByKey[key]) return;
+    var sid = key.slice('session:'.length);
+    var sessions = getService(scope, 'sessions') || (ctx && ctx.sessions);
+    var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : null;
+    var rec = snap && snap.byId ? snap.byId[sid] : null;
+    var dir = rec && rec.cwd;
+    if (!dir) return;
+    try {
+      var stream = remote.$stream({
+        name: 'bizsim:' + dir,
+        open: function (lifetime) { return remote.workspaceFiles.changes(sid, dir, lifetime); },
+        ended: function () { return new Error('bizsim watch ended'); },
+      });
+      streamsByKey[key] = stream;
+      Promise.resolve().then(async function () {
+        for await (var item of stream) {
+          if (!streamsByKey[key]) break;
+          if (item && item.value && item.value.kind === 'ready' && typeof item.accept === 'function') item.accept();
+          if (item && item.value && item.value.kind === 'change') refreshProjection(key);
+        }
+      }).catch(function (err) { warnOptional('workspaceFiles stream', err); });
+    } catch (err) {
+      warnOptional('workspaceFiles watch', err);
+    }
+  };
+  var detach = function (key) {
+    var stream = streamsByKey[key];
+    if (!stream) return;
+    delete streamsByKey[key];
+    if (typeof stream.dispose === 'function') stream.dispose();
+  };
+  Object.keys(store).forEach(function (key) {
+    var current = store[key];
+    if (current && (current.started || current.listeners.length > 0)) attach(key);
+  });
+  var unsubStore = onStoreSubscribe(function (key, active) {
+    if (active) attach(key);
+    else detach(key);
+  });
+  return function () {
+    unsubStore();
+    Object.keys(streamsByKey).forEach(detach);
+  };
+}
+
+/**
+ * Mount optional host capabilities (`commandUi`, `shortcuts`, `remote`) via
+ * runtime `ctx.inject` guards so minimal hosts activate cleanly without them.
+ */
+function mountEnhancements(ctx, t) {
+  if (typeof ctx.on === 'function') {
+    ctx.effect(function () {
+      return ctx.on('connection/reset', function () { refreshAllProjections(); });
+    }, 'bizsim: connection reset sync');
+  }
+  if (typeof ctx.inject !== 'function') return;
+
+  try {
+    ctx.inject(['commandUi'], function (scope) {
+      var commandUi = getService(scope, 'commandUi');
+      if (!commandUi || typeof commandUi.register !== 'function') return;
+      scope.effect(function () { return registerCommands(ctx, commandUi, t); }, 'bizsim: commands');
+    });
+  } catch (err) {
+    warnOptional('commandUi', err);
+  }
+
+  try {
+    ctx.inject(['shortcuts'], function (scope) {
+      var shortcuts = getService(scope, 'shortcuts');
+      if (!shortcuts || typeof shortcuts.register !== 'function') return;
+      scope.effect(function () {
+        return shortcuts.register({
+          id: 'bizsim.cockpit.open',
+          label: function () { return tr(t, 'tab.title'); },
+          aliases: ['bizsim', 'cockpit', 'brief'],
+          defaults: {
+            'desktop:macos': { code: 'KeyJ', modifiers: ['primary', 'shift'] },
+            'desktop:windows': { code: 'KeyJ', modifiers: ['primary', 'shift'] },
+            'desktop:linux': { code: 'KeyJ', modifiers: ['primary', 'shift'] },
+            'web:macos': { code: 'KeyJ', modifiers: ['primary', 'alt', 'shift'] },
+            'web:windows': { code: 'KeyJ', modifiers: ['primary', 'alt', 'shift'] },
+          },
+          regions: ['page', 'editable', 'terminal'],
+          modals: [],
+          resolve: function (input) {
+            if (ctx.sidebarRight && typeof ctx.sidebarRight.commandTarget === 'function' && typeof ctx.sidebarRight.openTabFromTarget === 'function') {
+              var target = ctx.sidebarRight.commandTarget(input && input.target);
+              if (!target) return { status: 'blocked', reason: tr(t, 'brief.noWorkspace') };
+              return { status: 'handled', run: function () { ctx.sidebarRight.openTabFromTarget(KIND, target); } };
+            }
+            if (ctx.sidebarRight && ctx.sidebarRight.mounted && typeof ctx.sidebarRight.mounted.getSnapshot === 'function' && !ctx.sidebarRight.mounted.getSnapshot()) {
+              return { status: 'blocked', reason: tr(t, 'brief.noWorkspace') };
+            }
+            return {
+              status: 'handled',
+              run: function () {
+                if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+                  ctx.sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+                }
+              },
+            };
+          },
+        });
+      }, 'bizsim: shortcut');
+    });
+  } catch (err) {
+    warnOptional('shortcuts', err);
+  }
+
+  try {
+    ctx.inject(['remote'], function (scope) {
+      var remote = getService(scope, 'remote');
+      if (typeof scope.on === 'function') {
+        scope.effect(function () {
+          return scope.on('connection/reset', function () { refreshAllProjections(); });
+        }, 'bizsim: remote connection reset');
+      }
+      if (remote) {
+        scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote); }, 'bizsim: remote workspaceFiles');
+      }
+    });
+  } catch (err) {
+    warnOptional('remote', err);
+  }
+}
+
 // Client module: registration.js.
 
 
@@ -3521,6 +4137,17 @@ function CockpitHub(props) {
       };
       var openDocument = function (sessionId, runPath, relPath) {
         return openCaseDocument(ctx.sidebarRight, sessionId, runPath, relPath);
+      };
+      var openResource = function (address, options) {
+        if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+          ctx.sidebarRight.openResource(address, options || { preferNewPane: true });
+          return true;
+        }
+        return false;
+      };
+      var openCasesHub = function () {
+        var layout = typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout;
+        if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
       };
       var localeId = function () {
         try {
@@ -3585,6 +4212,7 @@ function CockpitHub(props) {
               locale: localeId,
               localeSubscribe: localeSubscribe,
               openDocument: openDocument,
+              openResource: openResource,
             }));
           });
         });
@@ -3683,6 +4311,79 @@ function CockpitHub(props) {
           }, DecisionView);
         });
       }, 'bizsim: decision view');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.session.header.utilities', function () {
+          return ctx.slots.register({
+            name: 'conversation.session.header.utilities',
+            id: 'bizsim-status',
+            order: -4,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionHeaderChip, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+              openDocument: openDocument,
+              openCases: openCasesHub,
+            }));
+          });
+        });
+      }, 'bizsim: header utilities');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.input.dock', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.dock',
+            id: 'bizsim-progress',
+            order: 20,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(CaseProgressDock, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+            }));
+          });
+        });
+      }, 'bizsim: input dock');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.session.row.leading', function () {
+          return ctx.slots.register({
+            name: 'sidebar.session.row.leading',
+            id: 'bizsim-mark',
+            order: 12,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionRowMark, Object.assign({}, props, { t: t }));
+          });
+        });
+      }, 'bizsim: session row mark');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.session.row.hover', function () {
+          return ctx.slots.register({
+            name: 'sidebar.session.row.hover',
+            id: 'bizsim-hover',
+            order: 12,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionRowHover, Object.assign({}, props, { t: t }));
+          });
+        });
+      }, 'bizsim: session row hover');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.chat.turnTail', function () {
+          return ctx.slots.register({
+            name: 'conversation.chat.turnTail',
+            id: 'bizsim-deliverable',
+            order: 25,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(DeliverableTurnCard, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+              openDocument: openDocument,
+            }));
+          });
+        });
+      }, 'bizsim: turn tail');
+      mountEnhancements(ctx, t);
     }
 
     const inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];

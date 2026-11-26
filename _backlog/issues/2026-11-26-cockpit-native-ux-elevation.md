@@ -135,3 +135,4 @@ type: Feature
 
 - change: `cockpit-native-visual-foundation` (archived 2026-11-26)
 - change: `cockpit-native-ia-and-cases-hub` (archived 2026-11-26)
+- change: `cockpit-ambient-and-live-sync` (proposed)

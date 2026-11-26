@@ -43,6 +43,8 @@ export const ORDER = [
   'surfaces/process.mjs',
   'surfaces/settings.mjs',
   'surfaces/cockpit-hub.mjs',
+  'surfaces/ambient.mjs',
+  'enhancements.mjs',
   'registration.mjs',
   'index.mjs',
 ];

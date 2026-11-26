@@ -1,0 +1,242 @@
+// Client module: surfaces/ambient.js.
+
+import { React } from '../react.mjs';
+import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
+import { KIND } from '../constants.mjs';
+import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { cwdKey, getCachedProjection, onStoreReset, useProjection } from '../store.mjs';
+import { text, tr } from '../style.mjs';
+
+var autoOpenedSessions = {};
+var latestTurnBySession = {};
+
+export function resetAmbientState() {
+  autoOpenedSessions = {};
+  latestTurnBySession = {};
+}
+
+onStoreReset(resetAmbientState);
+
+function isBizSimView(view, props) {
+  if (!props || (!props.sessionId && !props.cwd)) return false;
+  if (view.failure && (view.failure.code === 'no-run' || view.failure.code === 'no-case' || view.failure.code === 'run-set-as-workspace')) {
+    return false;
+  }
+  var p = view.data;
+  return Boolean(p && p.run && !p.error);
+}
+
+function useSessionCwd(props) {
+  return props.useSessions
+    ? props.useSessions(function (state) {
+      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+      return session ? session.cwd : undefined;
+    })
+    : undefined;
+}
+
+function shouldAutoOpen(p, view) {
+  if (!p || (view && view.failure)) return false;
+  var state = p.readiness && p.readiness.state;
+  if (state === 'ready' || state === 'ready_with_gaps') return true;
+  return Boolean(p.ask && p.ask.hitl && p.ask.hitl.type);
+}
+
+function useOneShotAutoOpen(sessionId, view, sidebarRight) {
+  var tickState = React.useState(0);
+  var tick = tickState[0];
+  var setTick = tickState[1];
+  React.useEffect(function () {
+    var mounted = sidebarRight && sidebarRight.mounted;
+    if (!mounted || typeof mounted.subscribe !== 'function') return undefined;
+    return mounted.subscribe(function () {
+      setTick(function (v) { return v + 1; });
+    });
+  }, [sidebarRight]);
+
+  React.useEffect(function () {
+    if (!sessionId || autoOpenedSessions[sessionId]) return undefined;
+    var mounted = sidebarRight && sidebarRight.mounted;
+    if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
+    if (mounted.getSnapshot() !== sessionId) return undefined;
+    if (!shouldAutoOpen(view.data, view)) return undefined;
+    autoOpenedSessions[sessionId] = true;
+    if (typeof sidebarRight.openTab === 'function') {
+      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+    }
+    return undefined;
+  }, [sessionId, view.data, view.failure, sidebarRight, tick]);
+}
+
+function callSummaryTag(t, p) {
+  var call = p && p.brief && p.brief.call ? p.brief.call : null;
+  if (call && call.recommendation) {
+    return {
+      label: tr(t, 'recommendation.' + call.recommendation, call.recommendation),
+      tone: toneForRecommendation(call.recommendation),
+    };
+  }
+  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
+  return {
+    label: tr(t, 'readiness.' + state, state),
+    tone: toneForReadiness(state),
+  };
+}
+
+function activeDotState(p) {
+  if (p && p.ask && p.ask.hitl && p.ask.hitl.type === 'blocked') return 'blocked';
+  if (p && p.ask && p.ask.hitl && p.ask.hitl.type) return 'rework';
+  var state = p && p.readiness && p.readiness.state;
+  return state === 'ready' || state === 'ready_with_gaps' ? 'done' : 'active';
+}
+
+export function SessionHeaderChip(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
+  var openState = React.useState(false);
+  var menuOpen = openState[0];
+  var setMenuOpen = openState[1];
+  if (!isBizSimView(view, props)) return null;
+  var p = view.data;
+  var summary = callSummaryTag(t, p);
+  var openSection = function (section) {
+    setMenuOpen(false);
+    if (props.sidebarRight && typeof props.sidebarRight.openTab === 'function') {
+      props.sidebarRight.openTab(KIND, { params: { section: section } });
+    }
+  };
+  return React.createElement('div', { className: 'bsim-header-chip' },
+    React.createElement(DshButton, {
+      variant: 'ghost',
+      size: 'sm',
+      className: 'bsim-button bsim-header-trigger',
+      'aria-expanded': menuOpen,
+      onClick: function () { setMenuOpen(!menuOpen); },
+    },
+    React.createElement(DshStateDot, { state: activeDotState(p), size: 7 }),
+    React.createElement('span', null, tr(t, 'tab.title')),
+    React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+    menuOpen
+      ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
+        React.createElement('div', { className: 'bsim-popover-meta' }, text(p.run.id, '')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')),
+        p.final && p.final.exists && typeof props.openDocument === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            onClick: function () {
+              setMenuOpen(false);
+              props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
+            },
+          }, tr(t, 'doc.previewFinal'))
+          : null,
+        typeof props.openCases === 'function'
+          ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { setMenuOpen(false); props.openCases(); } }, tr(t, 'ambient.openCases'))
+          : null)
+      : null);
+}
+
+export function CaseProgressDock(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  var collapsedState = React.useState(false);
+  var collapsed = collapsedState[0];
+  var setCollapsed = collapsedState[1];
+  if (!isBizSimView(view, props)) return null;
+  var p = view.data;
+  var steps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
+  var summary = callSummaryTag(t, p);
+  var hitl = p.ask && p.ask.hitl && p.ask.hitl.type ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
+  return React.createElement('div', { className: 'bsim-dock' },
+    React.createElement('div', { className: 'bsim-dock-head' },
+      React.createElement('span', { className: 'bsim-dock-title' },
+        React.createElement(BizSimMark, { size: 14 }),
+        React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title'))),
+        React.createElement(DshTag, { tone: summary.tone }, summary.label),
+        hitl ? React.createElement(DshTag, { tone: 'warn' }, hitl) : null),
+      React.createElement('div', { className: 'bsim-dock-actions' },
+        props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+          }, tr(t, 'ambient.openBrief'))
+          : null,
+        React.createElement(DshButton, {
+          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          onClick: function () { setCollapsed(!collapsed); },
+        }, tr(t, collapsed ? 'ambient.expand' : 'ambient.collapse')))),
+    !collapsed && steps.length
+      ? React.createElement('div', { className: 'bsim-dock-steps' }, steps.map(function (step) {
+        var dotState = step.state === 'ran' ? 'done' : step.state === 'blocked' ? 'blocked' : 'pending';
+        return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: tr(t, 'phase.' + step.id, step.id) },
+          React.createElement(DshStateDot, { state: dotState, size: 6 }),
+          React.createElement('span', null, tr(t, 'phase.' + step.id, step.id)));
+      }))
+      : null);
+}
+
+export function SessionRowMark(props) {
+  var t = props.t || function (key) { return key; };
+  var cached = getCachedProjection(props.sessionId);
+  if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+  return React.createElement('span', {
+    className: 'bsim-row-mark',
+    title: text(cached.data.run.id, tr(t, 'tab.title')),
+    'aria-label': tr(t, 'tab.title'),
+  }, React.createElement(BizSimMark, { size: 13 }));
+}
+
+export function SessionRowHover(props) {
+  var t = props.t || function (key) { return key; };
+  var cached = getCachedProjection(props.sessionId);
+  if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+  var summary = callSummaryTag(t, cached.data);
+  return React.createElement('div', { className: 'bsim-row-hover' },
+    React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'tab.title') + ': ' + text(cached.data.run.id, '')),
+    React.createElement(DshTag, { tone: summary.tone }, summary.label));
+}
+
+export function DeliverableTurnCard(props) {
+  var t = props.t || function (key) { return key; };
+  var cwd = useSessionCwd(props);
+  var view = useProjection(cwdKey(props, cwd));
+  var sid = props.sessionId || '';
+  var seq = typeof props.seq === 'number' ? props.seq : (typeof props.turn === 'number' ? props.turn : 0);
+  if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
+  if (!isBizSimView(view, props)) return null;
+  if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
+  var p = view.data;
+  var ready = p.readiness && (p.readiness.state === 'ready' || p.readiness.state === 'ready_with_gaps');
+  if (!ready && !(p.final && p.final.exists)) return null;
+  var summary = callSummaryTag(t, p);
+  return React.createElement('div', { className: 'bsim-turn-card' },
+    React.createElement('div', { className: 'bsim-turn-meta' },
+      React.createElement(BizSimMark, { size: 14 }),
+      React.createElement('strong', null, tr(t, 'ambient.deliverable') + ' · ' + text(p.run.id, '')),
+      React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+    React.createElement('div', { className: 'bsim-dock-actions' },
+      props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+        ? React.createElement(DshButton, {
+          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+        }, tr(t, 'ambient.openBrief'))
+        : null,
+      p.final && p.final.exists
+        ? React.createElement(DshButton, {
+          variant: 'primary', size: 'sm', className: 'bsim-button bsim-button--primary',
+          onClick: function () {
+            if (typeof props.openDocument === 'function') {
+              var ok = props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
+              if (ok) return;
+            }
+            if (typeof props.openFile === 'function' && p.run && p.run.path) {
+              props.openFile(p.run.path + '/deliverables/FINAL.md');
+            }
+          },
+        }, tr(t, 'doc.previewFinal'))
+        : null));
+}

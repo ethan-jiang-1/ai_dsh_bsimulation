@@ -1,7 +1,7 @@
 // Client module: surfaces/settings.js.
 
 import { React } from '../react.mjs';
-import { DshButton, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+import { DshButton, DshMenuSurface, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -149,13 +149,50 @@ import { fill, tr } from '../style.mjs';
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
+      var menuState = React.useState(false);
+      var openMenu = menuState[0];
+      var setOpenMenu = menuState[1];
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
-      return React.createElement(useHost ? DshButton : 'button', {
-        type: 'button',
-        variant: 'ghost',
-        size: 'sm',
-        className: 'bsim-button',
-        title: props.title,
-        onClick: props.open,
-      }, settingsEntryLabel(props.t, view));
+      var choosePace = function (pace) {
+        setOpenMenu(false);
+        if (!workspace) return;
+        var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
+        updateSettings(workspace, next);
+        saveSettingsDraft(workspace, next);
+      };
+      return React.createElement('span', { className: 'bsim-entry-split' },
+        React.createElement(useHost ? DshButton : 'button', {
+          type: 'button',
+          variant: 'ghost',
+          size: 'sm',
+          className: 'bsim-button',
+          title: props.title,
+          onClick: props.open,
+        }, settingsEntryLabel(props.t, view)),
+        React.createElement('button', {
+          type: 'button',
+          className: 'bsim-button bsim-pace-toggle',
+          'aria-label': tr(props.t, 'settings.pace'),
+          'aria-haspopup': 'menu',
+          'aria-expanded': openMenu,
+          onClick: function () { setOpenMenu(!openMenu); },
+        }, '▾'),
+        openMenu
+          ? React.createElement(DshMenuSurface, { className: 'bsim-pace-menu' },
+            ['auto', 'fast', 'medium', 'slow'].map(function (pace) {
+              var active = view && view.settings && view.settings.pace === pace;
+              return React.createElement('button', {
+                key: pace,
+                type: 'button',
+                className: 'bsim-button' + (active ? ' bsim-pace-item--active' : ''),
+                onClick: function () { choosePace(pace); },
+              }, tr(props.t, 'settings.pace.' + pace));
+            }),
+            React.createElement('button', {
+              key: 'full',
+              type: 'button',
+              className: 'bsim-button',
+              onClick: function () { setOpenMenu(false); if (typeof props.open === 'function') props.open(); },
+            }, tr(props.t, 'settings.title')))
+          : null);
     }

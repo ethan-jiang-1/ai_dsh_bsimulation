@@ -6,9 +6,40 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     export var store = {};
-    // resetStore() bumps the generation so an in-flight response cannot write an
-    // orphaned entry or wake the listeners a re-applied client left behind.
     var storeGeneration = createGeneration();
+    var passiveBySession = {};
+    var resetHooks = [];
+    var subscribeHooks = [];
+
+    export function onStoreReset(fn) {
+      if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
+    }
+
+    export function onStoreSubscribe(fn) {
+      if (typeof fn !== 'function') return function () {};
+      if (subscribeHooks.indexOf(fn) < 0) subscribeHooks.push(fn);
+      return function () {
+        subscribeHooks = subscribeHooks.filter(function (item) { return item !== fn; });
+      };
+    }
+
+    export function getCachedProjection(sessionId) {
+      if (!sessionId) return null;
+      return passiveBySession[sessionId] || null;
+    }
+
+    export function refreshProjection(key) {
+      if (!key) return;
+      var current = store[key];
+      if (current && (current.started || current.listeners.length > 0)) load(key);
+    }
+
+    export function refreshAllProjections() {
+      Object.keys(store).forEach(function (key) {
+        var current = store[key];
+        if (current && (current.started || current.listeners.length > 0)) load(key);
+      });
+    }
     export function entry(key) {
       if (!store[key]) {
         store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
@@ -77,6 +108,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           current.error = null;
           current.failure = null;
           current.loading = false;
+          if (/^session:/.test(key)) {
+            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+          }
           notify(current);
           schedule(key);
         })
@@ -89,9 +123,10 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
             ...(error.workspace ? { workspace: error.workspace } : {}),
           };
           current.loading = false;
-          // A session without a case must not keep rendering the last case: the
-          // classification and the data are both about the answer that just landed.
           if (current.failure.code === 'no-run') current.data = null;
+          if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+          }
           notify(current);
           schedule(key);
         });
@@ -102,6 +137,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       if (!current.started) {
         current.started = true;
         load(key);
+        subscribeHooks.slice().forEach(function (fn) { fn(key, true); });
       } else {
         listener(snapshot(current));
       }
@@ -110,6 +146,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
         if (current.listeners.length === 0) {
           current.started = false;
           pause(key);
+          subscribeHooks.slice().forEach(function (fn) { fn(key, false); });
         }
       };
     }
@@ -263,6 +300,21 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
             var currentRun = data && typeof data === 'object' && !Array.isArray(data) && 'currentRun' in data
               ? (typeof data.currentRun === 'string' ? data.currentRun : null)
               : undefined;
+            rows.forEach(function (ws) {
+              var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
+              runs.forEach(function (run) {
+                if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
+                  passiveBySession[run.sessionId] = {
+                    noCase: false,
+                    data: {
+                      run: { id: run.slug, path: run.path },
+                      readiness: { state: run.ready || 'not_ready' },
+                      ask: { hitl: run.pending ? { type: run.pending } : null },
+                    },
+                  };
+                }
+              });
+            });
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
@@ -281,4 +333,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
+      passiveBySession = {};
+      subscribeHooks = [];
+      resetHooks.forEach(function (fn) { fn(); });
     }

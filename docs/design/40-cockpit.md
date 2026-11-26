@@ -147,6 +147,17 @@ registry row whose path is a run is legacy and is not a project workspace.
   evidence option.
 - **Locale and tokens**: a `bizsim` namespace with `zh`/`en`; the surfaces use
   `ui-primitives` tokens, no hardcoded hex.
+- **Ambient perception & optional host enhancements**: additive slots
+  (`conversation.session.header.utilities`, `conversation.input.dock`,
+  `sidebar.session.row.leading`, `sidebar.session.row.hover`, and
+  `conversation.chat.turnTail`) render read-only status/progress/deliverable
+  cards on bound BizSim sessions and return `null` on non-BizSim or `no-case`
+  sessions; sidebar rows read passive store cache only. Guarded runtime
+  `ctx.inject` mounts `/bizsim` & `/pace` (`commandUi`), `bizsim.cockpit.open`
+  (`shortcuts`), and `workspaceFiles.changes` + `connection/reset`
+  invalidation (`remote`), while Composer `SettingsEntry` adds a split quick
+  pace popover and `ctx.sidebarRight.mounted` drives strict one-shot
+  right-sidebar expand per bound session.
 
 `dsh.client` in `packages/bizsim-pack/package.json` declares the bundle and its
 sidebar/renderer/session/conversation package edges. The pack remains the only

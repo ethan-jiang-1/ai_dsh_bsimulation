@@ -131,6 +131,11 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /\.bsim-cases-master\s*\{/);
   assert.match(css, /\.bsim-cases-detail\s*\{/);
   assert.match(css, /\.bsim-filter-row\s*\{/);
+  assert.match(css, /\.bsim-header-chip\s*\{/);
+  assert.match(css, /\.bsim-dock\s*\{/);
+  assert.match(css, /--dsw-elevation-panel/);
+  assert.match(css, /\.bsim-turn-card\s*\{/);
+  assert.match(css, /\.bsim-pace-menu\s*\{/);
   assert.match(source, /bizsim-surface/);
   assert.match(source, /id=.bizsim-surface.|bizsim-surface/);
 });

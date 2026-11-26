@@ -3,10 +3,12 @@
 import { React } from './react.mjs';
 import { openCaseDocument } from './dsh-primitives.mjs';
 import { CASES_ID, ID, KIND, NS, VIEW_ID } from './constants.mjs';
+import { mountEnhancements } from './enhancements.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
 import { chooseProject, createNewCase, openCase } from './surfaces/actions.mjs';
+import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './surfaces/ambient.mjs';
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
 import { CockpitHub } from './surfaces/cockpit-hub.mjs';
@@ -26,6 +28,17 @@ import { EN } from './dictionaries-en.mjs';
       };
       var openDocument = function (sessionId, runPath, relPath) {
         return openCaseDocument(ctx.sidebarRight, sessionId, runPath, relPath);
+      };
+      var openResource = function (address, options) {
+        if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+          ctx.sidebarRight.openResource(address, options || { preferNewPane: true });
+          return true;
+        }
+        return false;
+      };
+      var openCasesHub = function () {
+        var layout = typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout;
+        if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
       };
       var localeId = function () {
         try {
@@ -90,6 +103,7 @@ import { EN } from './dictionaries-en.mjs';
               locale: localeId,
               localeSubscribe: localeSubscribe,
               openDocument: openDocument,
+              openResource: openResource,
             }));
           });
         });
@@ -188,6 +202,79 @@ import { EN } from './dictionaries-en.mjs';
           }, DecisionView);
         });
       }, 'bizsim: decision view');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.session.header.utilities', function () {
+          return ctx.slots.register({
+            name: 'conversation.session.header.utilities',
+            id: 'bizsim-status',
+            order: -4,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionHeaderChip, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+              openDocument: openDocument,
+              openCases: openCasesHub,
+            }));
+          });
+        });
+      }, 'bizsim: header utilities');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.input.dock', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.dock',
+            id: 'bizsim-progress',
+            order: 20,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(CaseProgressDock, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+            }));
+          });
+        });
+      }, 'bizsim: input dock');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.session.row.leading', function () {
+          return ctx.slots.register({
+            name: 'sidebar.session.row.leading',
+            id: 'bizsim-mark',
+            order: 12,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionRowMark, Object.assign({}, props, { t: t }));
+          });
+        });
+      }, 'bizsim: session row mark');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.session.row.hover', function () {
+          return ctx.slots.register({
+            name: 'sidebar.session.row.hover',
+            id: 'bizsim-hover',
+            order: 12,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(SessionRowHover, Object.assign({}, props, { t: t }));
+          });
+        });
+      }, 'bizsim: session row hover');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.chat.turnTail', function () {
+          return ctx.slots.register({
+            name: 'conversation.chat.turnTail',
+            id: 'bizsim-deliverable',
+            order: 25,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(DeliverableTurnCard, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+              openDocument: openDocument,
+            }));
+          });
+        });
+      }, 'bizsim: turn tail');
+      mountEnhancements(ctx, t);
     }
 
     export const inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];

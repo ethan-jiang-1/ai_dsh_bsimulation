@@ -1,12 +1,29 @@
 // Client module: surfaces/process.js.
 
 import { React } from '../react.mjs';
-import { DshStateDot } from '../dsh-primitives.mjs';
+import { DshButton, DshStateDot } from '../dsh-primitives.mjs';
 import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
 import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
 import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
+
+export function subagentChatAddress(parentSessionId, childSessionId, mode) {
+  var validMode = mode === 'one-shot' || mode === 'continuable' ? mode : 'unknown';
+  return 'dsh-resource://subagentchat/session/' + encodeURIComponent(String(childSessionId || ''))
+    + '?parent=' + encodeURIComponent(String(parentSessionId || ''))
+    + '&mode=' + encodeURIComponent(validMode);
+}
+
+function collectSubagents(d) {
+  var list = Array.isArray(d && d.subagents) ? d.subagents.slice() : [];
+  (d && Array.isArray(d.steps) ? d.steps : []).forEach(function (step) {
+    if (step && step.subagentSessionId) {
+      list.push({ sessionId: step.subagentSessionId, mode: step.mode || 'unknown', role: step.id });
+    }
+  });
+  return list.filter(function (item) { return item && item.sessionId; });
+}
 
 export function ProcessTab(props) {
       var t = props.t;
@@ -51,7 +68,7 @@ export function ProcessTab(props) {
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
       var header = React.createElement(SurfaceHeader, {
         t: t,
@@ -90,6 +107,7 @@ export function ProcessTab(props) {
       var attempts = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.attempts || 0); }, 0);
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
+      var subagents = collectSubagents(d);
       return React.createElement('div', { className: 'bsim-doc' },
         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
           React.createElement(Tag, { tone: scopeTone }, scopeText),
@@ -199,6 +217,20 @@ export function ProcessTab(props) {
         trigger
           ? React.createElement(Section, { title: tr(t, 'view.trigger') },
             React.createElement(Paragraph, null, trigger))
+          : null,
+        subagents.length && props.sessionId && typeof props.openResource === 'function'
+          ? React.createElement(Section, { title: tr(t, 'process.subagentSection') },
+            React.createElement('div', { className: 'bsim-doc-actions' }, subagents.map(function (sub) {
+              return React.createElement(DshButton, {
+                key: sub.sessionId,
+                variant: 'ghost',
+                size: 'sm',
+                className: 'bsim-button',
+                onClick: function () {
+                  props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
+                },
+              }, tr(t, 'process.openSubagent') + (sub.role ? ' (' + sub.role + ')' : ''));
+            })))
           : null,
         EvidenceFooter({
           t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,

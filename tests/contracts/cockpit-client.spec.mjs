@@ -137,6 +137,11 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'main',
     'conversation.input.left',
     'conversation.view',
+    'conversation.session.header.utilities',
+    'conversation.input.dock',
+    'sidebar.session.row.leading',
+    'sidebar.session.row.hover',
+    'conversation.chat.turnTail',
   ]);
   const entry = b.type('dsh-bizsim-pack');
   assert.equal(typeof entry.guide[0].icon, 'function', 'dsh-bizsim-pack Start guide entry must supply a compass icon');
@@ -1943,9 +1948,10 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
 
     // Composer SettingsEntry deep-links into bizsim-cockpit section: 'settings'
     const settingsEntry = regs.find((r) => r.name === 'conversation.input.left');
-    const entryTree = settingsEntry.component({ sessionId: 's-1' });
-    const entryEl = entryTree.type(entryTree.props);
-    entryEl.props.onClick();
+    const entryTree = expand(settingsEntry.component({ sessionId: 's-1' }));
+    const entryBtn = findNode(entryTree, (n) => n.type === 'dsh-btn');
+    assert.ok(entryBtn, 'SettingsEntry primary button must render');
+    entryBtn.props.onClick();
     assert.deepEqual(tabOpens[0], { kind: 'bizsim-cockpit', opts: { params: { section: 'settings' } } });
 
     // CockpitHub renders SegmentedTabs (brief | process | settings), reads real DSH useTabInfo().tab.navigation, & honors revision bumps
@@ -2040,6 +2046,242 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     minNewBtn.props.onClick();
     await flushMicro();
     assert.deepEqual(minimalCreated[0], { workspaceId: 'w1', agentPreset: 'lead' });
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('Ambient perception slots render read-only BizSim status and return null on non-BizSim sessions', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const openedTabs = [];
+  const openedRes = [];
+  const regs = [];
+  let mountedSession = 's-amb';
+  const mountedListeners = new Set();
+  const mod = createClient(runtime.React, {
+    Button: (p) => ({ type: 'dsh-btn', props: p }),
+    Tag: (p) => ({ type: 'dsh-tag', props: p }),
+    StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    MenuSurface: (p) => ({ type: 'dsh-menu-surface', props: p }),
+  });
+  const readyProj = {
+    run: { id: 'case-1', path: '/ws/runs/case-1', as_of: '2026-11-26T00:00:00Z' },
+    readiness: { state: 'ready' },
+    brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'solid' }, crux: [], gaps: [], ask: { question: 'Approve?', options: [] } },
+    process: { level: 'decision', steps: [{ id: 'intake', state: 'ran' }, { id: 'reviewed', state: 'pending' }] },
+    ask: { hitl: { type: 'review_route' } },
+    reliability: { evidence: { state: 'ok' } },
+    provenance: { sources: [] },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: true },
+    errors: [],
+  };
+  let fetchCalls = 0;
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    fetchCalls += 1;
+    if (String(url).includes('session=s-plain')) {
+      return { ok: false, status: 404, json: async () => ({ code: 'no-case', error: 'no case' }) };
+    }
+    return { ok: true, status: 200, json: async () => readyProj };
+  };
+  try {
+    mod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-amb': { cwd: '/ws' }, 's-plain': { cwd: '/plain' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: {
+          getSnapshot: () => mountedSession,
+          subscribe: (fn) => { mountedListeners.add(fn); return () => mountedListeners.delete(fn); },
+        },
+        openTab: (k, opts) => openedTabs.push({ k, opts }),
+        openResource: (addr, opts) => openedRes.push({ addr, opts }),
+      },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const byName = (name) => regs.find((r) => r.name === name);
+    const hdr = byName('conversation.session.header.utilities');
+    const dock = byName('conversation.input.dock');
+    const rowLead = byName('sidebar.session.row.leading');
+    const rowHover = byName('sidebar.session.row.hover');
+    const turnTail = byName('conversation.chat.turnTail');
+    assert.ok(hdr && dock && rowLead && rowHover && turnTail, 'all 5 ambient slots register');
+
+    // Non-BizSim session returns null across all 5 ambient slots and never triggers auto-open
+    const plainHdr = await settle(runtime, hdr.component({ sessionId: 's-plain' }).type, hdr.component({ sessionId: 's-plain' }).props);
+    const plainDock = await settle(runtime, dock.component({ sessionId: 's-plain' }).type, dock.component({ sessionId: 's-plain' }).props);
+    const plainLeadEl = rowLead.component({ sessionId: 's-plain' });
+    const plainHoverEl = rowHover.component({ sessionId: 's-plain' });
+    const plainLead = plainLeadEl.type(plainLeadEl.props);
+    const plainHover = plainHoverEl.type(plainHoverEl.props);
+    const plainTail = await settle(runtime, turnTail.component({ sessionId: 's-plain', turn: 1, seq: 1 }).type, turnTail.component({ sessionId: 's-plain', turn: 1, seq: 1 }).props);
+    assert.equal(plainHdr, null);
+    assert.equal(plainDock, null);
+    assert.equal(plainLead, null);
+    assert.equal(plainHover, null);
+    assert.equal(plainTail, null);
+    assert.equal(openedTabs.length, 0, 'non-BizSim session must never auto-open sidebar');
+
+    // Bound BizSim session renders header chip (and triggers strict one-shot auto-open), dock, turnTail (latest seq only), and passive sidebar row cache
+    const hEl = hdr.component({ sessionId: 's-amb' });
+    const hTree = await settle(runtime, hEl.type, hEl.props);
+    assert.ok(hTree && hTree.props && String(hTree.props.className || '').includes('bsim-header-chip'));
+    assert.equal(openedTabs.length, 1, 'bound ready/HITL session triggers one-shot auto-open');
+    // Re-rendering header chip or notifying mounted again never re-opens for the same session
+    await settle(runtime, hEl.type, hEl.props);
+    mountedListeners.forEach((fn) => fn());
+    assert.equal(openedTabs.length, 1, 'auto-open fires at most once per bound session');
+
+    const dEl = dock.component({ sessionId: 's-amb' });
+    const dTree = await settle(runtime, dEl.type, dEl.props);
+    assert.ok(dTree && String(dTree.props?.className || '').includes('bsim-dock'));
+
+    // Sidebar row leading & hover read passive cache with zero extra fetch calls
+    const beforeRowFetch = fetchCalls;
+    const leadEl = rowLead.component({ sessionId: 's-amb' });
+    const hoverEl = rowHover.component({ sessionId: 's-amb' });
+    const leadTree = leadEl.type(leadEl.props);
+    const hoverTree = hoverEl.type(hoverEl.props);
+    assert.equal(fetchCalls, beforeRowFetch, 'sidebar row indicators must not fetch');
+    assert.ok(leadTree && hoverTree, 'cached BizSim session populates sidebar row mark and hover preview');
+
+    // TurnTail shows card on latest turn (seq 2) and hides stale turn (seq 1)
+    const oldTail = await settle(runtime, turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 }).type, turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 }).props);
+    assert.ok(oldTail && String(oldTail.props?.className || '').includes('bsim-turn-card'));
+    const staleTail = await settle(runtime, turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 }).type, turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 }).props);
+    assert.equal(staleTail, null, 'only latest turn displays deliverable tail card');
+    assert.doesNotMatch(textOf(hTree, { props: true }) + textOf(dTree, { props: true }) + textOf(oldTail, { props: true }), /ask_user_question/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, and subagentchat links work cleanly', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const cmds = [];
+  const shortcuts = [];
+  const openedTabs = [];
+  const openedRes = [];
+  const onHandlers = {};
+  const regs = [];
+  let pushChange = null;
+  let fetchCount = 0;
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.startsWith('/bizsim/run-settings') && (!opts.method || opts.method === 'GET')) {
+      return { ok: true, status: 200, json: async () => ({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'zh' } }) };
+    }
+    if (u === '/bizsim/run-settings' && opts.method === 'POST') {
+      const b = JSON.parse(opts.body);
+      return { ok: true, status: 200, json: async () => ({ settings: b.settings }) };
+    }
+    fetchCount += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'c1', path: '/ws/runs/c1', as_of: '2026-11-26T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [], ask: { question: 'Q', options: [] } },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: null },
+        reliability: { evidence: { state: 'ok' } },
+        provenance: { sources: [] },
+        audit: { dids: 0, decisions: 0 },
+        final: { exists: true },
+        errors: [],
+      }),
+    };
+  };
+  try {
+    const mod = createClient(runtime.React, { Button: (p) => ({ type: 'dsh-btn', props: p }), MenuSurface: (p) => ({ type: 'dsh-menu', props: p }) });
+    const services = {
+      commandUi: { register: (def) => { cmds.push(def); return () => {}; } },
+      shortcuts: { register: (def) => { shortcuts.push(def); return () => {}; } },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-live': { cwd: '/ws' } } }) } },
+      remote: {
+        $stream: () => {
+          let resolveNext = null;
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield { value: { kind: 'ready' }, accept: () => {} };
+              const nextVal = await new Promise((r) => { resolveNext = r; pushChange = () => r({ value: { kind: 'change' } }); });
+              if (nextVal) yield nextVal;
+            },
+            dispose: () => { if (resolveNext) resolveNext(null); },
+          };
+        },
+        workspaceFiles: { changes: () => ({}) },
+      },
+    };
+    const ctx = {
+      effect: (fn) => fn(),
+      inject: (names, cb) => cb({
+        get: (n) => services[n],
+        on: (ev, fn) => { onHandlers[ev] = fn; return () => {}; },
+        sessions: services.sessions,
+        commandUi: services.commandUi,
+        shortcuts: services.shortcuts,
+        remote: services.remote,
+        effect: (fn) => fn(),
+      }),
+      on: (ev, fn) => { onHandlers[ev] = fn; return () => {}; },
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: services.sessions,
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: (k, opts) => openedTabs.push({ k, opts }), openResource: (a, o) => openedRes.push({ a, o }) },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    };
+    mod.apply(ctx);
+    assert.deepEqual(cmds.map((c) => c.name), ['bizsim', 'pace']);
+    assert.equal(shortcuts.length, 1);
+    assert.equal(shortcuts[0].id, 'bizsim.cockpit.open');
+    await cmds[1].ui.onSelect({ id: 'fast' }, { sessionId: 's-live' });
+    await flushMicro();
+
+    // Composer quick-pace menu saves 'medium' while main button opens settings section
+    const entry = regs.find((r) => r.name === 'conversation.input.left');
+    const eTree = await settle(runtime, entry.component({ sessionId: 's-live', open: () => openedTabs.push({ k: 'bizsim-cockpit', opts: { params: { section: 'settings' } } }) }).type,
+      entry.component({ sessionId: 's-live', open: () => openedTabs.push({ k: 'bizsim-cockpit', opts: { params: { section: 'settings' } } }) }).props);
+    const toggle = findNode(eTree, (n) => String(n.props?.className || '').includes('bsim-pace-toggle'));
+    assert.ok(toggle, 'SettingsEntry exposes quick-pace toggle trigger');
+
+    // Subscribe a projection, then emit connection/reset + workspaceFiles.changes to prove immediate invalidation
+    const dock = regs.find((r) => r.name === 'conversation.input.dock');
+    await settle(runtime, dock.component({ sessionId: 's-live' }).type, dock.component({ sessionId: 's-live' }).props);
+    const before = fetchCount;
+    onHandlers['connection/reset']();
+    await flushMicro();
+    assert.ok(fetchCount > before, 'connection/reset triggers immediate projection refresh');
+
+    const beforeWsEvent = fetchCount;
+    assert.ok(pushChange, 'workspaceFiles.changes stream attaches once projection subscribes');
+    pushChange();
+    await flushMicro();
+    assert.ok(fetchCount > beforeWsEvent, 'workspaceFiles.changes triggers immediate projection refresh');
+
+    // Subagent chat link in processDocument uses exact dsh-resource://subagentchat/session/<child>?parent=<parent>&mode=<mode> grammar
+    const pTree = mod.processDocument({
+      t: (k) => k, cwd: '/ws', sessionId: 's-live', openResource: (a, o) => openedRes.push({ a, o }),
+      p: { run: { id: 'c1', path: '/ws/runs/c1', as_of: '2026-11-26T00:00:00Z' }, provenance: { sources: [] }, audit: { dids: 0, decisions: 0 }, final: { exists: false } },
+      d: { scope: { kind: 'simulated' }, phases: [], gates: [], verdicts: [], hitl: [], checks: { total: 0, shown: 0, rows: [] }, subagents: [{ sessionId: 'child-9', mode: 'one-shot', role: 'market' }] },
+    });
+    const subBtn = findNode(pTree, (n) => typeof n.props?.onClick === 'function' && String(textOf(n, { props: true })).includes('process.openSubagent'));
+    assert.ok(subBtn, 'processDocument renders subagent chat jump button when subagents exist');
+    subBtn.props.onClick();
+    assert.equal(openedRes[0].a, 'dsh-resource://subagentchat/session/child-9?parent=s-live&mode=one-shot');
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();
