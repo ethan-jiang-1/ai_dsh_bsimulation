@@ -1268,3 +1268,13 @@ When `DshMarkdown` delegates rendering to host `PRIMITIVES.MarkdownText`, it SHA
 - **WHEN** `DshMarkdown` renders `"Cash runway supports a capped pilot ($12k/mo); keep **stop-loss** at $k=0.05$."` via host `PRIMITIVES.MarkdownText`
 - **THEN** `MarkdownText` receives `"Cash runway supports a capped pilot (\\$12k/mo); keep **stop-loss** at $k=0.05$."`
 - **AND** fenced code blocks, inline code `` `$12k` ``, `$$x + $1$$` display math, and already-escaped `\$99` remain unchanged, while non-host fallback `<p>` keeps raw unescaped currency text
+
+### Requirement: DecisionView suppresses CaseProgressDock and SURFACE_CSS prevents dock translucency overlap
+
+While `DecisionView` is active, `CaseProgressDock` SHALL return `null` through shared ref-counted state (`retainDecisionView` / `useDecisionViewActive`), and `SURFACE_CSS` SHALL configure `.bsim-dock` with an opaque background token (`var(--dsw-alias-bg-module-platform)`), a `:has(.bsim-view)` hide rule, and increased bottom padding on `.bsim-view`.
+
+#### Scenario: Active DecisionView suppresses dock overlap and opaque styling holds in chat mode
+
+- **WHEN** a bound session mounts both `CaseProgressDock` and `DecisionView`
+- **THEN** `CaseProgressDock` hides (`null`) while `DecisionView` is mounted
+- **AND** `SURFACE_CSS` styles `.bsim-dock` with `var(--dsw-alias-bg-module-platform)`, declares `:has(.bsim-view)` dock hiding, and gives `.bsim-view` bottom clearance

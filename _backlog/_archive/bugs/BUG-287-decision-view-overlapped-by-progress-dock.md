@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: decision-view-dock-isolation
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - DecisionView hides CaseProgressDock while active and SURFACE_CSS isolates the dock backdrop) -> GREEN
 ---
 
 # BUG-287: 全屏决策视图底部被 CaseProgressDock 半透明遮挡文字
