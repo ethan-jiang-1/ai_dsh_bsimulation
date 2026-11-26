@@ -111,7 +111,8 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /--dsw-alias-/);
   assert.doesNotMatch(css, /--dsw-alias-label-error/, 'broken error token must not regress');
   assert.match(css, /--dsw-alias-state-error-primary/);
-  assert.match(css, /--dsw-alias-state-error-tertiary/);
+  assert.doesNotMatch(css, /--dsw-alias-state-error-tertiary/, 'nonexistent error-tertiary token must not be used');
+  assert.match(css, /color-mix\(in srgb,\s*var\(--dsw-alias-state-error-primary\)/);
   assert.match(css, /--dsw-alias-state-success-tertiary/);
   assert.match(css, /--dsw-alias-state-warn-tertiary/);
   assert.match(css, /--dsw-alias-link/);

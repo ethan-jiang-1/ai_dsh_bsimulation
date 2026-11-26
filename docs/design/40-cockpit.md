@@ -89,7 +89,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   [BUG-001 shell check](../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 - **Visual system**: one token-only `bizsim-` stylesheet injected by
   `apply(ctx)` (no hex, `0.5px` neutral hairlines, `--dsw-radius-*` corners,
-  `--dsw-alias-state-error-primary`, semantic `-tertiary` soft fills, and
+  `--dsw-alias-state-error-primary`, `color-mix` / `-tertiary` soft fills, and
   `--dsw-alias-link`) paired with `dsh-primitives.mjs` wrapping shell-static
   `@deepseek-ai/dsh-client-ui-primitives` (zero runtime npm dep; HTML fallback
   when absent). `FINAL.md` and case evidence artifacts open in DSH native

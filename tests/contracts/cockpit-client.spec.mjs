@@ -11,6 +11,7 @@ async function flushMicro() {
   for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 
@@ -1724,12 +1725,14 @@ test('sessionFileAddress encodes DSH resource URIs and FinalLink/DocLink prefer 
   assert.equal(preventedOnThrow, false, 'failing openResource falls back to /bizsim/final href');
 });
 
-test('createClient delegates Tag/StateDot/MarkdownText to DSH ui-primitives when supplied and falls back when absent', () => {
+test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRef and React.memo DSH ui-primitives and falls back cleanly', async () => {
+  const forwardRefExotic = (render) => ({ $$typeof: Symbol.for('react.forward_ref'), render });
+  const memoExotic = (type) => ({ $$typeof: Symbol.for('react.memo'), type });
   const mockPrimitives = {
     Tag: (p) => ({ type: 'dsh-tag-stub', props: p }),
-    Button: (p) => ({ type: 'dsh-button-stub', props: p }),
+    Button: forwardRefExotic((p) => ({ type: 'dsh-button-stub', props: p })),
     StateDot: (p) => ({ type: 'dsh-dot-stub', props: p }),
-    MarkdownText: (p) => ({ type: 'dsh-md-stub', props: p }),
+    MarkdownText: memoExotic((p) => ({ type: 'dsh-md-stub', props: p })),
   };
   const withDsh = loadClientBundle({ react: hookedReact }).exported;
   assert.equal(withDsh.hasDshPrimitives(), false);
@@ -1743,24 +1746,92 @@ test('createClient delegates Tag/StateDot/MarkdownText to DSH ui-primitives when
     },
   });
   assert.equal(modExported.hasDshPrimitives(), true);
+  const openCalls = [];
+  const openDoc = (sid, rpath, rel) => { openCalls.push({ sid, rpath, rel }); return true; };
+  const sampleProj = {
+    run: { id: 'c', path: '/ws/c', as_of: '2026-11-26T00:00:00Z' },
+    readiness: { state: 'ready' },
+    brief: { call: { recommendation: 'no_go', confidence: 'low', confidence_reason: 'bold **claim**' }, crux: [], gaps: [], ask: { question: 'Q', options: [] } },
+    process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+    ask: { hitl: null },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    provenance: { sources: [] },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: true },
+    errors: [],
+  };
   const briefTree = expand(modExported.briefDocument({
-    t: (k) => k,
-    cwd: '/tmp/case',
-    p: {
-      run: { id: 'c', as_of: '2026-11-26T00:00:00Z' },
-      brief: { call: { recommendation: 'no_go', confidence: 'low', confidence_reason: 'bold **claim**' }, crux: [], gaps: [], ask: { question: 'Q', options: [] } },
-      process: { level: 'decision', steps: [] },
-      ask: { hitl: null },
-      reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
-      provenance: { sources: [] },
-      audit: { dids: 0, decisions: 0 },
-      errors: [],
-    },
+    t: (k) => k, cwd: '/ws/c', sessionId: 's-exotic', openDocument: openDoc, p: sampleProj,
   }));
   const tagNode = findNode(briefTree, (n) => n.type === 'dsh-tag-stub');
   assert.ok(tagNode, 'DshTag must delegate to host Tag primitive when supplied');
   assert.equal(tagNode.props.tone, 'danger');
-  const mdNode = findNode(briefTree, (n) => n.type === 'dsh-md-stub');
-  assert.ok(mdNode, 'DshMarkdown must delegate to host MarkdownText when supplied');
+  const mdNode = findNode(briefTree, (n) => n.type === mockPrimitives.MarkdownText);
+  assert.ok(mdNode, 'DshMarkdown must delegate to React.memo MarkdownText when supplied');
+  const btnNode = findNode(briefTree, (n) => n.type === mockPrimitives.Button);
+  assert.ok(btnNode, 'Evidence doc buttons must delegate to React.forwardRef Button when supplied');
+  btnNode.props.onClick();
+  assert.deepEqual(openCalls[0], { sid: 's-exotic', rpath: '/ws/c', rel: 'basis/BASIS.md' });
+
+  const expandWithKids = (node) => {
+    if (node === null || node === undefined || typeof node === 'string' || typeof node === 'number') return node;
+    if (Array.isArray(node)) return node.map(expandWithKids);
+    if (typeof node.type === 'function') {
+      const children = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
+      return expandWithKids(node.type({ ...(node.props ?? {}), children }));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expandWithKids) };
+  };
+  const procTree = expandWithKids(modExported.processDocument({
+    t: (k) => k,
+    cwd: '/ws/c',
+    p: sampleProj,
+    d: {
+      scope: { kind: 'simulated' },
+      phases: [{ id: 'intake', stage: 'active', summary: null, exception: null, gates: [] }],
+      gates: [],
+      checks: { total: 0, shown: 0, rows: [] },
+      verdicts: [],
+      hitl: [],
+    },
+  }));
+  const dotNode = findNode(procTree, (n) => n.type === 'dsh-dot-stub');
+  assert.ok(dotNode, 'DshStateDot must delegate to host StateDot primitive when supplied');
+  assert.equal(dotNode.props.state, 'ongoing');
+
+  // Verify DecisionView (not only decisionDocument) threads openDocument into FinalLink + EvidenceFooter
+  resetStore();
+  const registrations = [];
+  const runtime = hooksRuntime();
+  const dvModExported = createClient(runtime.React, mockPrimitives);
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => sampleProj });
+  try {
+    dvModExported.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-dv': { cwd: '/ws/c' } } }) }, create: async () => 's-dv' },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {}, openResource: (address, opts) => { openCalls.push({ address, opts }); } },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { registrations.push({ ...o, component: c }); return () => {}; } },
+    });
+    const dv = registrations.find((r) => r.name === 'conversation.view');
+    const injected = dv.inject('s-dv');
+    assert.equal(typeof injected.openDocument, 'function');
+    const settledDv = await settle(runtime, dv.component, injected);
+    const dvTree = expandWithKids(settledDv);
+    const dvAnchor = findNode(dvTree, (n) => n.type === 'a' && n.props?.className === 'bsim-link');
+    assert.ok(dvAnchor, 'DecisionView must render FinalLink');
+    assert.equal(typeof dvAnchor.props.onClick, 'function', 'DecisionView must wire openDocument into FinalLink');
+    let prevented = false;
+    dvAnchor.props.onClick({ preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(openCalls[openCalls.length - 1].address, 'dsh-resource://file/session/s-dv//ws/c/deliverables/FINAL.md');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
   loadClientBundle({ react: hookedReact });
 });

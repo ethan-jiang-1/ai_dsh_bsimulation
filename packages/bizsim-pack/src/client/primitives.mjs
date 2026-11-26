@@ -1,7 +1,7 @@
 // Client module: primitives.js.
 
 import { React } from './react.mjs';
-import { DshButton, DshTag, PRIMITIVES, hasDshPrimitives } from './dsh-primitives.mjs';
+import { DshButton, DshTag, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from './dsh-primitives.mjs';
 import { ASK_LIMIT, BizSimMark, askOptions, localeOf, relativeTime } from './helpers.mjs';
 import { SHELL } from './shell.mjs';
 import { text, tr } from './style.mjs';
@@ -74,7 +74,7 @@ export function Tag(props) {
           }),
           docs.length
             ? React.createElement('div', { className: 'bsim-doc-actions' }, docs.map(function (doc) {
-              var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+              var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
               return React.createElement(useHost ? DshButton : 'button', {
                 key: doc.step,
                 type: 'button',

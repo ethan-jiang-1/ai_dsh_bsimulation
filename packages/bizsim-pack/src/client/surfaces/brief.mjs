@@ -1,7 +1,7 @@
 // Client module: surfaces/brief.js.
 
 import { React } from '../react.mjs';
-import { DshMarkdown, PRIMITIVES, hasDshPrimitives } from '../dsh-primitives.mjs';
+import { DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -180,7 +180,7 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+          (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
             ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
@@ -238,6 +238,7 @@ function objectRows(value) {
       var view = useProjection(key);
       var p = view.data;
       var body = null;
+      var runPath = p && p.run ? p.run.path : null;
       if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
@@ -253,11 +254,11 @@ function objectRows(value) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
       } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
+        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props), openDocument: props.openDocument });
       }
       return React.createElement('div', { className: 'bsim-view' }, body);
     }
@@ -305,7 +306,7 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+          (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
             ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),

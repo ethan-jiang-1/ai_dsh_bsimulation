@@ -77,7 +77,7 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
 
   const mockPrimitives = {
     Tag: (p) => ({ type: 'mock-dsh-tag', props: p }),
-    Button: (p) => ({ type: 'mock-dsh-button', props: p }),
+    Button: { $$typeof: Symbol.for('react.forward_ref'), render: (p) => ({ type: 'mock-dsh-button', props: p }) },
   };
   let withPrimitives;
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({

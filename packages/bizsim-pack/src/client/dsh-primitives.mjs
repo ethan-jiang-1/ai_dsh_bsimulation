@@ -10,8 +10,12 @@ export function setDshPrimitives(mod) {
   PRIMITIVES = mod && typeof mod === 'object' ? mod : null;
 }
 
+export function isHostPrimitive(comp) {
+  return typeof comp === 'function' || (Boolean(comp) && typeof comp === 'object' && '$$typeof' in comp);
+}
+
 export function hasDshPrimitives() {
-  return Boolean(PRIMITIVES && (PRIMITIVES.Button || PRIMITIVES.Tag || PRIMITIVES.StateDot));
+  return Boolean(PRIMITIVES && (isHostPrimitive(PRIMITIVES.Button) || isHostPrimitive(PRIMITIVES.Tag) || isHostPrimitive(PRIMITIVES.StateDot)));
 }
 
 function mergeClass() {
@@ -24,14 +28,14 @@ function mergeClass() {
 
 export function dshIcon(name, props) {
   var Icon = PRIMITIVES && PRIMITIVES[name];
-  if (typeof Icon === 'function') return React.createElement(Icon, props || { size: 16 });
+  if (isHostPrimitive(Icon)) return React.createElement(Icon, props || { size: 16 });
   return null;
 }
 
 export function DshButton(props) {
   var variant = props.variant || 'ghost';
   var HostButton = PRIMITIVES && PRIMITIVES.Button;
-  if (typeof HostButton === 'function') {
+  if (isHostPrimitive(HostButton)) {
     var nextProps = {
       variant: variant,
       size: props.size || 'sm',
@@ -79,7 +83,7 @@ var TAG_TONES = {
 export function DshTag(props) {
   var rawTone = props.tone || 'neutral';
   var HostTag = PRIMITIVES && PRIMITIVES.Tag;
-  if (typeof HostTag === 'function') {
+  if (isHostPrimitive(HostTag)) {
     return React.createElement(HostTag, {
       tone: TAG_TONES[rawTone] || 'neutral',
       className: props.className,
@@ -106,7 +110,7 @@ var DOT_STATES = {
 export function DshStateDot(props) {
   var raw = String(props.state || 'idle').replace(/[^a-z_]/gi, '');
   var HostDot = PRIMITIVES && PRIMITIVES.StateDot;
-  if (typeof HostDot === 'function') {
+  if (isHostPrimitive(HostDot)) {
     return React.createElement(HostDot, {
       state: DOT_STATES[raw] || 'idle',
       size: props.size,
@@ -125,7 +129,7 @@ var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
 export function DshMarkdown(props) {
   var content = props.text === null || props.text === undefined ? '' : String(props.text);
   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
-  if (typeof HostMd === 'function') {
+  if (isHostPrimitive(HostMd)) {
     return React.createElement(HostMd, {
       text: content,
       streaming: false,
@@ -139,7 +143,7 @@ export function DshMarkdown(props) {
 export function DshPathLabel(props) {
   var value = props.path === null || props.path === undefined ? '' : String(props.path);
   var HostPath = PRIMITIVES && PRIMITIVES.PathLabel;
-  if (typeof HostPath === 'function') {
+  if (isHostPrimitive(HostPath)) {
     return React.createElement(HostPath, { path: value, className: props.className });
   }
   return React.createElement('code', { className: props.className || 'bsim-path' }, value);
@@ -147,7 +151,7 @@ export function DshPathLabel(props) {
 
 export function DshSegmentedTabs(props) {
   var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
-  if (typeof HostTabs === 'function') {
+  if (isHostPrimitive(HostTabs)) {
     return React.createElement(HostTabs, {
       items: props.items,
       value: props.value,
@@ -177,7 +181,7 @@ export function DshSegmentedTabs(props) {
 
 export function DshInput(props) {
   var HostInput = PRIMITIVES && PRIMITIVES.Input;
-  if (typeof HostInput === 'function') return React.createElement(HostInput, props);
+  if (isHostPrimitive(HostInput)) return React.createElement(HostInput, props);
   var next = Object.assign({}, props, { className: mergeClass('bsim-input', props.className) });
   delete next.icon;
   return React.createElement('input', next);
@@ -185,13 +189,13 @@ export function DshInput(props) {
 
 export function DshTooltip(props) {
   var HostTooltip = PRIMITIVES && PRIMITIVES.Tooltip;
-  if (typeof HostTooltip === 'function') return React.createElement(HostTooltip, props, props.children);
+  if (isHostPrimitive(HostTooltip)) return React.createElement(HostTooltip, props, props.children);
   return props.children || null;
 }
 
 export function DshMenuSurface(props) {
   var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
-  if (typeof HostSurface === 'function') return React.createElement(HostSurface, props, props.children);
+  if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
   return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
 }
 

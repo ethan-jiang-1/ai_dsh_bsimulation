@@ -23,8 +23,12 @@ function setDshPrimitives(mod) {
   PRIMITIVES = mod && typeof mod === 'object' ? mod : null;
 }
 
+function isHostPrimitive(comp) {
+  return typeof comp === 'function' || (Boolean(comp) && typeof comp === 'object' && '$$typeof' in comp);
+}
+
 function hasDshPrimitives() {
-  return Boolean(PRIMITIVES && (PRIMITIVES.Button || PRIMITIVES.Tag || PRIMITIVES.StateDot));
+  return Boolean(PRIMITIVES && (isHostPrimitive(PRIMITIVES.Button) || isHostPrimitive(PRIMITIVES.Tag) || isHostPrimitive(PRIMITIVES.StateDot)));
 }
 
 function mergeClass() {
@@ -37,14 +41,14 @@ function mergeClass() {
 
 function dshIcon(name, props) {
   var Icon = PRIMITIVES && PRIMITIVES[name];
-  if (typeof Icon === 'function') return React.createElement(Icon, props || { size: 16 });
+  if (isHostPrimitive(Icon)) return React.createElement(Icon, props || { size: 16 });
   return null;
 }
 
 function DshButton(props) {
   var variant = props.variant || 'ghost';
   var HostButton = PRIMITIVES && PRIMITIVES.Button;
-  if (typeof HostButton === 'function') {
+  if (isHostPrimitive(HostButton)) {
     var nextProps = {
       variant: variant,
       size: props.size || 'sm',
@@ -92,7 +96,7 @@ var TAG_TONES = {
 function DshTag(props) {
   var rawTone = props.tone || 'neutral';
   var HostTag = PRIMITIVES && PRIMITIVES.Tag;
-  if (typeof HostTag === 'function') {
+  if (isHostPrimitive(HostTag)) {
     return React.createElement(HostTag, {
       tone: TAG_TONES[rawTone] || 'neutral',
       className: props.className,
@@ -119,7 +123,7 @@ var DOT_STATES = {
 function DshStateDot(props) {
   var raw = String(props.state || 'idle').replace(/[^a-z_]/gi, '');
   var HostDot = PRIMITIVES && PRIMITIVES.StateDot;
-  if (typeof HostDot === 'function') {
+  if (isHostPrimitive(HostDot)) {
     return React.createElement(HostDot, {
       state: DOT_STATES[raw] || 'idle',
       size: props.size,
@@ -138,7 +142,7 @@ var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
 function DshMarkdown(props) {
   var content = props.text === null || props.text === undefined ? '' : String(props.text);
   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
-  if (typeof HostMd === 'function') {
+  if (isHostPrimitive(HostMd)) {
     return React.createElement(HostMd, {
       text: content,
       streaming: false,
@@ -152,7 +156,7 @@ function DshMarkdown(props) {
 function DshPathLabel(props) {
   var value = props.path === null || props.path === undefined ? '' : String(props.path);
   var HostPath = PRIMITIVES && PRIMITIVES.PathLabel;
-  if (typeof HostPath === 'function') {
+  if (isHostPrimitive(HostPath)) {
     return React.createElement(HostPath, { path: value, className: props.className });
   }
   return React.createElement('code', { className: props.className || 'bsim-path' }, value);
@@ -160,7 +164,7 @@ function DshPathLabel(props) {
 
 function DshSegmentedTabs(props) {
   var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
-  if (typeof HostTabs === 'function') {
+  if (isHostPrimitive(HostTabs)) {
     return React.createElement(HostTabs, {
       items: props.items,
       value: props.value,
@@ -190,7 +194,7 @@ function DshSegmentedTabs(props) {
 
 function DshInput(props) {
   var HostInput = PRIMITIVES && PRIMITIVES.Input;
-  if (typeof HostInput === 'function') return React.createElement(HostInput, props);
+  if (isHostPrimitive(HostInput)) return React.createElement(HostInput, props);
   var next = Object.assign({}, props, { className: mergeClass('bsim-input', props.className) });
   delete next.icon;
   return React.createElement('input', next);
@@ -198,13 +202,13 @@ function DshInput(props) {
 
 function DshTooltip(props) {
   var HostTooltip = PRIMITIVES && PRIMITIVES.Tooltip;
-  if (typeof HostTooltip === 'function') return React.createElement(HostTooltip, props, props.children);
+  if (isHostPrimitive(HostTooltip)) return React.createElement(HostTooltip, props, props.children);
   return props.children || null;
 }
 
 function DshMenuSurface(props) {
   var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
-  if (typeof HostSurface === 'function') return React.createElement(HostSurface, props, props.children);
+  if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
   return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
 }
 
@@ -1742,7 +1746,7 @@ function Tag(props) {
           }),
           docs.length
             ? React.createElement('div', { className: 'bsim-doc-actions' }, docs.map(function (doc) {
-              var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+              var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
               return React.createElement(useHost ? DshButton : 'button', {
                 key: doc.step,
                 type: 'button',
@@ -1906,7 +1910,7 @@ var SHELL = {
       '.bsim-hero { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); padding: 14px 16px; background: var(--dsw-alias-bg-module-platform); }',
       '.bsim-hero--go { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }',
       '.bsim-hero--conditional_go { border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }',
-      '.bsim-hero--no_go { border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
+      '.bsim-hero--no_go { border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }',
       '.bsim-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
       '.bsim-hero-confidence { display: inline-flex; align-items: center; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
       '.bsim-hero-reason { margin: 8px 0 10px; font-size: 13px; line-height: 1.55; color: var(--dsw-alias-label-primary); }',
@@ -1914,7 +1918,7 @@ var SHELL = {
       '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-module-platform); }',
       '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }',
       '.bsim-tag--warn, .bsim-tag--warning { color: var(--dsw-alias-state-warn-label); border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }',
-      '.bsim-tag--danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
+      '.bsim-tag--danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }',
       '.bsim-tag--info { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }',
       '.bsim-meter { display: inline-flex; gap: 3px; vertical-align: middle; }',
       '.bsim-meter-dot { width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-border-l3); }',
@@ -1946,7 +1950,7 @@ var SHELL = {
       '.bsim-link { color: var(--dsw-alias-link); font-size: 12px; font-weight: 500; text-decoration: none; }',
       '.bsim-link:hover { text-decoration: underline; }',
       '.bsim-state { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-module-platform); }',
-      '.bsim-state--error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
+      '.bsim-state--error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }',
       '.bsim-skeleton { display: grid; gap: 8px; padding: 6px 0; }',
       '.bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
       '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
@@ -1978,7 +1982,7 @@ var SHELL = {
       '.bsim-phase--current { margin: 0 -8px; padding: 6px 8px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-state-business-tertiary); }',
       '.bsim-phase-id { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-primary); }',
       '.bsim-phase-meta { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-phase--blocked { margin: 0 -8px; padding: 6px 8px; background: var(--dsw-alias-state-error-tertiary); border-radius: var(--dsw-radius-sm); }',
+      '.bsim-phase--blocked { margin: 0 -8px; padding: 6px 8px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); border-radius: var(--dsw-radius-sm); }',
       '.bsim-exception { color: var(--dsw-alias-state-error-primary); }',
       '.bsim-tech { margin: 10px 0 0; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l2); font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
       '.bsim-tech summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }',
@@ -2320,7 +2324,7 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+          (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
             ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
@@ -2378,6 +2382,7 @@ function objectRows(value) {
       var view = useProjection(key);
       var p = view.data;
       var body = null;
+      var runPath = p && p.run ? p.run.path : null;
       if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
@@ -2393,11 +2398,11 @@ function objectRows(value) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
       } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
+        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props), openDocument: props.openDocument });
       }
       return React.createElement('div', { className: 'bsim-view' }, body);
     }
@@ -2445,7 +2450,7 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+          (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
             ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
@@ -3233,7 +3238,7 @@ function ProcessTab(props) {
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
-      var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+      var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       return React.createElement(useHost ? DshButton : 'button', {
         type: 'button',
         variant: 'ghost',

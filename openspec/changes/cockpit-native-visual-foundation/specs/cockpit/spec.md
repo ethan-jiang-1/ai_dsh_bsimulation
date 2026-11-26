@@ -19,7 +19,7 @@
 #### Scenario: Token-only stylesheet uses valid error, hairline, and radius tokens
 
 - **WHEN** `SURFACE_CSS` is inspected
-- **THEN** it contains zero `--dsw-alias-label-error` references, zero hex literals, `0.5px` neutral borders, `--dsw-radius-*` tokens, `corner-shape: round`, `--dsw-alias-state-business-primary`, and semantic `-tertiary` / `--dsw-alias-state-error-primary` state tokens
+- **THEN** it contains zero `--dsw-alias-label-error` references, zero hex literals, `0.5px` neutral borders, `--dsw-radius-*` tokens, `corner-shape: round`, `--dsw-alias-state-business-primary`, `--dsw-alias-state-success-tertiary`, `--dsw-alias-state-warn-tertiary`, `--dsw-alias-state-error-primary`, and soft error `color-mix` fills
 
 ### Requirement: The cockpit opens FINAL and case evidence in DSH native document preview
 

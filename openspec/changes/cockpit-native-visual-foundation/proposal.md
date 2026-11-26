@@ -14,7 +14,7 @@ The BizSim cockpit currently looks like an unstyled engineering form nested insi
 
 ## What Changes
 
-- Fix broken/mismatched CSS tokens (`--dsw-alias-state-error-primary`, semantic `-tertiary` soft fills, `--dsw-alias-link`, `--dsw-alias-state-business-primary`, `--dsw-alias-bg-module-platform`, `0.5px` neutral hairlines, `--dsw-radius-*`, `corner-shape: round`) and elevate visual hierarchy across Brief, Decision, Process, Cases, and Settings without altering the 4-tab layout or scroll invariants.
+- Fix broken/mismatched CSS tokens (`--dsw-alias-state-error-primary`, `color-mix` error fill + `success/warn-tertiary` soft fills, `--dsw-alias-link`, `--dsw-alias-state-business-primary`, `--dsw-alias-bg-module-platform`, `0.5px` neutral hairlines, `--dsw-radius-*`, `corner-shape: round`) and elevate visual hierarchy across Brief, Decision, Process, Cases, and Settings without altering the 4-tab layout or scroll invariants.
 - Evolve D57 by adding a thin defensive adapter (`dsh-primitives.mjs`) that consumes DSH's shell-static `require('@deepseek-ai/dsh-client-ui-primitives')` when present (zero runtime npm dependency) and falls back cleanly in keyless tests or when a primitive is absent.
 - Upgrade `FINAL` and case evidence links (`BASIS.md`, `SCENARIOS.md`, `ASSESSMENT.md`, `PANEL.md`) to construct `dsh-resource://file/session/<id>/<path>` and open in `ui-sidebar-documentpreview` via `ctx.sidebarRight.openResource(..., { preferNewPane: true })`, preserving `/bizsim/final` fallback.
 - Supply `BizSimMark` (`size`, `className`, `currentColor`) on Start-page `guide[0].icon` and root-scoped `conversation.hero.brand.mark` (`priority: -1`, mark-only).
