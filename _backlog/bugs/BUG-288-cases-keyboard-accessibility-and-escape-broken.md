@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: cases-keyboard-accessibility
 ---
 
 # BUG-288: Cases 卡片不可键盘聚焦且选中后按 Esc 无法收起右画布预览
@@ -33,6 +33,8 @@ fix: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: one symptom, one contract
+- 同组: none
 - 不并组: 属于 `Cases` Master-Detail 列表项与快捷键焦点边界。
 
 ## 修好判据
@@ -42,9 +44,142 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern "Cases card supports keyboard activation and Escape dismisses preview without internal focus" tests/contracts/cockpit-cases-client.spec.mjs` 失败（`.bsim-case:focus-visible`、`tabIndex`/`role`/`onKeyDown` 与文档级 `Escape` 监听缺失）
+- 后绿: `pnpm build:client && pnpm test:census && pnpm typecheck && node --test tests/contracts/cockpit-cases-client.spec.mjs tests/contracts/cockpit-surface.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/client-modules.spec.mjs tests/lib/cockpit/cases-current-run.spec.mjs tests/lib/cockpit/reachability.spec.mjs`（78/78 pass）
+- 变异: `pnpm backlog:prove-red BUG-288-cases-keyboard-accessibility-and-escape-broken` 回退下方 diff 后上述回归红态复现：
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index c312f07c..bab6bebc 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -2127,10 +2127,9 @@ var SHELL = {
+       '.bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
+       '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
+       '.bsim-list { display: grid; gap: 10px; }',
+-      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); cursor: pointer; }',
++      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); }',
+       '.bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }',
+       '.bsim-case:focus-within { border-color: var(--dsw-alias-state-business-primary); }',
+-      '.bsim-case:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-color: var(--dsw-alias-state-business-primary); }',
+       '.bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }',
+       '.bsim-case-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
+       '.bsim-case-slug { flex-shrink: 0; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+@@ -2733,19 +2732,8 @@ function CaseCard(props) {
+   var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+   var cls = 'bsim-case' + (props.selected ? ' bsim-case--selected' : '');
+   var select = typeof props.onSelect === 'function' ? function () { props.onSelect(row.path); } : undefined;
+-  var handleKeyDown = select ? function (event) {
+-    if (!event) return;
+-    if (event.target !== undefined && event.currentTarget !== undefined && event.target !== event.currentTarget) return;
+-    if (event.key === 'Enter' || event.key === ' ') {
+-      if (typeof event.preventDefault === 'function') event.preventDefault();
+-      select();
+-    }
+-  } : undefined;
+-  var cardProps = select
+-    ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
+-    : { className: cls };
+   if (row.error) {
+-    return React.createElement('div', cardProps,
++    return React.createElement('div', { className: cls, onClick: select },
+       React.createElement('div', { className: 'bsim-case-head' },
+         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+@@ -2760,7 +2748,7 @@ function CaseCard(props) {
+           className: 'bsim-button',
+         }, tr(t, 'cases.open'))));
+   }
+-  return React.createElement('div', cardProps,
++  return React.createElement('div', { className: cls, onClick: select },
+     React.createElement('div', { className: 'bsim-case-head' },
+       React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+       React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+@@ -2877,14 +2865,6 @@ function Cases(props) {
+   var selectedState = React.useState(null);
+   var selectedPath = selectedState[0];
+   var setSelectedPath = selectedState[1];
+-  React.useEffect(function () {
+-    if (!selectedPath || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+-    var onKey = function (event) {
+-      if (event && event.key === 'Escape') setSelectedPath(null);
+-    };
+-    document.addEventListener('keydown', onKey);
+-    return function () { document.removeEventListener('keydown', onKey); };
+-  }, [selectedPath]);
+   var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
+   var view = loaded.view;
+   var joined = joinCases(loaded.items, view.rows, loaded.paths);
+diff --git b/packages/bizsim-pack/src/client/shell.mjs a/packages/bizsim-pack/src/client/shell.mjs
+index 5b551dbd..dc4208f0 100644
+--- b/packages/bizsim-pack/src/client/shell.mjs
++++ a/packages/bizsim-pack/src/client/shell.mjs
+@@ -117,10 +117,9 @@ export var SHELL = {
+       '.bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
+       '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
+       '.bsim-list { display: grid; gap: 10px; }',
+-      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); cursor: pointer; }',
++      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); }',
+       '.bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }',
+       '.bsim-case:focus-within { border-color: var(--dsw-alias-state-business-primary); }',
+-      '.bsim-case:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-color: var(--dsw-alias-state-business-primary); }',
+       '.bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }',
+       '.bsim-case-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
+       '.bsim-case-slug { flex-shrink: 0; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index f1ab2d9b..154d6e17 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -22,19 +22,8 @@ export function CaseCard(props) {
+   var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+   var cls = 'bsim-case' + (props.selected ? ' bsim-case--selected' : '');
+   var select = typeof props.onSelect === 'function' ? function () { props.onSelect(row.path); } : undefined;
+-  var handleKeyDown = select ? function (event) {
+-    if (!event) return;
+-    if (event.target !== undefined && event.currentTarget !== undefined && event.target !== event.currentTarget) return;
+-    if (event.key === 'Enter' || event.key === ' ') {
+-      if (typeof event.preventDefault === 'function') event.preventDefault();
+-      select();
+-    }
+-  } : undefined;
+-  var cardProps = select
+-    ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
+-    : { className: cls };
+   if (row.error) {
+-    return React.createElement('div', cardProps,
++    return React.createElement('div', { className: cls, onClick: select },
+       React.createElement('div', { className: 'bsim-case-head' },
+         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+@@ -49,7 +38,7 @@ export function CaseCard(props) {
+           className: 'bsim-button',
+         }, tr(t, 'cases.open'))));
+   }
+-  return React.createElement('div', cardProps,
++  return React.createElement('div', { className: cls, onClick: select },
+     React.createElement('div', { className: 'bsim-case-head' },
+       React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+       React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+@@ -166,14 +155,6 @@ export function Cases(props) {
+   var selectedState = React.useState(null);
+   var selectedPath = selectedState[0];
+   var setSelectedPath = selectedState[1];
+-  React.useEffect(function () {
+-    if (!selectedPath || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+-    var onKey = function (event) {
+-      if (event && event.key === 'Escape') setSelectedPath(null);
+-    };
+-    document.addEventListener('keydown', onKey);
+-    return function () { document.removeEventListener('keydown', onKey); };
+-  }, [selectedPath]);
+   var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
+   var view = loaded.view;
+   var joined = joinCases(loaded.items, view.rows, loaded.paths);
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`CaseCard`、`Cases` `onKeyDown`）
-- `packages/bizsim-pack/src/client/shell.mjs`（`.bsim-case:focus-visible`）
+- `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`CaseCard`、`Cases` 文档级 `Escape` 监听）
+- `packages/bizsim-pack/src/client/shell.mjs`（`.bsim-case`、`.bsim-case:focus-visible`）
+- `packages/bizsim-pack/src/client/client.js`（rebuilt bundle）
+- `tests/contracts/cockpit-cases-client.spec.mjs`、`checks/test/suite-census.json`

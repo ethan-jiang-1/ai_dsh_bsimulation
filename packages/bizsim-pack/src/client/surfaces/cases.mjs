@@ -22,8 +22,19 @@ export function CaseCard(props) {
   var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
   var cls = 'bsim-case' + (props.selected ? ' bsim-case--selected' : '');
   var select = typeof props.onSelect === 'function' ? function () { props.onSelect(row.path); } : undefined;
+  var handleKeyDown = select ? function (event) {
+    if (!event) return;
+    if (event.target !== undefined && event.currentTarget !== undefined && event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      select();
+    }
+  } : undefined;
+  var cardProps = select
+    ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
+    : { className: cls };
   if (row.error) {
-    return React.createElement('div', { className: cls, onClick: select },
+    return React.createElement('div', cardProps,
       React.createElement('div', { className: 'bsim-case-head' },
         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
@@ -38,7 +49,7 @@ export function CaseCard(props) {
           className: 'bsim-button',
         }, tr(t, 'cases.open'))));
   }
-  return React.createElement('div', { className: cls, onClick: select },
+  return React.createElement('div', cardProps,
     React.createElement('div', { className: 'bsim-case-head' },
       React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
       React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
@@ -155,6 +166,14 @@ export function Cases(props) {
   var selectedState = React.useState(null);
   var selectedPath = selectedState[0];
   var setSelectedPath = selectedState[1];
+  React.useEffect(function () {
+    if (!selectedPath || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+    var onKey = function (event) {
+      if (event && event.key === 'Escape') setSelectedPath(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return function () { document.removeEventListener('keydown', onKey); };
+  }, [selectedPath]);
   var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
   var view = loaded.view;
   var joined = joinCases(loaded.items, view.rows, loaded.paths);

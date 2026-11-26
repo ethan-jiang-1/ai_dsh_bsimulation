@@ -215,3 +215,99 @@ test('CaseDetailPane previews selected case by run path even when recorded sessi
   }
 });
 
+test('Cases card supports keyboard activation and Escape dismisses preview without internal focus', async () => {
+  const prevFetch = globalThis.fetch;
+  const prevDoc = globalThis.document;
+  const docListeners = new Map();
+  globalThis.document = {
+    addEventListener: (type, fn) => {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type).add(fn);
+    },
+    removeEventListener: (type, fn) => {
+      docListeners.get(type)?.delete(fn);
+    },
+    dispatchEvent: (event) => {
+      for (const fn of [...(docListeners.get(event.type) ?? [])]) fn(event);
+    },
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('/bizsim/cases')) {
+      return { ok: true, status: 200, json: async () => ({ cases: [caseRow('reviewed')] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-a', path: '/ws/runs/case-a', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+        process: { level: 'decision', steps: [] },
+        ask: { hitl: null },
+        reliability: { evidence: { state: 'ok' } },
+        provenance: { sources: [] },
+        audit: { dids: 0, decisions: 0 },
+        final: { exists: false },
+        errors: [],
+      }),
+    };
+  };
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    }
+    const nextProps = node.props && node.props.children !== undefined
+      ? { ...node.props, children: expand(node.props.children) }
+      : node.props;
+    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    if (ch !== undefined) findAll(ch, pred, out);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  let client;
+  try {
+    assert.match(loadClientBundle().exported.SURFACE_CSS, /\.bsim-case:focus-visible\s*\{/, 'CSS defines .bsim-case:focus-visible focus ring');
+    client = casesClient([{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }]);
+    const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+    const tree = expand(await settle(client.runtime, surface.type, surface.props));
+    const cardDiv = findAll(tree, (n) => n.type === 'div' && String(n.props?.className || '').split(/\s+/).includes('bsim-case'))[0];
+    assert.ok(cardDiv, 'CaseCard root element renders');
+    assert.equal(cardDiv.props.tabIndex, 0, 'CaseCard must be keyboard focusable via Tab');
+    assert.equal(cardDiv.props.role, 'button', 'CaseCard exposes button role');
+    assert.equal(cardDiv.props['aria-pressed'], false, 'unselected CaseCard exposes aria-pressed=false');
+    assert.equal(typeof cardDiv.props.onKeyDown, 'function', 'CaseCard handles keydown');
+
+    // Child target bubbling must not trigger card selection
+    let prevented = false;
+    const targetCard = {};
+    cardDiv.props.onKeyDown({ key: 'Enter', target: { child: true }, currentTarget: targetCard, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, false, 'nested child button keydown must not be captured by CaseCard');
+
+    // Direct Enter activation selects the card cleanly
+    cardDiv.props.onKeyDown({ key: 'Enter', target: targetCard, currentTarget: targetCard, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true, 'Enter on CaseCard prevents default scroll/click duplication and selects');
+    const selectedTree = expand(await settle(client.runtime, surface.type, surface.props));
+    const selectedCard = findAll(selectedTree, (n) => n.type === 'div' && String(n.props?.className || '').split(/\s+/).includes('bsim-case'))[0];
+    assert.equal(selectedCard.props['aria-pressed'], true, 'selected CaseCard updates aria-pressed=true');
+
+    // Dispatch Escape at document level (even when focus is outside .bsim-cases-page)
+    globalThis.document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+    const dismissedTree = expand(await settle(client.runtime, surface.type, surface.props));
+    const dismissedCard = findAll(dismissedTree, (n) => n.type === 'div' && String(n.props?.className || '').split(/\s+/).includes('bsim-case'))[0];
+    assert.equal(dismissedCard.props['aria-pressed'], false, 'Escape dismisses selected card even without internal subtree focus');
+  } finally {
+    if (client) client.runtime.dispose();
+    globalThis.document = prevDoc;
+    globalThis.fetch = prevFetch;
+  }
+});
+
