@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: markdown-currency-dollar-escape
 ---
 
 # BUG-286: 简报正文中两个美元货币符号触发 KaTeX 公式误解析与加粗破坏
@@ -34,6 +34,8 @@ fix: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: one symptom, one contract
+- 同组: none
 - 不并组: 属于 `DshMarkdown`（`packages/bizsim-pack/src/client/dsh-primitives.mjs`）宿主渲染适配边界。
 
 ## 修好判据
@@ -43,9 +45,71 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern "DshMarkdown preserves currency dollar signs without hijacking prose bolding" tests/contracts/cockpit-client.spec.mjs` 失败：`Cash runway supports a capped pilot ($12k/mo)...` 未转义 `$12k`
+- 后绿: `pnpm build:client && pnpm test:census && pnpm typecheck && node --test tests/contracts/cockpit-client.spec.mjs tests/contracts/client-modules.spec.mjs`（59/59 pass）
+- 变异: `pnpm backlog:prove-red BUG-286-markdown-currency-dollar-triggers-katex` 回退下方 diff 后上述回归红态复现：
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index b6347826..9e0e2e9f 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -139,22 +139,12 @@ function DshStateDot(props) {
+ 
+ var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+ 
+-function escapeCurrencyDollars(raw) {
+-  var value = String(raw || '');
+-  return value.replace(
+-    /(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g,
+-    function (match) {
+-      return match === '$' ? '\\$' : match;
+-    },
+-  );
+-}
+-
+ function DshMarkdown(props) {
+   var content = props.text === null || props.text === undefined ? '' : String(props.text);
+   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
+   if (isHostPrimitive(HostMd)) {
+     return React.createElement(HostMd, {
+-      text: escapeCurrencyDollars(content),
++      text: content,
+       streaming: false,
+       labels: MD_LABELS,
+       variant: props.variant || 'body',
+diff --git b/packages/bizsim-pack/src/client/dsh-primitives.mjs a/packages/bizsim-pack/src/client/dsh-primitives.mjs
+index 751cc275..a2b15ec3 100644
+--- b/packages/bizsim-pack/src/client/dsh-primitives.mjs
++++ a/packages/bizsim-pack/src/client/dsh-primitives.mjs
+@@ -126,22 +126,12 @@ export function DshStateDot(props) {
+ 
+ var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+ 
+-export function escapeCurrencyDollars(raw) {
+-  var value = String(raw || '');
+-  return value.replace(
+-    /(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g,
+-    function (match) {
+-      return match === '$' ? '\\$' : match;
+-    },
+-  );
+-}
+-
+ export function DshMarkdown(props) {
+   var content = props.text === null || props.text === undefined ? '' : String(props.text);
+   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
+   if (isHostPrimitive(HostMd)) {
+     return React.createElement(HostMd, {
+-      text: escapeCurrencyDollars(content),
++      text: content,
+       streaming: false,
+       labels: MD_LABELS,
+       variant: props.variant || 'body',
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/dsh-primitives.mjs`（`DshMarkdown`）
-- `packages/bizsim-pack/src/client/surfaces/brief.mjs`（`briefDocument`）
+- `packages/bizsim-pack/src/client/dsh-primitives.mjs`（`escapeCurrencyDollars`、`DshMarkdown`）
+- `packages/bizsim-pack/src/client/client.js`（rebuilt bundle）
+- `tests/contracts/cockpit-client.spec.mjs`、`checks/test/suite-census.json`

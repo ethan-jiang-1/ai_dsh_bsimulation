@@ -126,12 +126,22 @@ export function DshStateDot(props) {
 
 var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
 
+export function escapeCurrencyDollars(raw) {
+  var value = String(raw || '');
+  return value.replace(
+    /(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g,
+    function (match) {
+      return match === '$' ? '\\$' : match;
+    },
+  );
+}
+
 export function DshMarkdown(props) {
   var content = props.text === null || props.text === undefined ? '' : String(props.text);
   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
   if (isHostPrimitive(HostMd)) {
     return React.createElement(HostMd, {
-      text: content,
+      text: escapeCurrencyDollars(content),
       streaming: false,
       labels: MD_LABELS,
       variant: props.variant || 'body',

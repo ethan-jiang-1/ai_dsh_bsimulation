@@ -2556,3 +2556,85 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
     resetStore();
   }
 });
+
+test('DshMarkdown preserves currency dollar signs without hijacking prose bolding', () => {
+  const mdCalls = [];
+  const mockPrimitives = {
+    Button: (p) => ({ type: 'dsh-btn', props: p }),
+    MarkdownText: (p) => {
+      mdCalls.push(p.text);
+      return { type: 'dsh-md-stub', props: p };
+    },
+  };
+  let modWithHost;
+  new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
+    __ModuleLoader__: {
+      load: ({ factory }) => {
+        modWithHost = factory((id) => (id === 'react' ? hookedReact : mockPrimitives));
+      },
+    },
+  });
+
+  const expandTree = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expandTree);
+    if (typeof node.type === 'function') {
+      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+      return expandTree(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    }
+    const nextProps = node.props && node.props.children !== undefined
+      ? { ...node.props, children: expandTree(node.props.children) }
+      : node.props;
+    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandTree) };
+  };
+
+  const makeProj = (reason) => ({
+    run: { id: 'case-fx', path: '/ws/runs/case-fx', as_of: '2026-11-27T00:00:00Z' },
+    readiness: { state: 'ready' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: reason },
+      crux: [],
+      gaps: [],
+    },
+    process: { level: 'decision', steps: [] },
+    ask: { hitl: null },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    provenance: { sources: [] },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: false },
+    errors: [],
+  });
+
+  const reasons = [
+    'Cash runway supports a capped pilot ($12k/mo); keep **stop-loss** at $k=0.05$.',
+    'Keep CAC under $180k–$240k and inline `$99` plus already \\$50 while $$100+200$$.',
+    '```\nprice=$300\n```\nRange is US$1.5M.',
+  ];
+  reasons.forEach((reason) => {
+    expandTree(modWithHost.briefDocument({ t: (k) => k, cwd: '/ws/runs/case-fx', sessionId: 's-md', p: makeProj(reason) }));
+  });
+  assert.equal(mdCalls.length, 3, 'brief call reasons route through host MarkdownText');
+  assert.equal(
+    mdCalls[0],
+    'Cash runway supports a capped pilot (\\$12k/mo); keep **stop-loss** at $k=0.05$.',
+    'currency $12k is escaped before host MarkdownText while prose bolding and latex tail stay intact',
+  );
+  assert.equal(
+    mdCalls[1],
+    'Keep CAC under \\$180k–\\$240k and inline `$99` plus already \\$50 while $$100+200$$.',
+    'currency pairs are escaped while inline code, pre-escaped dollars, and display math are preserved',
+  );
+  assert.equal(
+    mdCalls[2],
+    '```\nprice=$300\n```\nRange is US\\$1.5M.',
+    'fenced code blocks are untouched while trailing currency US$1.5M is escaped',
+  );
+
+  // Fallback <p> without host MarkdownText renders unescaped currency prose
+  const noHost = loadClientBundle({ react: hookedReact }).exported;
+  const fallbackTree = expandTree(noHost.briefDocument({ t: (k) => k, cwd: '/ws/runs/case-fx', sessionId: 's-md', p: makeProj(reasons[0]) }));
+  assert.ok(
+    textOf(fallbackTree).includes('Cash runway supports a capped pilot ($12k/mo)'),
+    'fallback paragraph keeps unescaped readable currency symbol',
+  );
+});
