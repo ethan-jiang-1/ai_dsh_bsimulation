@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `$DSH_HOME/workspaces/...` 上 `GET /bizsim/run-settings` 返回 `200 { settings: null, code: 'dsh-default-workspace' }`，`POST` 仍 400 拒绝；Composer 入口渲染中性基础文案、`SettingsTab` 提示先选择项目工作区，不再报错“未读取”。
-- 影响面: `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`
+- 影响面: `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/client.js`, `checks/test/suite-census.json`, `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `pnpm build:client && pnpm test:census && pnpm typecheck && node --test tests/contracts/cockpit-settings-client.spec.mjs tests/lib/cockpit/cockpit-cases.e2e.mjs tests/lib/cockpit/reachability.spec.mjs tests/contracts/client-modules.spec.mjs`

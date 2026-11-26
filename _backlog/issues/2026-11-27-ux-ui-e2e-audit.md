@@ -62,7 +62,7 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 | [BUG-282](../_archive/bugs/BUG-282-new-session-h0-projects-unrelated-single-run.md) | P1 | D6 | 工作区仅有 1 个无关旧案时新建空白会话 Paste BP，H0 建案前误投影该旧案并提前触发简报与自动展开 |
 | [BUG-283](../bugs/BUG-283-sidebar-session-row-mark-missing-reactive-subscription.md) | P1 | D5 / D6 | 会话建案或绑定案件后，左栏 `SessionRowMark` 与 `SessionRowHover` 未响应式出现，需整树重绘才显示 |
 | [BUG-284](../bugs/BUG-284-cases-preview-breaks-on-stale-session-id.md) | P1 | D2 | `Cases` 右画布只读预览按 `sessionId` 查询，挂接会话缺失/过期或改绑后整片简报变空白（只剩一句问题） |
-| [BUG-285](../bugs/BUG-285-default-workspace-run-settings-http-400.md) | P1 | D1 / D3 | DSH 默认工作区 `$DSH_HOME/workspaces/default` 触发 `/bizsim/run-settings` HTTP 400，导致首屏直接显示 `设置 · 未读取` |
+| [BUG-285](../_archive/bugs/BUG-285-default-workspace-run-settings-http-400.md) | P1 | D1 / D3 | DSH 默认工作区 `$DSH_HOME/workspaces/default` 触发 `/bizsim/run-settings` HTTP 400，导致首屏直接显示 `设置 · 未读取` |
 | [BUG-286](../bugs/BUG-286-markdown-currency-dollar-triggers-katex.md) | P1 | D1 / D3 | 简报正文中出现两处 `$` 货币符号（如 `$12k/mo ... $k=0.05$`）会触发宿主 `MarkdownText` KaTeX 误解析并拆碎加粗语法 |
 | [BUG-287](../bugs/BUG-287-decision-view-overlapped-by-progress-dock.md) | P1 | D3 / D5 | 切换全屏 `决策` 视图后，底部 `CaseProgressDock` 半透明叠压并透出下层未决问题正文 |
 | [BUG-288](../bugs/BUG-288-cases-keyboard-accessibility-and-escape-broken.md) | P1 | D7 | `Cases` 卡片缺少键盘可聚焦属性（`Tab` 跳过），选中卡片后按 `Esc` 无法收起右画布预览 |
