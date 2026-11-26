@@ -64,21 +64,27 @@ registry row whose path is a run is legacy and is not a project workspace.
 `src/client/client.js` is the pack's prebuilt client bundle. It injects
 `slots`, `sessions`, `sidebarRightTabs`, `locale`, and `workspaces`.
 
-- **Sidebar `Brief`**: the existing page type/Start capsule, a compact body with
-  the call, up to three crux items (status and falsifier), up to two countercase
-  lines, up to three gaps with impact/owner/due, one reliability line, the ask,
-  the next step, and the FINAL link; no tables and no `phase`/`status`/`schema`
-  words. The whole first screen is a glance; the Decision view carries the rest.
-- **Sidebar `Cases`**: a second page type (`案件` / `Cases`) with its own Start
-  capsule. It lists **project workspaces** (directories whose `runs/` holds a
-  marker or at least one run), joins each project to the bounded host
-  `/bizsim/cases` response, and lists its runs. Opening a run creates the Lead
-  session on the **project** (`sessions.create({ workspaceId, agentPreset:
-  'lead' })`), calls `POST /bizsim/session/enter` to bind the run, then
-  `uiWorkspace.openSession`. It never scans `runs/` and never registers a run as
-  a workspace. Rows group as `待你决定` (a pending HITL), `进行中`, and `已关闭`,
-  in that order; each card carries a `待你决定` tag when the projection names a
-  checkpoint. Live evidence:
+- **Unified right-sidebar `BizSim Cockpit` (`SegmentedTabs`)**: the single
+  right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 so
+  DSH restores native card descriptions) switches via native `SegmentedTabs`
+  between **Brief**, **Process**, and **Run settings**, and honors
+  `navigation.params.section` (Composer `SettingsEntry` deep-links to
+  `section: 'settings'`). **Brief** is a compact body with the call, up to three
+  crux items (status and falsifier), up to two countercase lines, up to three
+  gaps with impact/owner/due, one reliability line, the ask, the next step, and
+  the FINAL link; no tables and no `phase`/`status`/`schema` words.
+- **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
+  promoted from the narrow right rail to left-sidebar `sidebar.panellist`
+  (`dsh-bizsim-cases`, icon `BizSimMark`) + full-width `main` Master-Detail
+  panel (`ui-schedule` pattern). Left pane holds the D145-compliant New session
+  action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, with
+  `createNewCase` fallback), status filter pills, `Input` search, and
+  workspace-grouped rows; right pane renders a live read-only Brief preview on
+  selection. It still lists **project workspaces**, joins each project to the
+  bounded `/bizsim/cases` response, opens runs via `sessions.create({
+  workspaceId, agentPreset: 'lead' })` + `POST /bizsim/session/enter` +
+  `uiWorkspace.openSession`, never scans `runs/`, and never registers a run as
+  a workspace. Rows group as `待你决定`, `进行中`, and `已关闭`. Live evidence:
   [cases home](../../_backlog/_archive/research/2026-10-23-cockpit-cases-home/observation.md).
 - **One shell**: both sidebar bodies render through `CockpitShell` — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px

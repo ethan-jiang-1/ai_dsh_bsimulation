@@ -493,15 +493,11 @@ try {
   fs.writeFileSync(out, Buffer.from(captured.data, 'base64'));
   report.screenshot = path.relative(ROOT, out);
 
-  // The Start entry (Cases tab) is the first thing a new user touches, and the
-  // Decision assertions above never open it — a broken cases surface would pass
-  // this probe otherwise. It runs after the photograph so the picture keeps its
-  // meaning (a picture of the brief); a failure here still fails the probe.
-  // Open it through the host's own affordance: the pane's add-tab button (a
-  // dockkit data attribute) opens the guide, and the guide's Cases row (the
-  // pack's registered guide title, in either locale) opens the tab. Free text
-  // like a workspace name ("cases") is never a selector — that chip sits in the
-  // composer and shares the spelling by coincidence.
+  // The Start guide and the left-sidebar Cases hub are what a new user touches,
+  // and the Decision assertions above never open them. Verify both:
+  // 1) Right-sidebar Start guide (`data-dockkit-add-tab`) opens `BizSim Cockpit`
+  //    and renders the unified `BizSim` chip + `SegmentedTabs`.
+  // 2) Left-sidebar `sidebar.panellist` opens the full-width `Cases` hub.
   const addTabHit = await evaluate(`(() => {
     const button = document.querySelector('button[data-dockkit-add-tab]');
     if (!button) return { clicked: false };
@@ -509,15 +505,15 @@ try {
     return { clicked: true };
   })()`);
   if (!addTabHit.clicked) {
-    throw new Error('the pane add-tab button (data-dockkit-add-tab) was not found; the Cases entry is unreachable');
+    throw new Error('the pane add-tab button (data-dockkit-add-tab) was not found; the BizSim guide entry is unreachable');
   }
   let guideHit = null;
   for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
     await sleep(500);
     guideHit = await evaluate(`(() => {
-      const target = /^(案件|Cases)$/;
+      const target = /^(BizSim Cockpit|BizSim)$/;
       const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
-      const hit = nodes.find((node) => target.test((node.innerText || '').trim()));
+      const hit = nodes.find((node) => target.test((node.innerText || '').trim().split('\\n')[0].trim()));
       if (!hit) return { clicked: false };
       hit.click();
       return { clicked: true };
@@ -525,41 +521,66 @@ try {
   }
   if (!guideHit?.clicked) {
     const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
-    throw new Error(`the guide did not list a Cases entry; visible entries: ${JSON.stringify(labels)}`);
+    throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`);
+  }
+
+  let bizsimChip = null;
+  let segmentedTabs = false;
+  for (let attempt = 0; attempt < 8 && (!bizsimChip || !segmentedTabs); attempt += 1) {
+    await sleep(400);
+    const hubProbe = await evaluate(`(() => {
+      const chip = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+        .find((node) => /^BizSim$/.test((node.innerText || '').trim()));
+      const tabs = document.querySelector('.bsim-segmented, [data-bizsim-shell="cockpit"] [role="tablist"]');
+      return { chip: chip ? (chip.innerText || '').trim() : null, segmented: Boolean(tabs) };
+    })()`);
+    if (!bizsimChip) bizsimChip = hubProbe.chip;
+    segmentedTabs = segmentedTabs || hubProbe.segmented;
+  }
+
+  let casesHit = null;
+  for (let attempt = 0; attempt < 6 && !casesHit?.clicked; attempt += 1) {
+    await sleep(400);
+    casesHit = await evaluate(`(() => {
+      const target = /^(案件|Cases)$/;
+      const nodes = [...document.querySelectorAll('button, [role="button"], a')];
+      const hit = nodes.find((node) => target.test((node.innerText || node.getAttribute('aria-label') || '').trim()));
+      if (!hit) return { clicked: false };
+      hit.click();
+      return { clicked: true };
+    })()`);
+  }
+  if (!casesHit?.clicked) {
+    const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"]')].map((node) => (node.innerText || node.getAttribute('aria-label') || '').trim()).filter(Boolean))].slice(0, 40))()`);
+    throw new Error(`the left sidebar did not list a Cases entry; visible controls: ${JSON.stringify(labels)}`);
   }
   report.startClicked = true;
-  // The opened tab's chip attribute carries the tab's instance id (tab5), not
-  // the registered type id, so the proof pairs the chip's rendered title (the
-  // pack's guide title, in either locale) with the cases body rendering.
-  let casesChip = null;
+
   let startMarker = null;
-  for (let attempt = 0; attempt < 8 && (!casesChip || !startMarker); attempt += 1) {
+  for (let attempt = 0; attempt < 8 && !startMarker; attempt += 1) {
     await sleep(500);
     const probe = await evaluate(`(() => {
       const visible = (node) => node.getClientRects().length > 0;
-      const chip = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-        // The title chip is display:contents (no box), so getClientRects is
-        // always empty; it renders only for an open tab, which is the proof.
-        .find((node) => /^(案件|Cases)$/.test((node.innerText || '').trim()));
       const card = [...document.querySelectorAll('.bsim-case')].find(visible);
       const hint = [...document.querySelectorAll('.bsim-note')].find(visible);
+      const detail = [...document.querySelectorAll('.bsim-cases-detail')].find(visible);
       return {
-        chip: chip ? (chip.innerText || '').trim() : null,
         marker: card ? card.innerText.slice(0, 200)
-          : (hint && /^(开始一个新推演|Start a new run)/.test((hint.innerText || '').trim()) ? hint.innerText.slice(0, 200) : null),
+          : (hint && /^(开始一个新推演|Start a new run)/.test((hint.innerText || '').trim()) ? hint.innerText.slice(0, 200)
+            : (detail ? detail.innerText.slice(0, 200) : null)),
       };
     })()`);
-    if (!casesChip) casesChip = probe.chip;
     if (!startMarker) startMarker = probe.marker;
   }
-  report.startTab = casesChip;
+  report.startTab = bizsimChip;
+  report.startSegmented = segmentedTabs;
   report.startMarker = startMarker;
-  if (!casesChip) {
+  if (!bizsimChip) {
     const chips = await evaluate(`(() => [...document.querySelectorAll('[data-sidebar-right-tab]')].map((node) => node.getAttribute('data-sidebar-right-tab') + ': ' + (node.innerText || '').trim().slice(0, 30)))()`);
-    throw new Error(`the Cases tab never rendered a title chip; open tab chips: ${JSON.stringify(chips)}`);
+    throw new Error(`the BizSim tab never rendered a title chip; open tab chips: ${JSON.stringify(chips)}`);
   }
   if (!startMarker) {
-    throw new Error('the Cases tab rendered no case card and no new-run entry hint; the Start entry did not render');
+    throw new Error('the Cases main hub rendered no case card, detail pane, or new-run entry hint; the Cases entry did not render');
   }
 
   report.ok = true;

@@ -18,8 +18,8 @@ block instead of scanning the whole table.
 | host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.spec.mjs` :: enterSession binds a contained run and reports every refusal |
 | host-boundary | The host session link retries a case created later | `tests/lib/host/host-session-link.spec.mjs` :: a session with no case at the first event links after the case is created |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.e2e.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
-| cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.spec.mjs` :: the client registers four sidebar tabs and their chips |
-| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.spec.mjs` :: the client registers four sidebar tabs and their chips |
+| cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |
+| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.spec.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
 | cockpit | The FINAL read route serves a regular file inside the case | `tests/lib/cockpit/cockpit.e2e.mjs` :: final refuses a symlink outside the case and non-GET methods |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one Decision view and its session-local injection |

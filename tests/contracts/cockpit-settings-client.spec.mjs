@@ -73,7 +73,30 @@ function boot({ locale = 'zh' } = {}) {
   };
   exported.apply(ctx);
   const entry = registrations.find((registration) => registration.name === 'conversation.input.left');
-  const tab = registrations.find((registration) => registration.name === 'sidebar.right.pane.tab' && registration.key === 'bizsim-settings');
+  const rawTab = registrations.find((registration) => registration.name === 'sidebar.right.pane.tab' && registration.key === 'dsh-bizsim-pack');
+  const MountedSettingsHub = rawTab
+    ? function MountedSettingsHub(p) {
+      const el = rawTab.component(p);
+      const hubTree = el.type(el.props);
+      const findEmbedded = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (Array.isArray(node)) {
+          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
+          return null;
+        }
+        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
+        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+      };
+      const target = findEmbedded(hubTree);
+      return target ? target.type(target.props) : hubTree;
+    }
+    : null;
+  const tab = MountedSettingsHub
+    ? {
+      ...rawTab,
+      component: (props) => runtime.React.createElement(MountedSettingsHub, { ...props, navigation: { params: { section: 'settings' } } }),
+    }
+    : rawTab;
   return {
     runtime, exported, entry, tab, registrations, dictionaries: () => dictionaries,
     setLocale: (value) => {
@@ -626,7 +649,21 @@ test('the real DSH locale snapshot shape records en', async () => {
 
     const brief = b.registrations.find((registration) => registration.key === 'dsh-bizsim-pack');
     const surface = brief.component({ sessionId: SESSION, t: (key) => key, useSessions: sessionProps().useSessions });
-    const tree = await settle(b.runtime, surface.type, surface.props);
+    const UnwrappedBrief = function UnwrappedBriefTab(p) {
+      const hubTree = surface.type(p);
+      const findEmbedded = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (Array.isArray(node)) {
+          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
+          return null;
+        }
+        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
+        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+      };
+      const target = findEmbedded(hubTree);
+      return target ? target.type(target.props) : hubTree;
+    };
+    const tree = await settle(b.runtime, UnwrappedBrief, surface.props);
     const text = textOf(expand(tree), { separator: ' ', props: true });
     assert.match(text, /2 days ago/, 'an en interface still formatted the run time in zh');
   } finally {

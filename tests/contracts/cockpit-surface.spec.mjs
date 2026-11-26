@@ -90,18 +90,20 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   };
   exported.apply(ctx);
   const chips = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.equal(chips.length, 4);
-  const casesChip = chips.find((entry) => entry.key === 'dsh-bizsim-cases');
-  const node = casesChip.component();
-  assert.equal(textOf(node), '案件');
+  assert.equal(chips.length, 1);
+  const cockpitChip = chips.find((entry) => entry.key === 'dsh-bizsim-pack');
+  const node = cockpitChip.component();
+  assert.equal(textOf(node), 'BizSim');
   const mark = node.kids[0];
   assert.equal(mark.props.size, 16, 'the chip mark must be 16px');
   assert.equal(typeof mark.type, 'function');
-  const cockpitChip = chips.find((entry) => entry.key === 'dsh-bizsim-pack');
-  assert.equal(textOf(cockpitChip.component()), 'BizSim');
-  const processChip = chips.find((entry) => entry.key === 'dsh-bizsim-process');
-  assert.equal(textOf(processChip.component()), '过程');
-  assert.equal(processChip.component().kids[0].props.size, 16);
+  const panellist = registrations.find((entry) => entry.name === 'sidebar.panellist' && entry.id === 'dsh-bizsim-cases');
+  assert.ok(panellist, 'Cases must register a sidebar.panellist entry');
+  assert.equal(panellist.label(), '案件');
+  const iconEl = panellist.component({ size: 16 });
+  const iconNode = typeof iconEl.type === 'function' ? iconEl.type(iconEl.props) : iconEl;
+  assert.equal(iconNode.type, 'svg');
+  assert.equal(iconNode.props.width, 16);
 });
 
 test('the surface stylesheet is token-only, focus-visible, and motion-aware', () => {
@@ -125,6 +127,10 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /\.bsim-table-wrap\s*\{[^}]*overflow-x:\s*auto/);
   assert.match(css, /\.bsim-chip\s*\{[^}]*gap:\s*5px/);
+  assert.match(css, /\.bsim-cases-page\s*\{/);
+  assert.match(css, /\.bsim-cases-master\s*\{/);
+  assert.match(css, /\.bsim-cases-detail\s*\{/);
+  assert.match(css, /\.bsim-filter-row\s*\{/);
   assert.match(source, /bizsim-surface/);
   assert.match(source, /id=.bizsim-surface.|bizsim-surface/);
 });

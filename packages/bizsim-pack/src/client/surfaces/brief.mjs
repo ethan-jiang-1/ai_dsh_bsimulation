@@ -125,16 +125,20 @@ function objectRows(value) {
         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
       }
       var caseId = p && p.run ? p.run.id : null;
+      var header = React.createElement(SurfaceHeader, {
+        t: t,
+        title: tr(t, 'brief.title'),
+        level: [level, caseId].filter(Boolean).join(' · ') || null,
+        readiness: readiness,
+        asOf: p && p.run ? p.run.as_of : null,
+        locale: props.locale,
+      });
+      if (props.embedded) {
+        return React.createElement('div', { className: 'bsim-embedded' }, header, body);
+      }
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
-        header: React.createElement(SurfaceHeader, {
-          t: t,
-          title: tr(t, 'brief.title'),
-          level: [level, caseId].filter(Boolean).join(' · ') || null,
-          readiness: readiness,
-          asOf: p && p.run ? p.run.as_of : null,
-          locale: props.locale,
-        }),
+        header: header,
         children: body,
       });
     }

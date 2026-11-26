@@ -118,55 +118,48 @@ function boot(active = 'zh') {
   };
 }
 
-test('the client registers four sidebar tabs and their chips', () => {
+test('the client registers one unified BizSim tab, left-sidebar Cases hub, and chips', () => {
   const b = boot();
   assert.deepEqual(b.exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces']);
-  assert.equal(b.types.length, 4);
-  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
-  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process', 'bizsim-settings']);
+  assert.equal(b.types.length, 1);
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack']);
+  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit']);
   assert.equal(b.type('dsh-bizsim-pack').title(''), 'BizSim', 'the product tab keeps the product name in zh');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), 'BizSim Cockpit');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].description(), '决策简报');
-  assert.equal(b.type('dsh-bizsim-cases').title(''), '案件', 'the Cases tab title must be localized in zh');
-  assert.equal(b.type('dsh-bizsim-cases').guide[0].title(), '案件', 'the Cases guide title must be localized in zh');
-  assert.equal(b.type('dsh-bizsim-cases').guide[0].description(), '选择案件');
-  assert.equal(b.type('dsh-bizsim-process').title(''), '过程');
-  assert.equal(b.type('dsh-bizsim-process').guide[0].order, 42);
-  assert.equal(b.type('dsh-bizsim-process').guide[0].title(), '推演过程');
-  assert.equal(b.type('dsh-bizsim-process').guide[0].description(), '看这个结论怎么被生产出来');
   assert.deepEqual(b.registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',
     'conversation.hero.brand.mark',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
-    'sidebar.right.pane.tab',
-    'sidebar.right.pane.tab.title',
-    'sidebar.right.pane.tab',
-    'sidebar.right.pane.tab.title',
-    'sidebar.right.pane.tab',
-    'sidebar.right.pane.tab.title',
+    'sidebar.panellist',
+    'main',
     'conversation.input.left',
     'conversation.view',
   ]);
-  for (const id of ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']) {
-    const entry = b.type(id);
-    assert.equal(typeof entry.guide[0].icon, 'function', `${id} Start guide entry must supply a compass icon`);
-    const iconSvg = entry.guide[0].icon({ size: 22 });
-    assert.equal(iconSvg.type, 'svg');
-    assert.equal(iconSvg.props.width, 22);
-    assert.match(JSON.stringify(iconSvg), /currentColor/);
-  }
+  const entry = b.type('dsh-bizsim-pack');
+  assert.equal(typeof entry.guide[0].icon, 'function', 'dsh-bizsim-pack Start guide entry must supply a compass icon');
+  const iconSvg = entry.guide[0].icon({ size: 22 });
+  assert.equal(iconSvg.type, 'svg');
+  assert.equal(iconSvg.props.width, 22);
+  assert.match(JSON.stringify(iconSvg), /currentColor/);
+  const panellist = b.registrations.find((reg) => reg.name === 'sidebar.panellist');
+  assert.equal(panellist.id, 'dsh-bizsim-cases');
+  assert.equal(panellist.label(), '案件', 'the Cases panellist label must be localized in zh');
+  const panellistEl = panellist.component({ size: 18 });
+  const panellistSvg = typeof panellistEl.type === 'function' ? panellistEl.type(panellistEl.props) : panellistEl;
+  assert.equal(panellistSvg.type, 'svg');
+  assert.equal(panellistSvg.props.width, 18);
+  const mainHub = b.registrations.find((reg) => reg.name === 'main');
+  assert.equal(mainHub.key, 'dsh-bizsim-cases');
   assert.deepEqual(
-    b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
-    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings'],
+    b.registrations.filter((item) => item.name === 'sidebar.right.pane.tab').map((item) => item.key),
+    ['dsh-bizsim-pack'],
   );
-  const chipTitles = b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
+  const chipTitles = b.registrations.filter((item) => item.name === 'sidebar.right.pane.tab.title');
+  assert.deepEqual(chipTitles.map((item) => item.key), ['dsh-bizsim-pack']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
-  assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
-  assert.equal(textOf(chipTitles[2].component()), '过程');
-  assert.equal(textOf(chipTitles[3].component()), '推演设置');
   assert.doesNotMatch(b.source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
   assert.match(b.source, /t\('cases\.title'\)/);
   assert.match(b.source, /t\('tab\.title'\)/);
@@ -256,17 +249,19 @@ test('Chinese copy translates prose and keeps identifiers in English', () => {
   assert.equal(dictionaries.en['cases.title'], 'Cases');
   assert.equal(dictionaries.zh['phase.intake'], '立项');
   assert.equal(dictionaries.en['phase.intake'], 'Intake');
-  assert.equal(zh.type('dsh-bizsim-cases').title(''), '案件');
-  assert.equal(en.type('dsh-bizsim-cases').title(''), 'Cases');
-  assert.equal(textOf(en.registration('sidebar.right.pane.tab.title', 'dsh-bizsim-cases').component()), 'Cases');
-  assert.equal(textOf(en.registration('sidebar.right.pane.tab.title', 'dsh-bizsim-process').component()), 'Process');
+  assert.equal(zh.registration('sidebar.panellist').label(), '案件');
+  assert.equal(en.registration('sidebar.panellist').label(), 'Cases');
+  assert.equal(dictionaries.zh['process.title'], '过程');
+  assert.equal(dictionaries.en['process.title'], 'Process');
+  assert.equal(dictionaries.zh['hub.brief'], '简报');
+  assert.equal(dictionaries.en['hub.brief'], 'Brief');
 });
 
 test('the process tab is read-only and does not poll', () => {
   const b = boot();
-  const processTab = b.type('dsh-bizsim-process');
-  assert.equal(processTab.title(''), '过程');
-  assert.equal(processTab.guide[0].title(), '推演过程');
+  const hubType = b.type('dsh-bizsim-pack');
+  assert.equal(hubType.title(''), 'BizSim');
+  assert.equal(b.dictionaries().zh['process.title'], '过程');
   assert.match(b.source, /projectionUrl\([A-Za-z]+, 'process'\)|detail=process/);
   const processHook = b.source.slice(b.source.indexOf('function useProcess'), b.source.indexOf('function useCases'));
   assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
@@ -565,7 +560,7 @@ test('the store snapshot carries the classified failure', () => {
 test('unloading the client releases every tab, slot, and locale registration', () => {
   const b = boot();
   const registrationEffects = b.effects.filter((effect) => effect.label !== 'bizsim: surface styles');
-  assert.ok(registrationEffects.length >= 12, `expected registrations, got ${registrationEffects.length}`);
+  assert.ok(registrationEffects.length >= 11, `expected registrations, got ${registrationEffects.length}`);
   for (const effect of registrationEffects) {
     assert.equal(typeof effect.dispose, 'function', `effect "${effect.label}" returned no disposer`);
   }
@@ -1084,16 +1079,29 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
     };
     exported.apply(ctx);
     const props = { sessionId: 'session-audit', cwd: '/ws', t: (key) => key, locale: () => 'en', useSessions: () => '/ws' };
+    const hubSectionComponent = (HubComp) => function UnwrappedSection(sectionProps) {
+      const hubTree = HubComp(sectionProps);
+      const findEmbedded = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (Array.isArray(node)) {
+          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
+          return null;
+        }
+        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
+        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+      };
+      const target = findEmbedded(hubTree);
+      return target ? target.type(target.props) : hubTree;
+    };
     const brief = registrations.find((entry) => entry.key === 'dsh-bizsim-pack');
-    const process = registrations.find((entry) => entry.key === 'dsh-bizsim-process');
     const decision = registrations.find((entry) => entry.name === 'conversation.view');
-    assert.ok(brief && process && decision, 'the three loaded surfaces are registered');
+    assert.ok(brief && decision, 'the loaded cockpit hub and Decision view are registered');
     const briefSurface = brief.component(props);
-    const processSurface = process.component(props);
+    const processSurface = brief.component({ ...props, navigation: { params: { section: 'process' } } });
     const trees = await settleAll(runtime, [
-      { Component: briefSurface.type, props: briefSurface.props },
+      { Component: hubSectionComponent(briefSurface.type), props: briefSurface.props },
       { Component: decision.component, props },
-      { Component: processSurface.type, props: processSurface.props },
+      { Component: hubSectionComponent(processSurface.type), props: processSurface.props },
     ]);
     const found = trees.map((tree) => hrefs(tree));
     assert.deepEqual(found, [
@@ -1147,6 +1155,23 @@ function mountTab(harness, key, props) {
   const registration = harness.registrations.find((entry) => entry.key === key);
   assert.ok(registration, `tab ${key} is not registered`);
   const element = registration.component(props);
+  if (key === 'dsh-bizsim-pack') {
+    const Unwrapped = function UnwrappedHubTab(p) {
+      const hubTree = element.type(p);
+      const findEmbedded = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (Array.isArray(node)) {
+          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
+          return null;
+        }
+        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
+        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+      };
+      const target = findEmbedded(hubTree);
+      return target ? target.type(target.props) : hubTree;
+    };
+    return settle(harness.runtime, Unwrapped, element.props);
+  }
   return settle(harness.runtime, element.type, element.props);
 }
 
@@ -1264,9 +1289,10 @@ test('a not-ready run still shows the fetched phase rail and checks', async () =
     return { ok: true, status: 200, json: async () => body };
   };
   try {
-    const tree = await mountTab(harness, 'dsh-bizsim-process', {
+    const tree = await mountTab(harness, 'dsh-bizsim-pack', {
       sessionId: 'session-x',
       useSessions: (selector) => selector({ byId: { 'session-x': { cwd: '/ws' } } }),
+      navigation: { params: { section: 'process' } },
       t: (key) => key,
       locale: () => 'en',
     });
@@ -1553,11 +1579,25 @@ test('the sidebar and Process tab render a session projection without a cwd', as
     exported.apply(decisionContext(registrations));
     const props = { sessionId: 'session-9', cwd: undefined, t: (key) => key, locale: () => 'en' };
     const results = [];
-    for (const key of ['dsh-bizsim-pack', 'dsh-bizsim-process']) {
-      const entry = registrations.find((item) => item.key === key);
-      assert.ok(entry, `${key} registers`);
-      const surface = entry.component(props);
-      results.push(await settle(runtime, surface.type, surface.props));
+    const hubEntry = registrations.find((item) => item.key === 'dsh-bizsim-pack');
+    assert.ok(hubEntry, 'dsh-bizsim-pack registers');
+    const unwrapHub = (HubComp) => function UnwrappedSessionTab(p) {
+      const hubTree = HubComp(p);
+      const findEmbedded = (node) => {
+        if (!node || typeof node !== 'object') return null;
+        if (Array.isArray(node)) {
+          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
+          return null;
+        }
+        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
+        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+      };
+      const target = findEmbedded(hubTree);
+      return target ? target.type(target.props) : hubTree;
+    };
+    for (const navProps of [props, { ...props, navigation: { params: { section: 'process' } } }]) {
+      const surface = hubEntry.component(navProps);
+      results.push(await settle(runtime, unwrapHub(surface.type), surface.props));
     }
     for (const tree of results) {
       assert.doesNotMatch(JSON.stringify(tree), /brief\.noWorkspace/, 'a session projection renders without a cwd');
@@ -1592,11 +1632,13 @@ test('the documented sidebar tabs match the registered tabs', () => {
     fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
     fs.readFileSync(at('docs/design/40-cockpit.md'), 'utf8'),
   ].join('\n');
-  for (const label of ['BizSim Cockpit', 'Cases', 'Process', 'Run settings']) {
+  for (const label of ['BizSim Cockpit', 'Cases', 'Process', 'Run settings', 'SegmentedTabs']) {
     assert.match(docs, new RegExp(label), `the docs omit ${label}`);
   }
   assert.doesNotMatch(docs, /New simulation|新建推演/, 'the docs still list the retired entry');
-  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack']);
+  assert.ok(b.registrations.some((entry) => entry.name === 'sidebar.panellist' && entry.id === 'dsh-bizsim-cases'));
+  assert.ok(b.registrations.some((entry) => entry.name === 'main' && entry.key === 'dsh-bizsim-cases'));
 });
 
 test('openCase and createNewCase fall back to HTTP status when error response body is not JSON', async () => {
@@ -1834,4 +1876,122 @@ test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRe
     resetStore();
   }
   loadClientBundle({ react: hookedReact });
+});
+
+test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, and Cases main hub filters, previews, and starts Lead sessions', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const startCalls = [];
+  const tabOpens = [];
+  const regs = [];
+  const mockPrims = {
+    Button: (p) => ({ type: 'dsh-btn', props: p }),
+    Tag: (p) => ({ type: 'dsh-tag', props: p }),
+    Input: (p) => ({ type: 'dsh-input', props: p }),
+    SegmentedTabs: (p) => ({ type: 'dsh-segtabs', props: p }),
+    StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    MarkdownText: (p) => ({ type: 'dsh-md', props: p }),
+  };
+  const hubMod = createClient(runtime.React, mockPrims);
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { path: '/ws/runs/case-a', isRun: true, slug: 'case-alpha', question: 'Expand to APAC?', phase: 'reviewed', updatedAt: '2026-11-26T00:00:00Z', ready: 'ready', session: 'linked', sessionId: 's-1', pending: { type: 'review_route' }, error: null },
+              { path: '/ws/runs/case-b', isRun: true, slug: 'case-beta', question: 'Acquire rival?', phase: 'closed', updatedAt: '2026-11-25T00:00:00Z', ready: 'ready', session: 'linked', sessionId: 's-2', pending: null, error: null },
+            ],
+          }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-alpha', path: '/ws/runs/case-a', as_of: '2026-11-26T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'Strong margin' }, crux: [], gaps: [], ask: { question: 'Approve?', options: [] } },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: { type: 'review_route' } },
+        reliability: { evidence: { state: 'ok', usable: 1, conditional: 0, total: 1 }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+        provenance: { sources: [] },
+        audit: { dids: 0, decisions: 0 },
+        final: { exists: true },
+        errors: [],
+      }),
+    };
+  };
+  try {
+    hubMod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-1': { cwd: '/ws' } } }) }, create: async () => 's-new' },
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'Workspace 1' }], phase: 'ready' }), subscribe: () => () => {} } },
+      get: (name) => name === 'uiWorkspace' ? { startSession: (wsId, opts) => startCalls.push({ wsId, opts }), openSession: () => {} } : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: (kind, opts) => tabOpens.push({ kind, opts }) },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    // Composer SettingsEntry deep-links into bizsim-cockpit section: 'settings'
+    const settingsEntry = regs.find((r) => r.name === 'conversation.input.left');
+    const entryTree = settingsEntry.component({ sessionId: 's-1' });
+    const entryEl = entryTree.type(entryTree.props);
+    entryEl.props.onClick();
+    assert.deepEqual(tabOpens[0], { kind: 'bizsim-cockpit', opts: { params: { section: 'settings' } } });
+
+    // CockpitHub renders SegmentedTabs (brief | process | settings) & honors navigation.params.section
+    const hub = regs.find((r) => r.name === 'sidebar.right.pane.tab' && r.key === 'dsh-bizsim-pack');
+    const hubEl = hub.component({ sessionId: 's-1', navigation: { params: { section: 'settings' } } });
+    const hubTree = expand(await settle(runtime, hubEl.type, hubEl.props));
+    const seg = findNode(hubTree, (n) => n.type === 'dsh-segtabs');
+    assert.ok(seg, 'CockpitHub must render DshSegmentedTabs');
+    assert.deepEqual(seg.props.items.map((i) => i.value), ['brief', 'process', 'settings']);
+    assert.equal(seg.props.value, 'settings');
+
+    // Cases main hub filters, searches, renders right-pane preview, and starts Lead session via uiWorkspace.startSession
+    const expandHubTree = (node) => {
+      if (node === null || node === undefined || typeof node === 'string' || typeof node === 'number') return node;
+      if (Array.isArray(node)) return node.map(expandHubTree);
+      if (typeof node.type === 'function') {
+        const children = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
+        return expandHubTree(node.type({ ...(node.props ?? {}), children }));
+      }
+      return { ...node, kids: (node.kids ?? []).map(expandHubTree) };
+    };
+    const casesMain = regs.find((r) => r.name === 'main' && r.key === 'dsh-bizsim-cases');
+    assert.ok(casesMain, 'Cases must register in main slot');
+    const cEl = casesMain.component({ sessionId: 's-1' });
+    const settledCases = await settle(runtime, cEl.type, cEl.props);
+    const cTree = expandHubTree(settledCases);
+    const searchInput = findNode(cTree, (n) => n.type === 'dsh-input');
+    assert.ok(searchInput, 'Cases main hub must render DshInput search');
+    const newBtn = findNode(cTree, (n) => n.type === 'dsh-btn' && String(textOf(n, { props: true })).includes('cases.newSession'));
+    assert.ok(newBtn, 'Cases main hub must render New session CTA');
+    newBtn.props.onClick();
+    assert.deepEqual(startCalls[0], { wsId: undefined, opts: { agentPreset: 'lead' } });
+    const detailPane = findNode(cTree, (n) => n.type === 'aside' && String(n.props?.className || '').includes('bsim-cases-detail'));
+    assert.ok(detailPane, 'Cases main hub must render right-pane detail container');
+
+    // Selecting a case renders its live preview in the right detail pane
+    const firstCard = findNode(settledCases, (n) => typeof n.props?.onSelect === 'function');
+    assert.ok(firstCard, 'CaseCard must wire onSelect for Master-Detail selection');
+    firstCard.props.onSelect('/ws/runs/case-a');
+    const selectedTree = expandHubTree(await settle(runtime, cEl.type, cEl.props));
+    const detailHead = findNode(selectedTree, (n) => String(n.props?.className || '').includes('bsim-cases-detail-head'));
+    assert.ok(detailHead, 'Selecting a case must open the right-pane detail header');
+    assert.match(textOf(selectedTree, { separator: ' ', props: true }), /case-alpha/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
 });

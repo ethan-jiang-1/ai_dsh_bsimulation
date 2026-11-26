@@ -2,15 +2,22 @@
 
 `client.js` is the pack's generated browser bundle; its source is the ES module
 graph in this directory (`pnpm build:client`). The bundle registers
-four right-sidebar tab types — **BizSim Cockpit**, **Cases**, **Process**, and
-**Run settings** — and one conversation view, **Decision**: `BizSim Cockpit` fetches
-`/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the
-`案件`/`Cases` page lists the registered project workspaces, posts their bounded
-paths to `/bizsim/cases`, and opens one through `sessions.create` +
-`uiWorkspace.openSession`; the `过程`/`Process` page reads the bounded process
-projection; the `Decision` entry is the `conversation.view` that renders the case
-document in the reading column. Every title comes from the `bizsim` dictionary
-(`tab.title`, `tab.guide`, `cases.title`); no tab label is a literal.
+one unified right-sidebar tab (`bizsim-cockpit` / **BizSim Cockpit**) with
+native `SegmentedTabs` switching **Brief**, **Process**, and **Run settings**,
+one left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) + full-width `main`
+**Cases** Master-Detail hub, and one conversation view, **Decision**: `BizSim
+Cockpit` fetches `/bizsim/projection?run=<session cwd>` and links to
+`/bizsim/final` (and opens DSH document preview via `openResource`); the left
+`案件`/`Cases` hub lists registered project workspaces, posts their bounded
+paths to `/bizsim/cases`, offers status filters, `Input` search, right-pane
+read-only Brief preview, and opens cases through `sessions.create` +
+`uiWorkspace.openSession` (plus New session via `uiWorkspace.startSession`);
+the **Process** section reads the bounded process projection; **Run settings**
+persists `_run-settings.json` per workspace; and **Decision** renders the full
+case document in the reading column. Keeping right-sidebar entries within DSH's
+4-card Start limit restores native host card descriptions automatically. Every
+title comes from the `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`);
+no tab label is a literal.
 
 ## Modules
 
@@ -32,8 +39,9 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `surfaces/brief.mjs` | Brief and Decision documents |
 | `surfaces/cases.mjs` | the Cases page |
 | `surfaces/actions.mjs` | open/choose/create entry actions |
-| `surfaces/process.mjs` | the Process page and document |
-| `surfaces/settings.mjs` | the settings page and composer entry |
+| `surfaces/process.mjs` | the Process section and document |
+| `surfaces/settings.mjs` | the Run settings section and composer entry |
+| `surfaces/cockpit-hub.mjs` | unified right-sidebar `BizSim` `SegmentedTabs` hub |
 | `registration.mjs` | `apply` and the slot/registry contributions |
 | `index.mjs` | `createClient(react)`: the module the tests import |
 

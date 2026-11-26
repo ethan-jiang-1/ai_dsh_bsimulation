@@ -129,13 +129,17 @@ import { fill, tr } from '../style.mjs';
         ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.localeUnrecorded'))
         : null;
 
+      var content = React.createElement('div', null,
+        React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.subtitle')),
+        localeProblem,
+        body);
+      if (props.embedded) {
+        return React.createElement('div', { className: 'bsim-embedded' }, content);
+      }
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'settings.title'), locale: props.locale }),
-        children: React.createElement('div', null,
-          React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.subtitle')),
-          localeProblem,
-          body),
+        children: content,
       });
     }
 

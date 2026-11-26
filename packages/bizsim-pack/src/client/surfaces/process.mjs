@@ -53,16 +53,20 @@ export function ProcessTab(props) {
       } else {
         body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument });
       }
+      var header = React.createElement(SurfaceHeader, {
+        t: t,
+        title: tr(t, 'process.title'),
+        level: level,
+        readiness: readiness,
+        asOf: p && p.run ? p.run.as_of : null,
+        locale: props.locale,
+      });
+      if (props.embedded) {
+        return React.createElement('div', { className: 'bsim-embedded' }, header, body);
+      }
       return React.createElement(CockpitShell, {
         kind: 'process',
-        header: React.createElement(SurfaceHeader, {
-          t: t,
-          title: tr(t, 'process.title'),
-          level: level,
-          readiness: readiness,
-          asOf: p && p.run ? p.run.as_of : null,
-          locale: props.locale,
-        }),
+        header: header,
         children: body,
       });
     }

@@ -2,15 +2,15 @@
 
 import { React } from './react.mjs';
 import { openCaseDocument } from './dsh-primitives.mjs';
-import { CASES_ID, CASES_KIND, ID, KIND, NS, PROCESS_ID, PROCESS_KIND, SETTINGS_ID, SETTINGS_KIND, VIEW_ID } from './constants.mjs';
+import { CASES_ID, ID, KIND, NS, VIEW_ID } from './constants.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
 import { chooseProject, createNewCase, openCase } from './surfaces/actions.mjs';
-import { Brief, DecisionView } from './surfaces/brief.mjs';
-import { Cases } from './surfaces/cases.mjs';
-import { ProcessTab } from './surfaces/process.mjs';
-import { SettingsEntry, SettingsTab } from './surfaces/settings.mjs';
+import { DecisionView } from './surfaces/brief.mjs';
+import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
+import { CockpitHub } from './surfaces/cockpit-hub.mjs';
+import { SettingsEntry } from './surfaces/settings.mjs';
 import { ZH } from './dictionaries-zh.mjs';
 import { EN } from './dictionaries-en.mjs';
 
@@ -85,7 +85,12 @@ import { EN } from './dictionaries-en.mjs';
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
-            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
+            return React.createElement(CockpitHub, Object.assign({}, props, {
+              t: t,
+              locale: localeId,
+              localeSubscribe: localeSubscribe,
+              openDocument: openDocument,
+            }));
           });
         });
       }, 'bizsim-cockpit: tab body');
@@ -97,100 +102,39 @@ import { EN } from './dictionaries-en.mjs';
         });
       }, 'bizsim-cockpit: tab title');
       ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({
-          id: CASES_ID,
-          kind: CASES_KIND,
-          title: function () { return t('cases.title'); },
-          guide: [{
+        return ctx.slots.inject('sidebar.panellist', function () {
+          return ctx.slots.register({
+            name: 'sidebar.panellist',
             id: CASES_ID,
-            order: 41,
-            icon: BizSimMark,
-            title: function () { return t('cases.title'); },
-            description: function () { return t('cases.guide'); },
-          }],
+            order: 20,
+            label: function () { return t('cases.title'); },
+          }, CasesNavIcon);
         });
-      }, 'bizsim-cases: tab type');
+      }, 'bizsim-cases: sidebar panellist');
       ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: CASES_ID }, function (props) {
+        var onNewSimulation = function () {
+          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined;
+          if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
+            uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
+            return Promise.resolve(null);
+          }
+          return createNewCase(ctx, {});
+        };
+        return ctx.slots.inject('main', function () {
+          return ctx.slots.register({ name: 'main', key: CASES_ID }, function (props) {
             return React.createElement(Cases, Object.assign({}, props, {
               t: t,
               locale: localeId,
               workspaces: workspaces,
               openCase: openSelected,
+              openDocument: openDocument,
+              onNewSimulation: onNewSimulation,
               onCreate: function (input) { return createNewCase(ctx, input); },
               pickProject: function () { return chooseProject(ctx); },
             }));
           });
         });
-      }, 'bizsim-cases: tab body');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () {
-            return chipNode(t('cases.title'));
-          });
-        });
-      }, 'bizsim-cases: tab title');
-      ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({
-          id: PROCESS_ID,
-          kind: PROCESS_KIND,
-          title: function () { return t('process.title'); },
-          guide: [{
-            id: PROCESS_ID,
-            order: 42,
-            icon: BizSimMark,
-            title: function () { return t('process.guide'); },
-            description: function () { return t('process.guideDesc'); },
-          }],
-        });
-      }, 'bizsim-process: tab type');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROCESS_ID }, function (props) {
-            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
-          });
-        });
-      }, 'bizsim-process: tab body');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: PROCESS_ID }, function () {
-            return chipNode(t('process.title'));
-          });
-        });
-      }, 'bizsim-process: tab title');
-      ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({
-          id: SETTINGS_ID,
-          kind: SETTINGS_KIND,
-          title: function () { return t('settings.title'); },
-          guide: [{
-            id: SETTINGS_ID,
-            order: 40,
-            icon: BizSimMark,
-            title: function () { return t('settings.title'); },
-            description: function () { return t('settings.subtitle'); },
-          }],
-        });
-      }, 'bizsim-settings: tab type');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: SETTINGS_ID }, function (props) {
-            return React.createElement(SettingsTab, Object.assign({}, props, {
-              t: t,
-              locale: localeId,
-              localeSubscribe: localeSubscribe,
-            }));
-          });
-        });
-      }, 'bizsim-settings: tab body');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: SETTINGS_ID }, function () {
-            return chipNode(t('settings.title'));
-          });
-        });
-      }, 'bizsim-settings: tab title');
+      }, 'bizsim-cases: main panel');
       ctx.effect(function () {
         return ctx.slots.inject('conversation.input.left', function () {
           return ctx.slots.register({
@@ -206,7 +150,7 @@ import { EN } from './dictionaries-en.mjs';
               title: t('settings.title'),
               locale: localeId,
               localeSubscribe: localeSubscribe,
-              open: function () { ctx.sidebarRight.openTab(SETTINGS_KIND); },
+              open: function () { ctx.sidebarRight.openTab(KIND, { params: { section: 'settings' } }); },
             }));
           });
         });
