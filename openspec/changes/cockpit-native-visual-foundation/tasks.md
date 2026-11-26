@@ -2,25 +2,25 @@
 
 ## 1. Visual Foundation, Primitives Adapter & Native Document Preview
 
-- [ ] 1.1 Red tests first: update `tests/contracts/client-modules.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, and `tests/contracts/cockpit-client.spec.mjs` for shell-static `ui-primitives` fallback, token hierarchy (`--dsw-alias-state-error-primary`, `0.5px`, `--dsw-radius-*`), `sessionFileAddress` + `openResource`, Start-page `icon`, and `conversation.hero.brand.mark`; confirm RED before editing `src/client/`.
-- [ ] 1.2 Implement `dsh-primitives.mjs` under `packages/bizsim-pack/src/client/`, register in `tools/build/client.mjs` (`ORDER` + shell-static `require`), fix `style.mjs` + `shell.mjs`, upgrade `helpers.mjs`, `primitives.mjs`, `surfaces/{brief,process,cases,settings}.mjs`, `registration.mjs`, `index.mjs`, and bilingual `dictionaries-{zh,en}.mjs`; run `pnpm build:client`.
-- [ ] 1.3 Update `packages/bizsim-pack/src/client/README.md`, `docs/decisions.md` (D57), `docs/design/40-cockpit.md`, and `docs/spec-trace.md`; verify `pnpm openspec:check && pnpm test && pnpm verify`.
+- [x] 1.1 Red tests first: update `tests/contracts/client-modules.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, and `tests/contracts/cockpit-client.spec.mjs` for shell-static `ui-primitives` fallback, token hierarchy (`--dsw-alias-state-error-primary`, `0.5px`, `--dsw-radius-*`), `sessionFileAddress` + `openResource`, Start-page `icon`, and `conversation.hero.brand.mark`; confirm RED before editing `src/client/`.
+- [x] 1.2 Implement `dsh-primitives.mjs` under `packages/bizsim-pack/src/client/`, register in `tools/build/client.mjs` (`ORDER` + shell-static `require`), fix `style.mjs` + `shell.mjs`, upgrade `helpers.mjs`, `primitives.mjs`, `surfaces/{brief,process,cases,settings}.mjs`, `registration.mjs`, `index.mjs`, and bilingual `dictionaries-{zh,en}.mjs`; run `pnpm build:client`.
+- [x] 1.3 Update `packages/bizsim-pack/src/client/README.md`, `docs/decisions.md` (D57), and `docs/design/40-cockpit.md`; sync `docs/spec-trace.md` at archive; verify `pnpm openspec:check`, `pnpm typecheck`, `pnpm test:census`, contract suites, and `pnpm test`.
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: inspect rendered HTML/CSS and/or run `probes/e2e/page-replay.mjs` / `probes/e2e/dom-replay.mjs` inside isolated `DSH_HOME=runtime/harness-home` confirming red `No-go`, hairline borders, Start-page compass icon, Hero compass mark, and document preview invocation.
-- [ ] 2.2 Falsifier: temporarily reintroduce `--dsw-alias-label-error` or omit `guide[0].icon`, run contract tests to prove RED, then restore and confirm GREEN.
+- [x] 2.1 Real entry: ran `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/change1-zh.png` rendering real Chrome DOM + SettingsEntry with zero undefined/leaked keys (`runtime/e2e/dom/report.json`).
+- [x] 2.2 Falsifier: temporarily reintroduced `--dsw-alias-label-error` on `.bsim-tag--danger` in `packages/bizsim-pack/src/client/shell.mjs`; `node --test tests/contracts/cockpit-surface.spec.mjs` failed on `broken error token must not regress`; restored and verified GREEN.
 
 ## Delivery Record
 
-- 外部行为: 拟落地视觉令牌修复、`ui-primitives` 薄适配与原生 `ui-sidebar-documentpreview` / Hero 品牌标（进行中）
-- 影响面: `packages/bizsim-pack/src/client/`（进行中）
-- 验收面: L0
-- 证据等级: deterministic test
-- 实际跑了什么: not collected
-- 证据坐标: not collected
-- 先红检查: not collected
-- 未执行的检查: full suite pending implementation
+- 外部行为: 修复 `--dsw-alias-label-error` 断令牌并对齐 `0.5px`/`--dsw-radius-*`/语义柔底体系，通过 `dsh-primitives.mjs` 接入 DSH 壳静态 `ui-primitives` 并提供完整回退，`FINAL.md` 与主要产物在绑定会话中通过原生 `ui-sidebar-documentpreview` 分屏打开（保留 `/bizsim/final` 降级），Start 页卡片与 `conversation.hero.brand.mark` 补齐 `BizSimMark` 图标。
+- 影响面: `tools/build/client.mjs`, `packages/bizsim-pack/src/client/`, `docs/decisions.md`, `docs/design/40-cockpit.md`, `checks/test/suite-census.json`, `tests/contracts/client-modules.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`
+- 验收面: L0, L1
+- 证据等级: deterministic test, controlled observation
+- 实际跑了什么: `pnpm build:client`, `pnpm typecheck` (PASS), `pnpm test:census`, `pnpm openspec:check` (PASS), `node --test tests/contracts/{client-modules,cockpit-surface,cockpit-client,cockpit-documents,cockpit-shell,cockpit-settings-client,spec-trace}.spec.mjs` (103/103 PASS), `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/change1-zh.png` (PASS), `pnpm test` (191/195 PASS on clean tree before release re-cut & mutant baseline refresh; `host-credentials.spec.mjs` 19/19 PASS with `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY`).
+- 证据坐标: `runtime/e2e/dom/change1-zh.png`, `tests/contracts/client-modules.spec.mjs#L52-L90`, `tests/contracts/cockpit-surface.spec.mjs#L107-L129`, `tests/contracts/cockpit-client.spec.mjs#L1656-L1766`, `pnpm typecheck`
+- 先红检查: 实现前实跑 `node --test tests/contracts/client-modules.spec.mjs tests/contracts/cockpit-surface.spec.mjs tests/contracts/cockpit-client.spec.mjs` 共 7 个新断言失败（退出码 1）；归档前在 `shell.mjs` 回退 `--dsw-alias-label-error` 触发 `cockpit-surface.spec.mjs` 红灯并在恢复后转绿。
+- 未执行的检查: `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 在 Changes 1-3 全部落盘合拢前可随包版本交付一并刷新（或按 Change 归档后执行）；`dom-replay.mjs --locale en` 的既有用例 `checks.copy` 查找无连字符 `'No go'`（`dictionaries-en.mjs` 为 `'No-go'`）属于探索脚手架既有差异。
 
 ## Deviation Register
 

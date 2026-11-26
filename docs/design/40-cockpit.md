@@ -88,15 +88,14 @@ registry row whose path is a run is legacy and is not a project workspace.
   Live evidence:
   [BUG-001 shell check](../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 - **Visual system**: one token-only `bizsim-` stylesheet injected by
-  `apply(ctx)` (no hex, no build step). The Brief is a document: header (mark,
-  title, level, readiness `Tag`, relative time), a filled hero (recommendation
-  `Tag`, confidence meter, reason, owner/clock/review rows), hairline sections,
-  an inset ask panel, and a sticky FINAL footer. Recommendation maps `go` →
-  success, `conditional_go` → warn, `no_go` → danger,
-  `insufficient_evidence` → neutral; confidence is text plus a 3-dot meter.
-  Loading is a skeleton; error/legacy/`not_ready`/degraded use readable state
-  blocks. The Cases list uses the same header/state language with a phase dot,
-  readiness `Tag`, relative updated time, a count, and the per-case open button.
+  `apply(ctx)` (no hex, `0.5px` neutral hairlines, `--dsw-radius-*` corners,
+  `--dsw-alias-state-error-primary`, semantic `-tertiary` soft fills, and
+  `--dsw-alias-link`) paired with `dsh-primitives.mjs` wrapping shell-static
+  `@deepseek-ai/dsh-client-ui-primitives` (zero runtime npm dep; HTML fallback
+  when absent). `FINAL.md` and case evidence artifacts open in DSH native
+  `ui-sidebar-documentpreview` via `ctx.sidebarRight.openResource` when bound,
+  keeping `/bizsim/final` as fallback. Start-page `guide` entries carry
+  `BizSimMark` icons.
   **Theme**: the bundle never pins a palette; every color is a `--dsw-alias-*`
   token, and a dedicated profile keeps `ui-theme preference: system` so light
   and dark follow the browser. Status tags are colored outlines (transparent
@@ -149,10 +148,11 @@ client owner; no shell fork and no global DSH change.
 
 ## Brand
 
-The pack occupies DSH's root-scoped `sidebar.brand.mark` and `sidebar.brand.name`
-slots: a compass mark and `BizSim` in the expanded sidebar and the collapsed
-rail. The host document title stays `DSH Local Build`; no shell fork, no vendor
-edit. Live evidence:
+The pack occupies DSH's root-scoped `sidebar.brand.mark`, `sidebar.brand.name`,
+and `conversation.hero.brand.mark` (`priority: -1`) slots: a compass mark and
+`BizSim` in the expanded sidebar, the collapsed rail, and the blank-session
+hero mark, keeping hero copy and host document title (`DSH Local Build`)
+host-owned. No shell fork, no vendor edit. Live evidence:
 [brand check](../../_backlog/_archive/research/2026-10-23-cockpit-brand/observation.md).
 
 ## Language

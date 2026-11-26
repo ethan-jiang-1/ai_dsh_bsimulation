@@ -17,6 +17,7 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | Module | Role |
 |---|---|
 | `react.mjs` | the React runtime seam; `createClient(react)` installs it |
+| `dsh-primitives.mjs` | optional host `@deepseek-ai/dsh-client-ui-primitives` seam + safe fallbacks & resource URI helpers |
 | `constants.mjs` | ids, kinds, limits, and the section map |
 | `dictionaries-zh.mjs` | the zh dictionary (`bizsim` namespace) |
 | `dictionaries-en.mjs` | the en dictionary; key parity is tested |

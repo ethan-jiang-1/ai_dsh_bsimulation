@@ -59,7 +59,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d54"></a>D54 | Review shows A/M/R; cap A/M 4 and total 6 | [h](home.md#d54) |
 | <a id="d55"></a>D55 | `openspec:archive` owns check, archive, index, card link | [h](home.md#d55) |
 | <a id="d56"></a>D56 | Tab body owns scroll via `CockpitShell`; host clips | [h](home.md#d56) |
-| <a id="d57"></a>D57 | Token-only stylesheet; no `ui-primitives`, no boot dep | [h](home.md#d57) |
+| <a id="d57"></a>D57 | Shell-static `ui-primitives` via fallback adapter; token CSS, no runtime dep | [h](home.md#d57) |
 | <a id="d58"></a>D58 | `pnpm pack` tarball; `engines.dsh` is the only source | [h](home.md#d58) |
 | <a id="d59"></a>D59 | Pack identity fails closed; compatibility is schema (D69) | [h](home.md#d59) |
 | <a id="d60"></a>D60 | Standalone L2: setup composes a home/web profile | [h](home.md#d60) |

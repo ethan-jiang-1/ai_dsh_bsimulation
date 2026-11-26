@@ -367,7 +367,7 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 48
+      "tests": 50
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",

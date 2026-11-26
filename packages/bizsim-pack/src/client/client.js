@@ -12,6 +12,229 @@ function setReact(react) {
   React = react;
 }
 
+// DSH UI primitives runtime seam and safe fallback wrappers.
+// Consumers pass host primitives through `createClient(react, primitives)`.
+
+
+/** @type {any} */
+let PRIMITIVES = null;
+
+function setDshPrimitives(mod) {
+  PRIMITIVES = mod && typeof mod === 'object' ? mod : null;
+}
+
+function hasDshPrimitives() {
+  return Boolean(PRIMITIVES && (PRIMITIVES.Button || PRIMITIVES.Tag || PRIMITIVES.StateDot));
+}
+
+function mergeClass() {
+  var out = [];
+  for (var i = 0; i < arguments.length; i += 1) {
+    if (arguments[i]) out.push(arguments[i]);
+  }
+  return out.length ? out.join(' ') : undefined;
+}
+
+function dshIcon(name, props) {
+  var Icon = PRIMITIVES && PRIMITIVES[name];
+  if (typeof Icon === 'function') return React.createElement(Icon, props || { size: 16 });
+  return null;
+}
+
+function DshButton(props) {
+  var variant = props.variant || 'ghost';
+  var HostButton = PRIMITIVES && PRIMITIVES.Button;
+  if (typeof HostButton === 'function') {
+    var nextProps = {
+      variant: variant,
+      size: props.size || 'sm',
+      className: props.className,
+      disabled: props.disabled,
+      onClick: props.onClick,
+      title: props.title,
+      type: props.type || 'button',
+      'aria-label': props['aria-label'],
+      'aria-expanded': props['aria-expanded'],
+      'aria-haspopup': props['aria-haspopup'],
+    };
+    if (props.icon !== undefined) nextProps.icon = props.icon;
+    return React.createElement(HostButton, nextProps, props.children);
+  }
+  var fallbackClass = mergeClass(
+    'bsim-button',
+    variant === 'primary' ? 'bsim-button--primary' : '',
+    props.className,
+  );
+  return React.createElement('button', {
+    type: props.type || 'button',
+    className: fallbackClass,
+    disabled: props.disabled,
+    onClick: props.onClick,
+    title: props.title,
+    'aria-label': props['aria-label'],
+    'aria-expanded': props['aria-expanded'],
+    'aria-haspopup': props['aria-haspopup'],
+  }, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
+}
+
+var TAG_TONES = {
+  neutral: 'neutral',
+  success: 'success',
+  warn: 'warning',
+  warning: 'warning',
+  danger: 'danger',
+  info: 'info',
+  outline: 'outline',
+  solid: 'solid',
+  quiet: 'quiet',
+};
+
+function DshTag(props) {
+  var rawTone = props.tone || 'neutral';
+  var HostTag = PRIMITIVES && PRIMITIVES.Tag;
+  if (typeof HostTag === 'function') {
+    return React.createElement(HostTag, {
+      tone: TAG_TONES[rawTone] || 'neutral',
+      className: props.className,
+    }, props.children);
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-tag', 'bsim-tag--' + rawTone, props.className),
+  }, props.children);
+}
+
+var DOT_STATES = {
+  done: 'done',
+  completed: 'done',
+  active: 'ongoing',
+  current: 'ongoing',
+  ongoing: 'ongoing',
+  rework: 'warning',
+  warn: 'warning',
+  warning: 'warning',
+  blocked: 'error',
+  error: 'error',
+};
+
+function DshStateDot(props) {
+  var raw = String(props.state || 'idle').replace(/[^a-z_]/gi, '');
+  var HostDot = PRIMITIVES && PRIMITIVES.StateDot;
+  if (typeof HostDot === 'function') {
+    return React.createElement(HostDot, {
+      state: DOT_STATES[raw] || 'idle',
+      size: props.size,
+      appearance: props.appearance,
+      className: props.className,
+    });
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-dot', 'bsim-dot--' + raw.replace(/[^a-z]/g, ''), props.className),
+    style: props.style,
+  });
+}
+
+var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+
+function DshMarkdown(props) {
+  var content = props.text === null || props.text === undefined ? '' : String(props.text);
+  var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
+  if (typeof HostMd === 'function') {
+    return React.createElement(HostMd, {
+      text: content,
+      streaming: false,
+      labels: MD_LABELS,
+      variant: props.variant || 'body',
+    });
+  }
+  return React.createElement('p', { className: props.className || 'bsim-hero-reason' }, content);
+}
+
+function DshPathLabel(props) {
+  var value = props.path === null || props.path === undefined ? '' : String(props.path);
+  var HostPath = PRIMITIVES && PRIMITIVES.PathLabel;
+  if (typeof HostPath === 'function') {
+    return React.createElement(HostPath, { path: value, className: props.className });
+  }
+  return React.createElement('code', { className: props.className || 'bsim-path' }, value);
+}
+
+function DshSegmentedTabs(props) {
+  var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
+  if (typeof HostTabs === 'function') {
+    return React.createElement(HostTabs, {
+      items: props.items,
+      value: props.value,
+      onChange: props.onChange,
+      label: props.label || '',
+      className: props.className,
+    });
+  }
+  return React.createElement('div', {
+    role: 'tablist',
+    'aria-label': props.label || '',
+    className: mergeClass('bsim-seg-tabs', props.className),
+  }, (props.items || []).map(function (item) {
+    var active = item.value === props.value;
+    return React.createElement('button', {
+      key: item.value,
+      id: item.id,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': active,
+      'aria-controls': item.panelId,
+      className: mergeClass('bsim-seg-tab', active ? 'bsim-seg-tab--active' : ''),
+      onClick: function () { props.onChange(item.value); },
+    }, item.label);
+  }));
+}
+
+function DshInput(props) {
+  var HostInput = PRIMITIVES && PRIMITIVES.Input;
+  if (typeof HostInput === 'function') return React.createElement(HostInput, props);
+  var next = Object.assign({}, props, { className: mergeClass('bsim-input', props.className) });
+  delete next.icon;
+  return React.createElement('input', next);
+}
+
+function DshTooltip(props) {
+  var HostTooltip = PRIMITIVES && PRIMITIVES.Tooltip;
+  if (typeof HostTooltip === 'function') return React.createElement(HostTooltip, props, props.children);
+  return props.children || null;
+}
+
+function DshMenuSurface(props) {
+  var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
+  if (typeof HostSurface === 'function') return React.createElement(HostSurface, props, props.children);
+  return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
+}
+
+function encodeAddressSegment(segment) {
+  return encodeURIComponent(segment).replace(/%3A/gi, ':');
+}
+
+// Match vendor/dsh workspace-path file-address.js `sessionFileAddress` grammar.
+function sessionFileAddress(sessionId, filePath) {
+  var normalized = String(filePath || '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+  var pathPart = normalized.split('/').map(encodeAddressSegment).join('/');
+  return 'dsh-resource://file/session/' + encodeAddressSegment(String(sessionId || '')) + '/' + pathPart;
+}
+
+function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
+  if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId || !runPath) return false;
+  var base = String(runPath).replace(/\/+$/, '');
+  var rel = String(relPath || '').replace(/^\/+/, '');
+  var target = rel ? base + '/' + rel : base;
+  try {
+    sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
+    return true;
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('bizsim: openResource fallback', err);
+    }
+    return false;
+  }
+}
+
 // Client constants: ids, kinds, and limits shared by the bridge, the surfaces,
 // and the slot registration. No React and no side effects.
 //
@@ -302,6 +525,11 @@ var ZH = {
       'language.zh': '中文',
       'language.en': 'English',
       'new.submitting': '正在创建…',
+      'doc.basis': 'BASIS.md',
+      'doc.scenarios': 'SCENARIOS.md',
+      'doc.assessment': 'ASSESSMENT.md',
+      'doc.panel': 'PANEL.md',
+      'doc.previewFinal': '分屏预览 FINAL',
     };
 
 // The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
@@ -572,6 +800,11 @@ var EN = {
       'language.zh': '中文',
       'language.en': 'English',
       'new.submitting': 'Creating…',
+      'doc.basis': 'BASIS.md',
+      'doc.scenarios': 'SCENARIOS.md',
+      'doc.assessment': 'ASSESSMENT.md',
+      'doc.panel': 'PANEL.md',
+      'doc.previewFinal': 'Preview FINAL',
     };
 
 // Client module: style.js.
@@ -580,24 +813,24 @@ var EN = {
     var TOKENS = {
       text: { color: 'var(--dsw-alias-fg)' },
       muted: { opacity: 0.65 },
-      border: { border: '1px solid var(--dsw-alias-border-l2)' },
-      accent: { color: 'var(--dsw-alias-brand-primary)' },
-      error: { color: 'var(--dsw-alias-label-error)' },
+      border: { border: '0.5px solid var(--dsw-alias-border-l2)' },
+      accent: { color: 'var(--dsw-alias-link)' },
+      error: { color: 'var(--dsw-alias-state-error-primary)' },
       card: {
-        border: '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: 10,
+        border: '0.5px solid var(--dsw-alias-border-l2)',
+        borderRadius: 'var(--dsw-radius-md)',
         padding: '10px 12px',
         marginBottom: 10,
-        background: 'var(--dsw-alias-bg-layer-1)',
+        background: 'var(--dsw-alias-bg-module-platform)',
       },
       button: {
         fontSize: 12,
         fontFamily: 'inherit',
         cursor: 'pointer',
-        color: 'var(--dsw-alias-brand-primary)',
+        color: 'var(--dsw-alias-link)',
         background: 'transparent',
-        border: '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: 6,
+        border: '0.5px solid var(--dsw-alias-border-l2)',
+        borderRadius: 'var(--dsw-radius-sm)',
         padding: '2px 8px',
       },
     };
@@ -1441,8 +1674,15 @@ function caseReadiness(t, ready) {
 // Client module: primitives.js.
 
 
+var EVIDENCE_DOCS = [
+  { step: 'basis', key: 'doc.basis', rel: 'basis/BASIS.md' },
+  { step: 'scenario', key: 'doc.scenarios', rel: 'scenarios/SCENARIOS.md' },
+  { step: 'assessment', key: 'doc.assessment', rel: 'assessment/ASSESSMENT.md' },
+  { step: 'panel', key: 'doc.panel', rel: 'panel/PANEL.md' },
+];
+
 function Tag(props) {
-      return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
+      return React.createElement(DshTag, { tone: props.tone, className: props.className }, props.children);
     }
     function Meter(props) {
       var level = props.level === 'high' ? 3 : (props.level === 'medium' ? 2 : (props.level === 'low' ? 1 : 0));
@@ -1466,6 +1706,13 @@ function Tag(props) {
       return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
     }
     function FinalLink(props) {
+      var handleClick = props.openDocument && props.sessionId && props.runPath
+        ? function (event) {
+          if (props.openDocument(props.sessionId, props.runPath, props.docPath || 'deliverables/FINAL.md')) {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+          }
+        }
+        : undefined;
       return React.createElement('a', {
         className: 'bsim-link',
         href: props.sessionId
@@ -1473,7 +1720,39 @@ function Tag(props) {
           : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
         target: '_blank',
         rel: 'noreferrer',
+        onClick: handleClick,
       }, props.label);
+    }
+    function EvidenceFooter(props) {
+      var steps = Array.isArray(props.steps) ? props.steps : [];
+      var canOpen = Boolean(props.openDocument && props.sessionId && props.runPath);
+      var docs = canOpen
+        ? EVIDENCE_DOCS.filter(function (doc) {
+          return steps.some(function (s) { return s && s.id === doc.step && s.state === 'ran'; });
+        })
+        : [];
+      return React.createElement('div', { className: 'bsim-footer' },
+        React.createElement('div', { className: 'bsim-footer-row' },
+          React.createElement(FinalLink, {
+            cwd: props.cwd,
+            sessionId: props.sessionId,
+            runPath: props.runPath,
+            openDocument: props.openDocument,
+            label: props.finalLabel,
+          }),
+          docs.length
+            ? React.createElement('div', { className: 'bsim-doc-actions' }, docs.map(function (doc) {
+              var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+              return React.createElement(useHost ? DshButton : 'button', {
+                key: doc.step,
+                type: 'button',
+                variant: 'ghost',
+                size: 'sm',
+                className: 'bsim-button',
+                onClick: function () { props.openDocument(props.sessionId, props.runPath, doc.rel); },
+              }, props.t ? tr(props.t, doc.key) : doc.key);
+            }))
+            : null));
     }
     function StateBox(props) {
       return React.createElement('div', { className: 'bsim-state' + (props.error ? ' bsim-state--error' : '') }, props.children);
@@ -1529,17 +1808,17 @@ function Tag(props) {
             view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
         }
         if (view.hidden > 0) {
-          nodes.push(React.createElement('button', {
+          nodes.push(React.createElement(DshButton, {
             key: 'more',
-            type: 'button',
-            className: 'bsim-button',
+            variant: 'ghost',
+            size: 'sm',
             onClick: function () { setExpanded(true); },
           }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
         } else if (expanded && view.total > ASK_LIMIT) {
-          nodes.push(React.createElement('button', {
+          nodes.push(React.createElement(DshButton, {
             key: 'less',
-            type: 'button',
-            className: 'bsim-button',
+            variant: 'ghost',
+            size: 'sm',
             onClick: function () { setExpanded(false); },
           }, tr(t, 'ask.showLess')));
         }
@@ -1552,8 +1831,7 @@ function Tag(props) {
 
     // The sidebar hands a tab body `.tabBody` (flex column, height 100%,
     // overflow hidden). The body must own its scroll: a plain block child is
-    // clipped, not scrollable. One shell serves Brief and Cases; the visual
-    // system on top of it is a separate change.
+    // clipped, not scrollable.
 
 // Client module: shell.js.
 
@@ -1618,100 +1896,109 @@ var SHELL = {
     // DSH alias so light/dark follow the host theme. Layout invariants stay in
     // SHELL (and in the shell contract test); this sheet owns the visual system.
     var SURFACE_CSS = [
-      '.bsim-header { border-bottom: 1px solid var(--dsw-alias-border-l2); }',
+      '.bsim-header { border-bottom: 0.5px solid var(--dsw-alias-border-l2); }',
       '.bsim-header-id { display: flex; align-items: center; gap: 6px; min-width: 0; }',
       '.bsim-header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
       '.bsim-header-level { color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
       '.bsim-header-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
       '.bsim-time { font-variant-numeric: tabular-nums; }',
       '.bsim-doc { padding-bottom: 4px; }',
-      '.bsim-hero { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-hero { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); padding: 14px 16px; background: var(--dsw-alias-bg-module-platform); }',
+      '.bsim-hero--go { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }',
+      '.bsim-hero--conditional_go { border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }',
+      '.bsim-hero--no_go { border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
       '.bsim-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
       '.bsim-hero-confidence { display: inline-flex; align-items: center; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
-      '.bsim-hero-reason { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
-      '.bsim-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; padding: 0 6px; font-size: 11px; line-height: 18px; border: 1px solid; background: transparent; white-space: nowrap; }',
-      '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l3); }',
-      '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }',
-      '.bsim-tag--warn { color: var(--dsw-alias-state-warn-label); border-color: var(--dsw-alias-state-warn-label); }',
-      '.bsim-tag--danger { color: var(--dsw-alias-label-error); border-color: var(--dsw-alias-label-error); }',
+      '.bsim-hero-reason { margin: 8px 0 10px; font-size: 13px; line-height: 1.55; color: var(--dsw-alias-label-primary); }',
+      '.bsim-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--dsw-radius-xs); corner-shape: round; padding: 0 7px; font-size: 11px; line-height: 19px; font-weight: 500; border: 0.5px solid transparent; white-space: nowrap; }',
+      '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-module-platform); }',
+      '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }',
+      '.bsim-tag--warn, .bsim-tag--warning { color: var(--dsw-alias-state-warn-label); border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }',
+      '.bsim-tag--danger { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
+      '.bsim-tag--info { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }',
       '.bsim-meter { display: inline-flex; gap: 3px; vertical-align: middle; }',
-      '.bsim-meter-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-border-l3); }',
-      '.bsim-meter-dot--on { background: var(--dsw-alias-brand-primary); }',
-      '.bsim-section { border-top: 1px solid var(--dsw-alias-border-l2); margin-top: 14px; padding-top: 10px; }',
-      '.bsim-section-title { margin-bottom: 6px; font-size: 11px; letter-spacing: 0.02em; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-size: 12px; }',
+      '.bsim-meter-dot { width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-border-l3); }',
+      '.bsim-meter-dot--on { background: var(--dsw-alias-state-business-primary); }',
+      '.bsim-section { border-top: 0.5px solid var(--dsw-alias-border-l2); margin-top: 14px; padding-top: 10px; }',
+      '.bsim-section-title { margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 12px; }',
       '.bsim-row-label { color: var(--dsw-alias-label-tertiary); white-space: nowrap; }',
       '.bsim-row-value { text-align: right; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }',
-      '.bsim-crux { padding: 2px 0; }',
-      '.bsim-crux-claim { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
+      '.bsim-crux { padding: 4px 0; }',
+      '.bsim-crux-claim { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
       '.bsim-crux-why { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-ask { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-against-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }',
+      '.bsim-against-card { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 8px 10px; background: var(--dsw-alias-bg-module-platform); }',
+      '.bsim-ask { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); }',
       '.bsim-ask-question { margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }',
       '.bsim-options { list-style: none; margin: 0; padding: 0; }',
-      '.bsim-option { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-option { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 8px; padding: 8px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
       '.bsim-option:first-child { border-top: 0; }',
       '.bsim-option-index { padding-top: 1px; font-size: 11px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }',
-      '.bsim-option-label { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-primary); }',
+      '.bsim-option-label { font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--dsw-alias-label-primary); }',
       '.bsim-option-consequence { font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }',
-      '.bsim-option-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }',
+      '.bsim-option-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }',
       '.bsim-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }',
       '.bsim-note--muted { color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-footer { position: sticky; bottom: 0; margin-top: 14px; padding: 8px 0 6px; border-top: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }',
-      '.bsim-link { color: var(--dsw-alias-brand-primary); font-size: 12px; text-decoration: none; }',
+      '.bsim-footer { position: sticky; bottom: 0; margin-top: 14px; padding: 8px 0 6px; border-top: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }',
+      '.bsim-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
+      '.bsim-doc-actions { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }',
+      '.bsim-link { color: var(--dsw-alias-link); font-size: 12px; font-weight: 500; text-decoration: none; }',
       '.bsim-link:hover { text-decoration: underline; }',
-      '.bsim-state { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }',
-      '.bsim-state--error { color: var(--dsw-alias-label-error); border-color: var(--dsw-alias-state-error-primary); }',
+      '.bsim-state { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-module-platform); }',
+      '.bsim-state--error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }',
       '.bsim-skeleton { display: grid; gap: 8px; padding: 6px 0; }',
-      '.bsim-skeleton-line { height: 10px; border-radius: 999px; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
+      '.bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
       '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
       '.bsim-list { display: grid; gap: 10px; }',
-      '.bsim-case { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); }',
       '.bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }',
-      '.bsim-case:focus-within { border-color: var(--dsw-alias-brand-primary); }',
+      '.bsim-case:focus-within { border-color: var(--dsw-alias-state-business-primary); }',
       '.bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }',
       '.bsim-case-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
       '.bsim-case-slug { flex-shrink: 0; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
       '.bsim-case-question { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0 8px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }',
       '.bsim-case-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-brand-primary); }',
-      '.bsim-button { font-family: inherit; font-size: 12px; cursor: pointer; color: var(--dsw-alias-brand-primary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 3px 8px; }',
+      '.bsim-dot { width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-state-business-primary); }',
+      '.bsim-button { font-family: inherit; font-size: 12px; cursor: pointer; color: var(--dsw-alias-label-primary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 3px 9px; display: inline-flex; align-items: center; gap: 4px; }',
       '.bsim-button:hover { background: var(--dsw-alias-interactive-bg-hover); }',
       '.bsim-button:disabled { cursor: default; opacity: 0.6; }',
-      '.bsim-button--primary { margin-left: auto; }',
-      '.bsim-button:focus-visible, .bsim-link:focus-visible, .bsim-chip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.bsim-button--primary { margin-left: auto; color: var(--dsw-alias-link); border-color: var(--dsw-alias-link); }',
+      '.bsim-button:focus-visible, .bsim-link:focus-visible, .bsim-chip:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }',
       '.bsim-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }',
       '.bsim-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
       '.bsim-view { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; font-size: 13px; line-height: 1.45; }',
       '.bsim-table-wrap { overflow-x: auto; }',
       '.bsim-table { width: 100%; border-collapse: collapse; font-size: 12px; }',
-      '.bsim-table th { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); text-align: left; font-weight: 600; white-space: nowrap; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-table td { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-table th { padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); text-align: left; font-weight: 600; white-space: nowrap; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-table td { padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary); }',
       '.bsim-rail { display: grid; gap: 2px; }',
-      '.bsim-phase { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-phase { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: start; gap: 2px 8px; padding: 6px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
       '.bsim-phase:first-child { border-top: 0; }',
-      '.bsim-phase--current { margin: 0 -8px; padding: 6px 8px; border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }',
-      '.bsim-phase-id { font-size: 12px; color: var(--dsw-alias-label-primary); }',
+      '.bsim-phase--current { margin: 0 -8px; padding: 6px 8px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-state-business-tertiary); }',
+      '.bsim-phase-id { font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-primary); }',
       '.bsim-phase-meta { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-phase--blocked { background: var(--dsw-alias-state-error-secondary); border-radius: 8px; }',
-      '.bsim-exception { color: var(--dsw-alias-label-error); }',
-      '.bsim-tech { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-phase--blocked { margin: 0 -8px; padding: 6px 8px; background: var(--dsw-alias-state-error-tertiary); border-radius: var(--dsw-radius-sm); }',
+      '.bsim-exception { color: var(--dsw-alias-state-error-primary); }',
+      '.bsim-tech { margin: 10px 0 0; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l2); font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
       '.bsim-tech summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }',
-      '.bsim-tech summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.bsim-tech summary:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }',
       '.bsim-tech-phase { margin-top: 6px; }',
-      '.bsim-reliability { padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-reliability { padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
       '.bsim-next { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
       '.bsim-crux-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }',
       '.bsim-dot--done { background: var(--dsw-alias-state-success-primary); }',
-      '.bsim-dot--active, .bsim-dot--current { background: var(--dsw-alias-brand-primary); }',
+      '.bsim-dot--active, .bsim-dot--current { background: var(--dsw-alias-state-business-primary); }',
       '.bsim-dot--rework { background: var(--dsw-alias-state-warn-primary); }',
       '.bsim-dot--pending, .bsim-dot--skipped, .bsim-dot--na { background: var(--dsw-alias-border-l3); }',
-      '.bsim-dot--blocked { background: var(--dsw-alias-label-error); }',
-      '.bsim-verdict { padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-dot--blocked { background: var(--dsw-alias-state-error-primary); }',
+      '.bsim-verdict { padding: 6px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
       '.bsim-verdict:first-child { border-top: 0; }',
       '.bsim-form { display: grid; gap: 10px; }',
-      '.bsim-field { display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }',
-      '.bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 6px 8px; }',
-      '.bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }',
+      '.bsim-field { display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); }',
+      '.bsim-choice { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-primary); cursor: pointer; }',
+      '.bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }',
+      '.bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }',
       '.bsim-field textarea { min-height: 140px; resize: vertical; }',
       '.bsim-form-actions { display: flex; justify-content: flex-end; }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
@@ -1809,12 +2096,17 @@ var SHELL = {
 
     // One panel body for "you opened the run set": same shape in every tab.
     function RunSetState(props) {
+      var renderPath = function (value) {
+        return hasDshPrimitives()
+          ? React.createElement(DshPathLabel, { path: value, className: 'bsim-path' })
+          : React.createElement('code', { className: 'bsim-path' }, value);
+      };
       return React.createElement(StateBox, null,
         React.createElement('div', null, tr(props.t, 'brief.runSet')),
         React.createElement('div', null,
           tr(props.t, 'brief.runSetHint'),
-          props.runSet ? React.createElement('code', { className: 'bsim-path' }, props.runSet) : null,
-          props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
+          props.runSet ? renderPath(props.runSet) : null,
+          props.workspace ? renderPath(props.workspace) : null));
     }
 
     function toneForRecommendation(value) {
@@ -1837,6 +2129,7 @@ var SHELL = {
         {
           width: size,
           height: size,
+          className: props && props.className ? props.className : undefined,
           viewBox: '0 0 24 24',
           fill: 'none',
           xmlns: 'http://www.w3.org/2000/svg',
@@ -1870,17 +2163,18 @@ function objectRows(value) {
       var briefMissing = missing.find(function (item) { return item && item.field === 'brief'; });
       var unreadable = briefMissing && (completeness === 'unreadable:brief'
         || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || ''))));
+      var runPath = p.run ? p.run.path : null;
       if (unreadable) {
         return React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.unreadable')),
           React.createElement('div', null, tr(t, 'brief.unreadableHint')),
           React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       }
       var fields = missing.map(function (item) { return item.field; }).join(', ');
       return React.createElement(StateBox, null,
         React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
-        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
     }
 
     function Brief(props) {
@@ -1948,6 +2242,7 @@ function objectRows(value) {
           ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
           : null;
       }
+      var runPath = p && p.run ? p.run.path : null;
       if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
@@ -1963,11 +2258,11 @@ function objectRows(value) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
       }
       var caseId = p && p.run ? p.run.id : null;
       return React.createElement(CockpitShell, {
@@ -2017,13 +2312,17 @@ function objectRows(value) {
           ? tr(t, 'hitl.blocked') + (p.ask.hitl.reason ? ' — ' + p.ask.hitl.reason : '')
           : trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) }))
         : tr(t, 'brief.noHuman');
+      var heroTone = call.recommendation ? ' bsim-hero--' + String(call.recommendation).replace(/[^a-z_]/gi, '') : '';
+      var runPath = p.run ? p.run.path : null;
       return React.createElement('div', { className: 'bsim-doc' },
         degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
-        React.createElement('section', { className: 'bsim-hero' },
+        React.createElement('section', { className: 'bsim-hero' + heroTone },
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+            ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
+            : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
           React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
           call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
@@ -2065,8 +2364,11 @@ function objectRows(value) {
             React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
-        React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
+        EvidenceFooter({
+          t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+          openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+          steps: p.process && p.process.steps,
+        }));
     }
 
     function DecisionView(props) {
@@ -2123,18 +2425,29 @@ function objectRows(value) {
           React.createElement('td', null, text(item.effect, '') + ' ' + text(item.unit, '') + ' / ' + text(item.period, '')),
           React.createElement('td', null, text(item.source, text(item.reason, ''))));
       });
+      var heroTone = call.recommendation ? ' bsim-hero--' + String(call.recommendation).replace(/[^a-z_]/gi, '') : '';
+      var runPath = p.run ? p.run.path : null;
       var asOf = p.run.as_of;
       var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
+      var againstItems = []
+        .concat(objectRows(b.against && b.against.dissent).map(function (item) {
+          return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
+        }))
+        .concat(objectRows(b.against && b.against.red_team).map(function (item) {
+          return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
+        }));
       return React.createElement('div', { className: 'bsim-doc' },
         p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
         React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 10 } },
           React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run.id, '')),
           React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
-        React.createElement('section', { className: 'bsim-hero' },
+        React.createElement('section', { className: 'bsim-hero' + heroTone },
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
             confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          (hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.MarkdownText === 'function'
+            ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
+            : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
           React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
           call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
@@ -2155,13 +2468,12 @@ function objectRows(value) {
                 React.createElement('th', null, tr(t, 'view.source')))),
               React.createElement('tbody', null, changeRows)))),
         React.createElement(Section, { title: tr(t, 'view.against') },
-          rows([]
-            .concat(objectRows(b.against && b.against.dissent).map(function (item) {
-              return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
+          againstItems.length
+            ? React.createElement('div', { className: 'bsim-against-grid' }, againstItems.map(function (item, index) {
+              return React.createElement('div', { key: 'against-' + index, className: 'bsim-against-card' },
+                React.createElement(Paragraph, null, item));
             }))
-            .concat(objectRows(b.against && b.against.red_team).map(function (item) {
-              return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
-            })), 'against')),
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'))),
         React.createElement(Section, { title: tr(t, 'view.gaps') },
           rows((b.gaps || []).map(function (item) {
             return text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, '');
@@ -2179,8 +2491,11 @@ function objectRows(value) {
             React.createElement(Row, { label: tr(t, 'view.source'), value: (p.provenance.sources || []).join(', ') }),
             React.createElement(Row, { label: 'D-ID', value: p.audit.dids }),
             React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
-            React.createElement('p', { className: 'bsim-footer' },
-              React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })))));
+            EvidenceFooter({
+              t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+              openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+              steps: p.process && p.process.steps,
+            }))));
     }
 
 // Client module: surfaces/cases.js.
@@ -2203,9 +2518,11 @@ function CaseCard(props) {
           React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
           React.createElement('div', { className: 'bsim-case-meta' },
             React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
-            React.createElement('button', {
+            React.createElement(hasDshPrimitives() ? DshButton : 'button', {
               type: 'button',
               disabled: true,
+              variant: 'ghost',
+              size: 'sm',
               className: 'bsim-button',
             }, tr(t, 'cases.open'))));
       }
@@ -2224,9 +2541,11 @@ function CaseCard(props) {
           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
           React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')),
-          React.createElement('button', {
+          React.createElement(hasDshPrimitives() ? DshButton : 'button', {
             type: 'button',
             disabled: busy,
+            variant: 'primary',
+            size: 'sm',
             onClick: props.open,
             className: 'bsim-button bsim-button--primary',
           }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));
@@ -2611,17 +2930,17 @@ function ProcessTab(props) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument });
       }
       return React.createElement(CockpitShell, {
         kind: 'process',
@@ -2676,7 +2995,7 @@ function ProcessTab(props) {
                 key: phase.id,
                 className: 'bsim-phase' + (stage === 'active' ? ' bsim-phase--current' : '') + (stage === 'blocked' ? ' bsim-phase--blocked' : ''),
               },
-              React.createElement('span', { className: 'bsim-dot bsim-dot--' + String(stage).replace(/[^a-z]/g, ''), style: { marginTop: 5 } }),
+              React.createElement(DshStateDot, { state: stage, style: { marginTop: 5 } }),
               React.createElement('span', { className: 'bsim-phase-id' }, tr(t, 'phase.' + phase.id, phase.id)),
               React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, stageLabel),
               React.createElement('div', { className: 'bsim-phase-meta' },
@@ -2766,8 +3085,11 @@ function ProcessTab(props) {
           ? React.createElement(Section, { title: tr(t, 'view.trigger') },
             React.createElement(Paragraph, null, trigger))
           : null,
-        React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
+        EvidenceFooter({
+          t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
+          openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+          steps: p.process && p.process.steps,
+        }));
     }
 
 // Client module: surfaces/settings.js.
@@ -2911,8 +3233,11 @@ function ProcessTab(props) {
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
-      return React.createElement('button', {
+      var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+      return React.createElement(useHost ? DshButton : 'button', {
         type: 'button',
+        variant: 'ghost',
+        size: 'sm',
         className: 'bsim-button',
         title: props.title,
         onClick: props.open,
@@ -2931,6 +3256,9 @@ function ProcessTab(props) {
       // projection resolves as "multiple runs" (or the wrong run).
       var openSelected = function (workspaceId, runPath, options) {
         return openCase(ctx, workspaceId, runPath, options);
+      };
+      var openDocument = function (sessionId, runPath, relPath) {
+        return openCaseDocument(ctx.sidebarRight, sessionId, runPath, relPath);
       };
       var localeId = function () {
         try {
@@ -2969,6 +3297,11 @@ function ProcessTab(props) {
         });
       }, 'bizsim: brand name');
       ctx.effect(function () {
+        return ctx.slots.inject('conversation.hero.brand.mark', function () {
+          return ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: -1 }, BizSimMark);
+        });
+      }, 'bizsim: hero brand mark');
+      ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
           id: ID,
           kind: KIND,
@@ -2976,6 +3309,7 @@ function ProcessTab(props) {
           guide: [{
             id: ID,
             order: 40,
+            icon: BizSimMark,
             title: function () { return t('tab.guide'); },
             description: function () { return t('brief.title'); },
           }],
@@ -2984,7 +3318,7 @@ function ProcessTab(props) {
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
-            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId }));
+            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
           });
         });
       }, 'bizsim-cockpit: tab body');
@@ -3003,6 +3337,7 @@ function ProcessTab(props) {
           guide: [{
             id: CASES_ID,
             order: 41,
+            icon: BizSimMark,
             title: function () { return t('cases.title'); },
             description: function () { return t('cases.guide'); },
           }],
@@ -3037,6 +3372,7 @@ function ProcessTab(props) {
           guide: [{
             id: PROCESS_ID,
             order: 42,
+            icon: BizSimMark,
             title: function () { return t('process.guide'); },
             description: function () { return t('process.guideDesc'); },
           }],
@@ -3045,7 +3381,7 @@ function ProcessTab(props) {
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROCESS_ID }, function (props) {
-            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId }));
+            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
           });
         });
       }, 'bizsim-process: tab body');
@@ -3064,6 +3400,7 @@ function ProcessTab(props) {
           guide: [{
             id: SETTINGS_ID,
             order: 40,
+            icon: BizSimMark,
             title: function () { return t('settings.title'); },
             description: function () { return t('settings.subtitle'); },
           }],
@@ -3120,7 +3457,7 @@ function ProcessTab(props) {
                 ? ctx.sessions.list.getSnapshot()
                 : null;
               var summary = list && list.byId ? list.byId[sessionId] : null;
-              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId };
+              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId, openDocument: openDocument };
             },
           }, DecisionView);
         });
@@ -3132,8 +3469,9 @@ function ProcessTab(props) {
 // The client entry: one real ES module. Tests import this and call
 // `createClient(react)`; the browser bundle calls it with the loader's React.
 
-function createClient(react) {
+function createClient(react, primitives) {
   setReact(react);
+  setDshPrimitives(primitives || null);
   resetStore();
   resetSettings();
   return {
@@ -3154,8 +3492,13 @@ function createClient(react) {
     briefNotReady,
     decisionDocument,
     processDocument,
+    hasDshPrimitives,
+    sessionFileAddress,
   };
 }
-    return createClient(require('react'));
+    var _react = require('react');
+    var _dshPrimitives = null;
+    try { _dshPrimitives = require('@deepseek-ai/dsh-client-ui-primitives'); } catch (_e) { _dshPrimitives = null; }
+    return createClient(_react, _dshPrimitives);
   },
 });

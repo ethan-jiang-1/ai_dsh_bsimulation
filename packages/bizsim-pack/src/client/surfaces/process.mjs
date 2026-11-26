@@ -1,8 +1,9 @@
 // Client module: surfaces/process.js.
 
 import { React } from '../react.mjs';
+import { DshStateDot } from '../dsh-primitives.mjs';
 import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
-import { FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
 import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
@@ -40,17 +41,17 @@ export function ProcessTab(props) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument });
       }
       return React.createElement(CockpitShell, {
         kind: 'process',
@@ -105,7 +106,7 @@ export function ProcessTab(props) {
                 key: phase.id,
                 className: 'bsim-phase' + (stage === 'active' ? ' bsim-phase--current' : '') + (stage === 'blocked' ? ' bsim-phase--blocked' : ''),
               },
-              React.createElement('span', { className: 'bsim-dot bsim-dot--' + String(stage).replace(/[^a-z]/g, ''), style: { marginTop: 5 } }),
+              React.createElement(DshStateDot, { state: stage, style: { marginTop: 5 } }),
               React.createElement('span', { className: 'bsim-phase-id' }, tr(t, 'phase.' + phase.id, phase.id)),
               React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, stageLabel),
               React.createElement('div', { className: 'bsim-phase-meta' },
@@ -195,6 +196,9 @@ export function ProcessTab(props) {
           ? React.createElement(Section, { title: tr(t, 'view.trigger') },
             React.createElement(Paragraph, null, trigger))
           : null,
-        React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
+        EvidenceFooter({
+          t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
+          openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+          steps: p.process && p.process.steps,
+        }));
     }

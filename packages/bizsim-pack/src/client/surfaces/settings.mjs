@@ -1,6 +1,7 @@
 // Client module: surfaces/settings.js.
 
 import { React } from '../react.mjs';
+import { DshButton, PRIMITIVES, hasDshPrimitives } from '../dsh-primitives.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -144,8 +145,11 @@ import { fill, tr } from '../style.mjs';
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
-      return React.createElement('button', {
+      var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+      return React.createElement(useHost ? DshButton : 'button', {
         type: 'button',
+        variant: 'ghost',
+        size: 'sm',
         className: 'bsim-button',
         title: props.title,
         onClick: props.open,

@@ -1,0 +1,223 @@
+// DSH UI primitives runtime seam and safe fallback wrappers.
+// Consumers pass host primitives through `createClient(react, primitives)`.
+
+import { React } from './react.mjs';
+
+/** @type {any} */
+export let PRIMITIVES = null;
+
+export function setDshPrimitives(mod) {
+  PRIMITIVES = mod && typeof mod === 'object' ? mod : null;
+}
+
+export function hasDshPrimitives() {
+  return Boolean(PRIMITIVES && (PRIMITIVES.Button || PRIMITIVES.Tag || PRIMITIVES.StateDot));
+}
+
+function mergeClass() {
+  var out = [];
+  for (var i = 0; i < arguments.length; i += 1) {
+    if (arguments[i]) out.push(arguments[i]);
+  }
+  return out.length ? out.join(' ') : undefined;
+}
+
+export function dshIcon(name, props) {
+  var Icon = PRIMITIVES && PRIMITIVES[name];
+  if (typeof Icon === 'function') return React.createElement(Icon, props || { size: 16 });
+  return null;
+}
+
+export function DshButton(props) {
+  var variant = props.variant || 'ghost';
+  var HostButton = PRIMITIVES && PRIMITIVES.Button;
+  if (typeof HostButton === 'function') {
+    var nextProps = {
+      variant: variant,
+      size: props.size || 'sm',
+      className: props.className,
+      disabled: props.disabled,
+      onClick: props.onClick,
+      title: props.title,
+      type: props.type || 'button',
+      'aria-label': props['aria-label'],
+      'aria-expanded': props['aria-expanded'],
+      'aria-haspopup': props['aria-haspopup'],
+    };
+    if (props.icon !== undefined) nextProps.icon = props.icon;
+    return React.createElement(HostButton, nextProps, props.children);
+  }
+  var fallbackClass = mergeClass(
+    'bsim-button',
+    variant === 'primary' ? 'bsim-button--primary' : '',
+    props.className,
+  );
+  return React.createElement('button', {
+    type: props.type || 'button',
+    className: fallbackClass,
+    disabled: props.disabled,
+    onClick: props.onClick,
+    title: props.title,
+    'aria-label': props['aria-label'],
+    'aria-expanded': props['aria-expanded'],
+    'aria-haspopup': props['aria-haspopup'],
+  }, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
+}
+
+var TAG_TONES = {
+  neutral: 'neutral',
+  success: 'success',
+  warn: 'warning',
+  warning: 'warning',
+  danger: 'danger',
+  info: 'info',
+  outline: 'outline',
+  solid: 'solid',
+  quiet: 'quiet',
+};
+
+export function DshTag(props) {
+  var rawTone = props.tone || 'neutral';
+  var HostTag = PRIMITIVES && PRIMITIVES.Tag;
+  if (typeof HostTag === 'function') {
+    return React.createElement(HostTag, {
+      tone: TAG_TONES[rawTone] || 'neutral',
+      className: props.className,
+    }, props.children);
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-tag', 'bsim-tag--' + rawTone, props.className),
+  }, props.children);
+}
+
+var DOT_STATES = {
+  done: 'done',
+  completed: 'done',
+  active: 'ongoing',
+  current: 'ongoing',
+  ongoing: 'ongoing',
+  rework: 'warning',
+  warn: 'warning',
+  warning: 'warning',
+  blocked: 'error',
+  error: 'error',
+};
+
+export function DshStateDot(props) {
+  var raw = String(props.state || 'idle').replace(/[^a-z_]/gi, '');
+  var HostDot = PRIMITIVES && PRIMITIVES.StateDot;
+  if (typeof HostDot === 'function') {
+    return React.createElement(HostDot, {
+      state: DOT_STATES[raw] || 'idle',
+      size: props.size,
+      appearance: props.appearance,
+      className: props.className,
+    });
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-dot', 'bsim-dot--' + raw.replace(/[^a-z]/g, ''), props.className),
+    style: props.style,
+  });
+}
+
+var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+
+export function DshMarkdown(props) {
+  var content = props.text === null || props.text === undefined ? '' : String(props.text);
+  var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
+  if (typeof HostMd === 'function') {
+    return React.createElement(HostMd, {
+      text: content,
+      streaming: false,
+      labels: MD_LABELS,
+      variant: props.variant || 'body',
+    });
+  }
+  return React.createElement('p', { className: props.className || 'bsim-hero-reason' }, content);
+}
+
+export function DshPathLabel(props) {
+  var value = props.path === null || props.path === undefined ? '' : String(props.path);
+  var HostPath = PRIMITIVES && PRIMITIVES.PathLabel;
+  if (typeof HostPath === 'function') {
+    return React.createElement(HostPath, { path: value, className: props.className });
+  }
+  return React.createElement('code', { className: props.className || 'bsim-path' }, value);
+}
+
+export function DshSegmentedTabs(props) {
+  var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
+  if (typeof HostTabs === 'function') {
+    return React.createElement(HostTabs, {
+      items: props.items,
+      value: props.value,
+      onChange: props.onChange,
+      label: props.label || '',
+      className: props.className,
+    });
+  }
+  return React.createElement('div', {
+    role: 'tablist',
+    'aria-label': props.label || '',
+    className: mergeClass('bsim-seg-tabs', props.className),
+  }, (props.items || []).map(function (item) {
+    var active = item.value === props.value;
+    return React.createElement('button', {
+      key: item.value,
+      id: item.id,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': active,
+      'aria-controls': item.panelId,
+      className: mergeClass('bsim-seg-tab', active ? 'bsim-seg-tab--active' : ''),
+      onClick: function () { props.onChange(item.value); },
+    }, item.label);
+  }));
+}
+
+export function DshInput(props) {
+  var HostInput = PRIMITIVES && PRIMITIVES.Input;
+  if (typeof HostInput === 'function') return React.createElement(HostInput, props);
+  var next = Object.assign({}, props, { className: mergeClass('bsim-input', props.className) });
+  delete next.icon;
+  return React.createElement('input', next);
+}
+
+export function DshTooltip(props) {
+  var HostTooltip = PRIMITIVES && PRIMITIVES.Tooltip;
+  if (typeof HostTooltip === 'function') return React.createElement(HostTooltip, props, props.children);
+  return props.children || null;
+}
+
+export function DshMenuSurface(props) {
+  var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
+  if (typeof HostSurface === 'function') return React.createElement(HostSurface, props, props.children);
+  return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
+}
+
+function encodeAddressSegment(segment) {
+  return encodeURIComponent(segment).replace(/%3A/gi, ':');
+}
+
+// Match vendor/dsh workspace-path file-address.js `sessionFileAddress` grammar.
+export function sessionFileAddress(sessionId, filePath) {
+  var normalized = String(filePath || '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+  var pathPart = normalized.split('/').map(encodeAddressSegment).join('/');
+  return 'dsh-resource://file/session/' + encodeAddressSegment(String(sessionId || '')) + '/' + pathPart;
+}
+
+export function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
+  if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId || !runPath) return false;
+  var base = String(runPath).replace(/\/+$/, '');
+  var rel = String(relPath || '').replace(/^\/+/, '');
+  var target = rel ? base + '/' + rel : base;
+  try {
+    sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
+    return true;
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('bizsim: openResource fallback', err);
+    }
+    return false;
+  }
+}

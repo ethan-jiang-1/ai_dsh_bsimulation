@@ -266,4 +266,9 @@ export var EN = {
       'language.zh': '中文',
       'language.en': 'English',
       'new.submitting': 'Creating…',
+      'doc.basis': 'BASIS.md',
+      'doc.scenarios': 'SCENARIOS.md',
+      'doc.assessment': 'ASSESSMENT.md',
+      'doc.panel': 'PANEL.md',
+      'doc.previewFinal': 'Preview FINAL',
     };

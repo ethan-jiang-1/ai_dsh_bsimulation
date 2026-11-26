@@ -1,6 +1,7 @@
 // Client module: surfaces/cases.js.
 
 import { React } from '../react.mjs';
+import { DshButton, hasDshPrimitives } from '../dsh-primitives.mjs';
 import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
 import { localeOf, relativeTime } from '../helpers.mjs';
 import { Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
@@ -25,9 +26,11 @@ export function CaseCard(props) {
           React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
           React.createElement('div', { className: 'bsim-case-meta' },
             React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
-            React.createElement('button', {
+            React.createElement(hasDshPrimitives() ? DshButton : 'button', {
               type: 'button',
               disabled: true,
+              variant: 'ghost',
+              size: 'sm',
               className: 'bsim-button',
             }, tr(t, 'cases.open'))));
       }
@@ -46,9 +49,11 @@ export function CaseCard(props) {
           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
           React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')),
-          React.createElement('button', {
+          React.createElement(hasDshPrimitives() ? DshButton : 'button', {
             type: 'button',
             disabled: busy,
+            variant: 'primary',
+            size: 'sm',
             onClick: props.open,
             className: 'bsim-button bsim-button--primary',
           }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));

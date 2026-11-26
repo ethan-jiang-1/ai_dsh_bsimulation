@@ -1,6 +1,7 @@
 // Client module: registration.js.
 
 import { React } from './react.mjs';
+import { openCaseDocument } from './dsh-primitives.mjs';
 import { CASES_ID, CASES_KIND, ID, KIND, NS, PROCESS_ID, PROCESS_KIND, SETTINGS_ID, SETTINGS_KIND, VIEW_ID } from './constants.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
@@ -22,6 +23,9 @@ import { EN } from './dictionaries-en.mjs';
       // projection resolves as "multiple runs" (or the wrong run).
       var openSelected = function (workspaceId, runPath, options) {
         return openCase(ctx, workspaceId, runPath, options);
+      };
+      var openDocument = function (sessionId, runPath, relPath) {
+        return openCaseDocument(ctx.sidebarRight, sessionId, runPath, relPath);
       };
       var localeId = function () {
         try {
@@ -60,6 +64,11 @@ import { EN } from './dictionaries-en.mjs';
         });
       }, 'bizsim: brand name');
       ctx.effect(function () {
+        return ctx.slots.inject('conversation.hero.brand.mark', function () {
+          return ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: -1 }, BizSimMark);
+        });
+      }, 'bizsim: hero brand mark');
+      ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
           id: ID,
           kind: KIND,
@@ -67,6 +76,7 @@ import { EN } from './dictionaries-en.mjs';
           guide: [{
             id: ID,
             order: 40,
+            icon: BizSimMark,
             title: function () { return t('tab.guide'); },
             description: function () { return t('brief.title'); },
           }],
@@ -75,7 +85,7 @@ import { EN } from './dictionaries-en.mjs';
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
-            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId }));
+            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
           });
         });
       }, 'bizsim-cockpit: tab body');
@@ -94,6 +104,7 @@ import { EN } from './dictionaries-en.mjs';
           guide: [{
             id: CASES_ID,
             order: 41,
+            icon: BizSimMark,
             title: function () { return t('cases.title'); },
             description: function () { return t('cases.guide'); },
           }],
@@ -128,6 +139,7 @@ import { EN } from './dictionaries-en.mjs';
           guide: [{
             id: PROCESS_ID,
             order: 42,
+            icon: BizSimMark,
             title: function () { return t('process.guide'); },
             description: function () { return t('process.guideDesc'); },
           }],
@@ -136,7 +148,7 @@ import { EN } from './dictionaries-en.mjs';
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROCESS_ID }, function (props) {
-            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId }));
+            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId, openDocument: openDocument }));
           });
         });
       }, 'bizsim-process: tab body');
@@ -155,6 +167,7 @@ import { EN } from './dictionaries-en.mjs';
           guide: [{
             id: SETTINGS_ID,
             order: 40,
+            icon: BizSimMark,
             title: function () { return t('settings.title'); },
             description: function () { return t('settings.subtitle'); },
           }],
@@ -211,7 +224,7 @@ import { EN } from './dictionaries-en.mjs';
                 ? ctx.sessions.list.getSnapshot()
                 : null;
               var summary = list && list.byId ? list.byId[sessionId] : null;
-              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId };
+              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId, openDocument: openDocument };
             },
           }, DecisionView);
         });

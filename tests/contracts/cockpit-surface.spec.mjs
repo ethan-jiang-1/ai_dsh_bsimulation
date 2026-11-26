@@ -109,6 +109,16 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   const css = exported.SURFACE_CSS;
   assert.equal(typeof css, 'string', 'the bundle must export the surface stylesheet');
   assert.match(css, /--dsw-alias-/);
+  assert.doesNotMatch(css, /--dsw-alias-label-error/, 'broken error token must not regress');
+  assert.match(css, /--dsw-alias-state-error-primary/);
+  assert.match(css, /--dsw-alias-state-error-tertiary/);
+  assert.match(css, /--dsw-alias-state-success-tertiary/);
+  assert.match(css, /--dsw-alias-state-warn-tertiary/);
+  assert.match(css, /--dsw-alias-link/);
+  assert.match(css, /--dsw-alias-state-business-primary/);
+  assert.match(css, /0\.5px solid var\(--dsw-alias-border-l2\)/);
+  assert.match(css, /--dsw-radius-(?:xs|sm|md|lg|xl)/);
+  assert.match(css, /corner-shape:\s*round/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'the stylesheet must use tokens, not hex');
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion/);

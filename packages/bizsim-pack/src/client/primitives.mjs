@@ -1,12 +1,20 @@
 // Client module: primitives.js.
 
 import { React } from './react.mjs';
+import { DshButton, DshTag, PRIMITIVES, hasDshPrimitives } from './dsh-primitives.mjs';
 import { ASK_LIMIT, BizSimMark, askOptions, localeOf, relativeTime } from './helpers.mjs';
 import { SHELL } from './shell.mjs';
 import { text, tr } from './style.mjs';
 
+var EVIDENCE_DOCS = [
+  { step: 'basis', key: 'doc.basis', rel: 'basis/BASIS.md' },
+  { step: 'scenario', key: 'doc.scenarios', rel: 'scenarios/SCENARIOS.md' },
+  { step: 'assessment', key: 'doc.assessment', rel: 'assessment/ASSESSMENT.md' },
+  { step: 'panel', key: 'doc.panel', rel: 'panel/PANEL.md' },
+];
+
 export function Tag(props) {
-      return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
+      return React.createElement(DshTag, { tone: props.tone, className: props.className }, props.children);
     }
     export function Meter(props) {
       var level = props.level === 'high' ? 3 : (props.level === 'medium' ? 2 : (props.level === 'low' ? 1 : 0));
@@ -30,6 +38,13 @@ export function Tag(props) {
       return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
     }
     export function FinalLink(props) {
+      var handleClick = props.openDocument && props.sessionId && props.runPath
+        ? function (event) {
+          if (props.openDocument(props.sessionId, props.runPath, props.docPath || 'deliverables/FINAL.md')) {
+            if (event && typeof event.preventDefault === 'function') event.preventDefault();
+          }
+        }
+        : undefined;
       return React.createElement('a', {
         className: 'bsim-link',
         href: props.sessionId
@@ -37,7 +52,39 @@ export function Tag(props) {
           : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
         target: '_blank',
         rel: 'noreferrer',
+        onClick: handleClick,
       }, props.label);
+    }
+    export function EvidenceFooter(props) {
+      var steps = Array.isArray(props.steps) ? props.steps : [];
+      var canOpen = Boolean(props.openDocument && props.sessionId && props.runPath);
+      var docs = canOpen
+        ? EVIDENCE_DOCS.filter(function (doc) {
+          return steps.some(function (s) { return s && s.id === doc.step && s.state === 'ran'; });
+        })
+        : [];
+      return React.createElement('div', { className: 'bsim-footer' },
+        React.createElement('div', { className: 'bsim-footer-row' },
+          React.createElement(FinalLink, {
+            cwd: props.cwd,
+            sessionId: props.sessionId,
+            runPath: props.runPath,
+            openDocument: props.openDocument,
+            label: props.finalLabel,
+          }),
+          docs.length
+            ? React.createElement('div', { className: 'bsim-doc-actions' }, docs.map(function (doc) {
+              var useHost = hasDshPrimitives() && PRIMITIVES && typeof PRIMITIVES.Button === 'function';
+              return React.createElement(useHost ? DshButton : 'button', {
+                key: doc.step,
+                type: 'button',
+                variant: 'ghost',
+                size: 'sm',
+                className: 'bsim-button',
+                onClick: function () { props.openDocument(props.sessionId, props.runPath, doc.rel); },
+              }, props.t ? tr(props.t, doc.key) : doc.key);
+            }))
+            : null));
     }
     export function StateBox(props) {
       return React.createElement('div', { className: 'bsim-state' + (props.error ? ' bsim-state--error' : '') }, props.children);
@@ -93,17 +140,17 @@ export function Tag(props) {
             view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
         }
         if (view.hidden > 0) {
-          nodes.push(React.createElement('button', {
+          nodes.push(React.createElement(DshButton, {
             key: 'more',
-            type: 'button',
-            className: 'bsim-button',
+            variant: 'ghost',
+            size: 'sm',
             onClick: function () { setExpanded(true); },
           }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
         } else if (expanded && view.total > ASK_LIMIT) {
-          nodes.push(React.createElement('button', {
+          nodes.push(React.createElement(DshButton, {
             key: 'less',
-            type: 'button',
-            className: 'bsim-button',
+            variant: 'ghost',
+            size: 'sm',
             onClick: function () { setExpanded(false); },
           }, tr(t, 'ask.showLess')));
         }
@@ -116,5 +163,4 @@ export function Tag(props) {
 
     // The sidebar hands a tab body `.tabBody` (flex column, height 100%,
     // overflow hidden). The body must own its scroll: a plain block child is
-    // clipped, not scrollable. One shell serves Brief and Cases; the visual
-    // system on top of it is a separate change.
+    // clipped, not scrollable.

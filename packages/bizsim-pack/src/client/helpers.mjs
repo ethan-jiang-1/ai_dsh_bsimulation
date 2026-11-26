@@ -1,6 +1,7 @@
 // Client module: helpers.js.
 
 import { React } from './react.mjs';
+import { DshPathLabel, hasDshPrimitives } from './dsh-primitives.mjs';
 import { StateBox } from './primitives.mjs';
 import { text, tr } from './style.mjs';
 
@@ -81,12 +82,17 @@ import { text, tr } from './style.mjs';
 
     // One panel body for "you opened the run set": same shape in every tab.
     export function RunSetState(props) {
+      var renderPath = function (value) {
+        return hasDshPrimitives()
+          ? React.createElement(DshPathLabel, { path: value, className: 'bsim-path' })
+          : React.createElement('code', { className: 'bsim-path' }, value);
+      };
       return React.createElement(StateBox, null,
         React.createElement('div', null, tr(props.t, 'brief.runSet')),
         React.createElement('div', null,
           tr(props.t, 'brief.runSetHint'),
-          props.runSet ? React.createElement('code', { className: 'bsim-path' }, props.runSet) : null,
-          props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
+          props.runSet ? renderPath(props.runSet) : null,
+          props.workspace ? renderPath(props.workspace) : null));
     }
 
     export function toneForRecommendation(value) {
@@ -109,6 +115,7 @@ import { text, tr } from './style.mjs';
         {
           width: size,
           height: size,
+          className: props && props.className ? props.className : undefined,
           viewBox: '0 0 24 24',
           fill: 'none',
           xmlns: 'http://www.w3.org/2000/svg',

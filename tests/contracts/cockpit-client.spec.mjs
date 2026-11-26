@@ -136,6 +136,7 @@ test('the client registers four sidebar tabs and their chips', () => {
   assert.deepEqual(b.registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',
+    'conversation.hero.brand.mark',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
     'sidebar.right.pane.tab',
@@ -147,6 +148,14 @@ test('the client registers four sidebar tabs and their chips', () => {
     'conversation.input.left',
     'conversation.view',
   ]);
+  for (const id of ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']) {
+    const entry = b.type(id);
+    assert.equal(typeof entry.guide[0].icon, 'function', `${id} Start guide entry must supply a compass icon`);
+    const iconSvg = entry.guide[0].icon({ size: 22 });
+    assert.equal(iconSvg.type, 'svg');
+    assert.equal(iconSvg.props.width, 22);
+    assert.match(JSON.stringify(iconSvg), /currentColor/);
+  }
   assert.deepEqual(
     b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
     ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings'],
@@ -215,10 +224,16 @@ test('the client registers one Decision view and its session-local injection', (
 
 test('the client identifies the pack in the sidebar without owning the document title', () => {
   const b = boot();
-  const brands = b.registrations.filter((entry) => entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name');
-  assert.deepEqual(brands.map((entry) => entry.name), ['sidebar.brand.mark', 'sidebar.brand.name']);
-  assert.deepEqual(brands.map((entry) => entry.priority), [-1, -1], 'npm release hosts register their brand at priority 0; shadow it explicitly');
+  const brands = b.registrations.filter((entry) =>
+    entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name' || entry.name === 'conversation.hero.brand.mark');
+  assert.deepEqual(brands.map((entry) => entry.name), ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark']);
+  assert.deepEqual(brands.map((entry) => entry.priority), [-1, -1, -1], 'npm release hosts register their brand at priority 0; shadow it explicitly');
   assert.equal(textOf(b.registration('sidebar.brand.name').component()), 'BizSim');
+  const heroMark = b.registration('conversation.hero.brand.mark').component({ size: 34, className: 'host-hero-fish' });
+  assert.equal(heroMark.type, 'svg');
+  assert.equal(heroMark.props.width, 34);
+  assert.equal(heroMark.props.className, 'host-hero-fish');
+  assert.equal(b.registrations.some((entry) => String(entry.name).startsWith('conversation.hero.') && entry.name !== 'conversation.hero.brand.mark'), false);
   assert.match(b.source, /currentColor/);
   assert.doesNotMatch(b.source, /document\.title/);
 });
@@ -467,11 +482,13 @@ test('the client section map names every section and pins the public exports', (
     'briefNotReady',
     'decisionDocument',
     'groupCases',
+    'hasDshPrimitives',
     'inject',
     'openCase',
     'processDocument',
     'projectionState',
     'relativeTime',
+    'sessionFileAddress',
     'settingsEntryLabel',
     'settingsForSave',
     'settingsLocalePatch',
@@ -1635,4 +1652,115 @@ test('openCase and createNewCase fall back to HTTP status when error response bo
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+test('sessionFileAddress encodes DSH resource URIs and FinalLink/DocLink prefer openResource with fallback', () => {
+  const b = boot();
+  assert.equal(
+    b.exported.sessionFileAddress('sess/1', './deliverables/FINAL.md'),
+    'dsh-resource://file/session/sess%2F1/deliverables/FINAL.md',
+  );
+  assert.equal(
+    b.exported.sessionFileAddress('sess-1', '/ws/case a/FINAL #1.md'),
+    'dsh-resource://file/session/sess-1//ws/case%20a/FINAL%20%231.md',
+  );
+  assert.equal(
+    b.exported.sessionFileAddress('sess-1', 'C:\\ws\\case a\\FINAL.md'),
+    'dsh-resource://file/session/sess-1/C:/ws/case%20a/FINAL.md',
+  );
+
+  const opened = [];
+  const registrations = [];
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: { bind: () => (key) => key, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ byId: { 's-preview': { cwd: '/ws/case-1' } } }) }, create: async () => 's' },
+    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: {
+      openTab: () => {},
+      openResource: (address, opts) => { opened.push({ address, opts }); },
+    },
+    slots: {
+      inject: (_name, cb) => cb(),
+      register: (opts, component) => { registrations.push({ ...opts, component }); return () => {}; },
+    },
+  };
+  b.exported.apply(ctx);
+  const viewInject = registrations.find((r) => r.name === 'conversation.view').inject('s-preview');
+  const tree = expand(b.exported.briefDocument({
+    t: (k) => k,
+    cwd: '/ws/case-1',
+    sessionId: 's-preview',
+    openDocument: viewInject.openDocument,
+    p: {
+      run: { id: 'case-1', path: '/ws/case-1', as_of: '2026-11-26T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'solid' }, crux: [], gaps: [], ask: { question: 'Q?', options: [] } },
+      process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }, { id: 'scenario', state: 'missing' }] },
+      ask: { hitl: null },
+      reliability: { evidence: { state: 'ok', usable: 1, conditional: 0, total: 1 }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+      provenance: { sources: [] },
+      audit: { dids: 0, decisions: 0 },
+      final: { exists: true },
+      errors: [],
+    },
+  }));
+  const link = findNode(tree, (n) => n.type === 'a' && n.props?.className === 'bsim-link');
+  assert.ok(link, 'FinalLink anchor must render');
+  assert.equal(typeof link.props.onClick, 'function', 'FinalLink must wire openDocument click handler');
+  let prevented = false;
+  link.props.onClick({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true, 'openResource success prevents browser navigation');
+  assert.deepEqual(opened[0], {
+    address: 'dsh-resource://file/session/s-preview//ws/case-1/deliverables/FINAL.md',
+    opts: { preferNewPane: true },
+  });
+
+  // Fallback when openResource throws
+  ctx.sidebarRight.openResource = () => { throw new Error('boom'); };
+  let preventedOnThrow = false;
+  link.props.onClick({ preventDefault: () => { preventedOnThrow = true; } });
+  assert.equal(preventedOnThrow, false, 'failing openResource falls back to /bizsim/final href');
+});
+
+test('createClient delegates Tag/StateDot/MarkdownText to DSH ui-primitives when supplied and falls back when absent', () => {
+  const mockPrimitives = {
+    Tag: (p) => ({ type: 'dsh-tag-stub', props: p }),
+    Button: (p) => ({ type: 'dsh-button-stub', props: p }),
+    StateDot: (p) => ({ type: 'dsh-dot-stub', props: p }),
+    MarkdownText: (p) => ({ type: 'dsh-md-stub', props: p }),
+  };
+  const withDsh = loadClientBundle({ react: hookedReact }).exported;
+  assert.equal(withDsh.hasDshPrimitives(), false);
+
+  let modExported;
+  new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
+    __ModuleLoader__: {
+      load: ({ factory }) => {
+        modExported = factory((id) => id === 'react' ? hookedReact : mockPrimitives);
+      },
+    },
+  });
+  assert.equal(modExported.hasDshPrimitives(), true);
+  const briefTree = expand(modExported.briefDocument({
+    t: (k) => k,
+    cwd: '/tmp/case',
+    p: {
+      run: { id: 'c', as_of: '2026-11-26T00:00:00Z' },
+      brief: { call: { recommendation: 'no_go', confidence: 'low', confidence_reason: 'bold **claim**' }, crux: [], gaps: [], ask: { question: 'Q', options: [] } },
+      process: { level: 'decision', steps: [] },
+      ask: { hitl: null },
+      reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+      provenance: { sources: [] },
+      audit: { dids: 0, decisions: 0 },
+      errors: [],
+    },
+  }));
+  const tagNode = findNode(briefTree, (n) => n.type === 'dsh-tag-stub');
+  assert.ok(tagNode, 'DshTag must delegate to host Tag primitive when supplied');
+  assert.equal(tagNode.props.tone, 'danger');
+  const mdNode = findNode(briefTree, (n) => n.type === 'dsh-md-stub');
+  assert.ok(mdNode, 'DshMarkdown must delegate to host MarkdownText when supplied');
+  loadClientBundle({ react: hookedReact });
 });

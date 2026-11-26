@@ -267,4 +267,9 @@ export var ZH = {
       'language.zh': '中文',
       'language.en': 'English',
       'new.submitting': '正在创建…',
+      'doc.basis': 'BASIS.md',
+      'doc.scenarios': 'SCENARIOS.md',
+      'doc.assessment': 'ASSESSMENT.md',
+      'doc.panel': 'PANEL.md',
+      'doc.previewFinal': '分屏预览 FINAL',
     };

@@ -25,6 +25,7 @@ const OUT = path.join(DIR, 'client.js');
 /** The concatenation order; every module in `src/client/` must appear once. */
 export const ORDER = [
   'react.mjs',
+  'dsh-primitives.mjs',
   'constants.mjs',
   'dictionaries-zh.mjs',
   'dictionaries-en.mjs',
@@ -71,7 +72,10 @@ export function buildClient() {
     "  id: 'dsh-bizsim-pack',",
     '  factory: function (require) {',
     body,
-    "    return createClient(require('react'));",
+    "    var _react = require('react');",
+    '    var _dshPrimitives = null;',
+    "    try { _dshPrimitives = require('@deepseek-ai/dsh-client-ui-primitives'); } catch (_e) { _dshPrimitives = null; }",
+    '    return createClient(_react, _dshPrimitives);',
     '  },',
     '});',
     '',

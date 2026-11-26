@@ -1,6 +1,7 @@
 // The client entry: one real ES module. Tests import this and call
 // `createClient(react)`; the browser bundle calls it with the loader's React.
 import { setReact } from './react.mjs';
+import { hasDshPrimitives, sessionFileAddress, setDshPrimitives } from './dsh-primitives.mjs';
 import { apply, inject } from './registration.mjs';
 import { resetStore } from './store.mjs';
 import { resetSettings } from './settings.mjs';
@@ -13,8 +14,9 @@ import { settingsEntryLabel } from './surfaces/settings.mjs';
 import { briefDocument, briefNotReady, decisionDocument } from './surfaces/brief.mjs';
 import { processDocument } from './surfaces/process.mjs';
 
-export function createClient(react) {
+export function createClient(react, primitives) {
   setReact(react);
+  setDshPrimitives(primitives || null);
   resetStore();
   resetSettings();
   return {
@@ -35,5 +37,7 @@ export function createClient(react) {
     briefNotReady,
     decisionDocument,
     processDocument,
+    hasDshPrimitives,
+    sessionFileAddress,
   };
 }

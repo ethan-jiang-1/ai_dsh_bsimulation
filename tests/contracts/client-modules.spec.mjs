@@ -53,20 +53,41 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
   // This is the one place that evaluates the generated artifact: the guard is
   // about the shipped shape, and the contract suites import the real module.
   let exported;
+  const requested = [];
   const fakeWindow = {
     __ModuleLoader__: {
       load: ({ factory }) => {
         exported = factory((id) => {
-          assert.equal(id, 'react');
-          return elementReact;
+          requested.push(id);
+          if (id === 'react') return elementReact;
+          if (id === '@deepseek-ai/dsh-client-ui-primitives') throw new Error('absent in keyless node');
+          throw new Error(`unexpected require: ${id}`);
         });
       },
     },
   };
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))(fakeWindow);
+  assert.deepEqual(requested, ['react', '@deepseek-ai/dsh-client-ui-primitives']);
   assert.equal('default' in exported, false, 'the loader would drop inject if the artifact exposed default');
   assert.equal(typeof exported.apply, 'function');
   assert.ok(Array.isArray(exported.inject));
+  assert.equal(exported.hasDshPrimitives(), false, 'missing primitives must fall back gracefully');
   const loader = Object.create(Loader.prototype);
   assert.equal(loader.unwrapExports(exported), exported);
+
+  const mockPrimitives = {
+    Tag: (p) => ({ type: 'mock-dsh-tag', props: p }),
+    Button: (p) => ({ type: 'mock-dsh-button', props: p }),
+  };
+  let withPrimitives;
+  new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
+    __ModuleLoader__: {
+      load: ({ factory }) => {
+        withPrimitives = factory((id) => id === 'react' ? elementReact : mockPrimitives);
+      },
+    },
+  });
+  assert.equal(withPrimitives.hasDshPrimitives(), true, 'resolved host primitives must activate the adapter');
+  withPrimitives.hasDshPrimitives();
+  createClient(elementReact);
 });
