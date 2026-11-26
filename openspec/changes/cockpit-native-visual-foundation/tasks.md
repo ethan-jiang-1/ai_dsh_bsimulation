@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: 修复 `--dsw-alias-label-error` 断令牌并对齐 `0.5px`/`--dsw-radius-*`/语义柔底体系，通过 `dsh-primitives.mjs` 接入 DSH 壳静态 `ui-primitives` 并提供完整回退，`FINAL.md` 与主要产物在绑定会话中通过原生 `ui-sidebar-documentpreview` 分屏打开（保留 `/bizsim/final` 降级），Start 页卡片与 `conversation.hero.brand.mark` 补齐 `BizSimMark` 图标。
-- 影响面: `tools/build/client.mjs`, `packages/bizsim-pack/src/client/`, `docs/decisions.md`, `docs/design/40-cockpit.md`, `checks/test/suite-census.json`, `tests/contracts/client-modules.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`
+- 影响面: `tools/build/client.mjs`, `packages/bizsim-pack/src/client/`, `docs/decisions.md`, `docs/design/40-cockpit.md`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`, `tests/contracts/client-modules.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`
 - 验收面: L0, L1
 - 证据等级: deterministic test, controlled observation
 - 实际跑了什么: `pnpm build:client`, `pnpm typecheck` (PASS), `pnpm test:census`, `pnpm openspec:check` (PASS), `node --test tests/contracts/{client-modules,cockpit-surface,cockpit-client,cockpit-documents,cockpit-shell,cockpit-settings-client,spec-trace}.spec.mjs` (103/103 PASS), `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/change1-zh.png` (PASS), `pnpm test` (191/195 PASS on clean tree before release re-cut & mutant baseline refresh; `host-credentials.spec.mjs` 19/19 PASS with `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY`).
