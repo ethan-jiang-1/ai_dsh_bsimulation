@@ -60,7 +60,7 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 |---|---|---|---|
 | [BUG-281](../bugs/BUG-281-cases-open-lands-on-blank-hero-without-auto-open.md) | P1 | D2 / D5 | 从 `Cases` 点击「打开」落入「选择工作区 / 未分组」空白 Hero，未挂载顶栏胶囊、`决策`页，且 `useOneShotAutoOpen` 不触发 |
 | [BUG-282](../_archive/bugs/BUG-282-new-session-h0-projects-unrelated-single-run.md) | P1 | D6 | 工作区仅有 1 个无关旧案时新建空白会话 Paste BP，H0 建案前误投影该旧案并提前触发简报与自动展开 |
-| [BUG-283](../bugs/BUG-283-sidebar-session-row-mark-missing-reactive-subscription.md) | P1 | D5 / D6 | 会话建案或绑定案件后，左栏 `SessionRowMark` 与 `SessionRowHover` 未响应式出现，需整树重绘才显示 |
+| [BUG-283](../_archive/bugs/BUG-283-sidebar-session-row-mark-missing-reactive-subscription.md) | P1 | D5 / D6 | 会话建案或绑定案件后，左栏 `SessionRowMark` 与 `SessionRowHover` 未响应式出现，需整树重绘才显示 |
 | [BUG-284](../bugs/BUG-284-cases-preview-breaks-on-stale-session-id.md) | P1 | D2 | `Cases` 右画布只读预览按 `sessionId` 查询，挂接会话缺失/过期或改绑后整片简报变空白（只剩一句问题） |
 | [BUG-285](../_archive/bugs/BUG-285-default-workspace-run-settings-http-400.md) | P1 | D1 / D3 | DSH 默认工作区 `$DSH_HOME/workspaces/default` 触发 `/bizsim/run-settings` HTTP 400，导致首屏直接显示 `设置 · 未读取` |
 | [BUG-286](../bugs/BUG-286-markdown-currency-dollar-triggers-katex.md) | P1 | D1 / D3 | 简报正文中出现两处 `$` 货币符号（如 `$12k/mo ... $k=0.05$`）会触发宿主 `MarkdownText` KaTeX 误解析并拆碎加粗语法 |

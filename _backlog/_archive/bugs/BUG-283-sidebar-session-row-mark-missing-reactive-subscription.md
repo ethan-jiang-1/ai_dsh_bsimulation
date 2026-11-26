@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: ambient-sidebar-reactive-cache
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 7 - SessionRowMark re-renders reactively when passive cache populates after mount) -> GREEN
 ---
 
 # BUG-283: 会话建案或绑定后左栏 SessionRowMark 与悬停简报未响应式出现

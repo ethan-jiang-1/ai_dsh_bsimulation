@@ -51,7 +51,7 @@
 - adjacent contracts: ambient perception slots and non-BizSim session silence in `openspec/specs/cockpit/spec.md`
 - evidence seam: `tests/contracts/cockpit-surface.spec.mjs`
 - not in scope: changing server projection routes or adding N+1 sidebar fetches
-- triggered policies: balanced client bundle, zero-fetch sidebar row policy, modular 400-line ceiling
+- triggered policies: none
 
 ## Approval
 
