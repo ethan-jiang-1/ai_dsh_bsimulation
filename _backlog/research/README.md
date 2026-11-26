@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-26-dsh-native-ux-ui/](2026-11-26-dsh-native-ux-ui/README.md) | 如何不魔改 DSH、严格站在 DSH 原生扩展面上，把 BizSim 的体验与 UI 拉高到旗舰级商业决策工作台，并在 DSH 后续版本升级时自然继承宿主能力？ | [2026-11-26-cockpit-native-ux-elevation.md](../_archive/issues/2026-11-26-cockpit-native-ux-elevation.md) | [DSH 能力图谱](2026-11-26-dsh-native-ux-ui/dsh-native-capability-atlas.md)、[现状体验诊断](2026-11-26-dsh-native-ux-ui/current-ux-diagnosis.md)、[升级继承可行性](2026-11-26-dsh-native-ux-ui/upgrade-safety-and-feasibility.md)、[跃升蓝图](2026-11-26-dsh-native-ux-ui/ux-ui-elevation-blueprint.md) |
 | [2026-11-25-dsh-sandbox-escalation/](2026-11-25-dsh-sandbox-escalation/README.md) | 为什么一个纯读命令会被要求 danger-full-access，以及怎样把工作搬回可控工作区以避免这类审批 | 本机 BizSim H0 operator run（非入库） | [解剖](2026-11-25-dsh-sandbox-escalation/sandbox-escalation.md)、[零提权手册](2026-11-25-dsh-sandbox-escalation/zero-escalation-playbook.md)、[时间线](2026-11-25-dsh-sandbox-escalation/2026-11-25-approval-timeline.md) |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
