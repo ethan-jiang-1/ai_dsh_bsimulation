@@ -2058,6 +2058,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
   const runtime = hooksRuntime();
   const openedTabs = [];
   const openedRes = [];
+  const openedCases = [];
   const regs = [];
   let mountedSession = 's-amb';
   const mountedListeners = new Set();
@@ -2091,6 +2092,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
   try {
     mod.apply({
       effect: (fn) => fn(),
+      get: (n) => n === 'layout' ? { openMainPanel: (id) => openedCases.push(id) } : undefined,
       locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
       sessions: { list: { getSnapshot: () => ({ byId: { 's-amb': { cwd: '/ws' }, 's-plain': { cwd: '/plain' } } }) } },
       workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
@@ -2129,8 +2131,22 @@ test('Ambient perception slots render read-only BizSim status and return null on
     assert.equal(plainTail, null);
     assert.equal(openedTabs.length, 0, 'non-BizSim session must never auto-open sidebar');
 
+    const expandAll = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expandAll);
+      if (typeof node.type === 'function') {
+        const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+        return expandAll(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+      }
+      const nextProps = node.props && node.props.children !== undefined
+        ? { ...node.props, children: expandAll(node.props.children) }
+        : node.props;
+      return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandAll) };
+    };
+
     // Bound BizSim session renders header chip (and triggers strict one-shot auto-open), dock, turnTail (latest seq only), and passive sidebar row cache
-    const hEl = hdr.component({ sessionId: 's-amb' });
+    const hProps = { sessionId: 's-amb' };
+    const hEl = hdr.component(hProps);
     const hTree = await settle(runtime, hEl.type, hEl.props);
     assert.ok(hTree && hTree.props && String(hTree.props.className || '').includes('bsim-header-chip'));
     assert.equal(openedTabs.length, 1, 'bound ready/HITL session triggers one-shot auto-open');
@@ -2139,9 +2155,38 @@ test('Ambient perception slots render read-only BizSim status and return null on
     mountedListeners.forEach((fn) => fn());
     assert.equal(openedTabs.length, 1, 'auto-open fires at most once per bound session');
 
+    // Open header popover and exercise every navigation / preview action
+    const hTrigger = findNode(hTree, (n) => String(n.props?.className || '').includes('bsim-header-trigger'));
+    assert.ok(hTrigger, 'SessionHeaderChip trigger renders');
+    hTrigger.props.onClick();
+    const hOpenTree = expandAll(await settle(runtime, hEl.type, hEl.props));
+    const popBtns = [];
+    const collectBtns = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(collectBtns); return; }
+      if (n.type === 'dsh-btn' && !String(n.props?.className || '').includes('bsim-header-trigger')) popBtns.push(n);
+      for (const k of n.kids ?? []) collectBtns(k);
+      if (n.props && n.props.children !== undefined) collectBtns(n.props.children);
+    };
+    collectBtns(hOpenTree);
+    assert.ok(popBtns.length >= 5, 'popover offers brief, process, settings, FINAL preview, and cases actions');
+    popBtns.forEach((btn) => btn.props.onClick && btn.props.onClick());
+    assert.ok(openedTabs.length >= 4 && openedRes.length >= 1);
+    assert.deepEqual(openedCases, ['dsh-bizsim-cases']);
+
     const dEl = dock.component({ sessionId: 's-amb' });
     const dTree = await settle(runtime, dEl.type, dEl.props);
     assert.ok(dTree && String(dTree.props?.className || '').includes('bsim-dock'));
+    const dockBtns = [];
+    const collectDock = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(collectDock); return; }
+      if (n.type === 'dsh-btn') dockBtns.push(n);
+      for (const k of n.kids ?? []) collectDock(k);
+    };
+    collectDock(dTree);
+    dockBtns.forEach((b) => b.props.onClick && b.props.onClick());
+    await settle(runtime, dEl.type, dEl.props);
 
     // Sidebar row leading & hover read passive cache with zero extra fetch calls
     const beforeRowFetch = fetchCalls;
@@ -2225,6 +2270,9 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
         workspaceFiles: { changes: () => ({}) },
       },
     };
+    const mainOpens = [];
+    const targetCalls = [];
+    let mountedTarget = 's-live';
     const ctx = {
       effect: (fn) => fn(),
       inject: (names, cb) => cb({
@@ -2237,26 +2285,73 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
         effect: (fn) => fn(),
       }),
       on: (ev, fn) => { onHandlers[ev] = fn; return () => {}; },
+      get: (n) => n === 'layout' ? { openMainPanel: (id) => mainOpens.push(id) } : undefined,
       locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
       sessions: services.sessions,
       workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }], phase: 'ready' }), subscribe: () => () => {} } },
       sidebarRightTabs: { register: () => () => {} },
-      sidebarRight: { openTab: (k, opts) => openedTabs.push({ k, opts }), openResource: (a, o) => openedRes.push({ a, o }) },
+      sidebarRight: {
+        mounted: { getSnapshot: () => mountedTarget },
+        openTab: (k, opts) => openedTabs.push({ k, opts }),
+        openResource: (a, o) => openedRes.push({ a, o }),
+      },
       slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
     };
     mod.apply(ctx);
     assert.deepEqual(cmds.map((c) => c.name), ['bizsim', 'pace']);
-    assert.equal(shortcuts.length, 1);
-    assert.equal(shortcuts[0].id, 'bizsim.cockpit.open');
+    assert.equal(cmds[0].label(), 'tab.title');
+    assert.equal(cmds[0].description(), 'cmd.bizsimDesc');
+    assert.equal(cmds[0].ui.options().length, 4);
+    cmds[0].ui.onSelect({ id: 'cases' });
+    cmds[0].ui.onSelect({ id: 'process' });
+    assert.deepEqual(mainOpens, ['dsh-bizsim-cases']);
+    assert.equal(cmds[1].label(), 'settings.pace');
+    assert.equal(cmds[1].description(), 'cmd.paceDesc');
+    assert.equal(cmds[1].ui.options().length, 4);
+    assert.throws(() => cmds[1].ui.onSelect({ id: 'fast' }, { sessionId: 'missing' }), /settings\.noWorkspace/);
     await cmds[1].ui.onSelect({ id: 'fast' }, { sessionId: 's-live' });
     await flushMicro();
 
+    assert.equal(shortcuts.length, 1);
+    assert.equal(shortcuts[0].id, 'bizsim.cockpit.open');
+    assert.equal(shortcuts[0].label(), 'tab.title');
+    assert.equal(shortcuts[0].resolve({}).status, 'handled');
+    shortcuts[0].resolve({}).run();
+    mountedTarget = '';
+    assert.equal(shortcuts[0].resolve({}).status, 'blocked');
+    ctx.sidebarRight.commandTarget = (t) => t || null;
+    ctx.sidebarRight.openTabFromTarget = (k, t) => targetCalls.push({ k, t });
+    assert.equal(shortcuts[0].resolve({ target: null }).status, 'blocked');
+    const tgtHandled = shortcuts[0].resolve({ target: { sessionId: 's-live' } });
+    assert.equal(tgtHandled.status, 'handled');
+    tgtHandled.run();
+    assert.equal(targetCalls.length, 1);
+
     // Composer quick-pace menu saves 'medium' while main button opens settings section
     const entry = regs.find((r) => r.name === 'conversation.input.left');
-    const eTree = await settle(runtime, entry.component({ sessionId: 's-live', open: () => openedTabs.push({ k: 'bizsim-cockpit', opts: { params: { section: 'settings' } } }) }).type,
-      entry.component({ sessionId: 's-live', open: () => openedTabs.push({ k: 'bizsim-cockpit', opts: { params: { section: 'settings' } } }) }).props);
+    const eOpen = () => openedTabs.push({ k: 'bizsim-cockpit', opts: { params: { section: 'settings' } } });
+    const eEl = entry.component({ sessionId: 's-live', open: eOpen });
+    const eTree = await settle(runtime, eEl.type, eEl.props);
     const toggle = findNode(eTree, (n) => String(n.props?.className || '').includes('bsim-pace-toggle'));
     assert.ok(toggle, 'SettingsEntry exposes quick-pace toggle trigger');
+    toggle.props.onClick();
+    const eOpenTree = await settle(runtime, eEl.type, eEl.props);
+    const paceMenuBtns = [];
+    const collectMenuBtns = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(collectMenuBtns); return; }
+      if (n.type === 'button' && n.props?.onClick && !String(n.props?.className || '').includes('bsim-pace-toggle')) paceMenuBtns.push(n);
+      for (const k of n.kids ?? []) collectMenuBtns(k);
+    };
+    collectMenuBtns(eOpenTree);
+    assert.equal(paceMenuBtns.length, 5, 'quick-pace menu lists 4 paces + full settings');
+    paceMenuBtns[2].props.onClick();
+    await flushMicro();
+    toggle.props.onClick();
+    const eOpenTree2 = await settle(runtime, eEl.type, eEl.props);
+    paceMenuBtns.length = 0;
+    collectMenuBtns(eOpenTree2);
+    paceMenuBtns[4].props.onClick();
 
     // Subscribe a projection, then emit connection/reset + workspaceFiles.changes to prove immediate invalidation
     const dock = regs.find((r) => r.name === 'conversation.input.dock');
@@ -2282,6 +2377,25 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     assert.ok(subBtn, 'processDocument renders subagent chat jump button when subagents exist');
     subBtn.props.onClick();
     assert.equal(openedRes[0].a, 'dsh-resource://subagentchat/session/child-9?parent=s-live&mode=one-shot');
+
+    // Render all Dsh primitive wrappers with host primitives vs fallbacks
+    const fullPrimsMod = createClient(runtime.React, {
+      Button: (p) => ({ type: 'dsh-btn', props: p }),
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+      MarkdownText: (p) => ({ type: 'dsh-md', props: p }),
+      PathLabel: (p) => ({ type: 'dsh-path', props: p }),
+      SegmentedTabs: (p) => ({ type: 'dsh-segtabs', props: p }),
+      Input: (p) => ({ type: 'dsh-input', props: p }),
+      MenuSurface: (p) => ({ type: 'dsh-menu', props: p }),
+    });
+    const noPrimsMod = createClient(runtime.React, {});
+    for (const m of [fullPrimsMod, noPrimsMod]) {
+      const mRegs = [];
+      m.apply({ ...ctx, inject: undefined, on: undefined, slots: { inject: (_n, cb) => cb(), register: (o, c) => { mRegs.push({ ...o, component: c }); return () => {}; } } });
+      const hubReg = mRegs.find((r) => r.name === 'sidebar.right.pane.tab' && r.key === 'dsh-bizsim-pack');
+      assert.ok(hubReg);
+    }
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();

@@ -286,8 +286,11 @@
   },
   "client": {
     "files": {
+      "packages/bizsim-pack/src/client/async-guard.mjs": {
+        "maxUncovered": 5
+      },
       "packages/bizsim-pack/src/client/cases.mjs": {
-        "maxUncovered": 48
+        "maxUncovered": 9
       },
       "packages/bizsim-pack/src/client/constants.mjs": {
         "maxUncovered": 5
@@ -298,47 +301,59 @@
       "packages/bizsim-pack/src/client/dictionaries-zh.mjs": {
         "maxUncovered": 5
       },
+      "packages/bizsim-pack/src/client/dsh-primitives.mjs": {
+        "maxUncovered": 33
+      },
+      "packages/bizsim-pack/src/client/enhancements.mjs": {
+        "maxUncovered": 31
+      },
       "packages/bizsim-pack/src/client/helpers.mjs": {
-        "maxUncovered": 26
+        "maxUncovered": 6
       },
       "packages/bizsim-pack/src/client/index.mjs": {
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/primitives.mjs": {
-        "maxUncovered": 87
+        "maxUncovered": 23
       },
       "packages/bizsim-pack/src/client/react.mjs": {
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/registration.mjs": {
-        "maxUncovered": 19
+        "maxUncovered": 17
       },
       "packages/bizsim-pack/src/client/settings.mjs": {
-        "maxUncovered": 19
+        "maxUncovered": 17
       },
       "packages/bizsim-pack/src/client/shell.mjs": {
         "maxUncovered": 13
       },
       "packages/bizsim-pack/src/client/store.mjs": {
-        "maxUncovered": 211
+        "maxUncovered": 16
       },
       "packages/bizsim-pack/src/client/style.mjs": {
-        "maxUncovered": 13
+        "maxUncovered": 6
       },
       "packages/bizsim-pack/src/client/surfaces/actions.mjs": {
-        "maxUncovered": 79
+        "maxUncovered": 43
+      },
+      "packages/bizsim-pack/src/client/surfaces/ambient.mjs": {
+        "maxUncovered": 15
       },
       "packages/bizsim-pack/src/client/surfaces/brief.mjs": {
-        "maxUncovered": 146
+        "maxUncovered": 69
       },
       "packages/bizsim-pack/src/client/surfaces/cases.mjs": {
-        "maxUncovered": 347
+        "maxUncovered": 44
+      },
+      "packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs": {
+        "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/surfaces/process.mjs": {
-        "maxUncovered": 77
+        "maxUncovered": 21
       },
       "packages/bizsim-pack/src/client/surfaces/settings.mjs": {
-        "maxUncovered": 6
+        "maxUncovered": 5
       }
     }
   },

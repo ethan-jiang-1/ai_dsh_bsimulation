@@ -263,16 +263,16 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The client SHALL register left-sidebar `sidebar.panellist` (`bizsim-cases`) and full-width `main` (`bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only right-pane Brief preview, Open/View actions, and New simulation via `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })` (fallback `createNewCase`), never scanning a runs root.
+The client SHALL register left-sidebar `sidebar.panellist` (`bizsim-cases`) and full-width `main` (`bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only right-pane Brief preview, Open/View actions, and New session via `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })` (fallback `createNewCase`), never scanning a runs root.
 
 #### Scenario: Left-sidebar Master-Detail hub
 
 - **WHEN** the client bundle applies and `CasesMainPage` renders inside `main`
-- **THEN** it renders status filters, `DshInput` search, workspace-grouped cases, a right-pane read-only Brief preview on selection, and a New simulation CTA
+- **THEN** it renders status filters, `DshInput` search, workspace-grouped cases, a right-pane read-only Brief preview on selection, and a New session CTA
 
-#### Scenario: New simulation invokes Lead preset when uiWorkspace exists
+#### Scenario: New session invokes Lead preset when uiWorkspace exists
 
-- **WHEN** `uiWorkspace.startSession` is available and the user activates New simulation
+- **WHEN** `uiWorkspace.startSession` is available and the user activates New session
 - **THEN** it calls `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, falling back to `createNewCase` when unavailable
 
 #### Scenario: Cases list
