@@ -393,7 +393,7 @@ function bindRoute(ctx, handler) {
         agent = null;
       }
       const resolved = agent
-        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx) })
+        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false })
         : null;
       if (resolved?.run) {
         url.searchParams.set('run', resolved.run);

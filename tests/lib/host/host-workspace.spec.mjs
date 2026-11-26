@@ -286,3 +286,30 @@ test('the host and the cockpit agree on what a run bundle is', async () => {
   assert.deepEqual(set, [], 'a state-only directory is never bound');
 });
 
+test('unbound fresh session in single-run workspace does not project unrelated single run', () => {
+  const ws = tmp();
+  const existing = run(ws, 'case-existing');
+  fs.writeFileSync(path.join(existing, 'state.json'), JSON.stringify({ run_id: 'case-existing', session_id: 'session-old-0001' }));
+
+  const fresh = { header: { id: 'session-fresh-0002', cwd: ws } };
+  const resolvedForeign = resolveRunForSession(fresh, { allowSingle: false });
+  assert.equal(resolvedForeign.run, undefined, 'foreign single run must not project onto fresh session');
+  assert.match(resolvedForeign.error, /no run bound/);
+
+  const unowned = tmp();
+  run(unowned, 'case-unowned');
+  const resolvedUnowned = resolveRunForSession({ header: { id: 'session-fresh-0002', cwd: unowned } }, { allowSingle: false });
+  assert.equal(resolvedUnowned.run, undefined, 'unowned single run must not project onto unbound session');
+
+  const owner = { header: { id: 'session-old-0001', cwd: ws } };
+  const resolvedOwner = resolveRunForSession(owner, { allowSingle: false });
+  assert.equal(resolvedOwner.run, existing, 'owning session still resolves its own run');
+  assert.equal(resolvedOwner.source, 'owner');
+
+  const boundOther = run(ws, 'case-second');
+  const resolvedBound = resolveRunForSession(fresh, { workingDirectory: { get: () => boundOther }, allowSingle: false });
+  assert.equal(resolvedBound.run, boundOther, 'explicit workingDirectory binding still resolves');
+  assert.equal(resolvedBound.source, 'binding');
+});
+
+

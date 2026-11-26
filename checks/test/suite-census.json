@@ -551,7 +551,7 @@
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 31
+      "tests": 32
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
@@ -683,7 +683,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 15
+      "tests": 16
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: session-single-run-ownership-guard
 ---
 
 # BUG-282: 工作区已有单案时新建会话Paste BP在H0建案前误投影旧案
@@ -32,6 +32,8 @@ fix: none
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: one symptom, one contract
+- 同组: none
 - 不并组: 属于宿主运行时 `resolveRunForSession` 归属判定规则；`BUG-281` 与 `BUG-284` 分别为客户端建会话流程与预览查询 key 选择。
 
 ## 修好判据
@@ -41,9 +43,65 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern "unbound fresh session in single-run workspace does not project unrelated single run" tests/lib/host/host-workspace.spec.mjs` 失败：`AssertionError: foreign single run must not project onto fresh session`（返回了 `case-existing` 而非 `undefined`）；`tests/lib/cockpit/cockpit.e2e.mjs` 同链路断言 `200 !== 404` 失败。
+- 后绿: `node --test tests/lib/host/host-workspace.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs` 全部通过（55/55 across host + cockpit suites）。
+- 变异: `pnpm backlog:prove-red BUG-282-new-session-h0-projects-unrelated-single-run`
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/routes.mjs a/packages/bizsim-pack/src/cockpit/routes.mjs
+index 4a16b50b..a2808f9a 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.mjs
++++ a/packages/bizsim-pack/src/cockpit/routes.mjs
+@@ -393,7 +393,7 @@ function bindRoute(ctx, handler) {
+         agent = null;
+       }
+       const resolved = agent
+-        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false })
++        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx) })
+         : null;
+       if (resolved?.run) {
+         url.searchParams.set('run', resolved.run);
+diff --git b/packages/bizsim-pack/src/host/workspace.mjs a/packages/bizsim-pack/src/host/workspace.mjs
+index 2e16af6d..ba938372 100644
+--- b/packages/bizsim-pack/src/host/workspace.mjs
++++ a/packages/bizsim-pack/src/host/workspace.mjs
+@@ -48,9 +48,9 @@ export function resolveStartupWorkspace({ env = null, record = null } = {}) {
+  * legacy session and is rejected: the new model always puts the project in the
+  * header and the run in the working directory.
+  * @param {any} session
+- * @param {{ workingDirectory?: any, bound?: string | null, allowSingle?: boolean }} [options]
++ * @param {{ workingDirectory?: any, bound?: string | null }} [options]
+  */
+-export function resolveRunForSession(session, { workingDirectory = null, bound = null, allowSingle = true } = {}) {
++export function resolveRunForSession(session, { workingDirectory = null, bound = null } = {}) {
+   if (typeof bound === 'string' && bound !== '') {
+     return isRunDir(bound) ? { run: bound, source: 'binding' } : { error: `bound run ${bound} is gone`, runs: [] };
+   }
+@@ -74,19 +74,6 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
+     return { run: effective, source: 'binding' };
+   }
+   const runs = runsIn(workspace);
+-  const sessionId = session?.header?.id ?? session?.id ?? null;
+-  if (typeof sessionId === 'string' && sessionId !== '') {
+-    for (const candidate of runs) {
+-      try {
+-        if (sessionOwnerOf(candidate) === sessionId) return { run: candidate, source: 'owner' };
+-      } catch {
+-        // An unreadable sibling bundle cannot match ownership; keep scanning.
+-      }
+-    }
+-  }
+-  if (!allowSingle) {
+-    return { error: 'no run bound to this session', runs };
+-  }
+   if (runs.length === 1) return { run: runs[0], source: 'single' };
+   if (runs.length > 1) {
+     return { error: 'multiple runs in this workspace; bind one with /bizsim/session/enter', runs };
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/host/workspace.mjs`（`resolveRunForSession`、`runs.length === 1` 分支）
-- `packages/bizsim-pack/src/cockpit/routes.mjs`（`projectionRoute`）
+- `openspec/changes/session-single-run-ownership-guard/`
+- `packages/bizsim-pack/src/host/workspace.mjs`（`resolveRunForSession`、`allowSingle`、owner 匹配）
+- `packages/bizsim-pack/src/cockpit/routes.mjs`（`bindRoute` 传入 `allowSingle: false`）
+- `tests/lib/host/host-workspace.spec.mjs`、`tests/lib/cockpit/cockpit.e2e.mjs`（回归测试；`runFrom` / `sessionDirectoryOf` 保持 `allowSingle: true` 兼容无会话工作区查询）

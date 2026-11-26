@@ -48,9 +48,9 @@ export function resolveStartupWorkspace({ env = null, record = null } = {}) {
  * legacy session and is rejected: the new model always puts the project in the
  * header and the run in the working directory.
  * @param {any} session
- * @param {{ workingDirectory?: any, bound?: string | null }} [options]
+ * @param {{ workingDirectory?: any, bound?: string | null, allowSingle?: boolean }} [options]
  */
-export function resolveRunForSession(session, { workingDirectory = null, bound = null } = {}) {
+export function resolveRunForSession(session, { workingDirectory = null, bound = null, allowSingle = true } = {}) {
   if (typeof bound === 'string' && bound !== '') {
     return isRunDir(bound) ? { run: bound, source: 'binding' } : { error: `bound run ${bound} is gone`, runs: [] };
   }
@@ -74,6 +74,19 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
     return { run: effective, source: 'binding' };
   }
   const runs = runsIn(workspace);
+  const sessionId = session?.header?.id ?? session?.id ?? null;
+  if (typeof sessionId === 'string' && sessionId !== '') {
+    for (const candidate of runs) {
+      try {
+        if (sessionOwnerOf(candidate) === sessionId) return { run: candidate, source: 'owner' };
+      } catch {
+        // An unreadable sibling bundle cannot match ownership; keep scanning.
+      }
+    }
+  }
+  if (!allowSingle) {
+    return { error: 'no run bound to this session', runs };
+  }
   if (runs.length === 1) return { run: runs[0], source: 'single' };
   if (runs.length > 1) {
     return { error: 'multiple runs in this workspace; bind one with /bizsim/session/enter', runs };
