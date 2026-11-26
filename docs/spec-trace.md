@@ -63,6 +63,8 @@ block instead of scanning the whole table.
 | cockpit | The cockpit buckets a verdict through the gate vocabulary | `tests/lib/cockpit/cockpit-process.spec.mjs` :: the process and projection documents report a directory artifact as unreadable instead of throwing |
 | cockpit | A settings POST is validated before it is normalized | `tests/lib/run/run-settings.spec.mjs` :: a POST carrying an unknown enum value is refused and leaves the file unchanged |
 | cockpit | A process step's state is derived from its artifact kind | `tests/lib/cockpit/cockpit-process.spec.mjs` :: the process steps report unreadable, not ran, when an artifact is a directory |
+| cockpit | The client uses DSH native primitives and token hierarchy with graceful fallback | `tests/contracts/cockpit-client.spec.mjs` :: createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRef and React.memo DSH ui-primitives and falls back cleanly |
+| cockpit | The cockpit opens FINAL and case evidence in DSH native document preview | `tests/contracts/cockpit-client.spec.mjs` :: sessionFileAddress encodes DSH resource URIs and FinalLink/DocLink prefer openResource with fallback |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |

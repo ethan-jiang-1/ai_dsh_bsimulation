@@ -133,4 +133,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `cockpit-native-visual-foundation` (proposed)
+- change: `cockpit-native-visual-foundation` (archived 2026-11-26)
