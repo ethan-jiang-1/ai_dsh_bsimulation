@@ -1,7 +1,11 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-27
 type: Task
+review: agent
+reviewed: 2026-11-26
+reviewer: agent
+review_note: All 11 audit bugs (BUG-281..BUG-291) fixed, proved RED->GREEN, and archived; AC1: openspec/changes/archive/2026-11-27-cockpit-responsive-layout-polish/tasks.md; AC2: tests/checks/e2e/probes-ia.test.mjs
 ---
 
 # Issue: 全量 UX/UI 端到端走查与缺陷排查计划
@@ -76,10 +80,26 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 - **真实 `blocked` PEV 失败案件的运行态 `Process` 红色异常置顶**：合成夹具中 `case-blocked` 因缺少 `steps.*.status === 'blocked'` 字段而在 Wave 2b 按 `verified` 态渲染；真实 `blocked` 样式已在 Wave 1 DOM 矩阵/单测覆蓋，尚未在真实宿主右栏 `Process` 中单独截得红态跑道图。
 - **空工作区引导（「选择项目目录」Cancel/错选 `runs/` 提示）与真实损坏 `_run-settings.json` 保留原文件内容**：由现有单测与静态审查覆盖，本次未专门起全新空 `$DSH_HOME` 实拍弹窗交互。
 
+## 方案与取舍
+
+采用分层收敛策略，将走查立项的全部 11 张缺陷卡（`BUG-281`..`BUG-291`）按「后端与归属守卫 → 客户端状态与路由 → 渲染与可访问性/布局 → E2E 探针契约对齐」顺序收口为 10 个独立可验证、可独立 `backlog:prove-red` 的 OpenSpec 变更（其中探针同步 `BUG-290` + `BUG-291` 按同域同契约合并为一个 cluster 变更），逐一落实「先红回归单测 → 最小修复 → 变绿 → `prove-red` 证明 → 归档关闭」。
+
+## 验收标准
+
+- AC1: 走查产出的产品侧 9 张缺陷（`BUG-281`–`BUG-289`）全部完成修复、`pnpm backlog:prove-red` 红绿验证与 OpenSpec 归档，客户端 bundle 重构且类型与契约单测全绿。
+- AC2: 探针侧 2 张缺陷（`BUG-290`、`BUG-291`）同步至最新左栏 `Cases` + 右栏合一 `BizSim` 分段 Tab 与双语字典文案，完成 `pnpm backlog:prove-red` 与实机 `dom-replay`（`zh` / `en` / `dark`）验证并归档。
+
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 本卡全量走查已完成并产出 11 张缺陷卡（`BUG-281`..`BUG-291`）；下一步建议按 `solo`（`BUG-281`..`BUG-289` 各自独立/小范围契约修复，优先 P1 核心链路 `BUG-281`/`282`/`283`/`284`/`285`/`286`/`287`/`288`）+ 1 个 `probes/e2e` 集群变更（`BUG-290` + `BUG-291`）排期建 OpenSpec change。
-- not_split_because: 遵循本轮「只排查报 bug、不混改产品代码」约束，待用户确认修复优先级与批次后再通过 `pnpm openspec:new` 立项。
-- landing_order: pending
+- why_this_many: none: all 11 audit findings were fixed, proved RED->GREEN, and archived via BUG-281 through BUG-291
+
+## 落地关联
+
+- AC1: `openspec/changes/archive/2026-11-27-cockpit-responsive-layout-polish/tasks.md`（以及前置 8 个已归档修复：`2026-11-27-session-single-run-ownership-guard`、`2026-11-27-default-workspace-settings-handling`、`2026-11-27-ambient-sidebar-reactive-cache`、`2026-11-27-cases-open-activation-and-auto-open`、`2026-11-27-cases-preview-by-run-path`、`2026-11-27-markdown-currency-dollar-escape`、`2026-11-27-decision-view-dock-isolation`、`2026-11-27-cases-keyboard-accessibility`）
+- AC2: `tests/checks/e2e/probes-ia.test.mjs`、`openspec/changes/archive/2026-11-27-e2e-probes-unified-ia-sync/tasks.md`
+
+## 落地关联
+
+- change: none (none: all 11 audit findings were fixed, proved RED->GREEN, and archived via BUG-281 through BUG-291)
