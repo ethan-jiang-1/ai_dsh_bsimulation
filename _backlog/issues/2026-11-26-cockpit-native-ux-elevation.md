@@ -134,3 +134,4 @@ type: Feature
 ## 落地关联
 
 - change: `cockpit-native-visual-foundation` (archived 2026-11-26)
+- change: `cockpit-native-ia-and-cases-hub` (proposed)
