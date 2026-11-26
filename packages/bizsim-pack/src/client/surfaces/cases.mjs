@@ -5,7 +5,7 @@ import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } fr
 import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
 import { BizSimMark, localeOf, relativeTime } from '../helpers.mjs';
 import { Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
-import { cwdKey, normalizePath, useCases, useProjection } from '../store.mjs';
+import { normalizePath, useCases, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 import { briefDocument, briefNotReady } from './brief.mjs';
 
@@ -69,7 +69,7 @@ export function CaseCard(props) {
 function CaseDetailPane(props) {
   var t = props.t;
   var selected = props.selected;
-  var key = selected ? cwdKey({ sessionId: selected.row.sessionId, cwd: selected.row.path }, selected.row.path) : null;
+  var key = selected ? selected.row.path : null;
   var view = useProjection(key);
   if (!selected) {
     return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': tr(t, 'brief.title') },
@@ -78,11 +78,13 @@ function CaseDetailPane(props) {
   var p = view.data;
   var body = view.loading && !p
     ? React.createElement(Skeleton, null)
-    : !p
-      ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question))
-      : p.readiness && p.readiness.state === 'not_ready'
-        ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: selected.row.sessionId, openDocument: props.openDocument })
-        : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: selected.row.sessionId, openDocument: props.openDocument });
+    : view.error && !p
+      ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.unreadable'))
+      : !p
+        ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question))
+        : p.readiness && p.readiness.state === 'not_ready'
+          ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument })
+          : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', null,

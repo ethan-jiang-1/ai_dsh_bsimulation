@@ -94,3 +94,124 @@ test('a failed refresh keeps the last good cases rows', async () => {
   }
 });
 
+test('CaseDetailPane previews selected case by run path even when recorded sessionId is missing or stale', async () => {
+  const calls = [];
+  let projectionFails = false;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    calls.push(target);
+    if (target.startsWith('/bizsim/cases')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-stale',
+              isRun: true,
+              slug: 'case-stale',
+              question: 'Q-stale?',
+              phase: 'reviewed',
+              ready: 'ready',
+              session: 'linked',
+              sessionId: 'stale-session-999',
+              pending: null,
+              updatedAt: '2026-11-27T00:00:00.000Z',
+              error: null,
+            }],
+          }],
+        }),
+      };
+    }
+    if (target.includes('/bizsim/projection?session=')) {
+      return { ok: false, status: 404, json: async () => ({ code: 'no-case', error: 'session missing' }) };
+    }
+    if (target.includes('/bizsim/projection?run=')) {
+      if (projectionFails) {
+        return { ok: false, status: 500, json: async () => ({ error: 'disk read failure' }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-stale', path: '/ws/runs/case-stale', as_of: '2026-11-27T00:00:00Z' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'Run-path preview works' }, crux: [], gaps: [] },
+          process: { level: 'decision', steps: [] },
+          ask: { hitl: null },
+          reliability: { evidence: { state: 'ok' } },
+          provenance: { sources: [] },
+          audit: { dids: 0, decisions: 0 },
+          final: { exists: true },
+          errors: [],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    }
+    const nextProps = node.props && node.props.children !== undefined
+      ? { ...node.props, children: expand(node.props.children) }
+      : node.props;
+    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    if (ch !== undefined) findAll(ch, pred, out);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+
+  const items = [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }];
+  let client;
+  try {
+    client = casesClient(items);
+    const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+    const first = await settle(client.runtime, surface.type, surface.props);
+    const card = findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0];
+    assert.ok(card, 'case card renders');
+    card.props.onSelect('/ws/runs/case-stale');
+    const selectedTree = await settle(client.runtime, surface.type, surface.props);
+    const detailEl = findAll(selectedTree, (n) => typeof n.type === 'function' && n.type.name === 'CaseDetailPane')[0];
+    assert.ok(detailEl, 'CaseDetailPane element renders inside Cases');
+    const detail = expand(await settle(client.runtime, detailEl.type, detailEl.props));
+    const detailJson = JSON.stringify(detail);
+    assert.match(detailJson, /Run-path preview works/, 'detail preview loads brief by run path even if recorded sessionId is stale');
+    assert.equal(calls.some((u) => u.includes('/bizsim/projection?session=')), false, 'CaseDetailPane must not query projection by stale sessionId');
+    assert.equal(calls.some((u) => u.includes('/bizsim/projection?run=%2Fws%2Fruns%2Fcase-stale')), true, 'CaseDetailPane must query projection by selected.row.path');
+    const links = findAll(detail, (n) => n.type === 'a' && typeof n.props?.href === 'string');
+    assert.ok(links.some((a) => a.props.href === '/bizsim/final?run=%2Fws%2Fruns%2Fcase-stale'), 'FINAL link uses ?run= instead of stale ?session=');
+
+    projectionFails = true;
+    const clientErr = casesClient(items);
+    try {
+      const errSurface = clientErr.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+      const errFirst = await settle(clientErr.runtime, errSurface.type, errSurface.props);
+      const errCard = findAll(errFirst, (n) => n.props && typeof n.props.onSelect === 'function')[0];
+      errCard.props.onSelect('/ws/runs/case-stale');
+      const errTree = await settle(clientErr.runtime, errSurface.type, errSurface.props);
+      const errDetailEl = findAll(errTree, (n) => typeof n.type === 'function' && n.type.name === 'CaseDetailPane')[0];
+      const errDetail = expand(await settle(clientErr.runtime, errDetailEl.type, errDetailEl.props));
+      assert.match(JSON.stringify(errDetail), /bsim-state--error/, 'projection failure surfaces error state cleanly');
+    } finally {
+      clientErr.runtime.dispose();
+    }
+  } finally {
+    if (client) client.runtime.dispose();
+    globalThis.fetch = previousFetch;
+  }
+});
+
