@@ -2072,7 +2072,16 @@ test('Ambient perception slots render read-only BizSim status and return null on
     run: { id: 'case-1', path: '/ws/runs/case-1', as_of: '2026-11-26T00:00:00Z' },
     readiness: { state: 'ready' },
     brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'solid' }, crux: [], gaps: [], ask: { question: 'Approve?', options: [] } },
-    process: { level: 'decision', steps: [{ id: 'intake', state: 'ran' }, { id: 'reviewed', state: 'pending' }] },
+    process: {
+      level: 'decision',
+      steps: [
+        { id: 'basis', state: 'ran' },
+        { id: 'scenario', state: 'ran' },
+        { id: 'assessment', state: 'missing' },
+        { id: 'panel', state: 'missing' },
+        { id: 'pev-a', state: 'n/a' },
+      ],
+    },
     ask: { hitl: { type: 'review_route' } },
     reliability: { evidence: { state: 'ok' } },
     provenance: { sources: [] },
@@ -2081,6 +2090,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
     errors: [],
   };
   let fetchCalls = 0;
+  let boundDicts = null;
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     fetchCalls += 1;
@@ -2093,7 +2103,12 @@ test('Ambient perception slots render read-only BizSim status and return null on
     mod.apply({
       effect: (fn) => fn(),
       get: (n) => n === 'layout' ? { openMainPanel: (id) => openedCases.push(id) } : undefined,
-      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      locale: {
+        bind: () => (k) => (boundDicts && boundDicts.zh && boundDicts.zh[k]) || k,
+        register: (_ns, d) => { boundDicts = d; return () => {}; },
+        getLocale: () => ({ active: 'zh' }),
+        subscribe: () => () => {},
+      },
       sessions: { list: { getSnapshot: () => ({ byId: { 's-amb': { cwd: '/ws' }, 's-plain': { cwd: '/plain' } } }) } },
       workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
       sidebarRightTabs: { register: () => () => {} },
@@ -2177,6 +2192,10 @@ test('Ambient perception slots render read-only BizSim status and return null on
     const dEl = dock.component({ sessionId: 's-amb' });
     const dTree = await settle(runtime, dEl.type, dEl.props);
     assert.ok(dTree && String(dTree.props?.className || '').includes('bsim-dock'));
+    const dText = textOf(expandAll(dTree), { props: true });
+    assert.match(dText, /基准.*情景.*评估.*评审/, 'CaseProgressDock renders localized Chinese labels for real process.steps');
+    assert.doesNotMatch(dText, /\b(scenario|assessment|panel|pev-a)\b|验证/, 'n/a step excluded and zero raw English step IDs leaked in zh mode');
+    assert.ok(boundDicts?.en?.['step.pev-a'], 'EN dictionary defines step.pev-a');
     const dockBtns = [];
     const collectDock = (n) => {
       if (!n || typeof n !== 'object') return;
@@ -2197,12 +2216,16 @@ test('Ambient perception slots render read-only BizSim status and return null on
     assert.equal(fetchCalls, beforeRowFetch, 'sidebar row indicators must not fetch');
     assert.ok(leadTree && hoverTree, 'cached BizSim session populates sidebar row mark and hover preview');
 
-    // TurnTail shows card on latest turn (seq 2) and hides stale turn (seq 1)
-    const oldTail = await settle(runtime, turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 }).type, turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 }).props);
-    assert.ok(oldTail && String(oldTail.props?.className || '').includes('bsim-turn-card'));
-    const staleTail = await settle(runtime, turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 }).type, turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 }).props);
-    assert.equal(staleTail, null, 'only latest turn displays deliverable tail card');
-    assert.doesNotMatch(textOf(hTree, { props: true }) + textOf(dTree, { props: true }) + textOf(oldTail, { props: true }), /ask_user_question/);
+    // TurnTail shows card on latest turn (even when earlier turn mounted first) and hides older turn
+    const turn1El = turnTail.component({ sessionId: 's-amb', turn: 1, seq: 1 });
+    const firstTurnTree = await settle(runtime, turn1El.type, turn1El.props);
+    assert.ok(firstTurnTree && String(firstTurnTree.props?.className || '').includes('bsim-turn-card'));
+    const turn2El = turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 });
+    const secondTurnTree = await settle(runtime, turn2El.type, turn2El.props);
+    assert.ok(secondTurnTree && String(secondTurnTree.props?.className || '').includes('bsim-turn-card'));
+    const hiddenTurn1 = await settle(runtime, turn1El.type, turn1El.props);
+    assert.equal(hiddenTurn1, null, 'only latest turn displays deliverable tail card');
+    assert.doesNotMatch(textOf(hTree, { props: true }) + textOf(dTree, { props: true }) + textOf(secondTurnTree, { props: true }), /ask_user_question/);
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();
@@ -2299,15 +2322,28 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     };
     mod.apply(ctx);
     assert.deepEqual(cmds.map((c) => c.name), ['bizsim', 'pace']);
+    for (const cmd of cmds) {
+      assert.equal(typeof cmd.available, 'function', `${cmd.name} satisfies CommandContribution.available`);
+      assert.equal(typeof cmd.icon, 'function', `${cmd.name} icon is a ComponentType, not an element`);
+      assert.ok(cmd.icon({ size: 14 }), `${cmd.name} icon renders cleanly`);
+    }
+    assert.equal(cmds[0].available({ sessionId: 's-live' }), true);
+    assert.equal(cmds[0].available(null), false);
     assert.equal(cmds[0].label(), 'tab.title');
     assert.equal(cmds[0].description(), 'cmd.bizsimDesc');
-    assert.equal(cmds[0].ui.options().length, 4);
+    const bizsimOptsPromise = cmds[0].ui.options();
+    assert.equal(typeof bizsimOptsPromise.then, 'function', '/bizsim options() returns a Promise per PopupSelectSpec');
+    assert.equal((await bizsimOptsPromise).length, 4);
     cmds[0].ui.onSelect({ id: 'cases' });
     cmds[0].ui.onSelect({ id: 'process' });
     assert.deepEqual(mainOpens, ['dsh-bizsim-cases']);
+    assert.equal(cmds[1].available({ sessionId: 's-live', cwd: '/ws' }), true);
+    assert.equal(cmds[1].available({ sessionId: 'no-cwd' }), false);
     assert.equal(cmds[1].label(), 'settings.pace');
     assert.equal(cmds[1].description(), 'cmd.paceDesc');
-    assert.equal(cmds[1].ui.options().length, 4);
+    const paceOptsPromise = cmds[1].ui.options();
+    assert.equal(typeof paceOptsPromise.then, 'function', '/pace options() returns a Promise per PopupSelectSpec');
+    assert.equal((await paceOptsPromise).length, 4);
     assert.throws(() => cmds[1].ui.onSelect({ id: 'fast' }, { sessionId: 'missing' }), /settings\.noWorkspace/);
     await cmds[1].ui.onSelect({ id: 'fast' }, { sessionId: 's-live' });
     await flushMicro();
@@ -2359,7 +2395,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     const before = fetchCount;
     onHandlers['connection/reset']();
     await flushMicro();
-    assert.ok(fetchCount > before, 'connection/reset triggers immediate projection refresh');
+    assert.equal(fetchCount - before, 1, 'connection/reset triggers exactly one projection refresh (no duplicate listener)');
 
     const beforeWsEvent = fetchCount;
     assert.ok(pushChange, 'workspaceFiles.changes stream attaches once projection subscribes');

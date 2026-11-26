@@ -405,6 +405,11 @@ var ZH = {
       'phase.candidates': '候选',
       'phase.validated': '已验证',
       'phase.closed': '已关闭',
+      'step.basis': '基准',
+      'step.scenario': '情景',
+      'step.assessment': '评估',
+      'step.panel': '评审',
+      'step.pev-a': '验证',
       'process.stage.done': '完成',
       'process.stage.active': '进行中',
       'process.stage.rework': '返工',
@@ -701,6 +706,11 @@ var EN = {
       'phase.candidates': 'Candidates',
       'phase.validated': 'Validated',
       'phase.closed': 'Closed',
+      'step.basis': 'Basis',
+      'step.scenario': 'Scenarios',
+      'step.assessment': 'Assessment',
+      'step.panel': 'Panel',
+      'step.pev-a': 'PEV',
       'process.stage.done': 'Done',
       'process.stage.active': 'In progress',
       'process.stage.rework': 'Reworked',
@@ -3674,10 +3684,29 @@ function CockpitHub(props) {
 
 var autoOpenedSessions = {};
 var latestTurnBySession = {};
+var turnListenersBySession = {};
 
 function resetAmbientState() {
   autoOpenedSessions = {};
   latestTurnBySession = {};
+  turnListenersBySession = {};
+}
+
+function subscribeTurnUpdate(sid, fn) {
+  if (!sid || typeof fn !== 'function') return function () {};
+  if (!turnListenersBySession[sid]) turnListenersBySession[sid] = [];
+  turnListenersBySession[sid].push(fn);
+  return function () {
+    if (!turnListenersBySession[sid]) return;
+    turnListenersBySession[sid] = turnListenersBySession[sid].filter(function (item) { return item !== fn; });
+  };
+}
+
+function stepLabel(t, stepId) {
+  var key = 'step.' + stepId;
+  var mapped = t ? t(key) : null;
+  if (mapped && mapped !== key) return mapped;
+  return tr(t, 'phase.' + stepId, stepId);
 }
 
 onStoreReset(resetAmbientState);
@@ -3813,7 +3842,8 @@ function CaseProgressDock(props) {
   var setCollapsed = collapsedState[1];
   if (!isBizSimView(view, props)) return null;
   var p = view.data;
-  var steps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
+  var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
+  var steps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });
   var summary = callSummaryTag(t, p);
   var hitl = p.ask && p.ask.hitl && p.ask.hitl.type ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
   return React.createElement('div', { className: 'bsim-dock' },
@@ -3836,10 +3866,11 @@ function CaseProgressDock(props) {
         }, tr(t, collapsed ? 'ambient.expand' : 'ambient.collapse')))),
     !collapsed && steps.length
       ? React.createElement('div', { className: 'bsim-dock-steps' }, steps.map(function (step) {
-        var dotState = step.state === 'ran' ? 'done' : step.state === 'blocked' ? 'blocked' : 'pending';
-        return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: tr(t, 'phase.' + step.id, step.id) },
+        var dotState = step.state === 'ran' ? 'done' : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked' : 'pending';
+        var label = stepLabel(t, step.id);
+        return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: label },
           React.createElement(DshStateDot, { state: dotState, size: 6 }),
-          React.createElement('span', null, tr(t, 'phase.' + step.id, step.id)));
+          React.createElement('span', null, label));
       }))
       : null);
 }
@@ -3871,6 +3902,16 @@ function DeliverableTurnCard(props) {
   var view = useProjection(cwdKey(props, cwd));
   var sid = props.sessionId || '';
   var seq = typeof props.seq === 'number' ? props.seq : (typeof props.turn === 'number' ? props.turn : 0);
+  var tickState = React.useState(0);
+  var setTick = tickState[1];
+  React.useEffect(function () {
+    if (sid && seq > (latestTurnBySession[sid] || 0)) {
+      latestTurnBySession[sid] = seq;
+      var listeners = turnListenersBySession[sid] || [];
+      listeners.forEach(function (fn) { fn(); });
+    }
+    return subscribeTurnUpdate(sid, function () { setTick(function (v) { return v + 1; }); });
+  }, [sid, seq]);
   if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
   if (!isBizSimView(view, props)) return null;
   if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
@@ -3909,6 +3950,11 @@ function DeliverableTurnCard(props) {
 // Client module: enhancements.js.
 
 
+function BizSimCommandIcon(props) {
+  var size = props && props.size ? props.size : 14;
+  return dshIcon('IconCompassOutlineRegular', { size: size }) || React.createElement(BizSimMark, { size: size });
+}
+
 function warnOptional(scope, err) {
   if (typeof console !== 'undefined' && typeof console.warn === 'function') {
     console.warn('bizsim: optional ' + scope + ' unavailable', err);
@@ -3933,16 +3979,19 @@ function registerCommands(ctx, commandUi, t) {
     name: 'bizsim',
     label: function () { return tr(t, 'tab.title'); },
     description: function () { return tr(t, 'cmd.bizsimDesc'); },
-    icon: dshIcon('IconCompassOutlineRegular', { size: 16 }),
+    icon: BizSimCommandIcon,
+    available: function (session) {
+      return Boolean(session && (session.sessionId || session.cwd));
+    },
     ui: {
       kind: 'popupSelect',
       options: function () {
-        return [
+        return Promise.resolve([
           { id: 'brief', label: tr(t, 'hub.brief') },
           { id: 'process', label: tr(t, 'process.title') },
           { id: 'settings', label: tr(t, 'settings.title') },
           { id: 'cases', label: tr(t, 'cases.title') },
-        ];
+        ]);
       },
       onSelect: function (option) {
         if (option && option.id === 'cases') {
@@ -3962,12 +4011,16 @@ function registerCommands(ctx, commandUi, t) {
     name: 'pace',
     label: function () { return tr(t, 'settings.pace'); },
     description: function () { return tr(t, 'cmd.paceDesc'); },
+    icon: BizSimCommandIcon,
+    available: function (session) {
+      return Boolean(session && (session.cwd || sessionCwdOf(ctx, session.sessionId)));
+    },
     ui: {
       kind: 'popupSelect',
       options: function () {
-        return ['auto', 'fast', 'medium', 'slow'].map(function (id) {
+        return Promise.resolve(['auto', 'fast', 'medium', 'slow'].map(function (id) {
           return { id: id, label: tr(t, 'settings.pace.' + id) };
-        });
+        }));
       },
       onSelect: function (option, session) {
         var sid = session && session.sessionId;
@@ -4108,7 +4161,7 @@ function mountEnhancements(ctx, t) {
   try {
     ctx.inject(['remote'], function (scope) {
       var remote = getService(scope, 'remote');
-      if (typeof scope.on === 'function') {
+      if (typeof ctx.on !== 'function' && typeof scope.on === 'function') {
         scope.effect(function () {
           return scope.on('connection/reset', function () { refreshAllProjections(); });
         }, 'bizsim: remote connection reset');

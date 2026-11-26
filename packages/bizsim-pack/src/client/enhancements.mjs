@@ -1,10 +1,17 @@
 // Client module: enhancements.js.
 
+import { React } from './react.mjs';
 import { dshIcon } from './dsh-primitives.mjs';
 import { CASES_ID, KIND } from './constants.mjs';
+import { BizSimMark } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
 import { onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
 import { tr } from './style.mjs';
+
+function BizSimCommandIcon(props) {
+  var size = props && props.size ? props.size : 14;
+  return dshIcon('IconCompassOutlineRegular', { size: size }) || React.createElement(BizSimMark, { size: size });
+}
 
 function warnOptional(scope, err) {
   if (typeof console !== 'undefined' && typeof console.warn === 'function') {
@@ -30,16 +37,19 @@ function registerCommands(ctx, commandUi, t) {
     name: 'bizsim',
     label: function () { return tr(t, 'tab.title'); },
     description: function () { return tr(t, 'cmd.bizsimDesc'); },
-    icon: dshIcon('IconCompassOutlineRegular', { size: 16 }),
+    icon: BizSimCommandIcon,
+    available: function (session) {
+      return Boolean(session && (session.sessionId || session.cwd));
+    },
     ui: {
       kind: 'popupSelect',
       options: function () {
-        return [
+        return Promise.resolve([
           { id: 'brief', label: tr(t, 'hub.brief') },
           { id: 'process', label: tr(t, 'process.title') },
           { id: 'settings', label: tr(t, 'settings.title') },
           { id: 'cases', label: tr(t, 'cases.title') },
-        ];
+        ]);
       },
       onSelect: function (option) {
         if (option && option.id === 'cases') {
@@ -59,12 +69,16 @@ function registerCommands(ctx, commandUi, t) {
     name: 'pace',
     label: function () { return tr(t, 'settings.pace'); },
     description: function () { return tr(t, 'cmd.paceDesc'); },
+    icon: BizSimCommandIcon,
+    available: function (session) {
+      return Boolean(session && (session.cwd || sessionCwdOf(ctx, session.sessionId)));
+    },
     ui: {
       kind: 'popupSelect',
       options: function () {
-        return ['auto', 'fast', 'medium', 'slow'].map(function (id) {
+        return Promise.resolve(['auto', 'fast', 'medium', 'slow'].map(function (id) {
           return { id: id, label: tr(t, 'settings.pace.' + id) };
-        });
+        }));
       },
       onSelect: function (option, session) {
         var sid = session && session.sessionId;
@@ -205,7 +219,7 @@ export function mountEnhancements(ctx, t) {
   try {
     ctx.inject(['remote'], function (scope) {
       var remote = getService(scope, 'remote');
-      if (typeof scope.on === 'function') {
+      if (typeof ctx.on !== 'function' && typeof scope.on === 'function') {
         scope.effect(function () {
           return scope.on('connection/reset', function () { refreshAllProjections(); });
         }, 'bizsim: remote connection reset');
