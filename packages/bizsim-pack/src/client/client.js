@@ -997,8 +997,30 @@ function isCurrent(seq, generation, token) {
     var store = {};
     var storeGeneration = createGeneration();
     var passiveBySession = {};
+    var passiveListeners = {};
     var resetHooks = [];
     var subscribeHooks = [];
+
+    function notifyPassive(sessionId) {
+      var list = sessionId ? passiveListeners[sessionId] : null;
+      if (list) list.slice().forEach(function (fn) { fn(); });
+    }
+
+    function usePassiveProjection(sessionId) {
+      var setTick = React.useState(0)[1];
+      React.useEffect(function () {
+        if (!sessionId) return undefined;
+        var fn = function () { setTick(function (v) { return v + 1; }); };
+        if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
+        passiveListeners[sessionId].push(fn);
+        return function () {
+          if (!passiveListeners[sessionId]) return;
+          passiveListeners[sessionId] = passiveListeners[sessionId].filter(function (item) { return item !== fn; });
+          if (passiveListeners[sessionId].length === 0) delete passiveListeners[sessionId];
+        };
+      }, [sessionId]);
+      return getCachedProjection(sessionId);
+    }
 
     function onStoreReset(fn) {
       if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
@@ -1098,7 +1120,9 @@ function isCurrent(seq, generation, token) {
           current.failure = null;
           current.loading = false;
           if (/^session:/.test(key)) {
-            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+            var hitSid = key.slice('session:'.length);
+            passiveBySession[hitSid] = { data: data, noCase: false };
+            notifyPassive(hitSid);
           }
           notify(current);
           schedule(key);
@@ -1114,7 +1138,9 @@ function isCurrent(seq, generation, token) {
           current.loading = false;
           if (current.failure.code === 'no-run') current.data = null;
           if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
-            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+            var missSid = key.slice('session:'.length);
+            passiveBySession[missSid] = { data: null, noCase: true };
+            notifyPassive(missSid);
           }
           notify(current);
           schedule(key);
@@ -1301,6 +1327,7 @@ function isCurrent(seq, generation, token) {
                       ask: { hitl: run.pending ? { type: run.pending } : null },
                     },
                   };
+                  notifyPassive(run.sessionId);
                 }
               });
             });
@@ -1323,6 +1350,7 @@ function isCurrent(seq, generation, token) {
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
       passiveBySession = {};
+      passiveListeners = {};
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }
@@ -3881,7 +3909,7 @@ function CaseProgressDock(props) {
 
 function SessionRowMark(props) {
   var t = props.t || function (key) { return key; };
-  var cached = getCachedProjection(props.sessionId);
+  var cached = usePassiveProjection(props.sessionId);
   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
   return React.createElement('span', {
     className: 'bsim-row-mark',
@@ -3892,7 +3920,7 @@ function SessionRowMark(props) {
 
 function SessionRowHover(props) {
   var t = props.t || function (key) { return key; };
-  var cached = getCachedProjection(props.sessionId);
+  var cached = usePassiveProjection(props.sessionId);
   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
   var summary = callSummaryTag(t, cached.data);
   return React.createElement('div', { className: 'bsim-row-hover' },

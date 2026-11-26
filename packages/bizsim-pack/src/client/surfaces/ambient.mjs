@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
 import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { cwdKey, getCachedProjection, onStoreReset, useProjection } from '../store.mjs';
+import { cwdKey, onStoreReset, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
 var autoOpenedSessions = {};
@@ -202,7 +202,7 @@ export function CaseProgressDock(props) {
 
 export function SessionRowMark(props) {
   var t = props.t || function (key) { return key; };
-  var cached = getCachedProjection(props.sessionId);
+  var cached = usePassiveProjection(props.sessionId);
   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
   return React.createElement('span', {
     className: 'bsim-row-mark',
@@ -213,7 +213,7 @@ export function SessionRowMark(props) {
 
 export function SessionRowHover(props) {
   var t = props.t || function (key) { return key; };
-  var cached = getCachedProjection(props.sessionId);
+  var cached = usePassiveProjection(props.sessionId);
   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
   var summary = callSummaryTag(t, cached.data);
   return React.createElement('div', { className: 'bsim-row-hover' },

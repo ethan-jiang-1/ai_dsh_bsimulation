@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: ambient-sidebar-reactive-cache
 ---
 
 # BUG-283: 会话建案或绑定后左栏 SessionRowMark 与悬停简报未响应式出现
@@ -42,9 +42,213 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern "SessionRowMark re-renders reactively when passive cache populates after mount" tests/contracts/cockpit-surface.spec.mjs` 失败：`AssertionError [ERR_ASSERTION]: populating passiveBySession must schedule re-render for mounted row slots`（`false !== true`）
+- 后绿: `pnpm build:client && pnpm test:census && pnpm typecheck && node --test tests/contracts/cockpit-surface.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/client-modules.spec.mjs`（64/64 pass）
+- 变异: `pnpm backlog:prove-red BUG-283-sidebar-session-row-mark-missing-reactive-subscription` 回退下方 diff 后上述回归红态复现：
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index 9f9d8a36..112d3e1c 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -997,31 +997,9 @@ function isCurrent(seq, generation, token) {
+     var store = {};
+     var storeGeneration = createGeneration();
+     var passiveBySession = {};
+-    var passiveListeners = {};
+     var resetHooks = [];
+     var subscribeHooks = [];
+ 
+-    function notifyPassive(sessionId) {
+-      var list = sessionId ? passiveListeners[sessionId] : null;
+-      if (list) list.slice().forEach(function (fn) { fn(); });
+-    }
+-
+-    function usePassiveProjection(sessionId) {
+-      var setTick = React.useState(0)[1];
+-      React.useEffect(function () {
+-        if (!sessionId) return undefined;
+-        var fn = function () { setTick(function (v) { return v + 1; }); };
+-        if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
+-        passiveListeners[sessionId].push(fn);
+-        return function () {
+-          if (!passiveListeners[sessionId]) return;
+-          passiveListeners[sessionId] = passiveListeners[sessionId].filter(function (item) { return item !== fn; });
+-          if (passiveListeners[sessionId].length === 0) delete passiveListeners[sessionId];
+-        };
+-      }, [sessionId]);
+-      return getCachedProjection(sessionId);
+-    }
+-
+     function onStoreReset(fn) {
+       if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
+     }
+@@ -1120,9 +1098,7 @@ function isCurrent(seq, generation, token) {
+           current.failure = null;
+           current.loading = false;
+           if (/^session:/.test(key)) {
+-            var hitSid = key.slice('session:'.length);
+-            passiveBySession[hitSid] = { data: data, noCase: false };
+-            notifyPassive(hitSid);
++            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+           }
+           notify(current);
+           schedule(key);
+@@ -1138,9 +1114,7 @@ function isCurrent(seq, generation, token) {
+           current.loading = false;
+           if (current.failure.code === 'no-run') current.data = null;
+           if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+-            var missSid = key.slice('session:'.length);
+-            passiveBySession[missSid] = { data: null, noCase: true };
+-            notifyPassive(missSid);
++            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+           }
+           notify(current);
+           schedule(key);
+@@ -1327,7 +1301,6 @@ function isCurrent(seq, generation, token) {
+                       ask: { hitl: run.pending ? { type: run.pending } : null },
+                     },
+                   };
+-                  notifyPassive(run.sessionId);
+                 }
+               });
+             });
+@@ -1350,7 +1323,6 @@ function isCurrent(seq, generation, token) {
+       Object.keys(store).forEach(function (key) { pause(key); });
+       store = {};
+       passiveBySession = {};
+-      passiveListeners = {};
+       subscribeHooks = [];
+       resetHooks.forEach(function (fn) { fn(); });
+     }
+@@ -3909,7 +3881,7 @@ function CaseProgressDock(props) {
+ 
+ function SessionRowMark(props) {
+   var t = props.t || function (key) { return key; };
+-  var cached = usePassiveProjection(props.sessionId);
++  var cached = getCachedProjection(props.sessionId);
+   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+   return React.createElement('span', {
+     className: 'bsim-row-mark',
+@@ -3920,7 +3892,7 @@ function SessionRowMark(props) {
+ 
+ function SessionRowHover(props) {
+   var t = props.t || function (key) { return key; };
+-  var cached = usePassiveProjection(props.sessionId);
++  var cached = getCachedProjection(props.sessionId);
+   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+   var summary = callSummaryTag(t, cached.data);
+   return React.createElement('div', { className: 'bsim-row-hover' },
+diff --git b/packages/bizsim-pack/src/client/store.mjs a/packages/bizsim-pack/src/client/store.mjs
+index 0727959b..1bed8bfd 100644
+--- b/packages/bizsim-pack/src/client/store.mjs
++++ a/packages/bizsim-pack/src/client/store.mjs
+@@ -8,31 +8,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+     export var store = {};
+     var storeGeneration = createGeneration();
+     var passiveBySession = {};
+-    var passiveListeners = {};
+     var resetHooks = [];
+     var subscribeHooks = [];
+ 
+-    function notifyPassive(sessionId) {
+-      var list = sessionId ? passiveListeners[sessionId] : null;
+-      if (list) list.slice().forEach(function (fn) { fn(); });
+-    }
+-
+-    export function usePassiveProjection(sessionId) {
+-      var setTick = React.useState(0)[1];
+-      React.useEffect(function () {
+-        if (!sessionId) return undefined;
+-        var fn = function () { setTick(function (v) { return v + 1; }); };
+-        if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
+-        passiveListeners[sessionId].push(fn);
+-        return function () {
+-          if (!passiveListeners[sessionId]) return;
+-          passiveListeners[sessionId] = passiveListeners[sessionId].filter(function (item) { return item !== fn; });
+-          if (passiveListeners[sessionId].length === 0) delete passiveListeners[sessionId];
+-        };
+-      }, [sessionId]);
+-      return getCachedProjection(sessionId);
+-    }
+-
+     export function onStoreReset(fn) {
+       if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
+     }
+@@ -131,9 +109,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+           current.failure = null;
+           current.loading = false;
+           if (/^session:/.test(key)) {
+-            var hitSid = key.slice('session:'.length);
+-            passiveBySession[hitSid] = { data: data, noCase: false };
+-            notifyPassive(hitSid);
++            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+           }
+           notify(current);
+           schedule(key);
+@@ -149,9 +125,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+           current.loading = false;
+           if (current.failure.code === 'no-run') current.data = null;
+           if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
+-            var missSid = key.slice('session:'.length);
+-            passiveBySession[missSid] = { data: null, noCase: true };
+-            notifyPassive(missSid);
++            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+           }
+           notify(current);
+           schedule(key);
+@@ -338,7 +312,6 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+                       ask: { hitl: run.pending ? { type: run.pending } : null },
+                     },
+                   };
+-                  notifyPassive(run.sessionId);
+                 }
+               });
+             });
+@@ -361,7 +334,6 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+       Object.keys(store).forEach(function (key) { pause(key); });
+       store = {};
+       passiveBySession = {};
+-      passiveListeners = {};
+       subscribeHooks = [];
+       resetHooks.forEach(function (fn) { fn(); });
+     }
+diff --git b/packages/bizsim-pack/src/client/surfaces/ambient.mjs a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index 4808dc8b..dc722c52 100644
+--- b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
+ import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
+ import { KIND } from '../constants.mjs';
+ import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+-import { cwdKey, onStoreReset, usePassiveProjection, useProjection } from '../store.mjs';
++import { cwdKey, getCachedProjection, onStoreReset, useProjection } from '../store.mjs';
+ import { text, tr } from '../style.mjs';
+ 
+ var autoOpenedSessions = {};
+@@ -202,7 +202,7 @@ export function CaseProgressDock(props) {
+ 
+ export function SessionRowMark(props) {
+   var t = props.t || function (key) { return key; };
+-  var cached = usePassiveProjection(props.sessionId);
++  var cached = getCachedProjection(props.sessionId);
+   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+   return React.createElement('span', {
+     className: 'bsim-row-mark',
+@@ -213,7 +213,7 @@ export function SessionRowMark(props) {
+ 
+ export function SessionRowHover(props) {
+   var t = props.t || function (key) { return key; };
+-  var cached = usePassiveProjection(props.sessionId);
++  var cached = getCachedProjection(props.sessionId);
+   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
+   var summary = callSummaryTag(t, cached.data);
+   return React.createElement('div', { className: 'bsim-row-hover' },
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/src/client/surfaces/ambient.mjs`（`SessionRowMark`、`SessionRowHover`）
-- `packages/bizsim-pack/src/client/store.mjs`（`getCachedProjection`、`passiveBySession` 通知订阅）
+- `packages/bizsim-pack/src/client/store.mjs`（`usePassiveProjection`、`notifyPassive`、`passiveListeners`）
+- `packages/bizsim-pack/src/client/client.js`（rebuilt bundle）
+- `tests/contracts/cockpit-surface.spec.mjs`、`checks/test/suite-census.json`

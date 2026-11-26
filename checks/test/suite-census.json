@@ -387,7 +387,7 @@
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",

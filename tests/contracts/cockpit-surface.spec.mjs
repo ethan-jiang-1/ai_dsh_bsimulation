@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
+import { hooksRuntime, settleAll } from '../helpers/client-hooks.mjs';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 
 const loadBundle = () => loadClientBundle();
 
@@ -138,4 +141,84 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /\.bsim-pace-menu\s*\{/);
   assert.match(source, /bizsim-surface/);
   assert.match(source, /id=.bizsim-surface.|bizsim-surface/);
+});
+
+test('SessionRowMark re-renders reactively when passive cache populates after mount', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const regs = [];
+  const dicts = {
+    zh: { 'tab.title': 'BizSim', 'call.go': '建议推进' },
+    en: { 'tab.title': 'BizSim', 'call.go': 'Go' },
+  };
+  let fetchCount = 0;
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    fetchCount += 1;
+    if (String(url).includes('session=s-plain')) {
+      return { ok: false, status: 404, json: async () => ({ code: 'no-case', error: 'no case' }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-reactive', path: '/ws/runs/case-reactive', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'solid' } },
+        ask: { hitl: null },
+        final: { exists: false },
+      }),
+    };
+  };
+  try {
+    const mod = createClient(runtime.React, {
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+    });
+    mod.apply({
+      effect: (fn) => fn(),
+      get: () => undefined,
+      locale: {
+        bind: () => (k) => dicts.en[k] || k,
+        register: () => () => {},
+        getLocale: () => ({ id: 'en' }),
+        subscribe: () => () => {},
+      },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-reactive': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const leadSlot = regs.find((r) => r.name === 'sidebar.session.row.leading');
+    const hoverSlot = regs.find((r) => r.name === 'sidebar.session.row.hover');
+    assert.ok(leadSlot && hoverSlot);
+
+    const leadEl = leadSlot.component({ sessionId: 's-reactive', cwd: '/ws' });
+    const hoverEl = hoverSlot.component({ sessionId: 's-reactive', cwd: '/ws' });
+    const initial = await settleAll(runtime, [
+      { Component: leadEl.type, props: leadEl.props },
+      { Component: hoverEl.type, props: hoverEl.props },
+    ]);
+    assert.equal(initial[0], null, 'mark starts null before passive cache populates');
+    assert.equal(initial[1], null, 'hover starts null before passive cache populates');
+    assert.equal(fetchCount, 0, 'mounting sidebar row slots must not initiate network requests');
+
+    runtime.clearDirty();
+    const unsub = subscribe('session:s-reactive', () => {});
+    for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetchCount, 1, 'only the single session projection subscriber fetches');
+    assert.equal(runtime.dirty(), true, 'populating passiveBySession must schedule re-render for mounted row slots');
+
+    runtime.clearDirty();
+    const updatedLead = runtime.render(leadEl.type, leadEl.props);
+    const updatedHover = runtime.render(hoverEl.type, hoverEl.props);
+    unsub();
+    assert.ok(updatedLead && String(updatedLead.props?.className || '').includes('bsim-row-mark'), 'SessionRowMark renders without tree remount');
+    assert.ok(updatedHover && String(updatedHover.props?.className || '').includes('bsim-row-hover'), 'SessionRowHover renders without tree remount');
+    assert.match(textOf(updatedHover), /case-reactive/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
 });

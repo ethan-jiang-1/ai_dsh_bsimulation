@@ -8,8 +8,30 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     export var store = {};
     var storeGeneration = createGeneration();
     var passiveBySession = {};
+    var passiveListeners = {};
     var resetHooks = [];
     var subscribeHooks = [];
+
+    function notifyPassive(sessionId) {
+      var list = sessionId ? passiveListeners[sessionId] : null;
+      if (list) list.slice().forEach(function (fn) { fn(); });
+    }
+
+    export function usePassiveProjection(sessionId) {
+      var setTick = React.useState(0)[1];
+      React.useEffect(function () {
+        if (!sessionId) return undefined;
+        var fn = function () { setTick(function (v) { return v + 1; }); };
+        if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
+        passiveListeners[sessionId].push(fn);
+        return function () {
+          if (!passiveListeners[sessionId]) return;
+          passiveListeners[sessionId] = passiveListeners[sessionId].filter(function (item) { return item !== fn; });
+          if (passiveListeners[sessionId].length === 0) delete passiveListeners[sessionId];
+        };
+      }, [sessionId]);
+      return getCachedProjection(sessionId);
+    }
 
     export function onStoreReset(fn) {
       if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
@@ -109,7 +131,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           current.failure = null;
           current.loading = false;
           if (/^session:/.test(key)) {
-            passiveBySession[key.slice('session:'.length)] = { data: data, noCase: false };
+            var hitSid = key.slice('session:'.length);
+            passiveBySession[hitSid] = { data: data, noCase: false };
+            notifyPassive(hitSid);
           }
           notify(current);
           schedule(key);
@@ -125,7 +149,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           current.loading = false;
           if (current.failure.code === 'no-run') current.data = null;
           if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
-            passiveBySession[key.slice('session:'.length)] = { data: null, noCase: true };
+            var missSid = key.slice('session:'.length);
+            passiveBySession[missSid] = { data: null, noCase: true };
+            notifyPassive(missSid);
           }
           notify(current);
           schedule(key);
@@ -312,6 +338,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
                       ask: { hitl: run.pending ? { type: run.pending } : null },
                     },
                   };
+                  notifyPassive(run.sessionId);
                 }
               });
             });
@@ -334,6 +361,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
       passiveBySession = {};
+      passiveListeners = {};
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }
