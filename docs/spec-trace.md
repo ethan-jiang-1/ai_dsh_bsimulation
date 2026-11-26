@@ -71,6 +71,7 @@ block instead of scanning the whole table.
 | cockpit | Session-scoped cockpit projection ignores unrelated single runs | `tests/lib/host/host-workspace.spec.mjs` :: unbound fresh session in single-run workspace does not project unrelated single run |
 | cockpit | DSH internal default workspace does not surface a run-settings read failure | `tests/contracts/cockpit-settings-client.spec.mjs` :: default DSH internal workspace does not trigger unreadable run-settings error badge |
 | cockpit | Session row ambient slots reactively subscribe to the passive projection cache | `tests/contracts/cockpit-surface.spec.mjs` :: SessionRowMark re-renders reactively when passive cache populates after mount |
+| cockpit | Opening a case from Cases reuses a live non-blank linked session and activates BizSim once | `tests/contracts/cockpit-client.spec.mjs` :: openCase reuses live non-blank linked session and CaseProgressDock triggers one-shot right sidebar auto-open |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
