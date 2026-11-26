@@ -3,15 +3,16 @@
  * Live UI evidence for the cockpit, without a model turn.
  *
  *   node probes/e2e/cockpit-shot.mjs --workspace runs/<slug> [--out runtime/e2e/cases.png]
- *     [--view cases|process] [--width 1280] [--height 820] [--dark]
+ *     [--view cases|brief|process|settings|decision] [--width 1280] [--height 820] [--dark]
  *
  * Starts the real Web GUI on the isolated dev home, opens the requested
- * workspace, switches to the BizSim tab, and screenshots what a human sees at
- * the requested viewport and theme. It also writes a sibling JSON report with
- * the visible text and the `check:` / `PASS` / `FAIL` tokens found in it, so an
- * acceptance claim can say what was actually on screen. `--view process` opens
- * the case and its Process tab first. It never sends a message, so no provider
- * key is needed; the session link shown is whatever the host already recorded.
+ * workspace, switches to the left-sidebar Cases panellist or unified BizSim
+ * right-sidebar tab, and screenshots what a human sees at the requested
+ * viewport and theme. It also writes a sibling JSON report with the visible
+ * text and the `check:` / `PASS` / `FAIL` tokens found in it, so an acceptance
+ * claim can say what was actually on screen. `--view process|settings` opens the
+ * case and selects the corresponding `.bsim-seg-tab` inside BizSim. It never
+ * sends a message, so no provider key is needed.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -271,38 +272,34 @@ try {
   })()`);
   console.log('right sidebar:', sidebar);
 
-  // Open the BizSim Cases tab from the sidebar guide. `new` and `brief` go
-  // straight to their own guide entry, because clicking 案件 first replaces the
-  // guide list with the case panel.
-  if (view !== 'new' && view !== 'brief') {
-    const opened = await evaluate(`(async () => {
+  // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
+  // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
+  if (view === 'cases' || view === 'process' || view === 'settings') {
+    const openedCases = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const entry = [...document.querySelectorAll('button, [role=button], a, [aria-label]')]
-        .filter((el) => /BizSim Cockpit|BizSim Cases|案件/i.test(el.getAttribute('aria-label') || el.textContent || ''));
-      if (entry.length === 0) return 'no-entry';
-      entry[entry.length - 1].click();
+      const entry = [...document.querySelectorAll('button, [role=button], a, [role=tab], [aria-label]')]
+        .filter((el) => /^(案件|Cases)$/i.test((el.getAttribute('aria-label') || el.textContent || '').trim()));
+      if (entry.length === 0) return 'no-cases-panellist';
+      entry[0].click();
       await sleep(2500);
       const body = document.body.innerText || '';
       return body.includes('会话已挂接') || body.includes('Session linked') ? 'linked-visible'
         : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
         : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
     })()`);
-    console.log('cases tab:', opened);
+    console.log('cases hub:', openedCases);
   }
 
-  // Other cockpit tabs are entries in the same right-pane guide list: the new
-  // case form and the main BizSim cockpit (Brief / Decision / FINAL).
+  // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
   if (view === 'brief') {
-    const labels = ['BizSim Cockpit'];
     const picked = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const wantedLabels = ${JSON.stringify(labels)};
       const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
-        .filter((el) => wantedLabels.includes((el.textContent || '').trim()));
-      if (entries.length === 0) return 'no-entry';
+        .filter((el) => (el.textContent || '').trim() === 'BizSim');
+      if (entries.length === 0) return 'no-bizsim-entry';
       entries[entries.length - 1].click();
       await sleep(2500);
-      return 'opened:' + wantedLabels[0];
+      return 'opened:BizSim';
     })()`);
     console.log('extra view:', picked);
   }
@@ -352,60 +349,45 @@ try {
     console.log('decision view:', opened);
   }
 
-  // Optional deep link: open the case row, then its Process tab, so the scan
-  // covers the page the acceptance item talks about rather than the case list.
-  if (view === 'process') {
+  // Optional section switch inside unified BizSim right-sidebar SegmentedTabs.
+  if (view === 'process' || view === 'settings') {
     // A lingering workspace popover would swallow the row click.
     for (let i = 0; i < 2; i += 1) {
       await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
       await sleep(400);
     }
+    const sectionPattern = view === 'settings' ? '推演设置|Run settings|Settings' : '过程|Process';
     const detail = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wanted = ${JSON.stringify(path.basename(workspace))};
-      // The row is the smallest container that names the case and owns a 打开
-      // button; clicking the label cell alone does not open anything.
-      const rows = [...document.querySelectorAll('div, article, li, section, tr')]
-        .filter((el) => (el.textContent || '').includes(wanted)
-          && [...el.querySelectorAll('button, [role=button]')].some((b) => /^(打开|Open)$/.test((b.textContent || '').trim())))
-        .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
-      if (rows.length === 0) return 'no-case-row';
-      const button = [...rows[0].querySelectorAll('button, [role=button]')]
+      const cards = [...document.querySelectorAll('.bsim-case')]
+        .filter((el) => (el.textContent || '').includes(wanted));
+      if (cards.length === 0) return 'no-case-row';
+      const openBtn = [...cards[0].querySelectorAll('button, [role=button]')]
         .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
-      button.click();
+      if (!openBtn) return 'no-open-button';
+      openBtn.click();
       await sleep(3000);
-      // Opening a case switches the main view to its chat and drops the right
-      // pane; bring the pane back so its tab list is reachable.
       const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
       if (toggle) {
         toggle.click();
+        await sleep(1200);
+      }
+      const bizsimEntry = [...document.querySelectorAll('button, [role=button], a, li, div')]
+        .find((el) => (el.textContent || '').trim() === 'BizSim');
+      if (bizsimEntry && !document.querySelector('[data-bizsim-shell="cockpit"]')) {
+        bizsimEntry.click();
         await sleep(1500);
       }
-      // The pane lists its tab types; the Process one is titled 推演过程 / 过程.
-      const isProcess = (el) => /^(推演过程|过程|Process|Process detail)$/.test((el.textContent || '').trim());
-      let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li, div')].filter(isProcess);
-      if (tabs.length === 0) {
-        const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
-          .filter((el) => /添加|新建标签|新增|\\+/.test(el.getAttribute('aria-label') || (el.textContent || '').trim()));
-        if (adders.length > 0) {
-          adders[adders.length - 1].click();
-          await sleep(1200);
-          tabs = [...document.querySelectorAll('[role=menuitem], [role=option], button, [role=button], a, li, div')].filter(isProcess);
-        }
-      }
-      if (tabs.length === 0) {
-        const seen = [...document.querySelectorAll('[aria-label], [role=tab], button, [role=button]')]
-          .map((el) => (el.getAttribute('aria-label') || '') + '/' + ((el.textContent || '').trim()))
-          .filter((value) => value !== '/')
-          .slice(-24);
-        return 'no-process-tab:' + seen.join('|');
-      }
-      tabs[tabs.length - 1].click();
-      await sleep(2500);
-      return 'process-open';
+      const rx = new RegExp('^(' + ${JSON.stringify(sectionPattern)} + ')$');
+      const seg = [...document.querySelectorAll('.bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+      if (!seg) return 'no-seg-tab:' + ${JSON.stringify(view)};
+      seg.click();
+      await sleep(2000);
+      return ${JSON.stringify(view)} + '-open';
     })()`);
-    console.log('process view:', detail);
+    console.log('section view:', detail);
   }
 
   // Record what a human actually sees: tokens are evidence of absence only.

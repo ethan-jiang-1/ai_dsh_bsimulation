@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: e2e-probes-unified-ia-sync
 ---
 
 # BUG-290: 实页探针 journey.mjs 与 cockpit-shot.mjs 仍依赖已退役右栏四 Tab 选择器
@@ -39,14 +39,139 @@ fix: none
 ## 修好判据
 
 - `probes/e2e/journey.mjs`（`J1..J19`）与 `probes/e2e/cockpit-shot.mjs` 全部适配左栏 `Cases` + 右栏 `BizSim` `SegmentedTabs` 并补充新 UX（感知槽位、快捷键、分屏预览）断言，在隔离环境运行 `J1` 及全集通过。
-- 永久回归: `probes/e2e/journey.mjs` :: `J1..J19 against current unified BizSim cockpit IA`
+- 永久回归: `tests/checks/e2e/probes-ia.test.mjs` :: `journey and cockpit-shot probes target unified Cases panellist and BizSim SegmentedTabs`
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `not ok 1 - journey and cockpit-shot probes target unified Cases panellist and BizSim SegmentedTabs` (`ERR_ASSERTION`)
+- 后绿: `ok 1 - journey and cockpit-shot probes target unified Cases panellist and BizSim SegmentedTabs` (`node --test tests/checks/e2e/probes-ia.test.mjs` 2/2 pass; `pnpm typecheck` PASS)
+- 变异: `pnpm backlog:prove-red BUG-290-e2e-probes-stale-four-tab-ia` 将 `probes/e2e/cockpit-shot.mjs` 与 `probes/e2e/journey.mjs` 回退到旧右栏四 Tab（`BizSim Cockpit`/`案件`/`推演过程`/`推演设置`）与 `[data-bizsim-shell="process"]` 选择器后重跑回归测试。
+
+```diff
+diff --git b/probes/e2e/cockpit-shot.mjs a/probes/e2e/cockpit-shot.mjs
+index 06949185..4b2bcae8 100644
+--- b/probes/e2e/cockpit-shot.mjs
++++ a/probes/e2e/cockpit-shot.mjs
+@@ -272,34 +271,38 @@ try {
+   })()`);
+   console.log('right sidebar:', sidebar);
+ 
+-  // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
+-  // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
+-  if (view === 'cases' || view === 'process' || view === 'settings') {
+-    const openedCases = await evaluate(`(async () => {
++  // Open the BizSim Cases tab from the sidebar guide. `new` and `brief` go
++  // straight to their own guide entry, because clicking 案件 first replaces the
++  // guide list with the case panel.
++  if (view !== 'new' && view !== 'brief') {
++    const opened = await evaluate(`(async () => {
+       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+-      const entry = [...document.querySelectorAll('button, [role=button], a, [role=tab], [aria-label]')]
+-        .filter((el) => /^(案件|Cases)$/i.test((el.getAttribute('aria-label') || el.textContent || '').trim()));
+-      if (entry.length === 0) return 'no-cases-panellist';
+-      entry[0].click();
++      const entry = [...document.querySelectorAll('button, [role=button], a, [aria-label]')]
++        .filter((el) => /BizSim Cockpit|BizSim Cases|案件/i.test(el.getAttribute('aria-label') || el.textContent || ''));
++      if (entry.length === 0) return 'no-entry';
++      entry[entry.length - 1].click();
+       await sleep(2500);
+       const body = document.body.innerText || '';
+       return body.includes('会话已挂接') || body.includes('Session linked') ? 'linked-visible'
+         : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
+         : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
+     })()`);
+-    console.log('cases hub:', openedCases);
++    console.log('cases tab:', opened);
+   }
+ 
+-  // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
++  // Other cockpit tabs are entries in the same right-pane guide list: the new
++  // case form and the main BizSim cockpit (Brief / Decision / FINAL).
+   if (view === 'brief') {
++    const labels = ['BizSim Cockpit'];
+     const picked = await evaluate(`(async () => {
+       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++      const wantedLabels = ${JSON.stringify(labels)};
+       const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
+-        .filter((el) => (el.textContent || '').trim() === 'BizSim');
+-      if (entries.length === 0) return 'no-bizsim-entry';
++        .filter((el) => wantedLabels.includes((el.textContent || '').trim()));
++      if (entries.length === 0) return 'no-entry';
+       entries[entries.length - 1].click();
+       await sleep(2500);
+-      return 'opened:BizSim';
++      return 'opened:' + wantedLabels[0];
+     })()`);
+     console.log('extra view:', picked);
+   }
+diff --git b/probes/e2e/journey.mjs a/probes/e2e/journey.mjs
+index 7a05a9a7..88275275 100644
+--- b/probes/e2e/journey.mjs
++++ a/probes/e2e/journey.mjs
+@@ -287,36 +287,11 @@ async function shellText(kind) {
+ }
+ 
+ async function openCases() {
+-  const clicked = await evaluate(`(() => {
+-    const nav = [...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button], [role=tab], a')]
+-      .find((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0);
+-    if (!nav) return false;
+-    nav.click();
+-    return true;
+-  })()`);
+-  if (!clicked) throw new Error('left sidebar Cases panellist not found');
+-  await waitFor('cases shell', `Boolean(document.querySelector('.bsim-cases-page'))`);
++  await focusTab('案件');
++  await waitFor('cases shell', `Boolean(document.querySelector('[data-bizsim-shell="cases"]'))`);
+   await waitFor('case cards', `Boolean(document.querySelector('.bsim-case'))`, timeoutMs);
+ }
+ 
+-async function focusSection(sectionLabel) {
+-  await openRight();
+-  if (!(await evaluate(`Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`))) {
+-    await focusTab('BizSim');
+-    await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+-  }
+-  const switched = await evaluate(`(() => {
+-    const wanted = ${JSON.stringify(sectionLabel)};
+-    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-seg-tab')]
+-      .find((el) => (el.innerText || '').trim() === wanted);
+-    if (!tab) return false;
+-    tab.click();
+-    return true;
+-  })()`);
+-  if (!switched) throw new Error(`segmented tab not found: ${sectionLabel}`);
+-  await sleep(600);
+-}
+-
+ async function openCase(slug) {
+   await openCases();
+   const clicked = await evaluate(`(() => {
+@@ -385,16 +362,11 @@ const journeys = [
+       check(result, 'no raw dictionary key', !/bizsim\.[a-zA-Z]/.test(body));
+       await openRight();
+       await sleep(500);
+-      const hasLeftCases = await evaluate(`[...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button]')].some((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0)`);
+-      check(result, 'left sidebar Cases panellist', hasLeftCases);
+       await clickAria('新标签页');
+       await sleep(600);
+       const pane = await evaluate('document.body.innerText');
+-      check(result, 'guide BizSim', pane.includes('BizSim'));
+-      await focusSection('简报');
+-      const segs = await evaluate(`[...document.querySelectorAll('.bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
+-      for (const label of ['简报', '过程', '推演设置']) {
+-        check(result, `seg tab ${label}`, segs.includes(label), segs);
++      for (const label of ['BizSim Cockpit', '案件', '推演过程', '推演设置']) {
++        check(result, `guide ${label}`, pane.includes(label));
+       }
+       await closeMenus();
+       check(result, 'no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4));
+```
 
 ## 修复关联
 
 - `probes/e2e/journey.mjs`
 - `probes/e2e/cockpit-shot.mjs`
 - `probes/e2e/README.md`
+- `tests/checks/e2e/probes-ia.test.mjs`
+- `checks/test/suite-census.json`

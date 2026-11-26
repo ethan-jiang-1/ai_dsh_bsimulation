@@ -181,8 +181,8 @@ restores it in a `finally`; the temporary nested case is removed.
 
 ## Cockpit guide screenshot (no model)
 
-`cockpit-shot.mjs` opens the real right-pane guide and screenshots the cockpit
-(`--view brief`); it is a controlled observation, not a gate.
+`cockpit-shot.mjs` opens the real Cases / BizSim surface and screenshots the cockpit
+(`--view cases|brief|process|settings|decision`); it is a controlled observation, not a gate.
 
 ## Real DSH page (P3a, no model)
 
@@ -217,10 +217,10 @@ not click that session: it creates a live one through the page's own
 `POST /bizsim/session/enter` (200), and opens the BizSim panel. The panel then
 renders the case document; the probe asserts `surface: document` and finds the
 brief's `FINAL` action inside `.bsim-doc`. After the photograph it opens the
-Start entry the way a user does — the pane's add-tab button opens the guide, and
-the guide's Cases row opens the tab — and requires the tab chip plus a rendered
-case card (or the bilingual new-run entry hint). All nine checks pass and
-`replay.png`
+Start entry the way a user does — the left sidebar Cases panellist opens the
+workspace Cases view, while the right-pane guide opens the unified BizSim tab —
+and requires the tab chip plus a rendered case card (or the bilingual new-run
+entry hint). All nine checks pass and `replay.png`
 shows the rendered brief behind the keyless **Get started / Add API Key** modal
 (the modal is expected in a home with no credentials and does not block the
 render). The probe installs via `dsh plugin add link:` and uses the project/run

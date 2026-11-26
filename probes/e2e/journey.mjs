@@ -287,9 +287,34 @@ async function shellText(kind) {
 }
 
 async function openCases() {
-  await focusTab('案件');
-  await waitFor('cases shell', `Boolean(document.querySelector('[data-bizsim-shell="cases"]'))`);
+  const clicked = await evaluate(`(() => {
+    const nav = [...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button], [role=tab], a')]
+      .find((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0);
+    if (!nav) return false;
+    nav.click();
+    return true;
+  })()`);
+  if (!clicked) throw new Error('left sidebar Cases panellist not found');
+  await waitFor('cases shell', `Boolean(document.querySelector('.bsim-cases-page'))`);
   await waitFor('case cards', `Boolean(document.querySelector('.bsim-case'))`, timeoutMs);
+}
+
+async function focusSection(sectionLabel) {
+  await openRight();
+  if (!(await evaluate(`Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`))) {
+    await focusTab('BizSim');
+    await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+  }
+  const switched = await evaluate(`(() => {
+    const wanted = ${JSON.stringify(sectionLabel)};
+    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-seg-tab')]
+      .find((el) => (el.innerText || '').trim() === wanted);
+    if (!tab) return false;
+    tab.click();
+    return true;
+  })()`);
+  if (!switched) throw new Error(`segmented tab not found: ${sectionLabel}`);
+  await sleep(600);
 }
 
 async function openCase(slug) {
@@ -307,9 +332,7 @@ async function openCase(slug) {
   if (!clicked) throw new Error(`case card not found: ${slug}`);
   await sleep(1500);
   await waitFor('new session composer', `Boolean(document.querySelector('[role=textbox]'))`);
-  await openRight();
-  await focusTab('BizSim Cockpit');
-  await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+  await focusSection('简报');
   await sleep(1200);
   return shellText('cockpit');
 }
@@ -362,11 +385,16 @@ const journeys = [
       check(result, 'no raw dictionary key', !/bizsim\.[a-zA-Z]/.test(body));
       await openRight();
       await sleep(500);
+      const hasLeftCases = await evaluate(`[...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button]')].some((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0)`);
+      check(result, 'left sidebar Cases panellist', hasLeftCases);
       await clickAria('新标签页');
       await sleep(600);
       const pane = await evaluate('document.body.innerText');
-      for (const label of ['BizSim Cockpit', '案件', '推演过程', '推演设置']) {
-        check(result, `guide ${label}`, pane.includes(label));
+      check(result, 'guide BizSim', pane.includes('BizSim'));
+      await focusSection('简报');
+      const segs = await evaluate(`[...document.querySelectorAll('.bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
+      for (const label of ['简报', '过程', '推演设置']) {
+        check(result, `seg tab ${label}`, segs.includes(label), segs);
       }
       await closeMenus();
       check(result, 'no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4));
@@ -482,9 +510,9 @@ const journeys = [
         check(result, 'symlink refused', response.status === 400, response.status);
         check(result, 'symlink-final code', response.body.includes('symlink-final'), response.body.slice(0, 120));
       }
-      await focusTab('推演过程');
-      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
-      const processText = await shellText('process');
+      await focusSection('过程');
+      await waitFor('process rail', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-rail'))`);
+      const processText = await shellText('cockpit');
       check(result, 'symlinked FINAL is not delivered', !processText.includes('已关闭并交付'), processText.slice(0, 120));
     },
   },
@@ -493,9 +521,9 @@ const journeys = [
     name: 'process-narration',
     async run(result) {
       await openCase('case-rich');
-      await focusTab('推演过程');
-      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
-      const text = await shellText('process');
+      await focusSection('过程');
+      await waitFor('process rail', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-rail'))`);
+      const text = await shellText('cockpit');
       for (const label of ['立项', '已框定', '基准', '已模拟', '已评审', '候选', '已验证', '已关闭']) {
         check(result, `phase ${label}`, text.includes(label));
       }
@@ -524,8 +552,7 @@ const journeys = [
       await clickExact('新会话', { top: true });
       await sleep(1500);
       await openRight();
-      await focusTab('BizSim Cockpit');
-      await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+      await focusSection('简报');
       await sleep(800);
       const text = await shellText('cockpit');
       check(result, 'no-case state', text.includes('这个会话还没有打开案件'), text.slice(0, 160));
@@ -540,9 +567,9 @@ const journeys = [
     name: 'quick-review-process',
     async run(result) {
       await openCase('case-c2-e2e');
-      await focusTab('推演过程');
-      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
-      const text = await shellText('process');
+      await focusSection('过程');
+      await waitFor('process rail', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-rail'))`);
+      const text = await shellText('cockpit');
       check(result, 'panel and PEV are n/a', text.includes('不适用'), text.slice(0, 200));
       check(result, 'no raw gate token in main list', !/check:|PASS|FAIL/.test(text), text.match(/check:[a-z-]+|PASS|FAIL/));
       check(result, 'technical detail folded', text.includes('技术明细'));
@@ -562,8 +589,7 @@ const journeys = [
         : { label: '快 — 半天～1 天，直接判断', pace: 'fast' };
       const beforeRunHash = hashTree(runs, { skip: ['_run-settings.json'] });
       try {
-        await focusTab('推演设置');
-        await waitFor('settings shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+        await focusSection('推演设置');
         await sleep(500);
         const clicked = await clickExact(target.label);
         check(result, 'pace option clicked', clicked);
