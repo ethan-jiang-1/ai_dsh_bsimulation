@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: cases-keyboard-accessibility
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - Cases card supports keyboard activation and Escape dismisses preview without internal focus) -> GREEN
 ---
 
 # BUG-288: Cases 卡片不可键盘聚焦且选中后按 Esc 无法收起右画布预览
