@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-26
 type: Feature
+review: agent
+reviewed: 2026-11-26
+reviewer: subagent:0de608f6-348a-44ba-8b84-2baa70433d46
+review_note: AC1: shell.mjs + dsh-primitives.mjs + D57 + cockpit-surface/client tests; AC2: dsh-primitives.mjs openCaseDocument + registration.mjs hero/guide marks; AC3: registration.mjs sidebar.panellist + main cases hub + surfaces/cases.mjs + Start Lead CTA; AC4: unified bizsim-cockpit SegmentedTabs in cockpit-hub.mjs + navigation.revision deep-link; AC5: 5 read-only ambient slots + non-BizSim return null + localized step.* dock labels in surfaces/ambient.mjs; AC6: ui-commands (/bizsim,/pace with available/Promise options/Component icon), shortcuts bizsim.cockpit.open, Composer quick-pace menu, one-shot sidebarRight.mounted auto-open; AC7: workspaceFiles.changes stream + single connection/reset invalidation + minimal host guards + read-only subagentchat link; AC8: 42/42 mutants, 195 files/1751 tests pass, client coverage 93.49%, dom-replay/dark Chrome/dsh-page ok, 21/21 verify gates PASS.
 ---
 
 # Issue: DSH 原生驱动的 BizSim 体验与 UI 全面跃升
 
-> 来源研究：[2026-11-26-dsh-native-ux-ui](../research/2026-11-26-dsh-native-ux-ui/README.md)（[能力图谱](../research/2026-11-26-dsh-native-ux-ui/dsh-native-capability-atlas.md)、[现状诊断](../research/2026-11-26-dsh-native-ux-ui/current-ux-diagnosis.md)、[升级继承可行性](../research/2026-11-26-dsh-native-ux-ui/upgrade-safety-and-feasibility.md)、[跃升蓝图](../research/2026-11-26-dsh-native-ux-ui/ux-ui-elevation-blueprint.md)）。
+> 来源研究：[2026-11-26-dsh-native-ux-ui](../../research/2026-11-26-dsh-native-ux-ui/README.md)（[能力图谱](../../research/2026-11-26-dsh-native-ux-ui/dsh-native-capability-atlas.md)、[现状诊断](../../research/2026-11-26-dsh-native-ux-ui/current-ux-diagnosis.md)、[升级继承可行性](../../research/2026-11-26-dsh-native-ux-ui/upgrade-safety-and-feasibility.md)、[跃升蓝图](../../research/2026-11-26-dsh-native-ux-ui/ux-ui-elevation-blueprint.md)）。
 
 ## 问题与期望结果
 
@@ -25,12 +29,12 @@ type: Feature
 ## 当前情况
 
 - 基线：`packages/bizsim-pack` v`0.5.6`，宿主底座 `vendor/dsh` 固定为 `dsh-v0.2.1-rc.5`（只读子模块）。
-- 前置研究 [2026-11-26-dsh-native-ux-ui](../research/2026-11-26-dsh-native-ux-ui/README.md) 已完成全部 `vendor/dsh` 与 `packages/bizsim-pack` 实源核验，正在本轮同步收口为 `已定性`。
+- 前置研究 [2026-11-26-dsh-native-ux-ui](../../research/2026-11-26-dsh-native-ux-ui/README.md) 已完成全部 `vendor/dsh` 与 `packages/bizsim-pack` 实源核验，正在本轮同步收口为 `已定性`。
 - 尚未创建任何 OpenSpec 变更，尚未修改产品源码、测试或 `openspec/specs/cockpit/spec.md`。
 
 ## 未决问题
 
-**无阻塞未决项**（全部 4 项产品与契约分叉已由架构师受托代为定案，详见下方 `## 方案与取舍` 与 [ux-ui-elevation-blueprint.md](../research/2026-11-26-dsh-native-ux-ui/ux-ui-elevation-blueprint.md#L97-L118)）：
+**无阻塞未决项**（全部 4 项产品与契约分叉已由架构师受托代为定案，详见下方 `## 方案与取舍` 与 [ux-ui-elevation-blueprint.md](../../research/2026-11-26-dsh-native-ux-ui/ux-ui-elevation-blueprint.md#L97-L118)）：
 
 1. **审查级别说明**：本卡 3 个变更均属于 `cockpit` 能力面的 `class: contract` 变更（不编辑 `vendor/dsh`，不改写 `CHARTER.md` 或 `checks/gates/`，不涉及 `seam: gate|protocol|state` 的状态机/门禁语义）。按 [openspec/AGENTS.md](../../openspec/AGENTS.md) 规则，`contract with a delta` 支持由独立只读复核子代理完成审查（`--review agent --reviewer subagent:<id>`），`/goal` 可全程自主完成开单、实现、实测、独立审查与归档闭环。
 
@@ -135,4 +139,4 @@ type: Feature
 
 - change: `cockpit-native-visual-foundation` (archived 2026-11-26)
 - change: `cockpit-native-ia-and-cases-hub` (archived 2026-11-26)
-- change: `cockpit-ambient-and-live-sync` (proposed)
+- change: `cockpit-ambient-and-live-sync` (archived 2026-11-26)
