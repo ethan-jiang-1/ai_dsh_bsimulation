@@ -68,6 +68,7 @@ block instead of scanning the whole table.
 | cockpit | The cockpit renders read-only ambient conversation perception slots and stays silent on non-BizSim sessions | `tests/contracts/cockpit-client.spec.mjs` :: Ambient perception slots render read-only BizSim status and return null on non-BizSim sessions |
 | cockpit | The cockpit integrates native commands, shortcuts, quick-pace menu, and one-shot right-sidebar auto-open | `tests/contracts/cockpit-client.spec.mjs` :: Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, and subagentchat links work cleanly |
 | cockpit | The cockpit invalidates projections on workspace file events and degrades cleanly on minimal hosts | `tests/contracts/cockpit-client.spec.mjs` :: Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, and subagentchat links work cleanly |
+| cockpit | Session-scoped cockpit projection ignores unrelated single runs | `tests/lib/host/host-workspace.spec.mjs` :: unbound fresh session in single-run workspace does not project unrelated single run |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |

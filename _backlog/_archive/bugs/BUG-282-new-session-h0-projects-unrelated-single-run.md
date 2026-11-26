@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: session-single-run-ownership-guard
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red BUG-282-new-session-h0-projects-unrelated-single-run RED then GREEN (tests/lib/host/host-workspace.spec.mjs :: unbound fresh session in single-run workspace does not project unrelated single run)
 ---
 
 # BUG-282: 工作区已有单案时新建会话Paste BP在H0建案前误投影旧案
