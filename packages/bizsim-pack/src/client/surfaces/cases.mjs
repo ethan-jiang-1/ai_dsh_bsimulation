@@ -98,10 +98,10 @@ function CaseDetailPane(props) {
           : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
-      React.createElement('div', null,
+      React.createElement('div', { style: { minWidth: 0, overflowWrap: 'anywhere' } },
         React.createElement('strong', null, text(selected.workspace.title, selected.workspace.workspaceId)),
         React.createElement('span', { className: 'bsim-note', style: { marginLeft: 8 } }, text(selected.row.slug, ''))),
-      React.createElement('div', { style: { display: 'flex', gap: 6 } },
+      React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
         React.createElement(hasDshPrimitives() ? DshButton : 'button', {
           type: 'button',
           variant: 'primary',

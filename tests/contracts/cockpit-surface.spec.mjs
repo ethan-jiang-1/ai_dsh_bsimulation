@@ -222,3 +222,15 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
     resetStore();
   }
 });
+
+test('SURFACE_CSS prevents narrow button wrap, constrains search width, unsticks footer, and avoids 390px overflow', () => {
+  const { exported } = loadBundle();
+  const css = exported.SURFACE_CSS;
+  assert.match(css, /\.bsim-button\s*\{[^}]*white-space:\s*nowrap[^}]*flex-shrink:\s*0/, 'buttons must never wrap vertically or shrink');
+  assert.match(css, /\.bsim-search-row\s*>\s*\*\s*\{[^}]*width:\s*100%/, 'search input wrapper must fill master column width');
+  assert.doesNotMatch(css, /\.bsim-footer\s*\{[^}]*position:\s*sticky/, 'footer must not float over content with mismatched backdrop');
+  assert.match(css, /\.bsim-header-level\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis/, 'narrow split headers truncate level rather than colliding');
+  assert.match(css, /\.bsim-seg-tab\s*\{[^}]*white-space:\s*nowrap[^}]*flex-shrink:\s*0/, 'segmented tabs never truncate single words blindly');
+  assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[^}]*\.bsim-cases-page\s*\{[^}]*overflow-x:\s*hidden[^}]*overflow-y:\s*auto/, 'mobile Cases page stacks cleanly without horizontal overflow');
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'token-only stylesheet stays hex-free');
+});
