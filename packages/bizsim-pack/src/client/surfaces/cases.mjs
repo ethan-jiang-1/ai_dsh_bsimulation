@@ -121,9 +121,23 @@ function filterItems(items, filter, query) {
 
 export function Cases(props) {
   var t = props.t || function (key) { return key; };
+  var resolvedSessionId = props.useSessions
+    ? props.useSessions(function (state) {
+      var byId = state && state.byId ? state.byId : {};
+      if (props.sessionId && byId[props.sessionId]) return props.sessionId;
+      var keys = Object.keys(byId);
+      for (var i = 0; i < keys.length; i += 1) {
+        var candidate = byId[keys[i]];
+        if (candidate && candidate.retainedBy && (candidate.retainedBy.mainView || 0) > 0) {
+          return candidate.id || keys[i];
+        }
+      }
+      return props.sessionId;
+    })
+    : props.sessionId;
   var currentCwd = props.useSessions
     ? props.useSessions(function (state) {
-      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+      var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : undefined;
       return session ? session.cwd : undefined;
     })
     : undefined;
@@ -139,7 +153,7 @@ export function Cases(props) {
   var selectedState = React.useState(null);
   var selectedPath = selectedState[0];
   var setSelectedPath = selectedState[1];
-  var loaded = useCases(props.workspaces, refresh, props.sessionId);
+  var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
   var view = loaded.view;
   var joined = joinCases(loaded.items, view.rows, loaded.paths);
   var snapshot = loaded.snapshot;
@@ -173,8 +187,11 @@ export function Cases(props) {
     size: 'sm',
     className: 'bsim-button bsim-button--primary',
     onClick: function () {
-      if (typeof props.onNewSimulation === 'function') { props.onNewSimulation(); return; }
-      if (typeof props.onCreate === 'function') props.onCreate({});
+      var start = typeof props.onNewSimulation === 'function' ? props.onNewSimulation : null;
+      if (!start) return;
+      Promise.resolve(start()).catch(function (error) {
+        setOpening({ id: null, error: error && error.message ? error.message : String(error) });
+      });
     },
   }, tr(t, 'cases.newSession'));
   var headBar = React.createElement('div', { className: 'bsim-cases-head' },
@@ -235,7 +252,7 @@ export function Cases(props) {
   var boundRun = hostBound ? view.currentRun : currentCwd;
   if (!hostBound) {
     for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
-      if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+      if (resolvedSessionId && joined.cases[boundIndex].row.sessionId === resolvedSessionId) {
         boundRun = joined.cases[boundIndex].row.path;
         break;
       }

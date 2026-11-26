@@ -113,12 +113,27 @@ import { EN } from './dictionaries-en.mjs';
       }, 'bizsim-cases: sidebar panellist');
       ctx.effect(function () {
         var onNewSimulation = function () {
-          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined;
+          var uiWorkspace = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
           if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
             uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
-            return Promise.resolve(null);
+            return Promise.resolve({ started: true });
           }
-          return createNewCase(ctx, {});
+          var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+            ? workspaces.list.getSnapshot()
+            : null;
+          var items = list && Array.isArray(list.items) ? list.items : [];
+          var firstWorkspace = items[0] || null;
+          var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
+          if (wsId && ctx.sessions && typeof ctx.sessions.create === 'function') {
+            return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
+              if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+              return sessionId;
+            });
+          }
+          if (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function') {
+            return chooseProject(ctx);
+          }
+          return Promise.reject(new Error(t('cases.noService')));
         };
         return ctx.slots.inject('main', function () {
           return ctx.slots.register({ name: 'main', key: CASES_ID }, function (props) {

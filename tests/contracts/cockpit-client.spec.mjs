@@ -1948,14 +1948,33 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     entryEl.props.onClick();
     assert.deepEqual(tabOpens[0], { kind: 'bizsim-cockpit', opts: { params: { section: 'settings' } } });
 
-    // CockpitHub renders SegmentedTabs (brief | process | settings) & honors navigation.params.section
+    // CockpitHub renders SegmentedTabs (brief | process | settings), reads real DSH useTabInfo().tab.navigation, & honors revision bumps
     const hub = regs.find((r) => r.name === 'sidebar.right.pane.tab' && r.key === 'dsh-bizsim-pack');
-    const hubEl = hub.component({ sessionId: 's-1', navigation: { params: { section: 'settings' } } });
-    const hubTree = expand(await settle(runtime, hubEl.type, hubEl.props));
+    let navSnap = { params: { section: 'settings' }, revision: 1 };
+    const useTabInfoStub = () => ({ tab: { navigation: navSnap } });
+    const hubEl = hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub });
+    const expandShell = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expandShell);
+      const tname = node.type && node.type.name;
+      if (typeof node.type === 'function' && tname !== 'Brief' && tname !== 'ProcessTab' && tname !== 'SettingsTab') {
+        const hasKids = (node.kids ?? []).length > 0;
+        const children = hasKids ? (node.kids.length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+        return expandShell(node.type({ ...(node.props ?? {}), ...(children !== undefined ? { children } : {}) }));
+      }
+      return { ...node, kids: (node.kids ?? []).map(expandShell) };
+    };
+    const hubTree = expandShell(await settle(runtime, hubEl.type, hubEl.props));
     const seg = findNode(hubTree, (n) => n.type === 'dsh-segtabs');
     assert.ok(seg, 'CockpitHub must render DshSegmentedTabs');
     assert.deepEqual(seg.props.items.map((i) => i.value), ['brief', 'process', 'settings']);
     assert.equal(seg.props.value, 'settings');
+    seg.props.onChange('brief');
+    const manualTree = expandShell(await settle(runtime, hubEl.type, hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub }).props));
+    assert.equal(findNode(manualTree, (n) => n.type === 'dsh-segtabs').props.value, 'brief', 'manual segment switch persists while revision is unchanged');
+    navSnap = { params: { section: 'process' }, revision: 2 };
+    const revTree = expandShell(await settle(runtime, hubEl.type, hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub }).props));
+    assert.equal(findNode(revTree, (n) => n.type === 'dsh-segtabs').props.value, 'process', 'useTabInfo navigation revision change re-routes section');
 
     // Cases main hub filters, searches, renders right-pane preview, and starts Lead session via uiWorkspace.startSession
     const expandHubTree = (node) => {
@@ -1969,9 +1988,18 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     };
     const casesMain = regs.find((r) => r.name === 'main' && r.key === 'dsh-bizsim-cases');
     assert.ok(casesMain, 'Cases must register in main slot');
-    const cEl = casesMain.component({ sessionId: 's-1' });
+    const rootUseSessions = (selector) => selector({
+      byId: {
+        's-bg': { id: 's-bg', cwd: '/ws-other', retainedBy: { mainView: 0 } },
+        's-1': { id: 's-1', cwd: '/ws', retainedBy: { mainView: 1 } },
+      },
+    });
+    const cEl = casesMain.component({ useSessions: rootUseSessions });
     const settledCases = await settle(runtime, cEl.type, cEl.props);
     const cTree = expandHubTree(settledCases);
+    const cardsRoot = cardNodes(settledCases);
+    assert.equal(cardsRoot[0].props.row.slug, 'case-alpha');
+    assert.equal(cardsRoot[0].props.current, true, 'root-scoped Cases resolves retainedBy.mainView session to mark current run');
     const searchInput = findNode(cTree, (n) => n.type === 'dsh-input');
     assert.ok(searchInput, 'Cases main hub must render DshInput search');
     const newBtn = findNode(cTree, (n) => n.type === 'dsh-btn' && String(textOf(n, { props: true })).includes('cases.newSession'));
@@ -1989,6 +2017,29 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     const detailHead = findNode(selectedTree, (n) => String(n.props?.className || '').includes('bsim-cases-detail-head'));
     assert.ok(detailHead, 'Selecting a case must open the right-pane detail header');
     assert.match(textOf(selectedTree, { separator: ' ', props: true }), /case-alpha/);
+
+    // Minimal host without uiWorkspace.startSession never emits an unhandled rejection on New session CTA
+    const minimalRegs = [];
+    const minimalCreated = [];
+    const minimalMod = createClient(runtime.React, mockPrims);
+    minimalMod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) }, create: (o) => { minimalCreated.push(o); return Promise.resolve('s-fallback'); } },
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'Workspace 1' }], phase: 'ready' }), subscribe: () => () => {} } },
+      get: () => undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { minimalRegs.push({ ...o, component: c }); return () => {}; } },
+    });
+    const minCases = minimalRegs.find((r) => r.name === 'main' && r.key === 'dsh-bizsim-cases');
+    const minEl = minCases.component({});
+    const minTree = expandHubTree(await settle(runtime, minEl.type, minEl.props));
+    const minNewBtn = findNode(minTree, (n) => n.type === 'dsh-btn' && String(textOf(n, { props: true })).includes('cases.newSession'));
+    assert.ok(minNewBtn, 'Minimal host Cases renders New session CTA');
+    minNewBtn.props.onClick();
+    await flushMicro();
+    assert.deepEqual(minimalCreated[0], { workspaceId: 'w1', agentPreset: 'lead' });
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();

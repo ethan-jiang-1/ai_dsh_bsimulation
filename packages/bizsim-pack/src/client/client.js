@@ -2660,9 +2660,23 @@ function filterItems(items, filter, query) {
 
 function Cases(props) {
   var t = props.t || function (key) { return key; };
+  var resolvedSessionId = props.useSessions
+    ? props.useSessions(function (state) {
+      var byId = state && state.byId ? state.byId : {};
+      if (props.sessionId && byId[props.sessionId]) return props.sessionId;
+      var keys = Object.keys(byId);
+      for (var i = 0; i < keys.length; i += 1) {
+        var candidate = byId[keys[i]];
+        if (candidate && candidate.retainedBy && (candidate.retainedBy.mainView || 0) > 0) {
+          return candidate.id || keys[i];
+        }
+      }
+      return props.sessionId;
+    })
+    : props.sessionId;
   var currentCwd = props.useSessions
     ? props.useSessions(function (state) {
-      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+      var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : undefined;
       return session ? session.cwd : undefined;
     })
     : undefined;
@@ -2678,7 +2692,7 @@ function Cases(props) {
   var selectedState = React.useState(null);
   var selectedPath = selectedState[0];
   var setSelectedPath = selectedState[1];
-  var loaded = useCases(props.workspaces, refresh, props.sessionId);
+  var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
   var view = loaded.view;
   var joined = joinCases(loaded.items, view.rows, loaded.paths);
   var snapshot = loaded.snapshot;
@@ -2712,8 +2726,11 @@ function Cases(props) {
     size: 'sm',
     className: 'bsim-button bsim-button--primary',
     onClick: function () {
-      if (typeof props.onNewSimulation === 'function') { props.onNewSimulation(); return; }
-      if (typeof props.onCreate === 'function') props.onCreate({});
+      var start = typeof props.onNewSimulation === 'function' ? props.onNewSimulation : null;
+      if (!start) return;
+      Promise.resolve(start()).catch(function (error) {
+        setOpening({ id: null, error: error && error.message ? error.message : String(error) });
+      });
     },
   }, tr(t, 'cases.newSession'));
   var headBar = React.createElement('div', { className: 'bsim-cases-head' },
@@ -2774,7 +2791,7 @@ function Cases(props) {
   var boundRun = hostBound ? view.currentRun : currentCwd;
   if (!hostBound) {
     for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
-      if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+      if (resolvedSessionId && joined.cases[boundIndex].row.sessionId === resolvedSessionId) {
         boundRun = joined.cases[boundIndex].row.path;
         break;
       }
@@ -3419,10 +3436,19 @@ function normalizeHubSection(value) {
   return HUB_SECTIONS.indexOf(raw) >= 0 ? raw : 'brief';
 }
 
-function requestedSection(props) {
-  var nav = props && props.navigation && props.navigation.params ? props.navigation.params.section : null;
-  var direct = props && props.params ? props.params.section : props && props.section;
-  return normalizeHubSection(nav || direct);
+function readNavigation(props, tabInfo) {
+  var tabNav = tabInfo && tabInfo.tab && tabInfo.tab.navigation ? tabInfo.tab.navigation : null;
+  var directNav = props && props.navigation ? props.navigation : null;
+  var params = (tabNav && tabNav.params) || (directNav && directNav.params) || (props && props.params) || null;
+  var rawSection = (params && params.section) || (props ? props.section : null);
+  var revision = tabNav && tabNav.revision !== undefined
+    ? tabNav.revision
+    : (directNav && directNav.revision !== undefined ? directNav.revision : undefined);
+  return {
+    explicit: Boolean(rawSection),
+    section: normalizeHubSection(rawSection),
+    revision: revision,
+  };
 }
 
 /**
@@ -3431,18 +3457,17 @@ function requestedSection(props) {
  */
 function CockpitHub(props) {
   var t = props.t || function (key) { return key; };
-  var initial = requestedSection(props);
-  var state = React.useState(initial);
+  var tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null;
+  var nav = readNavigation(props, tabInfo);
+  var state = React.useState(nav.section);
   var section = state[0];
   var setSection = state[1];
 
   React.useEffect(function () {
-    setSection(requestedSection(props));
-  }, [
-    props && props.navigation && props.navigation.params ? props.navigation.params.section : undefined,
-    props && props.params ? props.params.section : undefined,
-    props ? props.section : undefined,
-  ]);
+    if (nav.explicit || nav.revision !== undefined) {
+      setSection(nav.section);
+    }
+  }, [nav.explicit, nav.section, nav.revision]);
 
   var items = [
     { value: 'brief', label: tr(t, 'hub.brief'), id: 'bsim-hub-tab-brief', panelId: 'bsim-hub-panel-brief' },
@@ -3583,12 +3608,27 @@ function CockpitHub(props) {
       }, 'bizsim-cases: sidebar panellist');
       ctx.effect(function () {
         var onNewSimulation = function () {
-          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined;
+          var uiWorkspace = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
           if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
             uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
-            return Promise.resolve(null);
+            return Promise.resolve({ started: true });
           }
-          return createNewCase(ctx, {});
+          var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+            ? workspaces.list.getSnapshot()
+            : null;
+          var items = list && Array.isArray(list.items) ? list.items : [];
+          var firstWorkspace = items[0] || null;
+          var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
+          if (wsId && ctx.sessions && typeof ctx.sessions.create === 'function') {
+            return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
+              if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+              return sessionId;
+            });
+          }
+          if (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function') {
+            return chooseProject(ctx);
+          }
+          return Promise.reject(new Error(t('cases.noService')));
         };
         return ctx.slots.inject('main', function () {
           return ctx.slots.register({ name: 'main', key: CASES_ID }, function (props) {

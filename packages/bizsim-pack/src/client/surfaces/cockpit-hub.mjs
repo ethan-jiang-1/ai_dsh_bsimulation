@@ -16,10 +16,19 @@ export function normalizeHubSection(value) {
   return HUB_SECTIONS.indexOf(raw) >= 0 ? raw : 'brief';
 }
 
-function requestedSection(props) {
-  var nav = props && props.navigation && props.navigation.params ? props.navigation.params.section : null;
-  var direct = props && props.params ? props.params.section : props && props.section;
-  return normalizeHubSection(nav || direct);
+function readNavigation(props, tabInfo) {
+  var tabNav = tabInfo && tabInfo.tab && tabInfo.tab.navigation ? tabInfo.tab.navigation : null;
+  var directNav = props && props.navigation ? props.navigation : null;
+  var params = (tabNav && tabNav.params) || (directNav && directNav.params) || (props && props.params) || null;
+  var rawSection = (params && params.section) || (props ? props.section : null);
+  var revision = tabNav && tabNav.revision !== undefined
+    ? tabNav.revision
+    : (directNav && directNav.revision !== undefined ? directNav.revision : undefined);
+  return {
+    explicit: Boolean(rawSection),
+    section: normalizeHubSection(rawSection),
+    revision: revision,
+  };
 }
 
 /**
@@ -28,18 +37,17 @@ function requestedSection(props) {
  */
 export function CockpitHub(props) {
   var t = props.t || function (key) { return key; };
-  var initial = requestedSection(props);
-  var state = React.useState(initial);
+  var tabInfo = typeof props.useTabInfo === 'function' ? props.useTabInfo() : null;
+  var nav = readNavigation(props, tabInfo);
+  var state = React.useState(nav.section);
   var section = state[0];
   var setSection = state[1];
 
   React.useEffect(function () {
-    setSection(requestedSection(props));
-  }, [
-    props && props.navigation && props.navigation.params ? props.navigation.params.section : undefined,
-    props && props.params ? props.params.section : undefined,
-    props ? props.section : undefined,
-  ]);
+    if (nav.explicit || nav.revision !== undefined) {
+      setSection(nav.section);
+    }
+  }, [nav.explicit, nav.section, nav.revision]);
 
   var items = [
     { value: 'brief', label: tr(t, 'hub.brief'), id: 'bsim-hub-tab-brief', panelId: 'bsim-hub-panel-brief' },
