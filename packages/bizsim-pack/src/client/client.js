@@ -1009,16 +1009,30 @@ function isCurrent(seq, generation, token) {
     var passiveBySession = {};
     var passiveListeners = {};
     var autoOpenedSessions = {};
+    var decisionViewCount = 0;
+    var decisionViewListeners = [];
     var resetHooks = [];
     var subscribeHooks = [];
 
-    function hasAutoOpenedSession(sessionId) {
-      return Boolean(sessionId && autoOpenedSessions[sessionId]);
+    function retainDecisionView() {
+      decisionViewCount += 1;
+      if (decisionViewCount === 1) decisionViewListeners.slice().forEach(function (fn) { fn(true); });
+      return function () {
+        if (decisionViewCount > 0) decisionViewCount -= 1;
+        if (decisionViewCount === 0) decisionViewListeners.slice().forEach(function (fn) { fn(false); });
+      };
     }
-
-    function markAutoOpenedSession(sessionId) {
-      if (sessionId) autoOpenedSessions[sessionId] = true;
+    function useDecisionViewActive() {
+      var s = React.useState(decisionViewCount > 0);
+      React.useEffect(function () {
+        decisionViewListeners.push(s[1]);
+        s[1](decisionViewCount > 0);
+        return function () { decisionViewListeners = decisionViewListeners.filter(function (fn) { return fn !== s[1]; }); };
+      }, []);
+      return s[0];
     }
+    function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
+    function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
@@ -1371,6 +1385,8 @@ function isCurrent(seq, generation, token) {
       passiveBySession = {};
       passiveListeners = {};
       autoOpenedSessions = {};
+      decisionViewCount = 0;
+      decisionViewListeners = [];
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }
@@ -2127,7 +2143,7 @@ var SHELL = {
       '.bsim-button:focus-visible, .bsim-link:focus-visible, .bsim-chip:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }',
       '.bsim-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }',
       '.bsim-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
-      '.bsim-view { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; font-size: 13px; line-height: 1.45; }',
+      '.bsim-view { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px 16px 36px; font-size: 13px; line-height: 1.45; }',
       '.bsim-table-wrap { overflow-x: auto; }',
       '.bsim-table { width: 100%; border-collapse: collapse; font-size: 12px; }',
       '.bsim-table th { padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); text-align: left; font-weight: 600; white-space: nowrap; color: var(--dsw-alias-label-tertiary); }',
@@ -2183,7 +2199,8 @@ var SHELL = {
       '.bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }',
       '.bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }',
       '.bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }',
-      '.bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin-bottom: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); font-size: 12px; }',
+      '.bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin-bottom: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }',
+      ':where(:has(> .bsim-view), main:has(.bsim-view)) .bsim-dock { display: none; }',
       '.bsim-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
       '.bsim-dock-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }',
       '.bsim-dock-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
@@ -2575,6 +2592,7 @@ function objectRows(value) {
       var cwd = props.cwd;
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
+      React.useEffect(function () { return retainDecisionView(); }, []);
       var p = view.data;
       var body = null;
       var runPath = p && p.run ? p.run.path : null;
@@ -3919,10 +3937,11 @@ function CaseProgressDock(props) {
   var cwd = useSessionCwd(props);
   var view = useProjection(cwdKey(props, cwd));
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
+  var decisionActive = useDecisionViewActive();
   var collapsedState = React.useState(false);
   var collapsed = collapsedState[0];
   var setCollapsed = collapsedState[1];
-  if (!isBizSimView(view, props)) return null;
+  if (decisionActive || !isBizSimView(view, props)) return null;
   var p = view.data;
   var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
   var steps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });

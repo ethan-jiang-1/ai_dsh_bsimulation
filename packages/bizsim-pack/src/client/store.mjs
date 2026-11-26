@@ -10,16 +10,30 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     var passiveBySession = {};
     var passiveListeners = {};
     var autoOpenedSessions = {};
+    var decisionViewCount = 0;
+    var decisionViewListeners = [];
     var resetHooks = [];
     var subscribeHooks = [];
 
-    export function hasAutoOpenedSession(sessionId) {
-      return Boolean(sessionId && autoOpenedSessions[sessionId]);
+    export function retainDecisionView() {
+      decisionViewCount += 1;
+      if (decisionViewCount === 1) decisionViewListeners.slice().forEach(function (fn) { fn(true); });
+      return function () {
+        if (decisionViewCount > 0) decisionViewCount -= 1;
+        if (decisionViewCount === 0) decisionViewListeners.slice().forEach(function (fn) { fn(false); });
+      };
     }
-
-    export function markAutoOpenedSession(sessionId) {
-      if (sessionId) autoOpenedSessions[sessionId] = true;
+    export function useDecisionViewActive() {
+      var s = React.useState(decisionViewCount > 0);
+      React.useEffect(function () {
+        decisionViewListeners.push(s[1]);
+        s[1](decisionViewCount > 0);
+        return function () { decisionViewListeners = decisionViewListeners.filter(function (fn) { return fn !== s[1]; }); };
+      }, []);
+      return s[0];
     }
+    export function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
+    export function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
@@ -372,6 +386,8 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       passiveBySession = {};
       passiveListeners = {};
       autoOpenedSessions = {};
+      decisionViewCount = 0;
+      decisionViewListeners = [];
       subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }

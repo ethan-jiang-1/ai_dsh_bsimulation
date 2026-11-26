@@ -5,7 +5,7 @@ import { DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../d
 import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
-import { cwdKey, useProjection } from '../store.mjs';
+import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
 
 
@@ -240,6 +240,7 @@ function objectRows(value) {
       var cwd = props.cwd;
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
+      React.useEffect(function () { return retainDecisionView(); }, []);
       var p = view.data;
       var body = null;
       var runPath = p && p.run ? p.run.path : null;

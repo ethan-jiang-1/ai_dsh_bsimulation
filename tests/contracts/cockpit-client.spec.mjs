@@ -2638,3 +2638,70 @@ test('DshMarkdown preserves currency dollar signs without hijacking prose boldin
     'fallback paragraph keeps unescaped readable currency symbol',
   );
 });
+
+test('DecisionView hides CaseProgressDock while active and SURFACE_CSS isolates the dock backdrop', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const regs = [];
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      run: { id: 'case-rich', path: '/ws/runs/case-rich', as_of: '2026-11-27T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'Solid pilot' }, crux: [], gaps: [] },
+      process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+      ask: { hitl: null },
+      reliability: { evidence: { state: 'ok' } },
+      provenance: { sources: [] },
+      audit: { dids: 0, decisions: 0 },
+      final: { exists: false },
+      errors: [],
+    }),
+  });
+  try {
+    const mod = createClient(runtime.React, {
+      Button: (p) => ({ type: 'dsh-btn', props: p }),
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    });
+    assert.match(
+      mod.SURFACE_CSS,
+      /\.bsim-dock\s*\{[^}]*background:\s*var\(--dsw-alias-bg-module-platform\)/,
+      '.bsim-dock must use opaque module-platform token rather than translucent elevation-panel',
+    );
+    assert.match(mod.SURFACE_CSS, /:has\(\.bsim-view\)[^{]*\.bsim-dock\s*\{[^}]*display:\s*none/, 'CSS includes :has(.bsim-view) dock isolation');
+    assert.match(mod.SURFACE_CSS, /\.bsim-view\s*\{[^}]*padding:\s*16px 16px 36px/, '.bsim-view keeps extra bottom padding');
+
+    mod.apply({
+      effect: (fn) => fn(),
+      get: () => undefined,
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-dec': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const dockReg = regs.find((r) => r.name === 'conversation.input.dock');
+    const viewReg = regs.find((r) => r.name === 'conversation.view');
+    const dockEl = dockReg.component({ sessionId: 's-dec', cwd: '/ws' });
+    const viewProps = viewReg.inject('s-dec');
+
+    const chatDock = await settle(runtime, dockEl.type, dockEl.props);
+    assert.ok(chatDock && String(chatDock.props?.className || '').includes('bsim-dock'), 'CaseProgressDock renders normally in chat mode');
+
+    const [settledDock, settledView] = await settleAll(runtime, [
+      { Component: dockEl.type, props: dockEl.props },
+      { Component: viewReg.component, props: viewProps },
+    ]);
+    assert.ok(settledView && String(settledView.props?.className || '').includes('bsim-view'), 'DecisionView mounts');
+    assert.equal(settledDock, null, 'CaseProgressDock hides cleanly while DecisionView is mounted');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

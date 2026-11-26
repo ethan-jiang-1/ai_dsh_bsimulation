@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
 import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, usePassiveProjection, useProjection } from '../store.mjs';
+import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
 var latestTurnBySession = {};
@@ -161,10 +161,11 @@ export function CaseProgressDock(props) {
   var cwd = useSessionCwd(props);
   var view = useProjection(cwdKey(props, cwd));
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
+  var decisionActive = useDecisionViewActive();
   var collapsedState = React.useState(false);
   var collapsed = collapsedState[0];
   var setCollapsed = collapsedState[1];
-  if (!isBizSimView(view, props)) return null;
+  if (decisionActive || !isBizSimView(view, props)) return null;
   var p = view.data;
   var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
   var steps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });
