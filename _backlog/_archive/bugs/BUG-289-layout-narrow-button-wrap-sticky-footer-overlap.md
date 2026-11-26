@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: cockpit-responsive-layout-polish
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - SURFACE_CSS prevents narrow button wrap, constrains search width, unsticks footer, and avoids 390px overflow) -> GREEN
 ---
 
 # BUG-289: Cases 按钮换行/搜索框过窄、粘性页脚遮挡与窄分屏头部碰撞
