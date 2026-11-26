@@ -2,9 +2,11 @@
 
 ## Purpose
 
-Define the read-only cockpit: one host run projection, four right-sidebar tabs
-(`BizSim Cockpit`, `Cases`, `Process`, and `Run settings`), and one Decision view,
-with no browser filesystem scan and no write path.
+Define the read-only cockpit: one host run projection, one unified right-sidebar
+tab (`BizSim Cockpit` with `Brief`, `Process`, and `Run settings` sections), one
+left-sidebar `Cases` Master-Detail hub, one `Decision` view, and read-only
+ambient conversation perception slots, with no browser filesystem scan and no
+run-file write path.
 
 ## Requirements
 
@@ -396,12 +398,12 @@ The cockpit SHALL project a bounded process document on `/bizsim/projection?deta
 
 ### Requirement: The process tab is read-only and auditable
 
-The client SHALL register one `bizsim-process` right-sidebar tab that renders the process document read-only. It SHALL show the run's actual path (skipped is not failed), the gate result, the lens verdicts and dissent, the PEV findings, the HITL owners, the `simulated operator` scope, the gaps and reopen triggers, and the FINAL link; it SHALL offer no answer control and write no run file.
+The unified `bizsim-cockpit` right-sidebar tab SHALL render the Process section read-only. It SHALL show the run's actual path (skipped is not failed), the gate result, the lens verdicts and dissent, the PEV findings, the HITL owners, the `simulated operator` scope, the gaps and reopen triggers, and the FINAL link; it SHALL offer no answer control and write no run file.
 
 #### Scenario: A tab type
 
 - **WHEN** the client bundle applies with the sidebar and locale services
-- **THEN** it registers `bizsim-process` with a localized chip label and a guide entry
+- **THEN** `bizsim-cockpit` exposes the Process section with a localized segmented label rather than a separate right-sidebar guide entry
 
 #### Scenario: Provenance, not a green check
 
@@ -560,18 +562,18 @@ The client SHALL bind an unbound run whose `state.session_id` equals the current
 
 ### Requirement: The run settings page is a right-sidebar page
 
-The client SHALL register a right-sidebar page with three groups: pace
+`bizsim-cockpit` SHALL provide a Run settings section with three groups: pace
 (`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`,
 `public_research`, `internal_data`, `named_human`, `custom`), and delivery
 (`auto`, `brief`, `one_pager`, `board_memo`, `custom`), defaulting to `auto`.
-A `custom` value SHALL carry text: the page shows an inline error and saves
-nothing, and the route refuses it. The page SHALL NOT offer a language control;
-a composer entry SHALL open it.
+`custom` SHALL carry text: empty text shows an inline error, saves nothing, and
+is refused by the route. It SHALL NOT offer a language control; a composer entry
+SHALL open it.
 
 #### Scenario: The page opens from the composer
 
 - **WHEN** the human activates the composer settings entry
-- **THEN** the right sidebar shows the run-settings page
+- **THEN** the right sidebar opens `bizsim-cockpit` on the run-settings section
 
 #### Scenario: Defaults are auto
 
@@ -689,8 +691,8 @@ registration; no retired entry SHALL appear in one.
 
 #### Scenario: A live carrier names the live entry
 
-- **WHEN** a live document, README, or guard names the entry or the tab set
-- **THEN** it names the four registered labels and the one entry, and no retired
+- **WHEN** a live document, README, or guard names the entry or the surface set
+- **THEN** it names the registered surface labels (unified `BizSim Cockpit` right-sidebar tab, left-sidebar `Cases` hub, `Process` and `Run settings` sections, `Decision` view) and the one entry, and no retired
   entry appears in a live carrier outside the recorded history
 
 ### Requirement: Run settings resolve to one posture vocabulary
