@@ -10,26 +10,26 @@ review_note: All 11 audit bugs (BUG-281..BUG-291) fixed, proved RED->GREEN, and 
 
 # Issue: 全量 UX/UI 端到端走查与缺陷排查计划
 
-> 前置交付：[2026-11-26-cockpit-native-ux-elevation](../_archive/issues/2026-11-26-cockpit-native-ux-elevation.md)（已完成 3 个 OpenSpec 变更的架构与视觉跃升）。
-> 缺陷立案与分诊规范：[bugs/README](../bugs/README.md) + [bug-fix 方法](../methods/bug-fix.md)。
+> 前置交付：[2026-11-26-cockpit-native-ux-elevation](2026-11-26-cockpit-native-ux-elevation.md)（已完成 3 个 OpenSpec 变更的架构与视觉跃升）。
+> 缺陷立案与分诊规范：[bugs/README](../../bugs/README.md) + [bug-fix 方法](../../methods/bug-fix.md)。
 
 ## 问题与期望结果
 
 BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令牌与 `ui-primitives` 适配、左栏全宽 `Cases` Master-Detail + 右栏合一 `BizSim` `SegmentedTabs`、对话流常驻感知槽位 + 原生命令/快捷键/一次性自动展开 + 文件变更实时刷新），但目前存在两个明显的验证盲区：
 
-1. **现有实页探针落后于最新信息架构**：[journey.mjs](../../probes/e2e/journey.mjs) 与 [cockpit-shot.mjs](../../probes/e2e/cockpit-shot.mjs) 仍按 Change 2 之前的「右栏四 Tab」选择器编写（尝试点击右栏 guide 的 `案件` / `推演过程` / `推演设置`），无法跑通最新 UI；[dom-replay.mjs](../../probes/e2e/dom-replay.mjs) 也只覆盖 `Decision` 与 `SettingsEntry`，未覆盖左栏 `Cases`、右栏 `SegmentedTabs`、`Process`、5 个常驻感知条及暗色主题矩阵。
+1. **现有实页探针落后于最新信息架构**：[journey.mjs](../../../probes/e2e/journey.mjs) 与 [cockpit-shot.mjs](../../../probes/e2e/cockpit-shot.mjs) 仍按 Change 2 之前的「右栏四 Tab」选择器编写（尝试点击右栏 guide 的 `案件` / `推演过程` / `推演设置`），无法跑通最新 UI；[dom-replay.mjs](../../../probes/e2e/dom-replay.mjs) 也只覆盖 `Decision` 与 `SettingsEntry`，未覆盖左栏 `Cases`、右栏 `SegmentedTabs`、`Process`、5 个常驻感知条及暗色主题矩阵。
 2. **人工无法系统走查全量状态组合**：端到端链路跨越多工作区、10+ 种案件生命周期状态、双主题（浅/深）、双语（`zh`/`en`）、多视口宽度（1440 / 1280 / 960 / 390）、原生分屏预览/降级、键盘交互、非 BizSim 会话静默、以及真实模型回合推进（H0 → 简报/H1/H2 → `FINAL`）。仅靠手工点击极易漏测边界状态、竞态与样式割裂。
 
 **期望结果**：建立并执行一套**分层、全覆盖、可重复**的自动化 + 实机浏览器 UX/UI 走查方案（在 `DSH_HOME=runtime/harness-home` 隔离环境下运行，绝不触碰 `~/.dsh` 与端口 `3080`），逐面、逐状态、逐交互走完整个前端与宿主联动路径，**边走查边取证，每发现一个真实问题即通过 `pnpm backlog:new bug` 独立立卡**，最终形成完整缺陷清单与通过面台账。
 
 ## 当前情况
 
-- 契约层（[openspec/specs/cockpit/spec.md](../../openspec/specs/cockpit/spec.md)）与静态/单元测试（`cockpit-client.spec.mjs`、`cockpit-surface.spec.mjs`、`cockpit-documents.spec.mjs`、`cockpit-shell.spec.mjs`、`cockpit-settings-client.spec.mjs`）已绿，但多为 Node 侧契约挂载或局部 DOM 快照。
+- 契约层（[openspec/specs/cockpit/spec.md](../../../openspec/specs/cockpit/spec.md)）与静态/单元测试（`cockpit-client.spec.mjs`、`cockpit-surface.spec.mjs`、`cockpit-documents.spec.mjs`、`cockpit-shell.spec.mjs`、`cockpit-settings-client.spec.mjs`）已绿，但多为 Node 侧契约挂载或局部 DOM 快照。
 - 实页探针现状（源码已核验）：
-  - [dsh-page.mjs](../../probes/e2e/dsh-page.mjs) + [page-replay.mjs](../../probes/e2e/page-replay.mjs)：已在 Change 2/3 同步更新，可验证真实 DSH 页上的 `Decision` 与 `Start` 入口，但仅覆盖单一正常已绑定案件的片段；
-  - [journey.mjs](../../probes/e2e/journey.mjs)：覆盖 `J1..J19` 全状态（closed / blocked / reviewed / legacy / not-ready / malformed / symlink / run-set refusal / no-case / quick-review / settings write / corrupt settings / malformed card / current run），但选择器已过时且未覆盖新 UX 特性；
-  - [cockpit-shot.mjs](../../probes/e2e/cockpit-shot.mjs)：仍用 `--view cases|process` 去点右栏 guide；
-  - [session.mjs](../../probes/e2e/session.mjs) & [decision-signedin.mjs](../../probes/e2e/decision-signedin.mjs)：可驱动真实模型回合，但尚无面向新 UX（自动展开、顶栏胶囊、输入进度条、回合交付卡、左栏悬停预览、H0 建案后界面即时出现）的端到端验收脚本。
+  - [dsh-page.mjs](../../../probes/e2e/dsh-page.mjs) + [page-replay.mjs](../../../probes/e2e/page-replay.mjs)：已在 Change 2/3 同步更新，可验证真实 DSH 页上的 `Decision` 与 `Start` 入口，但仅覆盖单一正常已绑定案件的片段；
+  - [journey.mjs](../../../probes/e2e/journey.mjs)：覆盖 `J1..J19` 全状态（closed / blocked / reviewed / legacy / not-ready / malformed / symlink / run-set refusal / no-case / quick-review / settings write / corrupt settings / malformed card / current run），但选择器已过时且未覆盖新 UX 特性；
+  - [cockpit-shot.mjs](../../../probes/e2e/cockpit-shot.mjs)：仍用 `--view cases|process` 去点右栏 guide；
+  - [session.mjs](../../../probes/e2e/session.mjs) & [decision-signedin.mjs](../../../probes/e2e/decision-signedin.mjs)：可驱动真实模型回合，但尚无面向新 UX（自动展开、顶栏胶囊、输入进度条、回合交付卡、左栏悬停预览、H0 建案后界面即时出现）的端到端验收脚本。
 
 ## 未决问题
 
@@ -62,17 +62,17 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 
 | 编号 | 级别 | 维度 | 核心问题摘要 |
 |---|---|---|---|
-| [BUG-281](../_archive/bugs/BUG-281-cases-open-lands-on-blank-hero-without-auto-open.md) | P1 | D2 / D5 | 从 `Cases` 点击「打开」落入「选择工作区 / 未分组」空白 Hero，未挂载顶栏胶囊、`决策`页，且 `useOneShotAutoOpen` 不触发 |
-| [BUG-282](../_archive/bugs/BUG-282-new-session-h0-projects-unrelated-single-run.md) | P1 | D6 | 工作区仅有 1 个无关旧案时新建空白会话 Paste BP，H0 建案前误投影该旧案并提前触发简报与自动展开 |
-| [BUG-283](../_archive/bugs/BUG-283-sidebar-session-row-mark-missing-reactive-subscription.md) | P1 | D5 / D6 | 会话建案或绑定案件后，左栏 `SessionRowMark` 与 `SessionRowHover` 未响应式出现，需整树重绘才显示 |
-| [BUG-284](../_archive/bugs/BUG-284-cases-preview-breaks-on-stale-session-id.md) | P1 | D2 | `Cases` 右画布只读预览按 `sessionId` 查询，挂接会话缺失/过期或改绑后整片简报变空白（只剩一句问题） |
-| [BUG-285](../_archive/bugs/BUG-285-default-workspace-run-settings-http-400.md) | P1 | D1 / D3 | DSH 默认工作区 `$DSH_HOME/workspaces/default` 触发 `/bizsim/run-settings` HTTP 400，导致首屏直接显示 `设置 · 未读取` |
-| [BUG-286](../_archive/bugs/BUG-286-markdown-currency-dollar-triggers-katex.md) | P1 | D1 / D3 | 简报正文中出现两处 `$` 货币符号（如 `$12k/mo ... $k=0.05$`）会触发宿主 `MarkdownText` KaTeX 误解析并拆碎加粗语法 |
-| [BUG-287](../_archive/bugs/BUG-287-decision-view-overlapped-by-progress-dock.md) | P1 | D3 / D5 | 切换全屏 `决策` 视图后，底部 `CaseProgressDock` 半透明叠压并透出下层未决问题正文 |
-| [BUG-288](../_archive/bugs/BUG-288-cases-keyboard-accessibility-and-escape-broken.md) | P1 | D7 | `Cases` 卡片缺少键盘可聚焦属性（`Tab` 跳过），选中卡片后按 `Esc` 无法收起右画布预览 |
-| [BUG-289](../_archive/bugs/BUG-289-layout-narrow-button-wrap-sticky-footer-overlap.md) | P2 | D7 | 1280/390 下 `Cases` 详情头按钮竖直折行、搜索框过窄（158px 裁字）、粘性页脚错色遮字、分屏窄右栏 `SurfaceHeader` 重叠与 `过程` 截断 |
-| [BUG-290](../_archive/bugs/BUG-290-e2e-probes-stale-four-tab-ia.md) | P1 | 探针 | 实页探针 `journey.mjs` 与 `cockpit-shot.mjs` 仍查找旧右栏四 Tab 选择器导致失败 |
-| [BUG-291](../_archive/bugs/BUG-291-dom-replay-en-stale-nogo-copy.md) | P2 | 探针 | `probes/e2e/dom-replay.mjs --locale en` 仍断言旧文案 `'No go'` 而非 `'No-go'` |
+| [BUG-281](../bugs/BUG-281-cases-open-lands-on-blank-hero-without-auto-open.md) | P1 | D2 / D5 | 从 `Cases` 点击「打开」落入「选择工作区 / 未分组」空白 Hero，未挂载顶栏胶囊、`决策`页，且 `useOneShotAutoOpen` 不触发 |
+| [BUG-282](../bugs/BUG-282-new-session-h0-projects-unrelated-single-run.md) | P1 | D6 | 工作区仅有 1 个无关旧案时新建空白会话 Paste BP，H0 建案前误投影该旧案并提前触发简报与自动展开 |
+| [BUG-283](../bugs/BUG-283-sidebar-session-row-mark-missing-reactive-subscription.md) | P1 | D5 / D6 | 会话建案或绑定案件后，左栏 `SessionRowMark` 与 `SessionRowHover` 未响应式出现，需整树重绘才显示 |
+| [BUG-284](../bugs/BUG-284-cases-preview-breaks-on-stale-session-id.md) | P1 | D2 | `Cases` 右画布只读预览按 `sessionId` 查询，挂接会话缺失/过期或改绑后整片简报变空白（只剩一句问题） |
+| [BUG-285](../bugs/BUG-285-default-workspace-run-settings-http-400.md) | P1 | D1 / D3 | DSH 默认工作区 `$DSH_HOME/workspaces/default` 触发 `/bizsim/run-settings` HTTP 400，导致首屏直接显示 `设置 · 未读取` |
+| [BUG-286](../bugs/BUG-286-markdown-currency-dollar-triggers-katex.md) | P1 | D1 / D3 | 简报正文中出现两处 `$` 货币符号（如 `$12k/mo ... $k=0.05$`）会触发宿主 `MarkdownText` KaTeX 误解析并拆碎加粗语法 |
+| [BUG-287](../bugs/BUG-287-decision-view-overlapped-by-progress-dock.md) | P1 | D3 / D5 | 切换全屏 `决策` 视图后，底部 `CaseProgressDock` 半透明叠压并透出下层未决问题正文 |
+| [BUG-288](../bugs/BUG-288-cases-keyboard-accessibility-and-escape-broken.md) | P1 | D7 | `Cases` 卡片缺少键盘可聚焦属性（`Tab` 跳过），选中卡片后按 `Esc` 无法收起右画布预览 |
+| [BUG-289](../bugs/BUG-289-layout-narrow-button-wrap-sticky-footer-overlap.md) | P2 | D7 | 1280/390 下 `Cases` 详情头按钮竖直折行、搜索框过窄（158px 裁字）、粘性页脚错色遮字、分屏窄右栏 `SurfaceHeader` 重叠与 `过程` 截断 |
+| [BUG-290](../bugs/BUG-290-e2e-probes-stale-four-tab-ia.md) | P1 | 探针 | 实页探针 `journey.mjs` 与 `cockpit-shot.mjs` 仍查找旧右栏四 Tab 选择器导致失败 |
+| [BUG-291](../bugs/BUG-291-dom-replay-en-stale-nogo-copy.md) | P2 | 探针 | `probes/e2e/dom-replay.mjs --locale en` 仍断言旧文案 `'No go'` 而非 `'No-go'` |
 
 ### 3. 显式未完全实机覆盖的边界（诚实声明）
 
@@ -99,7 +99,4 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 
 - AC1: `openspec/changes/archive/2026-11-27-cockpit-responsive-layout-polish/tasks.md`（以及前置 8 个已归档修复：`2026-11-27-session-single-run-ownership-guard`、`2026-11-27-default-workspace-settings-handling`、`2026-11-27-ambient-sidebar-reactive-cache`、`2026-11-27-cases-open-activation-and-auto-open`、`2026-11-27-cases-preview-by-run-path`、`2026-11-27-markdown-currency-dollar-escape`、`2026-11-27-decision-view-dock-isolation`、`2026-11-27-cases-keyboard-accessibility`）
 - AC2: `tests/checks/e2e/probes-ia.test.mjs`、`openspec/changes/archive/2026-11-27-e2e-probes-unified-ia-sync/tasks.md`
-
-## 落地关联
-
 - change: none (none: all 11 audit findings were fixed, proved RED->GREEN, and archived via BUG-281 through BUG-291)
