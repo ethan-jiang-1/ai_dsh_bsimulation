@@ -130,3 +130,7 @@ type: Feature
 - why_this_many: 按 OpenSpec 独立落地边界与 D49 单变更上限（≤2 capability、≤4 A+M requirement）切分为 3 个严格按序交付的 `cockpit` 垂直变更：1) 视觉令牌修复、`ui-primitives` 适配层、原生文档预览与品牌补全（零布局破坏）；2) 信息架构升维（左栏全宽 `Cases` 主面板 + 右栏合一 `BizSim` Tab，原子切换 Tab/Cases 契约并恢复 Start 页副标题）；3) 对话流增量感知槽位、原生命令/快捷键/克制自动展开与可选 `ctx.inject` 事件驱动刷新。
 - not_split_because: 同一变更内的改造共用同一组前置条件与验收闭环——Change 1 不破坏任何现有布局契约可先行独立上线验效；Change 2 的左栏升格与右栏合并必须同步落位才能使 Start 页条目降到 4 以内恢复原生副标题；Change 3 的对话流多槽位、快捷命令与事件订阅统一依赖运行态可选 `ctx.inject` 挂载边界，合为一组以遵守 `N ≤ 3` 不按单组件或单文件切碎。
 - landing_order: `cockpit-native-visual-foundation` (1/3) → `cockpit-native-ia-and-cases-hub` (2/3) → `cockpit-ambient-and-live-sync` (3/3)
+
+## 落地关联
+
+- change: `cockpit-native-visual-foundation` (proposed)
