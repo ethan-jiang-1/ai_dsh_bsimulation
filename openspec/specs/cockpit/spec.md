@@ -78,12 +78,17 @@ failures keep the last good value and resets drop in-flight responses.
 
 ### Requirement: The client tab is read-only and session-local
 
-The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `Process`, `Run settings`) with its own type, body, and title; each body SHALL fetch only the projection or case route for the session cwd and SHALL link to FINAL where applicable. No tab SHALL scan a runs root, write a run file, add a second HITL answer path, or fork the Web shell.
+The client SHALL register one unified right-sidebar tab `bizsim-cockpit` (`BizSim`) with `DshSegmentedTabs` switching `brief` | `process` | `settings` and honoring `navigation.params.section` (including `settings` from the Composer entry), fetching only session/cwd projections without scanning a runs root, writing run files, or adding a second HITL answer path.
 
 #### Scenario: A tab type
 
 - **WHEN** the client bundle applies with the slot and sidebar services
-- **THEN** it registers each cockpit tab type, body, and title
+- **THEN** it registers one unified `bizsim-cockpit` right-sidebar tab type, body, and title chip (`BizSim`)
+
+#### Scenario: Segmented sections and deep-link
+
+- **WHEN** `bizsim-cockpit` renders with `navigation.params.section = 'process'` or `'settings'`
+- **THEN** the `SegmentedTabs` bar activates that section cleanly without mutating run files
 
 #### Scenario: A session cwd
 
@@ -97,27 +102,27 @@ The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `P
 
 ### Requirement: The cockpit tab is discoverable and names the next HITL
 
-The client SHALL register a `BizSim Cockpit` Start-page guide entry opening the cockpit tab. Each BizSim tab chip SHALL show the 16px mark plus its `bizsim` dictionary label (`BizSim`, `案件`/`Cases`, `过程`/`Process`, `推演设置`/`Run settings`), never a literal. Pending HITL SHALL derive from the decision ledger's phase table: at `reviewed`, `review_route` until recorded, then `candidate_disposition`.
+The client SHALL register one `BizSim` (`bizsim-cockpit`) right-sidebar Start-page entry with its 16px `BizSimMark` icon—keeping total BizSim right tabs at 1 so DSH preserves Start-page card descriptions—and derive pending HITL from `DECISION_PHASES` and `DECISION_OPTIONS`.
 
 #### Scenario: The Start page
 
 - **WHEN** the client bundle applies and the Start page renders
-- **THEN** it lists a BizSim Cockpit capsule
+- **THEN** it lists one `BizSim` Start-page entry carrying `BizSimMark` and no extra right-sidebar tab that overflows host descriptions
 
 #### Scenario: Picking the capsule
 
-- **WHEN** a user picks BizSim Cockpit
-- **THEN** the read-only cockpit tab opens
+- **WHEN** a user picks `BizSim` on the Start page
+- **THEN** the read-only `bizsim-cockpit` tab opens
 
 #### Scenario: The chip
 
-- **WHEN** the active locale is `zh` and the Cases tab is open
-- **THEN** its chip shows the 16px mark and `案件`, not an English literal
+- **WHEN** the active locale is `zh` and `bizsim-cockpit` is open
+- **THEN** its chip shows the 16px mark and the localized label (`BizSim`), never a leaked key
 
 #### Scenario: The process chip
 
-- **WHEN** the active locale is `zh` and the Process tab is open
-- **THEN** its chip shows the 16px mark and `过程`, not an English literal
+- **WHEN** the active locale is `zh` and the `process` segment is active
+- **THEN** the `process` segment label shows `过程`, not an English literal
 
 #### Scenario: Reviewed HITL
 
@@ -258,12 +263,17 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The cockpit SHALL list project workspaces and the runs inside each, read through the
-host projection only. It SHALL treat a run directory as a run, never as a project
-workspace, and SHALL NOT scan a runs root in the browser. Each run is identified by its
-path; only the opened run is busy, and the current row is the session's bound run. A
-workspace-list revision SHALL refetch the rows even when the path set is unchanged, and a
-failed refresh SHALL keep the last good rows and name the failure.
+The client SHALL register left-sidebar `sidebar.panellist` (`bizsim-cases`) and full-width `main` (`bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only right-pane Brief preview, Open/View actions, and New simulation via `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })` (fallback `createNewCase`), never scanning a runs root.
+
+#### Scenario: Left-sidebar Master-Detail hub
+
+- **WHEN** the client bundle applies and `CasesMainPage` renders inside `main`
+- **THEN** it renders status filters, `DshInput` search, workspace-grouped cases, a right-pane read-only Brief preview on selection, and a New simulation CTA
+
+#### Scenario: New simulation invokes Lead preset when uiWorkspace exists
+
+- **WHEN** `uiWorkspace.startSession` is available and the user activates New simulation
+- **THEN** it calls `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, falling back to `createNewCase` when unavailable
 
 #### Scenario: Cases list
 
