@@ -147,7 +147,7 @@ sandbox-exec -p '(version 1)(allow default)' /bin/echo ok
 ls ~/.dsh/profiles | head -3
 
 # 3) 扫一遍哪些会话真的撞上 SANDBOX_UNAVAILABLE
-node _backlog/research/2026-11-25-dsh-sandbox-escalation/candidates/scan-sandbox-failures.mjs
+node _backlog/_archive/research/2026-11-25-dsh-sandbox-escalation/candidates/scan-sandbox-failures.mjs
 
 # 4) 修好后验收
 DSH_HOME=runtime/harness-home dsh --profile bizsim --dump-config | grep -c bash-sandbox

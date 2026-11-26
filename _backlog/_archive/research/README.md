@@ -37,10 +37,11 @@
 | [2026-10-28-six-dimension-second-sweep/](2026-10-28-six-dimension-second-sweep/README.md) · 六维大扫除第二轮 — fresh-agent 审计（2026-10-28） | 第二轮审计是否把六项都推到 A−，还剩什么？ | 1 份 | [00-index History](../../../docs/00-index.md) | 2026-10-28 |
 | [2026-11-03-evaluation-history/](2026-11-03-evaluation-history/README.md) · Evaluation observations — dated history | 哪些 dated 观察从 evaluation 移出、当前契约还剩下什么？ | 1 份 | [evaluation](../../../docs/evaluation.md) | 2026-11-03 |
 
-## 运行协议与证据（16）
+## 运行协议与证据（17）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-11-25-dsh-sandbox-escalation/](2026-11-25-dsh-sandbox-escalation/README.md) · 一次“纯读命令要 danger-full-access”的完整解剖 | 为什么一个纯读命令会被要求 danger-full-access，以及怎样把工作搬回可控工作区以避免这类审批 | 3 份 | 本机 BizSim H0 operator run（dev 开关落于 [63-dev-environment](../../../docs/guides/63-dev-environment.md)） | 2026-11-26 |
 | [2026-10-23-run-bundle-concept/](2026-10-23-run-bundle-concept/README.md) · Run bundle: plugin concept, not host carrier | run bundle 该由 DSH host 承载，还是插件自己的概念？ | 1 份 | [D32](../../../docs/decisions.md) | 2026-10-29 |
 | [2026-10-23-t004-real-case-evidence/](2026-10-23-t004-real-case-evidence/README.md) · T-004 — a real-BP decision review (v9) | 一个真实 BP 走完决策评审后，产出是否可验收？ | 1 份 | — | 2026-10-25 |
 | [2026-10-23-t016-publish-evidence/](2026-10-23-t016-publish-evidence/README.md) · T-016 — publish provenance from the run own Lead session | 正式发布能否由 run 自己的 Lead session 产生，并从 trace 取证？ | 1 份 | [T-016](../../triggers.md)、[brief-render 缺陷](../issues/2026-10-23-brief-render-field-contract.md) | 2026-10-25 |

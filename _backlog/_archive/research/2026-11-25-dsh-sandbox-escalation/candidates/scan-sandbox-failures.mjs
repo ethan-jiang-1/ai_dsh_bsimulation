@@ -2,7 +2,7 @@
 /**
  * 草稿：扫出真的撞上 `SANDBOX_UNAVAILABLE` 的会话日志，给“坏沙箱”定个规模。
  *
- *   node _backlog/research/2026-11-25-dsh-sandbox-escalation/candidates/scan-sandbox-failures.mjs
+ *   node _backlog/_archive/research/2026-11-25-dsh-sandbox-escalation/candidates/scan-sandbox-failures.mjs
  *   ... --since 2026-11-20 --root ~/.dsh/sessions --root <repo>/runtime/harness-home/sessions
  *
  * 只读：解 zstd 帧、统计字符串，不写任何文件。默认扫两个 home：
@@ -14,10 +14,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSessionText } from '../../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { readSessionText } from '../../../../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const REPO = path.resolve(HERE, '../../../..');
+const REPO = path.resolve(HERE, '../../../../..');
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => {

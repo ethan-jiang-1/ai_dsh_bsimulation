@@ -104,4 +104,4 @@ printf 'danger-full-access
 ' > runtime/dev-permission-mode
 ```
 
-优先级 `--permission-mode` > `runtime/dev-permission-mode` > `workspace-write`；`gui.sh status --json` 会返回 `permission` 字段。模型侧仍以会话横幅 `Current DSH file policy: …` 为准——内容来源（粘贴、文件、网页）不会改变模式；`danger-full-access` 只解除 DSH 层，外层 macOS 沙盒仍在。细节与四种模式的取舍见 [63-dev-environment § Permission mode](../../../docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host)。
+优先级 `--permission-mode` > `runtime/dev-permission-mode` > `workspace-write`；`gui.sh status --json` 会返回 `permission` 字段。模型侧仍以会话横幅 `Current DSH file policy: …` 为准——内容来源（粘贴、文件、网页）不会改变模式；`danger-full-access` 只解除 DSH 层，外层 macOS 沙盒仍在。细节与四种模式的取舍见 [63-dev-environment § Permission mode](../../../../docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host)。
