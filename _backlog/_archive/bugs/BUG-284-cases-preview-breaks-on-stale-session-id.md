@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: cases-preview-by-run-path
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - CaseDetailPane previews selected case by run path even when recorded sessionId is missing or stale) -> GREEN
 ---
 
 # BUG-284: Cases 右画布预览按 sessionId 查询导致挂接会话失效后简报空白

@@ -1248,3 +1248,13 @@ When opening a case from `Cases` (`openCase`), if the case has an unarchived, no
 - **WHEN** `openCase` opens a case whose `sessionId` resolves to an unarchived non-blank session in `sessions.list`
 - **THEN** `uiWorkspace.openSession` opens that linked session without calling `sessions.create`, and `sidebarRight.openTab` opens the `BizSim` brief section once
 - **AND** when `CaseProgressDock` mounts for an un-opened bound BizSim session whose right sidebar has not auto-opened yet, it invokes `sidebarRight.openTab` once and marks the shared tracker so `SessionHeaderChip` does not re-open it
+
+### Requirement: Cases detail preview loads by selected run path and surfaces projection errors
+
+When rendering the read-only detail preview in `Cases` (`CaseDetailPane`), the client SHALL request projections by the selected case directory `selected.row.path` (`?run=...`) rather than by `selected.row.sessionId`, SHALL point the preview `FINAL` link to `/bizsim/final?run=<path>`, and SHALL display an explicit error state when the projection request fails without data (`view.error && !p`) rather than collapsing into the question-only empty state.
+
+#### Scenario: Stale or missing sessionId still previews the selected run path
+
+- **WHEN** a user selects a case card in `Cases` whose `row.sessionId` is missing, migrated, or rebound to another run
+- **THEN** `CaseDetailPane` requests `/bizsim/projection?run=<selected.row.path>` and renders the brief and `/bizsim/final?run=<selected.row.path>` link cleanly
+- **AND** when that projection request fails with `view.error`, `CaseDetailPane` displays a localized error message instead of the empty question box
