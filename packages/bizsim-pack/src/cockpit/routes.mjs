@@ -6,7 +6,7 @@ import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
-import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
 import { caseFiles, finalFile } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
 import {
@@ -287,10 +287,22 @@ function workspaceOfRequest(url, payload) {
   });
 }
 
+function isDshDefaultWorkspace(raw) {
+  if (typeof raw !== 'string' || raw.trim() === '') return false;
+  const target = path.resolve(raw);
+  return dshHomeRoots().some(
+    (homeRoot) => insidePath(homeRoot, target) && insidePath(path.join(homeRoot, 'workspaces'), target),
+  );
+}
+
 /** Workspace-level run settings: one bounded read/write route, no run file. */
 async function runSettingsRoute(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (req.method === undefined || req.method === 'GET') {
+    if (isDshDefaultWorkspace(url.searchParams.get('workspace'))) {
+      send(res, 200, { settings: null, code: 'dsh-default-workspace' });
+      return;
+    }
     try {
       const workspace = workspaceOfRequest(url, null);
       const result = readRunSettingsResult(workspace);

@@ -1413,7 +1413,7 @@ function caseReadiness(t, ready) {
       if (!key) return null;
       if (!settingsCache[key]) {
         settingsCache[key] = {
-          workspace: key, loading: true, settings: null, persisted: null, error: null,
+          workspace: key, loading: true, settings: null, persisted: null, error: null, unavailable: null,
           saving: false, saved: false, saveError: null,
           listeners: [], started: false, localeSyncing: false, localeError: null,
           writeSeq: 0, writeChain: Promise.resolve(), loadSeq: 0,
@@ -1425,7 +1425,7 @@ function caseReadiness(t, ready) {
     }
     function settingsSnapshot(current) {
       return {
-        loading: current.loading, settings: current.settings, error: current.error,
+        loading: current.loading, settings: current.settings, error: current.error, unavailable: current.unavailable,
         saving: current.saving, saved: current.saved, saveError: current.saveError,
         localeError: current.localeError,
       };
@@ -1485,6 +1485,7 @@ function caseReadiness(t, ready) {
           current.persisted = current.settings;
           current.loading = false;
           current.error = null;
+          current.unavailable = data && !data.settings && data.code === 'dsh-default-workspace' ? data.code : null;
           current.saved = false;
           current.saveError = null;
           current.retryCount = 0;
@@ -1617,17 +1618,17 @@ function caseReadiness(t, ready) {
       };
     }
     function useSettings(workspace) {
-      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, saving: false, saved: false, saveError: null, localeError: null });
+      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
         if (!workspace) {
-          setView({ loading: false, settings: null, error: 'no-workspace', saving: false, saved: false, saveError: null, localeError: null });
+          setView({ loading: false, settings: null, error: 'no-workspace', unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
           return undefined;
         }
         // A session switch is a new workspace: never keep the previous file's
         // values on screen while the new one loads.
-        setView({ loading: true, settings: null, error: null, saving: false, saved: false, saveError: null, localeError: null });
+        setView({ loading: true, settings: null, error: null, unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
         return subscribeSettings(workspace, function (next) { setView(next); });
       }, [workspace]);
       return view;
@@ -3500,7 +3501,7 @@ function ProcessTab(props) {
       };
 
       var body = null;
-      if (!workspace) {
+      if (!workspace || view.unavailable) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
       } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
@@ -3557,7 +3558,10 @@ function ProcessTab(props) {
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       var choosePace = function (pace) {
         setOpenMenu(false);
-        if (!workspace) return;
+        if (!workspace || (view && view.unavailable)) {
+          if (typeof props.open === 'function') props.open();
+          return;
+        }
         var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
         updateSettings(workspace, next);
         saveSettingsDraft(workspace, next);

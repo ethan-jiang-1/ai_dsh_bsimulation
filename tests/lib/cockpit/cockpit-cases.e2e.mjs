@@ -532,3 +532,43 @@ test('the settings route refuses a symlinked runs', async () => {
   assert.match(result.body.error, /symlinked runs/);
   assert.deepEqual(fs.readdirSync(outside), [], 'settings were written through the link');
 });
+
+test('the settings route treats DSH internal default workspace as unconfigured on GET while refusing POST', async () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-defws-'));
+  const defaultWs = path.join(tmpHome, 'workspaces', 'default');
+  const profilesDir = path.join(tmpHome, 'profiles', 'bizsim');
+  fs.mkdirSync(defaultWs, { recursive: true });
+  fs.mkdirSync(profilesDir, { recursive: true });
+  const prevHome = process.env.DSH_HOME;
+  const prevBsimHome = process.env.BSIM_HOME;
+  process.env.DSH_HOME = tmpHome;
+  delete process.env.BSIM_HOME;
+  try {
+    const handler = settingsHandler();
+    const getDef = await callRoute(handler, {
+      url: '/bizsim/run-settings?workspace=' + encodeURIComponent(defaultWs),
+    });
+    assert.equal(getDef.status, 200, JSON.stringify(getDef.body));
+    assert.equal(getDef.body.settings, null);
+    assert.equal(getDef.body.code, 'dsh-default-workspace');
+
+    const postDef = await callRoute(handler, {
+      method: 'POST',
+      url: '/bizsim/run-settings',
+      body: { workspace: defaultWs, settings: { pace: 'fast' } },
+    });
+    assert.equal(postDef.status, 400, 'POST into DSH home must stay refused');
+
+    const getProfiles = await callRoute(handler, {
+      url: '/bizsim/run-settings?workspace=' + encodeURIComponent(profilesDir),
+    });
+    assert.equal(getProfiles.status, 400, 'non-workspaces DSH home paths must stay refused');
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    if (prevBsimHome === undefined) delete process.env.BSIM_HOME;
+    else process.env.BSIM_HOME = prevBsimHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+});
+

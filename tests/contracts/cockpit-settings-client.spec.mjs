@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
 import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpers/client-hooks.mjs';
 import { textOf } from '../helpers/client-bundle.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { saveSettings, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/settings.mjs';
 
 /** Flush the promise microtasks a fetch/response chain schedules. */
@@ -759,3 +764,68 @@ test('a corrupt settings read falls back and never writes', async () => {
     b.runtime.dispose();
   }
 });
+
+test('default DSH internal workspace does not trigger unreadable run-settings error badge', async () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-default-ws-'));
+  const defaultWs = path.join(tmpHome, 'workspaces', 'default');
+  fs.mkdirSync(defaultWs, { recursive: true });
+  const prevHome = process.env.DSH_HOME;
+  const prevBsimHome = process.env.BSIM_HOME;
+  process.env.DSH_HOME = tmpHome;
+  delete process.env.BSIM_HOME;
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/run-settings');
+  const b = boot({ locale: 'en' });
+  const calls = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const bodyText = options.body ? String(options.body) : '';
+    calls.push({ url: String(url), method });
+    const req = bodyText
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url) });
+    const out = { status: 0, body: '' };
+    await handler(req, {
+      writeHead: (status) => { out.status = status; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    return {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      json: async () => JSON.parse(out.body || '{}'),
+    };
+  };
+  try {
+    const entryElement = b.entry.component({
+      ...propsWithCwd(defaultWs),
+      locale: () => 'en',
+      label: 'Settings',
+      title: 'Run settings',
+      open: () => {},
+    });
+    const tabElement = b.tab.component({ ...propsWithCwd(defaultWs), locale: () => 'en' });
+    const [entryTree, tabTree] = await settleAll(b.runtime, [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ]);
+    await flushSettings();
+    const entryText = textOf(expand(entryTree));
+    const tabText = textOf(expand(tabTree));
+    assert.doesNotMatch(entryText, /Unavailable|未读取/, 'default DSH workspace must not show unreadable error badge');
+    assert.match(entryText, /^Settings/, 'default DSH workspace renders neutral Settings label');
+    assert.match(tabText, /No workspace/, 'SettingsTab explains no project workspace is chosen yet');
+    assert.doesNotMatch(tabText, /Unavailable|inside the DSH home/, 'SettingsTab must not show DSH-home 400 error');
+    assert.equal(calls.filter((call) => call.method === 'POST').length, 0, 'must not write into DSH home');
+  } finally {
+    globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+    if (prevHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevHome;
+    if (prevBsimHome === undefined) delete process.env.BSIM_HOME;
+    else process.env.BSIM_HOME = prevBsimHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+});
+

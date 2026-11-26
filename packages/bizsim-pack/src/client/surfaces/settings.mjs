@@ -98,7 +98,7 @@ import { fill, tr } from '../style.mjs';
       };
 
       var body = null;
-      if (!workspace) {
+      if (!workspace || view.unavailable) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
       } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
@@ -155,7 +155,10 @@ import { fill, tr } from '../style.mjs';
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       var choosePace = function (pace) {
         setOpenMenu(false);
-        if (!workspace) return;
+        if (!workspace || (view && view.unavailable)) {
+          if (typeof props.open === 'function') props.open();
+          return;
+        }
         var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
         updateSettings(workspace, next);
         saveSettingsDraft(workspace, next);
