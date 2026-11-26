@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: e2e-probes-unified-ia-sync
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - journey and cockpit-shot probes target unified Cases panellist and BizSim SegmentedTabs) -> GREEN
 ---
 
 # BUG-290: 实页探针 journey.mjs 与 cockpit-shot.mjs 仍依赖已退役右栏四 Tab 选择器

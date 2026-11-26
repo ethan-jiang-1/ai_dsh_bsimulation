@@ -67,8 +67,8 @@ BizSim Web 驾驶舱刚完成一轮三段式 DSH 原生 UI/UX 重构（视觉令
 | [BUG-287](../_archive/bugs/BUG-287-decision-view-overlapped-by-progress-dock.md) | P1 | D3 / D5 | 切换全屏 `决策` 视图后，底部 `CaseProgressDock` 半透明叠压并透出下层未决问题正文 |
 | [BUG-288](../_archive/bugs/BUG-288-cases-keyboard-accessibility-and-escape-broken.md) | P1 | D7 | `Cases` 卡片缺少键盘可聚焦属性（`Tab` 跳过），选中卡片后按 `Esc` 无法收起右画布预览 |
 | [BUG-289](../_archive/bugs/BUG-289-layout-narrow-button-wrap-sticky-footer-overlap.md) | P2 | D7 | 1280/390 下 `Cases` 详情头按钮竖直折行、搜索框过窄（158px 裁字）、粘性页脚错色遮字、分屏窄右栏 `SurfaceHeader` 重叠与 `过程` 截断 |
-| [BUG-290](../bugs/BUG-290-e2e-probes-stale-four-tab-ia.md) | P1 | 探针 | 实页探针 `journey.mjs` 与 `cockpit-shot.mjs` 仍查找旧右栏四 Tab 选择器导致失败 |
-| [BUG-291](../bugs/BUG-291-dom-replay-en-stale-nogo-copy.md) | P2 | 探针 | `probes/e2e/dom-replay.mjs --locale en` 仍断言旧文案 `'No go'` 而非 `'No-go'` |
+| [BUG-290](../_archive/bugs/BUG-290-e2e-probes-stale-four-tab-ia.md) | P1 | 探针 | 实页探针 `journey.mjs` 与 `cockpit-shot.mjs` 仍查找旧右栏四 Tab 选择器导致失败 |
+| [BUG-291](../_archive/bugs/BUG-291-dom-replay-en-stale-nogo-copy.md) | P2 | 探针 | `probes/e2e/dom-replay.mjs --locale en` 仍断言旧文案 `'No go'` 而非 `'No-go'` |
 
 ### 3. 显式未完全实机覆盖的边界（诚实声明）
 

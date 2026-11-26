@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: e2e-probes-unified-ia-sync
+review: agent
+reviewed: 2026-11-26
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 2 - dom-replay en copy matches dictionary recommendation.no_go and includes theme radius and dark tokens) -> GREEN
 ---
 
 # BUG-291: probes/e2e/dom-replay.mjs --locale en 断言旧文案 No go 导致失败
