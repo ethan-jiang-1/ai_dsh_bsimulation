@@ -19,6 +19,38 @@ function liveLinkedSessionId(sessions, listed, options) {
   return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
 }
 
+function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+  if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+  var mounted = sidebarRight.mounted;
+  var fire = function () {
+    if (hasAutoOpenedSession(sessionId)) return;
+    markAutoOpenedSession(sessionId);
+    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+  };
+  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
+    fire();
+    return;
+  }
+  if (typeof mounted.subscribe === 'function') {
+    var dispose = null;
+    var check = function () {
+      if (hasAutoOpenedSession(sessionId)) {
+        if (typeof dispose === 'function') dispose();
+        return;
+      }
+      if (mounted.getSnapshot() === sessionId) {
+        if (typeof dispose === 'function') dispose();
+        fire();
+      }
+    };
+    dispose = mounted.subscribe(check);
+    if (mounted.getSnapshot() === sessionId) {
+      if (typeof dispose === 'function') dispose();
+      fire();
+    }
+  }
+}
+
 function activateCaseSession(ctx, sessionId, runPath) {
   var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
   if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
@@ -26,11 +58,20 @@ function activateCaseSession(ctx, sessionId, runPath) {
   }
   uiWorkspace.openSession(sessionId);
   var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
-  if (runPath && sidebarRight && typeof sidebarRight.openTab === 'function' && !hasAutoOpenedSession(sessionId)) {
-    markAutoOpenedSession(sessionId);
-    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+  if (runPath) {
+    triggerAutoOpenWhenMounted(sidebarRight, sessionId);
   }
   return sessionId;
+}
+
+function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
+  if (typeof workspaceId === 'string' && workspaceId.trim() !== '') return workspaceId;
+  if (match && (match.workspaceId || match.id)) return match.workspaceId || match.id;
+  if (listed && Array.isArray(listed.items) && workspacePath) {
+    var byPath = listed.items.find(function (item) { return item && item.path === workspacePath; });
+    if (byPath && (byPath.workspaceId || byPath.id)) return byPath.workspaceId || byPath.id;
+  }
+  return '';
 }
 
 export function openCase(ctx, workspaceId, runPath, options) {
@@ -53,9 +94,10 @@ export function openCase(ctx, workspaceId, runPath, options) {
         ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
         : null;
       var workspacePath = (options && options.workspacePath) || (match && match.path) || undefined;
-      var request = workspacePath
-        ? { cwd: workspacePath, agentPreset: 'lead' }
-        : { workspaceId: workspaceId, agentPreset: 'lead' };
+      var resolvedWorkspaceId = resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath);
+      var request = resolvedWorkspaceId
+        ? { workspaceId: resolvedWorkspaceId, agentPreset: 'lead' }
+        : { cwd: workspacePath, agentPreset: 'lead' };
       return Promise.resolve()
         .then(function () {
           return sessions.create(request);

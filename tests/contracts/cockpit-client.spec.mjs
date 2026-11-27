@@ -359,10 +359,13 @@ test('the cases page opens a transient viewer session', async () => {
       workspacePath: '/ws',
     });
     assert.equal(sessionId, 'session-viewer');
-    assert.deepEqual(created, [{ cwd: '/ws', agentPreset: 'lead' }], 'a viewer must be created by cwd, not workspace membership');
-    assert.equal(created[0].workspaceId, undefined, 'a viewer must not be attached to the workspace session list');
+    assert.deepEqual(created, [{ workspaceId: 'workspace-1', agentPreset: 'lead' }], 'a viewer attaches to its known workspaceId so DSH keeps the composer active');
     assert.deepEqual(requests.map((request) => request.body.mode), ['view']);
     assert.deepEqual(opened, ['session-viewer']);
+
+    created.length = 0;
+    await exported.openCase(ctx, null, '/ws/runs/case-a', { view: true, workspacePath: '/ws' });
+    assert.deepEqual(created, [{ cwd: '/ws', agentPreset: 'lead' }], 'falls back to cwd only when workspaceId is absent');
     const source = fs.readFileSync(BUNDLE, 'utf8');
     assert.match(source, /workspacePath: item\.workspace\.path/, 'the Cases surface must pass the workspace path');
   } finally {
@@ -883,8 +886,8 @@ test('clicking a case passes its run path and view mode to openCase', async () =
     assert.deepEqual(entered.map((body) => body.run), ['/ws/runs/case-a', '/ws/runs/case-b']);
     assert.deepEqual(entered.map((body) => body.mode), ['view', 'bind']);
     assert.deepEqual(created, [
-      { cwd: '/ws', agentPreset: 'lead' },
-      { cwd: '/ws', agentPreset: 'lead' },
+      { workspaceId: 'w1', agentPreset: 'lead' },
+      { workspaceId: 'w1', agentPreset: 'lead' },
     ]);
     assert.deepEqual(opened, ['session-new', 'session-new']);
   } finally {
@@ -2484,6 +2487,8 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
       Tag: (p) => ({ type: 'dsh-tag', props: p }),
       StateDot: (p) => ({ type: 'dsh-dot', props: p }),
     });
+    let currentMounted = 'session-other';
+    const mountedListeners = [];
     const ctx = {
       effect: (fn) => fn(),
       locale: {
@@ -2516,10 +2521,27 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
           subscribe: () => () => {},
         },
       },
-      get: (name) => name === 'uiWorkspace' ? { openSession: (id) => openedSessions.push(id) } : undefined,
+      get: (name) => name === 'uiWorkspace'
+        ? {
+          openSession: (id) => {
+            openedSessions.push(id);
+            currentMounted = id;
+            mountedListeners.slice().forEach((fn) => fn());
+          },
+        }
+        : undefined,
       sidebarRightTabs: { register: () => () => {} },
       sidebarRight: {
-        mounted: { getSnapshot: () => 'session-dock-auto', subscribe: () => () => {} },
+        mounted: {
+          getSnapshot: () => currentMounted,
+          subscribe: (fn) => {
+            mountedListeners.push(fn);
+            return () => {
+              const i = mountedListeners.indexOf(fn);
+              if (i >= 0) mountedListeners.splice(i, 1);
+            };
+          },
+        },
         openTab: (kind, opts) => openedTabs.push({ kind, opts }),
       },
       slots: {
@@ -2541,6 +2563,7 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
     assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'opening a case activates the BizSim right-sidebar brief tab');
 
     openedTabs.length = 0;
+    currentMounted = 'session-dock-auto';
     const dockReg = regs.find((r) => r.name === 'conversation.input.dock');
     const hdrReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
     const dockEl = dockReg.component({ sessionId: 'session-dock-auto', cwd: '/ws' });
@@ -2699,6 +2722,97 @@ test('DecisionView hides CaseProgressDock while active and SURFACE_CSS isolates 
     ]);
     assert.ok(settledView && String(settledView.props?.className || '').includes('bsim-view'), 'DecisionView mounts');
     assert.equal(settledDock, null, 'CaseProgressDock hides cleanly while DecisionView is mounted');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('openCase does not burn one-shot auto-open token before sidebarRight mounts new viewer session', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const created = [];
+  const openedSessions = [];
+  const openedTabs = [];
+  const regs = [];
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/session/enter') {
+      return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-unlinked', retired: [] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-unlinked', path: '/ws/runs/case-unlinked', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: null },
+        reliability: { evidence: { state: 'ok' } },
+        final: { exists: false },
+      }),
+    };
+  };
+  let mountedSession = 'session-old';
+  const listeners = [];
+  try {
+    const mod = createClient(runtime.React, {
+      Button: (p) => ({ type: 'dsh-btn', props: p }),
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    });
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: {
+        create: (options) => { created.push(options); return Promise.resolve('session-new-viewer'); },
+        list: { getSnapshot: () => ({ ids: ['session-old'], byId: { 'session-old': { id: 'session-old', blank: true, cwd: '/ws' } } }) },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: [] }], archivedSessionIds: [], phase: 'ready' }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => name === 'uiWorkspace' ? { openSession: (id) => openedSessions.push(id) } : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: {
+          getSnapshot: () => mountedSession,
+          subscribe: (fn) => {
+            listeners.push(fn);
+            return () => {
+              const i = listeners.indexOf(fn);
+              if (i >= 0) listeners.splice(i, 1);
+            };
+          },
+        },
+        openTab: (kind, opts) => openedTabs.push({ kind, opts }),
+      },
+      slots: {
+        inject: (_n, cb) => cb(),
+        register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; },
+      },
+    };
+    mod.apply(ctx);
+
+    const newSid = await openCase(ctx, 'w1', '/ws/runs/case-unlinked', { view: true, workspacePath: '/ws' });
+    assert.equal(newSid, 'session-new-viewer');
+    assert.deepEqual(created, [{ workspaceId: 'w1', agentPreset: 'lead' }], 'unlinked case creates session on workspaceId so DSH avoids blank Choose-workspace hero');
+    assert.deepEqual(openedSessions, ['session-new-viewer']);
+    assert.deepEqual(openedTabs, [], 'openTab must not fire prematurely while sidebarRight.mounted is still session-old');
+
+    mountedSession = 'session-new-viewer';
+    listeners.slice().forEach((fn) => fn());
+    assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'once mounted transitions to session-new-viewer, auto-open fires exactly once');
+
+    const dockReg = regs.find((r) => r.name === 'conversation.input.dock');
+    const dockEl = dockReg.component({ sessionId: 'session-new-viewer', cwd: '/ws' });
+    await settle(runtime, dockEl.type, dockEl.props);
+    assert.equal(openedTabs.length, 1, 'CaseProgressDock respects already-opened token after deferred mount');
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();

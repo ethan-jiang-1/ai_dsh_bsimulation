@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: cases-open-viewer-workspace-and-auto-open-timing
 ---
 
 # BUG-294: 从 Cases 打开未挂接或失效 session_id 案件仍落入空白 Hero 且耗尽右栏自动展开
@@ -47,10 +47,183 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern="openCase does not burn one-shot auto-open token before sidebarRight mounts new viewer session" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`{ cwd: '/ws', agentPreset: 'lead' }` vs `{ workspaceId: 'w1', agentPreset: 'lead' }`)
+- 后绿: `node --test tests/contracts/cockpit-client.spec.mjs` -> 57/57 pass
+- 变异: `pnpm backlog:prove-red BUG-294-cases-open-unlinked-or-stale-session-still-blank-hero`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index 7a0914a6..2017a0a5 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -3102,38 +3102,6 @@ function liveLinkedSessionId(sessions, listed, options) {
+   return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
+ }
+ 
+-function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+-  if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+-  var mounted = sidebarRight.mounted;
+-  var fire = function () {
+-    if (hasAutoOpenedSession(sessionId)) return;
+-    markAutoOpenedSession(sessionId);
+-    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+-  };
+-  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
+-    fire();
+-    return;
+-  }
+-  if (typeof mounted.subscribe === 'function') {
+-    var dispose = null;
+-    var check = function () {
+-      if (hasAutoOpenedSession(sessionId)) {
+-        if (typeof dispose === 'function') dispose();
+-        return;
+-      }
+-      if (mounted.getSnapshot() === sessionId) {
+-        if (typeof dispose === 'function') dispose();
+-        fire();
+-      }
+-    };
+-    dispose = mounted.subscribe(check);
+-    if (mounted.getSnapshot() === sessionId) {
+-      if (typeof dispose === 'function') dispose();
+-      fire();
+-    }
+-  }
+-}
+-
+ function activateCaseSession(ctx, sessionId, runPath) {
+   var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+   if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+@@ -3141,22 +3109,13 @@ function activateCaseSession(ctx, sessionId, runPath) {
+   }
+   uiWorkspace.openSession(sessionId);
+   var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
+-  if (runPath) {
+-    triggerAutoOpenWhenMounted(sidebarRight, sessionId);
++  if (runPath && sidebarRight && typeof sidebarRight.openTab === 'function' && !hasAutoOpenedSession(sessionId)) {
++    markAutoOpenedSession(sessionId);
++    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+   }
+   return sessionId;
+ }
+ 
+-function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
+-  if (typeof workspaceId === 'string' && workspaceId.trim() !== '') return workspaceId;
+-  if (match && (match.workspaceId || match.id)) return match.workspaceId || match.id;
+-  if (listed && Array.isArray(listed.items) && workspacePath) {
+-    var byPath = listed.items.find(function (item) { return item && item.path === workspacePath; });
+-    if (byPath && (byPath.workspaceId || byPath.id)) return byPath.workspaceId || byPath.id;
+-  }
+-  return '';
+-}
+-
+ function openCase(ctx, workspaceId, runPath, options) {
+       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+       var mode = options && options.view ? 'view' : 'bind';
+@@ -3177,10 +3136,9 @@ function openCase(ctx, workspaceId, runPath, options) {
+         ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
+         : null;
+       var workspacePath = (options && options.workspacePath) || (match && match.path) || undefined;
+-      var resolvedWorkspaceId = resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath);
+-      var request = resolvedWorkspaceId
+-        ? { workspaceId: resolvedWorkspaceId, agentPreset: 'lead' }
+-        : { cwd: workspacePath, agentPreset: 'lead' };
++      var request = workspacePath
++        ? { cwd: workspacePath, agentPreset: 'lead' }
++        : { workspaceId: workspaceId, agentPreset: 'lead' };
+       return Promise.resolve()
+         .then(function () {
+           return sessions.create(request);
+diff --git b/packages/bizsim-pack/src/client/surfaces/actions.mjs a/packages/bizsim-pack/src/client/surfaces/actions.mjs
+index cbba7a8c..7a8889fb 100644
+--- b/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -19,38 +19,6 @@ function liveLinkedSessionId(sessions, listed, options) {
+   return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
+ }
+ 
+-function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+-  if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+-  var mounted = sidebarRight.mounted;
+-  var fire = function () {
+-    if (hasAutoOpenedSession(sessionId)) return;
+-    markAutoOpenedSession(sessionId);
+-    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+-  };
+-  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
+-    fire();
+-    return;
+-  }
+-  if (typeof mounted.subscribe === 'function') {
+-    var dispose = null;
+-    var check = function () {
+-      if (hasAutoOpenedSession(sessionId)) {
+-        if (typeof dispose === 'function') dispose();
+-        return;
+-      }
+-      if (mounted.getSnapshot() === sessionId) {
+-        if (typeof dispose === 'function') dispose();
+-        fire();
+-      }
+-    };
+-    dispose = mounted.subscribe(check);
+-    if (mounted.getSnapshot() === sessionId) {
+-      if (typeof dispose === 'function') dispose();
+-      fire();
+-    }
+-  }
+-}
+-
+ function activateCaseSession(ctx, sessionId, runPath) {
+   var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+   if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+@@ -58,22 +26,13 @@ function activateCaseSession(ctx, sessionId, runPath) {
+   }
+   uiWorkspace.openSession(sessionId);
+   var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
+-  if (runPath) {
+-    triggerAutoOpenWhenMounted(sidebarRight, sessionId);
++  if (runPath && sidebarRight && typeof sidebarRight.openTab === 'function' && !hasAutoOpenedSession(sessionId)) {
++    markAutoOpenedSession(sessionId);
++    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+   }
+   return sessionId;
+ }
+ 
+-function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
+-  if (typeof workspaceId === 'string' && workspaceId.trim() !== '') return workspaceId;
+-  if (match && (match.workspaceId || match.id)) return match.workspaceId || match.id;
+-  if (listed && Array.isArray(listed.items) && workspacePath) {
+-    var byPath = listed.items.find(function (item) { return item && item.path === workspacePath; });
+-    if (byPath && (byPath.workspaceId || byPath.id)) return byPath.workspaceId || byPath.id;
+-  }
+-  return '';
+-}
+-
+ export function openCase(ctx, workspaceId, runPath, options) {
+       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+       var mode = options && options.view ? 'view' : 'bind';
+@@ -94,10 +53,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
+         ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
+         : null;
+       var workspacePath = (options && options.workspacePath) || (match && match.path) || undefined;
+-      var resolvedWorkspaceId = resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath);
+-      var request = resolvedWorkspaceId
+-        ? { workspaceId: resolvedWorkspaceId, agentPreset: 'lead' }
+-        : { cwd: workspacePath, agentPreset: 'lead' };
++      var request = workspacePath
++        ? { cwd: workspacePath, agentPreset: 'lead' }
++        : { workspaceId: workspaceId, agentPreset: 'lead' };
+       return Promise.resolve()
+         .then(function () {
+           return sessions.create(request);
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/surfaces/actions.mjs`（`openCase`、`activateCaseSession`）
+- `packages/bizsim-pack/src/client/surfaces/actions.mjs`（`openCase`、`activateCaseSession`、`resolveCaseWorkspaceId`、`triggerAutoOpenWhenMounted`）
+- `packages/bizsim-pack/src/client/client.js`
 - `packages/bizsim-pack/src/client/surfaces/ambient.mjs`（`useOneShotAutoOpen`）
 - `packages/bizsim-pack/src/client/store.mjs`（`hasAutoOpenedSession`、`markAutoOpenedSession`）
+- `tests/contracts/cockpit-client.spec.mjs`
