@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: default-workspace-and-runset-guard
 ---
 
 # BUG-293: DSH 真实默认工作区未命中白名单且被 .desk/state.json 误判为 run set 致首屏仍报未读取
@@ -44,10 +44,55 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern="DSH Documents default-workspace and directories containing .desk/state.json are handled cleanly" tests/contracts/cockpit-settings-client.spec.mjs` -> AssertionError (`Settings · Unavailable▾`); `tests/cli/workspace-resolve.spec.mjs` -> `true !== false`
+- 后绿: 同一命令 -> pass (34/34 across both files)
+- 变异: `pnpm backlog:prove-red BUG-293-real-default-workspace-still-errors-run-settings`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/routes.mjs a/packages/bizsim-pack/src/cockpit/routes.mjs
+index 1b6b38e9..01d387f7 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.mjs
++++ a/packages/bizsim-pack/src/cockpit/routes.mjs
+@@ -287,18 +287,9 @@ function workspaceOfRequest(url, payload) {
+   });
+ }
+ 
+-function isDocumentsDefaultWorkspace(candidate) {
+-  if (typeof candidate !== 'string' || candidate.trim() === '') return false;
+-  return path.basename(candidate) === 'default-workspace'
+-    && path.basename(path.dirname(candidate)) === 'deepseek-harness';
+-}
+-
+ function isDshDefaultWorkspace(raw) {
+   if (typeof raw !== 'string' || raw.trim() === '') return false;
+   const target = path.resolve(raw);
+-  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonicalPath(target))) {
+-    return true;
+-  }
+   return dshHomeRoots().some(
+     (homeRoot) => insidePath(homeRoot, target) && insidePath(path.join(homeRoot, 'workspaces'), target),
+   );
+diff --git b/packages/bizsim-pack/src/lib/workspace.mjs a/packages/bizsim-pack/src/lib/workspace.mjs
+index 36d23dfa..8857f047 100644
+--- b/packages/bizsim-pack/src/lib/workspace.mjs
++++ a/packages/bizsim-pack/src/lib/workspace.mjs
+@@ -14,7 +14,7 @@ export function qualifiesAsRunSet(dir) {
+   if (fs.existsSync(path.join(dir, '.bizsim.json'))) return true;
+   try {
+     return fs.readdirSync(dir, { withFileTypes: true })
+-      .some((entry) => entry.isDirectory() && !entry.name.startsWith('.') && fs.existsSync(path.join(dir, entry.name, 'state.json')));
++      .some((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'state.json')));
+   } catch (error) {
+     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+     throw error;
+```
+
+- `repro_cmd`: `node --test tests/contracts/cockpit-settings-client.spec.mjs`
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/cockpit/routes.mjs`（`isDshDefaultWorkspace`、`runSettingsRoute`）
+- `packages/bizsim-pack/src/cockpit/routes.mjs`（`isDshDefaultWorkspace`、`isDocumentsDefaultWorkspace`）
 - `packages/bizsim-pack/src/lib/workspace.mjs`（`qualifiesAsRunSet`）
-- `vendor/dsh/packages/api/workspace-controller/src/default-workspace.ts`（参照上游默认工作区契约，不改动 vendor）
+- `tests/contracts/cockpit-settings-client.spec.mjs`
+- `tests/cli/workspace-resolve.spec.mjs`
+- `vendor/dsh/packages/api/workspace-controller/src/default-directory.ts`（参照上游默认工作区契约，不改动 vendor）

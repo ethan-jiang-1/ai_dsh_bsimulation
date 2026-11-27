@@ -829,3 +829,67 @@ test('default DSH internal workspace does not trigger unreadable run-settings er
   }
 });
 
+test('DSH Documents default-workspace and directories containing .desk/state.json are handled cleanly', async () => {
+  const tmpDocs = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-docs-ws-'));
+  const docsDefaultWs = path.join(tmpDocs, 'Documents', 'deepseek-harness', 'default-workspace');
+  fs.mkdirSync(path.join(docsDefaultWs, '.desk'), { recursive: true });
+  fs.writeFileSync(path.join(docsDefaultWs, '.desk', 'state.json'), '{"panel":"closed"}');
+  const projectWithDesk = path.join(tmpDocs, 'real-project');
+  fs.mkdirSync(path.join(projectWithDesk, '.desk'), { recursive: true });
+  fs.writeFileSync(path.join(projectWithDesk, '.desk', 'state.json'), '{"panel":"open"}');
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/run-settings');
+  const b = boot({ locale: 'en' });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const bodyText = options.body ? String(options.body) : '';
+    const req = bodyText
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url) });
+    const out = { status: 0, body: '' };
+    await handler(req, {
+      writeHead: (status) => { out.status = status; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    return {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      json: async () => JSON.parse(out.body || '{}'),
+    };
+  };
+  try {
+    const entryElement = b.entry.component({
+      ...propsWithCwd(docsDefaultWs),
+      locale: () => 'en',
+      label: 'Settings',
+      title: 'Run settings',
+      open: () => {},
+    });
+    const tabElement = b.tab.component({ ...propsWithCwd(docsDefaultWs), locale: () => 'en' });
+    const [entryTree, tabTree] = await settleAll(b.runtime, [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ]);
+    await flushSettings();
+    const entryText = textOf(expand(entryTree));
+    const tabText = textOf(expand(tabTree));
+    assert.doesNotMatch(entryText, /Unavailable|未读取/, 'Documents default-workspace must not show unreadable badge');
+    assert.match(entryText, /^Settings/);
+    assert.match(tabText, /No workspace/, 'SettingsTab guides user to open a project folder');
+    assert.doesNotMatch(tabText, /is a run set|Unavailable/, 'Documents default-workspace with .desk/state.json must not fail with run-set error');
+
+    const projTabEl = b.tab.component({ ...propsWithCwd(projectWithDesk), locale: () => 'en' });
+    const [projTabTree] = await settleAll(b.runtime, [
+      { Component: projTabEl.type, props: projTabEl.props },
+    ]);
+    await flushSettings();
+    assert.doesNotMatch(textOf(expand(projTabTree)), /is a run set|Unavailable/, 'regular project with .desk/state.json must load default settings cleanly');
+  } finally {
+    globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+    fs.rmSync(tmpDocs, { recursive: true, force: true });
+  }
+});
+

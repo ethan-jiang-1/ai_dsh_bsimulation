@@ -287,9 +287,18 @@ function workspaceOfRequest(url, payload) {
   });
 }
 
+function isDocumentsDefaultWorkspace(candidate) {
+  if (typeof candidate !== 'string' || candidate.trim() === '') return false;
+  return path.basename(candidate) === 'default-workspace'
+    && path.basename(path.dirname(candidate)) === 'deepseek-harness';
+}
+
 function isDshDefaultWorkspace(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
   const target = path.resolve(raw);
+  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonicalPath(target))) {
+    return true;
+  }
   return dshHomeRoots().some(
     (homeRoot) => insidePath(homeRoot, target) && insidePath(path.join(homeRoot, 'workspaces'), target),
   );

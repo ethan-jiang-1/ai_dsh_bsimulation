@@ -14,7 +14,7 @@ export function qualifiesAsRunSet(dir) {
   if (fs.existsSync(path.join(dir, '.bizsim.json'))) return true;
   try {
     return fs.readdirSync(dir, { withFileTypes: true })
-      .some((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'state.json')));
+      .some((entry) => entry.isDirectory() && !entry.name.startsWith('.') && fs.existsSync(path.join(dir, entry.name, 'state.json')));
   } catch (error) {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
     throw error;

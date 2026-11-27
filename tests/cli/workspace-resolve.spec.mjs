@@ -28,6 +28,10 @@ test('a run set needs a marker or a run child', () => {
   const real = path.join(base, 'real');
   makeRunSet(real);
   assert.equal(qualifiesAsRunSet(real), true);
+  const hiddenOnly = path.join(base, 'hidden-only');
+  fs.mkdirSync(path.join(hiddenOnly, '.desk'), { recursive: true });
+  fs.writeFileSync(path.join(hiddenOnly, '.desk', 'state.json'), '{}');
+  assert.equal(qualifiesAsRunSet(hiddenOnly), false, 'hidden dot-dirs such as .desk/state.json must not make a directory qualify as a run set');
   assert.equal(qualifiesAsRunSet(path.join(base, 'missing')), false);
 });
 
