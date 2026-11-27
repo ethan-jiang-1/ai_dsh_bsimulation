@@ -51,7 +51,7 @@
     },
     "tests/checks/e2e/probes-ia.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 4
     },
     "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
@@ -367,11 +367,11 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 9
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 58
+      "tests": 59
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -387,7 +387,7 @@
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -439,7 +439,7 @@
     },
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/contracts/profile-patch-writer.spec.mjs": {
       "lane": "spec",
@@ -551,11 +551,11 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 30
+      "tests": 32
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 32
+      "tests": 33
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
@@ -563,7 +563,7 @@
     },
     "tests/lib/cockpit/reachability.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
       "lane": "e2e",
