@@ -127,6 +127,7 @@ export var EN = {
       'cases.linked': 'Session linked',
       'cases.unreadable': 'Case unreadable',
       'cases.unreadableHint': 'This case state.json cannot be read; repair it and refresh',
+      'cases.unreadableDecisionsHint': 'This case decisions/DECISIONS.md cannot be read; repair it and refresh',
       'cases.unlinked': 'Session not linked',
       'cases.opening': 'Opening…',
       'cases.openFailed': 'Could not open the case',

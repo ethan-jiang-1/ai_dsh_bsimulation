@@ -34,11 +34,14 @@ export function CaseCard(props) {
     ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
     : { className: cls };
   if (row.error) {
+    var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error))
+      ? tr(t, 'cases.unreadableDecisionsHint')
+      : tr(t, 'cases.unreadableHint');
     return React.createElement('div', cardProps,
       React.createElement('div', { className: 'bsim-case-head' },
         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
-      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, errorHint),
       React.createElement('div', { className: 'bsim-case-meta' },
         React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
         React.createElement(hasDshPrimitives() ? DshButton : 'button', {

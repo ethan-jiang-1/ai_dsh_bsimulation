@@ -429,6 +429,7 @@ var ZH = {
       'cases.linked': '会话已挂接',
       'cases.unreadable': '案件读不了',
       'cases.unreadableHint': '这个案件的 state.json 无法读取；修复后刷新再打开',
+      'cases.unreadableDecisionsHint': '这个案件的 decisions/DECISIONS.md 无法读取；修复后刷新再打开',
       'cases.unlinked': '会话未挂接',
       'cases.opening': '正在打开…',
       'cases.openFailed': '打开失败',
@@ -733,6 +734,7 @@ var EN = {
       'cases.linked': 'Session linked',
       'cases.unreadable': 'Case unreadable',
       'cases.unreadableHint': 'This case state.json cannot be read; repair it and refresh',
+      'cases.unreadableDecisionsHint': 'This case decisions/DECISIONS.md cannot be read; repair it and refresh',
       'cases.unlinked': 'Session not linked',
       'cases.opening': 'Opening…',
       'cases.openFailed': 'Could not open the case',
@@ -2801,11 +2803,14 @@ function CaseCard(props) {
     ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
     : { className: cls };
   if (row.error) {
+    var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error))
+      ? tr(t, 'cases.unreadableDecisionsHint')
+      : tr(t, 'cases.unreadableHint');
     return React.createElement('div', cardProps,
       React.createElement('div', { className: 'bsim-case-head' },
         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
-      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, errorHint),
       React.createElement('div', { className: 'bsim-case-meta' },
         React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
         React.createElement(hasDshPrimitives() ? DshButton : 'button', {

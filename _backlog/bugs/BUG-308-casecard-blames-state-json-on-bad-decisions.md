@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P2
-fix: none
+fix: casecard-decisions-unreadable-copy
 ---
 
 # BUG-308: decisions/DECISIONS.md 损坏时 Cases 卡片仍误报 state.json 无法读取
@@ -47,12 +47,79 @@ fix: none
 
 ## 红绿证据
 
-- 先红:待修复变更补充
-- 后绿:待修复变更补充
-- 变异:`pnpm backlog:prove-red BUG-308-casecard-blames-state-json-on-bad-decisions`
+- 先红: `node --test tests/lib/cockpit/reachability.spec.mjs` (`CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json` FAIL: `cases.unreadableDecisionsHint` undefined / `state.json` blamed)
+- 后绿: `pnpm build:client && node --test tests/lib/cockpit/reachability.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/cockpit-cases-client.spec.mjs` 73/73 PASS + `pnpm typecheck` PASS
+- 变异: `pnpm backlog:prove-red BUG-308-casecard-blames-state-json-on-bad-decisions`
 
 ```diff
-pending
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index b306769b..f273eb66 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -430,5 +430,4 @@ var ZH = {
+       'cases.unreadable': '案件读不了',
+       'cases.unreadableHint': '这个案件的 state.json 无法读取；修复后刷新再打开',
+-      'cases.unreadableDecisionsHint': '这个案件的 decisions/DECISIONS.md 无法读取；修复后刷新再打开',
+       'cases.unlinked': '会话未挂接',
+       'cases.opening': '正在打开…',
+@@ -735,5 +734,4 @@ var EN = {
+       'cases.unreadable': 'Case unreadable',
+       'cases.unreadableHint': 'This case state.json cannot be read; repair it and refresh',
+-      'cases.unreadableDecisionsHint': 'This case decisions/DECISIONS.md cannot be read; repair it and refresh',
+       'cases.unlinked': 'Session not linked',
+       'cases.opening': 'Opening…',
+@@ -2804,12 +2802,9 @@ function CaseCard(props) {
+     : { className: cls };
+   if (row.error) {
+-    var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error))
+-      ? tr(t, 'cases.unreadableDecisionsHint')
+-      : tr(t, 'cases.unreadableHint');
+     return React.createElement('div', cardProps,
+       React.createElement('div', { className: 'bsim-case-head' },
+         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+-      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, errorHint),
++      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+       React.createElement('div', { className: 'bsim-case-meta' },
+         React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
+diff --git b/packages/bizsim-pack/src/client/dictionaries-en.mjs a/packages/bizsim-pack/src/client/dictionaries-en.mjs
+index 17e26fd9..7ac7ade3 100644
+--- b/packages/bizsim-pack/src/client/dictionaries-en.mjs
++++ a/packages/bizsim-pack/src/client/dictionaries-en.mjs
+@@ -128,5 +128,4 @@ export var EN = {
+       'cases.unreadable': 'Case unreadable',
+       'cases.unreadableHint': 'This case state.json cannot be read; repair it and refresh',
+-      'cases.unreadableDecisionsHint': 'This case decisions/DECISIONS.md cannot be read; repair it and refresh',
+       'cases.unlinked': 'Session not linked',
+       'cases.opening': 'Opening…',
+diff --git b/packages/bizsim-pack/src/client/dictionaries-zh.mjs a/packages/bizsim-pack/src/client/dictionaries-zh.mjs
+index b09e6194..0e58a996 100644
+--- b/packages/bizsim-pack/src/client/dictionaries-zh.mjs
++++ a/packages/bizsim-pack/src/client/dictionaries-zh.mjs
+@@ -129,5 +129,4 @@ export var ZH = {
+       'cases.unreadable': '案件读不了',
+       'cases.unreadableHint': '这个案件的 state.json 无法读取；修复后刷新再打开',
+-      'cases.unreadableDecisionsHint': '这个案件的 decisions/DECISIONS.md 无法读取；修复后刷新再打开',
+       'cases.unlinked': '会话未挂接',
+       'cases.opening': '正在打开…',
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index b0958f4b..499fe0aa 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -35,12 +35,9 @@ export function CaseCard(props) {
+     : { className: cls };
+   if (row.error) {
+-    var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error))
+-      ? tr(t, 'cases.unreadableDecisionsHint')
+-      : tr(t, 'cases.unreadableHint');
+     return React.createElement('div', cardProps,
+       React.createElement('div', { className: 'bsim-case-head' },
+         React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+-      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, errorHint),
++      React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+       React.createElement('div', { className: 'bsim-case-meta' },
+         React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
 ```
 
 ## 修复关联

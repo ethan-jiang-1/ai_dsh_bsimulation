@@ -21,6 +21,7 @@ import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/pr
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { ZH } from '../../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { setReact } from '../../../packages/bizsim-pack/src/client/react.mjs';
 import { Brief } from '../../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { ProcessTab } from '../../../packages/bizsim-pack/src/client/surfaces/process.mjs';
@@ -394,4 +395,45 @@ test('SettingsTab and ProcessTab render without throwing when settings or readin
     return v;
   }));
   walkRendered(ProcessTab({ t: EN_T, sessionId: 's1', useSessions: (s) => s({ byId: { s1: { cwd: '/ws' } } }) }));
+});
+
+test('CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json', () => {
+  const runtime = hooksRuntime();
+  const ZH_T = (key) => ZH[key] ?? key;
+  try {
+    loadClientBundle({ react: runtime.React });
+    const dir = tempDir('bsim-cases-bad-decisions-');
+    const ws = path.join(dir, 'workspace');
+    const badDecRun = path.join(ws, 'runs', 'case-bad-decisions');
+    const badStateRun = path.join(ws, 'runs', 'case-bad-state');
+    initRun({ runDir: badDecRun, bpPath: BP, runType: 'quick_review' });
+    initRun({ runDir: badStateRun, bpPath: BP, runType: 'quick_review' });
+    fs.rmSync(path.join(badDecRun, 'decisions/DECISIONS.md'), { force: true });
+    fs.mkdirSync(path.join(badDecRun, 'decisions/DECISIONS.md'));
+    fs.writeFileSync(path.join(badStateRun, 'state.json'), '{', 'utf8');
+
+    const [wsView] = readCases([ws]);
+    const badDecRow = wsView.runs.find((r) => r.slug === 'case-bad-decisions');
+    const badStateRow = wsView.runs.find((r) => r.slug === 'case-bad-state');
+    assert.match(badDecRow.error, /^decisions\/DECISIONS\.md:/);
+    assert.ok(typeof badStateRow.error === 'string' && badStateRow.error.length > 0);
+
+    for (const [label, tFn, dict] of [['en', EN_T, EN], ['zh', ZH_T, ZH]]) {
+      const decBody = textOf(
+        renderExpanded(runtime, CaseCard({ t: tFn, row: badDecRow, workspace: { title: 'ws' }, busy: false })),
+        { separator: ' ', props: false },
+      );
+      assert.equal(typeof dict['cases.unreadableDecisionsHint'], 'string', `${label} defines cases.unreadableDecisionsHint`);
+      assert.ok(decBody.includes(dict['cases.unreadableDecisionsHint']), `${label} CaseCard shows decisions/DECISIONS.md hint`);
+      assert.ok(!decBody.includes('state.json'), `${label} CaseCard must not blame state.json for bad decisions/DECISIONS.md`);
+
+      const stateBody = textOf(
+        renderExpanded(runtime, CaseCard({ t: tFn, row: badStateRow, workspace: { title: 'ws' }, busy: false })),
+        { separator: ' ', props: false },
+      );
+      assert.ok(stateBody.includes(dict['cases.unreadableHint']), `${label} CaseCard keeps state.json hint for bad state.json`);
+    }
+  } finally {
+    runtime.dispose();
+  }
 });
