@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: narrow-cockpit-segmented-tabs-and-header
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED->GREEN; cockpit-shell, cockpit-surface, cockpit-client, and typecheck PASS
 ---
 
 # BUG-305: 分屏窄右栏下 SegmentedTabs 折行与 SurfaceHeader 标题被截断为「过..」
