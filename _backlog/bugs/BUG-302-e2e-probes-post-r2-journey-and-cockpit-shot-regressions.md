@@ -79,7 +79,7 @@ index 5b30882e..c4e7af19 100644
 @@ -271,5 +265,4 @@ try {
    // The right sidebar starts collapsed; its toggle is the only way to the tabs.
    const sidebar = await evaluate(`(async () => {
--    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"]')) return 'already-open';
+-    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Close right sidebar"]')) return 'already-open';
      const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
      if (!toggle) return 'no-toggle';
 @@ -279,5 +272,4 @@ try {

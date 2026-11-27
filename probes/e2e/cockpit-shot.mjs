@@ -270,7 +270,7 @@ try {
 
   // The right sidebar starts collapsed; its toggle is the only way to the tabs.
   const sidebar = await evaluate(`(async () => {
-    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"]')) return 'already-open';
+    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"], [aria-label="收起右侧边栏"], [aria-label="Close right sidebar"]')) return 'already-open';
     const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
     if (!toggle) return 'no-toggle';
     toggle.click();

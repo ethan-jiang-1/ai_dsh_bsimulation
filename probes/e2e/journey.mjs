@@ -284,32 +284,58 @@ async function focusTab(label) {
       return;
     }
   }
-  const ensuredGuide = await evaluate(`(() => {
-    const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
-      .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
-    if (startTab) { startTab.click(); return 'start-tab'; }
-    const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
-    if (addBtn) { addBtn.click(); return 'add-tab'; }
-    return document.body.innerText.includes('更多工具') || document.body.innerText.includes('More tools') ? 'guide-open' : '';
-  })()`);
-  if (!ensuredGuide) throw new Error(`no add-tab button or Start tab for ${label}`);
-  await sleep(500);
-  const clicked = await evaluate(`(() => {
-    const wanted = ${JSON.stringify(label)};
-    const minLeft = window.innerWidth * 0.35;
-    const hit = [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-      .find((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.left <= minLeft) return false;
-        const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-        return firstLine === wanted || firstLine === wanted + ' Cockpit';
-      });
-    if (!hit) return false;
-    hit.click();
-    return true;
-  })()`);
-  if (!clicked) throw new Error(`guide entry not found: ${label}`);
-  await sleep(700);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (await hasTopTab(label)) {
+      const clickedTab = await evaluate(`(() => {
+        const wanted = ${JSON.stringify(label)};
+        const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0);
+        if (tab) { tab.click(); return true; }
+        const minLeft = window.innerWidth * 0.35;
+        const topEl = [...document.querySelectorAll('div,button,[role=tab]')]
+          .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80 && el.getBoundingClientRect().left > minLeft);
+        if (!topEl) return false;
+        topEl.click();
+        return true;
+      })()`);
+      if (clickedTab) {
+        await sleep(600);
+        return;
+      }
+    }
+    const ensuredGuide = await evaluate(`(() => {
+      const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+        .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+      if (startTab) { startTab.click(); return 'start-tab'; }
+      const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+      if (addBtn) { addBtn.click(); return 'add-tab'; }
+      return document.body.innerText.includes('更多工具') || document.body.innerText.includes('More tools') ? 'guide-open' : '';
+    })()`);
+    if (ensuredGuide) {
+      await sleep(500);
+      const clicked = await evaluate(`(() => {
+        const wanted = ${JSON.stringify(label)};
+        const minLeft = window.innerWidth * 0.35;
+        const hit = (wanted === 'BizSim' ? document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]') : null)
+          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+            .find((el) => {
+              const rect = el.getBoundingClientRect();
+              if (rect.width === 0 || rect.left <= minLeft) return false;
+              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+              return firstLine === wanted || firstLine === wanted + ' Cockpit';
+            });
+        if (!hit) return false;
+        hit.click();
+        return true;
+      })()`);
+      if (clicked) {
+        await sleep(700);
+        return;
+      }
+    }
+    await sleep(500);
+  }
+  throw new Error(`guide entry not found: ${label}`);
 }
 
 async function shellText(kind) {
