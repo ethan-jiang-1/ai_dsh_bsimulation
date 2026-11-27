@@ -176,17 +176,14 @@ function wrapUiWorkspace(ctx, uiWorkspace) {
 }
 
 export function installViewerReuseGuard(ctx) {
-  var direct = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
+  var direct = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
   if (direct && typeof direct.openWorkspace === 'function') {
     return wrapUiWorkspace(ctx, direct);
   }
   if (typeof ctx.inject !== 'function') return function () {};
   var restore = null;
   ctx.inject(['uiWorkspace'], function (scope) {
-    var target = (scope && typeof scope.get === 'function' ? scope.get('uiWorkspace') : undefined)
-      || (scope && scope.uiWorkspace)
-      || (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined)
-      || ctx.uiWorkspace;
+    var target = scope ? (typeof scope.get === 'function' ? scope.get('uiWorkspace') : scope.uiWorkspace) : undefined;
     if (!target || typeof target.openWorkspace !== 'function') return;
     if (scope && typeof scope.effect === 'function') {
       scope.effect(function () { return wrapUiWorkspace(ctx, target); }, 'bizsim: viewer reuse guard');

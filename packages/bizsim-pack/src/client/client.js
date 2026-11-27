@@ -3369,17 +3369,14 @@ function wrapUiWorkspace(ctx, uiWorkspace) {
 }
 
 function installViewerReuseGuard(ctx) {
-  var direct = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
+  var direct = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
   if (direct && typeof direct.openWorkspace === 'function') {
     return wrapUiWorkspace(ctx, direct);
   }
   if (typeof ctx.inject !== 'function') return function () {};
   var restore = null;
   ctx.inject(['uiWorkspace'], function (scope) {
-    var target = (scope && typeof scope.get === 'function' ? scope.get('uiWorkspace') : undefined)
-      || (scope && scope.uiWorkspace)
-      || (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined)
-      || ctx.uiWorkspace;
+    var target = scope ? (typeof scope.get === 'function' ? scope.get('uiWorkspace') : scope.uiWorkspace) : undefined;
     if (!target || typeof target.openWorkspace !== 'function') return;
     if (scope && typeof scope.effect === 'function') {
       scope.effect(function () { return wrapUiWorkspace(ctx, target); }, 'bizsim: viewer reuse guard');
@@ -4383,7 +4380,7 @@ function warnOptional(scope, err) {
 
 function getService(scope, name) {
   if (!scope) return null;
-  return (typeof scope.get === 'function' ? scope.get(name) : null) || scope[name] || null;
+  return (typeof scope.get === 'function' ? scope.get(name) : scope[name]) || null;
 }
 
 function sessionCwdOf(ctx, sessionId) {
@@ -4714,7 +4711,7 @@ function mountEnhancements(ctx, t) {
       }, 'bizsim-cases: sidebar panellist');
       ctx.effect(function () {
         var onNewSimulation = function () {
-          var uiWorkspace = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
+          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
           if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
             uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
             return Promise.resolve({ started: true });

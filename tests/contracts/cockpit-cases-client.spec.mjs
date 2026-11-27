@@ -603,3 +603,48 @@ test('clicking New session after Cases view open does not reuse run-bound blank 
   }
 });
 
+test('apply activates cleanly on a strict Cordis Context proxy before uiWorkspace is provided', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const allowed = new Set([...(exported.inject || []), 'effect', 'inject', 'get', 'on']);
+  const deferred = [];
+  const base = {
+    effect: (fn) => fn(),
+    inject: (deps, cb) => deferred.push({ deps, cb }),
+    get: () => undefined,
+    locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }) } },
+    workspaces: { list: { getSnapshot: () => ({ items: [], archivedSessionIds: [] }), subscribe: () => () => {} } },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: () => () => {}, register: () => () => {} },
+  };
+  const strictCtx = new Proxy(base, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'symbol') return Reflect.get(target, prop, receiver);
+      if (!allowed.has(prop)) {
+        throw new Error(`cannot get property "${String(prop)}" without inject`);
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+
+  exported.apply(strictCtx);
+
+  const openCalls = [];
+  const fakeUiWorkspace = { openWorkspace: async (id) => { openCalls.push(id); return 's-new'; } };
+  const guardInject = deferred.find((entry) => Array.isArray(entry.deps) && entry.deps.includes('uiWorkspace'));
+  assert.ok(guardInject, 'installViewerReuseGuard registers deferred uiWorkspace inject');
+  const strictScope = new Proxy({ get: (name) => name === 'uiWorkspace' ? fakeUiWorkspace : undefined }, {
+    get(target, prop, receiver) {
+      if (prop === 'uiWorkspace') throw new Error('cannot get property "uiWorkspace" without inject');
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  guardInject.cb(strictScope);
+  assert.ok(fakeUiWorkspace.__bizsimViewerGuard, 'deferred uiWorkspace inject installs viewer reuse guard');
+  await fakeUiWorkspace.openWorkspace('w-missing');
+  assert.deepEqual(openCalls, ['w-missing']);
+  runtime.dispose();
+});
+

@@ -21,7 +21,7 @@ function warnOptional(scope, err) {
 
 function getService(scope, name) {
   if (!scope) return null;
-  return (typeof scope.get === 'function' ? scope.get(name) : null) || scope[name] || null;
+  return (typeof scope.get === 'function' ? scope.get(name) : scope[name]) || null;
 }
 
 function sessionCwdOf(ctx, sessionId) {

@@ -132,7 +132,7 @@ import { EN } from './dictionaries-en.mjs';
       }, 'bizsim-cases: sidebar panellist');
       ctx.effect(function () {
         var onNewSimulation = function () {
-          var uiWorkspace = (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined) || ctx.uiWorkspace;
+          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
           if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
             uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
             return Promise.resolve({ started: true });
