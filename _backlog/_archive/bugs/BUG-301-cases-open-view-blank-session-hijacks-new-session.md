@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: cases-view-blank-session-no-hijack
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; 116/116 client+host+e2e tests PASS
 ---
 
 # BUG-301: Cases 打开已有会话的案件后点「新会话」，新建会话被旧案件劫持
