@@ -54,3 +54,33 @@ test('both sidebar tab bodies render through the shell', () => {
   assert.equal(uses.length, 4, 'CockpitHub, Brief, Process, and Settings must render through CockpitShell');
   assert.doesNotMatch(source, /padding:\s*0\b[^}]*\}\s*,\s*React\.createElement\('div'/, 'the tab root must not render with zero inset');
 });
+
+test('segmented tabs stay single-line and SurfaceHeader title wraps cleanly under narrow split pane', () => {
+  const { exported } = loadBundle();
+  const SURFACE_CSS = exported.SURFACE_CSS;
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-segmented\s+\[role="tablist"\][^}]*overflow-x:\s*auto[^}]*flex-wrap:\s*nowrap/s,
+    'SegmentedTabs role=tablist must allow horizontal scroll without wrapping onto multiple rows',
+  );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-segmented\s+\[role="tab"\][^}]*white-space:\s*nowrap[^}]*flex-shrink:\s*0/s,
+    'SegmentedTabs role=tab items must not wrap text or shrink below label width',
+  );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-header-id\s*>\s*svg[^}]*flex-shrink:\s*0/s,
+    'SurfaceHeader mark SVG must not collapse in narrow split panes',
+  );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-header-title[^}]*flex-shrink:\s*0/s,
+    'SurfaceHeader title must not truncate short localized headings like 过程 to 过..',
+  );
+  assert.doesNotMatch(
+    SURFACE_CSS,
+    /\.bsim-header-title[^}]*text-overflow:\s*ellipsis/,
+    'SurfaceHeader title must stay readable instead of ellipsizing short titles',
+  );
+});

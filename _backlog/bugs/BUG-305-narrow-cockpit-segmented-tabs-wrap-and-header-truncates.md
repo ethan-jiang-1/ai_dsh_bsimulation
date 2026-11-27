@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P2
-fix: none
+fix: narrow-cockpit-segmented-tabs-and-header
 ---
 
 # BUG-305: 分屏窄右栏下 SegmentedTabs 折行与 SurfaceHeader 标题被截断为「过..」
@@ -42,9 +42,56 @@ fix: none
 
 ## 红绿证据
 
-- 先红: inspect `runtime/e2e/audit-r3/wave2b/08-decision-960x720-wide-table.png` -> `推演设\n置` wraps inside `.bsim-seg-tab` and `过程` truncates to `过..`
-- 后绿: pending fix
-- 变异: pending fix
+- 先红: `node --test tests/contracts/cockpit-shell.spec.mjs` -> fail 1/4 (`SegmentedTabs role=tablist must allow horizontal scroll without wrapping onto multiple rows`)
+- 后绿: `pnpm build:client && node --test tests/contracts/cockpit-shell.spec.mjs tests/contracts/cockpit-surface.spec.mjs tests/contracts/cockpit-client.spec.mjs && pnpm typecheck` -> all PASS
+- 变异: `pnpm backlog:prove-red BUG-305-narrow-cockpit-segmented-tabs-wrap-and-header-truncates`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index 86431c34..b306769b 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -2128,7 +2128,6 @@ var SHELL = {
+       '.bsim-header { border-bottom: 0.5px solid var(--dsw-alias-border-l2); }',
+       '.bsim-header-id { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }',
+-      '.bsim-header-id > svg { flex-shrink: 0; }',
+-      '.bsim-header-title { flex-shrink: 0; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
+-      '.bsim-header-level { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
++      '.bsim-header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
++      '.bsim-header-level { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+       '.bsim-header-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+       '.bsim-header-id .bsim-tag { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }',
+@@ -2235,7 +2234,4 @@ var SHELL = {
+       '.bsim-form-actions { display: flex; justify-content: flex-end; }',
+       '.bsim-segmented { margin-bottom: 12px; min-width: 0; }',
+-      '.bsim-segmented [role="tablist"] { display: flex; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }',
+-      '.bsim-segmented [role="tablist"]::-webkit-scrollbar { display: none; }',
+-      '.bsim-segmented [role="tab"] { white-space: nowrap; flex-shrink: 0; }',
+       '.bsim-seg-tabs { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; gap: 4px; padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); box-sizing: border-box; }',
+       '.bsim-seg-tab { appearance: none; border: 0; white-space: nowrap; flex-shrink: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; }',
+diff --git b/packages/bizsim-pack/src/client/shell.mjs a/packages/bizsim-pack/src/client/shell.mjs
+index 086ada4c..0937eb7a 100644
+--- b/packages/bizsim-pack/src/client/shell.mjs
++++ a/packages/bizsim-pack/src/client/shell.mjs
+@@ -65,7 +65,6 @@ export var SHELL = {
+       '.bsim-header { border-bottom: 0.5px solid var(--dsw-alias-border-l2); }',
+       '.bsim-header-id { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }',
+-      '.bsim-header-id > svg { flex-shrink: 0; }',
+-      '.bsim-header-title { flex-shrink: 0; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
+-      '.bsim-header-level { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
++      '.bsim-header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
++      '.bsim-header-level { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+       '.bsim-header-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+       '.bsim-header-id .bsim-tag { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }',
+@@ -172,7 +171,4 @@ export var SHELL = {
+       '.bsim-form-actions { display: flex; justify-content: flex-end; }',
+       '.bsim-segmented { margin-bottom: 12px; min-width: 0; }',
+-      '.bsim-segmented [role="tablist"] { display: flex; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }',
+-      '.bsim-segmented [role="tablist"]::-webkit-scrollbar { display: none; }',
+-      '.bsim-segmented [role="tab"] { white-space: nowrap; flex-shrink: 0; }',
+       '.bsim-seg-tabs { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; gap: 4px; padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); box-sizing: border-box; }',
+       '.bsim-seg-tab { appearance: none; border: 0; white-space: nowrap; flex-shrink: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; }',
+```
 
 ## 修复关联
 
