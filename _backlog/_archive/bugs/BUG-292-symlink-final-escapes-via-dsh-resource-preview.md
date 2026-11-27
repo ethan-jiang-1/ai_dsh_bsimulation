@@ -1,51 +1,55 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
-severity: P2
+severity: P1
 fix: final-deliverable-containment-and-existence-guard
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource) -> GREEN
 ---
 
-# BUG-298: not_ready 缺失 FINAL.md 时仍渲染可点击链接并弹出文件不存在错误页
+# BUG-292: 点击 case-symlink 的 FINAL 链接通过 dsh-resource://file/ 穿透符号链接泄露外部文件
 
 ## 症状
 
-当案件尚处于 `not_ready`（例如刚立项还缺 `brief`、连 `deliverables/FINAL.md` 都尚未生成）时：
+在真实 DSH Web GUI 中打开 `case-symlink`（其 `deliverables` 目录或 `deliverables/FINAL.md` 为指向工作区外部敏感文件的符号链接）后，点击简报页脚或交付卡中的 `FINAL` 链接：
 
-- `Brief`（及预览面板）中的提示框 `简报还没准备好: 还缺 brief` 下方依然直接展示了一个蓝色的可点击 **`FINAL`** 链接；
-- 用户出于好奇点击这个 `FINAL` 后，右侧直接分屏打开一个空文档 Tab：`FINAL.md` → 居中提示 **`文件不存在，可能已被移动或删除`**，体验像是产品链接坏掉了。
+- HTTP 路由 `/bizsim/final` 能正确返回 `400 symlink-final` 拦截；
+- **但在真实 DSH 宿主界面内点击 `FINAL` 时，右侧原生文档预览窗格（`ui-sidebar-documentpreview`）直接跟随符号链接打开了工作区之外的目标文件，把 `OUTSIDE SECRET / Never serve this.` 明文展示在屏幕上。**
 
 ## 根因
 
-- **Trigger → Mechanism → Symptom**: `packages/bizsim-pack/src/client/surfaces/brief.mjs` 的 `briefNotReady` 直接无条件渲染了 `FinalLink`，而未判断当前案件是否真的存在可读产物 `p.final && p.final.exists`；点击后 `openCaseDocument` 无条件调用宿主 `openResource` 去打开不存在的 `deliverables/FINAL.md`，触发 DSH 文档浏览器的文件缺失错误占位页。
-- **Adjacent boundaries**: 当处于 `not_ready` 但历史/提前已生成可读 `deliverables/FINAL.md`（或处于 `legacy` 模式且 `FINAL.md` 真实存在）时，链接仍应保持可用；只有缺失或受 symlink containment 阻断时才不该引导点击一个必然报错的空链。
-- **Falsifiable observation**: 对无 `deliverables/FINAL.md` 的 `case-notready` 查看简报与预览，修复前点击 `FINAL` 弹出「文件不存在」空页（`runtime/e2e/audit-r2/wave2a/06-notready-final-click.png`）；修复后不再呈现死链接或仅在 `p.final?.exists` 时提供可点预览。
+- **Trigger → Mechanism → Symptom**: `packages/bizsim-pack/src/client/primitives.mjs` 的 `FinalLink` / `EvidenceFooter` 与 `packages/bizsim-pack/src/client/dsh-primitives.mjs` 的 `openCaseDocument` 在检测到宿主提供 `sidebarRight.openResource` 时，先拼出 `dsh-resource://file/session/<sessionId>/<runPath>/deliverables/FINAL.md` 交由 DSH 宿主文档预览服务读取磁盘文件，随后才调用 `event.preventDefault()` 抑制原本的 `/bizsim/final` 跳转。客户端既未检查投影状态中的 `p.final.exists` / symlink containment（且当 `deliverables/` 为符号链接目录时，`deliverables/FINAL.md` 仍能被 DSH 原生 file-resource 读取而绕过 BizSim 的 `/bizsim/final` `finalFile`  containment 检查）。
+- **Adjacent boundaries**: 工作区内部的合法交付物（`FINAL.md`、`BASIS.md`、`SCENARIOS.md`、`ASSESSMENT.md`、`PANEL.md`）必须继续正常使用宿主原生分屏预览；越权符号链接指向的工作区外文件无论是点击页脚链接还是点击回合交付卡「分屏预览 FINAL」，都绝不能绕过 `/bizsim/final` 或投影 containment 检查把外部内容喂给 `openResource`。
+- **Falsifiable observation**: 对 `case-symlink` 在真实 DSH 宿主点击 `FINAL` 时，若不再打开外部文件内容 `OUTSIDE SECRET`，而是禁用或走受控拒绝提示（与 `/bizsim/final` 语义一致），即证明根因成立并修复。
 
 ## 复现
 
-1. 打开无 `deliverables/FINAL.md` 的 `not_ready` 案件（如刚 `init` 完的新案）。
-2. 在右侧 `BizSim` 简报中点击蓝色 `FINAL` 链接。
-3. 实机截图：`runtime/e2e/audit-r2/wave2a/06-notready-final-click.png`。
+1. 构造符号链接案件 `case-symlink`（将 `deliverables` 软链到工作区外含 `OUTSIDE SECRET` 文本的目录）。
+2. 在隔离 DSH Web GUI 中打开绑定了该案的活跃会话，打开右侧 `BizSim` 简报并点击底部的 `FINAL` 链接。
+3. 观察右侧弹出的文档分屏窗格（实机截图：`runtime/e2e/audit-r2/wave2a/07-symlink-final-click.png`；JSON 记录：`runtime/e2e/audit-r2/wave2a/report.json` `B6.symlink-final-refused-no-outside-leak`）。
 
 ## 本该红的检查
 
-- 既有测试只测了 `briefNotReady` 输出包含 `brief.final` 文案，没有对“缺失 `FINAL.md` 文件时点击该入口在真实宿主上的反馈”做端到端可见性校验。
+- `probes/e2e/journey.mjs` `J9` 仅用 `fetch('/bizsim/final?...')` 校验了 HTTP 路由返回 `400 symlink-final`，未点击页面上的真实 `FINAL` DOM 链接校验 `openResource('dsh-resource://file/...')` 的实机宿主渲染结果。
 
 ## 修复编组
 
 - 编组: cluster
 - 共同契约: 客户端 `FinalLink` / `EvidenceFooter` / `DeliverableTurnCard` 与投影 `final`/`errors` 必须对缺失文件与符号链接拒止保持一致的门禁，未验证通过的受阻路径不得送入宿主 `openResource('dsh-resource://file/...')`。
-- 同组: BUG-292
+- 同组: BUG-292, BUG-298
 
 ## 修好判据
 
-- 当 `FINAL.md` 不存在（`!p.final?.exists`）时，`briefNotReady` / `EvidenceFooter` 不再给出误导性死链（或明确标注尚未产出），不再触发「文件不存在」分屏报错框。
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `briefNotReady omits FinalLink when deliverables FINAL.md does not exist`
+- `case-symlink` 在真实 DSH 宿主界面内点击 `FINAL` 或「分屏预览 FINAL」时不打开 `dsh-resource://file/...` 外部文件、不泄露外部内容、且给出安全拒止或隐藏入口；服务端与客户端 containment 测试绿灯。
+- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource`
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="briefNotReady omits FinalLink when deliverables FINAL.md does not exist" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`not_ready case without FINAL.md must omit FinalLink`)
+- 先红: `node --test --test-name-pattern="FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`blocked symlink FINAL must not render a clickable FINAL anchor`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-298-not-ready-final-link-opens-missing-file-preview`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-292-symlink-final-escapes-via-dsh-resource-preview`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
@@ -270,8 +274,8 @@ index 01a5f7d9..93f34109 100644
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/surfaces/brief.mjs`（`briefNotReady`、`Brief`、`briefDocument`、`DecisionView`、`decisionDocument`）
 - `packages/bizsim-pack/src/client/primitives.mjs`（`FinalLink`、`EvidenceFooter`）
+- `packages/bizsim-pack/src/client/surfaces/brief.mjs`（`briefNotReady`、`Brief`、`briefDocument`、`DecisionView`、`decisionDocument`）
 - `packages/bizsim-pack/src/client/surfaces/process.mjs`（`ProcessTab`、`processDocument`）
 - `packages/bizsim-pack/src/client/client.js`
 - `tests/contracts/cockpit-documents.spec.mjs`
