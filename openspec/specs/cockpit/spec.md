@@ -962,17 +962,17 @@ and Open behavior.
 
 ### Requirement: The Cases page opens a transient viewer session
 
-The client SHALL open a case from the Cases page in a session created on the project cwd, not attached to the workspace session list, and SHALL bind it with `mode: view`. The viewer's header cwd SHALL remain the project; its effective working directory SHALL be the case; the case owner SHALL NOT change. A subsequent new session in the same workspace SHALL NOT reuse the viewer, and an unbound new session SHALL read as no-case.
+When creating a new session for a case on `Cases` (unlinked or stale `sessionId`), `openCase` SHALL attach via `{ workspaceId, agentPreset: 'lead' }` when `workspaceId` is known (falling back to `cwd` only when absent), bind via `mode: view` while retiring prior blank workspace viewers, and `activateCaseSession` SHALL wait for `sidebarRight.mounted` to match the opened session before consuming one-shot `markAutoOpenedSession`.
 
 #### Scenario: A case is opened
 
-- **WHEN** a user opens a case from the Cases page
-- **THEN** the client creates a session on the project cwd and binds the case with `mode: view`
+- **WHEN** a user opens an unlinked or stale case from the Cases page
+- **THEN** the client creates the session with `workspaceId` (or `cwd` fallback) and binds the case with `mode: view`
 
 #### Scenario: The viewer is not a workspace member
 
-- **WHEN** the viewer is created
-- **THEN** it is not added to the workspace session list, so the blank-session reuse cannot select it
+- **WHEN** prior blank viewers exist in the workspace
+- **THEN** `/bizsim/session/enter` and `workspaces.archiveSession` retire them so blank-session reuse does not re-select an old viewer
 
 #### Scenario: A new session follows
 
@@ -988,6 +988,11 @@ The client SHALL open a case from the Cases page in a session created on the pro
 
 - **WHEN** a session whose header cwd is a run has no view binding
 - **THEN** the resolver still rejects it as legacy
+
+#### Scenario: Viewer session waits for sidebarRight mount before consuming one-shot auto-open
+
+- **WHEN** `activateCaseSession` runs while `sidebarRight.mounted.getSnapshot()` is another session
+- **THEN** `markAutoOpenedSession` and `sidebarRight.openTab` do not run until `sidebarRight.mounted` switches to the opened session id
 
 ### Requirement: A read-only open retires prior blank viewers
 

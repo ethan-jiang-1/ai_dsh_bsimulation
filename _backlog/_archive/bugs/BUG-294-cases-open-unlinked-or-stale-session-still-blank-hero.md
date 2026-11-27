@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: cases-open-viewer-workspace-and-auto-open-timing
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - openCase does not burn one-shot auto-open token before sidebarRight mounts new viewer session) -> GREEN
 ---
 
 # BUG-294: 从 Cases 打开未挂接或失效 session_id 案件仍落入空白 Hero 且耗尽右栏自动展开
