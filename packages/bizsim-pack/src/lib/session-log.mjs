@@ -317,6 +317,7 @@ function readSessionMeta(event, data, meta) {
     if (Number.isInteger(event.delegationDepth)) meta.delegationDepth = event.delegationDepth;
   }
   if (type === 'subagent/descriptor' && typeof data.label === 'string') meta.label = data.label;
+  if (type === 'subagent/descriptor' && typeof data.mode === 'string') meta.mode = data.mode;
   if (type === 'working-directory/change' && typeof data.cwd === 'string') meta.workingDirectory = data.cwd;
   // The page can switch the seat after the session exists; the header keeps the
   // creation default, so the last selection is the effective preset.
@@ -338,6 +339,7 @@ export function summarizeSessionLog(logPath) {
     origin: null,
     delegationDepth: null,
     label: null,
+    mode: null,
   };
   let systemText = '';
   let assistantText = '';
@@ -403,6 +405,7 @@ export function summarizeSessionLog(logPath) {
     origin: meta.origin,
     delegationDepth: meta.delegationDepth,
     label: meta.label,
+    mode: meta.mode,
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],
     systemText: systemText.trim(),
     assistantText: assistantText.trim(),
@@ -419,4 +422,70 @@ export function summarizeSessionLog(logPath) {
       roundsStarted: goalRounds,
     },
   };
+}
+
+function configuredSessionsRoot() {
+  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  return home === '' ? null : path.resolve(home, 'sessions');
+}
+
+function realChildDirs(dir) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.'))
+      .map((entry) => ({ name: entry.name, dir: path.join(dir, entry.name) }));
+  } catch {
+    return [];
+  }
+}
+
+function scanSessionCandidates(root) {
+  const out = [];
+  for (const level1 of realChildDirs(root)) {
+    if (validSessionId(level1.name)) out.push(level1);
+    for (const level2 of realChildDirs(level1.dir)) {
+      if (validSessionId(level2.name)) out.push(level2);
+    }
+  }
+  return out;
+}
+
+function readSubagentMeta(sessionId, dir, root) {
+  const meta = { id: sessionId, parentSession: null, origin: null, agentPreset: null, label: null, mode: null };
+  let seen = 0;
+  try {
+    if (!insidePath(root, dir)) return null;
+    const log = resolveSessionLog(dir);
+    if (!log) return null;
+    forEachSessionEvent(log, (event) => {
+      seen += 1;
+      const type = String(event.type ?? event.kind ?? '');
+      if (type === 'session' && typeof event.id === 'string') meta.id = event.id;
+      readSessionMeta(event, event.data ?? {}, meta);
+      if (seen >= 32 || (meta.origin !== null && meta.mode !== null && meta.label !== null)) return false;
+      return true;
+    });
+  } catch {
+    return null;
+  }
+  return meta;
+}
+
+/**
+ * List bounded direct child subagent sessions for `parentSessionId` without
+ * scanning `~/.dsh` when isolated or failing on corrupt logs.
+ */
+export function listChildSubagents(parentSessionId, { sessionsDir = configuredSessionsRoot(), max = 32 } = {}) {
+  if (max <= 0 || typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir || !fs.existsSync(sessionsDir)) {
+    return [];
+  }
+  const items = [];
+  for (const candidate of scanSessionCandidates(sessionsDir)) {
+    const meta = readSubagentMeta(candidate.name, candidate.dir, sessionsDir);
+    if (!meta || meta.origin !== 'subagent' || meta.parentSession !== parentSessionId) continue;
+    const mode = meta.mode === 'one-shot' || meta.mode === 'continuable' ? meta.mode : 'unknown';
+    items.push({ sessionId: meta.id, mode, role: meta.label || meta.agentPreset || meta.id });
+    if (items.length >= max) break;
+  }
+  return items.sort((a, b) => a.sessionId.localeCompare(b.sessionId));
 }

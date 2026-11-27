@@ -7,6 +7,7 @@ import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
 import { PHASES } from '../lib/state.mjs';
 import { PHASE_LOG_GATES } from '../lib/check.mjs';
+import { listChildSubagents } from '../lib/session-log.mjs';
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -394,13 +395,32 @@ function exceptionOf(phase, state, pev) {
   return null;
 }
 
+function readSubagents(state, options) {
+  const opts = options && options.sessionsDir !== undefined ? { sessionsDir: options.sessionsDir } : {};
+  const fromLogs = listChildSubagents(state?.session_id, opts);
+  const byId = new Map(fromLogs.map((entry) => [entry.sessionId, entry]));
+  for (const item of Array.isArray(state?.subagents) ? state.subagents : []) {
+    if (byId.size >= 32) break;
+    if (!item || typeof item.sessionId !== 'string' || item.sessionId.trim() === '') continue;
+    if (byId.has(item.sessionId)) continue;
+    const mode = item.mode === 'one-shot' || item.mode === 'continuable' ? item.mode : 'unknown';
+    byId.set(item.sessionId, {
+      sessionId: item.sessionId,
+      mode,
+      role: typeof item.role === 'string' && item.role.trim() !== '' ? item.role : item.sessionId,
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.sessionId.localeCompare(b.sessionId));
+}
+
 /**
  * Build the bounded process document for one run.
  * @param {string} runDir absolute run bundle directory.
  * @param {object} state the parsed state.json.
+ * @param {{ sessionsDir?: string | null }} [options] optional test/runtime overrides.
  * @returns {object} the process document; never throws for a readable bundle.
  */
-export function buildProcessDetail(runDir, state) {
+export function buildProcessDetail(runDir, state, options = {}) {
   const errors = [];
   const hitl = parseHitl(runDir, errors);
   const files = caseFiles(runDir);
@@ -439,6 +459,7 @@ export function buildProcessDetail(runDir, state) {
     hitl,
     checks: { total: checks.length, shown: shown.length, rows: shown },
     scope: scopeOf(hitl, state),
+    subagents: readSubagents(state, options),
     truncated: checksTruncated || verdictsTruncated || pev.truncated,
     errors,
   };

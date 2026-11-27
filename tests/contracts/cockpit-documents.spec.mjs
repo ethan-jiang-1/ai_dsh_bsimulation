@@ -8,6 +8,7 @@ import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bund
 import { hooksRuntime } from '../helpers/client-hooks.mjs';
 import * as react from '../../packages/bizsim-pack/src/client/react.mjs';
 import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs';
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 
 const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/src/client/client.js', import.meta.url));
@@ -458,6 +459,62 @@ test('briefNotReady omits FinalLink when deliverables FINAL.md does not exist', 
     assert.equal(procLink, null, 'ProcessTab footer must omit FinalLink when FINAL.md does not exist');
     assert.equal(openCalls.length, 0);
   } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('buildProcessDetail and ProcessTab share the exact subagents contract shape', () => {
+  const runtime = hooksRuntime();
+  const b = loadClientBundle({ react: runtime.React, assertReactId: false }).exported;
+  const { base, runDir } = makeCaseDir({ runId: 'case-subagent-contract', withDecision: true });
+  const statePath = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  state.session_id = 'session-lead-1';
+  fs.writeFileSync(statePath, JSON.stringify(state));
+
+  const sessionsDir = path.join(base, 'dsh-home', 'sessions');
+  const subDir = path.join(sessionsDir, 'default-group', 'session-sub-1');
+  fs.mkdirSync(subDir, { recursive: true });
+  fs.writeFileSync(path.join(subDir, 'session.v4.jsonl'), [
+    JSON.stringify({ type: 'session', id: 'session-sub-1', parentSession: 'session-lead-1', origin: 'subagent', agentPreset: 'analyst' }),
+    JSON.stringify({ type: 'subagent/descriptor', seq: 0, time: 1, data: { version: 3, mode: 'one-shot', label: 'market-analyst' } }),
+  ].join('\n') + '\n');
+
+  const outsideSub = path.join(base, 'outside-sub');
+  fs.mkdirSync(outsideSub, { recursive: true });
+  fs.writeFileSync(path.join(outsideSub, 'session.v4.jsonl'), JSON.stringify({
+    type: 'session', id: 'session-sym-escape', parentSession: 'session-lead-1', origin: 'subagent',
+  }) + '\n');
+  fs.symlinkSync(outsideSub, path.join(sessionsDir, 'default-group', 'session-sym-escape'), 'dir');
+  state.subagents = [{ sessionId: 'session-explicit-2', mode: 'continuable', role: 'risk-reviewer' }];
+
+  try {
+    const proj = buildProjection(runDir);
+    const detail = buildProcessDetail(runDir, state, { sessionsDir });
+    assert.deepEqual(detail.subagents, [
+      { sessionId: 'session-explicit-2', mode: 'continuable', role: 'risk-reviewer' },
+      { sessionId: 'session-sub-1', mode: 'one-shot', role: 'market-analyst' },
+    ], 'buildProcessDetail must emit bounded subagents matching child session logs and state.subagents without following symlinks');
+
+    const opened = [];
+    const tree = expandDocTree(b.processDocument({
+      t,
+      p: proj,
+      d: detail,
+      cwd: runDir,
+      sessionId: 'session-lead-1',
+      openResource: (address, opts) => opened.push({ address, opts }),
+    }));
+    const subBtn = findElement(tree, (n) => n.type === 'button' && textOf(n).includes('market-analyst'));
+    assert.ok(subBtn, 'ProcessTab renders clickable button from real buildProcessDetail subagents output');
+    subBtn.props.onClick();
+    assert.deepEqual(opened, [{
+      address: 'dsh-resource://subagentchat/session/session-sub-1?parent=session-lead-1&mode=one-shot',
+      opts: { preferNewPane: true },
+    }]);
+  } finally {
+    runtime.dispose();
+    loadClientBundle({ assertReactId: false });
     fs.rmSync(base, { recursive: true, force: true });
   }
 });

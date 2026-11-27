@@ -3381,12 +3381,7 @@ function subagentChatAddress(parentSessionId, childSessionId, mode) {
 }
 
 function collectSubagents(d) {
-  var list = Array.isArray(d && d.subagents) ? d.subagents.slice() : [];
-  (d && Array.isArray(d.steps) ? d.steps : []).forEach(function (step) {
-    if (step && step.subagentSessionId) {
-      list.push({ sessionId: step.subagentSessionId, mode: step.mode || 'unknown', role: step.id });
-    }
-  });
+  var list = Array.isArray(d && d.subagents) ? d.subagents : [];
   return list.filter(function (item) { return item && item.sessionId; });
 }
 
