@@ -512,3 +512,94 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
   }
 });
 
+test('clicking New session after Cases view open does not reuse run-bound blank viewer', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const prevFetch = globalThis.fetch;
+
+  const archived = [];
+  const createdSessions = [];
+  const openedSessions = [];
+  const enterRequests = [];
+  const workspaceSessionIds = [];
+  const sessionsById = {};
+  const sessionOrder = [];
+  let seq = 0;
+
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target === '/bizsim/session/enter') {
+      const body = JSON.parse(String(options.body || '{}'));
+      enterRequests.push(body);
+      if (body.mode === 'retire') {
+        const retired = (body.candidates || []).filter((id) => sessionsById[id]?.blank && !archived.includes(id));
+        return { ok: true, status: 200, json: async () => ({ run: null, retired }) };
+      }
+      if (sessionsById[body.sessionId]) {
+        sessionsById[body.sessionId].projectionValues = { workingDirectory: body.run };
+      }
+      return { ok: true, status: 200, json: async () => ({ run: body.run, retired: [] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+
+  try {
+    const sessions = {
+      list: { getSnapshot: () => ({ ids: sessionOrder, byId: sessionsById }) },
+      create: async (req) => {
+        if (req.sessionId && sessionsById[req.sessionId]?.blank && !archived.includes(req.sessionId)) {
+          return req.sessionId;
+        }
+        seq += 1;
+        const id = `session-${seq}`;
+        sessionsById[id] = { id, blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws' } };
+        sessionOrder.push(id);
+        if (req.workspaceId === 'w1') workspaceSessionIds.push(id);
+        return id;
+      },
+    };
+    // Faithfully mirrors DSH UiWorkspaceService.openWorkspace / createInWorkspace predicate.
+    const uiWorkspace = {
+      openSession: (sid) => openedSessions.push(sid),
+      async openWorkspace(workspaceId) {
+        const blank = sessionOrder.find((id) => {
+          const s = sessionsById[id];
+          return s && s.blank && s.cwd === '/ws' && workspaceSessionIds.includes(id) && !archived.includes(id);
+        });
+        const nextId = await sessions.create({ workspaceId, ...(blank ? { sessionId: blank } : {}), agentPreset: 'lead' });
+        createdSessions.push(nextId);
+        return nextId;
+      },
+    };
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions,
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: workspaceSessionIds }], archivedSessionIds: archived, phase: 'ready' }),
+          subscribe: () => () => {},
+        },
+        archiveSession: async (id) => { if (!archived.includes(id)) archived.push(id); },
+      },
+      get: (name) => name === 'uiWorkspace' ? uiWorkspace : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: () => () => {} },
+    };
+    exported.apply(ctx);
+
+    const viewerId = await exported.openCase(ctx, 'w1', '/ws/runs/case-rich', { view: true, workspacePath: '/ws' });
+    assert.equal(viewerId, 'session-1');
+
+    const newSessionId = await uiWorkspace.openWorkspace('w1');
+    assert.notEqual(newSessionId, viewerId, 'New session after Cases view open must not reuse run-bound blank viewer');
+    assert.ok(archived.includes(viewerId), 'run-bound blank viewer must be archived before createInWorkspace picks a blank');
+    assert.ok(enterRequests.some((req) => req.mode === 'retire' && req.candidates.includes(viewerId)), 'retires tracked viewer via /bizsim/session/enter mode=retire');
+    assert.equal(sessionsById[newSessionId].projectionValues.workingDirectory, '/ws', 'new session keeps clean project working directory');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+  }
+});
+

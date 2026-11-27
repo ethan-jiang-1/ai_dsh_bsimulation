@@ -241,18 +241,30 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
 }
 
 /**
- * Bind one live session to a run, or (mode `view`) point its working directory
- * at the run without claiming ownership. A view request also retires the blank
- * workspace members it offered, so an old read-only viewer cannot stay reusable.
- * Returns `{ run, retired }` or `{ error }`; it never throws, because a binding
- * failure must leave the session usable.
+ * Bind one live session to a run, (mode `view`) point its working directory at
+ * the run without claiming ownership, or (mode `retire`) archive passed blank
+ * run-bound viewer candidates in a workspace. Returns `{ run, retired }` or
+ * `{ error }`; it never throws, because a binding failure must leave the
+ * session usable.
  * @param {any} ctx
- * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view', candidates?: string[] }} [options]
+ * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view'|'retire', candidates?: string[], workspace?: string }} [options]
  */
-export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [] } = {}) {
+export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [], workspace: requestedWorkspace } = {}) {
+  if (!['bind', 'view', 'retire'].includes(mode)) return { error: `mode must be bind|view|retire (got ${mode})` };
+  if (mode === 'retire') {
+    if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
+      return { error: 'workspace is required for mode=retire' };
+    }
+    let retired = [];
+    try {
+      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace, keep: null, candidates });
+    } catch {
+      retired = [];
+    }
+    return { run: null, retired };
+  }
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
   if (typeof run !== 'string' || run === '') return { error: 'run is required' };
-  if (!['bind', 'view'].includes(mode)) return { error: `mode must be bind|view (got ${mode})` };
   let agent = null;
   try {
     agent = ctx?.get?.('agents')?.get?.(sessionId) ?? null;

@@ -7,7 +7,7 @@ import { mountEnhancements } from './enhancements.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
-import { chooseProject, createNewCase, openCase } from './surfaces/actions.mjs';
+import { chooseProject, createNewCase, installViewerReuseGuard, openCase } from './surfaces/actions.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './surfaces/ambient.mjs';
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
@@ -64,7 +64,12 @@ import { EN } from './dictionaries-en.mjs';
         return ctx.locale.register(NS, { zh: ZH, en: EN });
       }, 'bizsim: locale');
       ctx.effect(function () {
-        return injectSurfaceStyles();
+        var disposeStyles = injectSurfaceStyles();
+        var disposeGuard = installViewerReuseGuard(ctx);
+        return function () {
+          if (typeof disposeGuard === 'function') disposeGuard();
+          if (typeof disposeStyles === 'function') disposeStyles();
+        };
       }, 'bizsim: surface styles');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.brand.mark', function () {

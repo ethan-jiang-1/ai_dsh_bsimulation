@@ -423,6 +423,61 @@ test('session/enter view mode points at a foreign-owned run without taking it', 
   assert.equal(readState(runDir).session_id, 'session-owner-0001', 'view mode never takes ownership');
 });
 
+test('session/enter retire mode archives blank run-bound viewers while sparing owners and active turns', async () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => { state.session_id = 'session-owner-0001'; });
+  const workspace = workspaceOf(runDir);
+  const routes = new Map();
+  const archived = [];
+  const records = {
+    'session-viewer-blank': {
+      header: { id: 'session-viewer-blank', cwd: workspace },
+      events: [{ type: 'working-directory/change', data: { cwd: runDir } }],
+    },
+    'session-owner-0001': {
+      header: { id: 'session-owner-0001', cwd: workspace },
+      events: [{ type: 'working-directory/change', data: { cwd: runDir } }],
+    },
+    'session-started': {
+      header: { id: 'session-started', cwd: workspace },
+      events: [{ type: 'turn/start', data: {} }, { type: 'working-directory/change', data: { cwd: runDir } }],
+    },
+  };
+  const ctx = {
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+    get: (name) => {
+      if (name === 'workspaceRegistry') {
+        return {
+          list: () => [{ id: 'w1', path: workspace, sessionIds: Object.keys(records) }],
+          archiveSession: async (id) => { archived.push(id); },
+        };
+      }
+      if (name === 'sessionQuery') {
+        return { observeSession: async (id) => records[id] };
+      }
+      return null;
+    },
+  };
+  registerCockpitRoutes(ctx);
+  const out = { status: 0, body: '' };
+  await routes.get('/bizsim/session/enter')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() {
+      yield Buffer.from(JSON.stringify({
+        mode: 'retire',
+        workspace,
+        candidates: ['session-viewer-blank', 'session-owner-0001', 'session-started'],
+      }));
+    },
+  }, {
+    writeHead: (status) => { out.status = status; },
+    end: (body) => { out.body = body; },
+  });
+  assert.equal(out.status, 200);
+  assert.deepEqual(JSON.parse(out.body), { run: null, retired: ['session-viewer-blank'] });
+  assert.deepEqual(archived, ['session-viewer-blank']);
+});
+
 test('a candidate PEV-C lane appears in the projection and process detail', () => {
   const runDir = freshRun({ type: 'decision_review' });
   mutateState(runDir, (state) => {
