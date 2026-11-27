@@ -234,3 +234,15 @@ test('SURFACE_CSS prevents narrow button wrap, constrains search width, unsticks
   assert.match(css, /@media\s*\(max-width:\s*820px\)\s*\{[^}]*\.bsim-cases-page\s*\{[^}]*overflow-x:\s*hidden[^}]*overflow-y:\s*auto/, 'mobile Cases page stacks cleanly without horizontal overflow');
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'token-only stylesheet stays hex-free');
 });
+
+test('Cases responsive 820px rule avoids fixed overlapping two-row compression', () => {
+  const { exported } = loadBundle();
+  const css = exported.SURFACE_CSS;
+  const mediaMatch = css.match(/@media\s*\(max-width:\s*820px\)\s*\{([\s\S]*?)\n\./);
+  assert.ok(mediaMatch, 'mobile @media (max-width: 820px) rule block must exist');
+  const mobileBlock = mediaMatch[1];
+  assert.match(mobileBlock, /display:\s*flex/, 'mobile .bsim-cases-page switches to flex layout');
+  assert.match(mobileBlock, /flex-direction:\s*column/, 'mobile .bsim-cases-page stacks vertically as flex column');
+  assert.match(mobileBlock, /\.bsim-cases-page--detail\s+\.bsim-cases-master\s*\{[^}]*display:\s*none/, 'mobile selected detail view hides master list to prevent overlap');
+  assert.match(mobileBlock, /flex:\s*0\s+0\s+auto/, 'mobile panes do not compress into overlapping zero/auto rows');
+});

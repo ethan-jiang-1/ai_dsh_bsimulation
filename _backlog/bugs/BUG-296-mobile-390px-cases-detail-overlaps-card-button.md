@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: mobile-cases-detail-no-overlap
 ---
 
 # BUG-296: 390px 窄屏在 Cases 选中预览时，详情面板顶部与列表卡片按钮上下叠压遮挡
@@ -41,9 +41,42 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern="Cases responsive 820px rule avoids fixed overlapping two-row compression" tests/contracts/cockpit-surface.spec.mjs` -> AssertionError (`mobile .bsim-cases-page switches to flex layout`)
+- 后绿: `node --test tests/contracts/cockpit-surface.spec.mjs` -> 9/9 pass
+- 变异: `pnpm backlog:prove-red BUG-296-mobile-390px-cases-detail-overlaps-card-button`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index 8306a683..5840d464 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -2230,7 +2230,7 @@ var SHELL = {
+       '.bsim-search-row > * { width: 100%; box-sizing: border-box; }',
+       '.bsim-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 10px; }',
+       '.bsim-case--selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }',
+-      '@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding-right: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }',
++      '@media (max-width: 820px) { .bsim-cases-page { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { overflow: visible; padding-right: 0; } }',
+       '.bsim-header-chip { position: relative; display: inline-flex; align-items: center; }',
+       '.bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }',
+       '.bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }',
+diff --git b/packages/bizsim-pack/src/client/shell.mjs a/packages/bizsim-pack/src/client/shell.mjs
+index 0937eb7a..8b24a63f 100644
+--- b/packages/bizsim-pack/src/client/shell.mjs
++++ a/packages/bizsim-pack/src/client/shell.mjs
+@@ -187,7 +187,7 @@ export var SHELL = {
+       '.bsim-search-row > * { width: 100%; box-sizing: border-box; }',
+       '.bsim-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 10px; }',
+       '.bsim-case--selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }',
+-      '@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding-right: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }',
++      '@media (max-width: 820px) { .bsim-cases-page { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { overflow: visible; padding-right: 0; } }',
+       '.bsim-header-chip { position: relative; display: inline-flex; align-items: center; }',
+       '.bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }',
+       '.bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }',
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/src/client/shell.mjs`（`SURFACE_CSS`：`.bsim-cases-page`、`@media (max-width: 820px)`）
-- `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`Cases`、`CaseDetailPane`）
+- `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`Cases`、`.bsim-cases-page--detail`）
+- `packages/bizsim-pack/src/client/client.js`
+- `tests/contracts/cockpit-surface.spec.mjs`
