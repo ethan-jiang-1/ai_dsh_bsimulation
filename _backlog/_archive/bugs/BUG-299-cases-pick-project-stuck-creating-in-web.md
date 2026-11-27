@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: cases-pick-project-copy-and-recovery
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails) -> GREEN
 ---
 
 # BUG-299: 零工作区点击选择项目目录后按钮误显示正在创建…并在无弹窗环境永久卡死禁用态
