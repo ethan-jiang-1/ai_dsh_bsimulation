@@ -1401,3 +1401,12 @@ When `closed` phase has `phase.state === 'pending'`, `buildProcessDetail` SHALL 
 
 - **WHEN** `buildProcessDetail` reads an unclosed run containing `deliverables/FINAL.md` and a `state.subagents` id with no readable session log on disk
 - **THEN** the `closed` phase summary key is `closedPending`, that subagent row carries `available: false`, and `ProcessTab` renders it disabled with `process.subagentUnavailable` and makes zero `openResource` calls
+
+### Requirement: CaseCard attributes unreadable DECISIONS.md errors to DECISIONS.md rather than state.json
+
+When `CaseCard` renders a case row whose `error` begins with `decisions/DECISIONS.md:`, it SHALL display `cases.unreadableDecisionsHint` naming `decisions/DECISIONS.md` in both `zh` and `en` instead of `cases.unreadableHint`, while continuing to display `cases.unreadableHint` for `state.json` errors.
+
+#### Scenario: Corrupt DECISIONS.md renders DECISIONS.md hint and leaves state.json unblamed
+
+- **WHEN** `readCases` reads a case with valid `state.json` and unreadable `decisions/DECISIONS.md`
+- **THEN** `CaseCard` renders `cases.unreadableDecisionsHint` (containing `decisions/DECISIONS.md`) and does not display `state.json` in the card body, while a corrupt `state.json` row still displays `cases.unreadableHint`

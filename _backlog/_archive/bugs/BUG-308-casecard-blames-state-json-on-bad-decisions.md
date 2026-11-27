@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: casecard-decisions-unreadable-copy
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; 73/73 reachability+client tests PASS
 ---
 
 # BUG-308: decisions/DECISIONS.md 损坏时 Cases 卡片仍误报 state.json 无法读取
