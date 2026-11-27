@@ -23,8 +23,10 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
    itself: on boot it fills the references the current home does not resolve
    from `$BSIM_CREDENTIALS_HOME` (default `~/.dsh/.credentials.yaml`) through
    `ctx.credentials.set` — missing only, references only, values never logged.
-   `BSIM_INHERIT_CREDENTIALS=0` turns it off; a key the launching environment
-   exports still wins. A new home needs no hand copy and asks for no key.
+   `BSIM_INHERIT_CREDENTIALS=0` turns it off; a key exported in the launch
+   environment prevents initial copy into an empty store, while once persisted in
+   `$DSH_HOME/.credentials.yaml` (`0600`), DSH `credentials-local` resolves the
+   `file` entry ahead of `process.env` until cleared in Settings or edited. A new home needs no hand copy and asks for no key.
 3. **Do not touch 3080.** Do not start, stop, restart, rebind, or reconfigure the
    global GUI. Dev servers bind `127.0.0.1` on a non-3080 port and print their
    own token URL.

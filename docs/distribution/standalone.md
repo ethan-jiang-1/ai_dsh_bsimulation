@@ -13,6 +13,7 @@ the user's project workspace. It is not a second runtime; it calls the native
 
 ```text
 <bizsim-home>/                 DSH_HOME for this install
+  .credentials.yaml            DSH local credential store (0600 owner-only; inherited refs)
   profiles/bizsim/             web profile + installed pack (read-only)
   bizsim/setup.json            per-profile record: profile, pack identity, workspace, port
   sessions/                    DSH execution evidence
@@ -96,10 +97,11 @@ bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 `dsh --profile bizsim --port <n> --no-open`. Without a workspace it still starts
 and the page asks for one.
 
-`bsim doctor` checks the `dsh` binary, home/profile identity, mode, pack
-version/digest, the official Agent Teams profile refusal, workspace confinement,
-workspace/run-set type and boundary, and port. It is read-only and exits non-zero
-on an error; a shared profile without confinement is a WARN. `bsim doctor
+`bsim doctor` checks the `dsh` binary, home/profile identity, `<home>/.credentials.yaml`
+owner-only permissions (`0600`), pack version/digest, the official Agent Teams
+profile refusal, workspace/run-set type and boundary, and port. It is read-only
+and exits non-zero on an error (including over-permissive or symlinked
+`.credentials.yaml`, without reading secret values). `bsim doctor
 --data` prints every deployment path with its owner and deletion command;
 `bsim clean --home <dir> [--profile <p>] --yes` removes only the setup record.
 

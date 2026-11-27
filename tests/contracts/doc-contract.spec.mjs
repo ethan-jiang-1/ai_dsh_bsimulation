@@ -152,6 +152,7 @@ test('the case data card names every persisted class and its commands', () => {
     'logs/present.jsonl',
     'TRACE.md',
     'setup.json',
+    '.credentials.yaml',
     '$DSH_HOME/sessions',
     'workspace-documents',
     'node_modules/dsh-bizsim-pack',

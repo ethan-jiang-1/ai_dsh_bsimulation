@@ -364,3 +364,46 @@ test('a detached source store that fails to dispose still yields its values', as
     assert.deepEqual(result.copied, ['DEEPSEEK_API_KEY']);
   });
 });
+
+test('unusable Context or Provider constructors degrade cleanly to unreadable-source without leaking secrets', async (t) => {
+  await withHomes(t, { sourceBody: userStore() }, async ({ currentHome, userHome }) => {
+    const ctx = await bootHost(currentHome);
+    t.after(() => ctx.fiber.dispose());
+    const real = ctx.credentials;
+
+    // Case 1: non-constructible Context or Provider constructor
+    const warnings = [];
+    const bareSeam = Object.assign(Object.create(null), {
+      describe: (name) => real.describe(name),
+      resolve: (name) => real.resolve(name),
+      set: (name, value) => real.set(name, value),
+    });
+    const noCtorCtx = Object.create(null);
+    noCtorCtx.get = (name) => (name === 'credentials' ? bareSeam : ctx.get(name));
+    noCtorCtx.logger = { warn: (line) => warnings.push(line) };
+    const r1 = await inheritCredentials(noCtorCtx, { sourceHome: userHome });
+    assert.deepEqual(r1, { copied: [], reason: 'unreadable-source' });
+    assert.match(warnings[0] ?? '', /host credential provider constructor is unavailable/);
+    assert.equal((warnings[0] ?? '').includes(USER_KEY), false);
+
+    // Case 2: detached store mounts plugin without exposing describe/resolve
+    const warnings2 = [];
+    let disposed = 0;
+    const incompleteStoreCtx = {
+      constructor: class {
+        constructor() {
+          this.credentials = {};
+          this.fiber = { dispose: async () => { disposed += 1; } };
+        }
+        plugin() { return Promise.resolve(); }
+      },
+      get: (name) => (name === 'credentials' ? seamOver(real, {}) : ctx.get(name)),
+      logger: { warn: (line) => warnings2.push(line) },
+    };
+    const r2 = await inheritCredentials(incompleteStoreCtx, { sourceHome: userHome });
+    assert.deepEqual(r2, { copied: [], reason: 'unreadable-source' });
+    assert.equal(disposed, 1, 'detached store fiber must still dispose on validation failure');
+    assert.match(warnings2[0] ?? '', /detached credential store did not expose describe\/resolve/);
+    assert.equal((warnings2[0] ?? '').includes(USER_KEY), false);
+  });
+});

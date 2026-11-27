@@ -267,7 +267,7 @@
     },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",
-      "tests": 2
+      "tests": 1
     },
     "tests/cli/doctor.e2e.mjs": {
       "lane": "e2e",
@@ -667,7 +667,7 @@
     },
     "tests/lib/host/host-credentials.spec.mjs": {
       "lane": "spec",
-      "tests": 19
+      "tests": 20
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",

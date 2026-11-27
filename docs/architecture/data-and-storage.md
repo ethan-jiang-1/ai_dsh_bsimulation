@@ -16,6 +16,7 @@ disagree, the spec wins and this page is a bug.
 | Fact | Owner | Authority | Source | Mechanism/path | Scope/key | Readers | Writers | Rebuildability | Retention/deletion |
 |---|---|---|---|---|---|---|---|---|---|
 | DSH home | user | the directory | user installs DSH | `$DSH_HOME` | device | DSH, user | user, DSH | no; recreate and reinstall | user |
+| credentials store | user + DSH (`credentials-local`) | the `0600` YAML file | DSH Settings UI or one-way boot inheritance (`ctx.credentials.set`) | `$DSH_HOME/.credentials.yaml` | home | DSH (`credentials-local`), `bsim doctor` (mode/stat only) | DSH Settings UI, `src/host/credentials.mjs` via `ctx.credentials.set` | re-enter in Settings or re-inherit into a fresh home | user; `bsim clean` and `bsim uninstall` never delete it |
 | profile | user | profile `package.json` + `dsh.profile.bundles` | `dsh --from-default-profile web`, `dsh plugin add` | `$DSH_HOME/profiles/<p>/` | profile name | DSH, user, `bsim doctor` | DSH, user | yes; template + reinstall | user; `--from-default-profile` resets it |
 | profile patch | user | the file | the user (Settings UI or editor); the distributor writes nothing here | `$DSH_HOME/profiles/<p>/cordis.patch.yml` | profile | DSH, user | user, Settings UI | no; it is a user edit | user |
 | deployment record | distributor CLI | the file | `bsim setup --profile <p> --workspace <dir>` | `$DSH_HOME/bizsim/setup.json` | profile | `bsim`, `doctor` | `bsim setup`, `bsim clean` | yes; rerun setup | `bsim clean --home <dir> --profile <p> --yes` |
@@ -105,8 +106,8 @@ the source only with explicit `--move`. The old directory is never rewritten.
   Automatic retention/prune is out of scope; `history/` and `logs/` stay
   user-controlled.
 - `dsh plugin remove` removes the package and its profile layer only. It does
-  **not** delete a run, a session, a profile, a workspace, or the deployment
-  record. `bsim clean` removes only the record. A profile patch is the user's
+  **not** delete a run, a session, a profile, a workspace, `$DSH_HOME/.credentials.yaml`, or the deployment
+  record. `bsim clean` and `bsim uninstall` remove only the deployment record (never credentials). A profile patch is the user's
   file; the distributor writes no rows into it and removes none.
 - DSH session logs have no delete API. An orphan scan reports them; it does not
   remove them.

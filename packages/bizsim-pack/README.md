@@ -284,11 +284,14 @@ inventory is `bsim doctor --data [--json]`.
   read-only snapshots of the run manual/templates; drift is warned, not used as
   authority.
 - **Cache**: none.
-- **Secrets**: the pack ships none. A fresh DSH home inherits the credential
-  references the user environment already stores (`~/.dsh/.credentials.yaml`, or
-  `$BSIM_CREDENTIALS_HOME`) at boot, missing only and never overwriting a value
-  the launch environment or an existing store supplies; no value is logged. Sign-in
-  records are not copied. `BSIM_INHERIT_CREDENTIALS=0` switches it off. Web
+- **Secrets**: the pack ships none. A fresh DSH home inherits missing credential
+  references from `~/.dsh/.credentials.yaml` (or `$BSIM_CREDENTIALS_HOME`) once at
+  boot into `$DSH_HOME/.credentials.yaml` (`0600` owner-only; checked by `bsim doctor`),
+  never overwriting a reference already resolved by the store, launch environment,
+  or `.env`; once written into `.credentials.yaml`, DSH `credentials-local` resolves
+  that `file` entry ahead of `process.env` until cleared in Settings. Sign-in
+  records are not copied and no value is logged; `BSIM_INHERIT_CREDENTIALS=0`
+  switches inheritance off, and `bsim clean`/`uninstall` never delete credentials. Web
   fetches are denied by the host half when a run has a `restricted` or `secret`
   source.
 - **Configuration**: no row `Config` schema; the rows are static and constants

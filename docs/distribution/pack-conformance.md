@@ -78,8 +78,9 @@ implementation-level ones are:
    `author`, `keywords`, a bounded `engines.dsh`). Publishing is the human
    step in [release](release.md); the market index is generated from the
    same manifest by `tools/release/market-index.mjs`.
-4. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
-   in-process services that would make these facts DSH-native are unreachable:
+4. **Five DSH format adapters.** Most run outside the Host process where
+   in-process services are unreachable, plus one detached source-store reader
+   during boot:
 
    | private copy | module | DSH service it stands in for | why unreachable |
    |---|---|---|---|
@@ -87,8 +88,11 @@ implementation-level ones are:
    | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.mjs` | settings / `Config.volatile()` | `dsh` CLI has no config write |
    | home/profile resolution | `scripts/bsim/env.mjs` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
    | run receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the run is the bound working directory, not the session's header workspace |
+   | `.credentials.yaml` `refs:` scan + detached `LocalCredentialProvider` mount | `src/host/credentials.mjs` | cross-home `ctx.credentials` enumeration | `credentials-local` exposes `describe(name)`/`resolve(name)` on the active home only, with no key-list API |
 
-   One boundary, four call sites. An unknown session generation fails loud (D72);
+   One boundary, five call sites. An unknown session generation fails loud (D72);
+   the credential adapter validates the host `Context`/`Provider` constructors
+   and degrades cleanly to `unreadable-source` if the host changes shape;
    the profile patch refuses an unsupported shape instead of appending a second
    row. A DSH upgrade that changes any of these is a **pack compatibility
    event**, not silent drift.

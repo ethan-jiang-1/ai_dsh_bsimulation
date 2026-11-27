@@ -41,11 +41,7 @@ In a source checkout, `pnpm handoff` prints the four values a receiver must matc
 (commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
-`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new
-DSH home inherits the model credential your environment already has (`~/.dsh`, or
-`$BSIM_CREDENTIALS_HOME`); `BSIM_INHERIT_CREDENTIALS=0` turns that off, and only a
-machine with no credential at all is asked for one. Start a **new session** in
-your project workspace and paste the BP; the Lead creates the run.
+`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new DSH home inherits missing credential references from `~/.dsh` (or `$BSIM_CREDENTIALS_HOME`) once into `$DSH_HOME/.credentials.yaml` (`0600`); `BSIM_INHERIT_CREDENTIALS=0` turns it off, a launch env key prevents initial copy into an empty store, and once stored in `.credentials.yaml` the file entry outranks `process.env` until cleared in Settings. Start a **new session** in your project workspace and paste the BP; the Lead creates the run.
 
 Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar have
 **BizSim Cockpit**, **Cases**, **Run process** (`过程`), and **Run settings** (`推演设置`); a

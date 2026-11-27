@@ -89,7 +89,7 @@ condition that retires it.
 | `bsim` data CLI ships in the bundle and runs from the pack directory | a pure bundle with no command | the product's state writer, gates and export must run without a model turn and outside the Host process | the Host exposes the same operations as services/tools |
 | `bsim start` thin bootstrap | telling users to type `dsh --profile bizsim` | it resolves the workspace and sets `BSIM_WORKSPACE`; it execs native `dsh` and writes no state | the client reads the workspace from DSH config without a bootstrap |
 | `$DSH_HOME/bizsim/setup.json` | profile config only | the CLI runs outside the Host process, so `ctx.storageDomain` is unreachable; the record must be a plain file | DSH offers an out-of-process state API |
-| four private DSH-format adapters ([pack-conformance §4](pack-conformance.md#4-deliberate-exceptions)) | Host services | the CLI has no in-process access to session persistence, profile patch, home resolution, or atomic append | DSH offers an out-of-process read/write surface |
+| five private DSH-format adapters ([pack-conformance §4](pack-conformance.md#4-deliberate-exceptions)) | Host services | the CLI has no in-process access to session persistence, profile patch, home resolution, or atomic append, and `credentials-local` exposes no cross-home key enumeration | DSH offers out-of-process read/write surfaces and cross-home credential enumeration |
 
 ## Boundaries
 

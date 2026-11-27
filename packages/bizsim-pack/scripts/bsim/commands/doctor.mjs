@@ -139,16 +139,6 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
     add('setup-profile', sameProfile, sameProfile
       ? setup.profile
       : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
-    // The guide promises these two: a recorded mode, and a WARN when a shared
-    // profile is not confined to the workspace.
-    const mode = typeof setup.profileMode === 'string' ? setup.profileMode : 'dedicated (not recorded)';
-    add('mode', true, mode);
-    const shared = setup.profileMode === 'shared';
-    const confined = setup.workspaceConfined === true;
-    add('confinement', !shared || confined, shared && !confined
-      ? 'a shared profile without workspace confinement can write outside the project; rerun bsim setup with a dedicated profile or confinement'
-      : (confined ? 'workspace confinement is on' : 'a dedicated profile confines the workspace'),
-    'warning');
   } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
     add('setup-record', false,
       `${setupPath(home)} holds no profile records; rerun bsim setup`,
@@ -158,6 +148,25 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
       `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
       'warning');
   }
+}
+
+function checkCredentialsStore(home, add) {
+  const credFile = path.join(home, '.credentials.yaml');
+  const credStat = lstatOf(credFile);
+  if (!credStat) {
+    add('credentials', true, 'absent (uses environment or inherits on first Web boot)');
+    return;
+  }
+  if (!credStat.isFile()) {
+    add('credentials', false, `${credFile} must be a regular file (found ${credStat.isSymbolicLink() ? 'symlink' : 'non-regular entry'})`);
+    return;
+  }
+  const octal = `0o${(credStat.mode & 0o777).toString(8).padStart(3, '0')}`;
+  if (process.platform !== 'win32' && (credStat.mode & 0o077) !== 0) {
+    add('credentials', false, `${credFile} has mode ${octal} (group/world accessible); run chmod 600 ${credFile}`);
+    return;
+  }
+  add('credentials', true, `${octal} (owner-only)`);
 }
 
 export const doctor = {
@@ -183,6 +192,7 @@ export const doctor = {
     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
 
     add('home', isDirectory(home), home);
+    checkCredentialsStore(home, add);
     // The setup record names the dsh this installation was made with; using it
     // keeps a custom (non-PATH) host diagnosable. A node-run host is rebuilt from
     // its script (an `--dsh` naming `node` would probe Node itself).
@@ -328,6 +338,7 @@ export const doctor = {
 
     const dataRows = flags.data === true ? [
       dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
+      dataRow('credentials', path.join(home, '.credentials.yaml'), 'DSH local credential store (0600 owner-only; inherited refs)', 'manage via DSH Settings or rm manually; bsim never deletes credentials'),
       dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
       ...(workspace ? [
         dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),

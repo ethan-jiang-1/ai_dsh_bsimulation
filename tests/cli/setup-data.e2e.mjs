@@ -44,9 +44,12 @@ test('doctor --data prints the deployment inventory and its deletion note', () =
   const payload = JSON.parse(result.stdout);
   assert.ok(Array.isArray(payload.data));
   const ids = payload.data.map((row) => row.id);
-  for (const id of ['home', 'setup-record', 'workspace', 'run-set', 'sessions', 'profile', 'pack']) {
+  for (const id of ['home', 'credentials', 'setup-record', 'workspace', 'run-set', 'sessions', 'profile', 'pack']) {
     assert.ok(ids.includes(id), `missing ${id}`);
   }
+  const credentialsRow = payload.data.find((row) => row.id === 'credentials');
+  assert.equal(path.basename(credentialsRow.path), '.credentials.yaml');
+  assert.match(credentialsRow.delete, /never deletes/);
   const workspaceRow = payload.data.find((row) => row.id === 'workspace');
   assert.equal(workspaceRow.path, fs.realpathSync.native(workspace));
   assert.match(workspaceRow.owner, /your project/);

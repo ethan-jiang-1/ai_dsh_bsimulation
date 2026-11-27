@@ -126,11 +126,22 @@ function log(ctx, level, message) {
  * @returns the values the source actually resolves.
  */
 async function readSourceValues(ctx, sourceFile, names) {
-  const ContextClass = ctx.constructor;
-  const ProviderClass = ctx.get('credentials')?.constructor;
+  const ContextClass = ctx?.constructor;
+  const ProviderClass = ctx?.get?.('credentials')?.constructor;
+  if (
+    typeof ContextClass !== 'function'
+    || typeof ProviderClass !== 'function'
+    || ContextClass === Object
+    || ProviderClass === Object
+  ) {
+    throw new Error('host credential provider constructor is unavailable');
+  }
   const store = new ContextClass();
   try {
     await store.plugin(ProviderClass, { path: sourceFile, watch: false });
+    if (typeof store?.credentials?.describe !== 'function' || typeof store?.credentials?.resolve !== 'function') {
+      throw new Error('detached credential store did not expose describe/resolve');
+    }
     const values = new Map();
     for (const name of names) {
       const info = await store.credentials.describe(name);
