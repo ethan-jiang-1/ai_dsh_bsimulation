@@ -1,7 +1,7 @@
 // Client module: store.js.
 
 import { React } from './react.mjs';
-import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
+import { KIND, MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
@@ -34,6 +34,18 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     }
     export function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
     export function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
+    export function tryAutoOpenCockpitTab(sidebarRight, sessionId) {
+      if (!sessionId || hasAutoOpenedSession(sessionId)) return true;
+      if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+      try {
+        sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+        markAutoOpenedSession(sessionId);
+        return true;
+      } catch (_error) {
+        // bizsim-lint-allow no-silent-error-collapse: DSH sidebarRight.openTab throws until the session pane React tree calls adopt(sessionId); caller retries on a bounded backoff
+        return false;
+      }
+    }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;

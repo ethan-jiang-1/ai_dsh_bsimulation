@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
 import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
+import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
 var latestTurnBySession = {};
@@ -77,11 +77,26 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
     if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
     if (mounted.getSnapshot() !== sessionId) return undefined;
     if (!shouldAutoOpen(view.data, view)) return undefined;
-    markAutoOpenedSession(sessionId);
-    if (typeof sidebarRight.openTab === 'function') {
-      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
-    }
-    return undefined;
+    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return undefined;
+    if (typeof setTimeout !== 'function') return undefined;
+    var delays = [20, 60, 150, 350, 700];
+    var idx = 0;
+    var timer = null;
+    var cancelled = false;
+    var retry = function () {
+      if (cancelled || hasAutoOpenedSession(sessionId) || mounted.getSnapshot() !== sessionId) return;
+      if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return;
+      if (idx < delays.length) {
+        timer = setTimeout(retry, delays[idx]);
+        idx += 1;
+      }
+    };
+    timer = setTimeout(retry, delays[idx]);
+    idx += 1;
+    return function () {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [sessionId, view.data, view.failure, sidebarRight, tick]);
 }
 

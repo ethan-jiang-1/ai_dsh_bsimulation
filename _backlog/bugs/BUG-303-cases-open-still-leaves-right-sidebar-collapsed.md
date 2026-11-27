@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: cases-open-auto-open-after-adopt
 ---
 
 # BUG-303: Cases 点击打开后右侧栏仍保持折叠且停在「开始」引导页（BUG-294 回归）
@@ -35,13 +35,314 @@ fix: none
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs :: Cases open waits until sidebarRight session surface is adopted before consuming auto-open`（并实机验证 `Cases -> 打开` 对 linked/stale/unlinked 3 分支均自动展开右侧 `BizSim` 简报页）。
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs :: Cases open waits until sidebarRight session surface is adopted before consuming auto-open`
+- 真机验证: `Cases -> 打开` 对 linked/stale/unlinked 3 分支均自动展开右侧 `BizSim` 简报页。
 
 ## 红绿证据
 
-- 先红: real DSH Host `Cases -> 打开` on `case-unlinked` / `case-stale` / `case-rich` -> right sidebar stays collapsed on `开始` (`rightCockpitText: null`)
-- 后绿: pending fix
-- 变异: pending fix
+- 先红: `node --test tests/contracts/cockpit-cases-client.spec.mjs` (`Cases open waits until sidebarRight session surface is adopted before consuming auto-open` FAIL: `Error: sidebarRight: no session surface is mounted`)
+- 后绿: `node --test tests/contracts/cockpit-cases-client.spec.mjs tests/contracts/cockpit-client.spec.mjs` 65/65 PASS + `pnpm typecheck` PASS
+- 变异: `pnpm backlog:prove-red BUG-303-cases-open-still-leaves-right-sidebar-collapsed`
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/client.js b/packages/bizsim-pack/src/client/client.js
+index 45696859..a8b89279 100644
+--- a/packages/bizsim-pack/src/client/client.js
++++ b/packages/bizsim-pack/src/client/client.js
+@@ -1067,16 +1067,4 @@ function isCurrent(seq, generation, token) {
+     function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
+     function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
+-    function tryAutoOpenCockpitTab(sidebarRight, sessionId) {
+-      if (!sessionId || hasAutoOpenedSession(sessionId)) return true;
+-      if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+-      try {
+-        sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+-        markAutoOpenedSession(sessionId);
+-        return true;
+-      } catch (_error) {
+-        // bizsim-lint-allow no-silent-error-collapse: DSH sidebarRight.openTab throws until the session pane React tree calls adopt(sessionId); caller retries on a bounded backoff
+-        return false;
+-      }
+-    }
+ 
+     function notifyPassive(sessionId) {
+@@ -3202,58 +3190,34 @@ function liveLinkedSessionId(sessions, listed, options) {
+ }
+ 
+-var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
+-
+ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+   if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+   var mounted = sidebarRight.mounted;
+-  var dispose = null;
+-  var timer = null;
+-  var attemptIndex = 0;
+-  var cleanup = function () {
+-    if (typeof dispose === 'function') {
+-      dispose();
+-      dispose = null;
+-    }
+-    if (timer !== null) {
+-      clearTimeout(timer);
+-      timer = null;
+-    }
+-  };
+-  var isMountedForSession = function () {
+-    return !mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId;
++  var fire = function () {
++    if (hasAutoOpenedSession(sessionId)) return;
++    markAutoOpenedSession(sessionId);
++    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+   };
+-  var attempt = function () {
+-    if (hasAutoOpenedSession(sessionId)) {
+-      cleanup();
+-      return;
+-    }
+-    if (!isMountedForSession()) {
+-      if (timer !== null) {
+-        clearTimeout(timer);
+-        timer = null;
++  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
++    fire();
++    return;
++  }
++  if (typeof mounted.subscribe === 'function') {
++    var dispose = null;
++    var check = function () {
++      if (hasAutoOpenedSession(sessionId)) {
++        if (typeof dispose === 'function') dispose();
++        return;
+       }
+-      return;
+-    }
+-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
+-      cleanup();
+-      return;
+-    }
+-    if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
+-      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
+-      attemptIndex += 1;
+-      timer = setTimeout(function () {
+-        timer = null;
+-        attempt();
+-      }, delay);
+-    } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
+-      cleanup();
++      if (mounted.getSnapshot() === sessionId) {
++        if (typeof dispose === 'function') dispose();
++        fire();
++      }
++    };
++    dispose = mounted.subscribe(check);
++    if (mounted.getSnapshot() === sessionId) {
++      if (typeof dispose === 'function') dispose();
++      fire();
+     }
+-  };
+-  if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
+-    dispose = mounted.subscribe(function () {
+-      if (isMountedForSession()) attempt();
+-    });
+   }
+-  attempt();
+ }
+ 
+@@ -4048,24 +4012,9 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
+     if (mounted.getSnapshot() !== sessionId) return undefined;
+     if (!shouldAutoOpen(view.data, view)) return undefined;
+-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return undefined;
+-    if (typeof setTimeout !== 'function') return undefined;
+-    var delays = [20, 60, 150, 350, 700];
+-    var idx = 0;
+-    var timer = null;
+-    var cancelled = false;
+-    var retry = function () {
+-      if (cancelled || hasAutoOpenedSession(sessionId) || mounted.getSnapshot() !== sessionId) return;
+-      if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return;
+-      if (idx < delays.length) {
+-        timer = setTimeout(retry, delays[idx]);
+-        idx += 1;
+-      }
+-    };
+-    timer = setTimeout(retry, delays[idx]);
+-    idx += 1;
+-    return function () {
+-      cancelled = true;
+-      if (timer !== null) clearTimeout(timer);
+-    };
++    markAutoOpenedSession(sessionId);
++    if (typeof sidebarRight.openTab === 'function') {
++      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
++    }
++    return undefined;
+   }, [sessionId, view.data, view.failure, sidebarRight, tick]);
+ }
+diff --git a/packages/bizsim-pack/src/client/store.mjs b/packages/bizsim-pack/src/client/store.mjs
+index 4dc76418..faeb297e 100644
+--- a/packages/bizsim-pack/src/client/store.mjs
++++ b/packages/bizsim-pack/src/client/store.mjs
+@@ -2,5 +2,5 @@
+ 
+ import { React } from './react.mjs';
+-import { KIND, MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
++import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
+ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+ 
+@@ -35,16 +35,4 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+     export function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
+     export function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
+-    export function tryAutoOpenCockpitTab(sidebarRight, sessionId) {
+-      if (!sessionId || hasAutoOpenedSession(sessionId)) return true;
+-      if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+-      try {
+-        sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+-        markAutoOpenedSession(sessionId);
+-        return true;
+-      } catch (_error) {
+-        // bizsim-lint-allow no-silent-error-collapse: DSH sidebarRight.openTab throws until the session pane React tree calls adopt(sessionId); caller retries on a bounded backoff
+-        return false;
+-      }
+-    }
+ 
+     function notifyPassive(sessionId) {
+diff --git a/packages/bizsim-pack/src/client/surfaces/actions.mjs b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+index 13ec1246..cbba7a8c 100644
+--- a/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -1,6 +1,6 @@
+ // Client module: surfaces/actions.js.
+ 
+-import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
+-import { hasAutoOpenedSession, tryAutoOpenCockpitTab } from '../store.mjs';
++import { KIND, MAX_VIEW_CANDIDATES } from '../constants.mjs';
++import { hasAutoOpenedSession, markAutoOpenedSession } from '../store.mjs';
+ 
+ function readHttpError(response) {
+@@ -20,58 +20,34 @@ function liveLinkedSessionId(sessions, listed, options) {
+ }
+ 
+-var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
+-
+ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+   if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+   var mounted = sidebarRight.mounted;
+-  var dispose = null;
+-  var timer = null;
+-  var attemptIndex = 0;
+-  var cleanup = function () {
+-    if (typeof dispose === 'function') {
+-      dispose();
+-      dispose = null;
+-    }
+-    if (timer !== null) {
+-      clearTimeout(timer);
+-      timer = null;
+-    }
++  var fire = function () {
++    if (hasAutoOpenedSession(sessionId)) return;
++    markAutoOpenedSession(sessionId);
++    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+   };
+-  var isMountedForSession = function () {
+-    return !mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId;
+-  };
+-  var attempt = function () {
+-    if (hasAutoOpenedSession(sessionId)) {
+-      cleanup();
+-      return;
+-    }
+-    if (!isMountedForSession()) {
+-      if (timer !== null) {
+-        clearTimeout(timer);
+-        timer = null;
++  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
++    fire();
++    return;
++  }
++  if (typeof mounted.subscribe === 'function') {
++    var dispose = null;
++    var check = function () {
++      if (hasAutoOpenedSession(sessionId)) {
++        if (typeof dispose === 'function') dispose();
++        return;
+       }
+-      return;
+-    }
+-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
+-      cleanup();
+-      return;
+-    }
+-    if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
+-      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
+-      attemptIndex += 1;
+-      timer = setTimeout(function () {
+-        timer = null;
+-        attempt();
+-      }, delay);
+-    } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
+-      cleanup();
++      if (mounted.getSnapshot() === sessionId) {
++        if (typeof dispose === 'function') dispose();
++        fire();
++      }
++    };
++    dispose = mounted.subscribe(check);
++    if (mounted.getSnapshot() === sessionId) {
++      if (typeof dispose === 'function') dispose();
++      fire();
+     }
+-  };
+-  if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
+-    dispose = mounted.subscribe(function () {
+-      if (isMountedForSession()) attempt();
+-    });
+   }
+-  attempt();
+ }
+ 
+diff --git a/packages/bizsim-pack/src/client/surfaces/ambient.mjs b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index 0326e4ea..89a7d6a4 100644
+--- a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -5,5 +5,5 @@ import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } fro
+ import { KIND } from '../constants.mjs';
+ import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+-import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
++import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
+ import { text, tr } from '../style.mjs';
+ 
+@@ -78,24 +78,9 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
+     if (mounted.getSnapshot() !== sessionId) return undefined;
+     if (!shouldAutoOpen(view.data, view)) return undefined;
+-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return undefined;
+-    if (typeof setTimeout !== 'function') return undefined;
+-    var delays = [20, 60, 150, 350, 700];
+-    var idx = 0;
+-    var timer = null;
+-    var cancelled = false;
+-    var retry = function () {
+-      if (cancelled || hasAutoOpenedSession(sessionId) || mounted.getSnapshot() !== sessionId) return;
+-      if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return;
+-      if (idx < delays.length) {
+-        timer = setTimeout(retry, delays[idx]);
+-        idx += 1;
+-      }
+-    };
+-    timer = setTimeout(retry, delays[idx]);
+-    idx += 1;
+-    return function () {
+-      cancelled = true;
+-      if (timer !== null) clearTimeout(timer);
+-    };
++    markAutoOpenedSession(sessionId);
++    if (typeof sidebarRight.openTab === 'function') {
++      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
++    }
++    return undefined;
+   }, [sessionId, view.data, view.failure, sidebarRight, tick]);
+ }
+```
 
 ## 修复关联
 

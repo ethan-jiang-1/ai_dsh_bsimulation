@@ -421,3 +421,94 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
   }
 });
 
+test('Cases open waits until sidebarRight session surface is adopted before consuming auto-open', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/session/enter') {
+      return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-a', retired: [] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-a', path: '/ws/runs/case-a', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: null },
+        final: { exists: false },
+      }),
+    };
+  };
+
+  let mountedSession = null;
+  let adopted = false;
+  let openAttempts = 0;
+  const openedTabs = [];
+  const mountListeners = [];
+  const regs = [];
+
+  try {
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: {
+        create: () => Promise.resolve('session-adopt'),
+        list: { getSnapshot: () => ({ ids: [], byId: {} }) },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: [] }], archivedSessionIds: [], phase: 'ready' }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => name === 'uiWorkspace'
+        ? {
+          openSession: (sid) => {
+            // DSH updates mounted synchronously before React mounts and calls adopt(sid).
+            mountedSession = sid;
+            mountListeners.slice().forEach((fn) => fn());
+            setTimeout(() => { adopted = true; }, 25);
+          },
+        }
+        : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: {
+          getSnapshot: () => mountedSession,
+          subscribe: (fn) => {
+            mountListeners.push(fn);
+            return () => {
+              const i = mountListeners.indexOf(fn);
+              if (i >= 0) mountListeners.splice(i, 1);
+            };
+          },
+        },
+        openTab: (kind, opts) => {
+          openAttempts += 1;
+          if (!adopted) throw new Error('sidebarRight: no session surface is mounted');
+          openedTabs.push({ kind, opts });
+        },
+      },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    };
+    exported.apply(ctx);
+
+    await exported.openCase(ctx, 'w1', '/ws/runs/case-a', { view: true, workspacePath: '/ws' });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.ok(openAttempts >= 2, 'retries after pre-adopt openTab throws');
+    assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'opens BizSim brief tab once surface is adopted');
+
+    const dockReg = regs.find((r) => r.name === 'conversation.input.dock');
+    const dockEl = dockReg.component({ sessionId: 'session-adopt', cwd: '/ws' });
+    await settle(runtime, dockEl.type, dockEl.props);
+    assert.equal(openedTabs.length, 1, 'successful auto-open marks one-shot token so CaseProgressDock does not re-open');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+  }
+});
+

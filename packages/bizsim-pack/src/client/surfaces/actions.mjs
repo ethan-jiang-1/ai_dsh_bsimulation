@@ -1,7 +1,7 @@
 // Client module: surfaces/actions.js.
 
-import { KIND, MAX_VIEW_CANDIDATES } from '../constants.mjs';
-import { hasAutoOpenedSession, markAutoOpenedSession } from '../store.mjs';
+import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
+import { hasAutoOpenedSession, tryAutoOpenCockpitTab } from '../store.mjs';
 
 function readHttpError(response) {
   return response.json().catch(function () { return null; }).then(function (body) {
@@ -19,36 +19,60 @@ function liveLinkedSessionId(sessions, listed, options) {
   return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
 }
 
+var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
+
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
   if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
   var mounted = sidebarRight.mounted;
-  var fire = function () {
-    if (hasAutoOpenedSession(sessionId)) return;
-    markAutoOpenedSession(sessionId);
-    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
-  };
-  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
-    fire();
-    return;
-  }
-  if (typeof mounted.subscribe === 'function') {
-    var dispose = null;
-    var check = function () {
-      if (hasAutoOpenedSession(sessionId)) {
-        if (typeof dispose === 'function') dispose();
-        return;
-      }
-      if (mounted.getSnapshot() === sessionId) {
-        if (typeof dispose === 'function') dispose();
-        fire();
-      }
-    };
-    dispose = mounted.subscribe(check);
-    if (mounted.getSnapshot() === sessionId) {
-      if (typeof dispose === 'function') dispose();
-      fire();
+  var dispose = null;
+  var timer = null;
+  var attemptIndex = 0;
+  var cleanup = function () {
+    if (typeof dispose === 'function') {
+      dispose();
+      dispose = null;
     }
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  var isMountedForSession = function () {
+    return !mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId;
+  };
+  var attempt = function () {
+    if (hasAutoOpenedSession(sessionId)) {
+      cleanup();
+      return;
+    }
+    if (!isMountedForSession()) {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      return;
+    }
+    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
+      cleanup();
+      return;
+    }
+    if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
+      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
+      attemptIndex += 1;
+      timer = setTimeout(function () {
+        timer = null;
+        attempt();
+      }, delay);
+    } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
+      cleanup();
+    }
+  };
+  if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
+    dispose = mounted.subscribe(function () {
+      if (isMountedForSession()) attempt();
+    });
   }
+  attempt();
 }
 
 function activateCaseSession(ctx, sessionId, runPath) {

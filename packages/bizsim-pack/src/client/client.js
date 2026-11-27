@@ -1066,6 +1066,18 @@ function isCurrent(seq, generation, token) {
     }
     function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
     function markAutoOpenedSession(sessionId) { if (sessionId) autoOpenedSessions[sessionId] = true; }
+    function tryAutoOpenCockpitTab(sidebarRight, sessionId) {
+      if (!sessionId || hasAutoOpenedSession(sessionId)) return true;
+      if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+      try {
+        sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+        markAutoOpenedSession(sessionId);
+        return true;
+      } catch (_error) {
+        // bizsim-lint-allow no-silent-error-collapse: DSH sidebarRight.openTab throws until the session pane React tree calls adopt(sessionId); caller retries on a bounded backoff
+        return false;
+      }
+    }
 
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
@@ -3189,36 +3201,60 @@ function liveLinkedSessionId(sessions, listed, options) {
   return archived.indexOf(linkedId) >= 0 ? '' : linkedId;
 }
 
+var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
+
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
   if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
   var mounted = sidebarRight.mounted;
-  var fire = function () {
-    if (hasAutoOpenedSession(sessionId)) return;
-    markAutoOpenedSession(sessionId);
-    sidebarRight.openTab(KIND, { params: { section: 'brief' } });
-  };
-  if (!mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId) {
-    fire();
-    return;
-  }
-  if (typeof mounted.subscribe === 'function') {
-    var dispose = null;
-    var check = function () {
-      if (hasAutoOpenedSession(sessionId)) {
-        if (typeof dispose === 'function') dispose();
-        return;
-      }
-      if (mounted.getSnapshot() === sessionId) {
-        if (typeof dispose === 'function') dispose();
-        fire();
-      }
-    };
-    dispose = mounted.subscribe(check);
-    if (mounted.getSnapshot() === sessionId) {
-      if (typeof dispose === 'function') dispose();
-      fire();
+  var dispose = null;
+  var timer = null;
+  var attemptIndex = 0;
+  var cleanup = function () {
+    if (typeof dispose === 'function') {
+      dispose();
+      dispose = null;
     }
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  var isMountedForSession = function () {
+    return !mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId;
+  };
+  var attempt = function () {
+    if (hasAutoOpenedSession(sessionId)) {
+      cleanup();
+      return;
+    }
+    if (!isMountedForSession()) {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      return;
+    }
+    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
+      cleanup();
+      return;
+    }
+    if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
+      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
+      attemptIndex += 1;
+      timer = setTimeout(function () {
+        timer = null;
+        attempt();
+      }, delay);
+    } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
+      cleanup();
+    }
+  };
+  if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
+    dispose = mounted.subscribe(function () {
+      if (isMountedForSession()) attempt();
+    });
   }
+  attempt();
 }
 
 function activateCaseSession(ctx, sessionId, runPath) {
@@ -4011,11 +4047,26 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
     if (!mounted || typeof mounted.getSnapshot !== 'function') return undefined;
     if (mounted.getSnapshot() !== sessionId) return undefined;
     if (!shouldAutoOpen(view.data, view)) return undefined;
-    markAutoOpenedSession(sessionId);
-    if (typeof sidebarRight.openTab === 'function') {
-      sidebarRight.openTab(KIND, { params: { section: 'brief' } });
-    }
-    return undefined;
+    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return undefined;
+    if (typeof setTimeout !== 'function') return undefined;
+    var delays = [20, 60, 150, 350, 700];
+    var idx = 0;
+    var timer = null;
+    var cancelled = false;
+    var retry = function () {
+      if (cancelled || hasAutoOpenedSession(sessionId) || mounted.getSnapshot() !== sessionId) return;
+      if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return;
+      if (idx < delays.length) {
+        timer = setTimeout(retry, delays[idx]);
+        idx += 1;
+      }
+    };
+    timer = setTimeout(retry, delays[idx]);
+    idx += 1;
+    return function () {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [sessionId, view.data, view.failure, sidebarRight, tick]);
 }
 
