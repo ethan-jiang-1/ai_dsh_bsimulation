@@ -55,7 +55,7 @@ After the Wave 2 UX/UI bug fixes (`BUG-291..300`), several selectors and expecta
 - bounded question: How should post-Wave-2 `journey.mjs` and `cockpit-shot.mjs` target current read-only buttons, omitted symlink links, pace radio inputs, run-path workspaces, and loud failure exits?
 - adjacent contracts: `probes/e2e/dsh-page.mjs` (P3a page gate)
 - evidence seam: `tests/checks/e2e/probes-ia.test.mjs`
-- not in scope: altering product UI copy, server routes, or OpenSpec requirements
+- not in scope: modifying `vendor/dsh` or changing server business logic
 - triggered policies: none
 
 ## Approval

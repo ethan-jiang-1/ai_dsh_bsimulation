@@ -12,7 +12,7 @@ Wave 2 landed security and UX fixes across `BriefTab`, `AskOptions`, `FinalLink`
 
 - Align `J4`, `J5`, `J9`, and `J13` in `probes/e2e/journey.mjs` with HEAD.
 - Align `probes/e2e/cockpit-shot.mjs` workspace resolution and non-zero failure exits.
-- Non-Goal: altering product behavior (`packages/bizsim-pack/`) or adding new product specs (`--no-spec`).
+- Non-Goal: modifying `vendor/dsh` or expanding host plugin contracts.
 
 ## Decisions
 

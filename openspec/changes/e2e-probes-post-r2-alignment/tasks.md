@@ -23,4 +23,4 @@
 
 ## Deviation Register
 
-- none: E2E probe + check alignment only (`--no-spec`)
+- none: expanded from probe-only alignment to include the Cordis strict-proxy activation fix and AskOptions aria-expanded accessibility delta uncovered during live Chrome verification
