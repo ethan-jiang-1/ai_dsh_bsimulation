@@ -434,8 +434,9 @@ function realChildDirs(dir) {
     return fs.readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.'))
       .map((entry) => ({ name: entry.name, dir: path.join(dir, entry.name) }));
-  } catch {
-    return [];
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return [];
+    throw error;
   }
 }
 
@@ -466,9 +467,17 @@ function readSubagentMeta(sessionId, dir, root) {
       return true;
     });
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: corrupt or unreadable child session log skips that entry cleanly during subagent listing
     return null;
   }
   return meta;
+}
+
+/** Return true when a readable, contained session log exists for `sessionId`. */
+export function hasSessionLog(sessionId, { sessionsDir = configuredSessionsRoot() } = {}) {
+  if (!sessionsDir || !fs.existsSync(sessionsDir)) return false;
+  const dir = findSessionDir(sessionId, sessionsDir);
+  return Boolean(dir && resolveSessionLog(dir));
 }
 
 /**

@@ -300,4 +300,5 @@ export var ZH = {
       'cmd.paceDesc': '设置下一次新推演的默认档位',
       'process.subagentSection': '角色推演对话',
       'process.openSubagent': '查看子会话',
+      'process.subagentUnavailable': '记录不可用',
     };

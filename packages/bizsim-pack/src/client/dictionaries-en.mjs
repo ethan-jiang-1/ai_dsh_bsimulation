@@ -299,4 +299,5 @@ export var EN = {
       'cmd.paceDesc': 'Set default pace for upcoming runs',
       'process.subagentSection': 'Subagent chats',
       'process.openSubagent': 'Open subagent chat',
+      'process.subagentUnavailable': 'Transcript unavailable',
     };

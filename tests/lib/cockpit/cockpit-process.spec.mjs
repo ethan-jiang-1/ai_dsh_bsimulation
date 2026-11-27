@@ -10,6 +10,8 @@ import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } f
 import { writeFile } from '../../helpers/paths.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
+import { loadClientBundle, textOf } from '../../helpers/client-bundle.mjs';
+import { hooksRuntime } from '../../helpers/client-hooks.mjs';
 
 
 function processRun({ phase = 'closed', runType = 'decision_review', checkRows = 6 } = {}) {
@@ -431,5 +433,70 @@ test('buildProcessDetail attaches blocked exception only to the active blocked p
   assert.deepEqual(simulated.exception, { key: 'blocked' }, 'active blocked phase receives blocked exception');
   for (const phase of detail.phases.filter((p) => p.id !== 'simulated')) {
     assert.equal(phase.exception, null, `non-blocked phase ${phase.id} (${phase.state}) must not carry blocked exception`);
+  }
+});
+
+test('unclosed phase never claims closedDelivered summary and missing subagent session surfaces clear unavailable state', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'validated';
+    state.status = 'human_review_needed';
+    state.session_id = 'session-lead-unclosed';
+    state.subagents = [{ sessionId: 'session-missing-sub-1', mode: 'one-shot', role: 'validator' }];
+  });
+  writeFile(path.join(runDir, 'deliverables/FINAL.md'), '# Draft FINAL\n');
+
+  const sessionsDir = path.join(path.dirname(runDir), '.missing-sessions');
+  fs.mkdirSync(sessionsDir, { recursive: true });
+  const detail = buildProcessDetail(runDir, readState(runDir), { sessionsDir });
+  const closed = detail.phases.find((phase) => phase.id === 'closed');
+  assert.equal(closed.state, 'pending');
+  assert.deepEqual(closed.summary, { key: 'closedPending' }, 'unclosed phase must keep closedPending even when FINAL.md exists');
+  assert.deepEqual(detail.subagents, [
+    { sessionId: 'session-missing-sub-1', mode: 'one-shot', role: 'validator', available: false },
+  ], 'missing subagent session log must be explicitly flagged unavailable');
+
+  const runtime = hooksRuntime();
+  try {
+    const { exported } = loadClientBundle({ react: runtime.React, assertReactId: false });
+    const proj = buildProjection(runDir);
+    const opened = [];
+    const t = (key) => key;
+    const expand = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+        return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+      }
+      return { ...node, kids: (node.kids ?? []).map(expand) };
+    };
+    const find = (node, pred) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) {
+        for (const n of node) { const h = find(n, pred); if (h) return h; }
+        return null;
+      }
+      if (pred(node)) return node;
+      for (const k of node.kids ?? []) { const h = find(k, pred); if (h) return h; }
+      return null;
+    };
+    const tree = expand(exported.processDocument({
+      t,
+      p: proj,
+      d: detail,
+      cwd: runDir,
+      sessionId: 'session-lead-unclosed',
+      openResource: (address, opts) => opened.push({ address, opts }),
+    }));
+    const btn = find(tree, (n) => n.type === 'button' && textOf(n).includes('validator'));
+    assert.ok(btn, 'missing subagent renders disabled button entry');
+    assert.equal(btn.props.disabled, true, 'missing subagent entry is disabled so blank pane never opens');
+    assert.match(textOf(btn), /process\.subagentUnavailable/, 'missing subagent surfaces localized unavailable hint');
+    if (typeof btn.props.onClick === 'function') btn.props.onClick();
+    assert.equal(opened.length, 0, 'missing subagent entry must never call openResource');
+  } finally {
+    runtime.dispose();
+    loadClientBundle({ assertReactId: false });
   }
 });

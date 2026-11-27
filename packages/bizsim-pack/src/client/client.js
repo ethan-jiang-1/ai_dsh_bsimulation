@@ -601,6 +601,7 @@ var ZH = {
       'cmd.paceDesc': '设置下一次新推演的默认档位',
       'process.subagentSection': '角色推演对话',
       'process.openSubagent': '查看子会话',
+      'process.subagentUnavailable': '记录不可用',
     };
 
 // The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
@@ -904,6 +905,7 @@ var EN = {
       'cmd.paceDesc': 'Set default pace for upcoming runs',
       'process.subagentSection': 'Subagent chats',
       'process.openSubagent': 'Open subagent chat',
+      'process.subagentUnavailable': 'Transcript unavailable',
     };
 
 // Client module: style.js.
@@ -3767,15 +3769,19 @@ function ProcessTab(props) {
         subagents.length && props.sessionId && typeof props.openResource === 'function'
           ? React.createElement(Section, { title: tr(t, 'process.subagentSection') },
             React.createElement('div', { className: 'bsim-doc-actions' }, subagents.map(function (sub) {
+              var available = sub.available !== false;
+              var label = tr(t, 'process.openSubagent') + (sub.role ? ' (' + sub.role + ')' : '');
               return React.createElement(DshButton, {
                 key: sub.sessionId,
                 variant: 'ghost',
                 size: 'sm',
+                disabled: !available,
+                title: available ? undefined : tr(t, 'process.subagentUnavailable'),
                 className: 'bsim-button',
-                onClick: function () {
+                onClick: available ? function () {
                   props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
-                },
-              }, tr(t, 'process.openSubagent') + (sub.role ? ' (' + sub.role + ')' : ''));
+                } : undefined,
+              }, available ? label : label + ' · ' + tr(t, 'process.subagentUnavailable'));
             })))
           : null,
         EvidenceFooter({

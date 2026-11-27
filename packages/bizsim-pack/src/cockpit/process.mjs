@@ -7,7 +7,7 @@ import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
 import { PHASES } from '../lib/state.mjs';
 import { PHASE_LOG_GATES } from '../lib/check.mjs';
-import { listChildSubagents } from '../lib/session-log.mjs';
+import { hasSessionLog, listChildSubagents } from '../lib/session-log.mjs';
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -380,7 +380,7 @@ function summaryOf(phase, context) {
             ? { key: 'validatedPending' }
             : { key: 'validatedDone' };
     case 'closed':
-      return present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
+      return phase.state !== 'pending' && present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
     default:
       return { key: 'unknown' };
   }
@@ -398,7 +398,7 @@ function exceptionOf(phase, state, pev) {
 function readSubagents(state, options) {
   const opts = options && options.sessionsDir !== undefined ? { sessionsDir: options.sessionsDir } : {};
   const fromLogs = listChildSubagents(state?.session_id, opts);
-  const byId = new Map(fromLogs.map((entry) => [entry.sessionId, entry]));
+  const byId = new Map(fromLogs.map((entry) => [entry.sessionId, { ...entry, available: true }]));
   for (const item of Array.isArray(state?.subagents) ? state.subagents : []) {
     if (byId.size >= 32) break;
     if (!item || typeof item.sessionId !== 'string' || item.sessionId.trim() === '') continue;
@@ -408,6 +408,7 @@ function readSubagents(state, options) {
       sessionId: item.sessionId,
       mode,
       role: typeof item.role === 'string' && item.role.trim() !== '' ? item.role : item.sessionId,
+      available: hasSessionLog(item.sessionId, opts),
     });
   }
   return [...byId.values()].sort((a, b) => a.sessionId.localeCompare(b.sessionId));

@@ -492,8 +492,8 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
     const proj = buildProjection(runDir);
     const detail = buildProcessDetail(runDir, state, { sessionsDir });
     assert.deepEqual(detail.subagents, [
-      { sessionId: 'session-explicit-2', mode: 'continuable', role: 'risk-reviewer' },
-      { sessionId: 'session-sub-1', mode: 'one-shot', role: 'market-analyst' },
+      { sessionId: 'session-explicit-2', mode: 'continuable', role: 'risk-reviewer', available: false },
+      { sessionId: 'session-sub-1', mode: 'one-shot', role: 'market-analyst', available: true },
     ], 'buildProcessDetail must emit bounded subagents matching child session logs and state.subagents without following symlinks');
 
     const opened = [];
