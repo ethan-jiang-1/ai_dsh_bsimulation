@@ -417,7 +417,7 @@ const journeys = [
       await waitFor('ready', `document.readyState === 'complete' && Boolean(document.querySelector('[aria-label="打开右侧边栏"], [aria-label="收起右侧边栏"]'))`);
       const title = await evaluate('document.title');
       const body = await evaluate('document.body.innerText');
-      check(result, 'page title', /DSH|本地构建|Local Build/i.test(title), title);
+      check(result, 'page title', /DeepSeek Harness|DSH|本地构建|Local Build/i.test(title), title);
       check(result, 'BizSim brand', /BizSim/.test(body));
       check(result, 'no raw dictionary key', !/bizsim\.[a-zA-Z]/.test(body));
       await openRight();

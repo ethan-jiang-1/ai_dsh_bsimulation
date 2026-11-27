@@ -645,6 +645,51 @@ test('apply activates cleanly on a strict Cordis Context proxy before uiWorkspac
   assert.ok(fakeUiWorkspace.__bizsimViewerGuard, 'deferred uiWorkspace inject installs viewer reuse guard');
   await fakeUiWorkspace.openWorkspace('w-missing');
   assert.deepEqual(openCalls, ['w-missing']);
+
+  // Also verify AskOptions (rendered by briefDocument) exposes aria-expanded on the fold toggle when > 3 options exist.
+  const { exported: askExp } = loadClientBundle({ react: runtime.React });
+  const docTree = askExp.briefDocument({
+    t: (k) => k,
+    cwd: '/ws',
+    p: {
+      run: { id: 'case-x', path: '/ws/runs/case-x', as_of: '2026-11-27T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: {
+        call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' },
+        crux: [],
+        gaps: [],
+        ask: {
+          question: 'Pick route',
+          recommended: 'Opt 1',
+          options: [
+            { label: 'Opt 1' },
+            { label: 'Opt 2' },
+            { label: 'Opt 3' },
+            { label: 'Opt 4' },
+          ],
+        },
+      },
+      process: { level: 'decision', steps: [] },
+      ask: { hitl: null },
+      final: { exists: false },
+    },
+  });
+  const renderAll = async (node) => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return Promise.all(node.map(renderAll));
+    if (typeof node.type === 'function') {
+      const mergedProps = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return renderAll(await settle(runtime, node.type, mergedProps));
+    }
+    return {
+      ...node,
+      props: node.props ? { ...node.props, children: await renderAll(node.props.children) } : node.props,
+      kids: await renderAll(node.kids),
+    };
+  };
+  const toggleBtn = await renderAll(docTree);
+  const foldMatch = JSON.stringify(toggleBtn).includes('"aria-expanded":false');
+  assert.ok(foldMatch, 'AskOptions fold toggle button marks aria-expanded: false');
   runtime.dispose();
 });
 

@@ -148,6 +148,7 @@ export function Tag(props) {
             key: 'more',
             variant: 'ghost',
             size: 'sm',
+            'aria-expanded': false,
             onClick: function () { setExpanded(true); },
           }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
         } else if (expanded && view.total > ASK_LIMIT) {
@@ -155,6 +156,7 @@ export function Tag(props) {
             key: 'less',
             variant: 'ghost',
             size: 'sm',
+            'aria-expanded': true,
             onClick: function () { setExpanded(false); },
           }, tr(t, 'ask.showLess')));
         }

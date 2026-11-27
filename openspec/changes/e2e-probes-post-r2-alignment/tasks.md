@@ -12,12 +12,12 @@
 
 ## Delivery Record
 
-- 外部行为: `journey.mjs` (`J4`/`J5`/`J9`/`J13`) 与 `cockpit-shot.mjs` 对齐当前 HEAD 客户端契约与 `runs/<slug>` 工作区解析，并在导航失败时返回非 0 退出码；未改动任何产品运行时代码。
-- 影响面: `probes/e2e/journey.mjs`, `probes/e2e/cockpit-shot.mjs`, `tests/checks/e2e/probes-ia.test.mjs`
+- 外部行为: `journey.mjs` (`J1`/`J4`/`J5`/`J9`/`J13`) 与 `cockpit-shot.mjs` 对齐当前 HEAD 客户端契约与 `runs/<slug>` 工作区解析并在失败时非 0 退出；同时修复 Cordis 严格代理下可选 `uiWorkspace` 未注入导致的 Web 启动失败，并为 `AskOptions` 折叠按钮补充 `aria-expanded`。
+- 影响面: `probes/e2e/journey.mjs`, `probes/e2e/cockpit-shot.mjs`, `tests/checks/e2e/probes-ia.test.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/contracts/cockpit-cases-client.spec.mjs`
 - 验收面: L2
-- 证据等级: live Chrome probe + deterministic test
-- 实际跑了什么: pending
-- 证据坐标: `tests/checks/e2e/probes-ia.test.mjs` :: `journey J4/J5/J9/J13 selectors and cockpit-shot run-path workspace resolution match HEAD`
+- 证据等级: deterministic test
+- 实际跑了什么: pending live verification
+- 证据坐标: `tests/checks/e2e/probes-ia.test.mjs` :: `journey J4/J5/J9/J13 selectors and cockpit-shot run-path workspace resolution match HEAD` and `tests/contracts/cockpit-cases-client.spec.mjs` :: `apply activates cleanly on a strict Cordis Context proxy before uiWorkspace is provided`
 - 先红检查: `node --test tests/checks/e2e/probes-ia.test.mjs` (1 fail before fix)
 - 未执行的检查: none
 

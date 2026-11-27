@@ -19,13 +19,24 @@ After the Wave 2 UX/UI bug fixes (`BUG-291..300`), several selectors and expecta
 - Update `J4`, `J5`, `J9`, and `J13` in `probes/e2e/journey.mjs` to match the post-R2 client DOM and server contract.
 - Update `probes/e2e/cockpit-shot.mjs` to resolve parent workspace from `--workspace .../runs/<slug>`, target `<slug>` inside Cases, and throw explicit errors on failed workspace/sidebar/view navigation.
 - Add `tests/checks/e2e/probes-ia.test.mjs` regression coverage.
-- 明确不做：不修改业务源码、OpenSpec 规范或产品客户端代码。
+- Read optional Cordis host services (`uiWorkspace`, optional plugins) solely via `get(...)` instead of falling back to direct un-injected property reads on Cordis `ctx` / `scope` proxies, and mark `AskOptions` fold toggle buttons with `aria-expanded` for accessibility and unambiguous E2E distinction from HITL answer controls.
+- 明确不做：不改变 `vendor/dsh` 主程序或扩展其插件契约。
+
+## Capabilities
+
+### New Capabilities
+
+- none
+
+### Modified Capabilities
+
+- `cockpit`: strict Cordis proxy optional-service activation and `AskOptions` fold-button `aria-expanded` accessibility
 
 ## Impact
 
-- Owner files: `probes/e2e/journey.mjs`, `probes/e2e/cockpit-shot.mjs`, `tests/checks/e2e/probes-ia.test.mjs`
-- Compatibility: Probe alignment only; `--no-spec` per `BUG-302`.
-- Acceptance: `node --test tests/checks/e2e/probes-ia.test.mjs && pnpm typecheck`, `pnpm backlog:prove-red BUG-302-e2e-probes-post-r2-journey-and-cockpit-shot-regressions`, plus live isolated Chrome run of `dsh-page.mjs`, `journey.mjs` (19/19), and `cockpit-shot.mjs`.
+- Owner files: `probes/e2e/journey.mjs`, `probes/e2e/cockpit-shot.mjs`, `tests/checks/e2e/probes-ia.test.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/contracts/cockpit-cases-client.spec.mjs`
+- Compatibility: Probe alignment plus non-breaking client activation & accessibility fix.
+- Acceptance: `node --test tests/checks/e2e/probes-ia.test.mjs tests/contracts/cockpit-cases-client.spec.mjs && pnpm typecheck`, `pnpm backlog:prove-red BUG-302-e2e-probes-post-r2-journey-and-cockpit-shot-regressions`, plus live isolated Chrome run of `dsh-page.mjs` (9/9), `journey.mjs` (19/19), and `cockpit-shot.mjs`.
 
 ## Decomposition
 
