@@ -16,6 +16,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { CockpitShell, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { fileURLToPath } from 'node:url';
 import { writeProbeReport } from './report.mjs';
 
@@ -52,7 +55,7 @@ function resolveReact() {
   return { react: createRequire(path.join(ROOT, 'package.json'))(react), reactDom };
 }
 
-const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/client.js'), 'utf8');
+const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/client/client.js'), 'utf8');
 
 function clientModule(React) {
   const source = CLIENT_SOURCE;
@@ -341,9 +344,10 @@ function run() {
     ask: null,
     legacy: false,
   };
-  const document = client.decisionDocument({ t, p: projection, cwd: '/fixture/case-fixture', locale: active });
-  const surface = client.CockpitShell({ kind: 'decision', children: document });
-  const css = String(client.SURFACE_CSS) + THEME;
+  setReact(React);
+  const document = decisionDocument({ t, p: projection, cwd: '/fixture/case-fixture', locale: active });
+  const surface = CockpitShell({ kind: 'decision', children: document });
+  const css = String(SURFACE_CSS) + THEME;
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body>${renderToStaticMarkup(surface)}</body></html>`;
   const dir = path.dirname(out);
   fs.mkdirSync(dir, { recursive: true });

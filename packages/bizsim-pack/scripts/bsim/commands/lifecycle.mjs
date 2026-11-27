@@ -81,7 +81,7 @@ export const init = {
       bpPath,
       runType,
       language: delivery.language,
-      languageSource: delivery.source,
+      languageSource: /** @type {any} */ (delivery.source),
       question,
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);

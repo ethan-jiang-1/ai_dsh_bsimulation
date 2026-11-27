@@ -132,6 +132,61 @@ function withoutDiffFences(text) {
   return out.join('\n');
 }
 
+/**
+ * Requirements in `openspec/specs/<cap>/spec.md` whose text is already replaced
+ * or removed by an active change in `openspec/changes/<id>/specs/<cap>/spec.md`.
+ * `openspec/AGENTS.md` forbids editing `openspec/specs/` before archive, while an
+ * applied change has already moved or removed the file on disk; scanning the
+ * active delta holds the replacement to the live tree, and archive merges it.
+ */
+function supersededSpecRequirements(root) {
+  const out = new Map();
+  const changesDir = path.join(root, 'openspec/changes');
+  if (!exists(changesDir)) return out;
+  for (const change of fs.readdirSync(changesDir, { withFileTypes: true })) {
+    if (!change.isDirectory() || change.name === 'archive') continue;
+    const specsDir = path.join(changesDir, change.name, 'specs');
+    if (!exists(specsDir)) continue;
+    for (const cap of fs.readdirSync(specsDir, { withFileTypes: true })) {
+      if (!cap.isDirectory()) continue;
+      const deltaFile = path.join(specsDir, cap.name, 'spec.md');
+      if (!exists(deltaFile)) continue;
+      let deltaText = '';
+      try {
+        deltaText = fs.readFileSync(deltaFile, 'utf8');
+      } catch {
+        continue;
+      }
+      const targetRel = `openspec/specs/${cap.name}/spec.md`;
+      for (const block of deltaText.split(/^## /m).slice(1)) {
+        const heading = block.split('\n', 1)[0].trim();
+        if (!/^(?:MODIFIED|REMOVED)\s+Requirements/i.test(heading)) continue;
+        for (const req of block.matchAll(/^### Requirement:\s*(.+?)\s*$/gm)) {
+          if (!out.has(targetRel)) out.set(targetRel, new Set());
+          out.get(targetRel).add(req[1]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function withoutSupersededRequirements(text, superseded) {
+  if (!superseded || superseded.size === 0) return text;
+  const out = [];
+  let skip = false;
+  for (const line of String(text).split('\n')) {
+    const req = /^### Requirement:\s*(.+?)\s*$/.exec(line);
+    if (req) {
+      skip = superseded.has(req[1]);
+    } else if (/^##\s+/.test(line)) {
+      skip = false;
+    }
+    if (!skip) out.push(line);
+  }
+  return out.join('\n');
+}
+
 /** Generated or local-only trees: a doc may name them even when a clone is empty. */
 const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
 
@@ -223,6 +278,7 @@ export function checkDocsLinks(root) {
       if (!live) errors.push(`${rel} -> KNOWN ${id[1]} is not a live bug card`);
     }
   }
+  const supersededSpecs = supersededSpecRequirements(root);
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
     // Archive is history: an old change's test paths were true when it landed,
@@ -231,7 +287,8 @@ export function checkDocsLinks(root) {
     // returns backslashes on Windows, which would silently lapse them.
     const rel = path.relative(root, file).split(path.sep).join('/');
     if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
-    const text = withoutDiffFences(fs.readFileSync(file, 'utf8'));
+    const rawText = withoutSupersededRequirements(fs.readFileSync(file, 'utf8'), supersededSpecs.get(rel));
+    const text = withoutDiffFences(rawText);
     const re = /\]\(([^)]+)\)/g;
     let match;
     while ((match = re.exec(text))) {

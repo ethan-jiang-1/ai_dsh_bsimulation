@@ -51,6 +51,7 @@ export function caseReadiness(t, ready) {
     }
 
     export function groupCases(cases, currentCwd) {
+      /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
       var groups = { needsYou: [], active: [], closed: [] };
       var current = normalizePath(currentCwd);
       for (var index = 0; index < cases.length; index += 1) {

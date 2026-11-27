@@ -15,7 +15,7 @@ export const brief = {
     if (flags.write) {
       assertAgentPack(runDir);
       const result = writeBrief(runDir);
-      if (!result.ok) throw new Error(result.errors.join('; '));
+      if (!result.ok) throw new Error((result.errors ?? []).join('; '));
       process.stdout.write(`${result.digest}\n`);
       return 0;
     }

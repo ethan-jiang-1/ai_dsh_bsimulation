@@ -61,7 +61,9 @@ export function findBlockRow(patch, id) {
     return { found: false, unsupported: 'flow-style workspace-controller row' };
   }
   const lines = String(patch ?? '').split('\n');
+  /** @type {{ id: string, documentsDirectory: string | null, disabled: boolean } | null} */
   let current = null;
+  /** @type {{ id: string, documentsDirectory: string | null, disabled: boolean } | null} */
   let result = null;
   for (const line of lines) {
     const indent = indentation(line);

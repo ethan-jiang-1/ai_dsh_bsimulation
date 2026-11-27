@@ -54,6 +54,7 @@ function readRunPhase(runDir) {
  * phase delegates even when an answer file exists.
  */
 export function readHeadlessAnswerBatch(runDir, questions) {
-  if (!['intake', 'framed'].includes(readRunPhase(runDir))) return null;
+  const phase = readRunPhase(runDir);
+  if (!phase || !['intake', 'framed'].includes(phase)) return null;
   return readOperatorAnswerBatch(runDir, questions);
 }

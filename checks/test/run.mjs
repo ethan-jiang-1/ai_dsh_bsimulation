@@ -45,6 +45,7 @@ const COVERAGE = [
   '--test-coverage-include=packages/bizsim-pack/**',
   '--test-coverage-exclude=**/bsim-data-*/**',
   '--test-coverage-exclude=**/src/client/**',
+  '--test-coverage-exclude=packages/bizsim-pack/client/**',
 ];
 // The client half has its own scope and its own 66 branch floor, enforced by
 // `checks/verify/coverage.mjs --client`.

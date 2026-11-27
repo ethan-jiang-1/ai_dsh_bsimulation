@@ -4,35 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 import { checkedFiles, productFiles, SOURCE_ROOTS } from './product-files.mjs';
+import { repoRoot } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
 
 export { checkedFiles, productFiles };
 
-/** Core boundary modules checked under `--strictNullChecks --noImplicitAny false`. */
-export const STRICT_FILES = [
-  'packages/bizsim-pack/src/lib/paths.mjs',
-  'packages/bizsim-pack/src/lib/read.mjs',
-  'packages/bizsim-pack/src/lib/write.mjs',
-  'packages/bizsim-pack/src/lib/brief-core.mjs',
-  'packages/bizsim-pack/src/lib/run-settings.mjs',
-  'packages/bizsim-pack/src/lib/case-archive.mjs',
-  'packages/bizsim-pack/src/lib/case-export.mjs',
-  'packages/bizsim-pack/src/lib/case-ops.mjs',
-  'packages/bizsim-pack/src/cockpit/projection.mjs',
-  'packages/bizsim-pack/src/cockpit/process.mjs',
-  'packages/bizsim-pack/src/cockpit/cases.mjs',
-  'packages/bizsim-pack/src/lib/digest.mjs',
-  'packages/bizsim-pack/src/lib/manual.mjs',
-  'packages/bizsim-pack/src/lib/ledger.mjs',
-  'packages/bizsim-pack/src/lib/session-log.mjs',
-  'packages/bizsim-pack/src/lib/calc.mjs',
-  'packages/bizsim-pack/src/lib/research.mjs',
-  'packages/bizsim-pack/src/hitl/egress.mjs',
-  'packages/bizsim-pack/src/client/surfaces/settings.mjs',
-  'packages/bizsim-pack/src/client/surfaces/process.mjs',
-  'packages/bizsim-pack/src/client/surfaces/actions.mjs',
-];
+/** Every shipped host, CLI, and client module is checked under `--strictNullChecks --noImplicitAny false`. */
+export const STRICT_FILES = checkedFiles(repoRoot());
 
 function resolveTsc(tscPath) {
   let tsc = tscPath;

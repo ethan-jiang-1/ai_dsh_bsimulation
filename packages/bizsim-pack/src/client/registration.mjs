@@ -15,6 +15,8 @@ import { CockpitHub } from './surfaces/cockpit-hub.mjs';
 import { SettingsEntry } from './surfaces/settings.mjs';
 import { ZH } from './dictionaries-zh.mjs';
 import { EN } from './dictionaries-en.mjs';
+import { resetStore } from './store.mjs';
+import { resetSettings } from './settings.mjs';
 
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     export function apply(ctx) {
@@ -69,6 +71,8 @@ import { EN } from './dictionaries-en.mjs';
         return function () {
           if (typeof disposeGuard === 'function') disposeGuard();
           if (typeof disposeStyles === 'function') disposeStyles();
+          resetStore();
+          resetSettings();
         };
       }, 'bizsim: surface styles');
       ctx.effect(function () {

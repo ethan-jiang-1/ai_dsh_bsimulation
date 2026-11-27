@@ -1,6 +1,6 @@
 # src/client — cockpit
 
-`client.js` is the pack's generated browser bundle; its source is the ES module
+`../../client/client.js` is the pack's generated browser bundle; its source is the ES module
 graph in this directory (`pnpm build:client`). The bundle registers
 one unified right-sidebar tab (`bizsim-cockpit` / **BizSim Cockpit**) with
 native `SegmentedTabs` switching **Brief**, **Process**, and **Run settings**,
@@ -47,10 +47,10 @@ no tab label is a literal.
 | `registration.mjs` | `apply` and the slot/registry contributions |
 | `index.mjs` | `createClient(react)`: the module the tests import |
 
-[tests/contracts/client-modules.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/client-modules.spec.mjs) pins the build order (`ORDER` in
-[tools/build/client.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tools/build/client.mjs)), the 400-line budget, and the export shape. The
-generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
-concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
+[tests/contracts/client-modules.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/client-modules.spec.mjs) pins the `rolldown` AST build
+([tools/build/client.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tools/build/client.mjs)), the 400-line budget, and the `{ apply, inject }` export shape. The
+generated `../../client/client.js` is a `window.__ModuleLoader__.load` wrapper compiled
+from `index.mjs` by `rolldown`. The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the cockpit
 projections are read-only, and the client never writes a run file directly.
 The one entry is a new session plus a pasted BP; the Cases page opens existing

@@ -10,7 +10,7 @@
     "scripts/**",
     "src/**",
     "!src/client/**",
-    "src/client/client.js",
+    "client/client.js",
     "cordis.patch.yml",
     "LICENSE",
     "icon.svg",
@@ -19,7 +19,7 @@
   "exports": {
     ".": "./src/index.js",
     "./package.json": "./package.json",
-    "./client": "./src/client/client.js",
+    "./client": "./client/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },

@@ -53,7 +53,9 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       tmp: '',
     };
   });
+  /** @type {string[]} */
   const temps = [];
+  /** @type {typeof plans} */
   const renamed = [];
   try {
     for (const plan of plans) {
@@ -73,7 +75,7 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       const rollbackTmp = tempFor(plan.file);
       try {
         if (plan.existed) {
-          fs.writeFileSync(rollbackTmp, plan.original, { encoding: 'utf8', mode: plan.mode });
+          fs.writeFileSync(rollbackTmp, plan.original ?? '', { encoding: 'utf8', mode: plan.mode });
           if (plan.mode !== 0o600) fs.chmodSync(rollbackTmp, plan.mode);
           rename(rollbackTmp, plan.file);
         } else {

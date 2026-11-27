@@ -11,7 +11,7 @@ import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 
-const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/src/client/client.js', import.meta.url));
+const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/client/client.js', import.meta.url));
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
 
 // The documents suite joins with a space and reads label/value/title props; the

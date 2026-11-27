@@ -123,7 +123,7 @@ supported run forward (new run id, cleared session, current pack identity,
 artifacts or raise the schema.
 
 `agent_pack` records the full, behavior and assets digests. The behavior digest
-covers the installed pack's `package.json`, `cordis.patch.yml`, `presets/`,
+covers the installed pack's `package.json`, `cordis.patch.yml`, `client/`, `presets/`,
 `src/` and `scripts/` — it pins the pack, not the profile or the resolved
 composition. A profile-level `preset-lead` override changes behavior without
 changing the digest or tripping `accept-pack`; that is a deployment choice the

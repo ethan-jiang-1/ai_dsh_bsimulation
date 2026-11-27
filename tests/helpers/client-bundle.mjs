@@ -2,9 +2,18 @@ import fs from 'node:fs';
 
 import { at } from './paths.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { hasDshPrimitives, sessionFileAddress } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
+import { openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+import { CockpitShell, SHELL, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
+import { askOptions, projectionState, relativeTime } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
+import { settingsForSave, settingsLocalePatch } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { briefDocument, briefNotReady, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
 
 /** The generated browser bundle every client contract suite reads as text. */
-export const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
+export const BUNDLE = at('packages/bizsim-pack/client/client.js');
 
 /** Element-only React stub: enough to build a tree, no state or effects. */
 export const elementReact = Object.freeze({
@@ -26,17 +35,33 @@ export const hookedReact = Object.freeze({
 });
 
 /**
- * Install a React stub in the real client module and return its exports, plus
- * the generated bundle text for the suites that assert on the shipped source.
- *
- * The module is imported, not evaluated: `new Function` over the bundle is what
- * let 13 effect/lifecycle bugs pass the contract suites (2026-11-12 wave).
- * `assertReactId` is kept for the documents suite's old signature and is unused:
- * the module receives the stub directly instead of a `require('react')` call.
+ * Install a React stub in the real client module and return `{ apply, inject }`
+ * alongside the internal client modules that keyless contract suites exercise,
+ * plus the generated bundle text for suites that assert on the shipped source.
  */
-export function loadClientBundle({ react = elementReact } = {}) {
+export function loadClientBundle({ react = elementReact, primitives = null } = {}) {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const exported = createClient(react);
+  const plugin = createClient(react, primitives);
+  const exported = {
+    ...plugin,
+    openCase,
+    CockpitShell,
+    SHELL,
+    SURFACE_CSS,
+    askOptions,
+    projectionState,
+    settingsLocalePatch,
+    settingsForSave,
+    settingsEntryLabel,
+    relativeTime,
+    groupCases,
+    briefDocument,
+    briefNotReady,
+    decisionDocument,
+    processDocument,
+    hasDshPrimitives,
+    sessionFileAddress,
+  };
   return { exported, source };
 }
 

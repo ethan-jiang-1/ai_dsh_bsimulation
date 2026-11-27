@@ -102,9 +102,10 @@ export function checkPack(root) {
   if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
   if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');
   if (manifest?.bin !== undefined) errors.push('bin is not allowed: the data CLI is a pack script, not a package bin');
-  for (const rel of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml', 'LICENSE', 'icon.svg', 'locale/*.json']) {
+  for (const rel of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', '!src/client/**', 'client/client.js', 'cordis.patch.yml', 'LICENSE', 'icon.svg', 'locale/*.json']) {
     if (!Array.isArray(manifest?.files) || !manifest.files.includes(rel)) errors.push(`files missing ${rel}`);
   }
+  if (manifest?.exports?.['./client'] !== './client/client.js') errors.push('exports[\'./client\'] must be ./client/client.js');
   if (manifest?.icon !== './icon.svg' || !isRegularFile(path.join(pack, 'icon.svg'))) {
     errors.push('icon.svg missing or manifest.icon is not ./icon.svg');
   }

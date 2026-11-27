@@ -89,7 +89,7 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function isProductFile(rel) {
   return (rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/scripts/'))
-    && rel !== 'packages/bizsim-pack/src/client/client.js';
+    && rel !== 'packages/bizsim-pack/client/client.js';
 }
 
 function isCaseDomainFile(rel) {
@@ -125,7 +125,7 @@ export function scannedFiles(root) {
     out.push(...collectJsFiles(path.join(root, dir), root));
   }
   return out
-    .filter((rel) => rel !== 'packages/bizsim-pack/src/client/client.js' && !CHANNEL_FILES.has(rel))
+    .filter((rel) => rel !== 'packages/bizsim-pack/client/client.js' && !CHANNEL_FILES.has(rel))
     .sort();
 }
 
@@ -816,7 +816,7 @@ export function checkDocumentOnly(root) {
     prodFiles.push(...collectJsFiles(path.join(root, dir), root));
   }
   for (const rel of prodFiles) {
-    if (rel === 'packages/bizsim-pack/src/client/client.js') continue;
+    if (rel === 'packages/bizsim-pack/client/client.js') continue;
     const source = fs.readFileSync(path.join(root, rel), 'utf8');
     errors.push(...violationsIn(source, rel));
     collectExportedPredicates(parseSource(source, rel), rel, predicates);

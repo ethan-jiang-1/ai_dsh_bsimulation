@@ -162,7 +162,7 @@ export const trace = {
       }
       if (facts.cwdMismatch) {
         process.stderr.write(
-          `bsim: WARNING: session ${facts.state.session_id} belongs to ${facts.summary.cwd}, not this run; the timeline below is NOT this run's\n`,
+          `bsim: WARNING: session ${facts.state.session_id} belongs to ${facts.summary?.cwd ?? '(unknown)'}, not this run; the timeline below is NOT this run's\n`,
         );
       }
       const tail = flags.tail === undefined ? 50 : Number(flags.tail);

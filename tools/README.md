@@ -12,7 +12,7 @@ re-run or converged, never "waived". That is the whole difference from
 | [dev/](dev/README.md) | run + act | the tracked developer environment: `env.sh` isolation, the dev GUI wrapper, the headless entry, the hooks, the profile overlays, the vendor build |
 | [`backlog/`](backlog/) | act | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, the frontmatter/card model, the card templates, and `prove-red.mjs` (`pnpm backlog:prove-red`) |
 | [`openspec/`](openspec/) | act | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`) with its pre-archive doc-map guard, archive index (`pnpm openspec:index`) and `delta.mjs` |
-| [`build/`](build/) | act | `pnpm build:client` — writes the generated `src/client/client.js` bundle |
+| [`build/`](build/) | act | `pnpm build:client` — compiles `src/client/index.mjs` via `rolldown` into `packages/bizsim-pack/client/client.js` |
 | [`evidence/`](evidence/) | act | the assembled model-visible surface model and diff (`surfaceOf`/`surfaceDiff`); records a scratch copy under `runtime/`, while the tracked `snapshots/surface/assembled.json` is written only by `checks/release/profile-smoke.mjs --record-surface` |
 | [`release/`](release/) | act | the operate half of the release machinery: `export-dist.mjs`, `dist-refresh.mjs`, `dist-cleanup.mjs`, `manual-facts.mjs`, `market-index.mjs`, `handoff.mjs` (the read-only four-tuple printer; it writes nothing), and the `dirty-guard` they share. The verdict half stays in [`checks/release/`](../checks/release/) |
 

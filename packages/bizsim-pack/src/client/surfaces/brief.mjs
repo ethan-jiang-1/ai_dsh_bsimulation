@@ -297,7 +297,7 @@ function objectRows(value) {
       var runPath = p.run ? p.run.path : null;
       var asOf = p.run.as_of;
       var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
-      var againstItems = []
+      var againstItems = /** @type {string[]} */ ([])
         .concat(objectRows(b.against && b.against.dissent).map(function (item) {
           return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
         }))

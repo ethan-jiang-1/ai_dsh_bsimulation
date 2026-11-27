@@ -7,7 +7,7 @@ const REQUIRED = [
   'cordis.patch.yml',
   'LICENSE',
   'src/index.js',
-  'src/client/client.js',
+  'client/client.js',
   'src/cockpit/routes.mjs',
   'src/hitl/answers.mjs',
   'scripts/bsim/cli.mjs',
@@ -22,13 +22,14 @@ const REQUIRED = [
 
 const FORBIDDEN_PREFIXES = ['runs/', 'runtime/', 'node_modules/', '_backlog/', 'openspec/'];
 const FORBIDDEN_SUFFIXES = ['.tgz', '.log', '.DS_Store'];
-const DECLARED_PREFIXES = ['presets/', 'scaffold/', 'scripts/', 'src/'];
+const DECLARED_PREFIXES = ['client/', 'presets/', 'scaffold/', 'scripts/', 'src/'];
 const DECLARED_FILES = new Set(['package.json', 'cordis.patch.yml', 'LICENSE', 'icon.svg']);
 const NPM_UNCONDITIONAL = new Set(['package.json', 'README.md', 'LICENSE']);
 
 export function isDeclaredSurface(rel) {
-  // The client sources are the build input for the bundle; only the bundle ships.
-  if (rel.startsWith('src/client/')) return rel === CLIENT_BUNDLE;
+  // The client sources are the build input for the bundle; only client/client.js ships.
+  if (rel.startsWith('src/client/')) return false;
+  if (rel.startsWith('client/')) return rel === CLIENT_BUNDLE;
   return DECLARED_FILES.has(rel)
     || DECLARED_PREFIXES.some((prefix) => rel.startsWith(prefix))
     || /^locale\/[^/]+\.json$/.test(rel);
@@ -42,7 +43,7 @@ export function isDeclaredSurface(rel) {
  * packed. This is the clean-tree gate: `files` alone lets `pnpm pack` include an
  * untracked case or probe file under `src/`.
  */
-const CLIENT_BUNDLE = 'src/client/client.js';
+const CLIENT_BUNDLE = 'client/client.js';
 // The client tree ships only the bundle; `exports['./client']` exposes nothing else,
 // so a future asset there would be a build input, not a runtime file.
 /** A shipped document addresses an installed reader: a repository path is a URL, not a checkout path. */
@@ -110,7 +111,7 @@ export function artifactViolations({ files = [], filename = '', name = '', versi
   if (paths.length < 20) errors.push(`tarball has only ${paths.length} files; expected the full pack surface`);
   // The runtime surface: no client build input, no dated record, no repository-only path.
   for (const rel of paths) {
-    if (rel.startsWith('src/client/') && rel !== CLIENT_BUNDLE) {
+    if (rel.startsWith('src/client/')) {
       errors.push(`tarball ships client build input ${rel}; only ${CLIENT_BUNDLE} is loaded by the host`);
     }
     if (rel === 'CHANGELOG.md') {

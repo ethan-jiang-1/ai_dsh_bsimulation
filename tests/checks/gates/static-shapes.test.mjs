@@ -80,7 +80,24 @@ test('the product file list excludes the client half from the coverage floor', (
 test('the shape gate checks the client modules but not the generated bundle', () => {
   const files = checkedFiles(ROOT);
   assert.ok(files.includes('packages/bizsim-pack/src/client/index.mjs'), 'the module graph is shipped source');
-  assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'the bundle is an artifact');
+  assert.equal(files.includes('packages/bizsim-pack/client/client.js'), false, 'the bundle is an artifact');
+  assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'no bundle under src/client');
+});
+
+test('strictFiles check covers all checkedFiles and catches unguarded nullable dereferences', () => {
+  assert.deepEqual(
+    [...STRICT_FILES].sort(),
+    checkedFiles(ROOT),
+    'STRICT_FILES must cover 100% of checkedFiles across host, CLI, and client source modules',
+  );
+  const root = tmp();
+  fs.writeFileSync(
+    path.join(root, 'strict-bad.mjs'),
+    '/** @param {string | null} name */\nexport function len(name) { return name.length; }\n',
+  );
+  const nullable = checkStaticShapes(root, { files: ['strict-bad.mjs'], strictFiles: ['strict-bad.mjs'], types: [] });
+  assert.equal(nullable.ok, false);
+  assert.match(nullable.errors.join('\n'), /TS18047|possibly.*null/i);
 });
 
 test('strictFiles check catches unguarded nullable dereferences and fails on missing strict targets', () => {

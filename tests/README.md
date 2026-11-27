@@ -132,7 +132,7 @@ instrumentation to `packages/bizsim-pack/**` and excludes `src/client/**` — th
 shipped host and CLI; `posttest:coverage` runs the per-file ledger. The client
 half is measured by `pnpm test:coverage:client` (18 modules,
 `lcov-client.info`), and `posttest:coverage:client` runs the same gate against
-it. `packages/bizsim-pack/src/client/client.js` is generated and **not**
+it. `packages/bizsim-pack/client/client.js` is generated and **not**
 instrumented; its modules are. The printed percentages are context, not the
 gate: each file records how many uncovered lines it may have (observed + a
 2-line allowance; 5 for the client), and the total branch floor is 85.5 host /

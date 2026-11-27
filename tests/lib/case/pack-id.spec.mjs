@@ -10,7 +10,7 @@ const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), '
 
 function copyPack() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-id-'));
-  for (const rel of ['package.json', 'cordis.patch.yml', 'presets', 'scaffold', 'src', 'scripts']) {
+  for (const rel of ['package.json', 'cordis.patch.yml', 'client', 'presets', 'scaffold', 'src', 'scripts']) {
     fs.cpSync(path.join(PACK, rel), path.join(root, rel), { recursive: true });
   }
   return root;
@@ -38,8 +38,8 @@ test('the identity digest covers only the files the artifact ships', () => {
   const sameArtifact = packIdentity(root);
   assert.equal(sameArtifact.digest, shipped.digest, 'an excluded file must not move the identity');
   assert.equal(sameArtifact.behaviorDigest, shipped.behaviorDigest, 'an excluded file must not move the behavior digest');
-  // A shipped file still moves it, including the one a negation re-includes.
-  fs.appendFileSync(path.join(root, 'src/client/client.js'), '\n// identity check\n');
+  // A shipped file still moves it, including the generated client bundle.
+  fs.appendFileSync(path.join(root, 'client/client.js'), '\n// identity check\n');
   const edited = packIdentity(root);
   assert.notEqual(edited.digest, shipped.digest);
   fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// identity check\n');

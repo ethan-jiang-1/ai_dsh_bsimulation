@@ -10,13 +10,14 @@ import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
 async function flushMicro() {
   for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
-import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { entry, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
-const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/client/client.js');
 
 function findNode(node, predicate) {
   if (node === null || node === undefined || typeof node !== 'object') return null;
@@ -54,7 +55,7 @@ const loadBundle = () => loadClientBundle({ react: hookedReact }).exported;
 
 test('the pack declares the client bundle and its package edges', () => {
   const pkg = JSON.parse(fs.readFileSync(PACKAGE, 'utf8'));
-  assert.equal(pkg.exports['./client'], './src/client/client.js');
+  assert.equal(pkg.exports['./client'], './client/client.js');
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-renderer'));
@@ -165,10 +166,10 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
   const chipTitles = b.registrations.filter((item) => item.name === 'sidebar.right.pane.tab.title');
   assert.deepEqual(chipTitles.map((item) => item.key), ['dsh-bizsim-pack']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
-  assert.doesNotMatch(b.source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
-  assert.match(b.source, /t\('cases\.title'\)/);
-  assert.match(b.source, /t\('tab\.title'\)/);
-  assert.match(b.source, /t\('tab\.guide'\)/);
+  assert.doesNotMatch(b.source, /['"]BizSim Cases['"]/, 'the Cases title must come from the dictionary, not a literal');
+  assert.match(b.source, /t\(['"]cases\.title['"]\)/);
+  assert.match(b.source, /t\(['"]tab\.title['"]\)/);
+  assert.match(b.source, /t\(['"]tab\.guide['"]\)/);
   assert.doesNotMatch(b.source, /ask_user_question|\bruns\//, 'the tab is read-only and never scans a runs root');
 });
 
@@ -267,7 +268,7 @@ test('the process tab is read-only and does not poll', () => {
   const hubType = b.type('dsh-bizsim-pack');
   assert.equal(hubType.title(''), 'BizSim');
   assert.equal(b.dictionaries().zh['process.title'], '过程');
-  assert.match(b.source, /projectionUrl\([A-Za-z]+, 'process'\)|detail=process/);
+  assert.match(b.source, /projectionUrl\([A-Za-z]+,\s*['"]process['"]\)|detail=process/);
   const processHook = b.source.slice(b.source.indexOf('function useProcess'), b.source.indexOf('function useCases'));
   assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
   assert.doesNotMatch(processHook, /POLL_MS|setTimeout|schedule\(/, 'the process detail must not ride the 2s poll');
@@ -421,7 +422,7 @@ test('the cases page offers prior blank workspace members for retirement', async
 test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);
-  const fetches = [...source.matchAll(/fetch\('([^']+)'/g)].map((match) => match[1]);
+  const fetches = [...source.matchAll(/fetch\(['"]([^'"]+)['"]/g)].map((match) => match[1]);
   assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace']);
   assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
   assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
@@ -431,7 +432,7 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   // caller's own session id so the host can answer which run is current.
   assert.match(
     source,
-    /body: JSON\.stringify\(sessionId \? \{ paths: paths, session: sessionId \} : \{ paths: paths \}\)/,
+    /body:\s*JSON\.stringify\(sessionId\s*\?\s*\{\s*paths(?::\s*paths)?,\s*session:\s*sessionId,?\s*\}\s*:\s*\{\s*paths(?::\s*paths)?\s*\}\)/,
     'the cases request posts its paths and only the optional session id',
   );
   assert.match(source, /openSession\(sessionId\)/);
@@ -439,41 +440,34 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
 
 test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer path', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  assert.match(source, /POLL_MS = 2000/);
+  assert.match(source, /POLL_MS = (?:2000|2e3)/);
   assert.match(source, /var store = \{\}/);
   assert.doesNotMatch(source, /#[0-9a-f]{3,8}\b/i, 'the client must use ui-primitives tokens, not hex');
   assert.doesNotMatch(source, /\bruns\//, 'the client must not scan a runs root');
   assert.doesNotMatch(source, /ask_user_question/, 'the client must not answer HITL');
-  assert.match(source, /name: 'conversation\.view'/);
-  assert.match(source, /id: VIEW_ID/);
+  assert.match(source, /name:\s*['"]conversation\.view['"]/);
+  assert.match(source, /id:\s*VIEW_ID/);
   assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/);
 });
 
 test('the client section map names every section and pins the public exports', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const sections = [...source.matchAll(/^ {4}\/\/ --- (.+?) ---$/gm)].map((match) => match[1]);
-  assert.equal(sections.length, 7, `expected seven sections, found: ${sections.join(' | ')}`);
-  const map = source.match(/\/\/ Section map:([\s\S]*?)\n\s*\n/)?.[1] ?? '';
-  assert.ok(map.length > 0, 'the client lost its section map');
-
-  const aliases = [
-    ['Dictionaries', /dictionaries/i],
-    ['Style tokens and small markup primitives', /UI primitives|style tokens/i],
-    ['Host bridge', /host bridge/i],
-    ['Pure helpers', /pure helpers/i],
-    ['Surface renderers', /surface renderers/i],
-    ['Run settings surface', /run settings surface/i],
-    ['Slot registration', /slot registration/i],
-  ];
-  for (const [section, pattern] of aliases) {
-    assert.ok(sections.some((title) => title.split(':')[0].trim() === section), `section missing: ${section}`);
-    assert.match(map, pattern, `section map does not name: ${section}`);
+  const regions = [...source.matchAll(/^\/\/#region\s+packages\/bizsim-pack\/src\/client\/(.+)$/gm)].map((match) => match[1].trim());
+  for (const required of [
+    'dictionaries-zh.mjs',
+    'dictionaries-en.mjs',
+    'style.mjs',
+    'store.mjs',
+    'helpers.mjs',
+    'surfaces/brief.mjs',
+    'surfaces/settings.mjs',
+    'registration.mjs',
+    'index.mjs',
+  ]) {
+    assert.ok(regions.includes(required), `rolldown bundle missing region for ${required}`);
   }
-  assert.deepEqual(
-    sections.map((title) => title.split(':')[0].trim()),
-    ['Dictionaries', 'Style tokens and small markup primitives', 'Host bridge', 'Pure helpers', 'Surface renderers', 'Run settings surface', 'Slot registration'],
-    'the section map order no longer matches the file order',
-  );
+
+  assert.deepEqual(Object.keys(createClient(hookedReact)).sort(), ['apply', 'inject']);
 
   const exported = Object.keys(loadBundle()).sort();
   assert.deepEqual(exported, [
@@ -503,19 +497,19 @@ test('the cases page shows whether each case is linked to its Lead session', () 
   const src = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(src, /cases\.linked/);
   assert.match(src, /cases\.unlinked/);
-  assert.match(src, /row\.session === 'linked'/);
+  assert.match(src, /row\.session === ['"]linked['"]/);
 });
 
 test('the client renders the blocked route instead of a pending decision', () => {
   const src = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(src, /hitl\.blocked/, 'a blocked route needs its own copy');
-  assert.match(src, /p\.ask\.hitl\.type === 'blocked'/, 'the blocked branch must bypass the pending template');
+  assert.match(src, /p\.ask\.hitl\.type === ['"]blocked['"]/, 'the blocked branch must bypass the pending template');
 });
 
 test('the cases row distinguishes a blocked route from a pending decision', () => {
   const src = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(src, /cases\.blocked/, 'a blocked case needs its own row tag');
-  assert.match(src, /row\.pending === 'blocked'/, 'the blocked tag must not reuse the pending copy');
+  assert.match(src, /row\.pending === ['"]blocked['"]/, 'the blocked tag must not reuse the pending copy');
 });
 
 
@@ -531,9 +525,9 @@ test('a failed projection read becomes an empty state, never a status code', () 
 test('the cockpit panels never print an HTTP status or a raw error body', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.doesNotMatch(source, /projection HTTP/, 'the client still builds a status string');
-  assert.doesNotMatch(source, /'brief\.error'\) \+ \(/, 'a panel still concatenates the raw error');
+  assert.doesNotMatch(source, /['"]brief\.error['"]\) \+ \(/, 'a panel still concatenates the raw error');
   for (const key of ['brief.noCase', 'brief.noCaseHint', 'brief.runSet', 'brief.runSetHint']) {
-    const definitions = [...source.matchAll(new RegExp(`^ *'${key.replaceAll('.', '\\.')}':`, 'gm'))].length;
+    const definitions = [...source.matchAll(new RegExp(`^\\s*['"]${key.replaceAll('.', '\\.')}['"]:`, 'gm'))].length;
     assert.equal(definitions, 2, `${key} must exist in both dictionaries`);
   }
 });
@@ -547,7 +541,8 @@ test('every cockpit panel has the no-case branch wired', () => {
   for (const panel of panels) {
     const start = source.indexOf(panel);
     assert.ok(start >= 0, `missing ${panel}`);
-    const body = source.slice(start, source.indexOf('\n    function ', start + 10));
+    const nextFn = source.indexOf('\nfunction ', start + 10);
+    const body = source.slice(start, nextFn >= 0 ? nextFn : undefined);
     assert.match(body, /projectionState\(/, `${panel} does not consult projectionState`);
     assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
     assert.match(body, /run-set/, `${panel} has no run-set branch: a session opened on the case directory reads as empty`);
@@ -559,7 +554,7 @@ test('the store snapshot carries the classified failure', () => {
   // The panels branch on view.failure.code; a snapshot that drops it silently
   // turns every refusal into the error branch — which is exactly the bug.
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const snapshot = source.match(/function snapshot\(current\) \{([\s\S]*?)\n    \}/)?.[1] ?? '';
+  const snapshot = source.match(/function snapshot\(current\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.ok(snapshot.length > 0, 'projection store lost its snapshot()');
   assert.match(snapshot, /failure:\s*current\.failure/, 'snapshot() drops the failure code');
 });
@@ -657,7 +652,7 @@ test('the client records the interface locale through the settings route', () =>
   assert.equal(b.exported.settingsLocalePatch(null, 'en'), null, 'no snapshot, no patch');
   assert.match(b.source, /useSessionWorkspace\(props\)/, 'the composer entry mounts the locale handoff');
   assert.match(b.source, /useRunSettings\(workspace, locale\)/);
-  assert.match(b.source, /localeSubscribe: localeSubscribe/, 'the entry follows a live locale switch');
+  assert.match(b.source, /localeSubscribe(?::\s*localeSubscribe)?\b/, 'the entry follows a live locale switch');
   assert.match(b.source, /settings\.entry/, 'the page itself has no language control');
   const dict = b.dictionaries();
   assert.equal(dict.zh['settings.locale'], undefined, 'language is not a rendered settings group');
@@ -711,7 +706,7 @@ test('the composer entry names the current pace in both locales', () => {
   // The visible button is the formatter; the registration's own label stays the
   // feature name for host customization and cannot carry a pace.
   assert.match(zh.source, /settingsEntryLabel\(props\.t, view\)/);
-  assert.match(zh.source, /'settings\.entryWith'/);
+  assert.match(zh.source, /['"]settings\.entryWith['"]/);
   const registration = zh.registration('conversation.input.left');
   assert.equal(typeof registration.label, 'function');
 });
@@ -1787,14 +1782,16 @@ test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRe
   const withDsh = loadClientBundle({ react: hookedReact }).exported;
   assert.equal(withDsh.hasDshPrimitives(), false);
 
-  let modExported;
+  let bundleExported;
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
     __ModuleLoader__: {
       load: ({ factory }) => {
-        modExported = factory((id) => id === 'react' ? hookedReact : mockPrimitives);
+        bundleExported = factory((id) => id === 'react' ? hookedReact : mockPrimitives);
       },
     },
   });
+  assert.deepEqual(Object.keys(bundleExported).sort(), ['apply', 'inject']);
+  const modExported = loadClientBundle({ react: hookedReact, primitives: mockPrimitives }).exported;
   assert.equal(modExported.hasDshPrimitives(), true);
   const openCalls = [];
   const openDoc = (sid, rpath, rel) => { openCalls.push({ sid, rpath, rel }); return true; };
@@ -2407,7 +2404,8 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     assert.ok(fetchCount > beforeWsEvent, 'workspaceFiles.changes triggers immediate projection refresh');
 
     // Subagent chat link in processDocument uses exact dsh-resource://subagentchat/session/<child>?parent=<parent>&mode=<mode> grammar
-    const pTree = mod.processDocument({
+    const harness = loadClientBundle({ react: runtime.React }).exported;
+    const pTree = harness.processDocument({
       t: (k) => k, cwd: '/ws', sessionId: 's-live', openResource: (a, o) => openedRes.push({ a, o }),
       p: { run: { id: 'c1', path: '/ws/runs/c1', as_of: '2026-11-26T00:00:00Z' }, provenance: { sources: [] }, audit: { dids: 0, decisions: 0 }, final: { exists: false } },
       d: { scope: { kind: 'simulated' }, phases: [], gates: [], verdicts: [], hitl: [], checks: { total: 0, shown: 0, rows: [] }, subagents: [{ sessionId: 'child-9', mode: 'one-shot', role: 'market' }] },
@@ -2482,10 +2480,13 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
     };
   };
   try {
-    const mod = createClient(runtime.React, {
-      Button: (p) => ({ type: 'dsh-btn', props: p }),
-      Tag: (p) => ({ type: 'dsh-tag', props: p }),
-      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    const { exported: mod } = loadClientBundle({
+      react: runtime.React,
+      primitives: {
+        Button: (p) => ({ type: 'dsh-btn', props: p }),
+        Tag: (p) => ({ type: 'dsh-tag', props: p }),
+        StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+      },
     });
     let currentMounted = 'session-other';
     const mountedListeners = [];
@@ -2589,14 +2590,16 @@ test('DshMarkdown preserves currency dollar signs without hijacking prose boldin
       return { type: 'dsh-md-stub', props: p };
     },
   };
-  let modWithHost;
+  let bundleWithHost;
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
     __ModuleLoader__: {
       load: ({ factory }) => {
-        modWithHost = factory((id) => (id === 'react' ? hookedReact : mockPrimitives));
+        bundleWithHost = factory((id) => (id === 'react' ? hookedReact : mockPrimitives));
       },
     },
   });
+  assert.deepEqual(Object.keys(bundleWithHost).sort(), ['apply', 'inject']);
+  const modWithHost = loadClientBundle({ react: hookedReact, primitives: mockPrimitives }).exported;
 
   const expandTree = (node) => {
     if (node === null || node === undefined || typeof node !== 'object') return node;
@@ -2684,10 +2687,13 @@ test('DecisionView hides CaseProgressDock while active and SURFACE_CSS isolates 
     }),
   });
   try {
-    const mod = createClient(runtime.React, {
-      Button: (p) => ({ type: 'dsh-btn', props: p }),
-      Tag: (p) => ({ type: 'dsh-tag', props: p }),
-      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    const { exported: mod } = loadClientBundle({
+      react: runtime.React,
+      primitives: {
+        Button: (p) => ({ type: 'dsh-btn', props: p }),
+        Tag: (p) => ({ type: 'dsh-tag', props: p }),
+        StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+      },
     });
     assert.match(
       mod.SURFACE_CSS,
@@ -2759,10 +2765,13 @@ test('openCase does not burn one-shot auto-open token before sidebarRight mounts
   let mountedSession = 'session-old';
   const listeners = [];
   try {
-    const mod = createClient(runtime.React, {
-      Button: (p) => ({ type: 'dsh-btn', props: p }),
-      Tag: (p) => ({ type: 'dsh-tag', props: p }),
-      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    const { exported: mod } = loadClientBundle({
+      react: runtime.React,
+      primitives: {
+        Button: (p) => ({ type: 'dsh-btn', props: p }),
+        Tag: (p) => ({ type: 'dsh-tag', props: p }),
+        StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+      },
     });
     const ctx = {
       effect: (fn) => fn(),
@@ -3022,4 +3031,22 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
     runtime.dispose();
     resetStore();
   }
+});
+
+test('disposing the client plugin fiber resets store and settings caches', () => {
+  const { effects } = boot('zh');
+  entry('/ws/runs/case-dispose');
+  markAutoOpenedSession('s-dispose');
+  settingsEntry('/ws');
+  assert.ok(Object.keys(store).length > 0, 'store populated before dispose');
+  assert.equal(hasAutoOpenedSession('s-dispose'), true, 'autoOpenedSessions populated before dispose');
+  assert.ok(Object.keys(settingsCache).length > 0, 'settingsCache populated before dispose');
+
+  for (const eff of effects) {
+    if (typeof eff.dispose === 'function') eff.dispose();
+  }
+
+  assert.equal(Object.keys(store).length, 0, 'disposing client plugin effects must clear store');
+  assert.equal(hasAutoOpenedSession('s-dispose'), false, 'disposing client plugin effects must clear autoOpenedSessions');
+  assert.equal(Object.keys(settingsCache).length, 0, 'disposing client plugin effects must clear settingsCache');
 });

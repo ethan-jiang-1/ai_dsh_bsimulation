@@ -19,6 +19,7 @@ const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 
  * removed in 0.3.0: they fail with a migration message instead of becoming a
  * third discovery contract.
  */
+/** @param {{ explicit?: string | boolean | null }} [options] */
 export function resolveWorkspace({ explicit = null } = {}) {
   if (explicit === true) throw new Error('missing --workspace <dir>');
   if (typeof explicit === 'string' && explicit.trim() !== '') {
@@ -173,7 +174,7 @@ export const index = {
       ...rows.map((row) => {
         if (row.error) return `| ${row.dir} | INVALID | | | | | ${row.error.replaceAll('|', '\\|')} |`;
         const caseLabel = `${row.dir}${row.renamed ? ` [run_id: ${row.run_id}]` : ''}`.replaceAll('|', '\\|');
-        const question = row.question.replaceAll('|', '\\|');
+        const question = (row.question ?? '').replaceAll('|', '\\|');
         return `| ${caseLabel} | ${row.run_type} | ${row.phase} | ${row.status} | ${row.run_schema_version ?? 'legacy'} | ${row.updated_at} | ${question} |`;
       }),
       '',

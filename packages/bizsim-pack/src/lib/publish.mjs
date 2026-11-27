@@ -9,6 +9,7 @@ import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './
 import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
+/** @returns {never} */
 function fail(runDir, message) {
   appendCheckLog(runDir, 'publish', false, message);
   throw new Error(message);
@@ -35,6 +36,7 @@ function isPresentedFinal(event, finalPath, runDir) {
     && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
 }
 
+/** @param {string} runDir @param {string} source @param {any} [expected] */
 function accept(runDir, source, expected = null) {
   const next = mutateState(runDir, (draft) => {
     draft.status = 'accepted_working_view';
@@ -141,7 +143,7 @@ export function publishRun(runDir) {
   } catch (error) {
     fail(runDir, `cannot publish: ${error.message}`);
   }
-  if (!final.isFile) {
+  if (!final || !final.isFile) {
     fail(runDir, 'cannot publish: deliverables/FINAL.md missing');
   }
   if (!state.session_id) {

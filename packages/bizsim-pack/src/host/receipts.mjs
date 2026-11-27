@@ -13,6 +13,7 @@ import { sessionIdOf } from './session-link.mjs';
  * writes `state.json`, and isolates one case's refusal from the rest of the event. A file outside a case, a missing session id, or a
  * malformed event is skipped; publish still has the log fallback.
  */
+/** @param {{ session: any, event: any, onSkip?: ((skip: { path: string, error: string }) => void) | null }} input */
 export function recordPresentEvent({ session, event, onSkip = null }) {
   if (event?.type !== 'deliverables/presented') return [];
   const files = event?.data?.files;

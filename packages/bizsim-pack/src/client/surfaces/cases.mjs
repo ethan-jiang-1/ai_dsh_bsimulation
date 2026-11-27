@@ -27,7 +27,7 @@ export function CaseCard(props) {
     if (event.target !== undefined && event.currentTarget !== undefined && event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       if (typeof event.preventDefault === 'function') event.preventDefault();
-      select();
+      if (select) select();
     }
   } : undefined;
   var cardProps = select
@@ -348,7 +348,7 @@ export function Cases(props) {
     return React.createElement(Section, { key: key, title: label }, React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
       return React.createElement(CaseCard, {
         key: item.row.path, t: t, locale: props.locale, workspace: item.workspace, row: item.row,
-        selected: Boolean(selectedItem) && normalizePath(item.row.path) === normalizePath(selectedItem.row.path),
+        selected: Boolean(selectedItem && normalizePath(item.row.path) === normalizePath(selectedItem.row.path)),
         current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
         busy: opening.id === item.row.path, onSelect: function (nextPath) { setSelectedPath(nextPath); }, open: function () { openItem(item); },
       });

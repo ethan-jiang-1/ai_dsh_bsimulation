@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { projectionState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const BUNDLE = path.join(ROOT, 'packages/bizsim-pack/src/client/client.js');
+const BUNDLE = path.join(ROOT, 'packages/bizsim-pack/client/client.js');
 
 /** D88: the new-simulation first screen states the task before any field. */
 test('onboarding reuses the DSH picker and cancels without writing', () => {
@@ -20,22 +20,25 @@ test('onboarding reuses the DSH picker and cancels without writing', () => {
 
 test('opening a run points its session at the run before opening it', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const enter = source.indexOf("fetch('/bizsim/session/enter'");
+  const enterMatch = /fetch\(['"]\/bizsim\/session\/enter['"]/.exec(source);
+  const enter = enterMatch ? enterMatch.index : -1;
   const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
   assert.ok(enter > 0, 'the client must call the enter route');
   assert.ok(open > enter, 'the session opens only after the binding request');
-  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path, \{/);
-  assert.match(source, /workspacePath: item\.workspace\.path/);
+  assert.match(source, /openSelected\(item\.workspace\.workspaceId,\s*item\.row\.path,\s*\{/);
+  assert.match(source, /workspacePath:\s*item\.workspace\.path/);
 });
 
 test('a refused bind resets and remains retryable', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const enter = source.indexOf("fetch('/bizsim/session/enter'");
-  assert.ok(enter > 0, 'the client must call the enter route');
-  const tail = source.slice(enter, enter + 900);
-  assert.match(tail, /response\.ok/, 'a non-2xx bind must be recognized');
-  assert.match(tail, /bindRef\.current = null/, 'a refused bind must clear the token');
-  assert.match(source, /\[props\.sessionId, cwd, view\.failure\]/, 'the poll must be able to retry the bind');
+  const enterMatches = [...source.matchAll(/fetch\(['"]\/bizsim\/session\/enter['"]/g)];
+  assert.ok(enterMatches.length > 0, 'the client must call the enter route');
+  const retryable = enterMatches.some((match) => {
+    const tail = source.slice(match.index, match.index + 900);
+    return /response\.ok/.test(tail) && /bindRef\.current = null/.test(tail);
+  });
+  assert.ok(retryable, 'a non-2xx bind must be recognized and clear bindRef.current');
+  assert.match(source, /\[\s*props\.sessionId,\s*cwd,\s*view\.failure,?\s*\]/, 'the poll must be able to retry the bind');
 });
 
 test('a no-run response clears the previous projection data', () => {

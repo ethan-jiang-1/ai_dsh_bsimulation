@@ -62,6 +62,48 @@ test('docs-links gate does not rewrite archive history', () => {
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test('docs-links skips a main-spec requirement superseded by an active MODIFIED or REMOVED delta while still checking the delta and sibling requirements', () => {
+  const root = tempRoot();
+  write(root, 'packages/bizsim-pack/client/client.js', '// moved bundle\n');
+  write(root, 'packages/bizsim-pack/src/live.mjs', '// live\n');
+  write(root, 'openspec/specs/distribution/spec.md', [
+    '# distribution Specification',
+    '',
+    '## Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    'Ships `src/client/client.js`.',
+    '',
+    '### Requirement: Unmodified sibling requirement',
+    '',
+    'Ships `src/live.mjs`.',
+    '',
+  ].join('\n'));
+  expectError(checkDocsLinks(root), /inline path src\/client\/client\.js does not resolve/, 'unmodified main spec fails');
+
+  write(root, 'openspec/changes/move-client/specs/distribution/spec.md', [
+    '## MODIFIED Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    'Ships `client/client.js`.',
+    '',
+  ].join('\n'));
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  // A broken path inside the active replacement delta or an unmodified sibling still fails.
+  write(root, 'openspec/changes/move-client/specs/distribution/spec.md', [
+    '## MODIFIED Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    'Ships `client/missing.js`.',
+    '',
+  ].join('\n'));
+  expectError(checkDocsLinks(root), /inline path client\/missing\.js does not resolve/, 'broken path in active delta fails');
+});
+
 test('docs-links fails a glob that matches nothing', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', 'See `tests/lib/*.spec.mjs` for the proof.\n');
