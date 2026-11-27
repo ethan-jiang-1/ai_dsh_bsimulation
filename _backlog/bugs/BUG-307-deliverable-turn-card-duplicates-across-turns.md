@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: deliverable-turn-card-dedup
 ---
 
 # BUG-307: 多回合对话中 DeliverableTurnCard 不会隐藏旧回合交付卡，旧新回合同时重复显示
@@ -47,12 +47,47 @@ fix: none
 
 ## 红绿证据
 
-- 先红:待修复变更补充
-- 后绿:待修复变更补充
-- 变异:`pnpm backlog:prove-red BUG-307-deliverable-turn-card-duplicates-across-turns`
+- 先红: `node --test tests/contracts/cockpit-client.spec.mjs` (`DeliverableTurnCard hides earlier turn card when a later turn mounts in React render-then-effect order` FAIL: `Turn 2 effect must invoke Turn 1 setTick subscriber to schedule hide re-render`)
+- 后绿: `node --test tests/contracts/cockpit-client.spec.mjs` 59/59 PASS + `pnpm typecheck` PASS
+- 变异: `pnpm backlog:prove-red BUG-307-deliverable-turn-card-duplicates-across-turns`
 
 ```diff
-pending
+diff --git a/packages/bizsim-pack/src/client/client.js b/packages/bizsim-pack/src/client/client.js
+index a8b89279..f3560e1f 100644
+--- a/packages/bizsim-pack/src/client/client.js
++++ b/packages/bizsim-pack/src/client/client.js
+@@ -4170,11 +4170,12 @@ function DeliverableTurnCard(props) {
+   React.useEffect(function () {
+     if (sid && seq > (latestTurnBySession[sid] || 0)) {
+       latestTurnBySession[sid] = seq;
+-      var listeners = (turnListenersBySession[sid] || []).slice();
++      var listeners = turnListenersBySession[sid] || [];
+       listeners.forEach(function (fn) { fn(); });
+     }
+     return subscribeTurnUpdate(sid, function () { setTick(function (v) { return v + 1; }); });
+   }, [sid, seq]);
++  if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
+   if (!isBizSimView(view, props)) return null;
+   if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
+   var p = view.data;
+diff --git a/packages/bizsim-pack/src/client/surfaces/ambient.mjs b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index 89a7d6a4..7c092f09 100644
+--- a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -236,11 +236,12 @@ export function DeliverableTurnCard(props) {
+   React.useEffect(function () {
+     if (sid && seq > (latestTurnBySession[sid] || 0)) {
+       latestTurnBySession[sid] = seq;
+-      var listeners = (turnListenersBySession[sid] || []).slice();
++      var listeners = turnListenersBySession[sid] || [];
+       listeners.forEach(function (fn) { fn(); });
+     }
+     return subscribeTurnUpdate(sid, function () { setTick(function (v) { return v + 1; }); });
+   }, [sid, seq]);
++  if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
+   if (!isBizSimView(view, props)) return null;
+   if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
+   var p = view.data;
 ```
 
 ## 修复关联

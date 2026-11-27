@@ -2943,3 +2943,83 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     resetStore();
   }
 });
+
+test('DeliverableTurnCard hides earlier turn card when a later turn mounts in React render-then-effect order', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  let renderingTurn1 = false;
+  let turn1StateUpdates = 0;
+  const origUseState = runtime.React.useState.bind(runtime.React);
+  const trackedReact = {
+    ...runtime.React,
+    useState(initial) {
+      const [val, setVal] = origUseState(initial);
+      const ownedByTurn1 = renderingTurn1;
+      return [val, (...args) => {
+        if (ownedByTurn1) turn1StateUpdates += 1;
+        return setVal(...args);
+      }];
+    },
+  };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      run: { id: 'case-turns', path: '/ws/runs/case-turns', as_of: '2026-11-27T00:00:00Z' },
+      readiness: { state: 'ready' },
+      brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'solid' } },
+      ask: { hitl: null },
+      final: { exists: false },
+    }),
+  });
+  try {
+    const regs = [];
+    const mod = createClient(trackedReact);
+    mod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-turns': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const tailReg = regs.find((r) => r.name === 'conversation.chat.turnTail');
+    assert.ok(tailReg, 'conversation.chat.turnTail slot must be registered');
+    const sharedProps = (seq) => ({
+      sessionId: 's-turns',
+      cwd: '/ws',
+      seq,
+      useSessions: (sel) => sel({ byId: { 's-turns': { cwd: '/ws' } } }),
+    });
+    const el1 = tailReg.component(sharedProps(1));
+    const el2 = tailReg.component(sharedProps(2));
+    const TurnCard1 = () => {
+      renderingTurn1 = true;
+      try {
+        return el1.type(el1.props);
+      } finally {
+        renderingTurn1 = false;
+      }
+    };
+    const TurnCard2 = () => el2.type(el2.props);
+
+    const first = await settle(runtime, TurnCard1, {});
+    assert.ok(first && String(first.props?.className || '').includes('bsim-turn-card'), 'Turn 1 renders .bsim-turn-card when it is latest');
+
+    // Capture Turn 1's state setter inside Turn 1's render context: React re-renders Turn 1
+    // ONLY when Turn 2's commit effect invokes Turn 1's subscribed setTick callback.
+    turn1StateUpdates = 0;
+    const afterTurn2 = await settle(runtime, TurnCard2, {});
+    assert.ok(afterTurn2 && String(afterTurn2.props?.className || '').includes('bsim-turn-card'), 'Turn 2 renders .bsim-turn-card as the latest turn');
+    assert.ok(turn1StateUpdates > 0, 'Turn 2 effect must invoke Turn 1 setTick subscriber to schedule hide re-render');
+    const afterTurn1 = runtime.render(TurnCard1, {});
+    assert.equal(afterTurn1, null, 'Turn 1 hides cleanly after Turn 2 notifies it');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

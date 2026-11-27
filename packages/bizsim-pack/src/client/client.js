@@ -4170,12 +4170,11 @@ function DeliverableTurnCard(props) {
   React.useEffect(function () {
     if (sid && seq > (latestTurnBySession[sid] || 0)) {
       latestTurnBySession[sid] = seq;
-      var listeners = turnListenersBySession[sid] || [];
+      var listeners = (turnListenersBySession[sid] || []).slice();
       listeners.forEach(function (fn) { fn(); });
     }
     return subscribeTurnUpdate(sid, function () { setTick(function (v) { return v + 1; }); });
   }, [sid, seq]);
-  if (sid && seq > (latestTurnBySession[sid] || 0)) latestTurnBySession[sid] = seq;
   if (!isBizSimView(view, props)) return null;
   if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
   var p = view.data;
