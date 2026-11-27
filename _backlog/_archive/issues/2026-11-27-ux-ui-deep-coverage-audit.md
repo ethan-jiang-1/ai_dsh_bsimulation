@@ -1,7 +1,10 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-27
 type: Task
+review: skipped
+reviewed: 2026-11-27
+review_note: audit issue closed after all 9 child bugs (BUG-292..BUG-300) were fixed, proved red->green, and archived
 ---
 
 # Issue: 全量 UX/UI 二轮深水区走查与修复回归验收计划
@@ -32,9 +35,9 @@ type: Task
   - Wave 2b 零工作区冷启动与默认工作区排查；
   - Wave 2a 真宿主深水矩阵（浮层、`Cases -> 打开` 3 分支、`not_ready` 缺失 `FINAL`、`case-symlink` 分屏、`390×844` 窄屏预览）；
   - Wave 3 受控模型测出 `BUG-282`（单案工作区 H0 确认前保持静默通过，见 `runtime/e2e/audit-r2/wave3/02-h0-before-confirm-quiet.png`），后在长时间自动回合中中断。
-- **已立案二轮 Bug 卡（9 张：`BUG-292`..`BUG-300`）**：
-  - 产品 / 宿主界面缺陷（8 张）：[BUG-292](../bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md)（P1 安全穿透）、[BUG-293](../bugs/BUG-293-real-default-workspace-still-errors-run-settings.md)（P1 默认工作区误报）、[BUG-294](../bugs/BUG-294-cases-open-unlinked-or-stale-session-still-blank-hero.md)（P1 未挂接/失效会话仍空白 Hero）、[BUG-295](../bugs/BUG-295-floating-popovers-ignore-escape-and-outside-click.md)（P1 双浮层无法 Esc/点外关）、[BUG-296](../bugs/BUG-296-mobile-390px-cases-detail-overlaps-card-button.md)（P1 390px 预览叠压按钮）、[BUG-297](../bugs/BUG-297-process-subagent-chat-links-dead-server-contract.md)（P2 子代理死契约）、[BUG-298](../bugs/BUG-298-not-ready-final-link-opens-missing-file-preview.md)（P2 `not_ready` 死链）、[BUG-299](../bugs/BUG-299-cases-pick-project-stuck-creating-in-web.md)（P2 选目录按钮卡死）；
-  - 正式探针失效（1 张）：[BUG-300](../bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md)（P1 `dsh-page` / `journey J1-J2` / `cockpit-shot`）。
+- **已立案二轮 Bug 卡（9 张：`BUG-292`..`BUG-300`，均已修复并归档）**：
+  - 产品 / 宿主界面缺陷（8 张）：[BUG-292](../_archive/bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md)（P1 安全穿透）、[BUG-293](../_archive/bugs/BUG-293-real-default-workspace-still-errors-run-settings.md)（P1 默认工作区误报）、[BUG-294](../_archive/bugs/BUG-294-cases-open-unlinked-or-stale-session-still-blank-hero.md)（P1 未挂接/失效会话仍空白 Hero）、[BUG-295](../_archive/bugs/BUG-295-floating-popovers-ignore-escape-and-outside-click.md)（P1 双浮层无法 Esc/点外关）、[BUG-296](../_archive/bugs/BUG-296-mobile-390px-cases-detail-overlaps-card-button.md)（P1 390px 预览叠压按钮）、[BUG-297](../_archive/bugs/BUG-297-process-subagent-chat-links-dead-server-contract.md)（P2 子代理死契约）、[BUG-298](../_archive/bugs/BUG-298-not-ready-final-link-opens-missing-file-preview.md)（P2 `not_ready` 死链）、[BUG-299](../_archive/bugs/BUG-299-cases-pick-project-stuck-creating-in-web.md)（P2 选目录按钮卡死）；
+  - 正式探针失效（1 张）：[BUG-300](../_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md)（P1 `dsh-page` / `journey J1-J2` / `cockpit-shot`）。
 - **尚未跑完的轻量无模型补丁点**（可按需随时 20 秒补查）：`AskOptions >3` + 960px 宽敏感性表 + `degraded` 红条实拍、`ProcessTab` 真 `blocked`/`rework`/`skipped` 截图、真宿主热切英文右栏、多回合 `DeliverableTurnCard` 去重与纯键盘 `Tab` 遍历。
 
 ## 未决问题
@@ -80,8 +83,16 @@ type: Task
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 本卡为二轮 UX/UI 深水区走查与回归验收计划（`推敲中`）；待 Wave 1–4 实跑完成并收口新发现的 `BUG-*` 卡后，再按严重度与影响面拆分为独立修复 change。
-- not_split_because: 当前阶段只做走查取证与问题立卡，尚未进入修复实施。
-- landing_order: pending
+- why_this_many: none: 二轮走查产出的 9 张缺陷卡（`BUG-292`..`BUG-300`）均已分别独立建修复 change、完成 `prove-red` 并归档；三轮补查已接续立案于 Wave 3 issue。
+- not_split_because: 走查任务本身不直接产出代码 change，交付物为独立 Bug 卡与审计结论。
+- landing_order: n/a
+
+## 落地关联
+
+- change: none (9 child bugs BUG-292..BUG-300 landed and archived independently)
+- AC1: `probes/e2e/dsh-page.mjs`, `probes/e2e/cockpit-shot.mjs` (`BUG-300` archived at `_backlog/_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md`)
+- AC2: `tests/contracts/cockpit-documents.spec.mjs`, `tests/contracts/cockpit-cases-client.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs` (`BUG-292`..`BUG-299` archived under `_backlog/_archive/bugs/`)
+- AC3: `_backlog/_archive/bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md`..`BUG-300` (`BUG-292`..`BUG-300` independently filed, proved red-green, and archived)
+- AC4: `_backlog/_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md` and Wave 3 follow-up issue `_backlog/issues/2026-11-27-ux-ui-round3-unvisited-surfaces-audit.md`
