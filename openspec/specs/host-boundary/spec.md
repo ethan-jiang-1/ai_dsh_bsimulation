@@ -106,10 +106,11 @@ or the event is malformed.
 ### Requirement: The bundle defaults the GUI to Chinese
 
 The BizSim bundle SHALL set `locale.preference: zh` as the composition base
-through DSH's public `locale` config entry. A profile patch, a user Settings
-preference, or a CLI patch SHALL win over that base. The pack SHALL NOT call
-`setLocale` and SHALL NOT write a user settings document or profile patch.
-English SHALL remain selectable.
+through DSH's public `locale` config entry, guarded against
+`@deepseek-ai/dsh-client-locale`'s `Config` schema so `preference` remains its
+sole field. A profile patch, user Settings preference, or CLI patch SHALL win
+over that base; the pack SHALL NOT call `setLocale` or write user/profile
+files, and English SHALL remain selectable.
 
 #### Scenario: A fresh profile
 
@@ -136,6 +137,11 @@ English SHALL remain selectable.
 
 - **WHEN** the pack is installed into a profile with no locale preference
 - **THEN** the effective base is `zh`; the user can switch in Settings
+
+#### Scenario: Upstream locale Config schema matches the bundle row keys
+
+- **WHEN** `@deepseek-ai/dsh-client-locale` exports its `Config` schema
+- **THEN** its declared keys equal `['preference']`, matching the keys supplied by `cordis.patch.yml`
 
 ### Requirement: The host half binds a session to its run bundle
 

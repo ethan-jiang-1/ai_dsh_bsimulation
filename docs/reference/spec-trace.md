@@ -139,6 +139,8 @@ block instead of scanning the whole table.
 | distribution | A case's agent identity is the whole tuple | `tests/lib/gates/agent-pack.e2e.mjs` :: a different agent_pack name or asset digest is a mismatch |
 | distribution | The decision page never renders a case scalar as structure | `tests/lib/delivery/pack.e2e.mjs` :: a brief the gate rejects renders as degraded, never as a clean page |
 | distribution | BizSim presets declare non-interleaving order and localized jargon-free descriptions | `tests/contracts/presets.spec.mjs` :: presets define localized descriptions and avoid exposing internal worker presets without clear framing |
+| distribution | Pack peerDependencies and root devDependencies mirror declared host packages | `tests/checks/gates/framework.test.mjs` :: checkPack enforces exact peerDependencies and root devDependencies mirroring against patches and client.inject |
+| distribution | Shipped preset patches and skill catalogs stay within resident context byte ceilings | `tests/contracts/presets.spec.mjs` :: assembled resident prompt surface stays within lead, total patch, and skill catalog byte ceilings |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |

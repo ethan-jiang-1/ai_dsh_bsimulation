@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Task
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:b394763e-a279-4792-8ec3-1eff0e896d74
+review_note: Reviewed Wave 2 exact patch-to-peerDependencies and root devDependencies mirroring, CHARTER s3 type guards, resident context byte ceilings, and upstream locale Config schema guard
 ---
 
 # Issue: 收敛宿主 peerDependencies/devDependencies 精确镜像、常驻上下文预算与 locale Schema 守卫
@@ -54,7 +58,7 @@ type: Task
 
 ## 落地关联
 
-- change: `pack-peers-and-context-budget` (applied)
+- change: `pack-peers-and-context-budget` (archived 2026-11-28)
 - AC1: `tests/checks/gates/framework.test.mjs` :: `checkPack enforces exact peerDependencies and root devDependencies mirroring against patches and client.inject`
 - AC2: `tests/contracts/presets.spec.mjs` :: `assembled resident prompt surface stays within lead, total patch, and skill catalog byte ceilings`
 - AC3: `tests/contracts/locale-default.spec.mjs` :: `upstream @deepseek-ai/dsh-client-locale Config schema exposes only preference so wholesale row override is safe`
