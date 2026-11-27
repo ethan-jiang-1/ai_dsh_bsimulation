@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: mobile-cases-detail-no-overlap
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - Cases responsive 820px rule avoids fixed overlapping two-row compression) -> GREEN
 ---
 
 # BUG-296: 390px 窄屏在 Cases 选中预览时，详情面板顶部与列表卡片按钮上下叠压遮挡
