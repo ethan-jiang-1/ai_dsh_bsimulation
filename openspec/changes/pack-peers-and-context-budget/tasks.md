@@ -10,7 +10,7 @@
 
 - [x] 2.1 在 `tests/contracts/presets.spec.mjs` 先写常驻字节预算硬上限断言（`lead.patchBytes <= 6200`、`totals.patchBytes <= 16500`、`totals.skillCatalogBytes <= 2200`）并观察当前 `6899` / `17002` 红灯
 - [x] 2.2 精简 `packages/bizsim-pack/presets/lead/preset.patch.yml` 冗余叙述，同步在 `checks/release/profile-smoke.mjs` 增加相同字节上限门禁，运行 `node checks/release/profile-smoke.mjs --record-surface` 更新 `snapshots/surface/assembled.json`（`lead.patchBytes = 5420`、`totals.patchBytes = 15523`），并更新 `checks/test/suite-census.json`（`docs/reference/spec-trace.md` 于归档合并主规格时同步写入）
-- [ ] 2.3 提交包改动后运行 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 刷新分发摘要与变异基线，并实跑完整 `pnpm test:checks` 与 `pnpm verify` 确认零红灯零警告
+- [x] 2.3 提交包改动后运行 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 刷新分发摘要与变异基线，并实跑完整 `pnpm test:checks` 与 `pnpm verify` 确认零红灯零警告
 
 ## 3. Sighting
 
