@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: presets-localized-and-worker-scoping
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED->GREEN; presets, surface, executive-language, and typecheck PASS
 ---
 
 # BUG-304: Preset 描述硬编码中文且 4 个内部子代理预设穿插暴露在主对话选择器

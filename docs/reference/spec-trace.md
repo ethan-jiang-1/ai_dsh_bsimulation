@@ -137,6 +137,7 @@ block instead of scanning the whole table.
 | distribution | Shipped carriers name the phase and gate contract | `tests/contracts/carrier-consistency.spec.mjs` :: every phase reachable from the state model is reachable from a shipped Lead skill |
 | distribution | A case's agent identity is the whole tuple | `tests/lib/gates/agent-pack.e2e.mjs` :: a different agent_pack name or asset digest is a mismatch |
 | distribution | The decision page never renders a case scalar as structure | `tests/lib/delivery/pack.e2e.mjs` :: a brief the gate rejects renders as degraded, never as a clean page |
+| distribution | BizSim presets declare non-interleaving order and localized jargon-free descriptions | `tests/contracts/presets.spec.mjs` :: presets define localized descriptions and avoid exposing internal worker presets without clear framing |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
