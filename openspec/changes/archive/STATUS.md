@@ -146,6 +146,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-14-grammar-corpus` — rule corpus plus the ten-defect kill-rate baseline.
 - `2026-11-14-research-thread-depth` — D136 thread tree closed at one optional level; two-way shelf index; asset groups need two files.
 - `2026-11-14-closeout-proof-ratchet` — D138 closeout diff/AC reconciliation, runtime skip_specs ban, and seam-matched proof guard.
+- `2026-11-27-e2e-probes-head-live-alignment` — process-only probe alignment (`BUG-300`): support auto-opened `BizSim`/`Start` right tabs in `page-replay.mjs` and `journey.mjs`, target `[data-sidebar-right-guide-entry="bizsim-cockpit"]` and native `.bsim-segmented [role="tab"]` alongside `.bsim-seg-tab`, and query `.bsim-cases-page` in `shellText('cases')`. No spec delta.
 - `2026-11-27-e2e-probes-unified-ia-sync` — process-only probe alignment (`BUG-290` + `BUG-291`): sync `journey.mjs`, `cockpit-shot.mjs`, `dom-replay.mjs`, and `probes/e2e/README.md` with unified Cases + SegmentedTabs IA, EN `No-go` copy, and dark/radius theme tokens.
 
 ## Load-bearing history — do not move

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: e2e-probes-head-live-alignment
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN + live Chrome dsh-page (ok:true) and cockpit-shot --view process --dark (process-open) verified
 ---
 
 # BUG-300: 正式探针 dsh-page.mjs、journey.mjs(J1/J2) 与 cockpit-shot.mjs(--view process) 在 HEAD 上失败
