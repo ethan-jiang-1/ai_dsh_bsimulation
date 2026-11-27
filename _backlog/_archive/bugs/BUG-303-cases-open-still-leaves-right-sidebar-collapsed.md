@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: cases-open-auto-open-after-adopt
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; cockpit-cases-client and cockpit-client 65/65 PASS
 ---
 
 # BUG-303: Cases 点击打开后右侧栏仍保持折叠且停在「开始」引导页（BUG-294 回归）

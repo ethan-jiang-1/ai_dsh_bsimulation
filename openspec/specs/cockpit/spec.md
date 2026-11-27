@@ -1364,3 +1364,12 @@ When multiple `DeliverableTurnCard` instances mount across turns in the same bou
 
 - **WHEN** Turn 1 (`seq: 1`) mounts and settles, and Turn 2 (`seq: 2`) subsequently mounts and runs its effect for the same `sessionId`
 - **THEN** `latestTurnBySession[sessionId]` advances inside Turn 2's effect, Turn 1's listener fires, and Turn 1 re-renders to `null` while Turn 2 renders `.bsim-turn-card`
+
+### Requirement: Right-sidebar auto-open waits for surface adoption before consuming its one-shot token
+
+`triggerAutoOpenWhenMounted` and `useOneShotAutoOpen` SHALL mark a session as auto-opened only after `sidebarRight.openTab` returns without throwing, and SHALL retry on bounded timers while `sidebarRight.mounted` stays on that session when `openTab` throws before `adopt(sessionId)` completes.
+
+#### Scenario: Delayed surface adoption retries and opens BizSim once
+
+- **WHEN** `openCase` transitions `sidebarRight.mounted` to the opened session before `sidebarRight` adopts its React surface so initial `openTab` calls throw
+- **THEN** the one-shot auto-open token remains unconsumed across failed attempts, bounded retries invoke `sidebarRight.openTab(KIND, { params: { section: 'brief' } })` once adoption succeeds, and subsequent renders do not re-open it
