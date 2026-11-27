@@ -9,7 +9,7 @@
 
 - [x] 2.1 在 `tests/cli/doctor-checks.e2e.mjs`、`tests/cli/setup-data.e2e.mjs` 与 `tests/contracts/doc-contract.spec.mjs` 先写红灯测试：断言 `doctor` 不再输出 `mode`/`confinement`、对 `0644` 或符号链接 `.credentials.yaml` 报 `FAIL credentials`、对 `0600` 或缺失报 `PASS credentials`，且 `doctor --data` 与数据卡包含 `credentials`
 - [x] 2.2 更新 `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` 与 `docs/architecture/data-and-storage.md`、`docs/distribution/standalone.md`、`docs/engineering/dev-environment.md`、`README.md`、`packages/bizsim-pack/README.md`，刷新 `checks/test/suite-census.json`
-- [ ] 2.3 提交包改动后运行 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 刷新分发摘要与变异基线，并实跑 `pnpm verify` 与相关测试车道
+- [x] 2.3 提交包改动后运行 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 刷新分发摘要与变异基线，并实跑 `pnpm verify` 与相关测试车道
 
 ## 3. Sighting
 
