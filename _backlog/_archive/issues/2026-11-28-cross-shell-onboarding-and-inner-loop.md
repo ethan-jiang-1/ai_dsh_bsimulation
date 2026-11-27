@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Task
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:751649d8-07a3-4f4f-aa1b-96b188ca43a8
+review_note: Reviewed Wave 1 cross-shell env.sh, PATH dsh auto-discovery, inner-loop census warning, CI smoke/mutants, vendor upgrade-guide gate, and zero-warning surface/ledger cleanup
 ---
 
 # Issue: 跨壳开发入口、内环单车道体验、CI 烟测门禁与表面噪声收敛
@@ -56,7 +60,7 @@ type: Task
 
 ## 落地关联
 
-- change: `cross-shell-onboarding-and-inner-loop` (proposed)
+- change: `cross-shell-onboarding-and-inner-loop` (archived 2026-11-28)
 - AC1: `tests/checks/dev/fresh-start.test.mjs` :: `tools/dev/env.sh sources cleanly in bash and zsh without mutating caller set -u` & `resolveInstalledDshBin finds PATH dsh while skipping directories and checkout shims, and live docs carry no type -P bashism`
 - AC2: `tests/checks/test/suite-discovery.test.mjs` :: `single-lane inner loop warns on suite-census drift without blocking, while --all and --list still fail exit 2`
 - AC3: `.github/workflows/release-canary.yml` (`dom-smoke` on `push`, `pnpm test:mutants` in `keyless`, `pnpm test:page:dsh` without `type -P`)
