@@ -16,7 +16,7 @@ test('the dev launcher performs only the native DSH order', () => {
 });
 
 test('the dev guide states the native order and the wrapper boundary', () => {
-  const guide = read('docs/guides/63-dev-environment.md');
+  const guide = read('docs/engineering/dev-environment.md');
   assert.match(guide, /profile → install → `dsh --profile bizsim`/, 'the guide must name the native order');
   assert.match(guide, /performs exactly those three steps/, 'the guide must enumerate the three host steps');
   assert.match(guide, /not a second launch order/, 'the guide must say the wrapper is not a launch order');

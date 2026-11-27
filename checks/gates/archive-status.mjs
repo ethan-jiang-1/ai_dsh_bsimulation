@@ -1,7 +1,7 @@
 /**
  * Audit `openspec/changes/archive/STATUS.md`, the hand-written reading map of
  * the archive. The map has no generator; this predicate keeps it tied to the
- * directory and to `docs/decisions.md`.
+ * directory and to `docs/reference/decisions.md`.
  *
  * Consumed by the `openspec` gate and by `tools/openspec/archive-change.mjs`;
  * it has no CLI of its own.
@@ -10,7 +10,7 @@
  * - every change named in STATUS.md resolves to an archived change;
  * - every superseded/amended row has a proposal banner, and every banner has a row;
  * - the process-only list is exactly the set of archived changes with no spec delta;
- * - every D-id named as a successor resolves in docs/decisions.md;
+ * - every D-id named as a successor resolves in docs/reference/decisions.md;
  * - every relative link in STATUS.md resolves.
  */
 import fs from 'node:fs';
@@ -60,7 +60,7 @@ function specDelta(dir) {
 }
 
 function decisionIds(root) {
-  const file = path.join(root, 'docs/decisions.md');
+  const file = path.join(root, 'docs/reference/decisions.md');
   if (!fs.existsSync(file)) return new Set();
   // History reads both tables: a successor may itself have been retired later.
   return new Set(parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => row.id));

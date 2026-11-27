@@ -36,15 +36,15 @@ plus the `skillsScope` record, not the manual.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
   and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);
   issue `--close` itemizes every `ACk: <coordinate>`; skipped checks are named, never hidden.
-- **证明层级:** `run-gates` rows in `docs/spec-trace.md` and `checks/mutants/run.mjs` suites must target
+- **证明层级:** `run-gates` rows in `docs/reference/spec-trace.md` and `checks/mutants/run.mjs` suites must target
   public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.mjs` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note. Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
 - **skip_specs:** docs/tooling/tests only — mechanically forbidden when touching `packages/bizsim-pack/src/`. Archive with `--skip-specs`.
-- **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](../_backlog/methods/bug-fix.md).
-- **决策登记:** a new `D-*` is one row in `docs/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
+- **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](methods/bug-fix.md).
+- **决策登记:** a new `D-*` is one row in `docs/reference/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
 - **skills:** the generic `openspec-*` skills are upstream procedures, not this repo's entry: create only through `pnpm openspec:new`, archive only through `pnpm openspec:archive`, and never sync main specs outside archive. A fresh clone installs them with `openspec update`; `.agents/skills/` is local, not tracked.
 
@@ -61,6 +61,6 @@ pnpm openspec:audit
 ## Pointers
 
 Upstream card: [`_backlog/AGENTS.md`](../_backlog/AGENTS.md). Bridge:
-[`issues-to-openspec`](../_backlog/methods/issues-to-openspec.md). Shape:
+[`issues-to-openspec`](methods/issues-to-openspec.md). Shape:
 [`schemas/bizsim/templates/`](schemas/bizsim/templates/) + `pnpm openspec:check`.
 History: [`changes/archive/STATUS.md`](changes/archive/STATUS.md).

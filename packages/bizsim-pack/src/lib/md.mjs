@@ -1,7 +1,7 @@
 /**
  * Structural reads over an artifact, as fail-closed queries on the grammar parser.
  *
- * The rules live in `docs/design/85-artifact-grammar.md`; the parser lives in
+ * The rules live in `docs/architecture/artifact-grammar.md`; the parser lives in
  * `document.mjs`. Every helper here fails closed with `GrammarError` on a
  * grammar violation (`G4`, `G8`, `G11`-`G13`, `G15`-`G16`, `G21`) rather than
  * answering from raw text or skipping malformed constructs.

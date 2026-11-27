@@ -59,4 +59,4 @@ the imports, so a new verb that skips this page fails the suite.
 
 - The code map: [src/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/README.md)
 - The command surface test: [surface.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/cli/surface.e2e.mjs)
-- The dev loop: [60-dev-loop](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/60-dev-loop.md)
+- The dev loop: [dev-loop](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/dev-loop.md)

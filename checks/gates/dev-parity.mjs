@@ -39,12 +39,12 @@ export function checkDevParity(root) {
   }
   // The product path leads with the host's command; a doc that leads with a
   // local link is describing dev to someone who is not a developer.
-  const authoring = path.join(root, 'docs/guides/62-plugin-authoring.md');
+  const authoring = path.join(root, 'docs/engineering/plugin-authoring.md');
   if (exists(authoring)) {
     const guide = fs.readFileSync(authoring, 'utf8');
     const install = guide.indexOf('## Install shapes');
     if (install < 0) {
-      errors.push('docs/guides/62-plugin-authoring.md lost its "## Install shapes" section');
+      errors.push('docs/engineering/plugin-authoring.md lost its "## Install shapes" section');
     } else {
       const block = guide.slice(install);
       if (!block.includes(HOST_INSTALL)) {

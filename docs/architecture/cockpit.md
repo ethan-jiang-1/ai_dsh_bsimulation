@@ -1,0 +1,205 @@
+# Cockpit (read-only)
+
+> Read when: you are changing the client surfaces or the host projection.
+
+One read-only projection feeds two native surfaces: a compact right-sidebar
+`Brief` and a full `conversation.view` `Decision`. The cockpit never writes a
+run file, never scans a runs root, never adds a second HITL answer path, and
+never duplicates the Team task board.
+
+## Host projection
+
+`src/cockpit/projection.mjs` reads only known bundle files and returns:
+
+```text
+run { id, path, type, iteration, schema, updated_at, as_of },
+readiness { completeness, evidence, judgments, state },
+brief { ...the DECISION.json shape, or null... },
+missing [{ field, why, owner_file, next_action }],
+process { level, steps[], refusals[], gates[], conditions[] },
+ask { question, options, recommended, hitl, recorded },
+provenance { source_digest, sources[], reviewed_by, as_of },
+reliability { evidence { total, usable, conditional, missing, conflicting, state },
+              panel { seats, distribution, state },
+              validation { verdict, iteration, lane, state } },
+audit { dids, sources, decisions, checks },
+final { path, exists },
+legacy,
+errors[]
+```
+
+`legacy` is `run_schema_version < 9`; a v9 run without the brief is `not_ready`
+with `missing: ["brief"]`, never legacy. A truncated `DECISION.json` returns
+`brief: null` + `errors[]`, not a 500. The projection reads no cache and writes
+nothing.
+
+`reliability` is derived, never authored: evidence counts come from
+`basis/basis.json`, seats and the verdict distribution from
+`panel/verdicts/*.json`, and the latest verdict from `pev/a`, the legacy root
+`pev/c`, or the real candidate lane (`candidates/<id>/pev/c/iter-*/VALIDATE.md`,
+read for the confirmed comparison set or the active candidate). A missing input
+degrades its own segment (`unknown` / `missing` / `na`), not the whole
+projection.
+
+The process detail document (`buildProcessDetail`) adds `stage`
+(`done|active|rework|blocked|pending|skipped|na`), `summary { key, params }`, and
+`exception { key, params } | null` per phase. The machine `state`
+(`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
+renders `stage`, and the raw gate attempts stay under `gates[]`.
+
+`src/cockpit/routes.mjs` registers seven routes: four read-only —
+`/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>` (markdown),
+`POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
+project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
+setup record → null) — plus two write routes, `POST /bizsim/cases/new` and
+`POST /bizsim/session/enter`, and `GET/POST /bizsim/run-settings` (one
+workspace-level `runs/_run-settings.json`, no run file; it carries the three
+run defaults plus the `locale` the client observed, which `bsim init` reads when
+`--language` is absent). Every run path must be an absolute directory with
+`state.json` and `RUN_RECORD.md`; anything else is a non-run row or 404. A
+registry row whose path is a run is legacy and is not a project workspace.
+
+## Client surfaces
+
+`src/client/client.js` is the pack's prebuilt client bundle. It injects
+`slots`, `sessions`, `sidebarRightTabs`, `locale`, and `workspaces`.
+
+- **Unified right-sidebar `BizSim Cockpit` (`SegmentedTabs`)**: the single
+  right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 so
+  DSH restores native card descriptions) switches via native `SegmentedTabs`
+  between **Brief**, **Process**, and **Run settings**, and honors
+  `navigation.params.section` (Composer `SettingsEntry` deep-links to
+  `section: 'settings'`). **Brief** is a compact body with the call, up to three
+  crux items (status and falsifier), up to two countercase lines, up to three
+  gaps with impact/owner/due, one reliability line, the ask, the next step, and
+  the FINAL link; no tables and no `phase`/`status`/`schema` words.
+- **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
+  promoted from the narrow right rail to left-sidebar `sidebar.panellist`
+  (`dsh-bizsim-cases`, icon `BizSimMark`) + full-width `main` Master-Detail
+  panel (`ui-schedule` pattern). Left pane holds the D145-compliant New session
+  action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, with
+  `createNewCase` fallback), status filter pills, `Input` search, and
+  workspace-grouped rows; right pane renders a live read-only Brief preview on
+  selection. It still lists **project workspaces**, joins each project to the
+  bounded `/bizsim/cases` response, opens runs via `sessions.create({
+  workspaceId, agentPreset: 'lead' })` + `POST /bizsim/session/enter` +
+  `uiWorkspace.openSession`, never scans `runs/`, and never registers a run as
+  a workspace. Rows group as `待你决定`, `进行中`, and `已关闭`.
+- **One shell**: both sidebar bodies render through `CockpitShell` — a
+  100%-height flex column with a fixed 38px header and a scrolling body (16px
+  inset, 720px reading column, `overscroll-behavior:contain`,
+  `scrollbar-gutter:stable`). The host `.tabBody` clips and never scrolls, so
+  the shell owns containment; a body branch that bypasses it is clipped again.
+- **Visual system**: one token-only `bizsim-` stylesheet injected by
+  `apply(ctx)` (no hex, `0.5px` neutral hairlines, `--dsw-radius-*` corners,
+  `--dsw-alias-state-error-primary`, `color-mix` / `-tertiary` soft fills, and
+  `--dsw-alias-link`) paired with `dsh-primitives.mjs` wrapping shell-static
+  `@deepseek-ai/dsh-client-ui-primitives` (zero runtime npm dep; HTML fallback
+  when absent). `FINAL.md` and case evidence artifacts open in DSH native
+  `ui-sidebar-documentpreview` via `ctx.sidebarRight.openResource` when bound,
+  keeping `/bizsim/final` as fallback. Start-page `guide` entries carry
+  `BizSimMark` icons.
+  **Theme**: the bundle never pins a palette; every color is a `--dsw-alias-*`
+  token, and a dedicated profile keeps `ui-theme preference: system` so light
+  and dark follow the browser. Status tags are colored outlines (transparent
+  fill, 1px colored border, same-color text), which stays legible on both
+  palettes.
+  Timestamps are locale-aware relative copy with the raw ISO on `title`.
+- **One entry**: a new session plus a pasted BP. The Cases page lists and opens
+  existing cases and offers **Choose project folder**; it renders no create form.
+  The Lead creates the case on the project workspace, calls
+  `POST /bizsim/session/enter` to bind the run, and opens it. The host route
+  `POST /bizsim/cases/new` remains for CLI/tests. A new run renders `not_ready`;
+  an existing run keeps its records.
+- **Process tab**: one rail of eight phases rendered from `stage` and
+  `summary { key, params }`; an unresolved `exception` moves to the top block.
+  Gate names, attempts, and the raw `checks` rows live under a collapsed
+  `<details>` ("技术明细"), so the main list never shows `check:*`, `PASS`, or
+  `FAIL`. Verdicts, PEV, HITL, gaps, and the reopen trigger stay outside the
+  fold, with verdict values translated.
+- **Ask options**: the sidebar ask lists every option's label and consequence,
+  tags the recommended and recorded ones, says "未给出推荐" when none is
+  recommended, and folds past three; it never answers. The Decision view shows
+  all options expanded. The fold/marker logic is the exported `askOptions`
+  helper.
+- **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
+  locale label (`决策`/`Decision`), and the full case in a 720px reading column
+  with 16px padding; the change table scrolls in its own `overflow-x:auto`
+  wrapper. The Decision view is selected in the conversation view list; the old
+  `Open full case` button was removed because `activate` does not select a view
+  (BUG-1), so no CTA claims to do it.
+- **One store**: a module-level store keyed by run path holds one projection;
+  both surfaces subscribe. A visible surface polls a conditional GET at ≤2s,
+  pauses when hidden, and refetches on focus. There is no per-surface fetch and
+  no per-session visibility predicate (the slot has none; do not unregister).
+- **Run settings**: a second small cache keyed by workspace holds
+  `_run-settings.json` for both the page and the composer entry. The entry
+  reads `设置 · <pace>` (`Settings · <pace>`; `设置 · 自动` by default) from that
+  cache and shows the bare entry while loading, after a read failure, or after a
+  failed save, so it never claims a pace the file does not have. Selecting
+  `custom` opens a text field and never saves empty text (the route answers 400
+  `custom-requires-text` otherwise); every value resolves through `POSTURE_MAP`
+  in `lib/run-settings.mjs` (`auto` is derived at H0, `custom` becomes the
+  closest enum with its text in `note`), and `named_human` is a first-class
+  evidence option.
+- **Locale and tokens**: a `bizsim` namespace with `zh`/`en`; the surfaces use
+  `ui-primitives` tokens, no hardcoded hex.
+- **Ambient perception & optional host enhancements**: additive slots
+  (`conversation.session.header.utilities`, `conversation.input.dock`,
+  `sidebar.session.row.leading`, `sidebar.session.row.hover`, and
+  `conversation.chat.turnTail`) render read-only status/progress/deliverable
+  cards on bound BizSim sessions and return `null` on non-BizSim or `no-case`
+  sessions; sidebar rows read passive store cache only. Guarded runtime
+  `ctx.inject` mounts `/bizsim` & `/pace` (`commandUi`), `bizsim.cockpit.open`
+  (`shortcuts`), and `workspaceFiles.changes` + `connection/reset`
+  invalidation (`remote`), while Composer `SettingsEntry` adds a split quick
+  pace popover and `ctx.sidebarRight.mounted` drives strict one-shot
+  right-sidebar expand per bound session.
+
+`dsh.client` in `packages/bizsim-pack/package.json` declares the bundle and its
+sidebar/renderer/session/conversation package edges. The pack remains the only
+client owner; no shell fork and no global DSH change.
+
+## Brand
+
+The pack occupies DSH's root-scoped `sidebar.brand.mark`, `sidebar.brand.name`,
+and `conversation.hero.brand.mark` (`priority: -1`) slots: a compass mark and
+`BizSim` in the expanded sidebar, the collapsed rail, and the blank-session
+hero mark, keeping hero copy and host document title (`DSH Local Build`)
+host-owned. No shell fork, no vendor edit.
+
+## Language
+
+The pack bundle sets a **Chinese locale base** through DSH's public `locale`
+entry (`preference: zh`); a profile patch or a user Settings preference is
+applied after the bundle and wins, and the pack never writes a profile/settings
+row or calls `setLocale` (D117). A fresh profile therefore opens `zh`; a user
+who prefers English selects it once in Settings → General, and the preference
+persists. A shared profile with no preference also opens Chinese; that effect is
+documented in the install manual.
+Copy is Chinese prose with English identifiers; the boundary is owned by
+[cockpit-copy](cockpit-copy.md).
+
+## Limits
+
+- The sidebar tab is a page type; it appears as the Start-page capsule and
+  triggers one-shot right-sidebar expansion via `ctx.sidebarRight.mounted` on a
+  bound BizSim session, after which the right-sidebar layout stays user-owned.
+- The Decision view is a tab next to Chat; it replaces chat while reading, which
+  is why the compact surface stays the glance.
+- The host route is a local dev read path and validates only a run bundle; it is
+  not an authenticated multi-tenant API.
+- The cases home reads project workspaces registered in the DSH workspace
+  registry; a new project must be registered (picker or `bsim setup`) before its
+  runs appear. A run is not a workspace; no root scan. A v8 run shows the FINAL
+  link and no readiness word.
+- A live screenshot probe needs a built Web client. The sidebar has no
+  view-selection control; the visible `Decision` tab is the only path. The old
+  `Open full case` button was removed because `activate` does not select a view.
+
+## See also
+
+- [run-state](run-state.md)
+- [cockpit spec](../../openspec/specs/cockpit/spec.md)
+- [cockpit-copy](cockpit-copy.md)
+- [client module map](../../packages/bizsim-pack/src/client/README.md)

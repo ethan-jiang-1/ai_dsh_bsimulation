@@ -62,5 +62,5 @@ pointer, and research materials and historical source/test paths stay exempt.
 Issue/bug: `openspec:archive ... --close --review ...` archives change and card together;
 0-change closes via `backlog:move --status 已结 --review`. Research: `git mv` thread + archive index + `> 归档：`.
 Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Issue bridge:
-[issues-to-openspec](methods/issues-to-openspec.md). Bug method:
-[bug-fix](methods/bug-fix.md). Downstream: [openspec/AGENTS.md](../openspec/AGENTS.md).
+[issues-to-openspec](../openspec/methods/issues-to-openspec.md). Bug method:
+[bug-fix](../openspec/methods/bug-fix.md). Downstream: [openspec/AGENTS.md](../openspec/AGENTS.md).

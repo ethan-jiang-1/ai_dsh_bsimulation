@@ -2,7 +2,7 @@
 
 An issue is a clarified problem or design question, not an authorization. The
 state machine, review matrix, and commands are in [../AGENTS.md](../AGENTS.md);
-the bridge to a change is [../methods/issues-to-openspec.md](../methods/issues-to-openspec.md).
+the bridge to a change is [issues-to-openspec](../../openspec/methods/issues-to-openspec.md).
 
 ## Template
 

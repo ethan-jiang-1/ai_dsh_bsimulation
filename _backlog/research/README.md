@@ -5,7 +5,7 @@
 研究收结、最后一个消费者离开后，整个目录原样迁入 [`_archive/research/`](../_archive/research/README.md)。
 
 非权威。研究只解释、质疑或准备 issue；它不授权实现。当前行为住 `openspec/specs/`，决定住
-change 的 `design.md` 或 `docs/decisions.md`。状态机见 [_backlog/AGENTS.md](../AGENTS.md)；
+change 的 `design.md` 或 `docs/reference/decisions.md`。状态机见 [_backlog/AGENTS.md](../AGENTS.md)；
 下游生命周期见 [openspec/AGENTS.md](../../openspec/AGENTS.md)。
 
 ## 一个研究题长什么样
@@ -76,7 +76,7 @@ intent: <这份材料回答什么 / 为什么存在>
   名头没交代清楚。
 - **收什么 / 不收什么**：收服务活跃卡、值得保留的调研材料，半成品合法；不收抛弃型草稿（留在
   树外或 `candidates/`，不进材料表），也不收价值越过所有卡的留存型参考（那归
-  [00-index](../../docs/00-index.md)）。
+  [docs/README](../../docs/README.md)）。
 - **归档**：`git mv` 整个题名目录到 `_archive/research/<slug>/`，slug 不变；题名页补
   `> 归档：YYYY-MM-DD`，归档索引只加一行。正文不重写，只修搬迁所需的相对链接。归档后仍可被
   活跃卡引用；引用不等于让研究「复活」。

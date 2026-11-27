@@ -8,7 +8,7 @@ import { checkTerms } from '../../checks/terms.mjs';
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 function axisRows() {
-  const text = read('docs/guides/68-distribution.md');
+  const text = read('docs/distribution/contract.md');
   const lines = text.split('\n').filter((line) => line.trim().startsWith('|'));
   const header = lines.find((line) => /^\|\s*Axis\s*\|/i.test(line));
   assert.ok(header, '68 has no six-axis table with an Axis header');
@@ -30,7 +30,7 @@ test('68 names the six axes with an owner each', () => {
 });
 
 test('68 states the supported install triplet and the no-bin rule', () => {
-  const text = read('docs/guides/68-distribution.md');
+  const text = read('docs/distribution/contract.md');
   const order = ['--from-default-profile web', 'dsh plugin --profile', '--port 3132'];
   let at = -1;
   for (const command of order) {
@@ -54,8 +54,8 @@ test('the pack manifest has no bin and a bounded engine range', () => {
 });
 
 test('67 points at 68 and keeps the publish contract separate', () => {
-  const text = read('docs/guides/67-dsh-pack-conformance.md');
-  assert.match(text, /68-distribution\.md/, '67 does not link the delivery contract');
+  const text = read('docs/distribution/pack-conformance.md');
+  assert.match(text, /contract\.md/, '67 does not link the delivery contract');
   assert.match(text, /plugin-publish/i, '67 does not name its own scope');
   assert.doesNotMatch(text, /data plane/i, '67 reintroduced the retired data taxonomy');
 });

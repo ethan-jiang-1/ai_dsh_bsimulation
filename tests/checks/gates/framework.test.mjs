@@ -23,7 +23,7 @@ test('process carriers exist and removed carriers stay removed', () => {
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.equal(fs.existsSync(path.join(root, 'notes')), false);
   assert.equal(fs.existsSync(path.join(root, '_backlog/plans')), false);
-  assert.equal(fs.existsSync(path.join(root, '_backlog/methods/issues-to-openspec.md')), true);
+  assert.equal(fs.existsSync(path.join(root, 'openspec/methods/issues-to-openspec.md')), true);
 });
 
 test('vendor/dsh is a pinned submodule, not tracked source', () => {

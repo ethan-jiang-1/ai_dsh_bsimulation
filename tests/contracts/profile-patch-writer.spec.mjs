@@ -15,7 +15,7 @@ const PACK = path.join(ROOT, 'packages/bizsim-pack');
  * count at one: a second call site is a conformance break that a reviewer cannot
  * see in a diff of the call site itself.
  *
- * See `docs/guides/67-dsh-pack-conformance.md` §4 and D99.
+ * See `docs/distribution/pack-conformance.md` §4 and D99.
  */
 test('exactly one module writes the user profile patch', () => {
   const callers = [];

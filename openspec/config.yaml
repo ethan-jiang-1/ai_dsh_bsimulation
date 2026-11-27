@@ -1,7 +1,7 @@
 # Prompt input for `openspec instructions`, the process rules the gate reads, and
 # the `skillsScope` setting. Shape: `pnpm openspec:check` +
 # `schemas/bizsim/templates/`. Local lifecycle: `openspec/AGENTS.md`. Bridge:
-# `_backlog/methods/issues-to-openspec.md`. The prompt fields are a cache; the
+# `_backlog/AGENTS.md` + `openspec/methods/issues-to-openspec.md`. The prompt fields are a cache; the
 # manual and gate win on conflict.
 
 schema: bizsim
@@ -33,7 +33,7 @@ context: |-
   state semantics, a human decision row, FINAL provenance, identity or digest
   versioning, or the vendor boundary. A protected change writes
   `approver: human: <name>`, `date`, `decision: approved`, `conditions`, and
-  `decision_id: D<n>` that resolves in `docs/decisions.md`; operator/agent/
+  `decision_id: D<n>` that resolves in `docs/reference/decisions.md`; operator/agent/
   system, `approved | rejected`, and a missing D-line fail. A contract change
   writes `- none: not a protected surface` under Approval and stands on the
   gate plus the delivery record. The author declares `class`; the gate checks
@@ -54,8 +54,8 @@ context: |-
   - A tightening that invalidates history: if a published or archived artifact
     would fail a re-check, version the contract instead of raising the floor.
   - A new carrier with no lifecycle: no `notes/`, no `_backlog/plans/`; a method
-    lives in `_backlog/methods/` and a decision lives in a change design plus
-    one `docs/decisions.md` line.
+    lives in `openspec/methods/` and a decision lives in a change design plus
+    one `docs/reference/decisions.md` line.
 
   ## Writing an artifact
 
@@ -83,7 +83,7 @@ rules:
   proposal:
     - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
     - "`What Changes` ends with the explicit non-scope (明确不做) and names concrete things, not `none`."
-    - 'A new `D-*` is one `docs/decisions.md` row: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion, and one resolvable home link; rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
+    - 'A new `D-*` is one `docs/reference/decisions.md` row: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion, and one resolvable home link; rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
   design:
     - "Name the options that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
   tasks:
@@ -98,7 +98,7 @@ operations:
       - "After apply: the issue stays `待落地`; move the bug to `已落修`. Record what actually ran in the Delivery Record."
   archive:
     guidance:
-      - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
+      - "Before archiving, scan `openspec/triggers.md` and record why each active trigger does not fire."
       - "Review is a guard, not a state: protected → user; contract → agent|user; skip_specs/0-change → skipped with a note."
-      - "Closeout: `pnpm openspec:check` → when the tradeoff is durable add one `docs/decisions.md` row (anchor, <=160-character present-tense conclusion, home link; retired table if it replaces a row) → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."
+      - "Closeout: `pnpm openspec:check` → when the tradeoff is durable add one `docs/reference/decisions.md` row (anchor, <=160-character present-tense conclusion, home link; retired table if it replaces a row) → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."
 skillsScope: project

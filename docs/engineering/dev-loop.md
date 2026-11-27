@@ -1,0 +1,153 @@
+# Dev loop
+
+> Read when: you are about to change code, tests, or docs, or decide which carrier holds an intent.
+
+## Inner loop
+
+```text
+check the scene -> narrow diff -> edit the owner -> run the minimum evidence
+-> leave a gate/test/decision -> report only what ran
+```
+
+A delivery is one vertical slice: code/config + test + docs (current contract)
++ a decision entry when the tradeoff is durable.
+
+When the user says "落地", this slice is what they mean. Writing an issue, a
+research thread, or moving cards is 立项/交接, not a delivery; the one-line
+definition is in `AGENTS.md`, and the archive shape check enforces it.
+
+## Worked example: docs-only, 0 changes
+
+`packages/bizsim-pack/src/README.md` said "three read-only routes"; the code
+registers seven. Fix the line, then run the narrow proof:
+
+```sh
+pnpm verify:fast   # docs-links/doc-maps/terms
+pnpm test          # doc contracts
+git diff --check
+```
+
+Why 0 changes: this is wording only; no requirement changed (see "When is a
+change needed?"). The evidence is the diff plus those outputs, not a new doc.
+This is the shape of a starter change: one owner, one narrow check, one fact.
+
+## Local gate tiers
+
+The same proof is not repeated at every step:
+
+| Stage | Runs | Why |
+|---|---|---|
+| commit | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | cheap structure signal; the pack surface is proven at push/CI |
+| push | `pnpm verify` + `pnpm test` | one full local proof before the remote |
+| CI | `verify` + `test:coverage` | the exhaustive, cross-OS record; coverage runs the same suite |
+
+The real tarball install is `pack-install` in `pnpm verify`. `pnpm test`
+exercises install *logic* against a fake host (`tests/installation/`), not the
+real tarball; see [tests/README](../../tests/README.md). A fast verify records the
+skipped gates and is not the full gate; do not report it as one.
+
+## Intent carriers
+
+| Intent | Carrier | Lifecycle | Not |
+|---|---|---|---|
+| Unclear problem | `_backlog/issues/` | `推敲中` → `待落地` (or `需要人`) → `已结`; a decided `## Change map` at `待落地`; `review` recorded at close | spec |
+| Long analysis / blueprint | `_backlog/research/` | `调研中` → `已定性`; archive the whole thread by directory | authority |
+| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` (+`不修`/`需要人`); `fix` names the change | change |
+| Method | `openspec/methods/` | living; `issues-to-openspec` is the bridge | task queue |
+| Revisit condition | `openspec/triggers.md` | active → fired/retired | decision |
+| Capability contract | `openspec/specs/<cap>/spec.md` | current; changes only via archive | docs |
+| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field); manual `openspec/AGENTS.md` | backlog |
+| Review record | card/title-page frontmatter | `review: agent|user|skipped`, `reviewed`, `reviewer`, `review_note`; a guard, not a state | state machine |
+| Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | architecture docs |
+| Decision index | `docs/reference/decisions.md` | two routing tables (`Active decisions` + `Superseded / Void`); one ≤160-character present-tense line and one home link per D-* | rationale dump |
+| Current architecture/guide | `docs/architecture/`, `docs/distribution/`, `docs/engineering/` | now only | history |
+| Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
+| Run objective / cross-turn continuation | DSH goal (`create_goal`/`update_goal`) on the Lead session | active → complete/blocked; disarmed on resume/fork | phase/retry scheduler or business state |
+
+A run has one goal created at the first human turn; H0/H1/H2 are in-turn gates; the trace gate requires the terminal goal at close. There is no `notes/` lifecycle directory and no `_backlog/plans/`.
+
+## When is a change needed?
+
+| Change | Carrier |
+|---|---|
+| Requirement-level behavior, preset/skill structure, run protocol, gates, schemas | `openspec/changes/<id>/` |
+| Pure implementation, tests, wording, a decision | direct edit + minimum evidence; 0 changes. A routed tooling/docs change is 1 with `skip_specs: true` |
+| Problem/analysis | `_backlog/issues/` or `_backlog/research/`; new cards with `pnpm backlog:new` |
+| Durable decision | change `design.md` + one line in [decisions.md](../reference/decisions.md) |
+
+The card state machine is `_backlog/AGENTS.md`; the change lifecycle is
+[`openspec/AGENTS.md`](../../openspec/AGENTS.md).
+
+## Change cardinality
+
+Default **1**; **pending** while the capability boundary is open; **0** for a
+direct edit/decision; **N** only at capability/contract, landing, or review
+boundaries. The owner, the split tests, and the `## Change map` fields live in
+[`openspec/methods/issues-to-openspec.md`](../../openspec/methods/issues-to-openspec.md);
+this guide links the rule instead of restating its parameters.
+
+## Commands
+
+```sh
+pnpm verify
+pnpm test:spec       # the cheap lane while iterating
+pnpm test            # all lanes before push
+pnpm openspec:check          # the intent -> contract bridge alone
+pnpm openspec:audit          # archived changes: no open box, four-field record
+pnpm openspec:new <name> --issue <card-id>
+pnpm openspec:archive <name> [--skip-specs] [--issue <card-id>] \
+  [--close --review agent|user|skipped --reviewer <who> --note <why>]
+pnpm openspec:index          # regenerate archive/INDEX.md after archive
+pnpm backlog:new issue|bug|research --slug <slug>
+pnpm backlog:status          # live cards, next action, triggers, in-flight changes
+pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...]
+pnpm bsim --help
+```
+
+## Evaluation faces
+
+L0 structure, L1 mount (real Web session), L2 install (tarball), L3 domain
+(keyless contracts), L4 delivery (real BP + human review). A green face never
+compensates for a red one.
+
+## Debug ladder
+
+1. `pnpm dsh --profile <p> --dump-config` — is the row mounted with the config
+   you think?
+2. preset roster errors — fail-loud, read the reason.
+3. real Web session — presets mount only there.
+4. session log — `request/header.tools` is the tool-face truth.
+5. replay/probe — only after the composition is proven.
+
+## Closeout
+
+- docs updated to now;
+- decision entry added or linked;
+- Delivery Record names the `验收面` and `证据等级`, and reconciles with the
+  card's acceptance;
+- tests/gates actually run (not "should pass");
+- `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
+  you touched library code;
+- review recorded on the card (`review: agent|user|skipped` + `reviewed` +
+  `reviewer` + `review_note`); `skipped` never written as verified;
+- the card and its carrier archive in one closeout:
+  `pnpm openspec:archive <change> --issue <card> --close --review ...`;
+- after archive, `pnpm openspec:index` regenerates the archive index and
+  `pnpm openspec:check` is green again;
+- when the archived change is superseded/amended, process-only, or load-bearing,
+  update `openspec/changes/archive/STATUS.md`; the gate audits its names,
+  banners, process-only set, successor decisions, and links.
+
+## Feedback → test → trace
+
+Observe → record a card → red test → fix → link the session → derived trace. The
+artifact names, writers, and which one is authority live in
+[traces-and-feedback](../architecture/traces-and-feedback.md).
+
+## See also
+
+- Where facts live: [README](../README.md)
+- The code map: [src/README](../../packages/bizsim-pack/src/README.md)
+- Change lifecycle: [openspec/AGENTS.md](../../openspec/AGENTS.md)
+- The bridge procedure: [issues-to-openspec](../../openspec/methods/issues-to-openspec.md)
+- Acceptance faces: [evaluation](evaluation.md)

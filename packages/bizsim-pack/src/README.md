@@ -42,13 +42,13 @@ one file uses twice.
 
 `client/client.js` is a single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) and
-[40-cockpit](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/design/40-cockpit.md). The module exports are pinned by
+[cockpit](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/cockpit.md). The module exports are pinned by
 [tests/contracts/module-surface.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/module-surface.spec.mjs); the map is checked for completeness by
 [tests/contracts/doc-structure.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/doc-structure.spec.mjs).
 
 ## See also
 
-- The layering: [10-architecture](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/design/10-architecture.md)
-- The dev loop: [60-dev-loop](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/60-dev-loop.md)
+- The layering: [overview](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/overview.md)
+- The dev loop: [dev-loop](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/dev-loop.md)
 - The CLI verb map: [scripts/bsim/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/scripts/bsim/README.md)
 - Tests by face: [tests/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/README.md)

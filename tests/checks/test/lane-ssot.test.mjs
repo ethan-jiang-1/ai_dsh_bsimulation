@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { at } from '../../helpers/paths.mjs';
 import { LANES } from '../../../checks/test/lanes.mjs';
 
-const POLICY = at('docs/testing.md');
+const POLICY = at('docs/engineering/testing.md');
 const SCHEMA = at('openspec/schemas/bizsim/schema.yaml');
 const TEMPLATE = at('openspec/schemas/bizsim/templates/tasks.md');
 
@@ -25,7 +25,7 @@ test('the landing schema projects every lane suffix and points at the policy', (
   for (const lane of LANES) {
     assert.ok(schema.includes(lane.suffix), `schema.yaml does not name ${lane.suffix} (lane ${lane.id})`);
   }
-  assert.match(schema, /docs\/testing\.md/, 'schema.yaml must name the naming SSOT');
+  assert.match(schema, /docs\/engineering\/testing\.md/, 'schema.yaml must name the naming SSOT');
   assert.match(schema, /tests\/checks\/test\/lane-ssot\.test\.mjs/, 'schema.yaml must name the projection guard');
 });
 

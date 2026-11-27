@@ -10,12 +10,9 @@ import { ROOT } from '../helpers/run.mjs';
  * page labels as history, but it must not be the reason for current behavior.
  */
 const EVIDENCE_PAGES = new Set([
-  'docs/evaluation.md',
-  'docs/design/40-cockpit.md',
-  'docs/decisions.md',
-  'docs/home.md',
-  'docs/00-index.md',
-  '_backlog/triggers.md',
+  'docs/reference/decisions.md',
+  'docs/reference/decision-homes.md',
+  'openspec/triggers.md',
   'packages/bizsim-pack/src/client/README.md',
 ]);
 

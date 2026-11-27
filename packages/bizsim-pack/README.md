@@ -95,7 +95,7 @@ Upgrade/uninstall: reinstall the newer artifact and restart; remove with
 `dsh plugin --profile bizsim remove dsh-bizsim-pack`. `bsim uninstall` deletes
 only the deployment record; a 0.3.x profile is cleaned once with
 `bsim uninstall --legacy-rows`. Deleting the pack never deletes a run. See
-[66-standalone](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/66-standalone.md) for the standalone home and
+[standalone](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/standalone.md) for the standalone home and
 the data boundaries.
 
 ## Agent Teams and profile limits
@@ -138,7 +138,7 @@ The handoff directory holds the generated install manual and, after
 [handoff directory](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/tree/master/_dist).
 The release artifact is the tarball; the distribution is the pack plus the
 profile, runtime, surface and lifecycle around it
-([68-distribution](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/68-distribution.md)).
+([distribution/contract](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/contract.md)).
 
 ```sh
 pnpm --dir packages/bizsim-pack pack
@@ -148,7 +148,7 @@ bsim doctor --profile <p>
 
 Replace `<version>` with the release version; the generated manual carries the
 current one. Never write the global home by accident; see
-[63-dev-environment](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/63-dev-environment.md).
+[dev-environment](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/dev-environment.md).
 
 
 ## Verify
@@ -190,7 +190,7 @@ is, not what the UI should prefer.
 | `validator` | independent PEV verdict |
 
 `finance` is not a preset in v1; add it only when a calculator tool face is
-required (see [docs/decisions.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/decisions.md) D3 and [_backlog/triggers.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/_backlog/triggers.md) T-001).
+required (see [decisions](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/reference/decisions.md) D3 and [openspec/triggers.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/openspec/triggers.md) T-001).
 
 ## Upgrade and uninstall
 
@@ -228,12 +228,12 @@ the deployment record without touching a case:
   closed` writes `closed_unpublished`; only `publish` writes
   `accepted_working_view`.
 - Gates are structural and fail-closed; they do not replace human H1/H2
-  judgment. Face-by-face limits: [evaluation](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/evaluation.md).
+  judgment. Face-by-face limits: [evaluation](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/evaluation.md).
 
 ## Data
 
 The canonical promise, authority, lifetime, deletion, and migration table is
-[docs/design/80-case-data.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/design/80-case-data.md). The runtime
+[data-and-storage](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/data-and-storage.md). The runtime
 inventory is `bsim doctor --data [--json]`.
 
 - **Run data**: one self-contained run at `<workspace>/runs/case-<slug>/`. The
@@ -311,7 +311,7 @@ record; `bsim clean` removes the record and nothing else.
 - **Surface**: presets mount in Web; headless bypasses preset composition.
   Full-run roles are fixed subagent tools; the pack has no Agent Teams
   dependency. The official Agent Teams profile is still refused because it
-  disables `tool-subagent*` (see [67 §4](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/67-dsh-pack-conformance.md));
+  disables `tool-subagent*` (see [pack-conformance §4](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/pack-conformance.md));
   `bsim doctor --profile <p>` names the conflict.
 - **Dependencies**: shared DSH packages are peer dependencies; the pack imports
   no DSH package at runtime.
@@ -326,15 +326,15 @@ bsim check <run> --gate trace       # session link + feedback file present
 ```
 
 What each artifact is, and which one is authority:
-[70-feedback-and-traces](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/design/70-feedback-and-traces.md). The raw
+[traces-and-feedback](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/traces-and-feedback.md). The raw
 trace is the DSH session log; it is local execution evidence and is never copied
 into the run bundle.
 
 ## See also
 
-- Acceptance faces: [evaluation](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/evaluation.md)
+- Acceptance faces: [evaluation](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/evaluation.md)
 - The run manual: [scaffold/AGENTS](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/scaffold/AGENTS.md)
-- Standalone: [66-standalone](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/66-standalone.md)
+- Standalone: [standalone](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/standalone.md)
 
 The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release

@@ -34,7 +34,7 @@ function requirements() {
 }
 
 function traceRows() {
-  const text = read('docs/spec-trace.md');
+  const text = read('docs/reference/spec-trace.md');
   return text
     .split('\n')
     .filter((line) => line.trim().startsWith('|'))
@@ -74,7 +74,7 @@ test('every proof names an existing test, a registered gate, or a human review r
 });
 
 test('the run-protocol map names every requirement exactly once', () => {
-  const map = read('docs/design/15-run-protocol-map.md');
+  const map = read('docs/reference/run-protocol-map.md');
   const names = requirements()
     .filter((row) => row.capability === 'run-protocol')
     .map((row) => row.requirement);
@@ -93,7 +93,7 @@ test('gate proofs use a registered gate name', () => {
 
 test('a proof must name a real test title', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-trace-title-'));
-  const trace = path.join(tmp, 'docs/spec-trace.md');
+  const trace = path.join(tmp, 'docs/reference/spec-trace.md');
   const suite = path.join(tmp, 'tests/lib/x.spec.mjs');
   fs.mkdirSync(path.dirname(trace), { recursive: true });
   fs.mkdirSync(path.dirname(suite), { recursive: true });
@@ -128,7 +128,7 @@ test('a proof must name a real test title', () => {
 
 test('the helper fence follows an internal suite moved outside tests/lib', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-trace-fence-'));
-  const trace = path.join(tmp, 'docs/spec-trace.md');
+  const trace = path.join(tmp, 'docs/reference/spec-trace.md');
   fs.mkdirSync(path.dirname(trace), { recursive: true });
   const row = (proof) => `| run-gates | PEV gate requires a passing verdict | ${proof} |\n`;
   try {

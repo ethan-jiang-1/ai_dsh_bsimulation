@@ -1,6 +1,6 @@
 # Proposal: <change-name>
 
-<!-- If this change records a durable decision, add one row to docs/decisions.md: <a id="dN"></a>DN, a <=160-character present-tense conclusion, and one resolvable home link. Reasoning stays in design.md; a replaced row moves to ## Superseded / Void. -->
+<!-- If this change records a durable decision, add one row to docs/reference/decisions.md: <a id="dN"></a>DN, a <=160-character present-tense conclusion, and one resolvable home link. Reasoning stays in design.md; a replaced row moves to ## Superseded / Void. -->
 
 ## Why
 
@@ -60,7 +60,7 @@
 
 <!-- contract: write `- none: not a protected surface` and delete the approval fields.
      protected: delete the `none` line; write `approver: human: <name>`, `decision: approved`,
-     and a `decision_id: D<n>` that resolves in docs/decisions.md. -->
+     and a `decision_id: D<n>` that resolves in docs/reference/decisions.md. -->
 
 - none: not a protected surface
 - approver:

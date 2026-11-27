@@ -409,7 +409,7 @@ test('a contract change needs `- none:` and rejects a named approval', () => {
 test('a protected change rejects operator, agent, placeholder, and missing D', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
+  write(root, 'docs/reference/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
 
   const operator = makeChange(root, 'change-op', { proposalText: protectedProposal({ approver: 'human: operator' }) });
   assert.match(checkChangeShape(root, operator).join('; '), /must be a human, not an operator\/agent/);
@@ -427,7 +427,7 @@ test('a protected change rejects operator, agent, placeholder, and missing D', (
 test('a protected change with a human and a resolvable D line passes', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
+  write(root, 'docs/reference/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
   const dir = makeChange(root, 'change-human', { proposalText: protectedProposal() });
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
@@ -435,7 +435,7 @@ test('a protected change with a human and a resolvable D line passes', () => {
 test('a protected change cannot cite a retired decision', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/decisions.md', [
+  write(root, 'docs/reference/decisions.md', [
     '## Active decisions',
     '',
     '| ID | One-line decision | Home |',
@@ -1158,9 +1158,9 @@ test('a Delivery Record must name a modified release gate or release act', () =>
   // is not core; the whole face is still too broad to declare.
   const declared = TASKS
     .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
-    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `checks/release/`, `docs/guides/65-release.md`');
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `checks/release/`, `docs/distribution/release.md`');
   assert.deepEqual(
-    impactReconciliationErrors(declared, ['checks/release/artifact.mjs', 'docs/guides/65-release.md']),
+    impactReconciliationErrors(declared, ['checks/release/artifact.mjs', 'docs/distribution/release.md']),
     [],
   );
   const broad = TASKS
@@ -1192,7 +1192,7 @@ test('a glob inside a fixture does not hide the following test titles', () => {
 
 test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at internal helper suites', () => {
   const root = tempRoot();
-  write(root, 'docs/spec-trace.md', [
+  write(root, 'docs/reference/spec-trace.md', [
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
     '| run-gates | The artifact grammar is one contract | `./tests/lib/method/document.spec.mjs` :: grammar rules |',
@@ -1208,7 +1208,7 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
 
   // A public CLI suite may share a basename with an internal helper (`calc`,
   // `env`): only `tests/lib/**` is in scope, so the CLI proof must stay legal.
-  write(root, 'docs/spec-trace.md', [
+  write(root, 'docs/reference/spec-trace.md', [
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
     '| run-gates | The artifact grammar is one contract | `tests/lib/gates/artifact-gates.spec.mjs` :: grammar rules |',
@@ -1218,7 +1218,7 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
   assert.deepEqual(seamProofErrors(root), []);
 
   // A composite proof hides a second suite after the first; every path counts.
-  write(root, 'docs/spec-trace.md', [
+  write(root, 'docs/reference/spec-trace.md', [
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
     '| run-gates | Two paths in one cell | `tests/lib/gates/artifact-gates.spec.mjs` :: ok and `tests/lib/method/document.spec.mjs` |',

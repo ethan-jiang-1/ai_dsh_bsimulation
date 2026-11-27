@@ -1,6 +1,6 @@
 # analyze — read-only reports over repository artifacts
 
-> 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surface-contract](../../docs/surface-contract.md)。
+> 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
 Three reports — `runs.mjs`, `backlog.mjs`, `archive.mjs`. None is a registered
 gate and none is scheduled by `pnpm test`, but the `openspec` gate calls

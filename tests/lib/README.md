@@ -7,7 +7,7 @@ suite directly under `tests/lib/` (`tests/lib/<name>.spec.mjs`) is rejected by t
 neither a lib group nor a declared carrier (`host/` `cockpit/` own `src/host` and
 `src/cockpit` until the carrier stage lifts them to `tests/`). Add a new suite to
 the group that owns the behavior, then register it here and in
-[docs/spec-trace.md](../../docs/spec-trace.md).
+[docs/reference/spec-trace.md](../../docs/reference/spec-trace.md).
 
 | Dir | Suites | Owns |
 |---|---|---|
@@ -30,12 +30,12 @@ Every suite carries a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they 
 pnpm test
 ```
 
-Which requirement each file proves: [docs/spec-trace.md](../../docs/spec-trace.md).
+Which requirement each file proves: [docs/reference/spec-trace.md](../../docs/reference/spec-trace.md).
 The suite map, fixtures, and helpers: [tests/README](../README.md).
 
 ## See also
 
-- The requirement map: [spec-trace](../../docs/spec-trace.md)
+- The requirement map: [spec-trace](../../docs/reference/spec-trace.md)
 - The dev gates: [checks/README](../../checks/README.md)
 - The code map: [src/README](../../packages/bizsim-pack/src/README.md)
 

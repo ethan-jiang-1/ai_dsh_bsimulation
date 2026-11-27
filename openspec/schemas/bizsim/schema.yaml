@@ -29,14 +29,14 @@ artifacts:
         `- none: not a protected surface` and no named approval; a `protected`
         change writes `approver: human: <name>`, `date`, `decision: approved`,
         `conditions`, and `decision_id: D<n>` that resolves in
-        `docs/decisions.md`. `operator`/`agent`, a placeholder
+        `docs/reference/decisions.md`. `operator`/`agent`, a placeholder
         `approved | rejected`, and a missing D-line fail.
       - **Routing**: class (contract | protected), single home, discovery
         entry, earliest capture layer. The author declares class; the gate
         checks the approval consequence, not the classification, so a reviewer
         re-checks the surface.
 
-      A durable decision is one row in `docs/decisions.md`, not prose in the
+      A durable decision is one row in `docs/reference/decisions.md`, not prose in the
       proposal: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion,
       and one resolvable home link (the change design or the current owner page).
       The reasoning and rejected options stay in `design.md`; replacing or
@@ -268,7 +268,7 @@ artifacts:
         the tests and docs an earlier group owed.
 
       **Test assets name their lane by suffix.** The naming SSOT is
-      `docs/testing.md`; the runner (`checks/test/run.mjs`) enforces it. Use
+      `docs/engineering/testing.md`; the runner (`checks/test/run.mjs`) enforces it. Use
       `*.spec.mjs` for an in-process suite, `*.e2e.mjs` for a suite that spawns
       the product, `*.entry.mjs` for a real browser/host/tarball entry, and
       `tests/checks/**/*.test.mjs` only for the repository policy tests. Name the red test and

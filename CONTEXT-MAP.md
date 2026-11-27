@@ -5,12 +5,13 @@ This repo contains three vocabularies that must not bleed into each other.
 | Context | Owner | What it owns |
 |---|---|---|
 | **DSH Host** | `vendor/dsh/` (read-only) | bundle, profile, preset registry, session, services, tools, client slots, event names |
-| **BizSim domain pack** | `packages/bizsim-pack/` + `docs/CONTEXT.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
-| **OpenSpec Governance** | `openspec/` + `_backlog/AGENTS.md` + `_backlog/methods/` | capability, change, delta spec, proposal, design, tasks, issue, trigger, card state, review record |
+| **BizSim domain pack** | `packages/bizsim-pack/` + `docs/glossary.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
+| **OpenSpec Governance** | `openspec/` + `openspec/methods/` + `_backlog/AGENTS.md` | capability, change, delta spec, proposal, design, tasks, issue, trigger, card state, review record |
+|---|---|---|
 
 The delivery unit is a **distribution** (发行版): the pack plus the profile that
 starts it, the runtime it needs, the app surface it exposes, its Harness home
-policy, and its lifecycle ([68-distribution](docs/guides/68-distribution.md)).
+policy, and its lifecycle ([distribution/contract](docs/distribution/contract.md)).
 It is not a plugin and not a profile; both are parts of it. The word `product`
 is a DSH adjective for the running host (`product data`, `product gate`), never
 a noun for one object in this repo.
@@ -32,7 +33,7 @@ a noun for one object in this repo.
 - One issue maps to the **fewest** OpenSpec changes (pending/0/1/N or
   `carried_by`); capability, landing, and review boundaries decide, not files or
   tasks. The procedure and the `## Change map` / `## Decomposition` fields live in
-  [`_backlog/methods/issues-to-openspec.md`](_backlog/methods/issues-to-openspec.md).
+  [`openspec/methods/issues-to-openspec.md`](openspec/methods/issues-to-openspec.md).
 - A card's `待落地`/`修就绪` is not authorization; the change and its
   `class`/Approval authorize. The card and its carrier archive in one closeout;
   review is a recorded guard, not a state. See
@@ -62,6 +63,6 @@ a noun for one object in this repo.
 
 ## See also
 
-- Terms and the retirement register: [docs/CONTEXT.md](docs/CONTEXT.md)
-- The delivery contract: [68-distribution](docs/guides/68-distribution.md)
-- Where each fact lives: [docs/00-index.md](docs/00-index.md)
+- Terms and the retirement register: [docs/glossary.md](docs/glossary.md)
+- The delivery contract: [distribution/contract](docs/distribution/contract.md)
+- Where each fact lives: [docs/README.md](docs/README.md)

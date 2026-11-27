@@ -238,10 +238,10 @@ test('process gate catches a missing intent carrier', () => {
 
 function processRoot() {
   const root = tempRoot();
-  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods']) {
+  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', 'openspec/methods']) {
     fs.mkdirSync(path.join(root, rel), { recursive: true });
   }
-  write(root, '_backlog/triggers.md', '# triggers\n');
+  write(root, 'openspec/triggers.md', '# triggers\n');
   write(root, '_backlog/README.md', '# backlog\n');
   write(root, '_backlog/AGENTS.md', '# upstream\n\n## Five gates\n\n- 待落地\n- 修就绪\n- review\n');
   write(root, '_backlog/issues/README.md', '## Change map\n');
@@ -252,9 +252,9 @@ function processRoot() {
   write(root, 'openspec/specs/run-protocol/spec.md', '# run protocol\n');
   write(root, 'openspec/schemas/bizsim/templates/proposal.md', '## Decomposition\n');
   write(root, 'openspec/config.yaml', '## Change cardinality\n');
-  write(root, 'docs/00-index.md', '# index\n');
-  write(root, 'docs/evaluation.md', '# evaluation\n');
-  write(root, '_backlog/methods/issues-to-openspec.md', `# Method
+  write(root, 'docs/README.md', '# index\n');
+  write(root, 'docs/engineering/evaluation.md', '# evaluation\n');
+  write(root, 'openspec/methods/issues-to-openspec.md', `# Method
 
 ## Step 2 — decide the capability
 
@@ -277,7 +277,7 @@ test('process gate checks the capability table in both directions', () => {
   expectError(checkProcess(root), /capability map names run-protocol but no openspec\/specs\/run-protocol\/spec\.md or active delta exists/, 'process missing spec');
 
   const rowRoot = processRoot();
-  const method = path.join(rowRoot, '_backlog/methods/issues-to-openspec.md');
+  const method = path.join(rowRoot, 'openspec/methods/issues-to-openspec.md');
   fs.writeFileSync(method, fs.readFileSync(method, 'utf8').replace(/^\| phases, state, transitions, HITL \| `run-protocol` \|\n/m, ''));
   expectError(checkProcess(rowRoot), /issues-to-openspec capability map missing: run-protocol/, 'process missing row');
 });
@@ -288,7 +288,7 @@ test('process gate accepts a capability registered by an active delta', () => {
   write(root, 'openspec/changes/new-change/specs/new-cap/spec.md', '## ADDED Requirements\n\n### Requirement: x\n\nText.\n\n#### Scenario: y\n\n- **WHEN** a\n- **THEN** b\n');
   expectError(checkProcess(root), /capability map missing: new-cap/, 'process active delta missing row');
 
-  const method = path.join(root, '_backlog/methods/issues-to-openspec.md');
+  const method = path.join(root, 'openspec/methods/issues-to-openspec.md');
   fs.writeFileSync(
     method,
     fs.readFileSync(method, 'utf8').replace(
@@ -304,7 +304,7 @@ test('dev-isolation gate catches a global-home reference', () => {
   write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');
   write(root, 'tools/dev/README.md', '# dev\n\nIsolation contract\n');
   write(root, 'AGENTS.md', 'Isolated dev home\n');
-  write(root, 'docs/guides/63-dev-environment.md', '# guide\n');
+  write(root, 'docs/engineering/dev-environment.md', '# guide\n');
   write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
   write(root, 'probes/bad.mjs', 'const home = "~/.dsh";\n');
   expectError(checkDevIsolation(root), /references the global home/, 'dev-isolation');
@@ -316,7 +316,7 @@ function isolationRoot() {
   write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');
   write(root, 'tools/dev/README.md', '# dev\n\nIsolation contract\n');
   write(root, 'AGENTS.md', 'Isolated dev home\n');
-  write(root, 'docs/guides/63-dev-environment.md', '# guide\n');
+  write(root, 'docs/engineering/dev-environment.md', '# guide\n');
   write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
   write(root, 'tools/dev/run.mjs', '// code\n');
   write(root, 'probes/p.mjs', '// code\n');
@@ -345,7 +345,7 @@ test('hygiene gate rejects tracked local data and run residue', () => {
     'snapshots/session/lead-l1.v1.jsonl',
     'snapshots/visual/dev-gui-3110.png',
     'packages/bizsim-pack/icon.svg',
-    'docs/guides/64-repo-hygiene.md',
+    'docs/engineering/repo-hygiene.md',
     // Research figures track wherever a tracked note cites them.
     '_backlog/research/2026-10-29-bizsim-product-journey/journey-map.svg',
     '_backlog/_archive/research/2026-10-25-cockpit-process/process-1280.png',
@@ -362,7 +362,7 @@ test('hygiene gate rejects tracked local data and run residue', () => {
   assert.doesNotMatch(joined, /lead-l1\.v1\.jsonl/);
   assert.doesNotMatch(joined, /dev-gui-3110\.png/);
   assert.doesNotMatch(joined, /packages\/bizsim-pack\/icon\.svg/);
-  assert.doesNotMatch(joined, /64-repo-hygiene\.md/);
+  assert.doesNotMatch(joined, /repo-hygiene\.md/);
   assert.doesNotMatch(joined, /journey-map\.svg/);
   assert.doesNotMatch(joined, /process-1280\.png/);
   assert.doesNotMatch(joined, /shot\.png/);
@@ -398,7 +398,7 @@ test('hygiene gate rejects archived data', () => {
 test('hygiene gate requires pinned line endings and a pinned toolchain', () => {
   const root = tempRoot();
   write(root, 'AGENTS.md', 'Portable by default\n');
-  write(root, 'docs/guides/64-repo-hygiene.md', '# guide\n');
+  write(root, 'docs/engineering/repo-hygiene.md', '# guide\n');
   const result = checkHygiene(root);
   const joined = result.errors.join('\n');
   assert.match(joined, /gitattributes/);

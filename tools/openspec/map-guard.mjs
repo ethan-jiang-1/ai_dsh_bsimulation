@@ -4,7 +4,7 @@
  *
  * `openspec:archive` renames a change into `openspec/changes/archive/` and
  * closes its card. The doc maps — `packages/bizsim-pack/src/README.md`,
- * `docs/spec-trace.md`, `docs/design/15-run-protocol-map.md` — are the index
+ * `docs/reference/spec-trace.md`, `docs/reference/run-protocol-map.md` — are the index
  * that makes a new module or requirement findable, and a closeout that adds one
  * without the other leaves the tree red **after** the change is already
  * archived (observed at 7b21e394: four spec failures for three minutes).
@@ -49,7 +49,7 @@ export function assertDocMapsGreen({ root, plan = mapGuardPlan(), run = spawnSyn
     const tail = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split('\n').slice(-20).join('\n');
     throw new Error(
       'cannot archive: the doc maps are stale — every new source module and requirement '
-      + 'needs its map row in packages/bizsim-pack/src/README.md or docs/spec-trace.md '
+      + 'needs its map row in packages/bizsim-pack/src/README.md or docs/reference/spec-trace.md '
       + `(pnpm test:spec)\n${tail}`,
     );
   }

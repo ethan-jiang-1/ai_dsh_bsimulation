@@ -500,7 +500,7 @@ including `panel`.
 ### Requirement: The artifact grammar is one contract
 
 The product SHALL read and write case documents through one channel governed by rule ids
-`G1`–`G21` in `docs/design/85-artifact-grammar.md`, and no gate SHALL infer Markdown
+`G1`–`G21` in `docs/architecture/artifact-grammar.md`, and no gate SHALL infer Markdown
 structure from raw text. Every public structural query SHALL fail closed with
 `GrammarError` naming the violated rule (`G4`, `G8`, `G11`–`G13`, `G15`, `G16`, `G21`).
 Path containment and document writes SHALL surface `G17`–`G20` on containment, symlink,

@@ -52,7 +52,7 @@ const EXCEPTIONS = `## Exceptions
 | \`checks/test/*\` | not a surface | the runner |
 `;
 
-const declaration = (face) => `> 面：${face}。**装**：things。**不装**：others。规则 = [surface-contract](../docs/surface-contract.md)。`;
+const declaration = (face) => `> 面：${face}。**装**：things。**不装**：others。规则 = [surface-contract](../docs/engineering/surfaces.md)。`;
 
 /** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 /** The one real row that changes its name: its product is the gate, not a moved module. */
@@ -67,10 +67,10 @@ const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join
 /** A minimal tree that satisfies every rule, so each test mutates one fact. */
 function validRoot() {
   const root = tempRoot();
-  write(root, 'docs/surface-contract.md', `# contract\n\n${POSITIONING}\n${GROUPS}\n${EXCEPTIONS}`);
+  write(root, 'docs/engineering/surfaces.md', `# contract\n\n${POSITIONING}\n${GROUPS}\n${EXCEPTIONS}`);
   const note = (p) => (p === 'tools/openspec/status-audit.mjs' ? ' — retired CLI; run `pnpm openspec:check`' : '');
   const rows = RETIRED_PREFIXES.map((p) => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n');
-  write(root, 'docs/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
+  write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
   for (const prefix of RETIRED_PREFIXES) {
     const target = targetOf(prefix);
     write(root, prefix.endsWith('/') ? `${target}/keep.mjs` : target, '// moved\n');
@@ -102,8 +102,8 @@ function edit(root, rel, from, to) {
   fs.writeFileSync(file, text.replace(from, to));
 }
 
-const editContract = (root, from, to) => edit(root, 'docs/surface-contract.md', from, to);
-const editRedirects = (root, from, to) => edit(root, 'docs/surface-redirects.md', from, to);
+const editContract = (root, from, to) => edit(root, 'docs/engineering/surfaces.md', from, to);
+const editRedirects = (root, from, to) => edit(root, 'docs/reference/surface-redirects.md', from, to);
 
 test('a valid minimal tree passes with no warnings', () => {
   const result = checkSurface(validRoot());
@@ -146,8 +146,8 @@ test('an exception glob that matches only a directory is red', () => {
 
 test('a missing contract is a failure, not a silent pass', () => {
   const root = validRoot();
-  fs.rmSync(path.join(root, 'docs/surface-contract.md'));
-  expectError(checkSurface(root), /surface-contract\.md: unreadable/, 'missing contract');
+  fs.rmSync(path.join(root, 'docs/engineering/surfaces.md'));
+  expectError(checkSurface(root), /surfaces\.md: unreadable/, 'missing contract');
 });
 
 test('a directory redirect row names the current product directory', () => {
@@ -196,15 +196,15 @@ test('a renamed redirect row names the successor command, not any pnpm script', 
 
 test('a missing redirect ledger is a failure', () => {
   const root = validRoot();
-  fs.rmSync(path.join(root, 'docs/surface-redirects.md'));
+  fs.rmSync(path.join(root, 'docs/reference/surface-redirects.md'));
   expectError(checkSurface(root), /surface-redirects\.md: unreadable/, 'missing ledger');
 });
 
 test('a contract path that is a directory returns an error, not EISDIR', () => {
   const root = validRoot();
-  fs.rmSync(path.join(root, 'docs/surface-contract.md'));
-  fs.mkdirSync(path.join(root, 'docs/surface-contract.md'));
-  expectError(checkSurface(root), /surface-contract\.md: not a regular file/, 'wrong-type contract');
+  fs.rmSync(path.join(root, 'docs/engineering/surfaces.md'));
+  fs.mkdirSync(path.join(root, 'docs/engineering/surfaces.md'));
+  expectError(checkSurface(root), /surfaces\.md: not a regular file/, 'wrong-type contract');
 });
 
 test('a face root that is a regular file returns an error, not ENOTDIR', () => {
@@ -303,7 +303,7 @@ test('a README face that disagrees with the contract is caught', () => {
 test('a README that refuses without holding is caught', () => {
   // `不装：` contains `装：`; a substring check would pass this shape.
   const root = validRoot();
-  write(root, 'probes/README.md', '> 面：show。**不装**：others。规则 = [surface-contract](../docs/surface-contract.md)。\n');
+  write(root, 'probes/README.md', '> 面：show。**不装**：others。规则 = [surface-contract](../docs/engineering/surfaces.md)。\n');
   const result = checkSurface(root);
   expectError(result, /probes\/README\.md: first screen does not say 装：/, 'refuses without holds');
   assert.doesNotMatch(result.errors.join('; '), /does not say 不装：/, 'the refuses marker is present');
@@ -311,7 +311,7 @@ test('a README that refuses without holding is caught', () => {
 
 test('a README that holds without refusing is caught', () => {
   const root = validRoot();
-  write(root, 'probes/README.md', '> 面：show。**装**：things。规则 = [surface-contract](../docs/surface-contract.md)。\n');
+  write(root, 'probes/README.md', '> 面：show。**装**：things。规则 = [surface-contract](../docs/engineering/surfaces.md)。\n');
   expectError(checkSurface(root), /does not say 不装：/, 'holds without refuses');
 });
 
@@ -399,7 +399,7 @@ test('a headerless table is rejected rather than losing its first row', () => {
 
 test('a prose-only ledger with no table is caught', () => {
   const root = validRoot();
-  write(root, 'docs/surface-redirects.md', '# redirects\n\n## Redirects\n\nnothing tabulated here\n');
+  write(root, 'docs/reference/surface-redirects.md', '# redirects\n\n## Redirects\n\nnothing tabulated here\n');
   expectError(checkSurface(root), /no '## Redirects' table/, 'no redirect table');
 });
 
@@ -516,7 +516,7 @@ test('a shallow checkout keeps the retired-path claim', () => {
 
 test('a retired prefix with no ledger row at all is caught', () => {
   const root = validRoot();
-  const file = path.join(root, 'docs/surface-redirects.md');
+  const file = path.join(root, 'docs/reference/surface-redirects.md');
   const text = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, text.split('\n').filter((line) => !line.startsWith('| `checks/audit/`')).join('\n'));
   const result = checkSurface(root);
@@ -526,7 +526,7 @@ test('a retired prefix with no ledger row at all is caught', () => {
 
 test('a ledger row the gate does not know is caught', () => {
   const root = validRoot();
-  fs.appendFileSync(path.join(root, 'docs/surface-redirects.md'), '| `checks/ghost/` | `moved/ghost` |\n');
+  fs.appendFileSync(path.join(root, 'docs/reference/surface-redirects.md'), '| `checks/ghost/` | `moved/ghost` |\n');
   expectError(checkSurface(root), /RETIRED_PREFIXES does not list checks\/ghost/, 'orphan ledger row');
 });
 

@@ -53,6 +53,6 @@ policy suites stay under `tests/checks/`.
 
 ## See also
 
-- Which suite proves which requirement: [docs/spec-trace.md](../../docs/spec-trace.md)
-- The lane grammar: [docs/testing.md](../../docs/testing.md)
+- Which suite proves which requirement: [docs/reference/spec-trace.md](../../docs/reference/spec-trace.md)
+- The lane grammar: [docs/engineering/testing.md](../../docs/engineering/testing.md)
 - The policy lane: [tests/checks](../checks/README.md)

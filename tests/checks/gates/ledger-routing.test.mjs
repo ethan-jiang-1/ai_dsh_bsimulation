@@ -52,8 +52,8 @@ function ledger({ active = [], retired = [], intro = 'One line per decision.', t
 }
 
 function fixture(base, text) {
-  write(base, 'docs/decisions.md', text);
-  write(base, 'docs/owner.md', '# Owner\n');
+  write(base, 'docs/reference/decisions.md', text);
+  write(base, 'docs/reference/owner.md', '# Owner\n');
   return base;
 }
 
@@ -75,7 +75,7 @@ test('a valid two-table ledger passes', (t) => {
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const result = checkLedgerRouting(base);
   assert.deepEqual(result.errors, []);
-  const parsed = parseDecisionLedger(fs.readFileSync(path.join(base, 'docs/decisions.md'), 'utf8'));
+  const parsed = parseDecisionLedger(fs.readFileSync(path.join(base, 'docs/reference/decisions.md'), 'utf8'));
   assert.deepEqual(parsed.active.map((item) => item.id), ['D1', 'D2']);
   assert.deepEqual(parsed.retired.map((item) => item.id), ['D3']);
   assert.deepEqual(parsed.all.map((item) => item.id), ['D1', 'D2', 'D3']);
@@ -180,21 +180,21 @@ test('an Active home cell with a void marker goes red', (t) => {
 test('a third decision table or a row after See also goes red', (t) => {
   const third = minimal(root());
   t.after(() => fs.rmSync(third, { recursive: true, force: true }));
-  fs.appendFileSync(path.join(third, 'docs/decisions.md'), '\n## Notes\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d9"></a>D9 | Extra. | [owner](owner.md) |\n');
+  fs.appendFileSync(path.join(third, 'docs/reference/decisions.md'), '\n## Notes\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d9"></a>D9 | Extra. | [owner](owner.md) |\n');
   const thirdErrors = checkLedgerRouting(third).errors;
   assert.ok(thirdErrors.some((error) => error.includes('exactly 2') || error.includes('outside')), thirdErrors.join('\n'));
 
   const after = minimal(root());
   t.after(() => fs.rmSync(after, { recursive: true, force: true }));
-  fs.appendFileSync(path.join(after, 'docs/decisions.md'), '\n| <a id="d9"></a>D9 | Extra. | [owner](owner.md) |\n');
+  fs.appendFileSync(path.join(after, 'docs/reference/decisions.md'), '\n| <a id="d9"></a>D9 | Extra. | [owner](owner.md) |\n');
   const afterErrors = checkLedgerRouting(after).errors;
   assert.ok(afterErrors.some((error) => error.includes('after') || error.includes('outside')), afterErrors.join('\n'));
 
   const between = minimal(root());
   t.after(() => fs.rmSync(between, { recursive: true, force: true }));
   fs.writeFileSync(
-    path.join(between, 'docs/decisions.md'),
-    fs.readFileSync(path.join(between, 'docs/decisions.md'), 'utf8')
+    path.join(between, 'docs/reference/decisions.md'),
+    fs.readFileSync(path.join(between, 'docs/reference/decisions.md'), 'utf8')
       .replace('## Superseded / Void', '## Notes\n\n| D9 | Extra. | [owner](owner.md) |\n\n## Superseded / Void'),
   );
   const betweenErrors = checkLedgerRouting(between).errors;
@@ -234,7 +234,7 @@ test('prose over budget or a stray patch goes red', (t) => {
 test('a file over the byte cap goes red', (t) => {
   const base = minimal(root());
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
-  fs.appendFileSync(path.join(base, 'docs/decisions.md'), `${'x'.repeat(20_000)}\n`);
+  fs.appendFileSync(path.join(base, 'docs/reference/decisions.md'), `${'x'.repeat(20_000)}\n`);
   const errors = checkLedgerRouting(base).errors;
   assert.ok(errors.some((error) => error.includes('bytes')), errors.join('\n'));
 });
@@ -244,9 +244,9 @@ test('docs-links resolves #d anchors and rejects a stale one', (t) => {
     active: [row(1, 'First decision.', '[owner](owner.md)')],
   }));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
-  write(base, 'docs/anchors.md', '# Anchors\n\n- [good](decisions.md#d1)\n');
+  write(base, 'docs/reference/anchors.md', '# Anchors\n\n- [good](decisions.md#d1)\n');
   assert.deepEqual(checkDocsLinks(base).errors, []);
-  write(base, 'docs/anchors.md', '# Anchors\n\n- [bad](decisions.md#d999)\n');
+  write(base, 'docs/reference/anchors.md', '# Anchors\n\n- [bad](decisions.md#d999)\n');
   const errors = checkDocsLinks(base).errors;
   assert.ok(errors.some((error) => error.includes('#d999')), errors.join('\n'));
 });

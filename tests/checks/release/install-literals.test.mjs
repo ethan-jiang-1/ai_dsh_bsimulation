@@ -82,7 +82,7 @@ test('a release guide that never names the current version fails', () => {
     releaseDocText: '# 65 — Release\n\nThe last tagged release is 0.5.5.\n',
     manifest,
   });
-  assert.match(problems.join('\n'), /65-release\.md/);
+  assert.match(problems.join('\n'), /release\.md/);
   assert.match(problems.join('\n'), /0\.6\.0/);
 });
 
@@ -113,7 +113,7 @@ test('the hand-edited release carriers match the pack version on this tree', () 
   const result = checkRelease(ROOT);
   assert.equal(result.ok, true, `release gate on this tree:\n${result.errors.join('\n')}`);
   assert.deepEqual(
-    result.errors.filter((error) => /README\.md|CHANGELOG\.md|65-release\.md/.exec(error)),
+    result.errors.filter((error) => /README\.md|CHANGELOG\.md|release\.md/.exec(error)),
     [],
     'the release-fact row must stay silent on a tree whose carriers match',
   );
@@ -126,11 +126,11 @@ test('checkRelease routes a stale carrier through the release gate on a fixture 
   try {
     const packDir = path.join(tmp, 'packages/bizsim-pack');
     fs.mkdirSync(packDir, { recursive: true });
-    fs.mkdirSync(path.join(tmp, 'docs/guides'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'docs/distribution'), { recursive: true });
     fs.writeFileSync(path.join(packDir, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.6.0' }));
     fs.writeFileSync(path.join(tmp, 'README.md'), readme('0.5.6'));
     fs.writeFileSync(path.join(packDir, 'CHANGELOG.md'), changelog('0.6.0'));
-    fs.writeFileSync(path.join(tmp, 'docs/guides/65-release.md'), releaseDoc('0.6.0'));
+    fs.writeFileSync(path.join(tmp, 'docs/distribution/release.md'), releaseDoc('0.6.0'));
     const result = checkRelease(tmp);
     assert.equal(result.ok, false, 'the fixture root must fail the release gate');
     assert.ok(

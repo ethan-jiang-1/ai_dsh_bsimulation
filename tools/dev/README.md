@@ -1,6 +1,6 @@
 # dev — tracked developer environment
 
-> 面：operate（run + act），是 `tools/` 下的组，不是第四个顶层面。**装**：起/复用进程的 run 入口（`gui.sh`、`headless.sh`）与改环境的 act（`vendor-build.sh`、hooks 安装、acceptance 案件准备）。**不装**：裁决（→ `checks/`）、证据报表（→ `probes/`）、run 产物（→ gitignored `runtime/`）。`env.sh` 与 `overlays/` 是 sourced 配置，非面。规则 = [surface-contract](../../docs/surface-contract.md)。
+> 面：operate（run + act），是 `tools/` 下的组，不是第四个顶层面。**装**：起/复用进程的 run 入口（`gui.sh`、`headless.sh`）与改环境的 act（`vendor-build.sh`、hooks 安装、acceptance 案件准备）。**不装**：裁决（→ `checks/`）、证据报表（→ `probes/`）、run 产物（→ gitignored `runtime/`）。`env.sh` 与 `overlays/` 是 sourced 配置，非面。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
 | File | Role |
 |---|---|
@@ -13,7 +13,7 @@
 | `vendor-host-bundle.config.ts` / `vendor-typert-emit.mjs` | build helpers for the vendored tree |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |
-| `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [63](../../docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host)) |
+| `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [dev-environment](../../docs/engineering/dev-environment.md#permission-mode-of-the-dev-host)) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
 
@@ -26,7 +26,7 @@ Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 server, else starts the pinned vendor tree. The built CLI gives ~1s cold starts;
 `bash tools/dev/vendor-build.sh --clean` once after a pin change creates it. State:
 `runtime/gui.state`; details:
-[63](../../docs/guides/63-dev-environment.md#start-the-isolated-dev-gui).
+[dev-environment](../../docs/engineering/dev-environment.md#start-the-isolated-dev-gui).
 
 When the vendored Web build is absent, use the installed DSH instead:
 
@@ -52,7 +52,7 @@ bash tools/dev/gui.sh --check                              # readiness; no serve
 - No global `dsh plugin add`, `pnpm add -g`, or edits to the global install.
 - A global change requires explicit user authorization.
 - Measure it with `pnpm verify` (`dev-isolation` gate). Full guide:
-  [docs/guides/63-dev-environment.md](../../docs/guides/63-dev-environment.md).
+  [docs/engineering/dev-environment.md](../../docs/engineering/dev-environment.md).
 
 ## Dev/product parity
 
@@ -64,11 +64,11 @@ the documents still describe the product path first.
 | # | Mechanism | Dev | Product | Allowed? | Evidence |
 |---|---|---|---|---|---|
 | P1 | run-local `bin/bsim` resolution | `BSIM_PACK`, then the pack installed under `DSH_HOME` whose version the case records, then the `bsim` on `PATH` | the same order (no checkout branch) | yes — a moved run resolves the pack its record names; both resolvers must pick the **same** branch | `tests/cli/resolver.e2e.mjs`; `bsim --which` |
-| P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
+| P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/engineering/plugin-authoring.md` |
 | P3 | runtime and home | vendored tree: built `<dsh>/lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `tools/dev/env.sh` |
 | P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
 | P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
-| P6 | overlays | `tools/dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
+| P6 | overlays | `tools/dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/engineering/repo-hygiene.md` |
 
 Two rules follow from the table:
 
@@ -96,7 +96,7 @@ installed DSH (`--dsh-bin`); the page then comes from that installation, not fro
 `vendor/dsh`.
 
 Do **not** copy `<dsh>/lib/client.js` from the global DSH install:
-`docs/guides/63-dev-environment.md` lists that as interference. If a Web build is
+`docs/engineering/dev-environment.md` lists that as interference. If a Web build is
 required, fix the vendored toolchain or get explicit authorization to relax the
 isolation contract first. A dev home that already has a built
 `vendor/dsh/apps/web/dist` can still run the Web GUI and the CDP page probe.

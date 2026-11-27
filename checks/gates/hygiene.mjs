@@ -114,8 +114,8 @@ export function localMarkdownLinks(rel, text) {
 export function checkHygiene(root) {
   const errors = [];
   const warnings = [];
-  const guide = path.join(root, 'docs/guides/64-repo-hygiene.md');
-  if (!exists(guide)) errors.push('missing docs/guides/64-repo-hygiene.md');
+  const guide = path.join(root, 'docs/engineering/repo-hygiene.md');
+  if (!exists(guide)) errors.push('missing docs/engineering/repo-hygiene.md');
   const agents = path.join(root, 'AGENTS.md');
   if (!exists(agents) || !fs.readFileSync(agents, 'utf8').includes('Portable by default')) {
     errors.push('AGENTS.md missing "Portable by default" rule');

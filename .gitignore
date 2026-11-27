@@ -60,7 +60,7 @@ tools/dev/overlays/*.private.yml
 
 # Observation evidence under an `evidence/` directory is local: measurements
 # live in Markdown, raw run residue does not. Figures cited by a tracked note are
-# research material and do track — see docs/guides/64-repo-hygiene.md.
+# research material and do track — see docs/engineering/repo-hygiene.md.
 _backlog/**/evidence/**/*.png
 _backlog/**/evidence/**/*.jpg
 _backlog/**/evidence/**/*.jpeg

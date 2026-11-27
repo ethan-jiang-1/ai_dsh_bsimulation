@@ -30,7 +30,7 @@ const isRow = (line) => line.trim().startsWith('|');
 const isHeading = (line) => /^##\s+/.test(line);
 
 /**
- * The footer is a structural promise in docs/00-index: every docs page links
+ * The footer is a structural promise in docs/README: every docs page links
  * its neighbours in a final `## See also` block. A section appended below it
  * renders as a second ending and hides the new content from a reader who stops
  * at the footer; this test makes the promise executable.
@@ -80,7 +80,7 @@ function tableInterruptions(lines) {
 
 test('governance tables stay contiguous', () => {
   const failures = [];
-  for (const rel of ['docs/spec-trace.md', 'docs/decisions.md', '_backlog/triggers.md']) {
+  for (const rel of ['docs/reference/spec-trace.md', 'docs/reference/decisions.md', 'openspec/triggers.md']) {
     const lines = read(rel).split('\n');
     for (const item of tableInterruptions(lines)) {
       failures.push(`${rel}:${item.line}: non-table line inside the table: ${JSON.stringify(item.text)}`);

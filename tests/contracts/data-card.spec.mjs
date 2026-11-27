@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../helpers/run.mjs';
 
-const CARD = fs.readFileSync(path.join(ROOT, 'docs/design/80-case-data.md'), 'utf8');
+const CARD = fs.readFileSync(path.join(ROOT, 'docs/architecture/data-and-storage.md'), 'utf8');
 
 const COLUMNS = [
   'Fact',

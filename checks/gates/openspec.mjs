@@ -165,7 +165,7 @@ function nonScope(proposal) {
 }
 
 function decisionExists(root, id) {
-  const file = path.join(root, 'docs/decisions.md');
+  const file = path.join(root, 'docs/reference/decisions.md');
   if (!exists(file)) return false;
   // A protected change may cite a live decision only. History still resolves in
   // archive-status/archive-index, which read both tables.
@@ -402,11 +402,11 @@ export function testTitles(text) {
 }
 
 /**
- * Every proof in `docs/spec-trace.md` must name an exact test title (or be a
+ * Every proof in `docs/reference/spec-trace.md` must name an exact test title (or be a
  * `gate:` / `human:` form). A substring or a commented-out title is not proof.
  */
 export function proofTitleErrors(root) {
-  const traceFile = path.join(root, 'docs/spec-trace.md');
+  const traceFile = path.join(root, 'docs/reference/spec-trace.md');
   if (!exists(traceFile)) return [];
   const errors = [];
   for (const line of fs.readFileSync(traceFile, 'utf8').split('\n')) {
@@ -420,11 +420,11 @@ export function proofTitleErrors(root) {
     const [, file, title] = match;
     const target = path.join(root, file);
     if (!exists(target)) {
-      errors.push(`docs/spec-trace.md: ${requirement} names a missing file ${file}`);
+      errors.push(`docs/reference/spec-trace.md: ${requirement} names a missing file ${file}`);
       continue;
     }
     if (!testTitles(fs.readFileSync(target, 'utf8')).includes(title)) {
-      errors.push(`docs/spec-trace.md: ${requirement} does not name an exact test title in ${file}: ${title}`);
+      errors.push(`docs/reference/spec-trace.md: ${requirement} does not name an exact test title in ${file}: ${title}`);
     }
   }
   return errors;
@@ -433,7 +433,7 @@ export function proofTitleErrors(root) {
 /** Reject `run-gates` trace rows or mutant suites that point at an internal helper suite. */
 export function seamProofErrors(root) {
   const errors = [];
-  const traceFile = path.join(root, 'docs/spec-trace.md');
+  const traceFile = path.join(root, 'docs/reference/spec-trace.md');
   if (exists(traceFile)) {
     for (const line of fs.readFileSync(traceFile, 'utf8').split('\n')) {
       if (!line.trim().startsWith('|')) continue;
@@ -442,7 +442,7 @@ export function seamProofErrors(root) {
       const [, requirement, proof] = cells;
       const helpers = internalHelperSuites(proof);
       if (helpers.length > 0) {
-        errors.push(`docs/spec-trace.md: run-gates :: ${requirement} points at an internal helper suite (${helpers.join(', ')}); prove through runGate or CLI`);
+        errors.push(`docs/reference/spec-trace.md: run-gates :: ${requirement} points at an internal helper suite (${helpers.join(', ')}); prove through runGate or CLI`);
       }
     }
   }

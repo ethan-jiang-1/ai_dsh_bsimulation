@@ -21,7 +21,7 @@ mkdir -p "$DSH_HOME"
 # host a nested seatbelt, so the shipped workspace-write fails closed on every
 # bash call and asks for escalation. The file is local + gitignored; the gates
 # pin themselves back to workspace-write so product evidence is unchanged.
-# See docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host.
+# See docs/engineering/dev-environment.md#permission-mode-of-the-dev-host.
 if [ -f "$_repo_root/runtime/dev-permission-mode" ]; then
   DSH_PERMISSION_MODE="$(sed -n '1{s/[[:space:]]//g;p;q;}' "$_repo_root/runtime/dev-permission-mode")"
   export DSH_PERMISSION_MODE

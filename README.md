@@ -18,7 +18,7 @@ into your project; you keep the business decision.
 ## Install in five minutes
 
 > **In this checkout:** run `source tools/dev/env.sh` first; the commands below are the
-> recipient path. See [63-dev-environment](docs/guides/63-dev-environment.md).
+> recipient path. See [dev-environment](docs/engineering/dev-environment.md).
 
 Needs: DSH `>=0.2.1-rc.5 <0.3.0`, Node 22.19+ on 22.x or 24+, and pnpm. A model
 credential is for a simulation, not install (configure it in DSH Settings or the
@@ -115,14 +115,14 @@ If it does not cover the problem, open an issue in this repository.
 
 ## Working on this repo
 
-[AGENTS.md](AGENTS.md) is the agent entry; [60-dev-loop](docs/guides/60-dev-loop.md)
-is the human dev loop; [00-index](docs/00-index.md) is the fact map. The repo
-rules and commands are in those three, not here. On a fresh clone without the vendored Web build, run `DSH_BIN="$(type -P dsh)" pnpm verify` ([63](docs/guides/63-dev-environment.md)).
+[AGENTS.md](AGENTS.md) is the agent entry; [dev-loop](docs/engineering/dev-loop.md)
+is the human dev loop; [docs/README](docs/README.md) is the architecture backbone. The repo
+rules and commands are in those three, not here. On a fresh clone without the vendored Web build, run `DSH_BIN="$(type -P dsh)" pnpm verify` ([dev-env](docs/engineering/dev-environment.md)).
 
 ## Status
 
-0.5.6. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.5.6` is the untagged working cut; `0.5.5` is the last tagged release and keeps its own artifact record ([65](docs/guides/65-release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
-The 2026-11-25 evidence records the keyless gates, the real page probe, and the client-half boot assertion; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics. The artifact describes its cut commit, not the `0.5.5` tag; a release re-cuts under a new tag (65).
+0.5.6. The pack installs from the local tarball through **Plugins** or `dsh plugin`; npm publication is pending. `0.5.6` is the untagged working cut; `0.5.5` is the last tagged release and keeps its own artifact record ([release](docs/distribution/release.md)). `_dist/` is built from the last re-cut commit named in `checks/release/artifact-manifest.json`, and a clean clone reproduces the same digest with `pnpm export-dist`; `pnpm handoff` prints the four-tuple. The surface is Web-only.
+The 2026-11-25 evidence records the keyless gates, the real page probe, and the client-half boot assertion; the live model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/engineering/evaluation.md), [release](docs/distribution/release.md). This section is the only current-status copy; evaluation owns the evidence classes and `release.md` owns the release mechanics. The artifact describes its cut commit, not the `0.5.5` tag; a release re-cuts under a new tag.
 
 ## Non-goals
 

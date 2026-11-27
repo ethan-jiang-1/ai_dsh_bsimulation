@@ -34,7 +34,7 @@ jobs:
     # Two documents: the decision surface (static render) and the composer entry
     # (real React mount with a stubbed fetch), which asserts the pace label
     # against the recorded setting. The entry check is the ui-seam evidence
-    # `docs/evaluation.md` requires; a fixture mount cannot stand in for it.
+    # `docs/engineering/evaluation.md` requires; a fixture mount cannot stand in for it.
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10

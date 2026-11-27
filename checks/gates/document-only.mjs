@@ -1,5 +1,5 @@
 /**
- * Repository domain invariant linter (CHARTER.md §12, docs/design/85-artifact-grammar.md).
+ * Repository domain invariant linter (CHARTER.md §12, docs/architecture/artifact-grammar.md).
  *
  * Parses shipped `.mjs`/`.js` modules and test files with TypeScript's AST and enforces:
  *   1. `no-md-structure-rederive` — structural Markdown parsing stays in document.mjs / md.mjs

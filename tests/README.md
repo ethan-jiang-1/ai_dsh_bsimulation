@@ -42,7 +42,7 @@ deterministic proof. The real-entry proof is `probes/e2e/dom-replay.mjs`.
 ## Lanes
 
 Every suite declares its lane by suffix; the table lives in
-[docs/testing.md](../docs/testing.md). The short version:
+[docs/engineering/testing.md](../docs/engineering/testing.md). The short version:
 
 | Suffix / path | Lane | Command | What it may do |
 |---|---|---|---|
@@ -154,7 +154,7 @@ is restated here — `pnpm test:coverage` prints both.
 
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
-Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)
+Which test proves which requirement: [docs/reference/spec-trace.md](../docs/reference/spec-trace.md)
 (kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.mjs`). A real
 session-log fixture also lives at [snapshots/session](../snapshots/session/).
 

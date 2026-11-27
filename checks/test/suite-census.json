@@ -51,7 +51,7 @@
     },
     "tests/checks/e2e/probes-ia.test.mjs": {
       "lane": "checks",
-      "tests": 2
+      "tests": 3
     },
     "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
@@ -367,15 +367,15 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 56
+      "tests": 58
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 13
+      "tests": 16
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",
@@ -383,7 +383,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 20
+      "tests": 21
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -391,7 +391,7 @@
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",
@@ -403,7 +403,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 31
+      "tests": 32
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",

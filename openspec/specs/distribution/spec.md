@@ -311,7 +311,7 @@ pack script, not a launch entry). `engines.dsh` SHALL be a bounded tested range
 (`>=0.2.1-rc.5 <0.3.0`): the pinned host as the floor, an upper bound below the
 next untested host minor. The pack gate SHALL fail a range missing either end,
 and the same string SHALL appear here, in the manifest, and in
-`67-dsh-pack-conformance.md`.
+`docs/distribution/pack-conformance.md`.
 
 #### Scenario: The publish sees no corrections
 
@@ -368,7 +368,7 @@ detector and is not re-checked by this row.
 #### Scenario: A cut without its CHANGELOG section or release-guide mention
 
 - **WHEN** CHANGELOG.md has no `## <version>` section heading, or
-  docs/guides/65-release.md does not mention the current version
+  `docs/distribution/release.md` does not mention the current version
 - **THEN** `pnpm verify` fails with an error naming the file that lags
 
 #### Scenario: Carriers that match the pack version

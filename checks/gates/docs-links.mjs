@@ -33,7 +33,7 @@ function headingsOf(file) {
  * A redirect registry exists to name paths that are gone, so resolving its
  * inline paths would fail it for doing its job. Its Markdown links still resolve.
  */
-const DEAD_PATH_REGISTRIES = new Set(['docs/surface-redirects.md']);
+const DEAD_PATH_REGISTRIES = new Set(['docs/reference/surface-redirects.md']);
 
 const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/cli/lib/bin.js',

@@ -149,7 +149,7 @@ const manual = `# ${facts.name} 安装手册
 它给 DSH 加了一层受治理的业务推演：业务计划（BP）进，Basis、情景、专家面板、
 决策简报出；产物写进你自己的项目目录。**它不是独立应用，也不是新运行时**：
 \`dsh --profile ${facts.profile}\` 启动它，产品只在你的项目下创建 \`runs/\`。
-机制与交付 owner 见仓库内 \`docs/guides/68-distribution.md\`；本手册只讲安装与使用。
+机制与交付 owner 见仓库内 \`docs/distribution/contract.md\`；本手册只讲安装与使用。
 
 ## 一、这是什么
 
@@ -394,8 +394,8 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit，Desktop 的 \`desktop\` profile 也不写。
 - 完整 run 的角色是固定 subagent 工具；不要安装官方 Agent Teams profile（它会禁用这些工具），\`bsim doctor\` 会点名冲突。
-- 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/evaluation.md\` 与
-  \`docs/guides/65-release.md\`；真人（L4）走查尚未采集。
+- 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/engineering/evaluation.md\` 与
+  \`docs/distribution/release.md\`；真人（L4）走查尚未采集。
 
 ---
 

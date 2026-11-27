@@ -30,7 +30,7 @@ Dependency direction: `env`, `basis`, `assessment`, `panel`, `candidate`,
 ## See also
 
 - The suite map: [tests/README](../README.md)
-- The requirement map: [spec-trace](../../docs/spec-trace.md)
+- The requirement map: [spec-trace](../../docs/reference/spec-trace.md)
 
 Use `tempDir()`, `readText()`, and `writeFile()` from `paths.mjs`; do not define a local copy. A
 suite that needs a *miniature repository* should name its builder for what it

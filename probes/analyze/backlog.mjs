@@ -79,7 +79,7 @@ export function auditBacklog(root = repoRoot()) {
   }
 
   const triggers = [];
-  const triggerFile = path.join(root, '_backlog/triggers.md');
+  const triggerFile = path.join(root, 'openspec/triggers.md');
   if (fs.existsSync(triggerFile)) {
     for (const line of fs.readFileSync(triggerFile, 'utf8').split('\n')) {
       if (!line.trim().startsWith('|')) continue;

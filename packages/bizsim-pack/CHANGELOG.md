@@ -31,7 +31,7 @@ and the tarball name.
   `<profile>/node_modules` layout, so a package rename fails the spec.
 - **Evidence.** `pnpm verify` passes all 20 gates and `pnpm test` passes 1291
   tests with none skipped; the handoff run is recorded in
-  `docs/evaluation.md#clean-clone-check`.
+  `docs/engineering/evaluation.md#clean-clone-baseline`.
 
 ## 0.5.5 — 2026-11-15
 
@@ -42,8 +42,8 @@ and the tarball name.
 - **`export-dist` preserves the current artifact.** The tag check runs before
   `_dist/` is touched; a refused post-tag cut leaves the existing tarball in
   place and prints its path.
-- **Decision home paths are compact.** `docs/decisions.md` keeps the decision
-  text and a short home hop; `docs/home.md` keeps the long archive/spec path, and
+- **Decision home paths are compact.** `docs/reference/decisions.md` keeps the decision
+  text and a short home hop; `docs/reference/decision-homes.md` keeps the long archive/spec path, and
   the archive index follows the home index so its D column stays correct.
 - **Evidence.** `pnpm verify` passes every gate, `pnpm test` passes with no test
   skipped, the fourteen mutants are killed, and a live page/model turn returns
@@ -59,14 +59,14 @@ and the tarball name.
   tag, and `export-dist` refuses to re-cut a tagged version whose digest would
   change. Both are keyless and fail on the defect this release fixes.
 - **Evidence is reachable from a clone.** The L1/L2 report paths under `runtime/`
-  are marked local-only in [evaluation](../../docs/evaluation.md); the shipped
+  are marked local-only in [evaluation](../../docs/engineering/evaluation.md); the shipped
   proof is the keyless suite, the gates, and this release record.
 - **The handoff copy cannot drift silently.** `CLAUDE.md` must stay identical to
   `AGENTS.md`; a contract test fails when they differ.
 - **Evidence.** `tests/checks/release/tag-artifact.test.mjs` covers the identity rule
   both ways; the `pnpm verify` / `pnpm test` run is recorded in
-  [evaluation](../../docs/evaluation.md).
-  Cutting the `0.5.4` tag stays the human release step ([65](../../docs/guides/65-release.md)).
+  [evaluation](../../docs/engineering/evaluation.md).
+  Cutting the `0.5.4` tag stays the human release step ([release](../../docs/distribution/release.md)).
 
 ## 0.5.3 — 2026-11-11
 
@@ -144,7 +144,7 @@ and the tarball name.
 ## 0.4.0 — 2026-11-02
 
 - **Distribution, not a product.** The delivery is described by six axes with one
-  owner each (`docs/guides/68-distribution.md`). <!-- term-policy: retirement note --> The two
+  owner each (`docs/distribution/contract.md`). <!-- term-policy: retirement note --> The two
   retired delivery words are rejected by the `terms` gate. <!-- term-policy: retirement note -->
 - **No package `bin`.** The data CLI is invoked by its path inside the installed
   pack (`node <pack>/scripts/bsim/cli.mjs`) or through the run-local resolver,

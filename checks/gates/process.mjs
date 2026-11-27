@@ -45,7 +45,7 @@ function capabilitySpecs(root, specsDir) {
 
 export function checkProcess(root) {
   const errors = [];
-  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods', '_backlog/triggers.md', '_backlog/README.md', '_backlog/AGENTS.md', 'openspec/AGENTS.md']) {
+  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', 'openspec/methods', 'openspec/triggers.md', '_backlog/README.md', '_backlog/AGENTS.md', 'openspec/AGENTS.md']) {
     if (!exists(path.join(root, rel))) errors.push(`missing ${rel}`);
   }
   const upstream = path.join(root, '_backlog/AGENTS.md');
@@ -80,9 +80,9 @@ export function checkProcess(root) {
       errors.push(`${rel} has ${lines} non-empty lines (budget ${budget}); compress or raise the budget with a reason`);
     }
   }
-  const methodFile = path.join(root, '_backlog/methods/issues-to-openspec.md');
+  const methodFile = path.join(root, 'openspec/methods/issues-to-openspec.md');
   if (!exists(methodFile)) {
-    errors.push('missing _backlog/methods/issues-to-openspec.md');
+    errors.push('missing openspec/methods/issues-to-openspec.md');
   } else {
     const method = fs.readFileSync(methodFile, 'utf8');
     for (const needle of ['Change cardinality', 'Change map', 'Step 2.5']) {
@@ -119,7 +119,7 @@ export function checkProcess(root) {
   if (!exists(configFile) || !has(fs.readFileSync(configFile, 'utf8'), 'Change cardinality')) {
     errors.push('openspec/config.yaml missing Change cardinality');
   }
-  if (!exists(path.join(root, 'docs/00-index.md'))) errors.push('missing docs/00-index.md');
-  if (!exists(path.join(root, 'docs/evaluation.md'))) errors.push('missing docs/evaluation.md');
+  if (!exists(path.join(root, 'docs/README.md'))) errors.push('missing docs/README.md');
+  if (!exists(path.join(root, 'docs/engineering/evaluation.md'))) errors.push('missing docs/engineering/evaluation.md');
   return { ok: errors.length === 0, errors };
 }

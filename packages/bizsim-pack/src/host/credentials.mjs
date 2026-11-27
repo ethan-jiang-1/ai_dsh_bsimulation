@@ -15,7 +15,7 @@
  * resolve are read from the user's default home's store and written once,
  * through the seam (`ctx.credentials.set`), into the current home. It is a
  * one-way copy — the source is only read — and it is the mechanism behind the
- * allowance `docs/guides/63-dev-environment.md` records ("bootstrap reads of a
+ * allowance `docs/engineering/dev-environment.md` records ("bootstrap reads of a
  * credential are a one-way copy into the dev home, never a write back").
  *
  * Rules, each a boundary a repair must keep:
@@ -174,7 +174,7 @@ export async function inheritCredentials(ctx, options = {}) {
   const sourceHome = options.sourceHome ?? (env.BSIM_CREDENTIALS_HOME?.trim() || defaultHome);
   const sourceFile = path.join(sourceHome, CREDENTIALS_FILE);
   // The user's own home is its own source; a composition that shares one home
-  // already shares credentials (68-distribution §Boundaries).
+  // already shares credentials (distribution/contract §Boundaries).
   if (sameFile(path.join(currentHome, CREDENTIALS_FILE), sourceFile)) {
     return { copied: [], reason: 'same-home' };
   }

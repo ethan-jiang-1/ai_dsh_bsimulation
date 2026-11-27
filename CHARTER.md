@@ -10,7 +10,7 @@ the policy owns the admission rule.
 ## 1. The host is the skeleton
 
 - **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, read-only submodule.
-- **Owner:** [68-distribution](docs/guides/68-distribution.md) + [distribution spec](openspec/specs/distribution/spec.md).
+- **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/distribution/spec.md).
 - **Detector:** `pnpm verify` (`pack` rejects a package `bin`, `terms` rejects the retired vocabulary).
 - **Anti-pattern:** a parallel runtime, a copied client bundle, or a second executable entry.
 
@@ -36,10 +36,10 @@ the policy owns the admission rule.
 
 ## 4. A proof names the assertion and matches the public seam
 
-- **Invariant:** every requirement in `docs/spec-trace.md` points at a test that goes red if the
+- **Invariant:** every requirement in `docs/reference/spec-trace.md` points at a test that goes red if the
   requirement regressed and exercises that capability's public entry (`runGate` or CLI for
   `run-gates`, never an internal helper suite — the ten former `core/` subjects, matched by name under `tests/lib/`); mutant baselines follow the same rule.
-- **Owner:** [spec-trace](docs/spec-trace.md) + `checks/gates/openspec.mjs` (`seamProofErrors`).
+- **Owner:** [spec-trace](docs/reference/spec-trace.md) + `checks/gates/openspec.mjs` (`seamProofErrors`).
 - **Limit:** the guard checks proof existence and seam layer, not semantic strength of every THEN;
   mutation kill-rate (`pnpm test:mutants`) narrows that gap on canonical defects.
 - **Anti-pattern:** proving a `run-gates` rule or mutant only against an internal helper suite, or a
@@ -50,7 +50,7 @@ the policy owns the admission rule.
 
 - **Invariant:** a failed check, turn, or publish leaves a durable row or report; an end-to-end
   claim names screenshot, report, session id, and project-workspace + bound-run match.
-- **Owner:** [feedback and traces](docs/design/70-feedback-and-traces.md).
+- **Owner:** [traces-and-feedback](docs/architecture/traces-and-feedback.md).
 - **Detector:** `probes/e2e/session.mjs` report + `bsim trace`.
 - **Anti-pattern:** stdout-only evidence, overwriting the only failure report, or showing another
   run's session as this run's symptoms.
@@ -69,7 +69,7 @@ the policy owns the admission rule.
 - **Invariant:** one issue maps to the fewest bounded changes (`skip_specs` never touches
   `packages/bizsim-pack/src/`); `Delivery Record.影响面` reconciles bidirectionally with git diff;
   closing an issue itemizes every `AC1..ACn` coordinate and uses independent review on guarded seams.
-- **Owner:** [issues-to-openspec](_backlog/methods/issues-to-openspec.md) +
+- **Owner:** [issues-to-openspec](openspec/methods/issues-to-openspec.md) +
   [_backlog/AGENTS.md](_backlog/AGENTS.md) + [openspec/AGENTS.md](openspec/AGENTS.md).
 - **Detector:** `pnpm openspec:check` + `pnpm openspec:archive` + the archive audit.
 - **Anti-pattern:** `skip_specs: true` on runtime code, phantom untouched files in `影响面`,
@@ -79,7 +79,7 @@ the policy owns the admission rule.
 ## 8. Disclosure is a budget
 
 - **Invariant:** `AGENTS.md` routes; load the narrow doc for the task; review snapshots are history.
-- **Owner:** [AGENTS](AGENTS.md) + [00-index](docs/00-index.md).
+- **Owner:** [AGENTS](AGENTS.md) + [docs/README](docs/README.md).
 - **Detector:** `tests/contracts/doc-contract.spec.mjs` + `checks/gates/process.mjs`.
 - **Anti-pattern:** a review in "Read first", one rule repeated across carriers, or an unlinked policy.
 
@@ -94,7 +94,7 @@ the policy owns the admission rule.
 
 - **Invariant:** every user-facing string in the cockpit client bundle is a `bizsim` dictionary key
   present in both `zh` and `en`; no literal copy; a new key ships both locales in the same change.
-- **Owner:** [45-cockpit-copy](docs/design/45-cockpit-copy.md).
+- **Owner:** [cockpit-copy](docs/architecture/cockpit-copy.md).
 - **Detector:** `tests/contracts/cockpit-client.spec.mjs`.
 - **Anti-pattern:** a literal `Cases`/`案件`, a single-locale key, or an unresolved `tr` key.
 
@@ -102,7 +102,7 @@ the policy owns the admission rule.
 
 - **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry,
   `tests/checks/**/*.test.mjs` policy tests; no overlap; the name alone selects the lane.
-- **Owner:** [docs/testing.md](docs/testing.md) + `checks/test/lanes.mjs`; **detector:** `tests/checks/test/suite-discovery.test.mjs` + the runner.
+- **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md) + `checks/test/lanes.mjs`; **detector:** `tests/checks/test/suite-discovery.test.mjs` + the runner.
 - **Anti-pattern:** `*.proc.test.mjs`; a `.test.mjs` outside `tests/checks/`; a suffix absent from the lane table.
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
@@ -110,19 +110,19 @@ the policy owns the admission rule.
 - **Invariant:** run Markdown artifacts are parsed only through `src/lib/document.mjs` + `src/lib/md.mjs`
   (fail-closed `G1`–`G16`) and path-contained/written through `src/lib/paths.mjs` and the shared write
   layer (`G17`–`G20`); gates and helpers never hand-roll pipe splits or fence-blind structural regexes.
-- **Owner:** [85-artifact-grammar](docs/design/85-artifact-grammar.md) + [run-gates spec](openspec/specs/run-gates/spec.md).
+- **Owner:** [artifact-grammar](docs/architecture/artifact-grammar.md) + [run-gates spec](openspec/specs/run-gates/spec.md).
 - **Detector:** `pnpm verify` (`document-only`) + `pnpm test:mutants` + the real-gate grammar corpus.
 - **Anti-pattern:** `.split('|')` or `/^## /m` in `src/lib/`, silent partial rows on malformed tables, or uncontained case writes.
 
 ## 13. One verb per maintenance root, stated where it is read
 
 - **Invariant:** `checks/` judges, `probes/` shows, `tools/` operates; each root states its face, what it holds and what it refuses on its own first screen and in the contract, and every group carries its root's verb or a registered exception.
-- **Owner:** [surface-contract](docs/surface-contract.md) + [surface-redirects](docs/surface-redirects.md).
+- **Owner:** [surfaces](docs/engineering/surfaces.md) + [surface-redirects](docs/reference/surface-redirects.md).
 - **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/gates/surface.test.mjs`.
 - **Anti-pattern:** a face named without a holds/refuses statement, an unclassified group, a gate whose scan root no longer exists, or a retired path with no redirect row.
 
 ## See also
 
-- Where each kind of fact lives: [00-index](docs/00-index.md)
+- Where each kind of fact lives: [docs/README](docs/README.md)
 - The admission policies: [openspec/policies](openspec/policies/)
-- What "done" means: [evaluation](docs/evaluation.md)
+- What "done" means: [evaluation](docs/engineering/evaluation.md)

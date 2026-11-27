@@ -28,7 +28,7 @@ function gateList(text) {
 function advanceMatrix(text) {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => /^##\s+Advance gates/i.test(line.trim()));
-  assert.ok(start >= 0, 'docs/design/50-run-state.md lost its Advance gates section');
+  assert.ok(start >= 0, 'docs/architecture/run-state.md lost its Advance gates section');
   const table = [];
   for (let i = start + 1; i < lines.length; i += 1) {
     if (/^##\s+/.test(lines[i])) break;
@@ -46,20 +46,20 @@ function advanceMatrix(text) {
 }
 
 test('every documented --gate list equals GATES', () => {
-  for (const rel of ['packages/bizsim-pack/scaffold/AGENTS.md', 'docs/design/50-run-state.md']) {
+  for (const rel of ['packages/bizsim-pack/scaffold/AGENTS.md', 'docs/architecture/run-state.md']) {
     assert.deepEqual(gateList(read(rel)), GATES, `${rel} documents a different gate list`);
   }
 });
 
 test('the documented advance matrix equals phaseGates', () => {
-  const matrix = advanceMatrix(read('docs/design/50-run-state.md'));
+  const matrix = advanceMatrix(read('docs/architecture/run-state.md'));
   assert.deepEqual(Object.keys(matrix).sort(), ['candidates', 'closed', 'framed', 'reviewed', 'simulated', 'validated']);
   for (const [target, typed] of Object.entries(matrix)) {
     for (const runType of ['quick_review', 'stress_test', 'decision_review']) {
       assert.deepEqual(
         typed[runType],
         phaseGates(runType, target),
-        `${runType} -> ${target} differs between docs/design/50 and check.mjs`,
+        `${runType} -> ${target} differs between docs/architecture/run-state and check.mjs`,
       );
     }
   }
@@ -143,7 +143,7 @@ test('the static README map covers every top-level case path', () => {
 });
 
 test('the case data card names every persisted class and its commands', () => {
-  const card = read('docs/design/80-case-data.md');
+  const card = read('docs/architecture/data-and-storage.md');
   for (const token of [
     'state.json',
     'RUN_RECORD.md',
@@ -171,19 +171,19 @@ test('the reference phase table names every entry skill', () => {
 });
 
 test('the design brief list matches the final gate sections', () => {
-  const text = read('docs/design/30-simulation-method.md').toLowerCase().replace(/\s+/g, ' ');
+  const text = read('docs/architecture/simulation-method.md').toLowerCase().replace(/\s+/g, ' ');
   for (const section of FINAL_SECTIONS) {
-    assert.ok(text.includes(section.toLowerCase().replace(/\s+/g, ' ')), `docs/design/30 is missing FINAL section: ${section}`);
+    assert.ok(text.includes(section.toLowerCase().replace(/\s+/g, ' ')), `docs/architecture/simulation-method is missing FINAL section: ${section}`);
   }
 });
 
 test('the decision ledger is two routed tables with contiguous D ids', () => {
-  const ledger = parseDecisionLedger(read('docs/decisions.md'));
-  assert.ok(ledger.active.length > 0, 'docs/decisions.md lost its Active decisions table');
+  const ledger = parseDecisionLedger(read('docs/reference/decisions.md'));
+  assert.ok(ledger.active.length > 0, 'docs/reference/decisions.md lost its Active decisions table');
   // Every D-row must sit inside a table: the gate owns the cell/link shape; the
   // contract owns the global numbering so a new row cannot skip or duplicate one.
   const ids = ledger.all.map((row) => row.num);
-  assert.deepEqual(ids, ids.map((_, index) => index + 1), 'docs/decisions.md ids must run D1..Dn once');
+  assert.deepEqual(ids, ids.map((_, index) => index + 1), 'docs/reference/decisions.md ids must run D1..Dn once');
   for (const [name, rows] of [['Active decisions', ledger.active], ['Superseded / Void', ledger.retired]]) {
     const nums = rows.map((row) => row.num);
     assert.deepEqual(nums, [...nums].sort((a, b) => a - b), `${name} rows must ascend`);
@@ -191,7 +191,7 @@ test('the decision ledger is two routed tables with contiguous D ids', () => {
 });
 
 test('every documented dev-server command passes a non-3080 port', () => {
-  const files = ['README.md', 'AGENTS.md', 'docs/guides/61-run-playbook.md', 'docs/guides/63-dev-environment.md', 'packages/bizsim-pack/README.md'];
+  const files = ['README.md', 'AGENTS.md', 'docs/distribution/run-playbook.md', 'docs/engineering/dev-environment.md', 'packages/bizsim-pack/README.md'];
   let checked = 0;
   for (const rel of files) {
     const blocks = read(rel).split('```').filter((_, index) => index % 2 === 1);
@@ -208,13 +208,13 @@ test('every documented dev-server command passes a non-3080 port', () => {
 test('the charter is routed and every policy is linked from it', () => {
   const charter = read('CHARTER.md');
   assert.match(read('AGENTS.md'), /\(CHARTER\.md\)/, 'AGENTS must route the charter');
-  assert.match(read('docs/00-index.md'), /\(\.\.\/CHARTER\.md\)/, '00-index must route the charter');
+  assert.match(read('docs/README.md'), /\(\.\.\/CHARTER\.md\)/, 'docs/README must route the charter');
   const policies = fs.readdirSync(path.join(root, 'openspec/policies')).filter((name) => name.endsWith('.md'));
   assert.ok(policies.length > 0, 'no policies found');
   for (const name of policies) {
     assert.ok(charter.includes(`openspec/policies/${name}`), `CHARTER does not link policy ${name}`);
   }
-  const firstRead = read('docs/00-index.md').split('## Layers')[0];
+  const firstRead = read('docs/README.md').split('## Layers')[0];
   assert.doesNotMatch(firstRead, /_backlog\/research/, 'review snapshots are history, not first reads');
 });
 
@@ -226,7 +226,7 @@ test('the only status anchor resolves', () => {
 test('every dev dsh plugin example selects the isolated home', () => {
   // User-facing install docs address an installed `dsh`; repo/dev docs must
   // select the isolated home so a copy-paste cannot write ~/.dsh.
-  const devFiles = ['AGENTS.md', 'docs/evaluation.md', 'docs/guides/62-plugin-authoring.md', 'docs/guides/63-dev-environment.md'];
+  const devFiles = ['AGENTS.md', 'docs/engineering/evaluation.md', 'docs/engineering/plugin-authoring.md', 'docs/engineering/dev-environment.md'];
   for (const rel of devFiles) {
     const text = read(rel);
     if (!text.includes('dsh plugin')) continue;
@@ -265,7 +265,7 @@ test('the entry chain keeps its disclosure budget', () => {
     // lines; compress before raising again.
     'CHARTER.md': 135,
     'CONTEXT-MAP.md': 80,
-    'docs/00-index.md': 130,
+    'docs/README.md': 130,
   };
   for (const [rel, max] of Object.entries(budgets)) {
     const lines = read(rel).split('\n').length;
@@ -284,11 +284,11 @@ test('CLAUDE.md is the AGENTS.md entry, not a second copy', () => {
 });
 
 test('the conformance proof table names tests that exist', () => {
-  const text = read('docs/guides/67-dsh-pack-conformance.md');
+  const text = read('docs/distribution/pack-conformance.md');
   const cited = [...new Set([...text.matchAll(/`(tests\/[^`]+?\.mjs)`/g)].map((match) => match[1]))];
-  assert.ok(cited.length > 0, 'guide 67 cites no tests');
+  assert.ok(cited.length > 0, 'pack-conformance cites no tests');
   for (const rel of cited) {
-    assert.ok(fs.existsSync(path.join(root, rel)), `guide 67 names a missing test: ${rel}`);
+    assert.ok(fs.existsSync(path.join(root, rel)), `pack-conformance names a missing test: ${rel}`);
   }
 });
 
@@ -308,17 +308,18 @@ test('canonical docs state no repository inventory as a number', () => {
   // that changes while the sentence stays the same, so the rule has to be a noun
   // class, not a list of instances: name the command that prints it.
   //
-  // Excluded on purpose: `docs/decisions.md` is a dated log whose rows are not
+  // Excluded on purpose: `docs/reference/decisions.md` is a dated log whose rows are not
   // rewritten, and `_backlog/` is intent/review material that says "re-run
   // before quoting". A range such as `2-4 requirements` is a bound, not a count.
   const INVENTORY = /(?<![0-9.,\u2013\u2014~-])(\d[\d,]*)\s+(tests?|suites?|specs?|scripts?|verbs?|presets?|skills?|gates?|requirements?)\b/g;
   const CORPUS = /(?<![0-9.,\u2013\u2014~-])(\d[\d.,]*\s*k?)\s+lines?\b/gi;
   const canonical = [
     'README.md', 'AGENTS.md', 'CHARTER.md', 'CONTEXT-MAP.md',
-    'docs/00-index.md', 'docs/CONTEXT.md', 'docs/evaluation.md',
-    'docs/spec-trace.md',
-    ...fs.readdirSync(path.join(root, 'docs/design')).map((name) => `docs/design/${name}`),
-    ...fs.readdirSync(path.join(root, 'docs/guides')).map((name) => `docs/guides/${name}`),
+    'docs/README.md', 'docs/glossary.md', 'docs/engineering/evaluation.md',
+    'docs/reference/spec-trace.md',
+    ...fs.readdirSync(path.join(root, 'docs/architecture')).map((name) => `docs/architecture/${name}`),
+    ...fs.readdirSync(path.join(root, 'docs/distribution')).map((name) => `docs/distribution/${name}`),
+    ...fs.readdirSync(path.join(root, 'docs/engineering')).map((name) => `docs/engineering/${name}`),
     'tests/README.md', 'checks/README.md', 'probes/README.md',
     'probes/e2e/README.md', 'probes/cdp/README.md', 'probes/session/README.md',
     'packages/bizsim-pack/README.md', 'openspec/AGENTS.md',
@@ -342,11 +343,39 @@ test('the root version mirrors the pack version', () => {
 });
 
 test('every decision row stays one line', () => {
-  const ledger = parseDecisionLedger(read('docs/decisions.md'));
+  const ledger = parseDecisionLedger(read('docs/reference/decisions.md'));
   const long = ledger.all
     .filter((row) => [...row.decision].length > 160)
     .map((row) => row.id);
   assert.deepEqual(long, [], `decision cells over 160 characters: ${long.join(', ')}`);
+});
+
+test('docs do not depend on _backlog links or retired _backlog methods/triggers', () => {
+  const docsFiles = [];
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const child = path.posix.join(rel, entry.name);
+      if (entry.isDirectory()) walk(child);
+      else if (entry.name.endsWith('.md')) docsFiles.push(child);
+    }
+  };
+  walk('docs');
+  const violations = [];
+  for (const rel of docsFiles) {
+    const text = read(rel);
+    // No markdown links into _backlog/ except historical D4 in decision-homes.md.
+    for (const match of text.matchAll(/\]\(([^)]+)\)/g)) {
+      if (match[1].includes('_backlog/') && rel !== 'docs/reference/decision-homes.md') {
+        violations.push(`${rel}: markdown link targets _backlog (${match[1]})`);
+      }
+    }
+    if (rel !== 'docs/reference/decisions.md' && rel !== 'docs/reference/decision-homes.md') {
+      if (text.includes('_backlog/_archive/')) violations.push(`${rel}: cites _backlog/_archive/`);
+      if (text.includes('_backlog/methods')) violations.push(`${rel}: cites retired _backlog/methods`);
+      if (text.includes('_backlog/triggers')) violations.push(`${rel}: cites retired _backlog/triggers`);
+    }
+  }
+  assert.deepEqual(violations, [], violations.join('\n'));
 });
 
 test('the human checkpoint card contract agrees across carriers', () => {

@@ -2,7 +2,7 @@
 
 A bug is an observed defect, not a task list. The state machine, review matrix,
 and commands are in [../AGENTS.md](../AGENTS.md); the diagnosis and repair
-procedure is [../methods/bug-fix.md](../methods/bug-fix.md).
+procedure is [bug-fix](../../openspec/methods/bug-fix.md).
 
 ## File name and ID
 
@@ -61,7 +61,7 @@ old one.
   must apply it) names one change; the primary is the change's `--issue`, the
   rest are `--carried`, and each card keeps its own red→green. Record the
   decision in the primary card's `## 修复编组`; the pass and the split criteria
-  are in [../methods/bug-fix.md](../methods/bug-fix.md).
+  are in [bug-fix](../../openspec/methods/bug-fix.md).
 - `fix: direct`: retired. A bug without a change is not fixed; test/tooling-only
   fixes use a `skip_specs` change.
 - `fix: none`: not yet chosen; legal only before `已落修`.

@@ -19,8 +19,8 @@ import { exists, git, globFiles, walk } from './lib.mjs';
 import { splitLedgerRow } from './ledger-routing.mjs';
 
 export const ROOT_FACES = { checks: 'judge', probes: 'show', tools: 'operate' };
-export const CONTRACT_FILE = 'docs/surface-contract.md';
-export const REDIRECT_FILE = 'docs/surface-redirects.md';
+export const CONTRACT_FILE = 'docs/engineering/surfaces.md';
+export const REDIRECT_FILE = 'docs/reference/surface-redirects.md';
 
 /** Paths the 2026-11-16 surface migration retired. Mirrors the redirect table. */
 export const RETIRED_PREFIXES = [
@@ -155,7 +155,7 @@ function readmeErrors(root, positioning) {
     const plain = screen.replaceAll('*', '');
     if (!/(?<!不)装：/.test(plain)) errors.push(`${rel}: first screen does not say 装： (what it holds)`);
     if (!plain.includes('不装：')) errors.push(`${rel}: first screen does not say 不装： (what it refuses)`);
-    if (!/\]\([^)]*surface-contract\.md[^)]*\)/.test(screen)) errors.push(`${rel}: first screen does not link the surface contract`);
+    if (!/\]\([^)]*surfaces\.md[^)]*\)/.test(screen)) errors.push(`${rel}: first screen does not link the surface contract`);
   }
   return errors;
 }

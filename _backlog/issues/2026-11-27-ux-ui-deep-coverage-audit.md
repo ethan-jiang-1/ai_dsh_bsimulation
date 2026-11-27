@@ -7,7 +7,7 @@ type: Task
 # Issue: 全量 UX/UI 二轮深水区走查与修复回归验收计划
 
 > 前置走查：[2026-11-27-ux-ui-e2e-audit](../_archive/issues/2026-11-27-ux-ui-e2e-audit.md)（首轮发现 `BUG-281`..`BUG-291` 均已修复并归档）。
-> 缺陷立案与分诊规范：[bugs/README](../bugs/README.md) + [bug-fix 方法](../methods/bug-fix.md)。
+> 缺陷立案与分诊规范：[bugs/README](../bugs/README.md) + [bug-fix 方法](../../openspec/methods/bug-fix.md)。
 
 ## 问题与期望结果
 

@@ -1,7 +1,7 @@
 /**
  * The artifact grammar: one parser for every document a gate reads.
  *
- * Norm: docs/design/85-artifact-grammar.md (rules G1-G20). G17-G20 are executed
+ * Norm: docs/architecture/artifact-grammar.md (rules G1-G21). G17-G20 are executed
  * by `paths.mjs` and `write.mjs`, using the shared `RULE` and `GrammarError`
  * definitions exported here. Every public structural query fails closed with
  * `GrammarError` on a grammar violation (never silently skips).

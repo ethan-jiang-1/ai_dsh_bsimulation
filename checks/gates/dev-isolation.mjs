@@ -13,8 +13,8 @@ export function checkDevIsolation(root) {
       errors.push('tools/dev/env.sh does not force DSH_HOME to runtime/harness-home');
     }
   }
-  const guide = path.join(root, 'docs/guides/63-dev-environment.md');
-  if (!exists(guide)) errors.push('missing docs/guides/63-dev-environment.md');
+  const guide = path.join(root, 'docs/engineering/dev-environment.md');
+  if (!exists(guide)) errors.push('missing docs/engineering/dev-environment.md');
   const agents = path.join(root, 'AGENTS.md');
   if (!exists(agents) || !has(fs.readFileSync(agents, 'utf8'), 'Isolated dev home')) {
     errors.push('AGENTS.md missing Isolated dev home rule');

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { exists, repoRoot } from './lib.mjs';
 
 /**
- * One parser for `docs/decisions.md`, shared by the gate, the change gate, the
+ * One parser for `docs/reference/decisions.md`, shared by the gate, the change gate, the
  * STATUS audit, and the archive index. The ledger is a routing table, not a
  * rationale store: two three-column tables, one row per `D-*`, one anchor and
  * one resolvable home per row. Keeping the parse here means a table split
@@ -119,8 +119,8 @@ function isRealHome(cell, dir) {
  * every other gate. `root` is injectable so the negative suite can build a tiny tree.
  */
 export function checkLedgerRouting(root = repoRoot()) {
-  const file = path.join(root, 'docs/decisions.md');
-  if (!exists(file)) return { ok: false, errors: ['docs/decisions.md is missing'] };
+  const file = path.join(root, 'docs/reference/decisions.md');
+  if (!exists(file)) return { ok: false, errors: ['docs/reference/decisions.md is missing'] };
   const text = fs.readFileSync(file, 'utf8');
   const dir = path.dirname(file);
   const errors = [];
@@ -128,11 +128,11 @@ export function checkLedgerRouting(root = repoRoot()) {
 
   const warnings = [];
   const bytes = Buffer.byteLength(text, 'utf8');
-  if (bytes > MAX_BYTES) errors.push(`docs/decisions.md is ${bytes} bytes; the routing cap is ${MAX_BYTES}`);
-  else if (bytes > TARGET_BYTES) warnings.push(`docs/decisions.md is ${bytes} bytes; above the 15,360 target, under the ${MAX_BYTES} hard cap`);
+  if (bytes > MAX_BYTES) errors.push(`docs/reference/decisions.md is ${bytes} bytes; the routing cap is ${MAX_BYTES}`);
+  else if (bytes > TARGET_BYTES) warnings.push(`docs/reference/decisions.md is ${bytes} bytes; above the 15,360 target, under the ${MAX_BYTES} hard cap`);
 
   if (!/^(?:\s*>?\s*)Read when:/m.test(lines.slice(0, 8).join('\n'))) {
-    errors.push('docs/decisions.md lost its leading `> Read when:` line');
+    errors.push('docs/reference/decisions.md lost its leading `> Read when:` line');
   }
 
   const headings = lines
@@ -141,21 +141,21 @@ export function checkLedgerRouting(root = repoRoot()) {
     .map((match) => match[1].trim());
   const count = (name) => headings.filter((heading) => heading === name).length;
   for (const [label, name] of [['Active decisions', ACTIVE_HEADING], ['Superseded / Void', RETIRED_HEADING]]) {
-    if (count(name) !== 1) errors.push(`docs/decisions.md must contain exactly one '## ${label}' heading (found ${count(name)})`);
+    if (count(name) !== 1) errors.push(`docs/reference/decisions.md must contain exactly one '## ${label}' heading (found ${count(name)})`);
   }
-  if (count('See also') !== 1) errors.push(`docs/decisions.md must contain exactly one '## See also' heading (found ${count('See also')})`);
-  else if (headings[headings.length - 1] !== 'See also') errors.push('docs/decisions.md must end with the single `## See also` section');
+  if (count('See also') !== 1) errors.push(`docs/reference/decisions.md must contain exactly one '## See also' heading (found ${count('See also')})`);
+  else if (headings[headings.length - 1] !== 'See also') errors.push('docs/reference/decisions.md must end with the single `## See also` section');
 
   const ledger = parseDecisionLedger(text);
-  if (ledger.all.length === 0) errors.push('docs/decisions.md has no anchored decision rows (expected `<a id="dN"></a>DN`)');
+  if (ledger.all.length === 0) errors.push('docs/reference/decisions.md has no anchored decision rows (expected `<a id="dN"></a>DN`)');
 
   // Exactly two decision tables: a third table under another heading would be a
   // second, unchecked route. Count the ID headers and every anchored D row.
   const idHeaders = lines.filter((line) => /^\|\s*ID\s*\|/.test(line.trim()));
-  if (idHeaders.length !== 2) errors.push(`docs/decisions.md must have exactly 2 decision table headers; found ${idHeaders.length}`);
+  if (idHeaders.length !== 2) errors.push(`docs/reference/decisions.md must have exactly 2 decision table headers; found ${idHeaders.length}`);
   const anchoredRows = lines.filter((line) => /^\|\s*<a id="d\d+"><\/a>D\d+\s*\|/.test(line.trim()));
   if (anchoredRows.length !== ledger.all.length) {
-    errors.push(`docs/decisions.md has ${anchoredRows.length - ledger.all.length} decision row(s) outside the two routing tables`);
+    errors.push(`docs/reference/decisions.md has ${anchoredRows.length - ledger.all.length} decision row(s) outside the two routing tables`);
   }
   // A decision row anywhere must carry the route anchor; an unanchored `| Dn |`
   // row is a second, unreadable table even when its header is not `| ID |`.
@@ -166,7 +166,7 @@ export function checkLedgerRouting(root = repoRoot()) {
   }
   const seeAlsoIndex = lines.findIndex((line) => /^##\s+See also\s*$/.test(line.trim()));
   if (seeAlsoIndex >= 0 && lines.slice(seeAlsoIndex + 1).some((line) => line.trim().startsWith('|'))) {
-    errors.push('docs/decisions.md has table rows after `## See also`');
+    errors.push('docs/reference/decisions.md has table rows after `## See also`');
   }
 
   for (const [section, name] of [['active', ACTIVE_HEADING], ['retired', RETIRED_HEADING]]) {
@@ -266,7 +266,7 @@ export function checkLedgerRouting(root = repoRoot()) {
     prose += 1;
     if (/^-\s+\*\*D\d+\*\*/.test(trimmed)) errors.push(`line ${index + 1}: tail decision patch ${trimmed.match(/\*\*(D\d+)\*\*/)?.[1] ?? ''} is not allowed; move the row into a table`);
   }
-  if (prose > MAX_PROSE) errors.push(`docs/decisions.md has ${prose} prose lines outside tables; the budget is ${MAX_PROSE}`);
+  if (prose > MAX_PROSE) errors.push(`docs/reference/decisions.md has ${prose} prose lines outside tables; the budget is ${MAX_PROSE}`);
 
   return { ok: errors.length === 0, errors, warnings };
 }

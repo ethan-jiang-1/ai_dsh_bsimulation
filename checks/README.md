@@ -1,6 +1,6 @@
 # checks — the judge surface
 
-> 面：judge。**装**：会红、且有人（hook / CI / 验收）据此放行或退回的裁决入口——注册门禁与其谓词、聚合 verify、覆盖率与变异基线、release 裁决半。**不装**：只出报表不裁决的分析器（→ `probes/analyze/`）、任何写盘动作（脚手架 / 生成器 / 发布 act，→ `tools/`）、产品源码与 case 数据。管道件（`test/` runner、`report/` reporter）与数据（`terms.mjs`、`quality/*.json`）跟消费者住，不算面。规则与例外 = [surface-contract](../docs/surface-contract.md)。
+> 面：judge。**装**：会红、且有人（hook / CI / 验收）据此放行或退回的裁决入口——注册门禁与其谓词、聚合 verify、覆盖率与变异基线、release 裁决半。**不装**：只出报表不裁决的分析器（→ `probes/analyze/`）、任何写盘动作（脚手架 / 生成器 / 发布 act，→ `tools/`）、产品源码与 case 数据。管道件（`test/` runner、`report/` reporter）与数据（`terms.mjs`、`quality/*.json`）跟消费者住，不算面。规则与例外 = [surfaces](../docs/engineering/surfaces.md)。
 
 | Dir / file | Role |
 |---|---|
@@ -17,7 +17,7 @@ The keyless suite stops at L0. L1 (page + real turn) lives in
 `probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.mjs` (the
 first half of `pnpm run release:smoke`) and the real model turn is a controlled
 observation, not a repository gate.
-See [docs/evaluation.md](../docs/evaluation.md).
+See [docs/engineering/evaluation.md](../docs/engineering/evaluation.md).
 
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
@@ -43,7 +43,7 @@ missing function, and must be removed once the function is under the budget.
 its README first screen and in the contract's `## Root positioning` table, including
 what it holds (`装：`) and what it refuses (`不装：`); every direct group must be
 classified in `## Groups` with its root's verb, or be `非面` with an exception row;
-and every [surface-redirects](../docs/surface-redirects.md) row must lead from a path
+and every [surface-redirects](../docs/reference/surface-redirects.md) row must lead from a path
 that is gone to one that exists. The retired-prefix list is a gate input in
 `checks/gates/surface.mjs` and must agree with the ledger both ways.
 
@@ -113,10 +113,10 @@ The structural gates have negative tests in
 `tests/checks/gates/repo-gates.test.mjs`; the process gate has a two-way test for the
 Step 2 capability table. The `hygiene` gate rejects tracked local runtime,
 build, evidence, and home-path content (see
-[docs/guides/64-repo-hygiene.md](../docs/guides/64-repo-hygiene.md)). The
+[docs/engineering/repo-hygiene.md](../docs/engineering/repo-hygiene.md)). The
 `release` gate keeps the root and pack versions equal and every version-like
 tag aligned with both (see
-[docs/guides/65-release.md](../docs/guides/65-release.md)). The `openspec` gate runs
+[docs/distribution/release.md](../docs/distribution/release.md)). The `openspec` gate runs
 `openspec schema validate bizsim`, `openspec validate --all --strict`, and the
 change/card shape checks in `checks/gates/openspec.mjs`; its negative tests live
 in `tests/checks/gates/openspec-flow.test.mjs`, and the archive-index checker has its

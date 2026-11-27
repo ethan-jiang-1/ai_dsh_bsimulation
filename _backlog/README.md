@@ -1,22 +1,20 @@
 # _backlog — intent ledger
 
 `_backlog` is **not** the authority and **not** a task queue. It is where a
-problem, a design analysis, a defect, or a method is clarified before a change.
+problem, a design analysis, or a defect is clarified before a change.
 The state machine is [_backlog/AGENTS.md](AGENTS.md); the downstream lifecycle is
 [openspec/AGENTS.md](../openspec/AGENTS.md); the bridge is
-[methods/issues-to-openspec.md](methods/issues-to-openspec.md).
+[issues-to-openspec](../openspec/methods/issues-to-openspec.md).
 
-## Pools (five, no more)
+## Pools (three, no more)
 
 | Pool | Holds | Lifecycle |
 |---|---|---|
 | `issues/` | unclear problem, design question, decision proposal | `推敲中` → `待落地` (or `需要人`) → `已结`; a decided `## Change map` is required at `待落地` |
 | `bugs/` | observed defect | `调查中` → `修就绪` → `已落修` → `已修` (or `不修`; `需要人` side state) |
 | `research/` | one `<slug>/` dir per thread with a title-page `README.md` | `调研中` → `已定性`; a thread whose last consumer leaves moves whole to `_archive/research/` |
-| `methods/` | repeatable procedure | living; `issues-to-openspec.md` is the issue bridge, `bug-fix.md` the bug procedure |
-| `triggers.md` | observable re-decision condition | active → fired/retired |
 
-Not present by design: `plans/`, `todos/`, `findings/`, `learning/`. A plan is
+Governance methods and re-decision triggers live in `openspec/` ([methods](../openspec/methods/README.md), [triggers](../openspec/triggers.md)). Not present by design: `plans/`, `todos/`, `findings/`, `learning/`. A plan is
 either an issue, a research note, or an OpenSpec change design. A one-off lesson
 belongs in the change's `Delivery Record`, not a separate pool.
 
@@ -47,7 +45,7 @@ commands live in [AGENTS.md](AGENTS.md). Do not copy them here.
   Record it in `## Change map`; procedure in the method. A **bug cluster** is one
   change per contract family (one rule, in one owner or a small set of owners
   that must apply it), not one change per card; see
-  [bug-fix](methods/bug-fix.md).
+  [bug-fix](../openspec/methods/bug-fix.md).
 - **Graduate, don't promote.** The change absorbs the conclusion; the card closes
   with a `## 落地关联` line (`- change: <id> (archived ...)` or
   `- change: none (<reason>)`). No authority in a card.

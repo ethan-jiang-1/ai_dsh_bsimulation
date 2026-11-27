@@ -91,7 +91,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * The hand-edited carriers repeat the release facts the manual generates: the
  * README install command names the tarball, CHANGELOG has a section for the
- * current version, and 65-release states the current cut. The manual is
+ * current version, and `docs/distribution/release.md` states the current cut. The manual is
  * generated and checked by `distManualProblems`; these carriers are edited by
  * hand, so this row is the detector that keeps them from lagging a version
  * bump. Pure: the caller supplies the texts.
@@ -120,7 +120,7 @@ export function installLiteralProblems({ readmeText, changelogText, releaseDocTe
     problems.push(`CHANGELOG.md has no "## ${version}" section; every cut documents itself there`);
   }
   if (!String(releaseDocText ?? '').includes(version)) {
-    problems.push(`docs/guides/65-release.md never mentions ${version}; its Current state section must name the working cut or the tagged release`);
+    problems.push(`docs/distribution/release.md never mentions ${version}; its Current state section must name the working cut or the tagged release`);
   }
   return problems;
 }
@@ -310,7 +310,7 @@ export function checkRelease(root) {
     errors.push(...installLiteralProblems({
       readmeText: readText('README.md'),
       changelogText: readText(path.join('packages', 'bizsim-pack', 'CHANGELOG.md')),
-      releaseDocText: readText(path.join('docs', 'guides', '65-release.md')),
+      releaseDocText: readText(path.join('docs', 'distribution', 'release.md')),
       manifest,
     }));
     // The pack README ships (npm-unconditional) and the CLI hints are user-facing:

@@ -1,0 +1,285 @@
+# Dev environment isolation
+
+> Read when: you are about to start any `dsh` process or probe.
+
+The repo has **two DSH homes** and they are not interchangeable:
+
+| Home | Path | Role |
+|---|---|---|
+| Dev home | `runtime/harness-home` | every agent/dev run, probe, smoke, and local Web GUI |
+| Global daily home | `~/.dsh` | the user's daily DSH; **read-only** from this repo |
+
+The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
+
+## Contract
+
+1. **Force the dev home.** Source [`tools/dev/env.sh`](../../tools/dev/env.sh) before any
+   `dsh`, probe, or Web run. It sets `DSH_HOME=$repo/runtime/harness-home` and
+   intercepts bare `dsh` to the pinned `vendor/dsh` source.
+2. **Never write `~/.dsh`.** No profile edits, plugin installs, credential
+   writes, settings changes, or symlinks into the global home. Read-only
+   inspection is allowed; bootstrap reads of a credential are a one-way copy
+   into the dev home, never a write back. The pack now performs that copy
+   itself: on boot it fills the references the current home does not resolve
+   from `$BSIM_CREDENTIALS_HOME` (default `~/.dsh/.credentials.yaml`) through
+   `ctx.credentials.set` — missing only, references only, values never logged.
+   `BSIM_INHERIT_CREDENTIALS=0` turns it off; a key the launching environment
+   exports still wins. A new home needs no hand copy and asks for no key.
+3. **Do not touch 3080.** Do not start, stop, restart, rebind, or reconfigure the
+   global GUI. Dev servers bind `127.0.0.1` on a non-3080 port and print their
+   own token URL.
+4. **Do not install globally.** No `pnpm add -g`, `npm install -g`, global
+   `dsh plugin add`, or edits to the global `@deepseek-ai/dsh` installation.
+   The plugin is loaded by the dev profile from `vendor/dsh` + the repo pack.
+5. **Keep data local.** `runtime/` and `runs/` are gitignored. Dev session logs,
+   credentials, profiles, and tarballs stay under the repo.
+6. **A global change needs explicit authorization.** If a task truly requires
+   touching `~/.dsh` or 3080, stop and ask the user; do not do it
+   autonomously.
+
+## One-shot headless runs
+
+`dsh --profile headless` composes `base` + the headless bundle. That bundle is
+deliberately Host-free and does **not** mount `@deepseek-ai/dsh-credentials-local`,
+so bare `dsh headless` reports `MISSING_CREDENTIAL` even when the Web Models page
+has a key. Use the repo wrapper:
+
+```sh
+tools/dev/headless.sh "task"
+```
+
+It forces the isolated repo home (it never inherits a global `DSH_HOME`), mounts
+the store into the headless profile patch idempotently, and runs the vendored
+CLI. `tools/dev/lib/headless-store.mjs` is tested by `tests/checks/dev/dev-headless.test.mjs`.
+Do not "fix" this by exporting the key or writing `~/.dsh`.
+
+## What counts as interference
+
+- a `dsh plugin` call without `DSH_HOME` pointing at the dev home;
+- editing `~/.dsh/profiles/*` or `~/.dsh/.credentials.yaml`;
+- copying a global `lib/client.js` into the vendor tree as a build shortcut
+  (the build must use the vendored toolchain; see `tools/dev/vendor-build.sh`);
+- starting a dev server on 3080, or killing/restarting the process on 3080;
+- committing `runtime/`, `runs/`, tokens, or credentials.
+
+## Start the isolated dev GUI
+
+The dev wrapper is not a second launch order. The supported order is still
+profile → install → `dsh --profile bizsim`
+([distribution/contract](../distribution/contract.md#the-supported-path)); the wrapper adds the isolated
+home, reuse/state, and port/URL handling around it.
+
+The wrapper performs exactly those three steps, in order:
+
+1. **profile** — created from the shipped web template only when missing;
+2. **install** — the native plugin-add step only when the profile lacks the
+   pack (a `link:` install in dev, P2); the exact command is in
+   [README#install](../../README.md#install-in-five-minutes);
+3. **launch** — `dsh --profile bizsim --port <n> --no-open` with
+   `BSIM_WORKSPACE` set. The CLI may be the built artifact, the tsx source, or
+   an installed `dsh` passed with `--dsh-bin`; all are the same entry, and the
+   wrapper adds no fourth start path.
+
+It sources [`tools/dev/env.sh`](../../tools/dev/env.sh) for the isolated home, then runs
+those steps. The launch uses the built CLI from the pinned tree
+(`vendor/dsh/apps/cli/lib/bin.js`) when present and falls back to the tsx source
+CLI; `--source` forces the tsx form even when the built CLI exists (the
+documented source path, for parity/debugging). The dev deviations are the ones
+in the parity table: the pack is a `link:` install (P2) and the CLI is the
+vendored tree (P3).
+
+A fresh clone has no `vendor/dsh/apps/web/dist/index.html` or
+`apps/cli/lib/bin.js`: both are local build outputs. When the vendored Web build
+is absent, launch with an installed DSH of the pinned version instead:
+
+```sh
+bash tools/dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
+```
+
+The same fallback applies to the full gate:
+`DSH_BIN="$(type -P dsh)" pnpm verify`. Without either a vendored Web build or
+`DSH_BIN`, `pack-install` stops with an actionable error instead of a missing
+`clientModules` service.
+
+`pnpm test` is not covered by that fallback: `client-modules.spec` imports the
+built loader, so a fresh clone without the vendor build stops with the runner's
+`vendor build missing` hint. Build once:
+
+```sh
+pnpm --dir vendor/dsh install
+bash tools/dev/vendor-build.sh
+```
+
+`bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
+The page probe uses the same fallback:
+`DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.
+The source build is a known blocker on some toolchains; see
+[tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
+
+```sh
+pnpm dev:gui                    # reuse the recorded server, else start one
+pnpm dev:gui --workspace ~/my-project
+pnpm dev:gui --verify           # + one curl of the page and /bizsim/workspace
+pnpm dev:gui --status           # pid/port/url, no side effects
+pnpm dev:gui --stop
+pnpm dev:gui --source            # force the tsx CLI (parity/debug)
+pnpm dev:gui --dsh-bin "$(type -P dsh)" --verify   # fresh clone without vendor Web build
+pnpm dev:gui --check             # readiness only; no server
+```
+
+It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
+prints the token URL. A healthy recorded server is reused as-is, so the launcher
+never starts a second host on the dev home and the URL stays stable; `--restart`
+replaces it. A cold start picks the first free port from 3132, waits for the
+URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
+present) with `BSIM_WORKSPACE` set. The install step runs only when the profile
+or its link is missing. `--overlays` adds the two dev-only overlays; a launch
+with them is not product evidence (P6). `--json` prints one object, including
+`mode` (`built`, `source`, or `external`).
+
+`bash tools/dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
+agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first
+run after idle can take seconds).
+
+### Startup path
+
+Measured on 2026-11-05, macOS, rc.5:
+
+| Route | Time |
+|---|---|
+| healthy server recorded (reuse) | ~0.03–0.14s via the script; ~0.5s via pnpm |
+| no server, built CLI (`lib/bin.js`) | ~1.3s to the URL; ~1.1s cold page on top |
+| no server, tsx fallback | ~4s warm cache, ~7s cold cache |
+| `tools/dev/vendor-build.sh --clean` after a pin change | minutes, once |
+
+Agent order (the three DSH steps above stay the order):
+
+1. `bash tools/dev/gui.sh --json` — if a server is recorded and healthy, use its URL;
+   do not restart it.
+2. No server → the built CLI is used when `vendor/dsh/apps/cli/lib/bin.js`
+   exists; otherwise the launcher prints the tsx fallback hint and you run
+   `bash tools/dev/vendor-build.sh --clean` once.
+3. `pnpm dev:gui` is the same script plus pnpm; it is the human command, not the
+   hot path.
+4. Measure before optimizing:
+
+```sh
+time bash tools/dev/gui.sh --json                    # reuse
+time bash tools/dev/gui.sh --restart --json --verify # stop + cold start + verify
+```
+
+The page is not the bottleneck: first contentful paint is ~0.4s on a cold
+browser cache and ~0.2s warm.
+
+### Launch protocol (agents)
+
+1. `bash tools/dev/gui.sh --json` — reuse first; never start a second host on the home.
+2. Use the printed `url`; add `--verify` only when the launch claim needs a check.
+3. A screenshot is evidence on request, not part of "start".
+
+The manual form stays for debugging and for a one-off overlay:
+
+```sh
+cd "$(git rev-parse --show-toplevel)"
+source tools/dev/env.sh
+pnpm -s dsh --profile bizsim \
+  --patch tools/dev/overlays/dev-fullaccess.yml \
+  --patch tools/dev/overlays/dev-openrouter.yml \
+  --port 3132 --no-open   # pick a free non-3080 port if taken
+```
+
+`dev-fullaccess.yml` is a macOS Seatbelt workaround and `dev-openrouter.yml` is
+a provider fallback; both are dev-only and never part of the pack.
+
+## Permission mode of the dev host
+
+The dev host's DSH file policy is a **launch decision**, not a per-command one,
+and the wrapper now names it on every start (`permission <mode>` in the status
+line and `"permission"` in `--json`). Precedence:
+
+```text
+--permission-mode <m>  >  runtime/dev-permission-mode (local, gitignored)  >  workspace-write
+```
+
+The four modes are DSH's own ([permission presets](https://github.com/deepseek-ai/deepseek-harness)):
+
+| mode | sandbox | approval | effective meaning |
+|---|---|---|---|
+| `read-only` | read-only | ask | no writes; escalation prompt if one is attempted |
+| `workspace-write` | workspace-write | ask | writes inside the workspace; outside writes prompt |
+| `danger-full-access` | danger-full-access | never | DSH adds no restriction and asks nothing |
+| `auto-approval` | danger-full-access | ask | same reach, risky calls routed to the auto-approval plugin |
+
+**Why this machine persists `danger-full-access`.** The outer macOS sandbox
+cannot host a nested seatbelt: `sandbox-exec -p '(version 1)(allow default)'
+/bin/echo ok` exits 71 with `sandbox_apply: Operation not permitted`. Under
+`workspace-write` every bash call therefore fails closed
+(`SANDBOX_UNAVAILABLE`) and the user is asked to escalate on each one. The
+wrapper is not special-casing anything: it sets `DSH_PERMISSION_MODE` before
+launch, which is the same switch the host's base patch reads.
+
+```sh
+# this machine (already written; one line, survives reboots of the host)
+printf 'danger-full-access\n' > runtime/dev-permission-mode
+
+# explicit, one launch only
+bash tools/dev/gui.sh restart --permission-mode danger-full-access --verify
+
+# go back to the confined default once the probe above prints ok
+rm runtime/dev-permission-mode && bash tools/dev/gui.sh restart --verify
+```
+
+`tools/dev/overlays/dev-fullaccess.yml` is the same decision expressed as a
+Cordis patch (`permission.presets.defaultPreset`), used when composing with
+`--overlays`; both are dev-only and never product evidence (P6). The base env
+switch is the shorter path and is what the wrapper prints.
+
+Two facts the agent must not confuse:
+
+- **The mode is fixed at launch**, so it is identical for every turn and every
+  input — pasted text, an issue file, a web page, another repo. Content
+  provenance never upgrades or downgrades the mode.
+- **`danger-full-access` is DSH-level only.** The outer macOS sandbox still
+  applies (for example, writes under the global home stay refused); the mode
+  removes DSH's own confinement, not the operating system's.
+
+Every session sees its mode in the runtime banner (`Current DSH file policy:
+…`), so a model that needs to know whether it may write can read it instead of
+guessing.
+
+Which launch paths honor the local file:
+
+| path | honors `runtime/dev-permission-mode`? |
+|---|---|
+| `pnpm dev:gui` / `bash tools/dev/gui.sh …` | yes — resolves it and prints the effective mode |
+| `bash tools/dev/headless.sh "…"` | yes — same resolution before the one-shot |
+| any shell that sourced `tools/dev/env.sh` (the documented dev entry) | yes — the same file, exported; covers a hand-typed `dsh --profile bizsim` and `bsim start` from that shell |
+| a shell that did not source `env.sh` | no — export `DSH_PERMISSION_MODE` yourself or use the wrapper |
+| repository gates (`pnpm verify` → `pack-install`) | **pinned back to `workspace-write`** on purpose, so product evidence still proves the shipped composition |
+
+The file is the dev convenience; the environment variable is the contract
+([base patch](../../vendor/dsh/packages/bundle/base/cordis.patch.yml) reads
+`DSH_PERMISSION_MODE`). `checks/release/profile-smoke.mjs` sets
+`DSH_PERMISSION_MODE=workspace-write` for its children, so a developer's local
+full-access default can never turn the install gate into a full-access run — the
+green still means "the tarball works under the product default".
+
+## Audit
+
+```sh
+echo "$DSH_HOME"          # must be <repo>/runtime/harness-home
+lsof -tiTCP:3080          # the global GUI must still be the same process
+pnpm verify               # includes the dev-isolation gate
+```
+
+The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
+`DSH_HOME`, the documented contract, and that repo scripts do not reference
+`~/.dsh` or port 3080.
+
+## See also
+
+- Dev tree and build: [tools/dev/README](../../tools/dev/README.md)
+- Observation tools: [probes](../../probes/README.md)
+- What stays out of git: [repo-hygiene](repo-hygiene.md)
+- Measured clean-clone baseline: [evaluation](evaluation.md#clean-clone-baseline)
+- The isolation decision: [decisions](../reference/decisions.md)

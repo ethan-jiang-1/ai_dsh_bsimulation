@@ -121,7 +121,7 @@ test('tools/dev/gui.sh has a fresh-clone external-dsh fallback', (t) => {
 });
 
 test('the fresh-clone fallback is documented', () => {
-  const guide = read('docs/guides/63-dev-environment.md');
+  const guide = read('docs/engineering/dev-environment.md');
   assert.match(guide, /--dsh-bin/);
   assert.match(guide, /--check/);
   assert.match(guide, /fresh clone/i);
@@ -135,7 +135,7 @@ test('the full gate has the same installed-DSH fallback as the dev GUI', () => {
   assert.match(source, /DSH_BIN/);
   assert.match(source, /vendor\/dsh\/apps\/web\/dist\/index\.html/);
   assert.match(source, /pnpm vendor:build/);
-  assert.match(read('docs/guides/63-dev-environment.md'), /DSH_BIN="\$\(type -P dsh\)" pnpm verify/);
+  assert.match(read('docs/engineering/dev-environment.md'), /DSH_BIN="\$\(type -P dsh\)" pnpm verify/);
 });
 
 test('a fresh clone can check, start and verify through an installed dsh', async (t) => {

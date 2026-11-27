@@ -1,0 +1,117 @@
+# Evaluation contract
+
+> Read when: you are about to claim a face (L0-L4) is done.
+
+Five independent faces. **A green face never compensates for a red one. A keyless install smoke proves composition, not a model turn.**
+
+## Two acceptance tiers
+
+**R&D acceptance** (per change, test run, handoff): L0-L3 are the gates; an
+operator E2E is a labeled controlled observation, not a human signature.
+**Release/GA acceptance** adds L4 and T-023, which only a named human signs; an
+agent or operator never substitutes. The owner's 2026-11-11 instruction moved
+L4 out of the per-evaluation path (D114). Runtime H0/H1/H2/FINAL sign-off
+remains human-owned (CHARTER §6).
+
+| Face | Proves | Owner | Evidence status | Evidence class | Minimum check |
+|---|---|---|---|---|---|
+| L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor declared in `checks/test/run.mjs` |
+| L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs` (npm `dsh` + Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs`; static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. |
+| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
+| L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
+| L4 delivery | a real BP produces a reviewable brief | [T-023](../../openspec/triggers.md) | release gate; not collected | human review | Human walkthrough on the workspace-entry baseline (T-023); an agent/operator run never substitutes. |
+
+**Current status lives in [README#status](../../README.md#status); this page owns the acceptance faces and evidence classes, not a run log.**
+Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:mutants --record-baseline` refreshes it). Coverage reports write to `runtime/reports/test/lcov.info`.
+
+### Clean-clone baseline
+
+A fresh checkout with the pinned submodule and local pnpm store passes
+`pnpm install --frozen-lockfile` + `DSH_BIN="$(type -P dsh)" pnpm verify` +
+`pnpm export-dist` without a vendored Web build. Running `pnpm test` additionally
+requires the vendor build (`pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`)
+because `tests/contracts/client-modules.spec.mjs` imports the built loader, or
+running with `DSH_BIN` for the entry lane.
+
+| Step | Command |
+|---|---|
+| clone | `git clone --no-hardlinks <repo> <tmp>` |
+| submodule | `git submodule update --init --recursive` |
+| install | `pnpm install --frozen-lockfile` |
+| verify | `DSH_BIN="$(type -P dsh)" pnpm verify` |
+| export | `pnpm export-dist` |
+
+## Four inequalities
+
+**mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.
+
+## Evidence classes
+
+Every acceptance item declares one:
+
+- `deterministic test` — keyless, repeatable;
+- `accepted-contract consistency` — spec/contract matches implementation;
+- `controlled observation` — manual run or probe; **not** a success claim;
+- `human review` — a named human accepts a judgment.
+
+A `ui`, `skill`, or `protocol` seam may claim `deterministic test` only when a
+real-entry assertion runs in CI: the real client mounted in a browser
+(`probes/e2e/dom-replay.mjs`, the `dom-smoke` job) or a real host page. A fixture
+mount, a text assertion on a skill file, or a fake hooks runtime is
+`accepted-contract consistency` — it proves the contract, not the entry.
+
+The read-only analyzers in `probes/analyze/` (`pnpm backlog:status`,
+`pnpm openspec:audit`, the run-bundle report) are `controlled observation`: they
+report over local product data or history and block nothing. Their `--strict` form
+is an on-demand verdict, not a repository gate — it is not in `pnpm verify`, so a
+green `verify` never implies a clean audit. The maintenance surface a command
+belongs to is a different axis from its evidence class; see
+[surfaces](surfaces.md).
+
+## What L0 does not prove
+
+L0 green does not prove the agent reasons well, the panel is independent, or the
+numbers are right. Those need L3/L4 and human review.
+
+## Commands
+
+```sh
+pnpm verify
+pnpm test
+pnpm openspec:check
+pnpm openspec:index                    # after archive: regenerate archive/INDEX.md
+node probes/e2e/session.mjs            # real page + real turn; not a keyless gate
+```
+
+## Feedback and trace loop
+
+The procedure and the artifact table live in
+[traces-and-feedback](../architecture/traces-and-feedback.md). For evaluating a face:
+the DSH session log is the raw trace, `TRACE.md` is derived and never authority,
+and a page screenshot is evidence of rendering and input, not of model quality.
+
+## L4 walkthrough (workspace entry, T-023)
+
+**Status: release gate; not collected.** The human walkthrough is tracked by
+[T-023](../../openspec/triggers.md); the machine faces behind it are green. Run it
+on the workspace-entry baseline:
+
+1. **Choose the project.** Open the BizSim tab with no registered workspace;
+   `选择项目目录` must accept an existing folder, and Cancel must write nothing.
+2. **Start from that workspace.** The new-simulation screen must state, before
+   any field, what BizSim evaluates, needs, delivers, and who decides; a blocked
+   submit must name the missing input.
+3. **Drive one run to delivery.** Question + BP + type → H0/H1/H2 → `FINAL.md` →
+   `present` → `publish`, with artifacts under `<workspace>/runs/case-<slug>/`.
+
+Record the three spoken answers within 30 seconds, the screenshots/logs for each
+step, and any deviation. Operator and human evidence are labeled separately; an
+agent walkthrough never substitutes for the human one. Boundaries:
+[data-and-storage](../architecture/data-and-storage.md), D89, [D97](../reference/decisions.md).
+
+## See also
+
+- The change-and-verify loop: [dev-loop](dev-loop.md)
+- Observation tools: [probes](../../probes/README.md)
+- Trace and feedback: [traces-and-feedback](../architecture/traces-and-feedback.md)
+- Requirement-to-proof table: [spec-trace](../reference/spec-trace.md)

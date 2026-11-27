@@ -1638,7 +1638,7 @@ test('the documented sidebar tabs match the registered tabs', () => {
   const b = boot();
   const docs = [
     fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
-    fs.readFileSync(at('docs/design/40-cockpit.md'), 'utf8'),
+    fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8'),
   ].join('\n');
   for (const label of ['BizSim Cockpit', 'Cases', 'Process', 'Run settings', 'SegmentedTabs']) {
     assert.match(docs, new RegExp(label), `the docs omit ${label}`);

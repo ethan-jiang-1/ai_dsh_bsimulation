@@ -4,7 +4,7 @@ import { shippedFiles } from '../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 /**
  * Retired vocabulary. A live carrier may not reintroduce these words; the
- * retirement register in `docs/CONTEXT.md` carries the `term-policy` marker and
+ * retirement register in `docs/glossary.md` carries the `term-policy` marker and
  * is the one line allowed to spell them out.
  *
  * The list lives here, not only in prose, so a later rewrite fails the gate
@@ -33,7 +33,7 @@ export const RETIRED_TERMS = [
   '内容家',
 ];
 
-/** Terms this repo coined; each must stay registered in docs/CONTEXT.md. */
+/** Terms this repo coined; each must stay registered in docs/glossary.md. */
 export const REGISTERED_TERMS = [
   '发行版',
   '发行方',
@@ -60,9 +60,9 @@ const LIVE_FILES = [
   'packages/bizsim-pack/CHANGELOG.md',
 ];
 const PACK_FILE = 'packages/bizsim-pack/package.json';
-const LEDGER = 'docs/CONTEXT.md';
+const LEDGER = 'docs/glossary.md';
 /** Historical decision log: entries are immutable records, not live prose. */
-const FROZEN = new Set(['docs/decisions.md']);
+const FROZEN = new Set(['docs/reference/decisions.md']);
 const TERM_POLICY = 'term-policy';
 
 /** Collect `.md` under one repository-relative directory, as POSIX paths. */

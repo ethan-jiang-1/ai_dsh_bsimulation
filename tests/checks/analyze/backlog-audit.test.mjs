@@ -61,7 +61,7 @@ f
 evidence
 `);
   write(root, '_backlog/issues/README.md', '# Issues\n');
-  write(root, '_backlog/triggers.md', `| id | decision deferred | observable trigger | re-open action | status |
+  write(root, 'openspec/triggers.md', `| id | decision deferred | observable trigger | re-open action | status |
 |---|---|---|---|---|
 | T-001 | one | when x | create issue | active |
 | T-002 | two | when y | create issue | retired |

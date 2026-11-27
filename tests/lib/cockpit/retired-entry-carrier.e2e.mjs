@@ -23,7 +23,7 @@ const RETIRED = new RegExp(['新', '建推演'].join('') + '|New simulation');
 const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel.startsWith('openspec/changes/')
   || rel.startsWith('openspec/specs/')
-  || rel === 'docs/decisions.md'
+  || rel === 'docs/reference/decisions.md'
   || rel === 'packages/bizsim-pack/CHANGELOG.md'
   || rel === 'tests/lib/cockpit/retired-entry-carrier.e2e.mjs'
   || rel === 'tests/contracts/cockpit-client.spec.mjs'
@@ -32,7 +32,7 @@ const EXCLUDED = (rel) => rel.startsWith('_backlog/')
 test('the retired entry has no live carrier', () => {
   const specText = fs.readFileSync(at('openspec/specs/cockpit/spec.md'), 'utf8');
   const clientReadme = fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8');
-  const design = fs.readFileSync(at('docs/design/40-cockpit.md'), 'utf8');
+  const design = fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8');
 
   // The documented labels come from the dictionary, not a second copy.
   const labels = ['tab.guide', 'cases.title', 'process.title', 'settings.title'].map((key) => EN[key]);

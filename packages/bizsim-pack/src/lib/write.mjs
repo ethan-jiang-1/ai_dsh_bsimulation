@@ -1,5 +1,5 @@
 /**
- * The shared case-document write channel (rules G17-G20 in docs/design/85-artifact-grammar.md).
+ * The shared case-document write channel (rules G17-G20 in docs/architecture/artifact-grammar.md).
  *
  * Every helper verifies path containment and symlink rules before touching the
  * filesystem, stages temp files next to their targets, and rolls back cleanly
