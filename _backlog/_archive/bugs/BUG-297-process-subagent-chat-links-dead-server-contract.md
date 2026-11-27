@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: process-subagents-server-client-contract
+review: agent
+reviewed: 2026-11-27
+reviewer: subagent:59403ba6-4b2e-44b6-8076-819052cd495d
+review_note: backlog:prove-red RED (not ok 1 - buildProcessDetail and ProcessTab share the exact subagents contract shape) -> GREEN; reviewed by subagent:59403ba6-4b2e-44b6-8076-819052cd495d
 ---
 
 # BUG-297: ProcessTab 子代理对话跳转依赖 d.subagents/steps 字段但服务端从未下发成死代码

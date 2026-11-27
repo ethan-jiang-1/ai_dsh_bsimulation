@@ -1202,7 +1202,7 @@ Via guarded optional `ctx.inject`, the client SHALL register `/bizsim` and `/pac
 
 ### Requirement: The cockpit invalidates projections on workspace file events and degrades cleanly on minimal hosts
 
-Via guarded optional `ctx.inject(['remote'], ...)`, the client SHALL invalidate active projections on `workspaceFiles.changes` and `connection/reset` while keeping bounded fallback polling, SHALL render optional read-only `dsh-resource://subagentchat/session/...` links in Process when subagent metadata exists, and SHALL activate cleanly without optional services.
+Via `ctx.inject(['remote'], ...)`, the client SHALL invalidate active projections on `workspaceFiles.changes` and `connection/reset`, `buildProcessDetail` SHALL emit real bounded `subagents` metadata for child subagents parsed from session logs or `state.subagents`, `ProcessTab` SHALL render `dsh-resource://subagentchat/session/...` links from `d.subagents`, and activation SHALL work cleanly without optional services.
 
 #### Scenario: Workspace file change invalidates projection cache immediately
 
@@ -1213,6 +1213,11 @@ Via guarded optional `ctx.inject(['remote'], ...)`, the client SHALL invalidate 
 
 - **WHEN** the bundle activates on a host missing `commandUi`, `shortcuts`, `remote`, `resources`, and `uiWorkspace`
 - **THEN** activation succeeds without throwing, and Process renders a read-only `dsh-resource://subagentchat/...` opener when subagent session ids exist
+
+#### Scenario: buildProcessDetail exposes real child subagents aligned with ProcessTab
+
+- **WHEN** `buildProcessDetail` reads a run whose `session_id` owns child `origin: 'subagent'` session logs
+- **THEN** it populates `d.subagents` with `{ sessionId, mode, role }` and `processDocument` renders clickable `dsh-resource://subagentchat/session/...` actions from that exact payload
 
 ### Requirement: Session-scoped cockpit projection ignores unrelated single runs
 
