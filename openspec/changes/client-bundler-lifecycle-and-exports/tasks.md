@@ -14,7 +14,7 @@
 
 - [x] 3.1 在 `tests/checks/gates/static-shapes.test.mjs` 先写红灯断言：`STRICT_FILES` 完整覆盖 `checkedFiles(ROOT)` 全部模块
 - [x] 3.2 修复剩余 11 个源码模块的可空解引用与 JSDoc 类型标注，在 `checks/gates/static-shapes.mjs` 将 `STRICT_FILES` 扩展为 `checkedFiles(repoRoot())`，刷新 `checks/test/suite-census.json`
-- [ ] 3.3 提交包改动后运行 `node checks/release/profile-smoke.mjs --record-surface`、`pnpm export-dist` 与 `pnpm test:mutants --record-baseline`，并实跑全量 `pnpm verify`、`pnpm test:spec`、`pnpm test:checks` 与 `dom-replay.mjs`
+- [x] 3.3 提交包改动后运行 `node checks/release/profile-smoke.mjs --record-surface`、`pnpm export-dist` 与 `pnpm test:mutants --record-baseline`，并实跑全量 `pnpm verify`、`pnpm test:spec`、`pnpm test:checks` 与 `dom-replay.mjs`
 
 ## 4. Sighting
 
@@ -24,7 +24,7 @@
 ## Delivery Record
 
 - 外部行为: `tools/build/client.mjs` 使用固定工作区中的 `rolldown` AST 打包器编译 `packages/bizsim-pack/src/client/index.mjs` 至独立目录 `packages/bizsim-pack/client/client.js`（原生支持多行 ESM 语法与跨文件局部变量隔离，严禁 `src/client/**` 混入 tarball）；`registration.mjs` 在客户端插件 Fiber dispose 时重置 `store` 与 `settings` 缓存；`createClient` 与打包产物仅导出 `{ apply, inject }`；`checks/gates/static-shapes.mjs` 对 100% `checkedFiles`（全部 115 个源码模块）强制执行 `--strictNullChecks`。
-- 影响面: `tools/build/client.mjs`, `tools/README.md`, `packages/bizsim-pack/client/client.js`, `packages/bizsim-pack/package.json`, `packages/bizsim-pack/scripts/bsim/`, `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/src/client/`, `packages/bizsim-pack/src/hitl/answers.mjs`, `packages/bizsim-pack/src/host/receipts.mjs`, `packages/bizsim-pack/src/lib/`, `checks/gates/docs-links.mjs`, `checks/gates/document-only.mjs`, `checks/gates/pack.mjs`, `checks/gates/static-shapes.mjs`, `checks/release/artifact.mjs`, `checks/test/run.mjs`, `checks/test/suite-census.json`, `probes/e2e/dom-replay.mjs`, `snapshots/surface/assembled.json`, `docs/architecture/cockpit.md`, `docs/architecture/data-and-storage.md`, `tests/README.md`, `tests/helpers/client-bundle.mjs`, `tests/contracts/`, `tests/lib/case/pack-id.spec.mjs`, `tests/checks/`
+- 影响面: `tools/build/client.mjs`, `tools/README.md`, `packages/bizsim-pack/client/client.js`, `packages/bizsim-pack/package.json`, `packages/bizsim-pack/scripts/bsim/`, `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/src/client/`, `packages/bizsim-pack/src/hitl/answers.mjs`, `packages/bizsim-pack/src/host/receipts.mjs`, `packages/bizsim-pack/src/lib/`, `checks/gates/docs-links.mjs`, `checks/gates/document-only.mjs`, `checks/gates/pack.mjs`, `checks/gates/static-shapes.mjs`, `checks/release/artifact.mjs`, `checks/release/artifact-manifest.json`, `checks/mutants/baseline.json`, `checks/test/run.mjs`, `checks/test/suite-census.json`, `_dist/安装手册.md`, `probes/e2e/dom-replay.mjs`, `docs/architecture/cockpit.md`, `docs/architecture/data-and-storage.md`, `tests/README.md`, `tests/helpers/client-bundle.mjs`, `tests/contracts/`, `tests/lib/case/pack-id.spec.mjs`, `tests/checks/`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `pnpm build:client`, `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/replay-zh.png`, `node checks/release/profile-smoke.mjs --record-surface`, `pnpm test:spec`, `pnpm test:checks`, `pnpm verify`
