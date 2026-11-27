@@ -122,7 +122,8 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       current.timer = setTimeout(function () { load(key); }, POLL_MS);
     }
     export function pause(key) {
-      var current = entry(key);
+      var current = store[key];
+      if (!current) return;
       if (current.timer) clearTimeout(current.timer);
       current.timer = null;
     }

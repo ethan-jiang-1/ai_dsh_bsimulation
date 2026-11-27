@@ -10,7 +10,7 @@ import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
 async function flushMicro() {
   for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
-import { entry, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
@@ -3033,20 +3033,36 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
   }
 });
 
-test('disposing the client plugin fiber resets store and settings caches', () => {
-  const { effects } = boot('zh');
-  entry('/ws/runs/case-dispose');
-  markAutoOpenedSession('s-dispose');
-  settingsEntry('/ws');
-  assert.ok(Object.keys(store).length > 0, 'store populated before dispose');
-  assert.equal(hasAutoOpenedSession('s-dispose'), true, 'autoOpenedSessions populated before dispose');
-  assert.ok(Object.keys(settingsCache).length > 0, 'settingsCache populated before dispose');
+test('disposing the client plugin fiber resets store and settings caches', async () => {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ run: { run_id: 'case-dispose', current_phase: 'frame' } }),
+  });
+  try {
+    const { effects } = boot('zh');
+    const unsub = subscribe('session:s-dispose', () => {});
+    await flushMicro();
+    markAutoOpenedSession('s-dispose');
+    settingsEntry('/ws');
+    assert.ok(Object.keys(store).length > 0, 'store populated before dispose');
+    assert.ok(getCachedProjection('s-dispose') !== null, 'passiveBySession populated before dispose');
+    assert.equal(hasAutoOpenedSession('s-dispose'), true, 'autoOpenedSessions populated before dispose');
+    assert.ok(Object.keys(settingsCache).length > 0, 'settingsCache populated before dispose');
 
-  for (const eff of effects) {
-    if (typeof eff.dispose === 'function') eff.dispose();
+    for (const eff of effects) {
+      if (typeof eff.dispose === 'function') eff.dispose();
+    }
+    // Simulate mounted React slot useEffect teardown running after fiber dispose.
+    unsub();
+
+    assert.equal(Object.keys(store).length, 0, 'disposing client plugin effects must clear store without unsubscribe resurrection');
+    assert.equal(getCachedProjection('s-dispose'), null, 'disposing client plugin effects must clear passiveBySession');
+    assert.equal(hasAutoOpenedSession('s-dispose'), false, 'disposing client plugin effects must clear autoOpenedSessions');
+    assert.equal(Object.keys(settingsCache).length, 0, 'disposing client plugin effects must clear settingsCache');
+  } finally {
+    globalThis.fetch = prevFetch;
+    resetStore();
   }
-
-  assert.equal(Object.keys(store).length, 0, 'disposing client plugin effects must clear store');
-  assert.equal(hasAutoOpenedSession('s-dispose'), false, 'disposing client plugin effects must clear autoOpenedSessions');
-  assert.equal(Object.keys(settingsCache).length, 0, 'disposing client plugin effects must clear settingsCache');
 });

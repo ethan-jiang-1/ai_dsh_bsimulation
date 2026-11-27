@@ -1081,7 +1081,8 @@ function schedule(key) {
 	}, POLL_MS);
 }
 function pause(key) {
-	var current = entry(key);
+	var current = store[key];
+	if (!current) return;
 	if (current.timer) clearTimeout(current.timer);
 	current.timer = null;
 }

@@ -91,7 +91,7 @@ export function checkStaticShapes(
 
   const errors = runTsc(root, resolved.tsc, checked, { types, strictNullChecks: false });
 
-  const strictTargets = strictFiles ?? (files === undefined ? STRICT_FILES : []);
+  const strictTargets = strictFiles ?? (files === undefined ? checked : []);
   if (strictTargets.length > 0) {
     const missing = strictTargets.filter((rel) => !fs.existsSync(path.resolve(root, rel)));
     if (missing.length > 0) {

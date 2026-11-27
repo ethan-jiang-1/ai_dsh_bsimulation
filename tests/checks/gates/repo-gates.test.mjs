@@ -92,7 +92,49 @@ test('docs-links skips a main-spec requirement superseded by an active MODIFIED 
   ].join('\n'));
   assert.deepEqual(checkDocsLinks(root).errors, []);
 
-  // A broken path inside the active replacement delta or an unmodified sibling still fails.
+  // A broken path in an unmodified sibling requirement still fails while the superseded block is skipped.
+  write(root, 'openspec/specs/distribution/spec.md', [
+    '# distribution Specification',
+    '',
+    '## Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    'Ships `src/client/client.js`.',
+    '',
+    '### Requirement: Unmodified sibling requirement',
+    '',
+    'Ships `src/missing-sibling.mjs`.',
+    '',
+  ].join('\n'));
+  expectError(checkDocsLinks(root), /inline path src\/missing-sibling\.mjs does not resolve/, 'broken sibling requirement fails');
+
+  // Restore sibling and verify ## REMOVED Requirements also supersedes the main-spec requirement.
+  write(root, 'openspec/specs/distribution/spec.md', [
+    '# distribution Specification',
+    '',
+    '## Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    'Ships `src/client/client.js`.',
+    '',
+    '### Requirement: Unmodified sibling requirement',
+    '',
+    'Ships `src/live.mjs`.',
+    '',
+  ].join('\n'));
+  write(root, 'openspec/changes/move-client/specs/distribution/spec.md', [
+    '## REMOVED Requirements',
+    '',
+    '### Requirement: Superseded requirement',
+    '',
+    '**Reason**: Retired.',
+    '',
+  ].join('\n'));
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  // A broken path inside the active replacement delta still fails.
   write(root, 'openspec/changes/move-client/specs/distribution/spec.md', [
     '## MODIFIED Requirements',
     '',

@@ -98,6 +98,17 @@ test('strictFiles check covers all checkedFiles and catches unguarded nullable d
   const nullable = checkStaticShapes(root, { files: ['strict-bad.mjs'], strictFiles: ['strict-bad.mjs'], types: [] });
   assert.equal(nullable.ok, false);
   assert.match(nullable.errors.join('\n'), /TS18047|possibly.*null/i);
+
+  const isolated = tmp();
+  fs.mkdirSync(path.join(isolated, 'packages/bizsim-pack/src'), { recursive: true });
+  fs.writeFileSync(
+    path.join(isolated, 'packages/bizsim-pack/src/isolated-null.mjs'),
+    '/** @param {string | null} name */\nexport function len(name) { return name.length; }\n',
+  );
+  const isolatedRes = checkStaticShapes(isolated, { types: [] });
+  assert.equal(isolatedRes.ok, false, 'default checkStaticShapes(root) must be root-isolated and enforce strictNullChecks');
+  assert.equal(isolatedRes.errors.some((err) => err.includes('missing strict file')), false);
+  assert.match(isolatedRes.errors.join('\n'), /TS18047|possibly.*null/i);
 });
 
 test('strictFiles check catches unguarded nullable dereferences and fails on missing strict targets', () => {
