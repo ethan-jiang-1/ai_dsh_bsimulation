@@ -16,24 +16,25 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../tests/helpers/run.mjs';
 import { readSessionText } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { resolveInstalledDshBin } from '../../checks/release/smoke-run.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
 };
-const dshBin = flag('--dsh-bin', process.env.DSH_BIN ?? null);
+const dshBin = flag('--dsh-bin', process.env.DSH_BIN || resolveInstalledDshBin(process.env, ROOT));
 const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'));
 const keep = process.argv.includes('--keep');
 const explicitHome = flag('--dsh-home', null);
 const explicitWorkspace = flag('--workspace', null);
 const signedIn = process.argv.includes('--signed-in');
-if (!dshBin) throw new Error('--dsh-bin is required (the npm dsh executable, not the dev shim); use DSH_BIN="$(type -P dsh)"');
+if (!dshBin) throw new Error('--dsh-bin is required when dsh is not on PATH (pass --dsh-bin /abs/path/to/dsh or set DSH_BIN)');
 if (!path.isAbsolute(dshBin) || !fs.existsSync(dshBin)) {
   const hint = dshBin === 'dsh'
-    // The single most common way to land here: `source tools/dev/env.sh` defines `dsh`
-    // as a shell function, so `command -v dsh` yields the bare word `dsh`.
-    ? ' (`command -v dsh` returned the dev shell function; use `type -P dsh`)'
+    // `source tools/dev/env.sh` defines `dsh` as a shell function, so passing
+    // `command -v dsh` yields the bare word `dsh`; omit `--dsh-bin` to auto-discover PATH.
+    ? ' (`command -v dsh` returned the dev shell function; omit `--dsh-bin` to resolve from PATH or pass an absolute path)'
     : '';
   throw new Error(`--dsh-bin must be an existing absolute path: ${dshBin}${hint}`);
 }

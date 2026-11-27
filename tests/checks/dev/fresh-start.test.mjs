@@ -132,10 +132,85 @@ test('the fresh-clone fallback is documented', () => {
 
 test('the full gate has the same installed-DSH fallback as the dev GUI', () => {
   const source = read('checks/release/profile-smoke.mjs');
-  assert.match(source, /DSH_BIN/);
+  assert.match(source, /DSH_BIN|resolveInstalledDshBin/);
   assert.match(source, /vendor\/dsh\/apps\/web\/dist\/index\.html/);
   assert.match(source, /pnpm vendor:build/);
-  assert.match(read('docs/engineering/dev-environment.md'), /DSH_BIN="\$\(type -P dsh\)" pnpm verify/);
+  assert.match(read('AGENTS.md'), /vendor-build\.sh|vendor:build/);
+});
+
+test('tools/dev/env.sh sources cleanly in bash and zsh without mutating caller set -u', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('POSIX shell check');
+    return;
+  }
+  const envScript = path.join(ROOT, 'tools/dev/env.sh');
+  const expectedHome = path.join(ROOT, 'runtime/harness-home');
+  for (const shell of ['bash', 'zsh']) {
+    if (!has(shell)) continue;
+    const strict = spawnSync(
+      shell,
+      ['-uc', `. "${envScript}" >/dev/null && printf '%s' "$DSH_HOME"`],
+      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: '' } },
+    );
+    assert.equal(strict.status, 0, `${shell} -uc failed: ${strict.stderr}`);
+    assert.equal(strict.stdout, expectedHome, `${shell} -uc exported wrong DSH_HOME`);
+
+    const relaxed = spawnSync(
+      shell,
+      ['-c', `. "${envScript}" >/dev/null && printf '%s|%s' "$-" "$DSH_HOME"`],
+      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: '' } },
+    );
+    assert.equal(relaxed.status, 0, `${shell} -c failed: ${relaxed.stderr}`);
+    const [flags, actualHome] = relaxed.stdout.split('|');
+    assert.equal(actualHome, expectedHome, `${shell} -c exported wrong DSH_HOME`);
+    assert.equal(flags.includes('u'), false, `${shell} source leaked set -u into caller shell flags (${flags})`);
+  }
+});
+
+test('resolveInstalledDshBin finds PATH dsh while skipping directories and checkout shims, and live docs carry no type -P bashism', async () => {
+  const { resolveInstalledDshBin } = await import('../../../checks/release/smoke-run.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dsh-path-'));
+  try {
+    const repoDir = path.join(tmp, 'repo');
+    const dirCollision = path.join(tmp, 'dir-bin');
+    const realBinDir = path.join(tmp, 'real-bin');
+    fs.mkdirSync(path.join(repoDir, 'bin'), { recursive: true });
+    fs.mkdirSync(path.join(dirCollision, 'dsh'), { recursive: true });
+    fs.mkdirSync(realBinDir, { recursive: true });
+    const repoDsh = path.join(repoDir, 'bin/dsh');
+    const realDsh = path.join(realBinDir, 'dsh');
+    fs.writeFileSync(repoDsh, '#!/bin/sh\nexit 0\n');
+    fs.chmodSync(repoDsh, 0o755);
+    fs.writeFileSync(realDsh, '#!/bin/sh\nexit 0\n');
+    fs.chmodSync(realDsh, 0o755);
+
+    const resolved = resolveInstalledDshBin(
+      { PATH: [path.join(repoDir, 'bin'), dirCollision, realBinDir].join(path.delimiter) },
+      repoDir,
+    );
+    assert.equal(resolved, realDsh);
+    assert.equal(resolveInstalledDshBin({ PATH: dirCollision }, repoDir), null);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  for (const rel of [
+    'AGENTS.md',
+    'README.md',
+    'docs/README.md',
+    'docs/distribution/release.md',
+    'docs/engineering/dev-environment.md',
+    'docs/engineering/evaluation.md',
+    'docs/engineering/testing.md',
+    'probes/README.md',
+    'probes/e2e/README.md',
+    'probes/e2e/dsh-page.mjs',
+    'tools/dev/README.md',
+    'tools/dev/gui.sh',
+    '.github/workflows/release-canary.yml',
+  ]) {
+    assert.doesNotMatch(read(rel), /\btype -P\b/, `${rel} still contains bash-only 'type -P'`);
+  }
 });
 
 test('a fresh clone can check, start and verify through an installed dsh', async (t) => {

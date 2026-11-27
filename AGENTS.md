@@ -79,10 +79,10 @@ tracks share five gates; `ready` selects a carrier, it does not authorize.
 ```sh
 git submodule update --init --recursive  # fetch pinned vendor/dsh
 pnpm install                 # install root + vendor workspace deps
-source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is intercepted
+source tools/dev/env.sh            # bash/zsh: DSH_HOME=runtime/harness-home; bare dsh intercepted
 pnpm dsh --version           # source CLI; fresh Web: --dsh-bin; one-shot: tools/dev/headless.sh "…"
-pnpm verify                  # full gates, incl. pack-install; verify:fast skips pack
-DSH_BIN="$(type -P dsh)" pnpm verify  # fresh clone without a vendor Web build
+pnpm verify                  # full gates (auto-discovers PATH dsh if no vendor Web dist); verify:fast skips pack
+pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh  # once on fresh clone before pnpm test
 pnpm test / test:spec        # every lane / the cheap lane (docs/engineering/testing.md)
 pnpm openspec:check          # openspec validate + change/card shape
 pnpm backlog:new issue|bug|research --slug <slug>   # scaffold a card

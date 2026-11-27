@@ -28,7 +28,9 @@ import {
  * lanes fail when a case is skipped, and an empty lane is a visible state, never
  * a silent pass.
  */
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = process.env.BSIM_TEST_ROOT
+  ? path.resolve(process.env.BSIM_TEST_ROOT)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORTS = path.join(ROOT, 'runtime/reports/test');
 
 // The total host floor. The per-file ledger in checks/quality/coverage-baseline.json
@@ -113,7 +115,9 @@ function runNode(files, { coverage, junitFile, clean = false }) {
   }
   args.push(...files);
   const started = Date.now();
-  const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: process.env });
+  const childEnv = { ...process.env };
+  delete childEnv.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: childEnv });
   return { status: result.status ?? 1, signal: result.signal ?? null, wall: (Date.now() - started) / 1000 };
 }
 
@@ -162,9 +166,14 @@ function main() {
     return;
   }
   const census = censusErrors(ROOT);
+  const singleLaneInnerLoop = !options.list && !options.all && options.lanes.length === 1;
   if (census.length > 0) {
-    fail(`the suite census does not match the live tree:\n${census.map((error) => `  ${error}`).join('\n')}`);
-    return;
+    if (singleLaneInnerLoop) {
+      process.stderr.write(`test: WARN the suite census does not match the live tree (run pnpm test:census before commit):\n${census.map((error) => `  ${error}`).join('\n')}\n`);
+    } else {
+      fail(`the suite census does not match the live tree:\n${census.map((error) => `  ${error}`).join('\n')}`);
+      return;
+    }
   }
   if (options.list) {
     printList(byLane);

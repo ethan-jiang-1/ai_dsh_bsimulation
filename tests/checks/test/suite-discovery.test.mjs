@@ -157,3 +157,35 @@ test('a skipped case is visible: the JUnit skip counter names the file', () => {
   const xml = '<testsuites><testsuite name="tests/lib/a.spec.mjs"><testcase name="x" classname="tests/lib/a.spec.mjs" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.spec.mjs" time="0.1"/></testsuite></testsuites>';
   assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.spec.mjs', 1]]);
 });
+
+test('single-lane inner loop warns on suite-census drift without blocking, while --all and --list still fail exit 2', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-census-mode-'));
+  try {
+    fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'checks/report'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'tests/checks'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'checks/test/preload.mjs'), path.join(root, 'checks/test/preload.mjs'));
+    fs.copyFileSync(path.join(ROOT, 'checks/test/home.mjs'), path.join(root, 'checks/test/home.mjs'));
+    fs.copyFileSync(path.join(ROOT, 'checks/report/junit.mjs'), path.join(root, 'checks/report/junit.mjs'));
+    fs.writeFileSync(path.join(root, 'tests/checks/sample.test.mjs'), "import test from 'node:test';\ntest('one', () => {});\ntest('two', () => {});\n");
+    fs.writeFileSync(
+      path.join(root, 'checks/test/suite-census.json'),
+      `${JSON.stringify({ schema: 2, suites: { 'tests/checks/sample.test.mjs': { lane: 'checks', tests: 1 } } }, null, 2)}\n`,
+    );
+    const runner = path.join(ROOT, 'checks/test/run.mjs');
+    const env = { ...process.env, BSIM_TEST_ROOT: root };
+
+    const single = spawnSync(process.execPath, [runner, '--lane', 'checks'], { cwd: root, encoding: 'utf8', env });
+    assert.equal(single.status, 0, `single lane should warn and run, got ${single.status}: ${single.stderr}`);
+    assert.match(single.stderr, /WARN.*suite census/i);
+
+    const all = spawnSync(process.execPath, [runner, '--all'], { cwd: root, encoding: 'utf8', env });
+    assert.equal(all.status, 2, `--all must stay hard-blocking on census drift: ${all.stderr}`);
+
+    const list = spawnSync(process.execPath, [runner, '--list'], { cwd: root, encoding: 'utf8', env });
+    assert.equal(list.status, 2, `--list must stay hard-blocking on census drift: ${list.stderr}`);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

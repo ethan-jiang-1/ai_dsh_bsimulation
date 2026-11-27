@@ -99,9 +99,7 @@ condition that retires it.
   feature request, not a distribution decision.
 - We do not ship a Desktop app, a second launcher, a second installer, or a
   second updater.
-- FAQ 26 is verified on `dsh-v0.2.1-rc.3`; this repository pins
-  `dsh-v0.2.1-rc.5`. 26-derived statements name that baseline; a vendor bump is
-  a separate protected change.
+- Distribution behavior is verified against the pinned `dsh-v0.2.1-rc.5` host (`vendor/MANIFEST.json`, including `reviewedUpgradeGuides` checked by `pnpm verify`); a vendor bump is a separate protected change.
 
 ## See also
 

@@ -22,7 +22,7 @@ export const ROOT_FACES = { checks: 'judge', probes: 'show', tools: 'operate' };
 export const CONTRACT_FILE = 'docs/engineering/surfaces.md';
 export const REDIRECT_FILE = 'docs/reference/surface-redirects.md';
 
-/** Paths the 2026-11-16 surface migration retired. Mirrors the redirect table. */
+/** Paths the 2026-11-16 surface migration retired that remain referenced in frozen history. Mirrors the redirect table. */
 export const RETIRED_PREFIXES = [
   'dev/',
   'checks/audit/',
@@ -31,13 +31,8 @@ export const RETIRED_PREFIXES = [
   'checks/build/',
   'checks/evidence/',
   'checks/release/export-dist.mjs',
-  'checks/release/dist-refresh.mjs',
-  'checks/release/dist-cleanup.mjs',
   'checks/release/market-index.mjs',
   'checks/release/manual-facts.mjs',
-  'checks/release/dirty-guard.mjs',
-  'tools/openspec/status-audit.mjs',
-  'probes/e2e/acceptance-setup.mjs',
 ];
 
 /**
@@ -46,12 +41,8 @@ export const RETIRED_PREFIXES = [
  */
 export const RETIRED_TARGETS = {
   'checks/release/export-dist.mjs': 'tools/release/export-dist.mjs',
-  'checks/release/dist-refresh.mjs': 'tools/release/dist-refresh.mjs',
-  'checks/release/dist-cleanup.mjs': 'tools/release/dist-cleanup.mjs',
   'checks/release/market-index.mjs': 'tools/release/market-index.mjs',
   'checks/release/manual-facts.mjs': 'tools/release/manual-facts.mjs',
-  'checks/release/dirty-guard.mjs': 'tools/release/dirty-guard.mjs',
-  'probes/e2e/acceptance-setup.mjs': 'tools/dev/acceptance-setup.mjs',
 };
 
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive'];
@@ -283,7 +274,7 @@ function redirectPath(cell) {
   return match ? trimSlash(match[1].trim()) : null;
 }
 
-function redirectTargetErrors(root, from, cell, dirRow, groups) {
+function redirectTargetErrors(root, from, cell, dirRow, groups, retiredTargets = RETIRED_TARGETS) {
   const raw = String(cell ?? '');
   const match = raw.match(/`([^`]+)`/);
   const target = redirectPath(cell);
@@ -307,7 +298,7 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
   if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
   if (path.basename(from) === path.basename(target)) {
     // A name match is a coincidence; the row must name the declared product.
-    const declared = RETIRED_TARGETS[from];
+    const declared = retiredTargets[from];
     const named = path.posix.normalize(String(target)).replace(/^\.\//, '');
     if (!declared) {
       return [`${from} keeps its name, but the gate declares no current product; add it to RETIRED_TARGETS`];
@@ -376,7 +367,7 @@ function scriptClosure(root, script) {
 }
 
 /** A redirect row must point from a path that is gone to that path's current product. */
-function redirectErrors(root, rows, groups) {
+function redirectErrors(root, rows, groups, retiredPrefixes = RETIRED_PREFIXES, retiredTargets = RETIRED_TARGETS) {
   if (rows === null) return [`${REDIRECT_FILE}: no '## Redirects' table (heading, header and separator required)`];
   const errors = [];
   const olds = [];
@@ -396,13 +387,13 @@ function redirectErrors(root, rows, groups) {
     if (!exists(path.join(root, to))) errors.push(`${REDIRECT_FILE}: ${from} redirects to ${to}, which does not exist`);
     // The retired path's kind comes from the gate input, not the table's typography:
     // `dev` and `dev/` name the same retired directory.
-    const dirRow = RETIRED_PREFIXES.some((prefix) => prefix.endsWith('/') && trimSlash(prefix) === from);
-    for (const error of redirectTargetErrors(root, from, cells[1], dirRow, groups)) {
+    const dirRow = retiredPrefixes.some((prefix) => prefix.endsWith('/') && trimSlash(prefix) === from);
+    for (const error of redirectTargetErrors(root, from, cells[1], dirRow, groups, retiredTargets)) {
       errors.push(`${REDIRECT_FILE}: ${error}`);
     }
   }
   const rowSet = new Set(olds);
-  const gateSet = new Set(RETIRED_PREFIXES.map(trimSlash));
+  const gateSet = new Set(retiredPrefixes.map(trimSlash));
   // A prefix counts as led while some row sits at or below it. Narrowing a
   // directory row is then a coverage defect (the siblings lost their row), not a
   // second copy of the same "no row for this prefix" error.
@@ -418,7 +409,7 @@ function redirectErrors(root, rows, groups) {
   }
   // The declared-target map is a second gate input; a stale key would otherwise
   // never be read (the same-basename branch only looks up rows it sees).
-  for (const key of Object.keys(RETIRED_TARGETS)) {
+  for (const key of Object.keys(retiredTargets)) {
     if (!gateSet.has(key)) {
       errors.push(`checks/gates/surface.mjs: RETIRED_TARGETS lists ${key}, which is not a retired prefix in the ledger`);
     }
@@ -530,7 +521,7 @@ function ledgerUseErrors(root, rows) {
   return { errors, warnings };
 }
 
-export function checkSurface(root) {
+export function checkSurface(root, { retiredPrefixes = RETIRED_PREFIXES, retiredTargets = RETIRED_TARGETS } = {}) {
   const contract = readText(root, CONTRACT_FILE);
   if (contract.error) return { ok: false, errors: [contract.error] };
   const redirects = readText(root, REDIRECT_FILE);
@@ -545,7 +536,7 @@ export function checkSurface(root) {
     ...readmeErrors(root, positioning),
     ...groupErrors(root, groups, exceptions.map((cells) => cells[0])),
     ...entryRowErrors(root, exceptions),
-    ...redirectErrors(root, redirectRows, groups === null ? null : groups.map((cells) => trimSlash(pathCell(cells[0])))),
+    ...redirectErrors(root, redirectRows, groups === null ? null : groups.map((cells) => trimSlash(pathCell(cells[0]))), retiredPrefixes, retiredTargets),
     ...ledgerUse.errors,
   ];
   return { ok: errors.length === 0, errors, warnings: ledgerUse.warnings };

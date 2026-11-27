@@ -20,8 +20,7 @@ data sources: a live composition or session, and the repository's own artifacts.
 Two evidence rules apply to every probe. A run leaves **one** screenshot per
 output path — the success shot or the failure shot, never both, so a stale
 `*.failed.png` cannot sit beside a green run. And a claim that needs a real host
-passes the npm binary explicitly: `DSH_BIN="$(type -P dsh)"`, because after
-`source tools/dev/env.sh` the bare name `dsh` is a shell function, not a path;
+resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/to/dsh` / `DSH_BIN`), skipping the dev shell function defined by `source tools/dev/env.sh`;
 - [cdp/](cdp/README.md) — `page-probe.mjs` renders the real Web page through Chrome DevTools
   (title, visible text, affordances, console errors, screenshot);
 - [session/](session/README.md) — `preset-mount-probe.mjs` (session/create), `follow-probe.mjs` (headless `session/follow` driver), `lead-turn-probe.mjs` (RPC prompt), `session-trace-probe.mjs` (raw zstd session log), shared `session-log.mjs`.

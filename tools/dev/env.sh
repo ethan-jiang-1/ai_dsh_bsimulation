@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # tools/dev/env.sh — dual-home isolation + pinned DSH submodule baseline.
-# Source this file; do not execute it.
+# Source this file in bash or zsh; do not execute it.
 #
 # Data plane: DSH_HOME is forced to this repo's runtime/harness-home.
 # Code plane: bare `dsh` is intercepted to the pinned submodule source; `command dsh`
 # is the explicit escape to the daily global install.
-set -u
 
-_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# Resolve script path in both bash (${BASH_SOURCE[0]}) and zsh (${(%):-%x}) without
+# setting `set -u` on the caller's interactive shell.
+_bsim_env_src="${BASH_SOURCE[0]:-${(%):-%x}}"
+_repo_root="$(cd "$(dirname "$_bsim_env_src")/../.." && pwd)"
+unset _bsim_env_src
 
-# Data plane: unconditional override. A coding session may inherit DSH_HOME=~/.dsh,
-# and a ${DSH_HOME:-...} default would silently keep the daily home.
-if [ -n "${DSH_HOME:-}" ] && [ "$DSH_HOME" != "$_repo_root/runtime/harness-home" ]; then
-  echo "tools/dev/env.sh: overriding DSH_HOME ($DSH_HOME -> runtime/harness-home)" >&2
+# Data plane: unconditional override. A coding session may inherit the daily home,
+# and a ${DSH_HOME:-...} default would silently keep it.
+if [ -n "${DSH_HOME:-}" ] && [ "${DSH_HOME:-}" != "$_repo_root/runtime/harness-home" ]; then
+  echo "tools/dev/env.sh: overriding DSH_HOME (${DSH_HOME:-} -> runtime/harness-home)" >&2
 fi
 export DSH_HOME="$_repo_root/runtime/harness-home"
 mkdir -p "$DSH_HOME"
@@ -25,7 +28,7 @@ mkdir -p "$DSH_HOME"
 if [ -f "$_repo_root/runtime/dev-permission-mode" ]; then
   DSH_PERMISSION_MODE="$(sed -n '1{s/[[:space:]]//g;p;q;}' "$_repo_root/runtime/dev-permission-mode")"
   export DSH_PERMISSION_MODE
-  echo "tools/dev/env.sh: permission=${DSH_PERMISSION_MODE} (runtime/dev-permission-mode)"
+  echo "tools/dev/env.sh: permission=${DSH_PERMISSION_MODE:-} (runtime/dev-permission-mode)"
 fi
 
 # Code plane: dsh = pinned submodule source baseline.
@@ -41,7 +44,7 @@ dsh() {
   fi
 }
 
-echo "tools/dev/env.sh: DSH_HOME=${DSH_HOME}"
+echo "tools/dev/env.sh: DSH_HOME=${DSH_HOME:-}"
 echo "tools/dev/env.sh: dsh -> pinned vendor/dsh submodule (daily global: command dsh)"
 
 # Commit plane: local pre-commit gate.

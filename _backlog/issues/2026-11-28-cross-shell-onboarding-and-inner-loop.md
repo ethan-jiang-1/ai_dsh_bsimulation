@@ -57,3 +57,7 @@ type: Task
 ## 落地关联
 
 - change: `cross-shell-onboarding-and-inner-loop` (proposed)
+- AC1: `tests/checks/dev/fresh-start.test.mjs` :: `tools/dev/env.sh sources cleanly in bash and zsh without mutating caller set -u` & `resolveInstalledDshBin finds PATH dsh while skipping directories and checkout shims, and live docs carry no type -P bashism`
+- AC2: `tests/checks/test/suite-discovery.test.mjs` :: `single-lane inner loop warns on suite-census drift without blocking, while --all and --list still fail exit 2`
+- AC3: `.github/workflows/release-canary.yml` (`dom-smoke` on `push`, `pnpm test:mutants` in `keyless`, `pnpm test:page:dsh` without `type -P`)
+- AC4: `tests/checks/gates/framework.test.mjs` :: `checkVendor fails when vendor/dsh/docs/upgrade-guide has an unreviewed release directory` + `pnpm verify:fast` (19/19 PASS, 0 warnings)

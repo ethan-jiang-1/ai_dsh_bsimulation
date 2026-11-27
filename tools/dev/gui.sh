@@ -97,10 +97,37 @@ case "$workspace" in
 esac
 [ -d "$workspace" ] || die "workspace is not a directory: $workspace"
 
+resolve_path_bin() {
+  local name="$1" dir candidate old_ifs="$IFS" had_noglob=0
+  case "$-" in *f*) had_noglob=1 ;; esac
+  set -f
+  IFS=:
+  for dir in ${PATH:-}; do
+    [ -n "$dir" ] || continue
+    candidate="$dir/$name"
+    case "$candidate" in
+      "$ROOT"/*) continue ;;
+    esac
+    if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+      IFS="$old_ifs"
+      [ "$had_noglob" = "1" ] || set +f
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  IFS="$old_ifs"
+  [ "$had_noglob" = "1" ] || set +f
+  return 1
+}
+
 if [ -n "$dsh_bin" ]; then
   case "$dsh_bin" in
     /*) ;;
-    *) dsh_bin="$(type -P "$dsh_bin" 2>/dev/null)" || die "--dsh-bin not found: $dsh_bin" ;;
+    *)
+      resolved_bin="$(resolve_path_bin "$dsh_bin")" || die "--dsh-bin not found: $dsh_bin"
+      dsh_bin="$resolved_bin"
+      unset resolved_bin
+      ;;
   esac
   [ -x "$dsh_bin" ] || die "--dsh-bin is not executable: $dsh_bin"
 fi
@@ -295,7 +322,7 @@ start_server() {
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
   if [ ! -f "$WEB_DIST" ] && [ -z "$dsh_bin" ]; then
     say "vendor Web dist is missing: $WEB_DIST"
-    say "use an installed dsh: bash tools/dev/gui.sh --dsh-bin \"$(type -P dsh 2>/dev/null || printf /path/to/dsh)\""
+    say "use an installed dsh: bash tools/dev/gui.sh --dsh-bin \"$(resolve_path_bin dsh || printf /path/to/dsh)\""
     say "or build it once: bash tools/dev/vendor-build.sh --clean (known blocker on some toolchains)"
     if [ "$verify" = "1" ]; then die "refusing --verify without a Web page"; fi
   fi

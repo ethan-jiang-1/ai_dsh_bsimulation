@@ -4,6 +4,16 @@
   "url": "https://github.com/deepseek-ai/deepseek-harness.git",
   "tag": "dsh-v0.2.1-rc.5",
   "commit": "b830ec950faba0a46dda564be3e2d854afed94f1",
+  "reviewedUpgradeGuides": [
+    "v0.1.7-rc.2",
+    "v0.2.0-rc.2",
+    "v0.2.1-alpha.1",
+    "v0.2.1-alpha.2",
+    "v0.2.1-alpha.3",
+    "v0.2.1-alpha.4",
+    "v0.2.1-rc.2",
+    "v0.2.1-rc.4"
+  ],
   "added_at": "2026-10-21T16:55:00+08:00",
   "init": "git submodule update --init --recursive",
   "notes": "vendor/dsh is a gitlink (mode 160000), not tracked source files. Do not edit the submodule."

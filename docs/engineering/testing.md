@@ -36,14 +36,14 @@ replay turn needs a signed-in model and is carried by `recorded-turn-baseline`.
 entry: it discovers the tree, assigns each suite to exactly one lane, and refuses
 an orphan, a lane with no owner, or a spec suite that spawns. Rename the
 file — do not silence the runner. An empty lane is a visible state and must name
-its owner. The entry lane has one tarball install; the client browser entry stays
-in the dispatch-only `dom-smoke`/`dsh-page` probes.
+its owner. The entry lane has one tarball install; the client browser entry runs
+in CI on every push and PR via `dom-smoke` (`probes/e2e/dom-replay.mjs`), while `dsh-page` is on-demand.
 
 The discovered suite set is tracked in `checks/test/suite-census.json` with a
 path, lane, and static `test(` count per suite (a `.test(` method call or a
 fixture string also counts; it is a drift detector, not the run's case count); a matching tree keeps `--list`
-unchanged, and a missing, moved, new, or case-count-changed suite fails until
-`pnpm test:census` records the deliberate change.
+unchanged. Full runs (`pnpm test`, `pnpm test:coverage`, `--list`) fail when a suite is missing, moved, new, or changes case count until
+`pnpm test:census` records the deliberate change; single-lane inner-loop runs (`pnpm test:spec`, etc.) print `WARN` and continue so TDD is unblocked.
 
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
@@ -54,16 +54,13 @@ a misdeclaration.
 
 Cost profile: `pnpm test:spec` is the fast unit lane (~15s), whereas the entry
 lane's tarball install plus the e2e CLI suites dominate `pnpm test` runtime.
-The entry lane needs `DSH_BIN="$(type -P dsh)"` on a tree without a vendored
-Web build, otherwise it compiles the vendored CLI from source and stalls. Use
+On a tree without a vendored Web build, set `DSH_BIN=/path/to/dsh` when exercising an external host binary. Use
 `pnpm test:census` for the live suite inventory and
 [evaluation](evaluation.md#clean-clone-baseline) for the clean-clone baseline.
 
-Context cost (the bytes a preset shows the model) lives in
-`snapshots/surface/assembled.json` → `sizes`: the five patches total 16,685 B
-(Lead 6,836), the skill catalog is 1,693 B, and skill bodies are 28,041 B and
-load on demand. A persona or description edit moves those numbers in the same
-reviewed diff; there is no second ledger to keep.
+Context cost (the bytes a preset shows the model) lives solely in
+`snapshots/surface/assembled.json` → `sizes` (`totals.patchBytes`, per-preset `patchBytes`, `skillCatalogBytes`, and on-demand `skillBodyBytes`). A persona or description edit moves those numbers in the same
+reviewed diff; do not duplicate volatile byte counts in prose.
 
 ## Which evidence for which change
 
@@ -112,18 +109,13 @@ removes it. The closeout is the archived change plus its wiring mutant in
 
 ## Kill-rate baseline
 
-`pnpm test:mutants` injects seventeen canonical defects — fence-blind heading and
-table, header case, header scope, duplicate heading, table width, second table,
-run-set root, sibling prefix, non-transactional write, panel fence-blind report,
-cross-workspace receipt, unchecked symlink segment, skipped transaction
-rollback, valueless flag coercion, a dropped `shippedFiles` `./` prefix, and an
-inline-code comment marker that reopens G21 — runs the narrowest gate/CLI suite
+`pnpm test:mutants` injects the canonical defect corpus registered in `checks/mutants/run.mjs` (`pnpm test:mutants --list`, tracked in `checks/mutants/baseline.json` — covering grammar fence-blindness, header/table shape, path/symlink containment, transactional rollback, CLI flag coercion, shipped surface globs, and comment-marker escapes), runs the narrowest gate/CLI suite
 that should notice each, and restores the file with `git checkout`. It refuses a
-dirty tree and runs at pre-push and `release:smoke`, not on every commit.
+dirty tree and runs at pre-push, CI (`keyless`), and `release:smoke`, not on every commit.
 
 A survivor is a hole in the assets, not a product verdict: add a document under
-`tests/fixtures/grammar/` or a case to the suite it names. The current seventeen
-are all killed; the first baseline run was 7/10.
+`tests/fixtures/grammar/` or a case to the suite it names. Every registered mutant in `checks/mutants/baseline.json`
+must be killed; the first baseline run was 7/10.
 
 A selected mutant whose `suite` is missing or not a regular file is a
 configuration error: the runner exits 2 before applying a mutation and writes no
@@ -139,7 +131,7 @@ mutant id: a missing value or an unknown id exits 2 without running a mutation.
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
-pnpm test:mutants   # the seventeen-defect kill-rate baseline (clean tree; pre-push/release)
+pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
 pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
 pnpm verify         # structure, pack, install, docs
 ```

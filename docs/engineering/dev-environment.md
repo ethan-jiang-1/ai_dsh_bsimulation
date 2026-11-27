@@ -93,13 +93,11 @@ A fresh clone has no `vendor/dsh/apps/web/dist/index.html` or
 is absent, launch with an installed DSH of the pinned version instead:
 
 ```sh
-bash tools/dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
+bash tools/dev/gui.sh --dsh-bin dsh --verify
 ```
 
-The same fallback applies to the full gate:
-`DSH_BIN="$(type -P dsh)" pnpm verify`. Without either a vendored Web build or
-`DSH_BIN`, `pack-install` stops with an actionable error instead of a missing
-`clientModules` service.
+`--dsh-bin dsh` walks `PATH` directly (skipping the checkout and shell functions), or takes an explicit `/path/to/dsh`.
+The full gate (`pnpm verify`) automatically resolves an installed `dsh` from `PATH` when `vendor/dsh/apps/web/dist/index.html` is absent (or accepts `DSH_BIN=/path/to/dsh`). Without either a vendored Web build or an installed `dsh`, `pack-install` stops with an actionable error instead of a missing `clientModules` service.
 
 `pnpm test` is not covered by that fallback: `client-modules.spec` imports the
 built loader, so a fresh clone without the vendor build stops with the runner's
@@ -111,8 +109,8 @@ bash tools/dev/vendor-build.sh
 ```
 
 `bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
-The page probe uses the same fallback:
-`DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.
+The page probe uses the same `PATH` resolution automatically:
+`node probes/e2e/dsh-page.mjs` (or pass `--dsh-bin /path/to/dsh`).
 The source build is a known blocker on some toolchains; see
 [tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
 
@@ -123,7 +121,7 @@ pnpm dev:gui --verify           # + one curl of the page and /bizsim/workspace
 pnpm dev:gui --status           # pid/port/url, no side effects
 pnpm dev:gui --stop
 pnpm dev:gui --source            # force the tsx CLI (parity/debug)
-pnpm dev:gui --dsh-bin "$(type -P dsh)" --verify   # fresh clone without vendor Web build
+pnpm dev:gui --dsh-bin dsh --verify   # fresh clone without vendor Web build
 pnpm dev:gui --check             # readiness only; no server
 ```
 

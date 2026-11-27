@@ -36,3 +36,35 @@ test('vendor/dsh is a pinned submodule, not tracked source', () => {
   }).trim();
   assert.match(staged, /^160000 [a-f0-9]{40} 0\tvendor\/dsh$/m);
 });
+
+test('checkVendor fails when vendor/dsh/docs/upgrade-guide has an unreviewed release directory', async () => {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-vendor-upgrade-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'vendor/dsh/packages'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'vendor/dsh/docs/upgrade-guide/v0.2.1-rc.4'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'vendor/dsh/docs/upgrade-guide/v0.3.0-alpha.1'), { recursive: true });
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'vendor/MANIFEST.json'), 'utf8'));
+    manifest.reviewedUpgradeGuides = ['v0.2.1-rc.4'];
+    fs.writeFileSync(path.join(tmp, 'vendor/MANIFEST.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    fs.copyFileSync(path.join(root, '.gitmodules'), path.join(tmp, '.gitmodules'));
+
+    const result = checkVendor(tmp);
+    assert.equal(result.ok, false, 'unreviewed upgrade-guide directory must fail checkVendor');
+    assert.match(result.errors.join('; '), /upgrade-guide.*v0\.3\.0-alpha\.1/i);
+
+    fs.rmSync(path.join(tmp, 'vendor/dsh/docs/upgrade-guide'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(tmp, 'vendor/dsh/docs/upgrade-guide'), 'not-a-directory\n');
+    const regularFileResult = checkVendor(tmp);
+    assert.equal(regularFileResult.ok, false, 'non-directory upgrade-guide must fail without throwing ENOTDIR');
+    assert.match(regularFileResult.errors.join('; '), /missing vendor\/dsh\/docs\/upgrade-guide directory/);
+
+    manifest.reviewedUpgradeGuides = 'not-an-array';
+    fs.writeFileSync(path.join(tmp, 'vendor/MANIFEST.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    const badTypeResult = checkVendor(tmp);
+    assert.equal(badTypeResult.ok, false, 'non-array reviewedUpgradeGuides must fail');
+    assert.match(badTypeResult.errors.join('; '), /reviewedUpgradeGuides must be an array of unique non-empty strings/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isAmbientHome, TEST_HOME_ENV } from '../../../checks/test/home.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 // The pure cases are the negative fixture: they prove the predicate can go red
 // without touching the machine's real home.
@@ -31,4 +35,11 @@ test('a test process never runs against the developer global home', () => {
       'BSIM_TEST_HOME must name the same home as DSH_HOME, not a second one',
     );
   }
+  const child = spawnSync(
+    process.execPath,
+    ['--import', './checks/test/preload.mjs', '-e', 'process.stdout.write(String(process.env.OPENROUTER_API_KEY ?? ""))'],
+    { cwd: REPO_ROOT, env: { ...process.env, OPENROUTER_API_KEY: 'sk-ambient-leak' }, encoding: 'utf8' },
+  );
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stdout, '', 'preload must scrub ambient *_API_KEY variables for hermetic keyless suites');
 });

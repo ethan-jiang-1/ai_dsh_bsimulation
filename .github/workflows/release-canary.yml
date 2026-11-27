@@ -28,14 +28,15 @@ jobs:
       - run: pnpm test:coverage
       # The client half has its own scope and gate; both run keyless.
       - run: pnpm test:coverage:client
+      - if: matrix.os == 'ubuntu-latest'
+        run: pnpm test:mutants
 
   dom-smoke:
     name: real DOM smoke (no model)
     # Two documents: the decision surface (static render) and the composer entry
     # (real React mount with a stubbed fetch), which asserts the pace label
     # against the recorded setting. The entry check is the ui-seam evidence
-    # `docs/engineering/evaluation.md` requires; a fixture mount cannot stand in for it.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # `docs/engineering/evaluation.md` requires; runs on push, PR, and dispatch.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,7 +74,7 @@ jobs:
       # range. Developers exercise the current release (rc.5) in their own home;
       # see probes/e2e/README.md.
       - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.5
-      - run: DSH_BIN="$(type -P dsh)" pnpm test:page:dsh
+      - run: pnpm test:page:dsh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

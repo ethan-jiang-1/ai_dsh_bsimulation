@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
-import { makeRunner } from './smoke-run.mjs';
+import { makeRunner, resolveInstalledDshBin } from './smoke-run.mjs';
 import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs';
 import { assertSingleWriter } from './single-writer.mjs';
 import { bootPayloadProblems } from './boot-page.mjs';
@@ -50,9 +50,11 @@ function packHash() {
 }
 
 const run = makeRunner(root);
+const vendorWeb = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
+const resolvedDshBin = process.env.DSH_BIN || (!fs.existsSync(vendorWeb) ? resolveInstalledDshBin(process.env, root) : null);
 
 function dsh(args, env) {
-  if (process.env.DSH_BIN) return run(process.env.DSH_BIN, args, env);
+  if (resolvedDshBin) return run(resolvedDshBin, args, env);
   return run(process.execPath, ['--import', 'tsx/esm', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'), ...args], env);
 }
 
@@ -135,16 +137,16 @@ async function waitForBootUrl(getOutput, port, timeoutMs = 10000) {
 async function bootProfile(homeDir) {
   const port = 3200 + (process.pid % 200);
   const sourceCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
-  const vendorWeb = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
   // A fresh git checkout has no vendored Web build; the supported fallback is an
-  // installed DSH of the pinned version, exactly as tools/dev/gui.sh uses --dsh-bin.
-  if (!process.env.DSH_BIN && !fs.existsSync(vendorWeb)) {
-    throw new Error(`no vendored Web build (${vendorWeb}) and DSH_BIN is unset; set DSH_BIN to an installed dsh or run pnpm vendor:build`);
+  // installed DSH of the pinned version (via DSH_BIN or PATH auto-discovery),
+  // matching tools/dev/gui.sh --dsh-bin.
+  if (!resolvedDshBin && !fs.existsSync(vendorWeb)) {
+    throw new Error(`no vendored Web build (${vendorWeb}) and no installed dsh in DSH_BIN or PATH; install dsh, set DSH_BIN, or run pnpm vendor:build`);
   }
   const args = ['--profile', 'bizsim', '--port', String(port), '--no-open'];
   const child = spawn(
-    process.env.DSH_BIN ?? process.execPath,
-    process.env.DSH_BIN ? args : ['--import', 'tsx/esm', sourceCli, ...args],
+    resolvedDshBin ?? process.execPath,
+    resolvedDshBin ? args : ['--import', 'tsx/esm', sourceCli, ...args],
     {
       cwd: root,
       // The smoke is keyless and hermetic: a credential inheritance would

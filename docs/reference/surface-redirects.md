@@ -28,13 +28,8 @@ source paths, which the link gate already exempts.
 | `checks/build/` | `tools/build/` |
 | `checks/evidence/` | `tools/evidence/` |
 | `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
-| `checks/release/dist-refresh.mjs` | `tools/release/dist-refresh.mjs` |
-| `checks/release/dist-cleanup.mjs` | `tools/release/dist-cleanup.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
-| `checks/release/dirty-guard.mjs` | `tools/release/dirty-guard.mjs` |
-| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |
-| `probes/e2e/acceptance-setup.mjs` | `tools/dev/acceptance-setup.mjs` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
 `tools/openspec/new-change.mjs`, and `dev/hooks/pre-commit` is

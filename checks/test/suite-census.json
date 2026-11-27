@@ -35,7 +35,7 @@
     },
     "tests/checks/dev/fresh-start.test.mjs": {
       "lane": "checks",
-      "tests": 7
+      "tests": 9
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
@@ -67,7 +67,7 @@
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/gates/ledger-routing.test.mjs": {
       "lane": "checks",
@@ -203,7 +203,7 @@
     },
     "tests/checks/test/suite-discovery.test.mjs": {
       "lane": "checks",
-      "tests": 16
+      "tests": 17
     },
     "tests/checks/test/test-home.test.mjs": {
       "lane": "checks",

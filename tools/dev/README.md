@@ -31,8 +31,8 @@ server, else starts the pinned vendor tree. The built CLI gives ~1s cold starts;
 When the vendored Web build is absent, use the installed DSH instead:
 
 ```sh
-bash tools/dev/gui.sh --dsh-bin "$(type -P dsh)" --verify  # page comes from the installed dsh
-bash tools/dev/gui.sh --check                              # readiness; no server
+bash tools/dev/gui.sh --dsh-bin dsh --verify  # page comes from the installed dsh on PATH
+bash tools/dev/gui.sh --check                 # readiness; no server
 ```
 
 ## Local gate tiers

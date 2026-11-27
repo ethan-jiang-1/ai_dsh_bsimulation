@@ -20,7 +20,7 @@ Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
 `--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--chrome-profile`,
 `--profile`, `--dsh-home`, `--dsh-bin`, `--no-overlays`.
 
-Use `--dsh-bin "$(type -P dsh)" --no-overlays` to exercise an installed
+Use `--dsh-bin /path/to/dsh --no-overlays` to exercise an installed
 npm DSH release instead of the vendored source launcher (`command -v dsh`
 returns the `tools/dev/env.sh` shell function after `source`, not a path).
 `--chrome-profile`
@@ -191,15 +191,10 @@ and a sanitized session log/cache, then opens the **real DSH page** and asserts
 the Decision document. It does not use a model or credentials.
 
 ```sh
-DSH_BIN="$(type -P dsh)" pnpm test:page:dsh
+pnpm test:page:dsh
 ```
 
-Use `type -P`, not `command -v`. After `source tools/dev/env.sh` — which every agent
-command is required to do — `dsh` is a **shell function** pointing at the pinned
-submodule, so `command -v dsh` prints the bare word `dsh` and the probe rejects
-it as a non-absolute path. `type -P` forces a PATH lookup and skips the function,
-which is exactly what this probe wants: the installed npm release, not the dev
-shim.
+`dsh-page.mjs` resolves the installed npm `dsh` executable directly from `process.env.PATH` (skipping the checkout and ignoring any interactive shell function defined by `source tools/dev/env.sh`); pass `--dsh-bin /path/to/dsh` or set `DSH_BIN` to target a specific binary.
 
 It needs the npm `dsh` executable and Chrome. The probe writes
 `runtime/e2e/dsh-page/report.json`, `dsh-page-report.json` and a full-page
