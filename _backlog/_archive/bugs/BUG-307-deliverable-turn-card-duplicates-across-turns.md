@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: deliverable-turn-card-dedup
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; cockpit-client.spec.mjs 59/59 PASS
 ---
 
 # BUG-307: 多回合对话中 DeliverableTurnCard 不会隐藏旧回合交付卡，旧新回合同时重复显示

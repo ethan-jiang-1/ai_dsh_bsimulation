@@ -80,6 +80,7 @@ block instead of scanning the whole table.
 | cockpit | FinalLink omits missing and symlink-blocked FINAL deliverables from native preview | `tests/contracts/cockpit-documents.spec.mjs` :: FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource |
 | cockpit | Floating cockpit popovers dismiss on Escape and outside pointerdown | `tests/contracts/cockpit-client.spec.mjs` :: SessionHeaderChip popover and SettingsEntry pace menu close on Escape and outside pointerdown |
 | cockpit | Cases empty-state project picker shows selection copy and recovers from stalled pickers | `tests/contracts/cockpit-cases-client.spec.mjs` :: pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails |
+| cockpit | DeliverableTurnCard renders only for the latest turn in a session | `tests/contracts/cockpit-client.spec.mjs` :: DeliverableTurnCard hides earlier turn card when a later turn mounts in React render-then-effect order |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
