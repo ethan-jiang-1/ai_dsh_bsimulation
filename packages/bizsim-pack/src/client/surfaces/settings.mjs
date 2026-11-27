@@ -1,7 +1,7 @@
 // Client module: surfaces/settings.js.
 
 import { React } from '../react.mjs';
-import { DshButton, DshMenuSurface, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+import { DshButton, DshMenuSurface, PRIMITIVES, hasDshPrimitives, isHostPrimitive, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -152,6 +152,9 @@ import { fill, tr } from '../style.mjs';
       var menuState = React.useState(false);
       var openMenu = menuState[0];
       var setOpenMenu = menuState[1];
+      var containerRef = React.useRef(null);
+      var triggerRef = React.useRef(null);
+      usePopoverDismiss(openMenu, function () { setOpenMenu(false); }, containerRef, triggerRef);
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       var choosePace = function (pace) {
         setOpenMenu(false);
@@ -163,7 +166,7 @@ import { fill, tr } from '../style.mjs';
         updateSettings(workspace, next);
         saveSettingsDraft(workspace, next);
       };
-      return React.createElement('span', { className: 'bsim-entry-split' },
+      return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },
         React.createElement(useHost ? DshButton : 'button', {
           type: 'button',
           variant: 'ghost',
@@ -174,6 +177,7 @@ import { fill, tr } from '../style.mjs';
         }, settingsEntryLabel(props.t, view)),
         React.createElement('button', {
           type: 'button',
+          ref: triggerRef,
           className: 'bsim-button bsim-pace-toggle',
           'aria-label': tr(props.t, 'settings.pace'),
           'aria-haspopup': 'menu',

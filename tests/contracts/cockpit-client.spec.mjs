@@ -2819,3 +2819,127 @@ test('openCase does not burn one-shot auto-open token before sidebarRight mounts
     resetStore();
   }
 });
+
+test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and outside pointerdown', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const listeners = { keydown: [], pointerdown: [] };
+  const prevDocument = globalThis.document;
+  const prevFetch = globalThis.fetch;
+  globalThis.document = {
+    head: null,
+    getElementById: () => null,
+    addEventListener(type, fn) {
+      if (listeners[type]) listeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!listeners[type]) return;
+      const i = listeners[type].indexOf(fn);
+      if (i >= 0) listeners[type].splice(i, 1);
+    },
+  };
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.startsWith('/bizsim/run-settings?')) {
+      return { ok: true, status: 200, json: async () => ({ settings: { v: 1, pace: 'auto', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'en' } }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-pop', path: '/ws/runs/case-pop', as_of: '2026-11-27T00:00:00Z' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+        process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+        ask: { hitl: null },
+        reliability: { evidence: { state: 'ok' } },
+        final: { exists: false },
+      }),
+    };
+  };
+  try {
+    const regs = [];
+    const mod = createClient(runtime.React);
+    mod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-pop': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const hdrReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
+    const settingsReg = regs.find((r) => r.name === 'conversation.input.left');
+    const hdrEl = hdrReg.component({ sessionId: 's-pop', cwd: '/ws', useSessions: (sel) => sel({ byId: { 's-pop': { cwd: '/ws' } } }) });
+    const setEl = settingsReg.component({ sessionId: 's-pop', useSessions: (sel) => sel({ byId: { 's-pop': { cwd: '/ws' } } }), locale: () => 'en', localeSubscribe: () => () => {}, open: () => {} });
+
+    const hdrTree0 = await settle(runtime, hdrEl.type, hdrEl.props);
+    const hdrTriggerBtn = findElement(hdrTree0, (n) => n.props?.className?.includes('bsim-header-trigger'));
+    assert.ok(hdrTriggerBtn, 'header chip trigger renders');
+    hdrTriggerBtn.props.onClick();
+    let hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
+    assert.ok(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), 'header popover opens');
+
+    const hdrInside = { id: 'inside-hdr' };
+    const hdrOutside = { id: 'outside-hdr' };
+    let hdrFocused = 0;
+    if (hdrTree1.props?.ref) hdrTree1.props.ref.current = { contains: (target) => target === hdrInside };
+    const hdrRef = hdrTriggerBtn.props?.buttonRef || hdrTriggerBtn.props?.ref;
+    if (hdrRef) hdrRef.current = { focus: () => { hdrFocused += 1; } };
+
+    for (const fn of listeners.pointerdown.slice()) fn({ target: hdrInside });
+    hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
+    assert.ok(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), 'inside pointerdown must not close header popover');
+
+    for (const fn of listeners.pointerdown.slice()) fn({ target: hdrOutside });
+    hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
+    assert.equal(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), null, 'outside pointerdown must close header popover');
+
+    // Re-open header popover and test Escape + focus restoration
+    findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-trigger')).props.onClick();
+    hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
+    assert.ok(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')));
+    if (hdrTree1.props?.ref) hdrTree1.props.ref.current = { contains: (target) => target === hdrInside };
+    for (const fn of listeners.keydown.slice()) fn({ key: 'Escape' });
+    hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
+    assert.equal(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), null, 'Escape must close header popover');
+    assert.equal(hdrFocused, 1, 'Escape restores focus to header chip trigger');
+
+    // Now test SettingsEntry pace menu
+    const setTree0 = await settle(runtime, setEl.type, setEl.props);
+    const paceBtn = findElement(setTree0, (n) => n.props?.className?.includes('bsim-pace-toggle'));
+    assert.ok(paceBtn, 'pace toggle button renders');
+    paceBtn.props.onClick();
+    let setTree1 = runtime.render(setEl.type, setEl.props);
+    assert.ok(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), 'pace menu opens');
+
+    const paceInside = { id: 'inside-pace' };
+    const paceOutside = { id: 'outside-pace' };
+    let paceFocused = 0;
+    if (setTree1.props?.ref) setTree1.props.ref.current = { contains: (target) => target === paceInside };
+    if (paceBtn.props?.ref) paceBtn.props.ref.current = { focus: () => { paceFocused += 1; } };
+
+    for (const fn of listeners.pointerdown.slice()) fn({ target: paceInside });
+    setTree1 = runtime.render(setEl.type, setEl.props);
+    assert.ok(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), 'inside pointerdown must not close pace menu');
+
+    for (const fn of listeners.pointerdown.slice()) fn({ target: paceOutside });
+    setTree1 = runtime.render(setEl.type, setEl.props);
+    assert.equal(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), null, 'outside pointerdown must close pace menu');
+
+    findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-toggle')).props.onClick();
+    setTree1 = runtime.render(setEl.type, setEl.props);
+    if (setTree1.props?.ref) setTree1.props.ref.current = { contains: (target) => target === paceInside };
+    for (const fn of listeners.keydown.slice()) fn({ key: 'Escape' });
+    setTree1 = runtime.render(setEl.type, setEl.props);
+    assert.equal(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), null, 'Escape must close pace menu');
+    assert.equal(paceFocused, 1, 'Escape restores focus to pace toggle trigger');
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

@@ -61,6 +61,7 @@ function DshButton(props) {
       'aria-expanded': props['aria-expanded'],
       'aria-haspopup': props['aria-haspopup'],
     };
+    if (props.buttonRef !== undefined) nextProps.ref = props.buttonRef;
     if (props.icon !== undefined) nextProps.icon = props.icon;
     return React.createElement(HostButton, nextProps, props.children);
   }
@@ -69,7 +70,7 @@ function DshButton(props) {
     variant === 'primary' ? 'bsim-button--primary' : '',
     props.className,
   );
-  return React.createElement('button', {
+  var fallbackProps = {
     type: props.type || 'button',
     className: fallbackClass,
     disabled: props.disabled,
@@ -78,7 +79,9 @@ function DshButton(props) {
     'aria-label': props['aria-label'],
     'aria-expanded': props['aria-expanded'],
     'aria-haspopup': props['aria-haspopup'],
-  }, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
+  };
+  if (props.buttonRef !== undefined) fallbackProps.ref = props.buttonRef;
+  return React.createElement('button', fallbackProps, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
 }
 
 var TAG_TONES = {
@@ -220,6 +223,32 @@ function DshMenuSurface(props) {
   var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
   if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
   return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
+}
+
+function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
+  var closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
+  React.useEffect(function () {
+    if (!open || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+    var onKeyDown = function (event) {
+      if (!event || event.key !== 'Escape') return;
+      if (typeof closeRef.current === 'function') closeRef.current();
+      var trigger = triggerRef && triggerRef.current;
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    };
+    var onPointerDown = function (event) {
+      var container = containerRef && containerRef.current;
+      if (!container || typeof container.contains !== 'function') return;
+      if (event && event.target && container.contains(event.target)) return;
+      if (typeof closeRef.current === 'function') closeRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return function () {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [open, containerRef, triggerRef]);
 }
 
 function encodeAddressSegment(segment) {
@@ -3724,6 +3753,9 @@ function ProcessTab(props) {
       var menuState = React.useState(false);
       var openMenu = menuState[0];
       var setOpenMenu = menuState[1];
+      var containerRef = React.useRef(null);
+      var triggerRef = React.useRef(null);
+      usePopoverDismiss(openMenu, function () { setOpenMenu(false); }, containerRef, triggerRef);
       var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       var choosePace = function (pace) {
         setOpenMenu(false);
@@ -3735,7 +3767,7 @@ function ProcessTab(props) {
         updateSettings(workspace, next);
         saveSettingsDraft(workspace, next);
       };
-      return React.createElement('span', { className: 'bsim-entry-split' },
+      return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },
         React.createElement(useHost ? DshButton : 'button', {
           type: 'button',
           variant: 'ghost',
@@ -3746,6 +3778,7 @@ function ProcessTab(props) {
         }, settingsEntryLabel(props.t, view)),
         React.createElement('button', {
           type: 'button',
+          ref: triggerRef,
           className: 'bsim-button bsim-pace-toggle',
           'aria-label': tr(props.t, 'settings.pace'),
           'aria-haspopup': 'menu',
@@ -3963,6 +3996,9 @@ function SessionHeaderChip(props) {
   var openState = React.useState(false);
   var menuOpen = openState[0];
   var setMenuOpen = openState[1];
+  var containerRef = React.useRef(null);
+  var triggerRef = React.useRef(null);
+  usePopoverDismiss(menuOpen, function () { setMenuOpen(false); }, containerRef, triggerRef);
   if (!isBizSimView(view, props)) return null;
   var p = view.data;
   var summary = callSummaryTag(t, p);
@@ -3972,11 +4008,12 @@ function SessionHeaderChip(props) {
       props.sidebarRight.openTab(KIND, { params: { section: section } });
     }
   };
-  return React.createElement('div', { className: 'bsim-header-chip' },
+  return React.createElement('div', { className: 'bsim-header-chip', ref: containerRef },
     React.createElement(DshButton, {
       variant: 'ghost',
       size: 'sm',
       className: 'bsim-button bsim-header-trigger',
+      buttonRef: triggerRef,
       'aria-expanded': menuOpen,
       onClick: function () { setMenuOpen(!menuOpen); },
     },

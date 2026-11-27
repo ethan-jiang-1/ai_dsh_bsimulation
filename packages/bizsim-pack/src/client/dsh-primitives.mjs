@@ -48,6 +48,7 @@ export function DshButton(props) {
       'aria-expanded': props['aria-expanded'],
       'aria-haspopup': props['aria-haspopup'],
     };
+    if (props.buttonRef !== undefined) nextProps.ref = props.buttonRef;
     if (props.icon !== undefined) nextProps.icon = props.icon;
     return React.createElement(HostButton, nextProps, props.children);
   }
@@ -56,7 +57,7 @@ export function DshButton(props) {
     variant === 'primary' ? 'bsim-button--primary' : '',
     props.className,
   );
-  return React.createElement('button', {
+  var fallbackProps = {
     type: props.type || 'button',
     className: fallbackClass,
     disabled: props.disabled,
@@ -65,7 +66,9 @@ export function DshButton(props) {
     'aria-label': props['aria-label'],
     'aria-expanded': props['aria-expanded'],
     'aria-haspopup': props['aria-haspopup'],
-  }, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
+  };
+  if (props.buttonRef !== undefined) fallbackProps.ref = props.buttonRef;
+  return React.createElement('button', fallbackProps, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
 }
 
 var TAG_TONES = {
@@ -207,6 +210,32 @@ export function DshMenuSurface(props) {
   var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
   if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
   return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
+}
+
+export function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
+  var closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
+  React.useEffect(function () {
+    if (!open || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
+    var onKeyDown = function (event) {
+      if (!event || event.key !== 'Escape') return;
+      if (typeof closeRef.current === 'function') closeRef.current();
+      var trigger = triggerRef && triggerRef.current;
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    };
+    var onPointerDown = function (event) {
+      var container = containerRef && containerRef.current;
+      if (!container || typeof container.contains !== 'function') return;
+      if (event && event.target && container.contains(event.target)) return;
+      if (typeof closeRef.current === 'function') closeRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return function () {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [open, containerRef, triggerRef]);
 }
 
 function encodeAddressSegment(segment) {

@@ -1,7 +1,7 @@
 // Client module: surfaces/ambient.js.
 
 import { React } from '../react.mjs';
-import { DshButton, DshMenuSurface, DshStateDot, DshTag } from '../dsh-primitives.mjs';
+import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
 import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { cwdKey, hasAutoOpenedSession, markAutoOpenedSession, onStoreReset, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
@@ -115,6 +115,9 @@ export function SessionHeaderChip(props) {
   var openState = React.useState(false);
   var menuOpen = openState[0];
   var setMenuOpen = openState[1];
+  var containerRef = React.useRef(null);
+  var triggerRef = React.useRef(null);
+  usePopoverDismiss(menuOpen, function () { setMenuOpen(false); }, containerRef, triggerRef);
   if (!isBizSimView(view, props)) return null;
   var p = view.data;
   var summary = callSummaryTag(t, p);
@@ -124,11 +127,12 @@ export function SessionHeaderChip(props) {
       props.sidebarRight.openTab(KIND, { params: { section: section } });
     }
   };
-  return React.createElement('div', { className: 'bsim-header-chip' },
+  return React.createElement('div', { className: 'bsim-header-chip', ref: containerRef },
     React.createElement(DshButton, {
       variant: 'ghost',
       size: 'sm',
       className: 'bsim-button bsim-header-trigger',
+      buttonRef: triggerRef,
       'aria-expanded': menuOpen,
       onClick: function () { setMenuOpen(!menuOpen); },
     },
