@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: process-closed-summary-and-subagent-availability
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; 115/115 tests + document-only PASS
 ---
 
 # BUG-306: Process 页非关闭阶段错标「已关闭并交付」且缺失子会话打开后静默空白
