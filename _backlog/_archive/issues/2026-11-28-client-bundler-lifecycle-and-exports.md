@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Task
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:646001e5-1e2c-48be-9f80-903eeb950db8
+review_note: Standards and Spec review APPROVED across 6ed9340a..bee068dd
 ---
 
 # Issue: client-bundler-lifecycle-and-exports
@@ -52,7 +56,7 @@ type: Task
 
 ## 落地关联
 
-- change: `client-bundler-lifecycle-and-exports` (proposed)
+- change: `client-bundler-lifecycle-and-exports` (archived 2026-11-28)
 - AC1: `tests/contracts/client-modules.spec.mjs` :: `client.js is the fresh rolldown AST build of the module graph and compiles multiline ESM syntax`
 - AC2: `tests/contracts/cockpit-client.spec.mjs` :: `disposing the client plugin fiber resets store and settings caches`
 - AC3: `tests/checks/gates/static-shapes.test.mjs` :: `strictFiles check covers all checkedFiles and catches unguarded nullable dereferences`

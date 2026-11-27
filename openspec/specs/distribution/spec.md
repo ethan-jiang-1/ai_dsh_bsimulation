@@ -31,18 +31,12 @@ declare `dsh.compatibility.dshReleases` as a second compatibility source.
 
 ### Requirement: The release artifact is reproducible and data-free
 
-`pnpm pack` SHALL produce one tarball whose file list is the declared surface: it SHALL
-NOT contain case data, `runs/`, `runtime/`, `node_modules`, another tarball, an undeclared
-top-level file, a client build input other than the bundle, a dated `CHANGELOG.md`, or a
-packed document naming the repository by a checkout path, and SHALL contain the prebuilt
-client, the cockpit/HITL host half, every preset skill, and the run templates.
+`pnpm pack` SHALL produce one tarball whose file list is the declared surface: it SHALL NOT contain case data, `runs/`, `runtime/`, `node_modules`, another tarball, an undeclared top-level file, any `src/client/**` build input, a dated `CHANGELOG.md`, or a packed document naming the repository by a checkout path, and SHALL contain `client/client.js`, the cockpit/HITL host half, every preset skill, and the run templates.
 
 #### Scenario: A current artifact
 
 - **WHEN** the release checker packs the current tree
-- **THEN** it finds `src/client/client.js`, `src/cockpit/routes.mjs`,
-  `src/hitl/answers.mjs`, `presets/lead/skills/*`, and
-  `scaffold/templates/run/state.json`
+- **THEN** it finds `client/client.js`, `src/cockpit/routes.mjs`, `src/hitl/answers.mjs`, `presets/lead/skills/*`, and `scaffold/templates/run/state.json`
 
 #### Scenario: Case residue
 
@@ -51,21 +45,18 @@ client, the cockpit/HITL host half, every preset skill, and the run templates.
 
 #### Scenario: A missing client
 
-- **WHEN** `src/client/client.js` is removed from the staged tree
+- **WHEN** `client/client.js` is removed from the staged tree
 - **THEN** the release checker fails instead of reporting a valid artifact
 
 #### Scenario: A client build input
 
-- **WHEN** the pack ships a `src/client/*.mjs` module other than `client.js`, or a
-  `CHANGELOG.md`
+- **WHEN** the pack ships any `src/client/**` module or a `CHANGELOG.md`
 - **THEN** the release checker fails naming the build input or the dated record
 
 #### Scenario: A packed repository path
 
-- **WHEN** a document inside the tarball names `docs/`, `tests/`, `tools/`, `checks/`,
-  `_backlog/`, `packages/`, `runtime/`, `vendor/`, or `snapshots/`
-- **THEN** the release checker fails naming the document and the path, because a shipped
-  document addresses an installed reader
+- **WHEN** a document inside the tarball names `docs/`, `tests/`, `tools/`, `checks/`, `_backlog/`, `packages/`, `runtime/`, `vendor/`, or `snapshots/`
+- **THEN** the release checker fails naming the document and the path, because a shipped document addresses an installed reader
 
 ### Requirement: A clean profile installs the release artifact
 
@@ -128,12 +119,7 @@ version, package name, and host baseline SHALL match the manifest and vendor pin
 
 ### Requirement: Pack identity records behavior and assets separately
 
-`packIdentity` SHALL expose the full `digest` plus a `behaviorDigest` over `package.json`,
-`cordis.patch.yml`, `presets/`, `src/`, and `scripts/`, and an `assetsDigest` over
-`scaffold/`. The digests SHALL cover only files the artifact ships (`package.json#files`,
-dot-named entries included); an excluded file SHALL NOT move a digest. A `scaffold/`
-change SHALL move the assets and full digests but not the behavior digest; a `presets/`,
-`src/`, or `scripts/` change SHALL move the behavior digest.
+`packIdentity` SHALL expose `digest`, `behaviorDigest` over `package.json`, `cordis.patch.yml`, `client/`, `presets/`, `src/`, and `scripts/`, and `assetsDigest` over `scaffold/`. Digests cover only shipped files (`package.json#files`, dotfiles included); excluded files never move a digest. `scaffold/` moves only `assetsDigest`/`digest`; `client/`, `presets/`, `src/`, and `scripts/` move `behaviorDigest`.
 
 #### Scenario: A workspace-only change
 
@@ -142,19 +128,17 @@ change SHALL move the assets and full digests but not the behavior digest; a `pr
 
 #### Scenario: A behavior change
 
-- **WHEN** a skill under `presets/` changes
+- **WHEN** a skill under `presets/` or the bundle under `client/` changes
 - **THEN** `behaviorDigest` and `digest` move
 
 #### Scenario: A build input the artifact excludes
 
-- **WHEN** a file that `files` excludes (a client source module) is added or removed
-- **THEN** no digest moves, and installing the tarball yields the same identity as the
-  source tree
+- **WHEN** a file that `files` excludes (a client source module under `src/client/`) is added or removed
+- **THEN** no digest moves, and installing the tarball yields the same identity as the source tree
 
 #### Scenario: A shipped dotfile
 
-- **WHEN** a dot-named file or a file under a dot-named directory that `files` covers is
-  added or removed
+- **WHEN** a dot-named file or a file under a dot-named directory that `files` covers is added or removed
 - **THEN** the digests move (or move back), because `pnpm pack` ships it
 
 #### Scenario: Determinism
