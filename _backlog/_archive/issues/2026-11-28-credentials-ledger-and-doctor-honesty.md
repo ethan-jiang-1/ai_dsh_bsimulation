@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Task
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:f6e596a6-b287-482f-9e10-8d5d5bb9daa1
+review_note: Reviewed Wave 3 credential provider constructor guards, 5th DSH adapter ledger, honest doctor .credentials.yaml mode audit, and storage/precedence docs
 ---
 
 # Issue: credentials-ledger-and-doctor-honesty
@@ -53,7 +57,7 @@ type: Task
 
 ## 落地关联
 
-- change: `credentials-ledger-and-doctor-honesty`
+- change: `credentials-ledger-and-doctor-honesty` (archived 2026-11-28)
 - AC1: `tests/lib/host/host-credentials.spec.mjs` :: `unusable Context or Provider constructors degrade cleanly to unreadable-source without leaking secrets`
 - AC2: `tests/cli/doctor-checks.e2e.mjs` :: `doctor checks .credentials.yaml owner-only permissions and no longer claims mode or confinement`
-- AC3: `tests/cli/setup-data.e2e.mjs` :: `doctor --data prints the deployment inventory and its deletion note` (proposed)
+- AC3: `tests/cli/setup-data.e2e.mjs` :: `doctor --data prints the deployment inventory and its deletion note`

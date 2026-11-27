@@ -51,7 +51,6 @@ block instead of scanning the whole table.
 | run-gates | The drift warning covers every shipped reference file | `tests/lib/run/run.spec.mjs` :: the drift check covers every reference file the pack ships |
 | deployment | The purge audit lands in the run set or the purge fails | `tests/lib/case/case-archive.spec.mjs` :: purge refuses a symlinked audit file and keeps the case |
 | host-boundary | A present event serves every readable case | `tests/lib/host/host-receipt.spec.mjs` :: a read-only case in a batch does not cost the other cases their receipt |
-| deployment | Doctor reports the recorded mode and confinement | `tests/cli/doctor-checks.e2e.mjs` :: doctor checks .credentials.yaml owner-only permissions and no longer claims mode or confinement |
 | deployment | Run-set bootstrap files are created, never followed | `tests/cli/init-workspace.e2e.mjs` :: a dangling run-set bootstrap symlink is not followed |
 | cockpit | An unreadable case row is named on its card | `tests/contracts/cockpit-client.spec.mjs` :: a malformed case row renders its error and does not offer a failing open |
 | cockpit | Workspace run-settings reader rejects symlinks and non-object JSON | `tests/lib/cockpit/reachability.spec.mjs` :: readRunSettingsResult rejects null, array, and symlinked _run-settings.json as settings-unreadable |

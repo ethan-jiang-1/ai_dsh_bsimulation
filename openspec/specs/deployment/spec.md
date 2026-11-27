@@ -72,18 +72,22 @@ host preflight leaves no created workspace.
 
 ### Requirement: Doctor reports environment readiness
 
-`bsim doctor` SHALL verify the recorded home, profile, package dependency,
-`dsh.profile.bundles` roster, installed pack identity, workspace or run-set type and
-boundary, and port against the live deployment, and report the DSH binary/mode. It SHALL
-exit 0 only when no error remains; it SHALL NOT write or install anything. A
-version-changing upgrade SHALL be a warning; the recorded `dsh` SHALL be probed; and a
-symlinked spelling of the recorded home SHALL be the same home.
+`bsim doctor` SHALL verify the recorded home, profile, package dependency, `dsh.profile.bundles` roster, installed pack identity, `<home>/.credentials.yaml` owner-only file permissions, workspace or run-set boundary, and port against the live deployment, plus the DSH binary. It SHALL exit 0 only when no error remains and SHALL NOT write or read secret values. Version upgrades warn; recorded `dsh` and symlinked homes pass.
 
 #### Scenario: A clean setup
 
 - **WHEN** setup completed and its recorded paths and identity match the live state
-- **THEN** `bsim doctor` exits 0 and names the mode, profile, pack version,
-  workspace or run set, and port
+- **THEN** `bsim doctor` exits 0, reports `credentials`, `profile`, pack version, workspace or run set, and port, and emits neither `mode` nor `confinement`
+
+#### Scenario: Over-permissive or symlinked credential store
+
+- **WHEN** `<home>/.credentials.yaml` is a symbolic link, or on POSIX carries group/world permissions (`mode & 0o077` non-zero)
+- **THEN** `bsim doctor` exits non-zero with `FAIL credentials` naming `chmod 600` (or the non-regular file) without printing any secret value
+
+#### Scenario: Owner-only or absent credential store
+
+- **WHEN** `<home>/.credentials.yaml` is absent or is a regular file with `0600` owner-only permissions
+- **THEN** `bsim doctor` reports `PASS credentials` without reading secret contents
 
 #### Scenario: Missing pack
 
@@ -112,8 +116,7 @@ symlinked spelling of the recorded home SHALL be the same home.
 
 #### Scenario: File or missing root
 
-- **WHEN** the recorded workspace or `workspaceDocuments` is a file, or a
-  setup-owned run set is missing
+- **WHEN** the recorded workspace or `workspaceDocuments` is a file, or a setup-owned run set is missing
 - **THEN** doctor exits non-zero and names the path and the expected directory
 
 #### Scenario: Invalid CLI port
@@ -123,8 +126,7 @@ symlinked spelling of the recorded home SHALL be the same home.
 
 #### Scenario: A version-changing upgrade
 
-- **WHEN** the installed pack version differs from `setup.json#pack` and the digest changed
-  with it
+- **WHEN** the installed pack version differs from `setup.json#pack` and the digest changed with it
 - **THEN** doctor reports a warning and exits 0
 
 #### Scenario: A custom host
@@ -252,30 +254,22 @@ itself before writing.
 
 ### Requirement: Doctor exposes the deployment data inventory
 
-`bsim doctor --data` SHALL print one row per deployment fact — home, profile,
-setup record, workspace, run set, workspace documents, sessions, installed pack,
-profile patch — with its path, existence, file mode when it exists, owner, and
-delete instruction. It SHALL NOT write. `--json`
-SHALL carry the same rows under `data`. It SHALL warn when data lives inside
-`$DSH_HOME`.
+`bsim doctor --data` SHALL print one row per deployment fact — home, credentials, setup record, workspace, run set, sessions, profile, profile patch, installed pack, CLI — with its path, existence, file mode when present, owner, and delete instruction. It SHALL NOT write. `--json` SHALL carry the same rows under `data`, and data inside `$DSH_HOME` SHALL warn.
 
 #### Scenario: A clean deployment
 
 - **WHEN** setup completed with a workspace and `bsim doctor --data` runs
-- **THEN** every row names a path and an owner, the workspace and run-set rows
-  are present, and the exit code is zero
+- **THEN** every row (including `credentials` at `<home>/.credentials.yaml`) names a path, an owner, and a retention/deletion note, and the exit code is zero
 
 #### Scenario: A legacy casesRoot record
 
 - **WHEN** a setup record still carries `casesRoot` and no workspace
-- **THEN** doctor reports no workspace and does not treat `casesRoot` as a run
-  set; the record is not a discovery source
+- **THEN** doctor reports no workspace and does not treat `casesRoot` as a run set; the record is not a discovery source
 
 #### Scenario: A missing record
 
 - **WHEN** the home has no setup record
-- **THEN** `doctor --data` reports the record as absent without failing the
-  whole deployment check
+- **THEN** `doctor --data` reports the record as absent without failing the whole deployment check
 
 ### Requirement: Clean removes only deployment metadata
 
@@ -933,18 +927,12 @@ writes as a quoted YAML key SHALL resolve like a bare one.
 
 ### Requirement: Credential inheritance respects its boundaries
 
-Inheritance SHALL copy references only, SHALL NOT overwrite a reference that
-already resolves from the managed store, the launch environment, or either
-`.env`, and SHALL NOT copy sign-in records. It SHALL NOT put a credential value
-into a log, an error message, or a return value. A disabled switch, an absent or
-over-readable source, a missing seam, or a refused write SHALL leave the boot
-running with the store unchanged and name the condition once.
+Inheritance SHALL copy references only, never overwrite a resolved reference or copy sign-in records, and never log secret values. It SHALL validate the host `Context` and `Provider` constructors plus `describe`/`resolve` before reading the source store. Disabled switches, absent or over-readable sources, unusable providers, missing seams, or refused writes SHALL leave boot running untouched.
 
 #### Scenario: An already resolved reference
 
-- **WHEN** a reference already resolves from the managed store, the launch
-  environment, or either `.env`
-- **THEN** it is not overwritten, so an explicit `DEEPSEEK_API_KEY=… dsh` wins
+- **WHEN** a reference already resolves from the managed store, the launch environment, or either `.env`
+- **THEN** it is not overwritten, so an explicit `DEEPSEEK_API_KEY=… dsh` prevents copying into an empty store
 
 #### Scenario: Sign-in records
 
@@ -953,11 +941,8 @@ running with the store unchanged and name the condition once.
 
 #### Scenario: Boundaries that must not block a boot
 
-- **WHEN** inheritance is switched off, the source document is absent or readable
-  beyond its owner, the host provides no credential seam, or the seam refuses the
-  write
-- **THEN** the boot continues, the store is unchanged, and the condition is
-  named once in the host log without a value
+- **WHEN** inheritance is switched off, the source document is absent or over-readable, the host provides no credential seam or exposes non-constructible `Context`/`Provider` classes, or the seam refuses the write
+- **THEN** the boot continues, the store is unchanged, and the condition is named once in the host log without any secret value
 
 ### Requirement: A command validates its flags and paths before acting
 
@@ -1047,27 +1032,6 @@ command creates or restores SHALL live inside a run set (`<workspace>/runs/`).
 - **WHEN** a documented invocation names its targets (`clean --home`,
   `index --workspace`, `restore --to <workspace>/runs/case-x`)
 - **THEN** the command behaves as before
-
-### Requirement: Doctor reports the recorded mode and confinement
-
-`bsim doctor` SHALL report the deployment's recorded `profileMode`, and SHALL
-carry a warning (not an error) when a `shared` profile is not workspace-confined.
-A missing record SHALL pass with a note.
-
-#### Scenario: The recorded mode
-
-- **WHEN** the setup record carries `profileMode`
-- **THEN** a `mode` check names it
-
-#### Scenario: A shared profile without confinement
-
-- **WHEN** `profileMode` is `shared` and `workspaceConfined` is not true
-- **THEN** a `confinement` check carries `level: warning` and names the risk
-
-#### Scenario: A dedicated profile
-
-- **WHEN** the profile is dedicated (or its mode is not recorded)
-- **THEN** the confinement check passes and no warning is printed
 
 ### Requirement: The purge audit lands in the run set or the purge fails
 
