@@ -498,7 +498,7 @@ const journeys = [
       check(result, 'blocked next step', text.includes('已阻塞，待人工复核'), text.slice(-200));
       check(result, 'retry cap named', text.includes('retry cap exhausted'));
       check(result, 'verdict not passing', text.includes('验证 未通过'));
-      const controls = await evaluate(`document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button').length`);
+      const controls = await evaluate(`[...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button')].filter((b) => !b.closest('.bsim-doc-actions') && !b.classList.contains('bsim-link') && !b.hasAttribute('aria-expanded')).length`);
       check(result, 'no answer control', controls === 0, controls);
     },
   },
@@ -508,7 +508,7 @@ const journeys = [
     async run(result) {
       const text = await openCase('case-c2-e2e');
       check(result, 'review_route is pending', text.includes('待你决定：路线选择'), text.slice(-200));
-      const controls = await evaluate(`document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button').length`);
+      const controls = await evaluate(`[...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button')].filter((b) => !b.closest('.bsim-doc-actions') && !b.classList.contains('bsim-link') && !b.hasAttribute('aria-expanded')).length`);
       check(result, 'no answer control', controls === 0, controls);
     },
   },
@@ -554,12 +554,10 @@ const journeys = [
       const text = await openCase('case-symlink');
       check(result, 'symlink case opens', text.includes('case-symlink'), text.slice(0, 80));
       const href = await finalHref();
-      check(result, 'FINAL link present', Boolean(href));
-      if (href) {
-        const response = await fetchRoute(href);
-        check(result, 'symlink refused', response.status === 400, response.status);
-        check(result, 'symlink-final code', response.body.includes('symlink-final'), response.body.slice(0, 120));
-      }
+      check(result, 'symlink FINAL link omitted', !href, href);
+      const response = await fetchRoute('/bizsim/final?run=' + encodeURIComponent(path.join(workspace, 'runs', 'case-symlink')));
+      check(result, 'symlink refused', response.status === 400, response.status);
+      check(result, 'symlink-final code', response.body.includes('symlink-final'), response.body.slice(0, 120));
       await focusSection('过程');
       await waitFor('process rail', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-rail'))`);
       const processText = await shellText('cockpit');
@@ -641,7 +639,15 @@ const journeys = [
       try {
         await focusSection('推演设置');
         await sleep(500);
-        const clicked = await clickExact(target.label);
+        const clicked = await evaluate(`(() => {
+          const want = ${JSON.stringify(target.label)}.replace(/\\s+/g, ' ').trim();
+          const row = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] label.bsim-choice')]
+            .find((el) => el.querySelector('input[name="pace"]') && (el.textContent || '').replace(/\\s+/g, ' ').trim() === want);
+          const input = row?.querySelector('input[name="pace"]') ?? null;
+          if (!row || !input) return false;
+          input.click();
+          return true;
+        })()`);
         check(result, 'pace option clicked', clicked);
         await sleep(1200);
         const after = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : null;

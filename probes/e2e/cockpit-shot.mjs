@@ -193,7 +193,10 @@ try {
   await send('Page.navigate', { url });
   console.log('step: navigated');
 
-  const wanted = path.basename(workspace);
+  const isRunPath = path.basename(path.dirname(workspace)) === 'runs';
+  const projectWorkspace = isRunPath ? path.dirname(path.dirname(workspace)) : workspace;
+  const wanted = path.basename(projectWorkspace);
+  const wantedCase = path.basename(workspace);
   for (let i = 0; i < 60; i += 1) {
     const ready = await evaluate(`Boolean(document.querySelector('button, [role=button]'))`);
     if (ready) break;
@@ -232,6 +235,9 @@ try {
     return 'picked';
   })()`);
   console.log('workspace:', picked);
+  if (picked === 'no-picker' || picked.startsWith('no-item:')) {
+    throw new Error(`workspace picker failed (${wanted}): ${picked}`);
+  }
 
   // Close any open menu before looking for the tab.
   await evaluate(`(async () => {
@@ -264,6 +270,7 @@ try {
 
   // The right sidebar starts collapsed; its toggle is the only way to the tabs.
   const sidebar = await evaluate(`(async () => {
+    if (document.querySelector('[data-sidebar-right-tab], [data-bizsim-shell="cockpit"]')) return 'already-open';
     const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
     if (!toggle) return 'no-toggle';
     toggle.click();
@@ -271,6 +278,7 @@ try {
     return 'opened';
   })()`);
   console.log('right sidebar:', sidebar);
+  if (sidebar === 'no-toggle') throw new Error('right sidebar toggle not found');
 
   // Open left-sidebar Cases hub directly (sidebar.panellist); right-sidebar
   // hosts the unified BizSim tab with Brief / Process / Settings SegmentedTabs.
@@ -288,6 +296,7 @@ try {
         : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
     })()`);
     console.log('cases hub:', openedCases);
+    if (openedCases === 'no-cases-panellist') throw new Error('cases panellist entry not found');
   }
 
   // Right-pane unified BizSim tab (Brief / Process / Run settings SegmentedTabs).
@@ -323,6 +332,7 @@ try {
       return openBizsimRight();
     })()`);
     console.log('extra view:', picked);
+    if (picked === 'no-bizsim-entry') throw new Error('BizSim right-sidebar entry not found');
   }
 
   // Live failure path for the entry: submit an empty form and record what the
@@ -368,6 +378,7 @@ try {
       return 'decision-open';
     })()`);
     console.log('decision view:', opened);
+    if (opened.startsWith('no-decision-tab:')) throw new Error(`Decision tab not found: ${opened}`);
   }
 
   // Optional section switch inside unified BizSim right-sidebar SegmentedTabs.
@@ -381,7 +392,7 @@ try {
     const sectionPattern = view === 'settings' ? '推演设置|Run settings|Settings' : '过程|Process';
     const openedRow = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const wanted = ${JSON.stringify(path.basename(workspace))};
+      const wanted = ${JSON.stringify(wantedCase)};
       const cards = [...document.querySelectorAll('.bsim-case')]
         .filter((el) => (el.textContent || '').includes(wanted));
       if (cards.length === 0) return 'no-case-row';
@@ -450,6 +461,9 @@ try {
       })()`);
     }
     console.log('section view:', detail);
+    if (detail === 'no-case-row' || detail === 'no-open-button' || detail.startsWith('no-seg-tab:')) {
+      throw new Error(`section view ${view} failed: ${detail}`);
+    }
   }
 
   // Record what a human actually sees: tokens are evidence of absence only.
@@ -460,7 +474,7 @@ try {
   })()`);
   const seen = JSON.parse(visible);
   const report = {
-    workspace: path.basename(workspace),
+    workspace: wantedCase,
     view,
     width,
     height,

@@ -70,3 +70,33 @@ test('e2e probes handle auto-opened right tabs, scoped BizSim focus, and .bsim-c
   assert.match(shot, /\.bsim-segmented \[role="tab"\]/, 'cockpit-shot targets native DSH SegmentedTabs [role="tab"] alongside .bsim-seg-tab fallback');
   assert.match(shot, /window\.innerWidth/, 'cockpit-shot scopes BizSim guide entry clicks to the right pane');
 });
+
+test('journey J4/J5/J9/J13 selectors and cockpit-shot run-path workspace resolution match HEAD', () => {
+  const journey = readProbe('journey.mjs');
+  const shot = readProbe('cockpit-shot.mjs');
+
+  const j4 = journey.slice(journey.indexOf("id: 'J4'"), journey.indexOf("id: 'J5'"));
+  const j5 = journey.slice(journey.indexOf("id: 'J5'"), journey.indexOf("id: 'J6'"));
+  for (const [label, block] of [['J4', j4], ['J5', j5]]) {
+    assert.match(block, /\.bsim-doc-actions/, `${label} excludes read-only .bsim-doc-actions evidence buttons when counting HITL answer controls`);
+    assert.match(block, /aria-expanded/, `${label} excludes AskOptions fold toggle when counting HITL answer controls`);
+    assert.doesNotMatch(
+      block,
+      /querySelectorAll\('\[data-bizsim-shell="cockpit"\] \.bsim-doc button'\)\.length/,
+      `${label} must not treat read-only evidence/fold buttons as HITL answer controls`,
+    );
+  }
+
+  const j9 = journey.slice(journey.indexOf("id: 'J9'"), journey.indexOf("id: 'J10'"));
+  assert.match(j9, /!href/, 'J9 asserts FinalLink omits symlinked FINAL deliverable');
+  assert.match(j9, /\/bizsim\/final\?/, 'J9 probes /bizsim/final directly to verify server 400 symlink-final refusal');
+  assert.match(j9, /symlink-final/, 'J9 checks symlink-final refusal code');
+
+  const j13 = journey.slice(journey.indexOf("id: 'J13'"), journey.indexOf("id: 'J15'"));
+  assert.doesNotMatch(j13, /clickExact\(target\.label\)/, 'J13 must not rely on bare exact text match when pace radio labels include em-dash hints');
+  assert.match(j13, /input\[name="pace"\]/, 'J13 targets pace radio controls inside .bsim-choice');
+  assert.match(j13, /\.bsim-choice/, 'J13 selects pace option via .bsim-choice container');
+
+  assert.match(shot, /path\.basename\(path\.dirname\(workspace\)\)\s*===\s*'runs'/, 'cockpit-shot resolves parent project workspace when --workspace points inside runs/<slug>');
+  assert.match(shot, /throw new Error\([^)]*(?:picked|workspace|sidebar|cases|bizsim|decision|detail)/i, 'cockpit-shot fails loudly instead of exiting 0 when required navigation fails');
+});
