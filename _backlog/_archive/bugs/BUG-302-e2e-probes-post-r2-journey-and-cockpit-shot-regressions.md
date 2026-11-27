@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: e2e-probes-post-r2-alignment
+review: agent
+reviewed: 2026-11-27
+reviewer: subagent:0d3f4b7b-177d-40d5-85c4-0e2bee0ecb01
+review_note: backlog:prove-red RED->GREEN; live Chrome dsh-page 9/9, journey 19/19, and cockpit-shot 4/4 + negative exit 1 verified; subagent review findings resolved
 ---
 
 # BUG-302: E2E 探针 journey (J4/J5/J9/J13) 与 cockpit-shot 在 HEAD 契约漂移或静默假绿

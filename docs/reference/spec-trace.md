@@ -87,6 +87,7 @@ block instead of scanning the whole table.
 | cockpit | Unclosed phases stay pending summary and unavailable subagents surface a disabled state | `tests/lib/cockpit/cockpit-process.spec.mjs` :: unclosed phase never claims closedDelivered summary and missing subagent session surfaces clear unavailable state |
 | cockpit | CaseCard attributes unreadable DECISIONS.md errors to DECISIONS.md rather than state.json | `tests/lib/cockpit/reachability.spec.mjs` :: CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json |
 | cockpit | Narrow split-pane SegmentedTabs stay single-line and SurfaceHeader preserves short titles | `tests/contracts/cockpit-shell.spec.mjs` :: segmented tabs stay single-line and SurfaceHeader title wraps cleanly under narrow split pane |
+| cockpit | Client activation avoids un-injected Cordis proxy property reads and marks AskOptions fold toggles with aria-expanded | `tests/contracts/cockpit-cases-client.spec.mjs` :: apply activates cleanly on a strict Cordis Context proxy before uiWorkspace is provided |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |

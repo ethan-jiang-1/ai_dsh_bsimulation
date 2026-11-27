@@ -9,8 +9,8 @@ review_note: audit issue closed after all 9 child bugs (BUG-292..BUG-300) were f
 
 # Issue: 全量 UX/UI 二轮深水区走查与修复回归验收计划
 
-> 前置走查：[2026-11-27-ux-ui-e2e-audit](../_archive/issues/2026-11-27-ux-ui-e2e-audit.md)（首轮发现 `BUG-281`..`BUG-291` 均已修复并归档）。
-> 缺陷立案与分诊规范：[bugs/README](../bugs/README.md) + [bug-fix 方法](../../openspec/methods/bug-fix.md)。
+> 前置走查：[2026-11-27-ux-ui-e2e-audit](./2026-11-27-ux-ui-e2e-audit.md)（首轮发现 `BUG-281`..`BUG-291` 均已修复并归档）。
+> 缺陷立案与分诊规范：[bugs/README](../../bugs/README.md) + [bug-fix 方法](../../../openspec/methods/bug-fix.md)。
 
 ## 问题与期望结果
 
@@ -36,8 +36,8 @@ review_note: audit issue closed after all 9 child bugs (BUG-292..BUG-300) were f
   - Wave 2a 真宿主深水矩阵（浮层、`Cases -> 打开` 3 分支、`not_ready` 缺失 `FINAL`、`case-symlink` 分屏、`390×844` 窄屏预览）；
   - Wave 3 受控模型测出 `BUG-282`（单案工作区 H0 确认前保持静默通过，见 `runtime/e2e/audit-r2/wave3/02-h0-before-confirm-quiet.png`），后在长时间自动回合中中断。
 - **已立案二轮 Bug 卡（9 张：`BUG-292`..`BUG-300`，均已修复并归档）**：
-  - 产品 / 宿主界面缺陷（8 张）：[BUG-292](../_archive/bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md)（P1 安全穿透）、[BUG-293](../_archive/bugs/BUG-293-real-default-workspace-still-errors-run-settings.md)（P1 默认工作区误报）、[BUG-294](../_archive/bugs/BUG-294-cases-open-unlinked-or-stale-session-still-blank-hero.md)（P1 未挂接/失效会话仍空白 Hero）、[BUG-295](../_archive/bugs/BUG-295-floating-popovers-ignore-escape-and-outside-click.md)（P1 双浮层无法 Esc/点外关）、[BUG-296](../_archive/bugs/BUG-296-mobile-390px-cases-detail-overlaps-card-button.md)（P1 390px 预览叠压按钮）、[BUG-297](../_archive/bugs/BUG-297-process-subagent-chat-links-dead-server-contract.md)（P2 子代理死契约）、[BUG-298](../_archive/bugs/BUG-298-not-ready-final-link-opens-missing-file-preview.md)（P2 `not_ready` 死链）、[BUG-299](../_archive/bugs/BUG-299-cases-pick-project-stuck-creating-in-web.md)（P2 选目录按钮卡死）；
-  - 正式探针失效（1 张）：[BUG-300](../_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md)（P1 `dsh-page` / `journey J1-J2` / `cockpit-shot`）。
+  - 产品 / 宿主界面缺陷（8 张）：[BUG-292](../bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md)（P1 安全穿透）、[BUG-293](../bugs/BUG-293-real-default-workspace-still-errors-run-settings.md)（P1 默认工作区误报）、[BUG-294](../bugs/BUG-294-cases-open-unlinked-or-stale-session-still-blank-hero.md)（P1 未挂接/失效会话仍空白 Hero）、[BUG-295](../bugs/BUG-295-floating-popovers-ignore-escape-and-outside-click.md)（P1 双浮层无法 Esc/点外关）、[BUG-296](../bugs/BUG-296-mobile-390px-cases-detail-overlaps-card-button.md)（P1 390px 预览叠压按钮）、[BUG-297](../bugs/BUG-297-process-subagent-chat-links-dead-server-contract.md)（P2 子代理死契约）、[BUG-298](../bugs/BUG-298-not-ready-final-link-opens-missing-file-preview.md)（P2 `not_ready` 死链）、[BUG-299](../bugs/BUG-299-cases-pick-project-stuck-creating-in-web.md)（P2 选目录按钮卡死）；
+  - 正式探针失效（1 张）：[BUG-300](../bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md)（P1 `dsh-page` / `journey J1-J2` / `cockpit-shot`）。
 - **尚未跑完的轻量无模型补丁点**（可按需随时 20 秒补查）：`AskOptions >3` + 960px 宽敏感性表 + `degraded` 红条实拍、`ProcessTab` 真 `blocked`/`rework`/`skipped` 截图、真宿主热切英文右栏、多回合 `DeliverableTurnCard` 去重与纯键盘 `Tab` 遍历。
 
 ## 未决问题
@@ -95,4 +95,4 @@ review_note: audit issue closed after all 9 child bugs (BUG-292..BUG-300) were f
 - AC1: `probes/e2e/dsh-page.mjs`, `probes/e2e/cockpit-shot.mjs` (`BUG-300` archived at `_backlog/_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md`)
 - AC2: `tests/contracts/cockpit-documents.spec.mjs`, `tests/contracts/cockpit-cases-client.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs` (`BUG-292`..`BUG-299` archived under `_backlog/_archive/bugs/`)
 - AC3: `_backlog/_archive/bugs/BUG-292-symlink-final-escapes-via-dsh-resource-preview.md`..`BUG-300` (`BUG-292`..`BUG-300` independently filed, proved red-green, and archived)
-- AC4: `_backlog/_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md` and Wave 3 follow-up issue `_backlog/issues/2026-11-27-ux-ui-round3-unvisited-surfaces-audit.md`
+- AC4: `_backlog/_archive/bugs/BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot.md` and Wave 3 follow-up issue `./2026-11-27-ux-ui-round3-unvisited-surfaces-audit.md`
