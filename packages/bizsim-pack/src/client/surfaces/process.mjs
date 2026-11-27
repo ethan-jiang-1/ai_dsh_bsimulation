@@ -58,11 +58,11 @@ export function ProcessTab(props) {
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
@@ -234,6 +234,7 @@ export function ProcessTab(props) {
           : null,
         EvidenceFooter({
           t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
+          finalExists: Boolean(p && p.final && p.final.exists === true),
           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
           steps: p.process && p.process.steps,
         }));

@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { hooksRuntime } from '../helpers/client-hooks.mjs';
 import * as react from '../../packages/bizsim-pack/src/client/react.mjs';
 import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 
 const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/src/client/client.js', import.meta.url));
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
@@ -36,6 +40,7 @@ const projection = {
   process: { steps: [{ id: 'intake', state: 'done' }] },
   provenance: { sources: ['SRC-1'] },
   audit: { dids: 2, decisions: 3 },
+  final: { path: 'deliverables/FINAL.md', exists: true },
   errors: [],
   legacy: false,
 };
@@ -317,4 +322,142 @@ test('the Brief and Decision documents skip non-object against rows instead of c
   assert.equal(typeof b.decisionDocument, 'function', 'the bundle still exports the Decision view');
   const decisionTree = b.decisionDocument({ t, p: hostile, cwd: '/tmp/case' });
   assert.ok(textOf(decisionTree).length > 0, 'the Decision view renders with no usable against row');
+});
+
+function makeCaseDir({ runId = 'case-guard', symlinkDeliverables = false, withDecision = true } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-final-guard-'));
+  const runDir = path.join(base, 'workspace', 'runs', runId);
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    run_id: runId,
+    run_type: 'quick_review',
+    run_schema_version: 9,
+    created_with: '0.5.6',
+    phase: 'reviewed',
+    iteration: 1,
+    status: 'draft_by_agent',
+    bp_sha256: '0'.repeat(64),
+    basis_digest: null,
+    active_decision: null,
+    active_candidate: null,
+    session_id: null,
+    created_at: '2026-11-27T00:00:00.000Z',
+    updated_at: '2026-11-27T00:00:00.000Z',
+    revision: 1,
+  }));
+  fs.writeFileSync(path.join(runDir, 'RUN_RECORD.md'), '# Run\n');
+  if (withDecision) {
+    fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'assessment', 'DECISION.json'), JSON.stringify({
+      schema: 'decision-brief/1',
+      call: {
+        recommendation: 'go',
+        confidence: 'medium',
+        confidence_reason: 'pilot supported',
+        owner: 'CEO',
+        clock: 'Q1',
+        reversibility: 'two_way',
+        review_date: '2026-12-31',
+        trigger: 'margin < 10%',
+      },
+      crux: [{ claim: 'demand holds', status: 'verified', falsifier: 'churn > 5%', why: 'pilot data', refs: ['B-001'] }],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [{ gap: 'scale cost', critical: false, owner: 'ops', route: 'monitor', due: 'Q2' }],
+      ask: { question: 'Proceed?', options: [{ label: 'Go', protocol_option: 'finalize', consequence: 'close' }], recommended: 'Go', recorded: null },
+      instrument: { not_done: '' },
+    }));
+  }
+  if (symlinkDeliverables) {
+    const outside = path.join(base, 'outside-secret');
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, 'FINAL.md'), 'OUTSIDE SECRET\nNever serve this.\n');
+    fs.symlinkSync(outside, path.join(runDir, 'deliverables'), 'dir');
+  }
+  return { base, runDir };
+}
+
+function expandDocTree(node) {
+  if (node === null || node === undefined || typeof node !== 'object') return node;
+  if (Array.isArray(node)) return node.map(expandDocTree);
+  if (typeof node.type === 'function') {
+    const kids = node.kids ?? [];
+    return expandDocTree(node.type({
+      ...(node.props ?? {}),
+      ...(node.props?.children !== undefined ? {} : { children: kids.length === 1 ? kids[0] : kids }),
+    }));
+  }
+  return { ...node, kids: (node.kids ?? []).map(expandDocTree) };
+}
+
+test('FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource', () => {
+  const runtime = hooksRuntime();
+  const b = loadClientBundle({ react: runtime.React, assertReactId: false }).exported;
+  const { base, runDir } = makeCaseDir({ runId: 'case-symlink', symlinkDeliverables: true, withDecision: true });
+  try {
+    const proj = buildProjection(runDir);
+    assert.equal(proj.final.exists, false, 'projection must mark escaped symlink FINAL as non-existent');
+    assert.ok(proj.errors.some((e) => e.includes('deliverables/FINAL.md')), 'projection reports containment refusal');
+
+    const openedResources = [];
+    const registrations = [];
+    b.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => t, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-sym': { cwd: runDir } } }) }, create: async () => 's-sym' },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        openTab: () => {},
+        openResource: (address, opts) => openedResources.push({ address, opts }),
+      },
+      slots: {
+        inject: (_name, cb) => cb(),
+        register: (opts, component) => { registrations.push({ ...opts, component }); return () => {}; },
+      },
+    });
+    const viewInject = registrations.find((r) => r.name === 'conversation.view').inject('s-sym');
+
+    for (const rawTree of [
+      b.briefDocument({ t, p: proj, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
+      b.decisionDocument({ t, p: proj, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
+      b.processDocument({ t, p: proj, d: process, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
+      b.briefNotReady({ t, p: proj, cwd: runDir, sessionId: 's-sym', openDocument: viewInject.openDocument }),
+    ]) {
+      const tree = expandDocTree(rawTree);
+      const link = findElement(tree, (n) => n.type === 'a' && n.props?.className === 'bsim-link');
+      if (link && typeof link.props?.onClick === 'function') {
+        link.props.onClick({ preventDefault: () => {} });
+      }
+      assert.equal(link, null, 'blocked symlink FINAL must not render a clickable FINAL anchor');
+    }
+    assert.equal(openedResources.length, 0, 'blocked symlink FINAL must never invoke openResource');
+  } finally {
+    runtime.dispose();
+    loadClientBundle({ assertReactId: false });
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('briefNotReady omits FinalLink when deliverables FINAL.md does not exist', () => {
+  const b = loadBundle();
+  const { base, runDir } = makeCaseDir({ runId: 'case-notready', symlinkDeliverables: false, withDecision: false });
+  try {
+    const proj = buildProjection(runDir);
+    assert.equal(proj.readiness.state, 'not_ready');
+    assert.equal(proj.final.exists, false);
+
+    const openCalls = [];
+    const openDocument = (sid, rpath, rel) => { openCalls.push({ sid, rpath, rel }); return true; };
+    const tree = expandDocTree(b.briefNotReady({ t, p: proj, cwd: runDir, sessionId: 's-nr', openDocument }));
+    const link = findElement(tree, (n) => n.type === 'a' && n.props?.className === 'bsim-link');
+    assert.equal(link, null, 'not_ready case without FINAL.md must omit FinalLink');
+
+    const procTree = expandDocTree(b.processDocument({ t, p: proj, d: process, cwd: runDir, sessionId: 's-nr', openDocument }));
+    const procLink = findElement(procTree, (n) => n.type === 'a' && n.props?.className === 'bsim-link');
+    assert.equal(procLink, null, 'ProcessTab footer must omit FinalLink when FINAL.md does not exist');
+    assert.equal(openCalls.length, 0);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });

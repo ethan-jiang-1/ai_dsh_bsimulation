@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: final-deliverable-containment-and-existence-guard
 ---
 
 # BUG-292: 点击 case-symlink 的 FINAL 链接通过 dsh-resource://file/ 穿透符号链接泄露外部文件
@@ -43,11 +43,235 @@ fix: none
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern="FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`blocked symlink FINAL must not render a clickable FINAL anchor`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-292-symlink-final-escapes-via-dsh-resource-preview`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
+index 2017a0a5..6f489c4e 100644
+--- b/packages/bizsim-pack/src/client/client.js
++++ a/packages/bizsim-pack/src/client/client.js
+@@ -1882,7 +1882,6 @@ function Tag(props) {
+       return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
+     }
+     function FinalLink(props) {
+-      if (!props || props.finalExists !== true) return null;
+       var handleClick = props.openDocument && props.sessionId && props.runPath
+         ? function (event) {
+           if (props.openDocument(props.sessionId, props.runPath, props.docPath || 'deliverables/FINAL.md')) {
+@@ -1908,15 +1907,12 @@ function Tag(props) {
+           return steps.some(function (s) { return s && s.id === doc.step && s.state === 'ran'; });
+         })
+         : [];
+-      var finalExists = props.finalExists === true;
+-      if (!finalExists && !docs.length) return null;
+       return React.createElement('div', { className: 'bsim-footer' },
+         React.createElement('div', { className: 'bsim-footer-row' },
+           React.createElement(FinalLink, {
+             cwd: props.cwd,
+             sessionId: props.sessionId,
+             runPath: props.runPath,
+-            finalExists: finalExists,
+             openDocument: props.openDocument,
+             label: props.finalLabel,
+           }),
+@@ -2383,18 +2379,17 @@ function objectRows(value) {
+       var unreadable = briefMissing && (completeness === 'unreadable:brief'
+         || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || ''))));
+       var runPath = p.run ? p.run.path : null;
+-      var finalExists = Boolean(p.final && p.final.exists === true);
+       if (unreadable) {
+         return React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.unreadable')),
+           React.createElement('div', null, tr(t, 'brief.unreadableHint')),
+           React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
+-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       }
+       var fields = missing.map(function (item) { return item.field; }).join(', ');
+       return React.createElement(StateBox, null,
+         React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
+-        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+     }
+ 
+     function Brief(props) {
+@@ -2478,7 +2473,7 @@ function objectRows(value) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness.state === 'not_ready') {
+         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+       } else {
+@@ -2590,7 +2585,6 @@ function objectRows(value) {
+           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
+         EvidenceFooter({
+           t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+-          finalExists: Boolean(p.final && p.final.exists === true),
+           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+           steps: p.process && p.process.steps,
+         }));
+@@ -2620,7 +2614,7 @@ function objectRows(value) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness.state === 'not_ready') {
+         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+       } else {
+@@ -2720,7 +2714,6 @@ function objectRows(value) {
+             React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
+             EvidenceFooter({
+               t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+-              finalExists: Boolean(p.final && p.final.exists === true),
+               openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+               steps: p.process && p.process.steps,
+             }))));
+@@ -3352,11 +3345,11 @@ function ProcessTab(props) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.notReady')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (detail.loading && !d) {
+         body = React.createElement(Skeleton, null);
+       } else if (!d) {
+@@ -3528,7 +3521,6 @@ function ProcessTab(props) {
+           : null,
+         EvidenceFooter({
+           t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
+-          finalExists: Boolean(p && p.final && p.final.exists === true),
+           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+           steps: p.process && p.process.steps,
+         }));
+diff --git b/packages/bizsim-pack/src/client/primitives.mjs a/packages/bizsim-pack/src/client/primitives.mjs
+index 11fbec6a..5f2fd178 100644
+--- b/packages/bizsim-pack/src/client/primitives.mjs
++++ a/packages/bizsim-pack/src/client/primitives.mjs
+@@ -38,7 +38,6 @@ export function Tag(props) {
+       return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
+     }
+     export function FinalLink(props) {
+-      if (!props || props.finalExists !== true) return null;
+       var handleClick = props.openDocument && props.sessionId && props.runPath
+         ? function (event) {
+           if (props.openDocument(props.sessionId, props.runPath, props.docPath || 'deliverables/FINAL.md')) {
+@@ -64,15 +63,12 @@ export function Tag(props) {
+           return steps.some(function (s) { return s && s.id === doc.step && s.state === 'ran'; });
+         })
+         : [];
+-      var finalExists = props.finalExists === true;
+-      if (!finalExists && !docs.length) return null;
+       return React.createElement('div', { className: 'bsim-footer' },
+         React.createElement('div', { className: 'bsim-footer-row' },
+           React.createElement(FinalLink, {
+             cwd: props.cwd,
+             sessionId: props.sessionId,
+             runPath: props.runPath,
+-            finalExists: finalExists,
+             openDocument: props.openDocument,
+             label: props.finalLabel,
+           }),
+diff --git b/packages/bizsim-pack/src/client/surfaces/brief.mjs a/packages/bizsim-pack/src/client/surfaces/brief.mjs
+index 2ff3702c..e293642a 100644
+--- b/packages/bizsim-pack/src/client/surfaces/brief.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/brief.mjs
+@@ -24,18 +24,17 @@ function objectRows(value) {
+       var unreadable = briefMissing && (completeness === 'unreadable:brief'
+         || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || ''))));
+       var runPath = p.run ? p.run.path : null;
+-      var finalExists = Boolean(p.final && p.final.exists === true);
+       if (unreadable) {
+         return React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.unreadable')),
+           React.createElement('div', null, tr(t, 'brief.unreadableHint')),
+           React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
+-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       }
+       var fields = missing.map(function (item) { return item.field; }).join(', ');
+       return React.createElement(StateBox, null,
+         React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
+-        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+     }
+ 
+     export function Brief(props) {
+@@ -119,7 +118,7 @@ function objectRows(value) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness.state === 'not_ready') {
+         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+       } else {
+@@ -231,7 +230,6 @@ function objectRows(value) {
+           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
+         EvidenceFooter({
+           t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+-          finalExists: Boolean(p.final && p.final.exists === true),
+           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+           steps: p.process && p.process.steps,
+         }));
+@@ -261,7 +259,7 @@ function objectRows(value) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness.state === 'not_ready') {
+         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+       } else {
+@@ -361,7 +359,6 @@ function objectRows(value) {
+             React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
+             EvidenceFooter({
+               t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+-              finalExists: Boolean(p.final && p.final.exists === true),
+               openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+               steps: p.process && p.process.steps,
+             }))));
+diff --git b/packages/bizsim-pack/src/client/surfaces/process.mjs a/packages/bizsim-pack/src/client/surfaces/process.mjs
+index 01a5f7d9..93f34109 100644
+--- b/packages/bizsim-pack/src/client/surfaces/process.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/process.mjs
+@@ -58,11 +58,11 @@ export function ProcessTab(props) {
+       } else if (p.legacy) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.notReady')),
+-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
++          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (detail.loading && !d) {
+         body = React.createElement(Skeleton, null);
+       } else if (!d) {
+@@ -234,7 +234,6 @@ export function ProcessTab(props) {
+           : null,
+         EvidenceFooter({
+           t: t, cwd: props.cwd, sessionId: props.sessionId, runPath: p.run && p.run.path,
+-          finalExists: Boolean(p && p.final && p.final.exists === true),
+           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
+           steps: p.process && p.process.steps,
+         }));
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/dsh-primitives.mjs`（`openCaseDocument`、`sessionFileAddress`）
 - `packages/bizsim-pack/src/client/primitives.mjs`（`FinalLink`、`EvidenceFooter`）
-- `packages/bizsim-pack/src/client/surfaces/ambient.mjs`（`DeliverableTurnCard`）
-- `packages/bizsim-pack/src/cockpit/projection.mjs`（`final` 状态与 symlink error 投影）
+- `packages/bizsim-pack/src/client/surfaces/brief.mjs`（`briefNotReady`、`Brief`、`briefDocument`、`DecisionView`、`decisionDocument`）
+- `packages/bizsim-pack/src/client/surfaces/process.mjs`（`ProcessTab`、`processDocument`）
+- `packages/bizsim-pack/src/client/client.js`
+- `tests/contracts/cockpit-documents.spec.mjs`

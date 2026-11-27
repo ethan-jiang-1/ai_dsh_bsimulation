@@ -38,6 +38,7 @@ export function Tag(props) {
       return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
     }
     export function FinalLink(props) {
+      if (!props || props.finalExists !== true) return null;
       var handleClick = props.openDocument && props.sessionId && props.runPath
         ? function (event) {
           if (props.openDocument(props.sessionId, props.runPath, props.docPath || 'deliverables/FINAL.md')) {
@@ -63,12 +64,15 @@ export function Tag(props) {
           return steps.some(function (s) { return s && s.id === doc.step && s.state === 'ran'; });
         })
         : [];
+      var finalExists = props.finalExists === true;
+      if (!finalExists && !docs.length) return null;
       return React.createElement('div', { className: 'bsim-footer' },
         React.createElement('div', { className: 'bsim-footer-row' },
           React.createElement(FinalLink, {
             cwd: props.cwd,
             sessionId: props.sessionId,
             runPath: props.runPath,
+            finalExists: finalExists,
             openDocument: props.openDocument,
             label: props.finalLabel,
           }),

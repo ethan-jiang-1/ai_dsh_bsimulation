@@ -77,6 +77,7 @@ block instead of scanning the whole table.
 | cockpit | DecisionView suppresses CaseProgressDock and SURFACE_CSS prevents dock translucency overlap | `tests/contracts/cockpit-client.spec.mjs` :: DecisionView hides CaseProgressDock while active and SURFACE_CSS isolates the dock backdrop |
 | cockpit | Cases cards are keyboard-focusable and Escape dismisses the preview regardless of focus | `tests/contracts/cockpit-cases-client.spec.mjs` :: Cases card supports keyboard activation and Escape dismisses preview without internal focus |
 | cockpit | Cockpit responsive stylesheet prevents button wrap, narrow search truncation, sticky footer clipping, and mobile overflow | `tests/contracts/cockpit-surface.spec.mjs` :: SURFACE_CSS prevents narrow button wrap, constrains search width, unsticks footer, and avoids 390px overflow |
+| cockpit | FinalLink omits missing and symlink-blocked FINAL deliverables from native preview | `tests/contracts/cockpit-documents.spec.mjs` :: FinalLink and openDocument refuse symlinked or blocked final deliverables instead of handing to openResource |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
