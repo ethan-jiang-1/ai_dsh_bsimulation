@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P2
 fix: process-blocked-exception-active-phase-only
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED -> GREEN; 43/43 cockpit-process+documents PASS
 ---
 
 # BUG-309: 运行阻塞时 Process 页向全部 8 个阶段重复附加运行已暂停红字告警

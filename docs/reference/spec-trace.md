@@ -83,6 +83,7 @@ block instead of scanning the whole table.
 | cockpit | DeliverableTurnCard renders only for the latest turn in a session | `tests/contracts/cockpit-client.spec.mjs` :: DeliverableTurnCard hides earlier turn card when a later turn mounts in React render-then-effect order |
 | cockpit | Right-sidebar auto-open waits for surface adoption before consuming its one-shot token | `tests/contracts/cockpit-cases-client.spec.mjs` :: Cases open waits until sidebarRight session surface is adopted before consuming auto-open |
 | cockpit | New session creation retires prior run-bound blank viewer sessions | `tests/contracts/cockpit-cases-client.spec.mjs` :: clicking New session after Cases view open does not reuse run-bound blank viewer |
+| cockpit | Process blocked exception attaches only to the active blocked phase | `tests/lib/cockpit/cockpit-process.spec.mjs` :: buildProcessDetail attaches blocked exception only to the active blocked phase |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
