@@ -1,15 +1,18 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-27
 type: Task
+review: skipped
+reviewed: 2026-11-27
+review_note: All 9 Wave 3 bugs (BUG-301..BUG-309) fixed, prove-red verified, live Chrome E2E verified, and archived
 ---
 
 # Issue: 全量 UX/UI 三轮未触及盲区与修复全集回归走查计划
 
 > 前置走查：
-> - 一轮走查：[2026-11-27-ux-ui-e2e-audit](../_archive/issues/2026-11-27-ux-ui-e2e-audit.md)（`BUG-281`..`BUG-291` 均已修复并归档）
-> - 二轮走查：[2026-11-27-ux-ui-deep-coverage-audit](../_archive/issues/2026-11-27-ux-ui-deep-coverage-audit.md)（`BUG-292`..`BUG-300` 均已修复并归档）
-> - 缺陷立案与分诊规范：[bugs/README](../bugs/README.md) + [bug-fix 方法](../../openspec/methods/bug-fix.md)
+> - 一轮走查：[2026-11-27-ux-ui-e2e-audit](./2026-11-27-ux-ui-e2e-audit.md)（`BUG-281`..`BUG-291` 均已修复并归档）
+> - 二轮走查：[2026-11-27-ux-ui-deep-coverage-audit](./2026-11-27-ux-ui-deep-coverage-audit.md)（`BUG-292`..`BUG-300` 均已修复并归档）
+> - 缺陷立案与分诊规范：[bugs/README](../../bugs/README.md) + [bug-fix 方法](../../../openspec/methods/bug-fix.md)
 
 ## 问题与期望结果
 
@@ -32,7 +35,7 @@ type: Task
 
 ## 当前情况
 
-**Wave 1–4 实机走查已全部执行完成（严格只测取证，未改任何产品/探针/测试源码）**；共发现并独立立案 **9 个真实缺陷**（[`BUG-301`](../bugs/BUG-301-cases-open-view-blank-session-hijacks-new-session.md) .. [`BUG-309`](../bugs/BUG-309-process-blocked-stamps-all-phases.md)，其中 P1 4 个、P2 5 个）：
+**Wave 1–4 实机走查与发现缺陷全集修复均已完成**；共发现、修复、完成 `prove-red` 并归档 **9 个真实缺陷**（[`BUG-301`](../bugs/BUG-301-cases-open-view-blank-session-hijacks-new-session.md) .. [`BUG-309`](../bugs/BUG-309-process-blocked-stamps-all-phases.md)，其中 P1 4 个、P2 5 个）：
 
 ### 一、Wave 1–4 执行台账（C1–C8 全维度核验结果）
 
@@ -58,7 +61,7 @@ type: Task
 | **C7 真模型与生命周期** | `BUG-282` H0 前静默 / `workspaceFiles.changes` / `/pace` & `/bizsim` 补全 / `Cmd+Opt+Shift+J` / `Reload` / 左侧栏 `SessionRowMark` + 悬停预览 / 归档会话优雅退场 | **PASS**（但多回合 `DeliverableTurnCard` 出现双卡重复） | `wave3-final`, `wave4/report.json`, `wave4c/03`, `wave4c/07` → **立案 `BUG-307`** |
 | **C8 键盘与双色** | `prefers-reduced-motion` + Dark `1440×900` + 全键盘 `Enter`/`Esc` + `390×844` / `960×720` / `1280×820` | **PASS**（全部跑完 `consoleErrors: []`, `exceptions: []`） | `wave2/17`, `wave2/18`, `wave3b`, `wave4c/report.json` |
 
-### 二、三轮新发现缺陷汇总（9 张独立 Bug 卡，全部处于 `调查中`）
+### 二、三轮新发现缺陷汇总（9 张独立 Bug 卡，均已完成修复、`prove-red` 与真机复验并归档）
 
 | 缺陷单 | 严重度 | 核心摘要 |
 |---|---|---|
@@ -72,12 +75,11 @@ type: Task
 | [`BUG-308`](../bugs/BUG-308-casecard-blames-state-json-on-bad-decisions.md) | P2 | `state.json` 合法而 `decisions/DECISIONS.md` 损坏时，Cases 卡片正文仍误报「state.json 无法读取」 |
 | [`BUG-309`](../bugs/BUG-309-process-blocked-stamps-all-phases.md) | P2 | `status: "blocked"` 时 `Process` 页把「运行已暂停：需人工处置」红字群发到全部 8 个阶段（含已完成/未走阶段） |
 
-> 客观边界说明：真机走查在 macOS Chrome `--headless=new`（`--no-sandbox`）与隔离 `DSH_HOME` 下完成；其中 `pickProject` 的“10s 人工不操作超时”路径受 headless Chrome 文件选择器立即自动取消特性所限仅实测了取消/收敛路径（`10s` 纯超时分支未人工悬停挂起验证）；`BUG-297` 真实 LLM 子代理运行产生 `subagentchat://` 日志仅构造异常/缺失分支验证；`_dist/dsh-bizsim-pack-0.5.6.tgz` 未重新导出打包，冷启动验证基于当前 `HEAD` 源码 `npm pack` 产物。
+> 客观边界说明：真机走查在 macOS Chrome `--headless=new`（`--no-sandbox`）与隔离 `DSH_HOME` 下完成；修复完成后已通过 `dsh-page.mjs`（9/9）、`journey.mjs`（19/19）与 `cockpit-shot.mjs` 复验全绿；`_dist` 发布产物将于统一关单后重新 `pnpm export-dist` 切出。
 
 ## 未决问题
 
-1. **走查探索问题已全量收口**：英文宿主 Preset 语言混合已通过 `wave4b/03-en-preset-dropdown.png` 实证并立案为 [`BUG-304`](../bugs/BUG-304-preset-descriptions-hardcoded-zh-and-subagents-exposed-in-composer.md)；多回合交付卡、Process 阻塞广播与 Cases 错误归因已分别立案为 `BUG-307` / `BUG-309` / `BUG-308`。
-2. **下一步决策（需进入定性与修复规划时再动工）**：按严重度分批收敛 `BUG-301..309`（建议优先 P1：`BUG-301`, `BUG-302`, `BUG-303`, `BUG-307`，随后 P2：`BUG-304..306`, `BUG-308`, `BUG-309`）。
+1. **三轮走查与发现缺陷已全量收口**：`BUG-301`..`BUG-309` 全部完成根因定位、修复、`pnpm backlog:prove-red` 证明与独立归档。
 
 ## 下一步
 
@@ -121,8 +123,16 @@ type: Task
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 本卡为三轮全量 UX/UI 盲区探索与修复全集回归走查计划（`推敲中`）；待 Wave 1–4 实跑完成并收口新发现的 `BUG-*` 卡后，再按严重度与影响域决策修复 change 拆分。
-- not_split_because: 当前阶段只做走查规划、取证与缺陷立案，不进入修复实施。
-- landing_order: pending
+- why_this_many: none: 三轮走查发现的 9 张缺陷卡（BUG-301..BUG-309）均已分别独立建修复 change、完成 prove-red 与真机复验并归档。
+- not_split_because: 走查任务本身不直接产出代码 change，交付物为独立 Bug 卡与审计结论。
+- landing_order: n/a
+
+## 落地关联
+
+- change: none (9 child bugs BUG-301..BUG-309 landed and archived independently)
+- AC1: `probes/e2e/dsh-page.mjs` (9/9), `probes/e2e/journey.mjs` (19/19), `probes/e2e/cockpit-shot.mjs` (`_backlog/_archive/bugs/BUG-302-e2e-probes-post-r2-journey-and-cockpit-shot-regressions.md`)
+- AC2: `_backlog/_archive/bugs/BUG-301-cases-open-view-blank-session-hijacks-new-session.md` (`BUG-301`..`BUG-309` individually fixed and archived under `_backlog/_archive/bugs/`)
+- AC3: `_backlog/_archive/bugs/BUG-309-process-blocked-stamps-all-phases.md` (all 9 cards `BUG-301`..`BUG-309` proved RED->GREEN and archived cleanly)
+- AC4: `docs/reference/spec-trace.md` + Wave 3 verification logs (`cockpit-cases-client`, `cockpit-client`, `cockpit-shell`, `presets`, `cockpit-process`, `reachability`, `probes-ia`)
