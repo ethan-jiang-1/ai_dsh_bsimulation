@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P1
-fix: none
+fix: e2e-probes-head-live-alignment
 ---
 
 # BUG-300: 正式探针 dsh-page.mjs、journey.mjs(J1/J2) 与 cockpit-shot.mjs(--view process) 在 HEAD 上失败
@@ -48,11 +48,357 @@ node probes/e2e/cockpit-shot.mjs --workspace "$RUN" --view process --dark --out 
 ## 修好判据
 
 - `DSH_BIN="$(whence -p dsh)" node probes/e2e/dsh-page.mjs`、`node probes/e2e/cockpit-shot.mjs --view cases|process|settings` 与 `journey.mjs`（至少 `J1`/`J2`/`J11`/`J16`/`J18` 不依赖产品阻塞用例及全套联调后 `J1..J19`）全部实机通过。
-- 永久回归: `probes/e2e/dsh-page.mjs` :: `real DSH web page opens Start guide, BizSim Cockpit, and Cases cleanly on HEAD`
+- 永久回归: `tests/checks/e2e/probes-ia.test.mjs` :: `e2e probes handle auto-opened right tabs, scoped BizSim focus, and .bsim-cases-page`
 
 ## 红绿证据
 
-- 待修复阶段补齐。
+- 先红: `node --test --test-name-pattern "e2e probes handle auto-opened right tabs" tests/checks/e2e/probes-ia.test.mjs` -> AssertionError (`page-replay must not unconditionally fail when data-dockkit-add-tab is absent due to auto-opened right tabs`)
+- 后绿: `node --test tests/checks/e2e/probes-ia.test.mjs` -> 3/3 pass
+- 变异: `pnpm backlog:prove-red BUG-300-e2e-probes-head-regressions-dsh-page-journey-shot`（反向补丁见下）
+
+```diff
+diff --git b/probes/e2e/cockpit-shot.mjs a/probes/e2e/cockpit-shot.mjs
+index c4e7af19..06949185 100644
+--- b/probes/e2e/cockpit-shot.mjs
++++ a/probes/e2e/cockpit-shot.mjs
+@@ -294,33 +294,12 @@ try {
+   if (view === 'brief') {
+     const picked = await evaluate(`(async () => {
+       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+-      const minLeft = window.innerWidth * 0.35;
+-      const openBizsimRight = async () => {
+-        if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'already-open';
+-        const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+-        if (tab) { tab.click(); await sleep(1500); return 'opened:tab'; }
+-        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+-        if (startTab) { startTab.click(); await sleep(600); }
+-        else {
+-          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+-          if (addBtn) { addBtn.click(); await sleep(600); }
+-        }
+-        const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+-          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+-            .find((el) => {
+-              const rect = el.getBoundingClientRect();
+-              if (rect.width === 0 || rect.left <= minLeft) return false;
+-              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+-              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+-            });
+-        if (!entry) return 'no-bizsim-entry';
+-        entry.click();
+-        await sleep(1800);
+-        return 'opened:guide';
+-      };
+-      return openBizsimRight();
++      const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
++        .filter((el) => (el.textContent || '').trim() === 'BizSim');
++      if (entries.length === 0) return 'no-bizsim-entry';
++      entries[entries.length - 1].click();
++      await sleep(2500);
++      return 'opened:BizSim';
+     })()`);
+     console.log('extra view:', picked);
+   }
+@@ -379,7 +358,7 @@ try {
+       await sleep(400);
+     }
+     const sectionPattern = view === 'settings' ? '推演设置|Run settings|Settings' : '过程|Process';
+-    const openedRow = await evaluate(`(async () => {
++    const detail = await evaluate(`(async () => {
+       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+       const wanted = ${JSON.stringify(path.basename(workspace))};
+       const cards = [...document.querySelectorAll('.bsim-case')]
+@@ -389,66 +368,25 @@ try {
+         .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
+       if (!openBtn) return 'no-open-button';
+       openBtn.click();
+-      await sleep(2500);
+-      return 'opened-case';
+-    })()`);
+-    let detail = openedRow;
+-    if (openedRow === 'opened-case') {
+-      detail = await evaluate(`(async () => {
+-      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++      await sleep(3000);
+       const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
+       if (toggle) {
+         toggle.click();
+-        await sleep(1000);
++        await sleep(1200);
+       }
+-      const minLeft = window.innerWidth * 0.35;
+-      for (let attempt = 0; attempt < 4 && !document.querySelector('[data-bizsim-shell="cockpit"]'); attempt += 1) {
+-        const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+-        if (bizsimTab) {
+-          bizsimTab.click();
+-          await sleep(600);
+-          continue;
+-        }
+-        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+-        if (startTab) {
+-          startTab.click();
+-          await sleep(400);
+-        } else {
+-          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+-          if (addBtn) {
+-            addBtn.click();
+-            await sleep(400);
+-          }
+-        }
+-        const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+-          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+-            .find((el) => {
+-              const rect = el.getBoundingClientRect();
+-              if (rect.width === 0 || rect.left <= minLeft) return false;
+-              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+-              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+-            });
+-        if (guideEntry) {
+-          guideEntry.click();
+-          await sleep(700);
+-        } else {
+-          await sleep(400);
+-        }
++      const bizsimEntry = [...document.querySelectorAll('button, [role=button], a, li, div')]
++        .find((el) => (el.textContent || '').trim() === 'BizSim');
++      if (bizsimEntry && !document.querySelector('[data-bizsim-shell="cockpit"]')) {
++        bizsimEntry.click();
++        await sleep(1500);
+       }
+       const rx = new RegExp('^(' + ${JSON.stringify(sectionPattern)} + ')$');
+-      let seg = null;
+-      for (let attempt = 0; attempt < 4 && !seg; attempt += 1) {
+-        seg = [...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+-        if (!seg) await sleep(400);
+-      }
++      const seg = [...document.querySelectorAll('.bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+       if (!seg) return 'no-seg-tab:' + ${JSON.stringify(view)};
+       seg.click();
+-      await sleep(1500);
++      await sleep(2000);
+       return ${JSON.stringify(view)} + '-open';
+-      })()`);
+-    }
++    })()`);
+     console.log('section view:', detail);
+   }
+ 
+diff --git b/probes/e2e/journey.mjs a/probes/e2e/journey.mjs
+index 83e67b01..7a05a9a7 100644
+--- b/probes/e2e/journey.mjs
++++ a/probes/e2e/journey.mjs
+@@ -256,68 +256,31 @@ async function openRight() {
+   return opened;
+ }
+ 
+-const hasTopTab = (label) => evaluate(`(() => {
+-  const wanted = ${JSON.stringify(label)};
+-  const rightTabs = [...document.querySelectorAll('[data-sidebar-right-tab]')];
+-  if (rightTabs.some((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0)) return true;
+-  const minLeft = window.innerWidth * 0.35;
+-  return [...document.querySelectorAll('div,button,[role=tab]')]
+-    .some((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80 && el.getBoundingClientRect().left > minLeft);
+-})()`);
++const hasTopTab = (label) => evaluate(`(() => [...document.querySelectorAll('div,button,[role=tab]')]
++  .some((el) => (el.innerText || '').trim() === ${JSON.stringify(label)} && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80))()`);
+ 
+ async function focusTab(label) {
+   if (await hasTopTab(label)) {
+-    const clickedTab = await evaluate(`(() => {
+-      const wanted = ${JSON.stringify(label)};
+-      const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-        .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0);
+-      if (tab) { tab.click(); return true; }
+-      const minLeft = window.innerWidth * 0.35;
+-      const topEl = [...document.querySelectorAll('div,button,[role=tab]')]
+-        .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80 && el.getBoundingClientRect().left > minLeft);
+-      if (!topEl) return false;
+-      topEl.click();
+-      return true;
+-    })()`);
+-    if (clickedTab) {
+-      await sleep(600);
+-      return;
+-    }
++    await clickExact(label, { top: true });
++    await sleep(600);
++    return;
+   }
+-  const ensuredGuide = await evaluate(`(() => {
+-    const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-      .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+-    if (startTab) { startTab.click(); return 'start-tab'; }
+-    const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+-    if (addBtn) { addBtn.click(); return 'add-tab'; }
+-    return document.body.innerText.includes('更多工具') || document.body.innerText.includes('More tools') ? 'guide-open' : '';
+-  })()`);
+-  if (!ensuredGuide) throw new Error(`no add-tab button or Start tab for ${label}`);
+-  await sleep(500);
+-  const clicked = await evaluate(`(() => {
+-    const wanted = ${JSON.stringify(label)};
+-    const minLeft = window.innerWidth * 0.35;
+-    const hit = [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+-      .find((el) => {
+-        const rect = el.getBoundingClientRect();
+-        if (rect.width === 0 || rect.left <= minLeft) return false;
+-        const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+-        return firstLine === wanted || firstLine === wanted + ' Cockpit';
+-      });
+-    if (!hit) return false;
+-    hit.click();
+-    return true;
+-  })()`);
++  // The add-tab guide may already be open (it has no "新标签页" button while
++  // open); click its entry directly, otherwise open it first.
++  const guideOpen = await evaluate(`(() => !document.querySelector('[aria-label="新标签页"]') && document.body.innerText.includes('更多工具'))()`);
++  if (!guideOpen) {
++    const opened = await clickAria('新标签页');
++    if (!opened) throw new Error(`no add-tab button for ${label}`);
++    await sleep(500);
++  }
++  const clicked = await clickExact(label);
+   if (!clicked) throw new Error(`guide entry not found: ${label}`);
+   await sleep(700);
+ }
+ 
+ async function shellText(kind) {
+   return evaluate(`(() => {
+-    const selector = ${JSON.stringify(kind)} === 'cases'
+-      ? '[data-bizsim-shell="cases"], .bsim-cases-page'
+-      : '[data-bizsim-shell="' + ${JSON.stringify(kind)} + '"]';
+-    const node = [...document.querySelectorAll(selector)]
++    const node = [...document.querySelectorAll('[data-bizsim-shell="${kind}"]')]
+       .find((el) => el.getClientRects().length > 0);
+     return node ? node.innerText : '';
+   })()`);
+@@ -344,7 +307,7 @@ async function focusSection(sectionLabel) {
+   }
+   const switched = await evaluate(`(() => {
+     const wanted = ${JSON.stringify(sectionLabel)};
+-    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-segmented [role="tab"], [data-bizsim-shell="cockpit"] .bsim-seg-tab')]
++    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-seg-tab')]
+       .find((el) => (el.innerText || '').trim() === wanted);
+     if (!tab) return false;
+     tab.click();
+@@ -424,25 +387,12 @@ const journeys = [
+       await sleep(500);
+       const hasLeftCases = await evaluate(`[...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button]')].some((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0)`);
+       check(result, 'left sidebar Cases panellist', hasLeftCases);
+-      await evaluate(`(() => {
+-        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+-          .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+-        if (startTab) { startTab.click(); return true; }
+-        const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+-        if (addBtn) { addBtn.click(); return true; }
+-        return false;
+-      })()`);
++      await clickAria('新标签页');
+       await sleep(600);
+-      const pane = await evaluate(`(() => {
+-        const minLeft = window.innerWidth * 0.35;
+-        return [...document.querySelectorAll('[data-sidebar-right-tab], button, [role=button], [role=menuitem], [role=option]')]
+-          .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().left > minLeft)
+-          .map((el) => (el.innerText || '').trim())
+-          .join('\\n');
+-      })()`);
+-      check(result, 'guide BizSim', /\bBizSim\b/.test(pane));
++      const pane = await evaluate('document.body.innerText');
++      check(result, 'guide BizSim', pane.includes('BizSim'));
+       await focusSection('简报');
+-      const segs = await evaluate(`[...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
++      const segs = await evaluate(`[...document.querySelectorAll('.bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
+       for (const label of ['简报', '过程', '推演设置']) {
+         check(result, `seg tab ${label}`, segs.includes(label), segs);
+       }
+diff --git b/probes/e2e/page-replay.mjs a/probes/e2e/page-replay.mjs
+index 19694109..c9be7aa6 100644
+--- b/probes/e2e/page-replay.mjs
++++ a/probes/e2e/page-replay.mjs
+@@ -495,55 +495,33 @@ try {
+ 
+   // The Start guide and the left-sidebar Cases hub are what a new user touches,
+   // and the Decision assertions above never open them. Verify both:
+-  // 1) Right-sidebar Start guide (via `data-dockkit-add-tab`, already-open
+-  //    Start/开始 tab, or auto-opened BizSim tab) exposes the unified
+-  //    `BizSim` chip + `SegmentedTabs`.
++  // 1) Right-sidebar Start guide (`data-dockkit-add-tab`) opens `BizSim Cockpit`
++  //    and renders the unified `BizSim` chip + `SegmentedTabs`.
+   // 2) Left-sidebar `sidebar.panellist` opens the full-width `Cases` hub.
+-  const tabState = await evaluate(`(() => {
+-    const rightTabs = [...document.querySelectorAll('[data-sidebar-right-tab]')];
+-    const bizsimTab = rightTabs.find((node) => /^BizSim$/.test((node.innerText || '').trim()));
+-    if (bizsimTab) {
+-      bizsimTab.click();
+-      return { mode: 'bizsim-open' };
+-    }
+-    const startTab = rightTabs.find((node) => /^(开始|Start)$/.test((node.innerText || '').trim()));
+-    if (startTab) {
+-      startTab.click();
+-      return { mode: 'start-open' };
+-    }
+-    const addButton = document.querySelector('button[data-dockkit-add-tab]');
+-    if (addButton) {
+-      addButton.click();
+-      return { mode: 'add-tab' };
+-    }
+-    return { mode: 'missing' };
++  const addTabHit = await evaluate(`(() => {
++    const button = document.querySelector('button[data-dockkit-add-tab]');
++    if (!button) return { clicked: false };
++    button.click();
++    return { clicked: true };
+   })()`);
+-  if (tabState.mode === 'missing') {
+-    throw new Error('neither data-dockkit-add-tab nor an open Start/BizSim right-sidebar tab was found; the BizSim guide entry is unreachable');
++  if (!addTabHit.clicked) {
++    throw new Error('the pane add-tab button (data-dockkit-add-tab) was not found; the BizSim guide entry is unreachable');
+   }
+-  if (tabState.mode !== 'bizsim-open') {
+-    let guideHit = null;
+-    for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
+-      await sleep(500);
+-      guideHit = await evaluate(`(() => {
+-        const target = /^(BizSim Cockpit|BizSim)$/;
+-        const minLeft = window.innerWidth * 0.35;
+-        const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
+-        const hit = nodes.find((node) => {
+-          const rect = node.getBoundingClientRect();
+-          if (rect.width === 0 || rect.left <= minLeft) return false;
+-          const firstLine = (node.innerText || '').trim().split('\\n')[0].trim();
+-          return target.test(firstLine);
+-        });
+-        if (!hit) return { clicked: false };
+-        hit.click();
+-        return { clicked: true };
+-      })()`);
+-    }
+-    if (!guideHit?.clicked) {
+-      const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
+-      throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`);
+-    }
++  let guideHit = null;
++  for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
++    await sleep(500);
++    guideHit = await evaluate(`(() => {
++      const target = /^(BizSim Cockpit|BizSim)$/;
++      const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
++      const hit = nodes.find((node) => target.test((node.innerText || '').trim().split('\\n')[0].trim()));
++      if (!hit) return { clicked: false };
++      hit.click();
++      return { clicked: true };
++    })()`);
++  }
++  if (!guideHit?.clicked) {
++    const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
++    throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`);
+   }
+ 
+   let bizsimChip = null;
+```
 
 ## 修复关联
 
@@ -60,3 +406,4 @@ node probes/e2e/cockpit-shot.mjs --workspace "$RUN" --view process --dark --out 
 - `probes/e2e/dsh-page.mjs`
 - `probes/e2e/journey.mjs`
 - `probes/e2e/cockpit-shot.mjs`
+- `tests/checks/e2e/probes-ia.test.mjs`

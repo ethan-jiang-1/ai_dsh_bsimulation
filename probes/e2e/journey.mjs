@@ -256,31 +256,68 @@ async function openRight() {
   return opened;
 }
 
-const hasTopTab = (label) => evaluate(`(() => [...document.querySelectorAll('div,button,[role=tab]')]
-  .some((el) => (el.innerText || '').trim() === ${JSON.stringify(label)} && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80))()`);
+const hasTopTab = (label) => evaluate(`(() => {
+  const wanted = ${JSON.stringify(label)};
+  const rightTabs = [...document.querySelectorAll('[data-sidebar-right-tab]')];
+  if (rightTabs.some((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0)) return true;
+  const minLeft = window.innerWidth * 0.35;
+  return [...document.querySelectorAll('div,button,[role=tab]')]
+    .some((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80 && el.getBoundingClientRect().left > minLeft);
+})()`);
 
 async function focusTab(label) {
   if (await hasTopTab(label)) {
-    await clickExact(label, { top: true });
-    await sleep(600);
-    return;
+    const clickedTab = await evaluate(`(() => {
+      const wanted = ${JSON.stringify(label)};
+      const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+        .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0);
+      if (tab) { tab.click(); return true; }
+      const minLeft = window.innerWidth * 0.35;
+      const topEl = [...document.querySelectorAll('div,button,[role=tab]')]
+        .find((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80 && el.getBoundingClientRect().left > minLeft);
+      if (!topEl) return false;
+      topEl.click();
+      return true;
+    })()`);
+    if (clickedTab) {
+      await sleep(600);
+      return;
+    }
   }
-  // The add-tab guide may already be open (it has no "新标签页" button while
-  // open); click its entry directly, otherwise open it first.
-  const guideOpen = await evaluate(`(() => !document.querySelector('[aria-label="新标签页"]') && document.body.innerText.includes('更多工具'))()`);
-  if (!guideOpen) {
-    const opened = await clickAria('新标签页');
-    if (!opened) throw new Error(`no add-tab button for ${label}`);
-    await sleep(500);
-  }
-  const clicked = await clickExact(label);
+  const ensuredGuide = await evaluate(`(() => {
+    const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+      .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+    if (startTab) { startTab.click(); return 'start-tab'; }
+    const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+    if (addBtn) { addBtn.click(); return 'add-tab'; }
+    return document.body.innerText.includes('更多工具') || document.body.innerText.includes('More tools') ? 'guide-open' : '';
+  })()`);
+  if (!ensuredGuide) throw new Error(`no add-tab button or Start tab for ${label}`);
+  await sleep(500);
+  const clicked = await evaluate(`(() => {
+    const wanted = ${JSON.stringify(label)};
+    const minLeft = window.innerWidth * 0.35;
+    const hit = [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+      .find((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.left <= minLeft) return false;
+        const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+        return firstLine === wanted || firstLine === wanted + ' Cockpit';
+      });
+    if (!hit) return false;
+    hit.click();
+    return true;
+  })()`);
   if (!clicked) throw new Error(`guide entry not found: ${label}`);
   await sleep(700);
 }
 
 async function shellText(kind) {
   return evaluate(`(() => {
-    const node = [...document.querySelectorAll('[data-bizsim-shell="${kind}"]')]
+    const selector = ${JSON.stringify(kind)} === 'cases'
+      ? '[data-bizsim-shell="cases"], .bsim-cases-page'
+      : '[data-bizsim-shell="' + ${JSON.stringify(kind)} + '"]';
+    const node = [...document.querySelectorAll(selector)]
       .find((el) => el.getClientRects().length > 0);
     return node ? node.innerText : '';
   })()`);
@@ -307,7 +344,7 @@ async function focusSection(sectionLabel) {
   }
   const switched = await evaluate(`(() => {
     const wanted = ${JSON.stringify(sectionLabel)};
-    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-seg-tab')]
+    const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-segmented [role="tab"], [data-bizsim-shell="cockpit"] .bsim-seg-tab')]
       .find((el) => (el.innerText || '').trim() === wanted);
     if (!tab) return false;
     tab.click();
@@ -387,12 +424,25 @@ const journeys = [
       await sleep(500);
       const hasLeftCases = await evaluate(`[...document.querySelectorAll('[aria-label="案件"], [aria-label="Cases"], button, [role=button]')].some((el) => /^(案件|Cases)$/.test((el.getAttribute('aria-label') || el.innerText || '').trim()) && el.getClientRects().length > 0)`);
       check(result, 'left sidebar Cases panellist', hasLeftCases);
-      await clickAria('新标签页');
+      await evaluate(`(() => {
+        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => /^(开始|Start)$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+        if (startTab) { startTab.click(); return true; }
+        const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+        if (addBtn) { addBtn.click(); return true; }
+        return false;
+      })()`);
       await sleep(600);
-      const pane = await evaluate('document.body.innerText');
-      check(result, 'guide BizSim', pane.includes('BizSim'));
+      const pane = await evaluate(`(() => {
+        const minLeft = window.innerWidth * 0.35;
+        return [...document.querySelectorAll('[data-sidebar-right-tab], button, [role=button], [role=menuitem], [role=option]')]
+          .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().left > minLeft)
+          .map((el) => (el.innerText || '').trim())
+          .join('\\n');
+      })()`);
+      check(result, 'guide BizSim', /\bBizSim\b/.test(pane));
       await focusSection('简报');
-      const segs = await evaluate(`[...document.querySelectorAll('.bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
+      const segs = await evaluate(`[...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
       for (const label of ['简报', '过程', '推演设置']) {
         check(result, `seg tab ${label}`, segs.includes(label), segs);
       }

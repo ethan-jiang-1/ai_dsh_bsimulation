@@ -294,12 +294,33 @@ try {
   if (view === 'brief') {
     const picked = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
-        .filter((el) => (el.textContent || '').trim() === 'BizSim');
-      if (entries.length === 0) return 'no-bizsim-entry';
-      entries[entries.length - 1].click();
-      await sleep(2500);
-      return 'opened:BizSim';
+      const minLeft = window.innerWidth * 0.35;
+      const openBizsimRight = async () => {
+        if (document.querySelector('[data-bizsim-shell="cockpit"]')) return 'already-open';
+        const tab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+        if (tab) { tab.click(); await sleep(1500); return 'opened:tab'; }
+        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+        if (startTab) { startTab.click(); await sleep(600); }
+        else {
+          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+          if (addBtn) { addBtn.click(); await sleep(600); }
+        }
+        const entry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+            .find((el) => {
+              const rect = el.getBoundingClientRect();
+              if (rect.width === 0 || rect.left <= minLeft) return false;
+              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+            });
+        if (!entry) return 'no-bizsim-entry';
+        entry.click();
+        await sleep(1800);
+        return 'opened:guide';
+      };
+      return openBizsimRight();
     })()`);
     console.log('extra view:', picked);
   }
@@ -358,7 +379,7 @@ try {
       await sleep(400);
     }
     const sectionPattern = view === 'settings' ? '推演设置|Run settings|Settings' : '过程|Process';
-    const detail = await evaluate(`(async () => {
+    const openedRow = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wanted = ${JSON.stringify(path.basename(workspace))};
       const cards = [...document.querySelectorAll('.bsim-case')]
@@ -368,25 +389,66 @@ try {
         .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
       if (!openBtn) return 'no-open-button';
       openBtn.click();
-      await sleep(3000);
+      await sleep(2500);
+      return 'opened-case';
+    })()`);
+    let detail = openedRow;
+    if (openedRow === 'opened-case') {
+      detail = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
       if (toggle) {
         toggle.click();
-        await sleep(1200);
+        await sleep(1000);
       }
-      const bizsimEntry = [...document.querySelectorAll('button, [role=button], a, li, div')]
-        .find((el) => (el.textContent || '').trim() === 'BizSim');
-      if (bizsimEntry && !document.querySelector('[data-bizsim-shell="cockpit"]')) {
-        bizsimEntry.click();
-        await sleep(1500);
+      const minLeft = window.innerWidth * 0.35;
+      for (let attempt = 0; attempt < 4 && !document.querySelector('[data-bizsim-shell="cockpit"]'); attempt += 1) {
+        const bizsimTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => /^BizSim$/.test((el.textContent || '').trim()));
+        if (bizsimTab) {
+          bizsimTab.click();
+          await sleep(600);
+          continue;
+        }
+        const startTab = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+          .find((el) => /^(开始|Start)$/.test((el.textContent || '').trim()));
+        if (startTab) {
+          startTab.click();
+          await sleep(400);
+        } else {
+          const addBtn = document.querySelector('button[data-dockkit-add-tab], [aria-label="新标签页"], [aria-label="New tab"]');
+          if (addBtn) {
+            addBtn.click();
+            await sleep(400);
+          }
+        }
+        const guideEntry = document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+            .find((el) => {
+              const rect = el.getBoundingClientRect();
+              if (rect.width === 0 || rect.left <= minLeft) return false;
+              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+              return /^BizSim(?:\\s+Cockpit)?$/.test(firstLine);
+            });
+        if (guideEntry) {
+          guideEntry.click();
+          await sleep(700);
+        } else {
+          await sleep(400);
+        }
       }
       const rx = new RegExp('^(' + ${JSON.stringify(sectionPattern)} + ')$');
-      const seg = [...document.querySelectorAll('.bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+      let seg = null;
+      for (let attempt = 0; attempt < 4 && !seg; attempt += 1) {
+        seg = [...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].find((el) => rx.test((el.textContent || '').trim()));
+        if (!seg) await sleep(400);
+      }
       if (!seg) return 'no-seg-tab:' + ${JSON.stringify(view)};
       seg.click();
-      await sleep(2000);
+      await sleep(1500);
       return ${JSON.stringify(view)} + '-open';
-    })()`);
+      })()`);
+    }
     console.log('section view:', detail);
   }
 

@@ -495,33 +495,55 @@ try {
 
   // The Start guide and the left-sidebar Cases hub are what a new user touches,
   // and the Decision assertions above never open them. Verify both:
-  // 1) Right-sidebar Start guide (`data-dockkit-add-tab`) opens `BizSim Cockpit`
-  //    and renders the unified `BizSim` chip + `SegmentedTabs`.
+  // 1) Right-sidebar Start guide (via `data-dockkit-add-tab`, already-open
+  //    Start/开始 tab, or auto-opened BizSim tab) exposes the unified
+  //    `BizSim` chip + `SegmentedTabs`.
   // 2) Left-sidebar `sidebar.panellist` opens the full-width `Cases` hub.
-  const addTabHit = await evaluate(`(() => {
-    const button = document.querySelector('button[data-dockkit-add-tab]');
-    if (!button) return { clicked: false };
-    button.click();
-    return { clicked: true };
+  const tabState = await evaluate(`(() => {
+    const rightTabs = [...document.querySelectorAll('[data-sidebar-right-tab]')];
+    const bizsimTab = rightTabs.find((node) => /^BizSim$/.test((node.innerText || '').trim()));
+    if (bizsimTab) {
+      bizsimTab.click();
+      return { mode: 'bizsim-open' };
+    }
+    const startTab = rightTabs.find((node) => /^(开始|Start)$/.test((node.innerText || '').trim()));
+    if (startTab) {
+      startTab.click();
+      return { mode: 'start-open' };
+    }
+    const addButton = document.querySelector('button[data-dockkit-add-tab]');
+    if (addButton) {
+      addButton.click();
+      return { mode: 'add-tab' };
+    }
+    return { mode: 'missing' };
   })()`);
-  if (!addTabHit.clicked) {
-    throw new Error('the pane add-tab button (data-dockkit-add-tab) was not found; the BizSim guide entry is unreachable');
+  if (tabState.mode === 'missing') {
+    throw new Error('neither data-dockkit-add-tab nor an open Start/BizSim right-sidebar tab was found; the BizSim guide entry is unreachable');
   }
-  let guideHit = null;
-  for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
-    await sleep(500);
-    guideHit = await evaluate(`(() => {
-      const target = /^(BizSim Cockpit|BizSim)$/;
-      const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
-      const hit = nodes.find((node) => target.test((node.innerText || '').trim().split('\\n')[0].trim()));
-      if (!hit) return { clicked: false };
-      hit.click();
-      return { clicked: true };
-    })()`);
-  }
-  if (!guideHit?.clicked) {
-    const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
-    throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`);
+  if (tabState.mode !== 'bizsim-open') {
+    let guideHit = null;
+    for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
+      await sleep(500);
+      guideHit = await evaluate(`(() => {
+        const target = /^(BizSim Cockpit|BizSim)$/;
+        const minLeft = window.innerWidth * 0.35;
+        const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
+        const hit = nodes.find((node) => {
+          const rect = node.getBoundingClientRect();
+          if (rect.width === 0 || rect.left <= minLeft) return false;
+          const firstLine = (node.innerText || '').trim().split('\\n')[0].trim();
+          return target.test(firstLine);
+        });
+        if (!hit) return { clicked: false };
+        hit.click();
+        return { clicked: true };
+      })()`);
+    }
+    if (!guideHit?.clicked) {
+      const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
+      throw new Error(`the guide did not list a BizSim entry; visible entries: ${JSON.stringify(labels)}`);
+    }
   }
 
   let bizsimChip = null;
