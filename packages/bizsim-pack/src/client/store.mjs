@@ -365,14 +365,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
               var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
               runs.forEach(function (run) {
                 if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
-                  passiveBySession[run.sessionId] = {
-                    noCase: false,
-                    data: {
-                      run: { id: run.slug, path: run.path },
-                      readiness: { state: run.ready || 'not_ready' },
-                      ask: { hitl: run.pending ? { type: run.pending } : null },
-                    },
-                  };
+                  passiveBySession[run.sessionId] = { noCase: false, data: { run: { id: run.slug, path: run.path }, readiness: { state: run.ready || 'not_ready' }, ask: { hitl: run.pending ? { type: run.pending } : null } } };
                   notifyPassive(run.sessionId);
                 }
               });
@@ -394,12 +387,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     export function resetStore() {
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
-      store = {};
-      passiveBySession = {};
-      passiveListeners = {};
-      autoOpenedSessions = {};
-      decisionViewCount = 0;
-      decisionViewListeners = [];
-      subscribeHooks = [];
+      store = {}; passiveBySession = {}; passiveListeners = {}; autoOpenedSessions = {};
+      decisionViewCount = 0; decisionViewListeners = []; subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }

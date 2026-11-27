@@ -1401,14 +1401,7 @@ function isCurrent(seq, generation, token) {
               var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
               runs.forEach(function (run) {
                 if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
-                  passiveBySession[run.sessionId] = {
-                    noCase: false,
-                    data: {
-                      run: { id: run.slug, path: run.path },
-                      readiness: { state: run.ready || 'not_ready' },
-                      ask: { hitl: run.pending ? { type: run.pending } : null },
-                    },
-                  };
+                  passiveBySession[run.sessionId] = { noCase: false, data: { run: { id: run.slug, path: run.path }, readiness: { state: run.ready || 'not_ready' }, ask: { hitl: run.pending ? { type: run.pending } : null } } };
                   notifyPassive(run.sessionId);
                 }
               });
@@ -1430,13 +1423,8 @@ function isCurrent(seq, generation, token) {
     function resetStore() {
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
-      store = {};
-      passiveBySession = {};
-      passiveListeners = {};
-      autoOpenedSessions = {};
-      decisionViewCount = 0;
-      decisionViewListeners = [];
-      subscribeHooks = [];
+      store = {}; passiveBySession = {}; passiveListeners = {}; autoOpenedSessions = {};
+      decisionViewCount = 0; decisionViewListeners = []; subscribeHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }
 
@@ -3113,63 +3101,31 @@ function Cases(props) {
   }
   var filtered = filterItems(joined.cases, filter, search);
   var groups = groupCases(filtered, boundRun);
-  var selectedItem = selectedPath
-    ? joined.cases.find(function (item) { return normalizePath(item.row.path) === normalizePath(selectedPath); }) || null
-    : null;
+  var selectedItem = selectedPath ? joined.cases.find(function (item) { return normalizePath(item.row.path) === normalizePath(selectedPath); }) || null : null;
   var openItem = function (item) {
     if (!item || item.row.error) return;
-    openSelected(item.workspace.workspaceId, item.row.path, {
-      view: item.row.session === 'linked',
-      workspacePath: item.workspace.path,
-      sessionId: item.row.sessionId || undefined,
-    });
+    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined });
   };
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
-    return React.createElement(Section, { key: key, title: label },
-      React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
-        return React.createElement(CaseCard, {
-          key: item.row.path,
-          t: t,
-          locale: props.locale,
-          workspace: item.workspace,
-          row: item.row,
-          selected: Boolean(selectedItem) && normalizePath(item.row.path) === normalizePath(selectedItem.row.path),
-          current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
-          busy: opening.id === item.row.path,
-          onSelect: function (nextPath) { setSelectedPath(nextPath); },
-          open: function () { openItem(item); },
-        });
-      })));
+    return React.createElement(Section, { key: key, title: label }, React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
+      return React.createElement(CaseCard, {
+        key: item.row.path, t: t, locale: props.locale, workspace: item.workspace, row: item.row,
+        selected: Boolean(selectedItem) && normalizePath(item.row.path) === normalizePath(selectedItem.row.path),
+        current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
+        busy: opening.id === item.row.path, onSelect: function (nextPath) { setSelectedPath(nextPath); }, open: function () { openItem(item); },
+      });
+    })));
   };
-  var filters = [
-    ['all', 'cases.filterAll'],
-    ['needsYou', 'cases.filterAttention'],
-    ['active', 'cases.filterActive'],
-    ['closed', 'cases.filterClosed'],
-  ];
-  var searchProps = {
-    type: 'search',
-    'aria-label': tr(t, 'cases.searchPlaceholder'),
-    placeholder: tr(t, 'cases.searchPlaceholder'),
-    value: search,
-    onChange: function (event) { setSearch(event && event.target ? event.target.value : ''); },
-  };
+  var filters = [['all', 'cases.filterAll'], ['needsYou', 'cases.filterAttention'], ['active', 'cases.filterActive'], ['closed', 'cases.filterClosed']];
+  var searchProps = { type: 'search', 'aria-label': tr(t, 'cases.searchPlaceholder'), placeholder: tr(t, 'cases.searchPlaceholder'), value: search, onChange: function (event) { setSearch(event && event.target ? event.target.value : ''); } };
   var masterContent = React.createElement('div', { className: 'bsim-cases-master' },
     headBar,
-    React.createElement('div', { className: 'bsim-filter-row', role: 'group', 'aria-label': tr(t, 'cases.title') },
-      filters.map(function (pair) {
-        var active = filter === pair[0];
-        return React.createElement('button', {
-          key: pair[0],
-          type: 'button',
-          'aria-pressed': active,
-          className: 'bsim-filter-pill' + (active ? ' bsim-filter-pill--active' : ''),
-          onClick: function () { setFilter(pair[0]); },
-        }, tr(t, pair[1]));
-      })),
-    React.createElement('div', { className: 'bsim-search-row' },
-      React.createElement(hasDshPrimitives() || (PRIMITIVES && isHostPrimitive(PRIMITIVES.Input)) ? DshInput : 'input', searchProps)),
+    React.createElement('div', { className: 'bsim-filter-row', role: 'group', 'aria-label': tr(t, 'cases.title') }, filters.map(function (pair) {
+      var active = filter === pair[0];
+      return React.createElement('button', { key: pair[0], type: 'button', 'aria-pressed': active, className: 'bsim-filter-pill' + (active ? ' bsim-filter-pill--active' : ''), onClick: function () { setFilter(pair[0]); } }, tr(t, pair[1]));
+    })),
+    React.createElement('div', { className: 'bsim-search-row' }, React.createElement(hasDshPrimitives() || (PRIMITIVES && isHostPrimitive(PRIMITIVES.Input)) ? DshInput : 'input', searchProps)),
     view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error') + ': ' + view.error, retryButton) : null,
     opening.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error) : null,
     joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
@@ -3178,21 +3134,11 @@ function Cases(props) {
     renderGroup('active', tr(t, 'cases.active'), groups.active),
     renderGroup('closed', tr(t, 'cases.closed'), groups.closed));
   return React.createElement('section', {
-    className: 'bsim-cases-page' + (selectedItem ? ' bsim-cases-page--detail' : ''),
-    'aria-label': tr(t, 'cases.title'),
-    onKeyDown: function (event) {
-      if (event && event.key === 'Escape' && selectedItem) setSelectedPath(null);
-    },
+    className: 'bsim-cases-page' + (selectedItem ? ' bsim-cases-page--detail' : ''), 'aria-label': tr(t, 'cases.title'),
+    onKeyDown: function (event) { if (event && event.key === 'Escape' && selectedItem) setSelectedPath(null); },
   },
   masterContent,
-  React.createElement(CaseDetailPane, {
-    t: t,
-    selected: selectedItem,
-    openDocument: props.openDocument,
-    busy: Boolean(selectedItem && opening.id === selectedItem.row.path),
-    open: function () { openItem(selectedItem); },
-    close: function () { setSelectedPath(null); },
-  }));
+  React.createElement(CaseDetailPane, { t: t, selected: selectedItem, openDocument: props.openDocument, busy: Boolean(selectedItem && opening.id === selectedItem.row.path), open: function () { openItem(selectedItem); }, close: function () { setSelectedPath(null); } }));
 }
 
 // Client module: surfaces/actions.js.
