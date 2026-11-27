@@ -390,7 +390,7 @@ function exceptionOf(phase, state, pev) {
   if (phase.id === 'reviewed' && pev && pev.verdict === 'fail') {
     return { key: 'validation', params: { iteration: pev.iteration } };
   }
-  if (state.status === 'blocked') return { key: 'blocked' };
+  if (state.status === 'blocked' && phase.state === 'blocked') return { key: 'blocked' };
   if (phase.stage === 'blocked') return { key: 'gate' };
   return null;
 }

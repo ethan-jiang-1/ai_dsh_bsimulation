@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P2
-fix: none
+fix: process-blocked-exception-active-phase-only
 ---
 
 # BUG-309: 运行阻塞时 Process 页向全部 8 个阶段重复附加运行已暂停红字告警
@@ -46,12 +46,22 @@ fix: none
 
 ## 红绿证据
 
-- 先红:待修复变更补充
-- 后绿:待修复变更补充
-- 变异:`pnpm backlog:prove-red BUG-309-process-blocked-stamps-all-phases`
+- 先红: `node --test tests/lib/cockpit/cockpit-process.spec.mjs` (`buildProcessDetail attaches blocked exception only to the active blocked phase` FAIL: `intake (done)` carried `{ key: 'blocked' }`)
+- 后绿: `node --test tests/lib/cockpit/cockpit-process.spec.mjs tests/contracts/cockpit-documents.spec.mjs` 43/43 PASS + `pnpm typecheck` PASS
+- 变异: `pnpm backlog:prove-red BUG-309-process-blocked-stamps-all-phases`
 
 ```diff
-pending
+diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
+index 9cfaa78b..c90955de 100644
+--- b/packages/bizsim-pack/src/cockpit/process.mjs
++++ a/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -391,5 +391,5 @@ function exceptionOf(phase, state, pev) {
+     return { key: 'validation', params: { iteration: pev.iteration } };
+   }
+-  if (state.status === 'blocked' && phase.state === 'blocked') return { key: 'blocked' };
++  if (state.status === 'blocked') return { key: 'blocked' };
+   if (phase.stage === 'blocked') return { key: 'gate' };
+   return null;
 ```
 
 ## 修复关联

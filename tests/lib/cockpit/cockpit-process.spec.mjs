@@ -418,3 +418,18 @@ test('the process steps report unreadable, not ran, when an artifact is a direct
   const degraded = buildProjection(runDir);
   assert.equal(degraded.process.steps.find((step) => step.id === 'basis').state, 'unreadable');
 });
+
+test('buildProcessDetail attaches blocked exception only to the active blocked phase', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'simulated';
+    state.status = 'blocked';
+  });
+  const detail = buildProcessDetail(runDir, readState(runDir));
+  const simulated = detail.phases.find((phase) => phase.id === 'simulated');
+  assert.equal(simulated.state, 'blocked');
+  assert.deepEqual(simulated.exception, { key: 'blocked' }, 'active blocked phase receives blocked exception');
+  for (const phase of detail.phases.filter((p) => p.id !== 'simulated')) {
+    assert.equal(phase.exception, null, `non-blocked phase ${phase.id} (${phase.state}) must not carry blocked exception`);
+  }
+});
