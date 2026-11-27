@@ -5,8 +5,8 @@
       config:
         id: lead
         name: BizSim Lead
-        description: 商业推演主编——BP 立项、组队、综合、PEV 编排与决策简报交付
-        order: 1
+        description: "BizSim Lead — Business plan simulation, review, and decision brief delivery / 商业推演主编：BP 立项、推演复核与决策简报交付"
+        order: 0
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

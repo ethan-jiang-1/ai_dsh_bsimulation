@@ -5,8 +5,8 @@
       config:
         id: analyst
         name: BizSim Analyst
-        description: 域分析——按任务书的 lens 做市场/财务/运营分析，只写自己的 work 文件
-        order: 2
+        description: "Internal subagent (spawned by BizSim Lead) — Market, finance, and operations analysis / 内部子代理（由 Lead 调度）：市场、财务与运营分析"
+        order: 91
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

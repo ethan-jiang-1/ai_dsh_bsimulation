@@ -5,8 +5,8 @@
       config:
         id: panelist
         name: BizSim Panelist
-        description: 独立专家评审——只读冻结 brief，写一份 verdict；不互看、不问人
-        order: 4
+        description: "Internal subagent (spawned by BizSim Lead) — Independent expert panel review / 内部子代理（由 Lead 调度）：独立专家评审"
+        order: 93
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

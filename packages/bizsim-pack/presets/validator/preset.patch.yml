@@ -5,8 +5,8 @@
       config:
         id: validator
         name: BizSim Validator
-        description: PEV 独立验证——按 PLAN 的 hooks 验证 assessment 或 candidate，只写 VALIDATE
-        order: 5
+        description: "Internal subagent (spawned by BizSim Lead) — Independent verification of simulation results / 内部子代理（由 Lead 调度）：独立复核推演结果"
+        order: 94
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

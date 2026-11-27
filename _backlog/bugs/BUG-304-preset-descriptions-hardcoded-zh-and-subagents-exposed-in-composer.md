@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-27
 severity: P2
-fix: none
+fix: presets-localized-and-worker-scoping
 ---
 
 # BUG-304: Preset 描述硬编码中文且 4 个内部子代理预设穿插暴露在主对话选择器
@@ -42,9 +42,77 @@ fix: none
 
 ## 红绿证据
 
-- 先红: inspect Composer preset dropdown (`runtime/e2e/audit-r3/wave2/01-preset-dropdown-zh.png`) -> 5 presets interleaved across built-ins with hardcoded ZH + raw internal terms
-- 后绿: pending fix
-- 变异: pending fix
+- 先红: `node --test tests/contracts/presets.spec.mjs` -> fail 1/10 (`lead order must avoid DSH built-in 1..4 interleaving`)
+- 后绿: `node --test tests/contracts/presets.spec.mjs tests/contracts/surface.spec.mjs tests/contracts/executive-language.spec.mjs && pnpm typecheck` -> 17/17 PASS + typecheck PASS
+- 变异: `pnpm backlog:prove-red BUG-304-preset-descriptions-hardcoded-zh-and-subagents-exposed-in-composer`
+
+```diff
+diff --git b/packages/bizsim-pack/presets/analyst/preset.patch.yml a/packages/bizsim-pack/presets/analyst/preset.patch.yml
+index 4c31e20d..89124bdd 100644
+--- b/packages/bizsim-pack/presets/analyst/preset.patch.yml
++++ a/packages/bizsim-pack/presets/analyst/preset.patch.yml
+@@ -6,6 +6,6 @@
+         id: analyst
+         name: BizSim Analyst
+-        description: "Internal subagent (spawned by BizSim Lead) — Market, finance, and operations analysis / 内部子代理（由 Lead 调度）：市场、财务与运营分析"
+-        order: 91
++        description: 域分析——按任务书的 lens 做市场/财务/运营分析，只写自己的 work 文件
++        order: 2
+         plugins:
+           - id: persona
+diff --git b/packages/bizsim-pack/presets/critic/preset.patch.yml a/packages/bizsim-pack/presets/critic/preset.patch.yml
+index e4c7e5ce..3eb799b8 100644
+--- b/packages/bizsim-pack/presets/critic/preset.patch.yml
++++ a/packages/bizsim-pack/presets/critic/preset.patch.yml
+@@ -6,6 +6,6 @@
+         id: critic
+         name: BizSim Critic
+-        description: "Internal subagent (spawned by BizSim Lead) — Red-team risk and evidence review / 内部子代理（由 Lead 调度）：红队风险与证据审查"
+-        order: 92
++        description: 红队与证据审查——找失败模式、kill criteria 和不可靠结论；静默工作
++        order: 3
+         plugins:
+           - id: persona
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index 47a7e3a7..a8df28f0 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -6,6 +6,6 @@
+         id: lead
+         name: BizSim Lead
+-        description: "BizSim Lead — Business plan simulation, review, and decision brief delivery / 商业推演主编：BP 立项、推演复核与决策简报交付"
+-        order: 0
++        description: 商业推演主编——BP 立项、组队、综合、PEV 编排与决策简报交付
++        order: 1
+         plugins:
+           - id: persona
+diff --git b/packages/bizsim-pack/presets/panelist/preset.patch.yml a/packages/bizsim-pack/presets/panelist/preset.patch.yml
+index b6c4a8bc..c4d749a1 100644
+--- b/packages/bizsim-pack/presets/panelist/preset.patch.yml
++++ b/packages/bizsim-pack/presets/panelist/preset.patch.yml
+@@ -6,6 +6,6 @@
+         id: panelist
+         name: BizSim Panelist
+-        description: "Internal subagent (spawned by BizSim Lead) — Independent expert panel review / 内部子代理（由 Lead 调度）：独立专家评审"
+-        order: 93
++        description: 独立专家评审——只读冻结 brief，写一份 verdict；不互看、不问人
++        order: 4
+         plugins:
+           - id: persona
+diff --git b/packages/bizsim-pack/presets/validator/preset.patch.yml a/packages/bizsim-pack/presets/validator/preset.patch.yml
+index e218b43e..501091fe 100644
+--- b/packages/bizsim-pack/presets/validator/preset.patch.yml
++++ b/packages/bizsim-pack/presets/validator/preset.patch.yml
+@@ -6,6 +6,6 @@
+         id: validator
+         name: BizSim Validator
+-        description: "Internal subagent (spawned by BizSim Lead) — Independent verification of simulation results / 内部子代理（由 Lead 调度）：独立复核推演结果"
+-        order: 94
++        description: PEV 独立验证——按 PLAN 的 hooks 验证 assessment 或 candidate，只写 VALIDATE
++        order: 5
+         plugins:
+           - id: persona
+```
 
 ## 修复关联
 

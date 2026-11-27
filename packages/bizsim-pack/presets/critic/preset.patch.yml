@@ -5,8 +5,8 @@
       config:
         id: critic
         name: BizSim Critic
-        description: 红队与证据审查——找失败模式、kill criteria 和不可靠结论；静默工作
-        order: 3
+        description: "Internal subagent (spawned by BizSim Lead) — Red-team risk and evidence review / 内部子代理（由 Lead 调度）：红队风险与证据审查"
+        order: 92
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

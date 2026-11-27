@@ -160,3 +160,25 @@ test('the simulate skill names the four PANEL.md sections', () => {
     assert.match(skill, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `simulate must name ${heading}`);
   }
 });
+
+test('presets define localized descriptions and avoid exposing internal worker presets without clear framing', () => {
+  const expectedOrders = { lead: 0, analyst: 91, critic: 92, panelist: 93, validator: 94 };
+  const jargon = /\b(?:PLAN|VALIDATE|PEV)\b|\b(?:lens|kill criteria|hooks|verdict)\b|work\s*文件/;
+  for (const [role, expectedOrder] of Object.entries(expectedOrders)) {
+    const raw = preset(role);
+    const orderMatch = raw.match(/^\s{8}order:\s*(\d+)\s*$/m);
+    assert.ok(orderMatch, `${role} preset must declare explicit order under config`);
+    assert.equal(Number(orderMatch[1]), expectedOrder, `${role} order must avoid DSH built-in 1..4 interleaving`);
+
+    const descMatch = raw.match(/^\s{8}description:\s*(.+)\s*$/m);
+    assert.ok(descMatch, `${role} preset must declare a user-facing description`);
+    const desc = descMatch[1].trim().replace(/^"(.*)"$/, '$1');
+    assert.match(desc, /[A-Za-z]{3,}/, `${role} description must include English copy for non-ZH UIs`);
+    assert.match(desc, /\p{Script=Han}/u, `${role} description must include Chinese copy for ZH UIs`);
+    assert.doesNotMatch(desc, jargon, `${role} description must avoid internal workflow jargon`);
+    if (role !== 'lead') {
+      assert.match(desc, /Internal subagent/, `${role} description must mark internal subagent scope in English`);
+      assert.match(desc, /内部子代理/, `${role} description must mark internal subagent scope in Chinese`);
+    }
+  }
+});
