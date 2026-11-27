@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 import { loadClientBundle } from '../helpers/client-bundle.mjs';
 import { CASES_ID } from '../../packages/bizsim-pack/src/client/constants.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
+import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 
 // The Cases home is client state: these mount the surface with the hook runtime
 // and a fake fetch, so they are contracts (a fake React runtime is not an e2e
@@ -307,6 +309,114 @@ test('Cases card supports keyboard activation and Escape dismisses preview witho
   } finally {
     if (client) client.runtime.dispose();
     globalThis.document = prevDoc;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails', async () => {
+  assert.equal(typeof ZH['cases.picking'], 'string');
+  assert.ok(ZH['cases.picking'].length > 0 && ZH['cases.picking'] !== ZH['new.submitting'], 'zh has distinct cases.picking copy');
+  assert.equal(typeof EN['cases.picking'], 'string');
+  assert.ok(EN['cases.picking'].length > 0 && EN['cases.picking'] !== EN['new.submitting'], 'en has distinct cases.picking copy');
+  assert.equal(typeof ZH['cases.pickUnavailable'], 'string');
+  assert.ok(ZH['cases.pickUnavailable'].length > 0, 'zh has cases.pickUnavailable guidance');
+  assert.equal(typeof EN['cases.pickUnavailable'], 'string');
+  assert.ok(EN['cases.pickUnavailable'].length > 0, 'en has cases.pickUnavailable guidance');
+
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ cases: [] }) });
+
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    }
+    const nextProps = node.props && node.props.children !== undefined
+      ? { ...node.props, children: expand(node.props.children) }
+      : node.props;
+    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    if (ch !== undefined) findAll(ch, pred, out);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  const buttonText = (btn) => JSON.stringify(btn?.kids ?? btn?.props?.children ?? '');
+  const findPickBtn = (tree) => findAll(tree, (n) => n.type === 'button' && /cases\.pickProject|cases\.picking|new\.submitting/.test(buttonText(n)))[0];
+
+  try {
+    // 1. Stalled picker: displays cases.picking (never new.submitting), then recovers on timeout
+    {
+      const client = casesClient([]);
+      try {
+        const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+        const props = { ...surface.props, pickProject: () => new Promise(() => {}), pickTimeoutMs: 40 };
+        const initial = expand(await settle(client.runtime, surface.type, props));
+        const btn = findPickBtn(initial);
+        assert.ok(btn, 'empty-workspace Cases renders pickProject button');
+        assert.equal(Boolean(btn.props.disabled), false, 'pick button starts enabled');
+        btn.props.onClick();
+
+        const busyTree = expand(client.runtime.render(surface.type, props));
+        const busyBtn = findPickBtn(busyTree);
+        assert.ok(busyBtn, 'busy pick button remains rendered');
+        assert.equal(busyBtn.props.disabled, true, 'pick button disables while awaiting picker');
+        assert.match(buttonText(busyBtn), /cases\.picking/, 'busy button displays cases.picking');
+        assert.doesNotMatch(buttonText(busyBtn), /new\.submitting/, 'busy button must not reuse new.submitting');
+
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        const recoveredTree = expand(await settle(client.runtime, surface.type, props));
+        const recoveredBtn = findPickBtn(recoveredTree);
+        assert.equal(Boolean(recoveredBtn.props.disabled), false, 'stalled picker recovers button to enabled state');
+        assert.match(buttonText(recoveredBtn), /cases\.pickProject/, 'recovered button returns to cases.pickProject copy');
+        assert.match(JSON.stringify(recoveredTree), /cases\.pickUnavailable/, 'stalled picker shows unavailable guidance');
+      } finally {
+        client.runtime.dispose();
+      }
+    }
+
+    // 2. Canceled picker (`null`): restores button and shows cases.pickCanceled
+    {
+      const client = casesClient([]);
+      try {
+        const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+        const props = { ...surface.props, pickProject: () => Promise.resolve(null), pickTimeoutMs: 500 };
+        const initial = expand(await settle(client.runtime, surface.type, props));
+        findPickBtn(initial).props.onClick();
+        const after = expand(await settle(client.runtime, surface.type, props));
+        const afterBtn = findPickBtn(after);
+        assert.equal(Boolean(afterBtn.props.disabled), false, 'canceled picker keeps button enabled');
+        assert.match(JSON.stringify(after), /cases\.pickCanceled/, 'null return shows cases.pickCanceled');
+        assert.doesNotMatch(JSON.stringify(after), /cases\.pickFailed/, 'null return does not show failure banner');
+      } finally {
+        client.runtime.dispose();
+      }
+    }
+
+    // 3. Rejected picker: restores button and surfaces error message
+    {
+      const client = casesClient([]);
+      try {
+        const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+        const props = { ...surface.props, pickProject: () => Promise.reject(new Error('picker boom')), pickTimeoutMs: 500 };
+        const initial = expand(await settle(client.runtime, surface.type, props));
+        findPickBtn(initial).props.onClick();
+        const after = expand(await settle(client.runtime, surface.type, props));
+        const afterBtn = findPickBtn(after);
+        assert.equal(Boolean(afterBtn.props.disabled), false, 'failed picker restores button to enabled state');
+        assert.match(JSON.stringify(after), /cases\.pickFailed/, 'rejection shows cases.pickFailed');
+        assert.match(JSON.stringify(after), /picker boom/, 'rejection surfaces error message');
+      } finally {
+        client.runtime.dispose();
+      }
+    }
+  } finally {
     globalThis.fetch = prevFetch;
   }
 });

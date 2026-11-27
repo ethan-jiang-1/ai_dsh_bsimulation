@@ -418,8 +418,10 @@ var ZH = {
       'cases.empty': '还没有案件工作区',
       'cases.entryHint': '开始一个新推演：新会话 → 贴 BP',
       'cases.pickProject': '选择项目目录',
+      'cases.picking': '正在选择目录…',
       'cases.pickHint': '选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。',
       'cases.pickFailed': '选择或登记项目目录失败',
+      'cases.pickUnavailable': '当前浏览器无法打开系统目录选择器，请点击左侧边栏工作区旁的「+」添加项目目录。',
       'cases.pickCanceled': '已取消，没有写入任何内容',
       'cases.notRun': '另有工作区不是案件',
       'cases.refresh': '刷新',
@@ -719,8 +721,10 @@ var EN = {
       'cases.empty': 'No case workspaces yet',
       'cases.entryHint': 'Start a new run: new session → paste the BP',
       'cases.pickProject': 'Choose a project folder',
+      'cases.picking': 'Selecting folder…',
       'cases.pickHint': 'Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.',
       'cases.pickFailed': 'Could not choose or register the project folder',
+      'cases.pickUnavailable': 'The native folder picker is unavailable in this browser. Click "+" next to Workspaces in the left sidebar to add a project folder.',
       'cases.pickCanceled': 'Canceled; nothing was written',
       'cases.notRun': 'Other workspaces are not cases',
       'cases.refresh': 'Refresh',
@@ -2935,6 +2939,18 @@ function Cases(props) {
   var pickState = React.useState({ busy: false, error: null, canceled: false, workspace: null });
   var picking = pickState[0];
   var setPicking = pickState[1];
+  var pickGuardRef = React.useRef({ mounted: true, timer: null, seq: 0 });
+  React.useEffect(function () {
+    var guard = pickGuardRef.current;
+    guard.mounted = true;
+    return function () {
+      guard.mounted = false;
+      if (guard.timer) {
+        clearTimeout(guard.timer);
+        guard.timer = null;
+      }
+    };
+  }, []);
   var retry = function () { setRefresh(refresh + 1); };
   var retryButton = React.createElement('div', { style: { marginTop: 6 } },
     React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
@@ -3004,16 +3020,58 @@ function Cases(props) {
           className: 'bsim-button bsim-button--primary',
           disabled: picking.busy || typeof props.pickProject !== 'function',
           onClick: function () {
-            if (typeof props.pickProject !== 'function') return;
+            if (picking.busy || typeof props.pickProject !== 'function') return;
+            var guard = pickGuardRef.current;
+            guard.seq += 1;
+            var activeSeq = guard.seq;
+            if (guard.timer) {
+              clearTimeout(guard.timer);
+              guard.timer = null;
+            }
+            var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0
+              ? props.pickTimeoutMs
+              : 10000;
+            var settled = false;
             setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
-            Promise.resolve(props.pickProject()).then(function (picked) {
-              setPicking({ busy: false, error: null, canceled: picked === null, workspace: picked || picking.workspace });
+            guard.timer = setTimeout(function () {
+              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+              settled = true;
+              guard.timer = null;
+              setPicking(function (prev) {
+                return { busy: false, error: tr(t, 'cases.pickUnavailable'), canceled: false, workspace: prev.workspace };
+              });
+            }, timeoutMs);
+            Promise.resolve().then(function () {
+              return props.pickProject();
+            }).then(function (picked) {
+              if (guard.timer && guard.seq === activeSeq) {
+                clearTimeout(guard.timer);
+                guard.timer = null;
+              }
+              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+              settled = true;
+              setPicking(function (prev) {
+                return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace };
+              });
               if (picked) retry();
             }).catch(function (error) {
-              setPicking({ busy: false, error: error && error.message ? error.message : String(error), canceled: false, workspace: picking.workspace });
+              if (guard.timer && guard.seq === activeSeq) {
+                clearTimeout(guard.timer);
+                guard.timer = null;
+              }
+              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+              settled = true;
+              setPicking(function (prev) {
+                return {
+                  busy: false,
+                  error: error && error.message ? error.message : String(error),
+                  canceled: false,
+                  workspace: prev.workspace,
+                };
+              });
             });
           },
-        }, picking.busy ? tr(t, 'new.submitting') : tr(t, 'cases.pickProject'))),
+        }, picking.busy ? tr(t, 'cases.picking') : tr(t, 'cases.pickProject'))),
       picking.canceled ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickCanceled')) : null,
       picking.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'cases.pickFailed') + ': ' + picking.error) : null,
       joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
