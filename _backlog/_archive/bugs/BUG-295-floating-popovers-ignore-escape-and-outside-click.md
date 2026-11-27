@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: popover-escape-and-outside-dismiss
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - SessionHeaderChip popover and SettingsEntry pace menu close on Escape and outside pointerdown) -> GREEN
 ---
 
 # BUG-295: 顶栏与 Composer 两个悬浮菜单在打开后无法按 Esc 或点击外部关闭
