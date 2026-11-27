@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-27
 severity: P1
 fix: default-workspace-and-runset-guard
+review: agent
+reviewed: 2026-11-27
+reviewer: agent
+review_note: backlog:prove-red RED (not ok 1 - DSH Documents default-workspace and directories containing .desk/state.json are handled cleanly) -> GREEN
 ---
 
 # BUG-293: DSH 真实默认工作区未命中白名单且被 .desk/state.json 误判为 run set 致首屏仍报未读取
