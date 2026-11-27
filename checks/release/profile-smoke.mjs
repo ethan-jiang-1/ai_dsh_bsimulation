@@ -314,6 +314,15 @@ try {
   const rows = assertRows(config, 'tarball profile');
   const hostVersion = dsh(['--version'], env).trim().replace(/^dsh\s+/, '');
   const surface = surfaceOf({ packRoot: installedRoot, configText: config, hostVersion });
+  if (surface.sizes.presets.lead.patchBytes > 6200) {
+    throw new Error(`lead preset patchBytes (${surface.sizes.presets.lead.patchBytes}) exceeds resident budget 6200`);
+  }
+  if (surface.sizes.totals.patchBytes > 16500) {
+    throw new Error(`total preset patchBytes (${surface.sizes.totals.patchBytes}) exceeds resident budget 16500`);
+  }
+  if (surface.sizes.totals.skillCatalogBytes > 2200) {
+    throw new Error(`total skillCatalogBytes (${surface.sizes.totals.skillCatalogBytes}) exceeds resident budget 2200`);
+  }
   const surfaceFile = path.join(root, 'snapshots/surface/assembled.json');
   if (process.argv.includes('--record-surface')) {
     fs.mkdirSync(path.dirname(surfaceFile), { recursive: true });

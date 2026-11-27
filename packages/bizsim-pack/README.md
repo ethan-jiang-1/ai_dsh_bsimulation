@@ -191,6 +191,10 @@ is, not what the UI should prefer.
 
 `finance` is not a preset in v1; add it only when a calculator tool face is
 required (see [decisions](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/reference/decisions.md) D3 and [openspec/triggers.md](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/openspec/triggers.md) T-001).
+Resident context stays bounded: each role patch carries only its core persona
+boundary and skill catalog summaries (`lead` patch `<= 6,200 B`, total patches
+`<= 16,500 B`, total catalog `<= 2,200 B`), while detailed phase procedures and
+case manuals load on demand from `presets/<role>/skills/` and `scaffold/`.
 
 ## Upgrade and uninstall
 
@@ -301,7 +305,7 @@ record; `bsim clean` removes the record and nothing else.
 
 - **DSH**: `engines.dsh: ">=0.2.1-rc.5 <0.3.0"` (a tested range); keyless
   install/doctor has been exercised against the pinned `dsh-v0.2.1-rc.5` source.
-  The FAQ baseline is `dsh-v0.2.1-rc.3`; a real page/model turn is separate
+  The FAQ baseline is `dsh-v0.2.1-rc.5`; a real page/model turn is separate
   evidence and is not claimed by this pack.
 - **Node**: `^22.19.0 || >=24.0.0`.
 - **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;

@@ -24,3 +24,13 @@ test('the client registers both dictionaries and never forces a locale', () => {
   assert.match(source, /function localeOf\(/, 'the client reads the host locale');
   assert.doesNotMatch(source, /setLocale\(/, 'the locale service owns the preference; the plugin must not force it');
 });
+
+test('upstream @deepseek-ai/dsh-client-locale Config schema exposes only preference so wholesale row override is safe', async () => {
+  const { Config } = await import('@deepseek-ai/dsh-client-locale');
+  assert.ok(Config && typeof Config.dict === 'object', 'expected Schemastery object Config on @deepseek-ai/dsh-client-locale');
+  assert.deepEqual(
+    Object.keys(Config.dict),
+    ['preference'],
+    'upstream locale Config gained or renamed fields; review cordis.patch.yml wholesale - id: locale override',
+  );
+});

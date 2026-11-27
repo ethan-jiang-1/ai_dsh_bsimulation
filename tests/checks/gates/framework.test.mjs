@@ -13,6 +13,74 @@ test('pack manifest, presets, and skills are complete', () => {
   assert.equal(result.ok, true, result.errors.join('; '));
 });
 
+test('checkPack enforces exact peerDependencies and root devDependencies mirroring against patches and client.inject', async () => {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-peers-'));
+  try {
+    fs.cpSync(path.join(root, 'packages/bizsim-pack'), path.join(tmp, 'packages/bizsim-pack'), {
+      recursive: true,
+      filter: (src) => !src.includes('node_modules'),
+    });
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(tmp, 'package.json'));
+    fs.mkdirSync(path.join(tmp, 'vendor'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'vendor/MANIFEST.json'), path.join(tmp, 'vendor/MANIFEST.json'));
+
+    const baseline = checkPack(tmp);
+    assert.equal(baseline.ok, true, `expected clean fixture to pass, got: ${baseline.errors.join('; ')}`);
+
+    // Missing mounted package in peerDependencies -> RED
+    const packPkgPath = path.join(tmp, 'packages/bizsim-pack/package.json');
+    const packPkg = JSON.parse(fs.readFileSync(packPkgPath, 'utf8'));
+    delete packPkg.peerDependencies['@deepseek-ai/dsh-tool-subagent-control'];
+    packPkg.peerDependencies['@deepseek-ai/dsh-agent-preset-registry'] = '>=0.2.1-rc.5';
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
+    const peerDrift = checkPack(tmp);
+    assert.equal(peerDrift.ok, false, 'missing/unmounted peerDependencies must fail checkPack');
+    assert.match(peerDrift.errors.join('; '), /peerDependencies missing @deepseek-ai\/dsh-tool-subagent-control/);
+    assert.match(peerDrift.errors.join('; '), /peerDependencies declares unmounted @deepseek-ai\/dsh-agent-preset-registry/);
+
+    // Restore pack package.json, then inject retired experimental agent-team into root devDependencies -> RED
+    fs.copyFileSync(path.join(root, 'packages/bizsim-pack/package.json'), packPkgPath);
+    const rootPkgPath = path.join(tmp, 'package.json');
+    const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
+    rootPkg.devDependencies['@deepseek-ai/dsh-experimental-agent-team'] = 'workspace:*';
+    delete rootPkg.devDependencies['@deepseek-ai/dsh-client-locale'];
+    fs.writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
+    const rootDrift = checkPack(tmp);
+    assert.equal(rootDrift.ok, false, 'root devDependencies drift must fail checkPack');
+    assert.match(rootDrift.errors.join('; '), /root devDependencies missing workspace mirror for @deepseek-ai\/dsh-client-locale/);
+    assert.match(rootDrift.errors.join('; '), /retired.*@deepseek-ai\/dsh-experimental-agent-team/);
+
+    // Missing root package.json fails closed instead of silently skipping root checks
+    fs.unlinkSync(rootPkgPath);
+    const missingRoot = checkPack(tmp);
+    assert.equal(missingRoot.ok, false, 'missing root package.json must fail checkPack');
+    assert.match(missingRoot.errors.join('; '), /missing package\.json/);
+    fs.copyFileSync(path.join(root, 'package.json'), rootPkgPath);
+
+    // Wrong types: non-string/directory patch entries, empty client.inject, non-string peer range, malformed JSON, file-as-presets
+    const malformedPkg = JSON.parse(fs.readFileSync(packPkgPath, 'utf8'));
+    malformedPkg.dsh.bundle.patch = [null, './presets'];
+    malformedPkg.dsh.client.inject = [];
+    malformedPkg.peerDependencies['@deepseek-ai/dsh-client-locale'] = 123;
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(malformedPkg, null, 2)}\n`);
+    const wrongTypes = checkPack(tmp);
+    assert.equal(wrongTypes.ok, false, 'wrong manifest field types must fail checkPack cleanly without throwing');
+    assert.match(wrongTypes.errors.join('; '), /dsh\.bundle\.patch entries must be non-empty strings/);
+    assert.match(wrongTypes.errors.join('; '), /bundle patch missing: \.\/presets/);
+    assert.match(wrongTypes.errors.join('; '), /dsh\.client\.inject must be a non-empty array of non-empty strings/);
+    assert.match(wrongTypes.errors.join('; '), /peerDependencies\[@deepseek-ai\/dsh-client-locale\]/);
+
+    // Invalid JSON in pack package.json returns structured error, never raw SyntaxError
+    fs.writeFileSync(packPkgPath, '{ invalid json\n');
+    const badJson = checkPack(tmp);
+    assert.equal(badJson.ok, false);
+    assert.match(badJson.errors.join('; '), /invalid JSON in packages\/bizsim-pack\/package\.json/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('workspace templates are present and contain no FINAL.md', () => {
   const result = checkWorkspace(root);
   assert.equal(result.ok, true, result.errors.join('; '));

@@ -41,7 +41,7 @@ generated run-local resolver; it is not an install or launch entry
 | Entry form (`apply`, no mixed default) | load-time break | `src/index.js` exports `apply`; host row loads it |
 | Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
 | Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
-| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.mjs` requires the bound and the pinned host |
+| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.mjs` requires the bound, the pinned host, exact patch-to-`peerDependencies` parity, and root `devDependencies` workspace mirroring |
 | Declared `Config` validates | row skipped | no `Config` on the Host half; presets are static rows |
 | Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
 

@@ -210,9 +210,10 @@ export function marketIndexProblems({ indexPath, manifest }) {
   return problems;
 }
 
-export function checkRelease(root) {
+export function checkRelease(root, { skip = [] } = {}) {
   const errors = [];
   const warnings = [];
+  const skipPack = Array.isArray(skip) && skip.includes('pack-artifact');
 
   const readVersion = (rel) => {
     try {
@@ -334,8 +335,9 @@ export function checkRelease(root) {
         } catch (error) {
           warnings.push(`cannot verify artifact cut commit ${artifactCommit}: ${String(error.stderr ?? error.message).trim()}`);
         }
-        errors.push(...artifactSourceLagProblems({ artifactCommit, packSourceChanged: drift.length > 0 }));
-        for (const finding of drift) errors.push(`artifact cut-commit drift: ${finding}`);
+        const lagTarget = skipPack ? warnings : errors;
+        lagTarget.push(...artifactSourceLagProblems({ artifactCommit, packSourceChanged: drift.length > 0 }));
+        for (const finding of drift) lagTarget.push(`artifact cut-commit drift: ${finding}`);
       }
     }
   }

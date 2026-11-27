@@ -54,4 +54,7 @@ type: Task
 
 ## 落地关联
 
-- change: `pack-peers-and-context-budget` (proposed)
+- change: `pack-peers-and-context-budget` (applied)
+- AC1: `tests/checks/gates/framework.test.mjs` :: `checkPack enforces exact peerDependencies and root devDependencies mirroring against patches and client.inject`
+- AC2: `tests/contracts/presets.spec.mjs` :: `assembled resident prompt surface stays within lead, total patch, and skill catalog byte ceilings`
+- AC3: `tests/contracts/locale-default.spec.mjs` :: `upstream @deepseek-ai/dsh-client-locale Config schema exposes only preference so wholesale row override is safe`

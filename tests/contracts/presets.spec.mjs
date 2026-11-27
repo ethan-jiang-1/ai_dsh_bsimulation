@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { surfaceOf } from '../../tools/evidence/surface.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const preset = (role) => fs.readFileSync(path.join(root, `packages/bizsim-pack/presets/${role}/preset.patch.yml`), 'utf8');
@@ -181,4 +182,20 @@ test('presets define localized descriptions and avoid exposing internal worker p
       assert.match(desc, /内部子代理/, `${role} description must mark internal subagent scope in Chinese`);
     }
   }
+});
+
+test('assembled resident prompt surface stays within lead, total patch, and skill catalog byte ceilings', () => {
+  const { sizes } = surfaceOf({ packRoot: path.join(root, 'packages/bizsim-pack') });
+  assert.ok(
+    sizes.presets.lead.patchBytes <= 6200,
+    `lead preset patchBytes (${sizes.presets.lead.patchBytes}) exceeds resident budget 6200`,
+  );
+  assert.ok(
+    sizes.totals.patchBytes <= 16500,
+    `total preset patchBytes (${sizes.totals.patchBytes}) exceeds resident budget 16500`,
+  );
+  assert.ok(
+    sizes.totals.skillCatalogBytes <= 2200,
+    `total skillCatalogBytes (${sizes.totals.skillCatalogBytes}) exceeds resident budget 2200`,
+  );
 });

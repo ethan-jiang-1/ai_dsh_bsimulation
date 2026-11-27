@@ -34,9 +34,9 @@
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/package.json`, `package.json`, `pnpm-lock.yaml`, `checks/gates/pack.mjs`, `packages/bizsim-pack/presets/lead/preset.patch.yml`, `packages/bizsim-pack/README.md`, `checks/release/profile-smoke.mjs`, `snapshots/surface/assembled.json`, `docs/reference/spec-trace.md`
-- Compatibility: 仅收敛依赖元数据与精简常驻提示词冗余文字；`run_schema_version` 与既有案件兼容性不变（发布前将统一通过 `pnpm export-dist` 刷新分发产物摘要）。
-- Acceptance: `pnpm verify:fast`、`pnpm test:spec`、`pnpm test:checks` 与 `pnpm surface:record` 全绿。
+- Owner files: `packages/bizsim-pack/package.json`, `package.json`, `pnpm-lock.yaml`, `checks/gates/pack.mjs`, `packages/bizsim-pack/presets/lead/preset.patch.yml`, `packages/bizsim-pack/README.md`, `checks/release/profile-smoke.mjs`, `snapshots/surface/assembled.json`, `_dist/安装手册.md`, `checks/release/artifact-manifest.json`, `docs/reference/spec-trace.md`
+- Compatibility: 仅收敛依赖元数据与精简常驻提示词冗余文字；`run_schema_version` 与既有案件兼容性不变，并同步运行 `pnpm export-dist` 刷新分发产物摘要与安装手册。
+- Acceptance: `pnpm verify`、`pnpm test:spec`、`pnpm test:checks` 与 `pnpm surface:record` 全绿。
 
 ## Decomposition
 

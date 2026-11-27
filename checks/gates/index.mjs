@@ -84,7 +84,8 @@ export function runAllGates(root = repoRoot(), gateList = null, { skip = [] } = 
     // terminal scrollback the next run overwrites.
     const started = Date.now();
     try {
-      return { name, ...fn(root), durationMs: Date.now() - started };
+      const out = name === 'release' ? fn(root, { skip }) : fn(root);
+      return { name, ...out, durationMs: Date.now() - started };
     } catch (error) {
       return {
         name,

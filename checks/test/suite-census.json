@@ -67,7 +67,7 @@
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
-      "tests": 5
+      "tests": 6
     },
     "tests/checks/gates/ledger-routing.test.mjs": {
       "lane": "checks",
@@ -427,7 +427,7 @@
     },
     "tests/contracts/locale-default.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 3
     },
     "tests/contracts/manual-shape.spec.mjs": {
       "lane": "spec",
@@ -439,7 +439,7 @@
     },
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/contracts/profile-patch-writer.spec.mjs": {
       "lane": "spec",
