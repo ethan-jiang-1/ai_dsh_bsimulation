@@ -395,7 +395,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -451,7 +451,7 @@
     },
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
-      "tests": 13
+      "tests": 14
     },
     "tests/contracts/profile-patch-writer.spec.mjs": {
       "lane": "spec",
@@ -603,7 +603,7 @@
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
-      "tests": 17
+      "tests": 18
     },
     "tests/lib/evidence/trace-run.spec.mjs": {
       "lane": "spec",
@@ -611,7 +611,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 30
+      "tests": 31
     },
     "tests/lib/gates/adversarial-matrix.spec.mjs": {
       "lane": "spec",
@@ -647,7 +647,7 @@
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",
@@ -663,7 +663,7 @@
     },
     "tests/lib/gates/pev-contract.e2e.mjs": {
       "lane": "e2e",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
