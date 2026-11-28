@@ -199,3 +199,20 @@ test('assembled resident prompt surface stays within lead, total patch, and skil
     `total skillCatalogBytes (${sizes.totals.skillCatalogBytes}) exceeds resident budget 2200`,
   );
 });
+
+test('lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces', () => {
+  const simulateSkill = fs.readFileSync(
+    path.join(root, 'packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md'),
+    'utf8',
+  );
+  const ops = fs.readFileSync(
+    path.join(root, 'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md'),
+    'utf8',
+  );
+  for (const [label, text] of [['simulate/SKILL.md', simulateSkill], ['OPERATIONS.md', ops]]) {
+    assert.match(text, /send_message.*one-way|one-way.*send_message|Lead-only.*send_message|children lack.*send_message/i, `${label} must clarify send_message is Lead-only/one-way`);
+    assert.match(text, /sleep/i, `${label} must forbid bash sleep polling`);
+    assert.match(text, /(lack|no).*bash|without.*shell|no shell/i, `${label} must state children lack bash shell`);
+  }
+  assert.match(simulateSkill, /route[\s\S]*VALIDATE|validator.*fix|ask.*validator/i);
+});

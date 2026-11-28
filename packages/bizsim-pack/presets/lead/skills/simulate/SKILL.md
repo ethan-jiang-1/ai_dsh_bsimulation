@@ -12,9 +12,13 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
    one `analyst` child per lens and one `critic` child with the fixed role tools.
    Put the methodology file, output path, and acceptance in every prompt. The
    role tool binds its preset; the child does not inherit the Lead. Use
-   `send_message` to steer a running child and `list_agents` to see its status;
-   read the output file when the child completes. Do not start a generic
-   `subagent` or a team; there is no task board.
+   one-way `send_message` (Lead-only; children lack `send_message` and reply
+   via final output / `subagent-settled`) to steer, and wait for completion
+   notifications instead of `bash sleep` polling. Child presets also lack a
+   `bash` shell, so Lead runs `./bin/bsim calc` / `./bin/bsim check`; route
+   any `VALIDATE.md` format or content fixes back to `validator` instead of
+   editing `VALIDATE.md` directly. Do not start a generic `subagent` or team;
+   there is no task board.
 2. Spawn the analyst/critic children. Put the methodology file and output path
    in every prompt. They are fixed-preset workers; do not assume a domain preset
    beyond the tool.
