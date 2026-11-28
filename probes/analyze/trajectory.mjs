@@ -19,7 +19,7 @@ import {
 const USAGE = 'usage: node probes/analyze/trajectory.mjs (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n';
 const VALUE_FLAGS = new Set(['--run', '--zip', '--home']);
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   /** @type {{ runDir: string | null, zipPath: string | null, home: string | null, asJson: boolean, strict: boolean, help: boolean, error: string | null }} */
   const parsed = { runDir: null, zipPath: null, home: null, asJson: false, strict: false, help: false, error: null };
   for (let i = 0; i < argv.length; i += 1) {
@@ -54,33 +54,37 @@ function parseCliArgs(argv) {
   return parsed;
 }
 
-function main(argv = process.argv.slice(2)) {
+export function runCli(argv = process.argv.slice(2), io = { stdout: process.stdout, stderr: process.stderr }) {
   const { runDir, zipPath, home, asJson, strict, help, error } = parseCliArgs(argv);
   if (help) {
-    process.stdout.write(USAGE);
-    return;
+    io.stdout.write(USAGE);
+    return 0;
   }
   if (error) {
-    process.stderr.write(`probe:trajectory: ${error}\n${USAGE}`);
-    process.exitCode = 2;
-    return;
+    io.stderr.write(`probe:trajectory: ${error}\n${USAGE}`);
+    return 2;
   }
 
   if ((!runDir && !zipPath) || (runDir && zipPath)) {
-    process.stderr.write(USAGE);
-    process.exitCode = 2;
-    return;
+    io.stderr.write(USAGE);
+    return 2;
   }
 
   const report = runDir
     ? diagnoseRun(runDir, home ? { home } : {})
     : diagnoseExportZip(zipPath, home ? { home } : {});
 
-  process.stdout.write(asJson ? `${JSON.stringify(report, null, 2)}\n` : formatDiagnosisReport(report));
+  io.stdout.write(asJson ? `${JSON.stringify(report, null, 2)}\n` : formatDiagnosisReport(report));
 
   if (strict && (report.smells.length > 0 || report.consistency.length > 0)) {
-    process.exitCode = 1;
+    return 1;
   }
+  return 0;
+}
+
+function main(argv = process.argv.slice(2)) {
+  const code = runCli(argv);
+  if (code !== 0) process.exitCode = code;
 }
 
 process.stdout.on('error', (error) => {
