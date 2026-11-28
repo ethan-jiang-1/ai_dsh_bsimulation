@@ -11,6 +11,8 @@ const packReadme = read('packages/bizsim-pack/README.md');
 const srcReadme = read('packages/bizsim-pack/src/README.md');
 const clientReadme = read('packages/bizsim-pack/src/client/README.md');
 const routes = read('packages/bizsim-pack/src/cockpit/routes.mjs');
+const exportDist = read('tools/release/export-dist.mjs');
+const manual = read('_dist/安装手册.md');
 
 test('the root README repeats the release version, tarball, and DSH range', () => {
   assert.match(readme, new RegExp(`dsh-bizsim-pack-${manifest.version.replaceAll('.', '\\.')}\\.tgz`));
@@ -26,7 +28,13 @@ test('the README keeps the port and first-screen facts honest', () => {
   assert.match(readme, /BizSim Cockpit/);
   assert.match(readme, /\bProcess\b/);
   assert.match(readme, /left sidebar has \*\*Cases\*\*/);
-  assert.match(packReadme, /Run process/);
+  assert.match(readme, /\*\*Decision\*\* \(`决策`\) view/);
+  assert.match(packReadme, /BizSim Cockpit/);
+  assert.match(packReadme, /\bProcess\b/);
+  assert.match(packReadme, /left sidebar has \*\*Cases\*\*/);
+  assert.match(packReadme, /\*\*Decision\*\* view/);
+  assert.match(exportDist, /\*\*BizSim Cockpit\*\*（含 \\`简报\\` \/ \\`过程\\` \/ \\`推演设置\\` 分段），左侧栏出现 \*\*案件\*\* 入口，会话内提供 \*\*决策\*\* 视图/);
+  assert.match(manual, /\*\*BizSim Cockpit\*\*（含 `简报` \/ `过程` \/ `推演设置` 分段），左侧栏出现 \*\*案件\*\* 入口，会话内提供 \*\*决策\*\* 视图/);
 });
 
 test('the code maps agree with the registered routes and tabs', () => {

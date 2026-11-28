@@ -27,10 +27,8 @@ function hasDshPrimitives() {
 }
 function mergeClass() {
 	var out = [];
-	for (var i = 0; i < arguments.length; i += 1) {
-		if (arguments[i]) out.push(arguments[i]);
-	}
-	return out.length ? out.join(" ") : undefined;
+	for (var i = 0; i < arguments.length; i += 1) if (arguments[i]) out.push(arguments[i]);
+	return out.length ? out.join(" ") : void 0;
 }
 function dshIcon(name, props) {
 	var Icon = PRIMITIVES && PRIMITIVES[name];
@@ -53,8 +51,8 @@ function DshButton(props) {
 			"aria-expanded": props["aria-expanded"],
 			"aria-haspopup": props["aria-haspopup"]
 		};
-		if (props.buttonRef !== undefined) nextProps.ref = props.buttonRef;
-		if (props.icon !== undefined) nextProps.icon = props.icon;
+		if (props.buttonRef !== void 0) nextProps.ref = props.buttonRef;
+		if (props.icon !== void 0) nextProps.icon = props.icon;
 		return React.createElement(HostButton, nextProps, props.children);
 	}
 	var fallbackClass = mergeClass("bsim-button", variant === "primary" ? "bsim-button--primary" : "", props.className);
@@ -68,7 +66,7 @@ function DshButton(props) {
 		"aria-expanded": props["aria-expanded"],
 		"aria-haspopup": props["aria-haspopup"]
 	};
-	if (props.buttonRef !== undefined) fallbackProps.ref = props.buttonRef;
+	if (props.buttonRef !== void 0) fallbackProps.ref = props.buttonRef;
 	return React.createElement("button", fallbackProps, props.icon ? React.createElement("span", { className: "bsim-btn-icon" }, props.icon) : null, props.children);
 }
 var TAG_TONES = {
@@ -85,12 +83,10 @@ var TAG_TONES = {
 function DshTag(props) {
 	var rawTone = props.tone || "neutral";
 	var HostTag = PRIMITIVES && PRIMITIVES.Tag;
-	if (isHostPrimitive(HostTag)) {
-		return React.createElement(HostTag, {
-			tone: TAG_TONES[rawTone] || "neutral",
-			className: props.className
-		}, props.children);
-	}
+	if (isHostPrimitive(HostTag)) return React.createElement(HostTag, {
+		tone: TAG_TONES[rawTone] || "neutral",
+		className: props.className
+	}, props.children);
 	return React.createElement("span", { className: mergeClass("bsim-tag", "bsim-tag--" + rawTone, props.className) }, props.children);
 }
 var DOT_STATES = {
@@ -108,14 +104,12 @@ var DOT_STATES = {
 function DshStateDot(props) {
 	var raw = String(props.state || "idle").replace(/[^a-z_]/gi, "");
 	var HostDot = PRIMITIVES && PRIMITIVES.StateDot;
-	if (isHostPrimitive(HostDot)) {
-		return React.createElement(HostDot, {
-			state: DOT_STATES[raw] || "idle",
-			size: props.size,
-			appearance: props.appearance,
-			className: props.className
-		});
-	}
+	if (isHostPrimitive(HostDot)) return React.createElement(HostDot, {
+		state: DOT_STATES[raw] || "idle",
+		size: props.size,
+		appearance: props.appearance,
+		className: props.className
+	});
 	return React.createElement("span", {
 		className: mergeClass("bsim-dot", "bsim-dot--" + raw.replace(/[^a-z]/g, ""), props.className),
 		style: props.style
@@ -128,46 +122,39 @@ var MD_LABELS = {
 	diagram: ""
 };
 function escapeCurrencyDollars(raw) {
-	var value = String(raw || "");
-	return value.replace(/(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g, function(match) {
+	return String(raw || "").replace(/(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g, function(match) {
 		return match === "$" ? "\\$" : match;
 	});
 }
 function DshMarkdown(props) {
-	var content = props.text === null || props.text === undefined ? "" : String(props.text);
+	var content = props.text === null || props.text === void 0 ? "" : String(props.text);
 	var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
-	if (isHostPrimitive(HostMd)) {
-		return React.createElement(HostMd, {
-			text: escapeCurrencyDollars(content),
-			streaming: false,
-			labels: MD_LABELS,
-			variant: props.variant || "body"
-		});
-	}
+	if (isHostPrimitive(HostMd)) return React.createElement(HostMd, {
+		text: escapeCurrencyDollars(content),
+		streaming: false,
+		labels: MD_LABELS,
+		variant: props.variant || "body"
+	});
 	return React.createElement("p", { className: props.className || "bsim-hero-reason" }, content);
 }
 function DshPathLabel(props) {
-	var value = props.path === null || props.path === undefined ? "" : String(props.path);
+	var value = props.path === null || props.path === void 0 ? "" : String(props.path);
 	var HostPath = PRIMITIVES && PRIMITIVES.PathLabel;
-	if (isHostPrimitive(HostPath)) {
-		return React.createElement(HostPath, {
-			path: value,
-			className: props.className
-		});
-	}
+	if (isHostPrimitive(HostPath)) return React.createElement(HostPath, {
+		path: value,
+		className: props.className
+	});
 	return React.createElement("code", { className: props.className || "bsim-path" }, value);
 }
 function DshSegmentedTabs(props) {
 	var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
-	if (isHostPrimitive(HostTabs)) {
-		return React.createElement(HostTabs, {
-			items: props.items,
-			value: props.value,
-			onChange: props.onChange,
-			label: props.label || "",
-			className: props.className
-		});
-	}
+	if (isHostPrimitive(HostTabs)) return React.createElement(HostTabs, {
+		items: props.items,
+		value: props.value,
+		onChange: props.onChange,
+		label: props.label || "",
+		className: props.className
+	});
 	return React.createElement("div", {
 		role: "tablist",
 		"aria-label": props.label || "",
@@ -195,11 +182,6 @@ function DshInput(props) {
 	delete next.icon;
 	return React.createElement("input", next);
 }
-function DshTooltip(props) {
-	var HostTooltip = PRIMITIVES && PRIMITIVES.Tooltip;
-	if (isHostPrimitive(HostTooltip)) return React.createElement(HostTooltip, props, props.children);
-	return props.children || null;
-}
 function DshMenuSurface(props) {
 	var HostSurface = PRIMITIVES && PRIMITIVES.MenuSurface;
 	if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
@@ -209,7 +191,7 @@ function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
 	var closeRef = React.useRef(onClose);
 	closeRef.current = onClose;
 	React.useEffect(function() {
-		if (!open || typeof document === "undefined" || typeof document.addEventListener !== "function") return undefined;
+		if (!open || typeof document === "undefined" || typeof document.addEventListener !== "function") return void 0;
 		var onKeyDown = function(event) {
 			if (!event || event.key !== "Escape") return;
 			if (typeof closeRef.current === "function") closeRef.current();
@@ -238,8 +220,7 @@ function encodeAddressSegment(segment) {
 	return encodeURIComponent(segment).replace(/%3A/gi, ":");
 }
 function sessionFileAddress(sessionId, filePath) {
-	var normalized = String(filePath || "").replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
-	var pathPart = normalized.split("/").map(encodeAddressSegment).join("/");
+	var pathPart = String(filePath || "").replace(/\\/g, "/").replace(/^(?:\.\/)+/, "").split("/").map(encodeAddressSegment).join("/");
 	return "dsh-resource://file/session/" + encodeAddressSegment(String(sessionId || "")) + "/" + pathPart;
 }
 function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
@@ -251,9 +232,7 @@ function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
 		sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
 		return true;
 	} catch (err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") {
-			console.warn("bizsim: openResource fallback", err);
-		}
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: openResource fallback", err);
 		return false;
 	}
 }
@@ -263,17 +242,9 @@ function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
 var ID = "dsh-bizsim-pack";
 var KIND = "bizsim-cockpit";
 var CASES_ID = "dsh-bizsim-cases";
-var CASES_KIND = "bizsim-cases";
-var PROCESS_ID = "dsh-bizsim-process";
-var PROCESS_KIND = "bizsim-process";
 var VIEW_ID = "bizsim-decision";
-var SETTINGS_ID = "bizsim-settings";
-var SETTINGS_KIND = "bizsim-settings";
 var NS = "bizsim";
 var POLL_MS = 2e3;
-var MAX_CASE_PATHS = 50;
-var MAX_VIEW_CANDIDATES = 200;
-var MAX_NEW_BP_BYTES = 1024 * 1024;
 
 //#endregion
 //#region packages/bizsim-pack/src/client/shell.mjs
@@ -492,8 +463,8 @@ var SURFACE_CSS = [
 	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }"
 ].join("\n");
 function injectSurfaceStyles() {
-	if (typeof document === "undefined" || !document.head) return undefined;
-	if (document.getElementById("bizsim-surface")) return undefined;
+	if (typeof document === "undefined" || !document.head) return void 0;
+	if (document.getElementById("bizsim-surface")) return void 0;
 	var style = document.createElement("style");
 	style.id = "bizsim-surface";
 	style.textContent = SURFACE_CSS;
@@ -505,32 +476,8 @@ function injectSurfaceStyles() {
 
 //#endregion
 //#region packages/bizsim-pack/src/client/style.mjs
-var TOKENS = {
-	text: { color: "var(--dsw-alias-fg)" },
-	muted: { opacity: .65 },
-	border: { border: "0.5px solid var(--dsw-alias-border-l2)" },
-	accent: { color: "var(--dsw-alias-link)" },
-	error: { color: "var(--dsw-alias-state-error-primary)" },
-	card: {
-		border: "0.5px solid var(--dsw-alias-border-l2)",
-		borderRadius: "var(--dsw-radius-md)",
-		padding: "10px 12px",
-		marginBottom: 10,
-		background: "var(--dsw-alias-bg-module-platform)"
-	},
-	button: {
-		fontSize: 12,
-		fontFamily: "inherit",
-		cursor: "pointer",
-		color: "var(--dsw-alias-link)",
-		background: "transparent",
-		border: "0.5px solid var(--dsw-alias-border-l2)",
-		borderRadius: "var(--dsw-radius-sm)",
-		padding: "2px 8px"
-	}
-};
 function text(value, fallback) {
-	return value === null || value === undefined || value === "" ? fallback : String(value);
+	return value === null || value === void 0 || value === "" ? fallback : String(value);
 }
 function tr(t, key, fallback) {
 	var value = t ? t(key) : null;
@@ -538,9 +485,7 @@ function tr(t, key, fallback) {
 }
 function fill(template, params) {
 	var out = template;
-	for (var key in params || {}) {
-		if (Object.prototype.hasOwnProperty.call(params, key)) out = out.split("{" + key + "}").join(String(params[key]));
-	}
+	for (var key in params || {}) if (Object.prototype.hasOwnProperty.call(params, key)) out = out.split("{" + key + "}").join(String(params[key]));
 	return out;
 }
 function trParams(t, key, params, fallback) {
@@ -550,14 +495,11 @@ function reliabilityText(t, reliability) {
 	if (!reliability) return tr(t, "process.reliabilityUnknown");
 	var parts = [];
 	var evidence = reliability.evidence || {};
-	if (evidence.state === "ok" || evidence.state === "gaps") {
-		parts.push(trParams(t, "process.reliabilityEvidence", {
-			usable: Number(evidence.usable || 0) + Number(evidence.conditional || 0),
-			total: evidence.total || 0
-		}));
-	} else {
-		parts.push(tr(t, "process.reliabilityUnknown"));
-	}
+	if (evidence.state === "ok" || evidence.state === "gaps") parts.push(trParams(t, "process.reliabilityEvidence", {
+		usable: Number(evidence.usable || 0) + Number(evidence.conditional || 0),
+		total: evidence.total || 0
+	}));
+	else parts.push(tr(t, "process.reliabilityUnknown"));
 	var panel = reliability.panel || {};
 	if (panel.state === "na") parts.push(tr(t, "process.reliabilityNa"));
 	else if (panel.state === "ok") parts.push(trParams(t, "process.reliabilityPanel", { seats: panel.seats || 0 }));
@@ -565,9 +507,8 @@ function reliabilityText(t, reliability) {
 	var validation = reliability.validation || {};
 	if (validation.state === "na") {
 		if (panel.state !== "na") parts.push(tr(t, "process.reliabilityNa"));
-	} else if (validation.state && validation.state !== "missing") {
-		parts.push(trParams(t, "process.reliabilityValidation", { verdict: tr(t, "process.verdict." + validation.state, validation.state) }));
-	} else parts.push(tr(t, "process.reliabilityMissing"));
+	} else if (validation.state && validation.state !== "missing") parts.push(trParams(t, "process.reliabilityValidation", { verdict: tr(t, "process.verdict." + validation.state, validation.state) }));
+	else parts.push(tr(t, "process.reliabilityMissing"));
 	return parts.join(" · ");
 }
 function summaryText(t, summary) {
@@ -623,12 +564,10 @@ function Tag(props) {
 function Meter(props) {
 	var level = props.level === "high" ? 3 : props.level === "medium" ? 2 : props.level === "low" ? 1 : 0;
 	var dots = [];
-	for (var index = 1; index <= 3; index += 1) {
-		dots.push(React.createElement("span", {
-			key: index,
-			className: "bsim-meter-dot" + (index <= level ? " bsim-meter-dot--on" : "")
-		}));
-	}
+	for (var index = 1; index <= 3; index += 1) dots.push(React.createElement("span", {
+		key: index,
+		className: "bsim-meter-dot" + (index <= level ? " bsim-meter-dot--on" : "")
+	}));
 	return React.createElement("span", {
 		className: "bsim-meter",
 		title: props.label || "",
@@ -650,7 +589,7 @@ function FinalLink(props) {
 		if (props.openDocument(props.sessionId, props.runPath, props.docPath || "deliverables/FINAL.md")) {
 			if (event && typeof event.preventDefault === "function") event.preventDefault();
 		}
-	} : undefined;
+	} : void 0;
 	return React.createElement("a", {
 		className: "bsim-link",
 		href: props.sessionId ? "/bizsim/final?session=" + encodeURIComponent(props.sessionId) : "/bizsim/final?run=" + encodeURIComponent(props.cwd),
@@ -661,8 +600,7 @@ function FinalLink(props) {
 }
 function EvidenceFooter(props) {
 	var steps = Array.isArray(props.steps) ? props.steps : [];
-	var canOpen = Boolean(props.openDocument && props.sessionId && props.runPath);
-	var docs = canOpen ? EVIDENCE_DOCS.filter(function(doc) {
+	var docs = Boolean(props.openDocument && props.sessionId && props.runPath) ? EVIDENCE_DOCS.filter(function(doc) {
 		return steps.some(function(s) {
 			return s && s.id === doc.step && s.state === "ran";
 		});
@@ -729,12 +667,11 @@ function AskOptions(props) {
 	var setExpanded = state[1];
 	var view = askOptions(props.ask, expanded);
 	var nodes = [];
-	if (view.total === 0) {
-		nodes.push(React.createElement("p", {
-			key: "none",
-			className: "bsim-note"
-		}, tr(t, "view.none")));
-	} else {
+	if (view.total === 0) nodes.push(React.createElement("p", {
+		key: "none",
+		className: "bsim-note"
+	}, tr(t, "view.none")));
+	else {
 		nodes.push(React.createElement("ol", {
 			key: "list",
 			className: "bsim-options"
@@ -753,43 +690,35 @@ function AskOptions(props) {
 				className: "bsim-option"
 			}, React.createElement("span", { className: "bsim-option-index" }, item.index), React.createElement("div", null, React.createElement("div", { className: "bsim-option-label" }, item.label), item.consequence ? React.createElement("div", { className: "bsim-option-consequence" }, item.consequence) : null, tags.length ? React.createElement("div", { className: "bsim-option-tags" }, tags) : null));
 		})));
-		var recommendedShown = view.items.some(function(item) {
+		if (!view.items.some(function(item) {
 			return item.recommended;
-		});
-		if (!recommendedShown) {
-			nodes.push(React.createElement("p", {
-				key: "rec",
-				className: "bsim-note"
-			}, view.recommended ? tr(t, "view.recommended") + ": " + view.recommended : tr(t, "ask.noRecommendation")));
-		}
-		if (view.hidden > 0) {
-			nodes.push(React.createElement(DshButton, {
-				key: "more",
-				variant: "ghost",
-				size: "sm",
-				"aria-expanded": false,
-				onClick: function() {
-					setExpanded(true);
-				}
-			}, tr(t, "ask.showAll") + " (" + view.total + ")"));
-		} else if (expanded && view.total > 3) {
-			nodes.push(React.createElement(DshButton, {
-				key: "less",
-				variant: "ghost",
-				size: "sm",
-				"aria-expanded": true,
-				onClick: function() {
-					setExpanded(false);
-				}
-			}, tr(t, "ask.showLess")));
-		}
+		})) nodes.push(React.createElement("p", {
+			key: "rec",
+			className: "bsim-note"
+		}, view.recommended ? tr(t, "view.recommended") + ": " + view.recommended : tr(t, "ask.noRecommendation")));
+		if (view.hidden > 0) nodes.push(React.createElement(DshButton, {
+			key: "more",
+			variant: "ghost",
+			size: "sm",
+			"aria-expanded": false,
+			onClick: function() {
+				setExpanded(true);
+			}
+		}, tr(t, "ask.showAll") + " (" + view.total + ")"));
+		else if (expanded && view.total > 3) nodes.push(React.createElement(DshButton, {
+			key: "less",
+			variant: "ghost",
+			size: "sm",
+			"aria-expanded": true,
+			onClick: function() {
+				setExpanded(false);
+			}
+		}, tr(t, "ask.showLess")));
 	}
-	if (props.footnote) {
-		nodes.push(React.createElement("p", {
-			key: "note",
-			className: "bsim-note bsim-note--muted"
-		}, props.footnote));
-	}
+	if (props.footnote) nodes.push(React.createElement("p", {
+		key: "note",
+		className: "bsim-note bsim-note--muted"
+	}, props.footnote));
 	return React.createElement("div", null, nodes);
 }
 
@@ -804,8 +733,7 @@ function relativeTime(iso, locale, now) {
 	var time = Date.parse(iso);
 	if (!isFinite(time)) return null;
 	if (typeof Intl === "undefined" || typeof Intl.RelativeTimeFormat !== "function") return null;
-	var current = typeof now === "number" ? now : Date.now();
-	var diff = time - current;
+	var diff = time - (typeof now === "number" ? now : Date.now());
 	var abs = Math.abs(diff);
 	var formatter = new Intl.RelativeTimeFormat(locale || "zh", { numeric: "auto" });
 	if (abs < 45e3) return formatter.format(0, "second");
@@ -850,12 +778,10 @@ function projectionState(view) {
 	var failure = view.failure || null;
 	var code = failure && failure.code ? failure.code : null;
 	if (code === "no-run") return { kind: "no-case" };
-	if (code === "run-set-as-workspace") {
-		return {
-			kind: "run-set",
-			workspace: failure.workspace || null
-		};
-	}
+	if (code === "run-set-as-workspace") return {
+		kind: "run-set",
+		workspace: failure.workspace || null
+	};
 	if (view.data) return {
 		kind: "ready",
 		data: view.data
@@ -888,7 +814,7 @@ function BizSimMark(props) {
 	return React.createElement("svg", {
 		width: size,
 		height: size,
-		className: props && props.className ? props.className : undefined,
+		className: props && props.className ? props.className : void 0,
 		viewBox: "0 0 24 24",
 		fill: "none",
 		xmlns: "http://www.w3.org/2000/svg",
@@ -999,7 +925,7 @@ function notifyPassive(sessionId) {
 function usePassiveProjection(sessionId) {
 	var setTick = React.useState(0)[1];
 	React.useEffect(function() {
-		if (!sessionId) return undefined;
+		if (!sessionId) return void 0;
 		var fn = function() {
 			setTick(function(v) {
 				return v + 1;
@@ -1045,18 +971,16 @@ function refreshAllProjections() {
 	});
 }
 function entry(key) {
-	if (!store[key]) {
-		store[key] = {
-			data: null,
-			error: null,
-			failure: null,
-			loading: true,
-			listeners: [],
-			timer: null,
-			started: false,
-			seq: { value: 0 }
-		};
-	}
+	if (!store[key]) store[key] = {
+		data: null,
+		error: null,
+		failure: null,
+		loading: true,
+		listeners: [],
+		timer: null,
+		started: false,
+		seq: { value: 0 }
+	};
 	return store[key];
 }
 function snapshot(current) {
@@ -1087,7 +1011,7 @@ function pause(key) {
 	current.timer = null;
 }
 function projectionUrl(key, detail) {
-	var base = /^session:/.test(key) ? "/bizsim/projection?session=" + encodeURIComponent(key.slice("session:".length)) : "/bizsim/projection?run=" + encodeURIComponent(key);
+	var base = /^session:/.test(key) ? "/bizsim/projection?session=" + encodeURIComponent(key.slice(8)) : "/bizsim/projection?run=" + encodeURIComponent(key);
 	return detail ? base + "&detail=" + detail : base;
 }
 function load(key) {
@@ -1118,7 +1042,7 @@ function load(key) {
 		current.failure = null;
 		current.loading = false;
 		if (/^session:/.test(key)) {
-			var hitSid = key.slice("session:".length);
+			var hitSid = key.slice(8);
 			passiveBySession[hitSid] = {
 				data,
 				noCase: false
@@ -1138,7 +1062,7 @@ function load(key) {
 		current.loading = false;
 		if (current.failure.code === "no-run") current.data = null;
 		if (/^session:/.test(key) && (current.failure.code === "no-run" || current.failure.code === "no-case")) {
-			var missSid = key.slice("session:".length);
+			var missSid = key.slice(8);
 			passiveBySession[missSid] = {
 				data: null,
 				noCase: true
@@ -1158,9 +1082,7 @@ function subscribe(key, listener) {
 		subscribeHooks.slice().forEach(function(fn) {
 			fn(key, true);
 		});
-	} else {
-		listener(snapshot(current));
-	}
+	} else listener(snapshot(current));
 	return function() {
 		current.listeners = current.listeners.filter(function(item) {
 			return item !== listener;
@@ -1192,7 +1114,7 @@ function useProjection(cwd) {
 				data: null,
 				error: "no-workspace"
 			});
-			return undefined;
+			return;
 		}
 		setView({
 			loading: true,
@@ -1262,7 +1184,7 @@ function useProcess(cwd) {
 				data: null,
 				error: "no-workspace"
 			});
-			return undefined;
+			return;
 		}
 		setView({
 			loading: true,
@@ -1311,7 +1233,7 @@ function useCases(workspaces, refresh, sessionId) {
 	var setVersion = version[1];
 	React.useEffect(function() {
 		var list = workspaces && workspaces.list;
-		if (!list || typeof list.subscribe !== "function") return undefined;
+		if (!list || typeof list.subscribe !== "function") return void 0;
 		return list.subscribe(function() {
 			setVersion(function(value) {
 				return value + 1;
@@ -1326,7 +1248,7 @@ function useCases(workspaces, refresh, sessionId) {
 		loading: true,
 		rows: [],
 		error: null,
-		currentRun: undefined
+		currentRun: void 0
 	});
 	var view = state[0];
 	var setView = state[1];
@@ -1336,18 +1258,18 @@ function useCases(workspaces, refresh, sessionId) {
 				loading: false,
 				rows: [],
 				error: null,
-				currentRun: undefined
+				currentRun: void 0
 			});
-			return undefined;
+			return;
 		}
 		if (typeof fetch !== "function") {
 			setView({
 				loading: false,
 				rows: [],
 				error: "fetch unavailable",
-				currentRun: undefined
+				currentRun: void 0
 			});
-			return undefined;
+			return;
 		}
 		var alive = true;
 		setView(function(current) {
@@ -1372,10 +1294,9 @@ function useCases(workspaces, refresh, sessionId) {
 		}).then(function(data) {
 			if (!alive) return;
 			var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
-			var currentRun = data && typeof data === "object" && !Array.isArray(data) && "currentRun" in data ? typeof data.currentRun === "string" ? data.currentRun : null : undefined;
+			var currentRun = data && typeof data === "object" && !Array.isArray(data) && "currentRun" in data ? typeof data.currentRun === "string" ? data.currentRun : null : void 0;
 			rows.forEach(function(ws) {
-				var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
-				runs.forEach(function(run) {
+				(ws && Array.isArray(ws.runs) ? ws.runs : []).forEach(function(run) {
 					if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
 						passiveBySession[run.sessionId] = {
 							noCase: false,
@@ -1450,31 +1371,29 @@ var settingsGeneration = createGeneration();
 function settingsEntry(workspace) {
 	var key = normalizePath(workspace);
 	if (!key) return null;
-	if (!settingsCache[key]) {
-		settingsCache[key] = {
-			workspace: key,
-			loading: true,
-			settings: null,
-			persisted: null,
-			error: null,
-			unavailable: null,
-			saving: false,
-			saved: false,
-			saveError: null,
-			listeners: [],
-			started: false,
-			localeSyncing: false,
-			localeError: null,
-			writeSeq: 0,
-			writeChain: Promise.resolve(),
-			loadSeq: 0,
-			retryTimer: null,
-			retryCount: 0,
-			localeRetryTimer: null,
-			localeRetryCount: 0,
-			localeWanted: null
-		};
-	}
+	if (!settingsCache[key]) settingsCache[key] = {
+		workspace: key,
+		loading: true,
+		settings: null,
+		persisted: null,
+		error: null,
+		unavailable: null,
+		saving: false,
+		saved: false,
+		saveError: null,
+		listeners: [],
+		started: false,
+		localeSyncing: false,
+		localeError: null,
+		writeSeq: 0,
+		writeChain: Promise.resolve(),
+		loadSeq: 0,
+		retryTimer: null,
+		retryCount: 0,
+		localeRetryTimer: null,
+		localeRetryCount: 0,
+		localeWanted: null
+	};
 	return settingsCache[key];
 }
 function settingsSnapshot(current) {
@@ -1599,9 +1518,7 @@ function saveSettings(workspace, next) {
 			current.saving = false;
 			current.saveError = error.message;
 			notifySettings(current);
-			if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
-				scheduleLocaleRetry(current, current.localeWanted);
-			}
+			if (current.localeWanted && (!next || next.locale !== current.localeWanted)) scheduleLocaleRetry(current, current.localeWanted);
 			return null;
 		});
 	};
@@ -1622,9 +1539,7 @@ var SETTINGS_FIELDS = [
 function settingsForSave(draft, persisted) {
 	if (!draft) return null;
 	var next = {};
-	for (var key in draft) {
-		if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
-	}
+	for (var key in draft) if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
 	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
 		var field = SETTINGS_FIELDS[i];
 		if (next[field] !== "custom" || String(next[field + "_text"] || "").trim() !== "") continue;
@@ -1661,9 +1576,7 @@ function subscribeSettings(workspace, listener) {
 		loadSettings(workspace).then(function() {
 			listener(settingsSnapshot(current));
 		});
-	} else {
-		listener(settingsSnapshot(current));
-	}
+	} else listener(settingsSnapshot(current));
 	return function() {
 		current.listeners = current.listeners.filter(function(item) {
 			return item !== listener;
@@ -1702,7 +1615,7 @@ function useSettings(workspace) {
 				saveError: null,
 				localeError: null
 			});
-			return undefined;
+			return;
 		}
 		setView({
 			loading: true,
@@ -1725,9 +1638,7 @@ function settingsLocalePatch(settings, locale) {
 	var want = locale === "en" ? "en" : "zh";
 	if (settings.locale === want) return null;
 	var next = {};
-	for (var key in settings) {
-		if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
-	}
+	for (var key in settings) if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
 	next.locale = want;
 	return next;
 }
@@ -1805,9 +1716,9 @@ function useRunSettings(workspace, locale) {
 }
 function useSessionWorkspace(props) {
 	var currentCwd = props && props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : undefined;
-		return session ? session.cwd : undefined;
-	}) : undefined;
+		var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
 	var state = React.useState(currentCwd || "");
 	var workspace = state[0];
 	var setWorkspace = state[1];
@@ -1815,7 +1726,7 @@ function useSessionWorkspace(props) {
 		setWorkspace(currentCwd || "");
 	}, [currentCwd]);
 	React.useEffect(function() {
-		if (workspace || typeof fetch !== "function") return undefined;
+		if (workspace || typeof fetch !== "function") return void 0;
 		var alive = true;
 		fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
 			return response.ok ? response.json() : null;
@@ -1839,7 +1750,7 @@ function useLocaleValue(getter, subscribe) {
 	var locale = state[0];
 	var setActiveLocale = state[1];
 	React.useEffect(function() {
-		if (typeof subscribe !== "function") return undefined;
+		if (typeof subscribe !== "function") return void 0;
 		var alive = true;
 		var sync = function() {
 			if (!alive) return;
@@ -1873,9 +1784,7 @@ function BizSimCommandIcon(props) {
 	return dshIcon("IconCompassOutlineRegular", { size }) || React.createElement(BizSimMark, { size });
 }
 function warnOptional(scope, err) {
-	if (typeof console !== "undefined" && typeof console.warn === "function") {
-		console.warn("bizsim: optional " + scope + " unavailable", err);
-	}
+	if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: optional " + scope + " unavailable", err);
 }
 function getService(scope, name) {
 	if (!scope) return null;
@@ -1884,7 +1793,7 @@ function getService(scope, name) {
 function sessionCwdOf(ctx, sessionId) {
 	var list = ctx && ctx.sessions && ctx.sessions.list && typeof ctx.sessions.list.getSnapshot === "function" ? ctx.sessions.list.getSnapshot() : null;
 	var rec = list && list.byId && sessionId ? list.byId[sessionId] : null;
-	return rec ? rec.cwd : undefined;
+	return rec ? rec.cwd : void 0;
 }
 function registerCommands(ctx, commandUi, t) {
 	var regBizSim = commandUi.register({
@@ -1925,13 +1834,10 @@ function registerCommands(ctx, commandUi, t) {
 				if (option && option.id === "cases") {
 					var layout = getService(ctx, "layout");
 					if (layout && typeof layout.openMainPanel === "function") layout.openMainPanel(CASES_ID);
-					return undefined;
+					return;
 				}
 				var section = option && option.id ? option.id : "brief";
-				if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") {
-					ctx.sidebarRight.openTab(KIND, { params: { section } });
-				}
-				return undefined;
+				if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") ctx.sidebarRight.openTab(KIND, { params: { section } });
 			}
 		}
 	});
@@ -1963,8 +1869,7 @@ function registerCommands(ctx, commandUi, t) {
 				}));
 			},
 			onSelect: function(option, session) {
-				var sid = session && session.sessionId;
-				var cwd = sessionCwdOf(ctx, sid);
+				var cwd = sessionCwdOf(ctx, session && session.sessionId);
 				if (!cwd) throw new Error(tr(t, "settings.noWorkspace"));
 				var rec = settingsEntry(cwd);
 				var base = rec && (rec.persisted || rec.settings) ? Object.assign({}, rec.persisted || rec.settings) : {
@@ -1984,13 +1889,11 @@ function registerCommands(ctx, commandUi, t) {
 	};
 }
 function watchWorkspaceFiles(ctx, scope, remote) {
-	if (!remote || typeof remote.$stream !== "function" || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== "function") {
-		return undefined;
-	}
+	if (!remote || typeof remote.$stream !== "function" || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== "function") return;
 	var streamsByKey = {};
 	var attach = function(key) {
 		if (!key || !/^session:/.test(key) || streamsByKey[key]) return;
-		var sid = key.slice("session:".length);
+		var sid = key.slice(8);
 		var sessions = getService(scope, "sessions") || ctx && ctx.sessions;
 		var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
 		var rec = snap && snap.byId ? snap.byId[sid] : null;
@@ -2003,7 +1906,7 @@ function watchWorkspaceFiles(ctx, scope, remote) {
 					return remote.workspaceFiles.changes(sid, dir, lifetime);
 				},
 				ended: function() {
-					return new Error("bizsim watch ended");
+					return /* @__PURE__ */ new Error("bizsim watch ended");
 				}
 			});
 			streamsByKey[key] = stream;
@@ -2044,13 +1947,11 @@ function watchWorkspaceFiles(ctx, scope, remote) {
 * runtime `ctx.inject` guards so minimal hosts activate cleanly without them.
 */
 function mountEnhancements(ctx, t) {
-	if (typeof ctx.on === "function") {
-		ctx.effect(function() {
-			return ctx.on("connection/reset", function() {
-				refreshAllProjections();
-			});
-		}, "bizsim: connection reset sync");
-	}
+	if (typeof ctx.on === "function") ctx.effect(function() {
+		return ctx.on("connection/reset", function() {
+			refreshAllProjections();
+		});
+	}, "bizsim: connection reset sync");
 	if (typeof ctx.inject !== "function") return;
 	try {
 		ctx.inject(["commandUi"], function(scope) {
@@ -2128,18 +2029,14 @@ function mountEnhancements(ctx, t) {
 								}
 							};
 						}
-						if (ctx.sidebarRight && ctx.sidebarRight.mounted && typeof ctx.sidebarRight.mounted.getSnapshot === "function" && !ctx.sidebarRight.mounted.getSnapshot()) {
-							return {
-								status: "blocked",
-								reason: tr(t, "brief.noWorkspace")
-							};
-						}
+						if (ctx.sidebarRight && ctx.sidebarRight.mounted && typeof ctx.sidebarRight.mounted.getSnapshot === "function" && !ctx.sidebarRight.mounted.getSnapshot()) return {
+							status: "blocked",
+							reason: tr(t, "brief.noWorkspace")
+						};
 						return {
 							status: "handled",
 							run: function() {
-								if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") {
-									ctx.sidebarRight.openTab(KIND, { params: { section: "brief" } });
-								}
+								if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") ctx.sidebarRight.openTab(KIND, { params: { section: "brief" } });
 							}
 						};
 					}
@@ -2152,18 +2049,14 @@ function mountEnhancements(ctx, t) {
 	try {
 		ctx.inject(["remote"], function(scope) {
 			var remote = getService(scope, "remote");
-			if (typeof ctx.on !== "function" && typeof scope.on === "function") {
-				scope.effect(function() {
-					return scope.on("connection/reset", function() {
-						refreshAllProjections();
-					});
-				}, "bizsim: remote connection reset");
-			}
-			if (remote) {
-				scope.effect(function() {
-					return watchWorkspaceFiles(ctx, scope, remote);
-				}, "bizsim: remote workspaceFiles");
-			}
+			if (typeof ctx.on !== "function" && typeof scope.on === "function") scope.effect(function() {
+				return scope.on("connection/reset", function() {
+					refreshAllProjections();
+				});
+			}, "bizsim: remote connection reset");
+			if (remote) scope.effect(function() {
+				return watchWorkspaceFiles(ctx, scope, remote);
+			}, "bizsim: remote workspaceFiles");
 		});
 	} catch (err) {
 		warnOptional("remote", err);
@@ -2189,8 +2082,7 @@ function liveLinkedSessionId(sessions, listed, options) {
 	var snapshot = sessions.list.getSnapshot();
 	var summary = snapshot && snapshot.byId ? snapshot.byId[linkedId] : null;
 	if (!summary || summary.blank !== false || summary.archived) return "";
-	var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
-	return archived.indexOf(linkedId) >= 0 ? "" : linkedId;
+	return (listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : []).indexOf(linkedId) >= 0 ? "" : linkedId;
 }
 var AUTO_OPEN_DELAYS_MS = [
 	20,
@@ -2242,27 +2134,19 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 				timer = null;
 				attempt();
 			}, delay);
-		} else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
-			cleanup();
-		}
+		} else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
 	};
-	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") {
-		dispose = mounted.subscribe(function() {
-			if (isMountedForSession()) attempt();
-		});
-	}
+	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") dispose = mounted.subscribe(function() {
+		if (isMountedForSession()) attempt();
+	});
 	attempt();
 }
 function activateCaseSession(ctx, sessionId, runPath) {
 	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") {
-		throw new Error("uiWorkspace.openSession is unavailable");
-	}
+	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") throw new Error("uiWorkspace.openSession is unavailable");
 	uiWorkspace.openSession(sessionId);
-	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : undefined);
-	if (runPath) {
-		triggerAutoOpenWhenMounted(sidebarRight, sessionId);
-	}
+	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : void 0);
+	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId);
 	return sessionId;
 }
 function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
@@ -2279,9 +2163,7 @@ function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
 function syncRetiredSessions(workspaces, retired) {
 	var list = Array.isArray(retired) ? retired : [];
 	if (list.length === 0) return Promise.resolve();
-	for (var idx = 0; idx < list.length; idx += 1) {
-		delete viewSessions[list[idx]];
-	}
+	for (var idx = 0; idx < list.length; idx += 1) delete viewSessions[list[idx]];
 	if (!workspaces || typeof workspaces.archiveSession !== "function") return Promise.resolve();
 	return Promise.all(list.map(function(id) {
 		try {
@@ -2292,9 +2174,7 @@ function syncRetiredSessions(workspaces, retired) {
 			console.warn("bizsim: retired viewer archive sync failed", error);
 			return Promise.resolve();
 		}
-	})).then(function() {
-		return undefined;
-	});
+	})).then(function() {});
 }
 function postSessionEnter(body) {
 	return fetch("/bizsim/session/enter", {
@@ -2305,8 +2185,8 @@ function postSessionEnter(body) {
 	});
 }
 function retireWorkspaceViewers(ctx, workspaceId) {
-	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : undefined);
-	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : undefined);
+	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
+	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
 	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
 	var workspace = listed && Array.isArray(listed.items) ? listed.items.find(function(item) {
 		return item && (item.workspaceId === workspaceId || item.id === workspaceId);
@@ -2319,15 +2199,11 @@ function retireWorkspaceViewers(ctx, workspaceId) {
 		workspace: workspace.path,
 		candidates
 	}).then(function(response) {
-		if (!response.ok) return undefined;
+		if (!response.ok) return void 0;
 		return response.json().then(function(body) {
 			return syncRetiredSessions(workspaces, body && body.retired);
-		}, function() {
-			return undefined;
-		});
-	}, function() {
-		return undefined;
-	});
+		}, function() {});
+	}, function() {});
 }
 function wrapUiWorkspace(ctx, uiWorkspace) {
 	if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== "function") return function() {};
@@ -2343,29 +2219,22 @@ function wrapUiWorkspace(ctx, uiWorkspace) {
 	uiWorkspace.openWorkspace = wrappedOpenWorkspace;
 	uiWorkspace.__bizsimViewerGuard = wrappedOpenWorkspace;
 	return function() {
-		if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
-			uiWorkspace.openWorkspace = originalOpenWorkspace;
-		}
+		if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) uiWorkspace.openWorkspace = originalOpenWorkspace;
 		delete uiWorkspace.__bizsimViewerGuard;
 	};
 }
 function installViewerReuseGuard(ctx) {
 	var direct = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-	if (direct && typeof direct.openWorkspace === "function") {
-		return wrapUiWorkspace(ctx, direct);
-	}
+	if (direct && typeof direct.openWorkspace === "function") return wrapUiWorkspace(ctx, direct);
 	if (typeof ctx.inject !== "function") return function() {};
 	var restore = null;
 	ctx.inject(["uiWorkspace"], function(scope) {
-		var target = scope ? typeof scope.get === "function" ? scope.get("uiWorkspace") : scope.uiWorkspace : undefined;
+		var target = scope ? typeof scope.get === "function" ? scope.get("uiWorkspace") : scope.uiWorkspace : void 0;
 		if (!target || typeof target.openWorkspace !== "function") return;
-		if (scope && typeof scope.effect === "function") {
-			scope.effect(function() {
-				return wrapUiWorkspace(ctx, target);
-			}, "bizsim: viewer reuse guard");
-		} else {
-			restore = wrapUiWorkspace(ctx, target);
-		}
+		if (scope && typeof scope.effect === "function") scope.effect(function() {
+			return wrapUiWorkspace(ctx, target);
+		}, "bizsim: viewer reuse guard");
+		else restore = wrapUiWorkspace(ctx, target);
 	});
 	return function() {
 		if (typeof restore === "function") restore();
@@ -2373,23 +2242,19 @@ function installViewerReuseGuard(ctx) {
 	};
 }
 function openCase(ctx, workspaceId, runPath, options) {
-	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : undefined);
+	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
 	var mode = options && options.view ? "view" : "bind";
-	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : undefined);
+	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
 	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
 	var linkedId = liveLinkedSessionId(sessions, listed, options);
-	if (linkedId) {
-		return Promise.resolve().then(function() {
-			return activateCaseSession(ctx, linkedId, runPath);
-		});
-	}
-	if (!sessions || typeof sessions.create !== "function") {
-		return Promise.reject(new Error("sessions.create is unavailable"));
-	}
+	if (linkedId) return Promise.resolve().then(function() {
+		return activateCaseSession(ctx, linkedId, runPath);
+	});
+	if (!sessions || typeof sessions.create !== "function") return Promise.reject(/* @__PURE__ */ new Error("sessions.create is unavailable"));
 	var match = listed && Array.isArray(listed.items) ? listed.items.find(function(item) {
 		return item.workspaceId === workspaceId;
 	}) : null;
-	var workspacePath = options && options.workspacePath || match && match.path || undefined;
+	var workspacePath = options && options.workspacePath || match && match.path || void 0;
 	var resolvedWorkspaceId = resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath);
 	var request = resolvedWorkspaceId ? {
 		workspaceId: resolvedWorkspaceId,
@@ -2407,13 +2272,9 @@ function openCase(ctx, workspaceId, runPath, options) {
 			run: runPath,
 			mode
 		};
-		if (mode === "view") {
-			body.candidates = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath);
-		}
+		if (mode === "view") body.candidates = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath);
 		return postSessionEnter(body).then(function(response) {
-			if (!response.ok) {
-				return readHttpError(response);
-			}
+			if (!response.ok) return readHttpError(response);
 			if (mode === "view") viewSessions[sessionId] = true;
 			return response.json().then(function(body) {
 				return syncRetiredSessions(workspaces, body && body.retired).then(function() {
@@ -2466,75 +2327,19 @@ function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepI
 /**
 * First-run onboarding: reuse DSH's directory picker and register the
 * project as a workspace (idempotent). It does not create a session or a
-* run; the new-simulation entry creates both after the user submits.
+* run; starting a new Lead session creates the case at H0.
 * A cancel is a no-op: no workspace, no session, no write.
 */
 function chooseProject(ctx) {
 	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : undefined);
-	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") {
-		return Promise.reject(new Error("directory picker is unavailable"));
-	}
-	if (!workspaces || typeof workspaces.create !== "function") {
-		return Promise.reject(new Error("workspaces.create is unavailable"));
-	}
+	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
+	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") return Promise.reject(/* @__PURE__ */ new Error("directory picker is unavailable"));
+	if (!workspaces || typeof workspaces.create !== "function") return Promise.reject(/* @__PURE__ */ new Error("workspaces.create is unavailable"));
 	return Promise.resolve(uiWorkspace.pickDirectory()).then(function(picked) {
 		if (!picked) return null;
 		return workspaces.create({ path: picked }).then(function(workspace) {
-			var id = workspace && (workspace.workspaceId || workspace.id);
-			if (!id) throw new Error("workspace id is unavailable");
+			if (!(workspace && (workspace.workspaceId || workspace.id))) throw new Error("workspace id is unavailable");
 			return picked;
-		});
-	});
-}
-function createNewCase(ctx, input) {
-	if (!input || typeof input.workspace !== "string" || input.workspace.trim() === "") {
-		return Promise.reject(new Error("a project workspace is required before creating a run"));
-	}
-	return fetch("/bizsim/cases/new", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-		cache: "no-store"
-	}).then(function(response) {
-		if (!response.ok) return readHttpError(response);
-		return response.json();
-	}).then(function(created) {
-		var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : undefined);
-		var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : undefined);
-		if (!workspaces || typeof workspaces.create !== "function") {
-			throw new Error("workspaces.create is unavailable");
-		}
-		if (!sessions || typeof sessions.create !== "function") {
-			throw new Error("sessions.create is unavailable");
-		}
-		return workspaces.create({ path: input.workspace }).then(function(workspace) {
-			var workspaceId = workspace && (workspace.workspaceId || workspace.id);
-			if (!workspaceId) throw new Error("workspace id is unavailable");
-			return sessions.create({
-				workspaceId,
-				agentPreset: "lead"
-			}).then(function(sessionId) {
-				return fetch("/bizsim/session/enter", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId,
-						run: created.casePath
-					}),
-					cache: "no-store"
-				}).then(function(response) {
-					if (!response.ok) {
-						return readHttpError(response);
-					}
-					var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-					if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") {
-						throw new Error("uiWorkspace.openSession is unavailable");
-					}
-					uiWorkspace.openSession(sessionId);
-					return Object.assign({}, created, { sessionId });
-				});
-			});
 		});
 	});
 }
@@ -2567,17 +2372,15 @@ function stepLabel(t, stepId) {
 onStoreReset(resetAmbientState);
 function isBizSimView(view, props) {
 	if (!props || !props.sessionId && !props.cwd) return false;
-	if (view.failure && (view.failure.code === "no-run" || view.failure.code === "no-case" || view.failure.code === "run-set-as-workspace")) {
-		return false;
-	}
+	if (view.failure && (view.failure.code === "no-run" || view.failure.code === "no-case" || view.failure.code === "run-set-as-workspace")) return false;
 	var p = view.data;
 	return Boolean(p && p.run && !p.error);
 }
 function useSessionCwd(props) {
 	return props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-		return session ? session.cwd : undefined;
-	}) : undefined;
+		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
 }
 function shouldAutoOpen(p, view) {
 	if (!p || view && view.failure) return false;
@@ -2591,7 +2394,7 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 	var setTick = tickState[1];
 	React.useEffect(function() {
 		var mounted = sidebarRight && sidebarRight.mounted;
-		if (!mounted || typeof mounted.subscribe !== "function") return undefined;
+		if (!mounted || typeof mounted.subscribe !== "function") return void 0;
 		return mounted.subscribe(function() {
 			setTick(function(v) {
 				return v + 1;
@@ -2599,13 +2402,13 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 		});
 	}, [sidebarRight]);
 	React.useEffect(function() {
-		if (!sessionId || hasAutoOpenedSession(sessionId)) return undefined;
+		if (!sessionId || hasAutoOpenedSession(sessionId)) return void 0;
 		var mounted = sidebarRight && sidebarRight.mounted;
-		if (!mounted || typeof mounted.getSnapshot !== "function") return undefined;
-		if (mounted.getSnapshot() !== sessionId) return undefined;
-		if (!shouldAutoOpen(view.data, view)) return undefined;
-		if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return undefined;
-		if (typeof setTimeout !== "function") return undefined;
+		if (!mounted || typeof mounted.getSnapshot !== "function") return void 0;
+		if (mounted.getSnapshot() !== sessionId) return void 0;
+		if (!shouldAutoOpen(view.data, view)) return void 0;
+		if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) return void 0;
+		if (typeof setTimeout !== "function") return void 0;
 		var delays = [
 			20,
 			60,
@@ -2640,12 +2443,10 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 }
 function callSummaryTag(t, p) {
 	var call = p && p.brief && p.brief.call ? p.brief.call : null;
-	if (call && call.recommendation) {
-		return {
-			label: tr(t, "recommendation." + call.recommendation, call.recommendation),
-			tone: toneForRecommendation(call.recommendation)
-		};
-	}
+	if (call && call.recommendation) return {
+		label: tr(t, "recommendation." + call.recommendation, call.recommendation),
+		tone: toneForRecommendation(call.recommendation)
+	};
 	var state = p && p.readiness && p.readiness.state ? p.readiness.state : "not_ready";
 	return {
 		label: tr(t, "readiness." + state, state),
@@ -2662,8 +2463,7 @@ function SessionHeaderChip(props) {
 	var t = props.t || function(key) {
 		return key;
 	};
-	var cwd = useSessionCwd(props);
-	var view = useProjection(cwdKey(props, cwd));
+	var view = useProjection(cwdKey(props, useSessionCwd(props)));
 	useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
 	var openState = React.useState(false);
 	var menuOpen = openState[0];
@@ -2678,9 +2478,7 @@ function SessionHeaderChip(props) {
 	var summary = callSummaryTag(t, p);
 	var openSection = function(section) {
 		setMenuOpen(false);
-		if (props.sidebarRight && typeof props.sidebarRight.openTab === "function") {
-			props.sidebarRight.openTab(KIND, { params: { section } });
-		}
+		if (props.sidebarRight && typeof props.sidebarRight.openTab === "function") props.sidebarRight.openTab(KIND, { params: { section } });
 	};
 	return React.createElement("div", {
 		className: "bsim-header-chip",
@@ -2740,8 +2538,7 @@ function CaseProgressDock(props) {
 	var t = props.t || function(key) {
 		return key;
 	};
-	var cwd = useSessionCwd(props);
-	var view = useProjection(cwdKey(props, cwd));
+	var view = useProjection(cwdKey(props, useSessionCwd(props)));
 	useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
 	var decisionActive = useDecisionViewActive();
 	var collapsedState = React.useState(false);
@@ -2749,8 +2546,7 @@ function CaseProgressDock(props) {
 	var setCollapsed = collapsedState[1];
 	if (decisionActive || !isBizSimView(view, props)) return null;
 	var p = view.data;
-	var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
-	var steps = rawSteps.filter(function(step) {
+	var steps = (p.process && Array.isArray(p.process.steps) ? p.process.steps : []).filter(function(step) {
 		return step && step.state !== "n/a";
 	});
 	var summary = callSummaryTag(t, p);
@@ -2810,17 +2606,14 @@ function DeliverableTurnCard(props) {
 	var t = props.t || function(key) {
 		return key;
 	};
-	var cwd = useSessionCwd(props);
-	var view = useProjection(cwdKey(props, cwd));
+	var view = useProjection(cwdKey(props, useSessionCwd(props)));
 	var sid = props.sessionId || "";
 	var seq = typeof props.seq === "number" ? props.seq : typeof props.turn === "number" ? props.turn : 0;
-	var tickState = React.useState(0);
-	var setTick = tickState[1];
+	var setTick = React.useState(0)[1];
 	React.useEffect(function() {
 		if (sid && seq > (latestTurnBySession[sid] || 0)) {
 			latestTurnBySession[sid] = seq;
-			var listeners = (turnListenersBySession[sid] || []).slice();
-			listeners.forEach(function(fn) {
+			(turnListenersBySession[sid] || []).slice().forEach(function(fn) {
 				fn();
 			});
 		}
@@ -2833,8 +2626,7 @@ function DeliverableTurnCard(props) {
 	if (!isBizSimView(view, props)) return null;
 	if (sid && seq < (latestTurnBySession[sid] || 0)) return null;
 	var p = view.data;
-	var ready = p.readiness && (p.readiness.state === "ready" || p.readiness.state === "ready_with_gaps");
-	if (!ready && !(p.final && p.final.exists)) return null;
+	if (!(p.readiness && (p.readiness.state === "ready" || p.readiness.state === "ready_with_gaps")) && !(p.final && p.final.exists)) return null;
 	var summary = callSummaryTag(t, p);
 	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, tr(t, "ambient.deliverable") + " · " + text(p.run.id, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
@@ -2849,12 +2641,9 @@ function DeliverableTurnCard(props) {
 		className: "bsim-button bsim-button--primary",
 		onClick: function() {
 			if (typeof props.openDocument === "function") {
-				var ok = props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md");
-				if (ok) return;
+				if (props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md")) return;
 			}
-			if (typeof props.openFile === "function" && p.run && p.run.path) {
-				props.openFile(p.run.path + "/deliverables/FINAL.md");
-			}
+			if (typeof props.openFile === "function" && p.run && p.run.path) props.openFile(p.run.path + "/deliverables/FINAL.md");
 		}
 	}, tr(t, "doc.previewFinal")) : null));
 }
@@ -2880,16 +2669,14 @@ function briefNotReady(props) {
 	var unreadable = briefMissing && (completeness === "unreadable:brief" || !completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || "")));
 	var runPath = p.run ? p.run.path : null;
 	var finalExists = Boolean(p.final && p.final.exists === true);
-	if (unreadable) {
-		return React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.unreadable")), React.createElement("div", null, tr(t, "brief.unreadableHint")), React.createElement("div", { className: "bsim-note" }, String(briefMissing.why || "")), React.createElement(FinalLink, {
-			cwd: props.cwd,
-			sessionId: props.sessionId,
-			runPath,
-			finalExists,
-			openDocument: props.openDocument,
-			label: tr(t, "brief.final")
-		}));
-	}
+	if (unreadable) return React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.unreadable")), React.createElement("div", null, tr(t, "brief.unreadableHint")), React.createElement("div", { className: "bsim-note" }, String(briefMissing.why || "")), React.createElement(FinalLink, {
+		cwd: props.cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists,
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
 	var fields = missing.map(function(item) {
 		return item.field;
 	}).join(", ");
@@ -2905,15 +2692,14 @@ function briefNotReady(props) {
 function Brief(props) {
 	var t = props.t;
 	var cwd = props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-		return session ? session.cwd : undefined;
-	}) : undefined;
-	var key = cwdKey(props, cwd);
-	var view = useProjection(key);
+		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
+	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
 	React.useEffect(function() {
-		if (!props.sessionId || !cwd) return undefined;
-		if (!view.failure || view.failure.code !== "no-run") return undefined;
+		if (!props.sessionId || !cwd) return void 0;
+		if (!view.failure || view.failure.code !== "no-run") return void 0;
 		var alive = true;
 		fetch("/bizsim/cases", {
 			method: "POST",
@@ -2923,22 +2709,20 @@ function Brief(props) {
 		}).then(function(response) {
 			return response.ok ? response.json() : null;
 		}).then(function(data) {
-			if (!alive || !data) return undefined;
+			if (!alive || !data) return void 0;
 			var rows = data.cases || [];
 			var match = null;
 			for (var i = 0; i < rows.length; i += 1) {
 				var runs = rows[i] && rows[i].runs ? rows[i].runs : [];
-				for (var j = 0; j < runs.length; j += 1) {
-					if (runs[j].isRun && runs[j].sessionId === props.sessionId) {
-						match = runs[j];
-						break;
-					}
+				for (var j = 0; j < runs.length; j += 1) if (runs[j].isRun && runs[j].sessionId === props.sessionId) {
+					match = runs[j];
+					break;
 				}
 				if (match) break;
 			}
-			if (!match) return undefined;
+			if (!match) return void 0;
 			var token = props.sessionId + "|" + match.path;
-			if (bindRef.current === token) return undefined;
+			if (bindRef.current === token) return void 0;
 			bindRef.current = token;
 			return fetch("/bizsim/session/enter", {
 				method: "POST",
@@ -2978,46 +2762,37 @@ function Brief(props) {
 		} : null;
 	}
 	var runPath = p && p.run ? p.run.path : null;
-	if (!cwd && !props.sessionId) {
-		body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	} else if (view.loading && !p) {
-		body = React.createElement(Skeleton, null);
-	} else if (projectionState(view).kind === "run-set") {
-		body = React.createElement(RunSetState, {
-			t,
-			workspace: projectionState(view).workspace,
-			runSet: cwd
-		});
-	} else if (projectionState(view).kind === "no-case") {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	} else if (!p) {
-		body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	} else if (p.legacy) {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
-			cwd,
-			sessionId: props.sessionId,
-			runPath,
-			finalExists: Boolean(p.final && p.final.exists === true),
-			openDocument: props.openDocument,
-			label: tr(t, "brief.final")
-		}));
-	} else if (p.readiness.state === "not_ready") {
-		body = briefNotReady({
-			t,
-			p,
-			cwd,
-			sessionId: props.sessionId,
-			openDocument: props.openDocument
-		});
-	} else {
-		body = briefDocument({
-			t,
-			p,
-			cwd,
-			sessionId: props.sessionId,
-			openDocument: props.openDocument
-		});
-	}
+	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (view.loading && !p) body = React.createElement(Skeleton, null);
+	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
+		t,
+		workspace: projectionState(view).workspace,
+		runSet: cwd
+	});
+	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
+	else if (p.readiness.state === "not_ready") body = briefNotReady({
+		t,
+		p,
+		cwd,
+		sessionId: props.sessionId,
+		openDocument: props.openDocument
+	});
+	else body = briefDocument({
+		t,
+		p,
+		cwd,
+		sessionId: props.sessionId,
+		openDocument: props.openDocument
+	});
 	var caseId = p && p.run ? p.run.id : null;
 	var header = React.createElement(SurfaceHeader, {
 		t,
@@ -3027,9 +2802,7 @@ function Brief(props) {
 		asOf: p && p.run ? p.run.as_of : null,
 		locale: props.locale
 	});
-	if (props.embedded) {
-		return React.createElement("div", { className: "bsim-embedded" }, header, body);
-	}
+	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, header, body);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header,
@@ -3056,14 +2829,12 @@ function briefDocument(props) {
 			body: text(item.claim, "") + (item.what_would_resolve || item.resolved_by ? " — " + tr(t, "view.resolve", "resolve") + ": " + text(item.what_would_resolve, item.resolved_by) : "")
 		});
 	});
-	if (counter.length === 0) {
-		objectRows(against.red_team).slice(0, 2).forEach(function(item) {
-			counter.push({
-				label: tr(t, "brief.againstRedTeam"),
-				body: text(item.failure_mode, "") + (item.kill_criterion ? " — " + tr(t, "view.trigger") + ": " + text(item.kill_criterion, "") : "")
-			});
+	if (counter.length === 0) objectRows(against.red_team).slice(0, 2).forEach(function(item) {
+		counter.push({
+			label: tr(t, "brief.againstRedTeam"),
+			body: text(item.failure_mode, "") + (item.kill_criterion ? " — " + tr(t, "view.trigger") + ": " + text(item.kill_criterion, "") : "")
 		});
-	}
+	});
 	var next = p.ask && p.ask.hitl ? p.ask.hitl.type === "blocked" ? tr(t, "hitl.blocked") + (p.ask.hitl.reason ? " — " + p.ask.hitl.reason : "") : trParams(t, "brief.hitl", { type: tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type) }) : tr(t, "brief.noHuman");
 	var heroTone = call.recommendation ? " bsim-hero--" + String(call.recommendation).replace(/[^a-z_]/gi, "") : "";
 	var runPath = p.run ? p.run.path : null;
@@ -3128,55 +2899,45 @@ function DecisionView(props) {
 		return key;
 	};
 	var cwd = props.cwd;
-	var key = cwdKey(props, cwd);
-	var view = useProjection(key);
+	var view = useProjection(cwdKey(props, cwd));
 	React.useEffect(function() {
 		return retainDecisionView();
 	}, []);
 	var p = view.data;
 	var body = null;
 	var runPath = p && p.run ? p.run.path : null;
-	if (!cwd && !props.sessionId) {
-		body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	} else if (view.loading && !p) {
-		body = React.createElement(Skeleton, null);
-	} else if (projectionState(view).kind === "run-set") {
-		body = React.createElement(RunSetState, {
-			t,
-			workspace: projectionState(view).workspace,
-			runSet: cwd
-		});
-	} else if (projectionState(view).kind === "no-case") {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	} else if (!p) {
-		body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	} else if (p.legacy) {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
-			cwd,
-			sessionId: props.sessionId,
-			runPath,
-			finalExists: Boolean(p.final && p.final.exists === true),
-			openDocument: props.openDocument,
-			label: tr(t, "brief.final")
-		}));
-	} else if (p.readiness.state === "not_ready") {
-		body = briefNotReady({
-			t,
-			p,
-			cwd,
-			sessionId: props.sessionId,
-			openDocument: props.openDocument
-		});
-	} else {
-		body = decisionDocument({
-			t,
-			p,
-			cwd,
-			sessionId: props.sessionId,
-			locale: localeOf(props),
-			openDocument: props.openDocument
-		});
-	}
+	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (view.loading && !p) body = React.createElement(Skeleton, null);
+	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
+		t,
+		workspace: projectionState(view).workspace,
+		runSet: cwd
+	});
+	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
+	else if (p.readiness.state === "not_ready") body = briefNotReady({
+		t,
+		p,
+		cwd,
+		sessionId: props.sessionId,
+		openDocument: props.openDocument
+	});
+	else body = decisionDocument({
+		t,
+		p,
+		cwd,
+		sessionId: props.sessionId,
+		locale: localeOf(props),
+		openDocument: props.openDocument
+	});
 	return React.createElement("div", { className: "bsim-view" }, body);
 }
 function decisionDocument(props) {
@@ -3217,8 +2978,8 @@ function decisionDocument(props) {
 		marginBottom: 10
 	} }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run.id, "")), React.createElement("time", {
 		className: "bsim-note",
-		dateTime: asOf || undefined,
-		title: asOf || undefined,
+		dateTime: asOf || void 0,
+		title: asOf || void 0,
 		style: { margin: 0 }
 	}, tr(t, "brief.updated") + " " + asOfText)), React.createElement("section", { className: "bsim-hero" + heroTone }, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
 		level: call.confidence,
@@ -3313,12 +3074,10 @@ function joinCases(items, rows, paths) {
 			notRun += 1;
 			continue;
 		}
-		for (var runIndex = 0; runIndex < row.runs.length; runIndex += 1) {
-			cases.push({
-				workspace: item,
-				row: row.runs[runIndex]
-			});
-		}
+		for (var runIndex = 0; runIndex < row.runs.length; runIndex += 1) cases.push({
+			workspace: item,
+			row: row.runs[runIndex]
+		});
 	}
 	cases.sort(function(left, right) {
 		return String(right.row.updatedAt || "").localeCompare(String(left.row.updatedAt || ""));
@@ -3342,14 +3101,12 @@ function groupCases(cases, currentCwd) {
 		else if (item.row && item.row.phase === "closed") groups.closed.push(item);
 		else groups.active.push(item);
 	}
-	for (var key in groups) {
-		groups[key].sort(function(left, right) {
-			var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
-			var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
-			if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
-			return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
-		});
-	}
+	for (var key in groups) groups[key].sort(function(left, right) {
+		var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
+		var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
+		if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
+		return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
+	});
 	return groups;
 }
 
@@ -3368,15 +3125,15 @@ function CaseCard(props) {
 	var cls = "bsim-case" + (props.selected ? " bsim-case--selected" : "");
 	var select = typeof props.onSelect === "function" ? function() {
 		props.onSelect(row.path);
-	} : undefined;
+	} : void 0;
 	var handleKeyDown = select ? function(event) {
 		if (!event) return;
-		if (event.target !== undefined && event.currentTarget !== undefined && event.target !== event.currentTarget) return;
+		if (event.target !== void 0 && event.currentTarget !== void 0 && event.target !== event.currentTarget) return;
 		if (event.key === "Enter" || event.key === " ") {
 			if (typeof event.preventDefault === "function") event.preventDefault();
 			if (select) select();
 		}
-	} : undefined;
+	} : void 0;
 	var cardProps = select ? {
 		className: cls,
 		role: "button",
@@ -3417,14 +3174,11 @@ function CaseCard(props) {
 function CaseDetailPane(props) {
 	var t = props.t;
 	var selected = props.selected;
-	var key = selected ? selected.row.path : null;
-	var view = useProjection(key);
-	if (!selected) {
-		return React.createElement("aside", {
-			className: "bsim-cases-detail",
-			"aria-label": tr(t, "brief.title")
-		}, React.createElement(StateBox, null, tr(t, "cases.selectHint")));
-	}
+	var view = useProjection(selected ? selected.row.path : null);
+	if (!selected) return React.createElement("aside", {
+		className: "bsim-cases-detail",
+		"aria-label": tr(t, "brief.title")
+	}, React.createElement(StateBox, null, tr(t, "cases.selectHint")));
 	var p = view.data;
 	var body = view.loading && !p ? React.createElement(Skeleton, null) : view.error && !p ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "brief.unreadable")) : !p ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question)) : p.readiness && p.readiness.state === "not_ready" ? briefNotReady({
 		t,
@@ -3474,13 +3228,12 @@ function filterItems(items, filter, query) {
 		if (filter === "active" && (item.row.phase === "closed" || item.row.pending)) return false;
 		if (filter === "closed" && item.row.phase !== "closed") return false;
 		if (!q) return true;
-		var hay = [
+		return [
 			item.workspace.title,
 			item.workspace.workspaceId,
 			item.row.slug,
 			item.row.question
-		].join(" ").toLowerCase();
-		return hay.indexOf(q) >= 0;
+		].join(" ").toLowerCase().indexOf(q) >= 0;
 	});
 }
 function Cases(props) {
@@ -3493,16 +3246,14 @@ function Cases(props) {
 		var keys = Object.keys(byId);
 		for (var i = 0; i < keys.length; i += 1) {
 			var candidate = byId[keys[i]];
-			if (candidate && candidate.retainedBy && (candidate.retainedBy.mainView || 0) > 0) {
-				return candidate.id || keys[i];
-			}
+			if (candidate && candidate.retainedBy && (candidate.retainedBy.mainView || 0) > 0) return candidate.id || keys[i];
 		}
 		return props.sessionId;
 	}) : props.sessionId;
 	var currentCwd = props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : undefined;
-		return session ? session.cwd : undefined;
-	}) : undefined;
+		var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
 	var refreshState = React.useState(0);
 	var refresh = refreshState[0];
 	var setRefresh = refreshState[1];
@@ -3516,7 +3267,7 @@ function Cases(props) {
 	var selectedPath = selectedState[0];
 	var setSelectedPath = selectedState[1];
 	React.useEffect(function() {
-		if (!selectedPath || typeof document === "undefined" || typeof document.addEventListener !== "function") return undefined;
+		if (!selectedPath || typeof document === "undefined" || typeof document.addEventListener !== "function") return void 0;
 		var onKey = function(event) {
 			if (event && event.key === "Escape") setSelectedPath(null);
 		};
@@ -3577,9 +3328,8 @@ function Cases(props) {
 			});
 			return;
 		}
-		var token = runPath || workspaceId;
 		setOpening({
-			id: token,
+			id: runPath || workspaceId,
 			error: null
 		});
 		props.openCase(workspaceId, runPath, options).then(function() {
@@ -3641,88 +3391,84 @@ function Cases(props) {
 	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + workspaceError, retryButton)));
 	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
 	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + view.error, retryButton)));
-	if (joined.cases.length === 0) {
-		return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: { marginTop: 8 } }, React.createElement(hasDshPrimitives() ? DshButton : "button", {
-			type: "button",
-			variant: "primary",
-			size: "sm",
-			className: "bsim-button bsim-button--primary",
-			disabled: picking.busy || typeof props.pickProject !== "function",
-			onClick: function() {
-				if (picking.busy || typeof props.pickProject !== "function") return;
-				var guard = pickGuardRef.current;
-				guard.seq += 1;
-				var activeSeq = guard.seq;
-				if (guard.timer) {
+	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: { marginTop: 8 } }, React.createElement(hasDshPrimitives() ? DshButton : "button", {
+		type: "button",
+		variant: "primary",
+		size: "sm",
+		className: "bsim-button bsim-button--primary",
+		disabled: picking.busy || typeof props.pickProject !== "function",
+		onClick: function() {
+			if (picking.busy || typeof props.pickProject !== "function") return;
+			var guard = pickGuardRef.current;
+			guard.seq += 1;
+			var activeSeq = guard.seq;
+			if (guard.timer) {
+				clearTimeout(guard.timer);
+				guard.timer = null;
+			}
+			var timeoutMs = typeof props.pickTimeoutMs === "number" && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 1e4;
+			var settled = false;
+			setPicking({
+				busy: true,
+				error: null,
+				canceled: false,
+				workspace: picking.workspace
+			});
+			guard.timer = setTimeout(function() {
+				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+				settled = true;
+				guard.timer = null;
+				setPicking(function(prev) {
+					return {
+						busy: false,
+						error: tr(t, "cases.pickUnavailable"),
+						canceled: false,
+						workspace: prev.workspace
+					};
+				});
+			}, timeoutMs);
+			Promise.resolve().then(function() {
+				return props.pickProject();
+			}).then(function(picked) {
+				if (guard.timer && guard.seq === activeSeq) {
 					clearTimeout(guard.timer);
 					guard.timer = null;
 				}
-				var timeoutMs = typeof props.pickTimeoutMs === "number" && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 1e4;
-				var settled = false;
-				setPicking({
-					busy: true,
-					error: null,
-					canceled: false,
-					workspace: picking.workspace
+				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+				settled = true;
+				setPicking(function(prev) {
+					return {
+						busy: false,
+						error: null,
+						canceled: picked === null,
+						workspace: picked || prev.workspace
+					};
 				});
-				guard.timer = setTimeout(function() {
-					if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-					settled = true;
+				if (picked) retry();
+			}).catch(function(error) {
+				if (guard.timer && guard.seq === activeSeq) {
+					clearTimeout(guard.timer);
 					guard.timer = null;
-					setPicking(function(prev) {
-						return {
-							busy: false,
-							error: tr(t, "cases.pickUnavailable"),
-							canceled: false,
-							workspace: prev.workspace
-						};
-					});
-				}, timeoutMs);
-				Promise.resolve().then(function() {
-					return props.pickProject();
-				}).then(function(picked) {
-					if (guard.timer && guard.seq === activeSeq) {
-						clearTimeout(guard.timer);
-						guard.timer = null;
-					}
-					if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-					settled = true;
-					setPicking(function(prev) {
-						return {
-							busy: false,
-							error: null,
-							canceled: picked === null,
-							workspace: picked || prev.workspace
-						};
-					});
-					if (picked) retry();
-				}).catch(function(error) {
-					if (guard.timer && guard.seq === activeSeq) {
-						clearTimeout(guard.timer);
-						guard.timer = null;
-					}
-					if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-					settled = true;
-					setPicking(function(prev) {
-						return {
-							busy: false,
-							error: error && error.message ? error.message : String(error),
-							canceled: false,
-							workspace: prev.workspace
-						};
-					});
+				}
+				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
+				settled = true;
+				setPicking(function(prev) {
+					return {
+						busy: false,
+						error: error && error.message ? error.message : String(error),
+						canceled: false,
+						workspace: prev.workspace
+					};
 				});
-			}
-		}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject"))), picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
-	}
-	var hostBound = !!view && view.currentRun !== undefined;
+			});
+		}
+	}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject"))), picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
+	var hostBound = !!view && view.currentRun !== void 0;
 	var boundRun = hostBound ? view.currentRun : currentCwd;
 	if (!hostBound) {
-		for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
-			if (resolvedSessionId && joined.cases[boundIndex].row.sessionId === resolvedSessionId) {
-				boundRun = joined.cases[boundIndex].row.path;
-				break;
-			}
+		for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) if (resolvedSessionId && joined.cases[boundIndex].row.sessionId === resolvedSessionId) {
+			boundRun = joined.cases[boundIndex].row.path;
+			break;
 		}
 	}
 	var filtered = filterItems(joined.cases, filter, search);
@@ -3735,7 +3481,7 @@ function Cases(props) {
 		openSelected(item.workspace.workspaceId, item.row.path, {
 			view: item.row.session === "linked",
 			workspacePath: item.workspace.path,
-			sessionId: item.row.sessionId || undefined
+			sessionId: item.row.sessionId || void 0
 		});
 	};
 	var renderGroup = function(key, label, items) {
@@ -3826,17 +3572,16 @@ function subagentChatAddress(parentSessionId, childSessionId, mode) {
 	return "dsh-resource://subagentchat/session/" + encodeURIComponent(String(childSessionId || "")) + "?parent=" + encodeURIComponent(String(parentSessionId || "")) + "&mode=" + encodeURIComponent(validMode);
 }
 function collectSubagents(d) {
-	var list = Array.isArray(d && d.subagents) ? d.subagents : [];
-	return list.filter(function(item) {
+	return (Array.isArray(d && d.subagents) ? d.subagents : []).filter(function(item) {
 		return item && item.sessionId;
 	});
 }
 function ProcessTab(props) {
 	var t = props.t;
 	var cwd = props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-		return session ? session.cwd : undefined;
-	}) : undefined;
+		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
 	var key = cwdKey(props, cwd);
 	var base = useProjection(key);
 	var detail = useProcess(key);
@@ -3848,54 +3593,43 @@ function ProcessTab(props) {
 		tone: toneForReadiness(p.readiness.state)
 	} : null;
 	var body = null;
-	if (!cwd && !props.sessionId) {
-		body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	} else if (base.loading && !p) {
-		body = React.createElement(Skeleton, null);
-	} else if (projectionState(base).kind === "run-set") {
-		body = React.createElement(RunSetState, {
-			t,
-			workspace: projectionState(base).workspace,
-			runSet: cwd
-		});
-	} else if (projectionState(base).kind === "no-case") {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	} else if (!p) {
-		body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	} else if (p.legacy) {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
-			cwd,
-			sessionId: props.sessionId,
-			runPath: p.run && p.run.path,
-			finalExists: Boolean(p.final && p.final.exists === true),
-			openDocument: props.openDocument,
-			label: tr(t, "brief.final")
-		}));
-	} else if (p.readiness && p.readiness.state === "not_ready" && !d) {
-		body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady")), React.createElement(FinalLink, {
-			cwd,
-			sessionId: props.sessionId,
-			runPath: p.run && p.run.path,
-			finalExists: Boolean(p.final && p.final.exists === true),
-			openDocument: props.openDocument,
-			label: tr(t, "brief.final")
-		}));
-	} else if (detail.loading && !d) {
-		body = React.createElement(Skeleton, null);
-	} else if (!d) {
-		body = React.createElement(StateBox, { error: true }, tr(t, "process.error") + (detail.error ? ": " + detail.error : ""));
-	} else {
-		body = processDocument({
-			t,
-			p,
-			d,
-			cwd,
-			sessionId: props.sessionId,
-			locale: props.locale,
-			openDocument: props.openDocument,
-			openResource: props.openResource
-		});
-	}
+	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (base.loading && !p) body = React.createElement(Skeleton, null);
+	else if (projectionState(base).kind === "run-set") body = React.createElement(RunSetState, {
+		t,
+		workspace: projectionState(base).workspace,
+		runSet: cwd
+	});
+	else if (projectionState(base).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath: p.run && p.run.path,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
+	else if (p.readiness && p.readiness.state === "not_ready" && !d) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady")), React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath: p.run && p.run.path,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
+	else if (detail.loading && !d) body = React.createElement(Skeleton, null);
+	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error") + (detail.error ? ": " + detail.error : ""));
+	else body = processDocument({
+		t,
+		p,
+		d,
+		cwd,
+		sessionId: props.sessionId,
+		locale: props.locale,
+		openDocument: props.openDocument,
+		openResource: props.openResource
+	});
 	var header = React.createElement(SurfaceHeader, {
 		t,
 		title: tr(t, "process.title"),
@@ -3904,9 +3638,7 @@ function ProcessTab(props) {
 		asOf: p && p.run ? p.run.as_of : null,
 		locale: props.locale
 	});
-	if (props.embedded) {
-		return React.createElement("div", { className: "bsim-embedded" }, header, body);
-	}
+	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, header, body);
 	return React.createElement(CockpitShell, {
 		kind: "process",
 		header,
@@ -3995,7 +3727,7 @@ function processDocument(props) {
 			alignItems: "center",
 			gap: 8,
 			flexWrap: "wrap"
-		} }, React.createElement("strong", null, verdict.lens), React.createElement(Tag, { tone: verdict.verdict === "conditional" ? "warn" : verdict.verdict === "oppose" || verdict.verdict === "strong_oppose" ? "danger" : "neutral" }, verdictLabel(t, verdict.verdict)), verdict.confidence !== null && verdict.confidence !== undefined ? React.createElement("span", {
+		} }, React.createElement("strong", null, verdict.lens), React.createElement(Tag, { tone: verdict.verdict === "conditional" ? "warn" : verdict.verdict === "oppose" || verdict.verdict === "strong_oppose" ? "danger" : "neutral" }, verdictLabel(t, verdict.verdict)), verdict.confidence !== null && verdict.confidence !== void 0 ? React.createElement("span", {
 			className: "bsim-note",
 			style: { margin: 0 }
 		}, String(verdict.confidence) + " / 5") : null), verdict.dissent ? React.createElement("p", { className: "bsim-note" }, tr(t, "process.dissent") + ": " + verdict.dissent) : null);
@@ -4032,11 +3764,11 @@ function processDocument(props) {
 			variant: "ghost",
 			size: "sm",
 			disabled: !available,
-			title: available ? undefined : tr(t, "process.subagentUnavailable"),
+			title: available ? void 0 : tr(t, "process.subagentUnavailable"),
 			className: "bsim-button",
 			onClick: available ? function() {
 				props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
-			} : undefined
+			} : void 0
 		}, available ? label : label + " · " + tr(t, "process.subagentUnavailable"));
 	}))) : null, EvidenceFooter({
 		t,
@@ -4117,8 +3849,7 @@ function SettingsGroup(props) {
 function SettingsTab(props) {
 	var t = props.t;
 	var workspace = useSessionWorkspace(props);
-	var locale = useLocaleValue(props.locale, props.localeSubscribe);
-	var view = useRunSettings(workspace, locale);
+	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
 	var settings = view.settings;
 	var save = function(next) {
 		saveSettingsDraft(workspace, next);
@@ -4132,68 +3863,60 @@ function SettingsTab(props) {
 		save(next);
 	};
 	var body = null;
-	if (!workspace || view.unavailable) {
-		body = React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace"));
-	} else if (view.loading && !settings) {
-		body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
-	} else if (view.error) {
-		body = React.createElement("p", { className: "bsim-state bsim-state--error" }, view.error);
-	} else if (!settings) {
-		body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
-	} else {
-		body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
-			t,
-			field: "pace",
-			values: [
-				"auto",
-				"fast",
-				"medium",
-				"slow",
-				"custom"
-			],
-			settings,
-			change,
-			save: function() {
-				save(settings);
-			}
-		}), React.createElement(SettingsGroup, {
-			t,
-			field: "evidence",
-			values: [
-				"auto",
-				"bp_only",
-				"public_research",
-				"internal_data",
-				"named_human",
-				"custom"
-			],
-			settings,
-			change,
-			save: function() {
-				save(settings);
-			}
-		}), React.createElement(SettingsGroup, {
-			t,
-			field: "output",
-			values: [
-				"auto",
-				"brief",
-				"one_pager",
-				"board_memo",
-				"custom"
-			],
-			settings,
-			change,
-			save: function() {
-				save(settings);
-			}
-		}), React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saveError ? tr(t, "settings.saveFailed") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
-	}
+	if (!workspace || view.unavailable) body = React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace"));
+	else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
+	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, view.error);
+	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
+	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
+		t,
+		field: "pace",
+		values: [
+			"auto",
+			"fast",
+			"medium",
+			"slow",
+			"custom"
+		],
+		settings,
+		change,
+		save: function() {
+			save(settings);
+		}
+	}), React.createElement(SettingsGroup, {
+		t,
+		field: "evidence",
+		values: [
+			"auto",
+			"bp_only",
+			"public_research",
+			"internal_data",
+			"named_human",
+			"custom"
+		],
+		settings,
+		change,
+		save: function() {
+			save(settings);
+		}
+	}), React.createElement(SettingsGroup, {
+		t,
+		field: "output",
+		values: [
+			"auto",
+			"brief",
+			"one_pager",
+			"board_memo",
+			"custom"
+		],
+		settings,
+		change,
+		save: function() {
+			save(settings);
+		}
+	}), React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saveError ? tr(t, "settings.saveFailed") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
 	var localeProblem = view.localeError ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.localeUnrecorded")) : null;
 	var content = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.subtitle")), localeProblem, body);
-	if (props.embedded) {
-		return React.createElement("div", { className: "bsim-embedded" }, content);
-	}
+	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, content);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header: React.createElement(SurfaceHeader, {
@@ -4206,8 +3929,7 @@ function SettingsTab(props) {
 }
 function SettingsEntry(props) {
 	var workspace = useSessionWorkspace(props);
-	var locale = useLocaleValue(props.locale, props.localeSubscribe);
-	var view = useRunSettings(workspace, locale);
+	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
 	var menuState = React.useState(false);
 	var openMenu = menuState[0];
 	var setOpenMenu = menuState[1];
@@ -4289,7 +4011,7 @@ function readNavigation(props, tabInfo) {
 	var directNav = props && props.navigation ? props.navigation : null;
 	var params = tabNav && tabNav.params || directNav && directNav.params || props && props.params || null;
 	var rawSection = params && params.section || (props ? props.section : null);
-	var revision = tabNav && tabNav.revision !== undefined ? tabNav.revision : directNav && directNav.revision !== undefined ? directNav.revision : undefined;
+	var revision = tabNav && tabNav.revision !== void 0 ? tabNav.revision : directNav && directNav.revision !== void 0 ? directNav.revision : void 0;
 	return {
 		explicit: Boolean(rawSection),
 		section: normalizeHubSection(rawSection),
@@ -4304,15 +4026,12 @@ function CockpitHub(props) {
 	var t = props.t || function(key) {
 		return key;
 	};
-	var tabInfo = typeof props.useTabInfo === "function" ? props.useTabInfo() : null;
-	var nav = readNavigation(props, tabInfo);
+	var nav = readNavigation(props, typeof props.useTabInfo === "function" ? props.useTabInfo() : null);
 	var state = React.useState(nav.section);
 	var section = state[0];
 	var setSection = state[1];
 	React.useEffect(function() {
-		if (nav.explicit || nav.revision !== undefined) {
-			setSection(nav.section);
-		}
+		if (nav.explicit || nav.revision !== void 0) setSection(nav.section);
 	}, [
 		nav.explicit,
 		nav.section,
@@ -4975,7 +4694,7 @@ var EN = {
 //#region packages/bizsim-pack/src/client/registration.mjs
 function apply(ctx) {
 	var t = ctx.locale.bind(NS);
-	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : undefined);
+	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
 	var openSelected = function(workspaceId, runPath, options) {
 		return openCase(ctx, workspaceId, runPath, options);
 	};
@@ -5111,25 +4830,20 @@ function apply(ctx) {
 		var onNewSimulation = function() {
 			var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
 			if (uiWorkspace && typeof uiWorkspace.startSession === "function") {
-				uiWorkspace.startSession(undefined, { agentPreset: "lead" });
+				uiWorkspace.startSession(void 0, { agentPreset: "lead" });
 				return Promise.resolve({ started: true });
 			}
 			var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
-			var items = list && Array.isArray(list.items) ? list.items : [];
-			var firstWorkspace = items[0] || null;
+			var firstWorkspace = (list && Array.isArray(list.items) ? list.items : [])[0] || null;
 			var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
-			if (wsId && ctx.sessions && typeof ctx.sessions.create === "function") {
-				return Promise.resolve(ctx.sessions.create({
-					workspaceId: wsId,
-					agentPreset: "lead"
-				})).then(function(sessionId) {
-					if (uiWorkspace && typeof uiWorkspace.openSession === "function") uiWorkspace.openSession(sessionId);
-					return sessionId;
-				});
-			}
-			if (uiWorkspace && typeof uiWorkspace.pickDirectory === "function") {
-				return chooseProject(ctx);
-			}
+			if (wsId && ctx.sessions && typeof ctx.sessions.create === "function") return Promise.resolve(ctx.sessions.create({
+				workspaceId: wsId,
+				agentPreset: "lead"
+			})).then(function(sessionId) {
+				if (uiWorkspace && typeof uiWorkspace.openSession === "function") uiWorkspace.openSession(sessionId);
+				return sessionId;
+			});
+			if (uiWorkspace && typeof uiWorkspace.pickDirectory === "function") return chooseProject(ctx);
 			return Promise.reject(new Error(t("cases.noService")));
 		};
 		return ctx.slots.inject("main", function() {
@@ -5144,9 +4858,6 @@ function apply(ctx) {
 					openCase: openSelected,
 					openDocument,
 					onNewSimulation,
-					onCreate: function(input) {
-						return createNewCase(ctx, input);
-					},
 					pickProject: function() {
 						return chooseProject(ctx);
 					}
@@ -5192,7 +4903,7 @@ function apply(ctx) {
 					var list = ctx.sessions && ctx.sessions.list && ctx.sessions.list.getSnapshot ? ctx.sessions.list.getSnapshot() : null;
 					var summary = list && list.byId ? list.byId[sessionId] : null;
 					return {
-						cwd: summary ? summary.cwd : undefined,
+						cwd: summary ? summary.cwd : void 0,
 						sessionId,
 						t,
 						locale: localeId,

@@ -42,7 +42,7 @@ export async function buildClient({ entryFile = ENTRY } = {}) {
   const { rolldown } = loadRolldown();
   const bundle = await rolldown({
     input: entryFile,
-    treeshake: false,
+    treeshake: true,
   });
   let body;
   try {

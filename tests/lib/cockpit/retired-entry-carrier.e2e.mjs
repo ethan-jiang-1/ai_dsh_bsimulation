@@ -80,9 +80,14 @@ test('the retired entry has no live carrier', () => {
   assert.ok(casesRow, 'the client module table has a surfaces/cases.mjs row');
   assert.doesNotMatch(casesRow, /create form/i, 'the module table describes a create form');
 
-  const retiredProse = /\bnew-simulation\s+(?:screen|route|form|page)\b|\bfour\s+(?:right-sidebar\s+|sidebar\s+)?tabs\b/i;
-  const docCarriers = tracked.filter((rel) =>
-    (rel === 'README.md' || rel.startsWith('docs/')) && rel !== 'docs/reference/decision-homes.md');
-  const proseHits = docCarriers.filter((rel) => retiredProse.test(fs.readFileSync(at(rel), 'utf8')));
-  assert.deepEqual(proseHits, [], `retired four-tab or new-simulation prose in live docs: ${proseHits.join(', ')}`);
+  const retiredProse = /\bnew-simulation\s+(?:screen|route|form|page|entry|first screen)\b|\bfour\s+(?:right-sidebar\s+|sidebar\s+)?tabs\b|\*\*BizSim Cockpit\*\*\s*\/\s*\*\*(?:案件|Cases)\*\*\s*\/\s*\*\*(?:过程|Run process)\*\*/i;
+  const liveCarriers = tracked.filter((rel) => rel !== 'docs/reference/decision-homes.md');
+  const proseHits = liveCarriers.filter((rel) => {
+    try {
+      return retiredProse.test(fs.readFileSync(at(rel), 'utf8'));
+    } catch {
+      return false;
+    }
+  });
+  assert.deepEqual(proseHits, [], `retired four-tab or new-simulation prose in live carriers: ${proseHits.join(', ')}`);
 });

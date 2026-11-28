@@ -265,7 +265,7 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The client SHALL register left-sidebar `sidebar.panellist` (`bizsim-cases`) and full-width `main` (`bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only right-pane Brief preview, Open/View actions, and New session via `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })` (fallback `createNewCase`), never scanning a runs root.
+The client SHALL register left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) and full-width `main` (`dsh-bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only Brief preview, Open/View actions, and New session via `uiWorkspace.startSession` (falling back to `sessions.create` + `openSession` or `chooseProject`, never `createNewCase`), never scanning a runs root.
 
 #### Scenario: Left-sidebar Master-Detail hub
 
@@ -275,7 +275,7 @@ The client SHALL register left-sidebar `sidebar.panellist` (`bizsim-cases`) and 
 #### Scenario: New session invokes Lead preset when uiWorkspace exists
 
 - **WHEN** `uiWorkspace.startSession` is available and the user activates New session
-- **THEN** it calls `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, falling back to `createNewCase` when unavailable
+- **THEN** it calls `uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, falling back to `ctx.sessions.create({ workspaceId, agentPreset: 'lead' })` + `uiWorkspace.openSession` or `chooseProject` when unavailable, without calling `createNewCase`
 
 #### Scenario: Cases list
 
@@ -482,7 +482,7 @@ SHALL NOT mark any run as latest.
 #### Scenario: No cases
 
 - **WHEN** the workspace holds no run
-- **THEN** the home states the first action and offers the new-simulation entry
+- **THEN** the home states the first action and offers the New session entry
 
 ### Requirement: A session without a case reads as empty, not as an error
 

@@ -7,7 +7,7 @@ import { mountEnhancements } from './enhancements.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
-import { chooseProject, createNewCase, installViewerReuseGuard, openCase } from './surfaces/actions.mjs';
+import { chooseProject, installViewerReuseGuard, openCase } from './surfaces/actions.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './surfaces/ambient.mjs';
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
@@ -18,7 +18,7 @@ import { EN } from './dictionaries-en.mjs';
 import { resetStore } from './store.mjs';
 import { resetSettings } from './settings.mjs';
 
-    // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
+    // --- Slot registration: unified BizSim right-sidebar hub, left-sidebar Cases hub, Decision view, brand & ambient slots ---
     export function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
@@ -167,7 +167,6 @@ import { resetSettings } from './settings.mjs';
               openCase: openSelected,
               openDocument: openDocument,
               onNewSimulation: onNewSimulation,
-              onCreate: function (input) { return createNewCase(ctx, input); },
               pickProject: function () { return chooseProject(ctx); },
             }));
           });

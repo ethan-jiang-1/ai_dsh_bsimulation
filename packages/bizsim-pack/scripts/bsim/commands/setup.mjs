@@ -111,7 +111,7 @@ const REMOVED_FLAGS = [
 ];
 
 export const setup = {
-  usage: 'bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]',
+  usage: 'bsim setup [--home <dir>] [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]',
   positionalMax: 0,
   flags: {
     home: { type: 'string' },

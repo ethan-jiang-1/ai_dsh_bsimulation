@@ -34,6 +34,7 @@ test('help lists every command', () => {
   for (const name of ['init', 'status', 'check', 'brief', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
     assert.match(stdout, new RegExp(`bsim ${name} `));
   }
+  assert.match(stdout, /bsim setup \[--home <dir>\]/);
 });
 
 test('status prints the run state and regenerates CURRENT', () => {

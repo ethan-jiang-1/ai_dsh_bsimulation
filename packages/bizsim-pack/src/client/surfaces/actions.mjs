@@ -301,7 +301,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
     /**
      * First-run onboarding: reuse DSH's directory picker and register the
      * project as a workspace (idempotent). It does not create a session or a
-     * run; the new-simulation entry creates both after the user submits.
+     * run; starting a new Lead session creates the case at H0.
      * A cancel is a no-op: no workspace, no session, no write.
      */
     export function chooseProject(ctx) {
