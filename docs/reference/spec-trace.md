@@ -163,6 +163,8 @@ block instead of scanning the whole table.
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.mjs` :: a presented file in a case gets one relative receipt |
 | host-boundary | The bundle defaults the GUI to Chinese | `tests/contracts/locale-default.spec.mjs` :: the bundle sets a Chinese locale base that a profile or user preference overrides |
 | host-boundary | Profile Cordis config customizes the default BizSim workspace directory name | `tests/lib/host/host-default-workspace.spec.mjs` :: profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed |
+| host-boundary | The host half emits structured runtime decision and tool observation traces through ctx.logger | `tests/lib/host/host-trace-log.spec.mjs` :: apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and tools/result without appending custom Session events |
+| host-boundary | The host half persists redacted bounded host logs via ctx.logger.exporter | `tests/lib/host/host-trace-log.spec.mjs` :: installHostLogExporter persists bizsim:* and host warn/error, skips noisy non-bizsim info, and rotates at maxBytes |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.e2e.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/run/on-demand.e2e.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/run/on-demand.e2e.mjs` :: a v8 init has no later-phase real artifacts |

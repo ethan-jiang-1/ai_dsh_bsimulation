@@ -112,4 +112,4 @@ type: Task
 
 ## 落地关联
 
-- change: `runtime-native-trace-and-logging` (proposed)
+- change: `runtime-native-trace-and-logging` (archived 2026-11-28)
