@@ -132,8 +132,14 @@ function propsWithCwd(cwd) {
 function expand(node) {
   if (node === null || node === undefined || typeof node !== 'object') return node;
   if (Array.isArray(node)) return node.map(expand);
-  if (typeof node.type === 'function') return expand(node.type(node.props));
-  return { ...node, kids: (node.kids ?? []).map(expand) };
+  if (typeof node.type === 'function') {
+    const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+    return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+  }
+  const nextProps = node.props && node.props.children !== undefined
+    ? { ...node.props, children: expand(node.props.children) }
+    : node.props;
+  return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
 }
 
 function nodes(tree) {
@@ -152,7 +158,7 @@ function nodes(tree) {
 }
 
 function radios(tree, field) {
-  return nodes(tree).filter((node) => node.type === 'input' && node.props.name === field);
+  return nodes(tree).filter((node) => node.type === 'button' && node.props.role === 'radio' && node.props['data-field'] === field);
 }
 
 function customInput(tree) {
@@ -210,7 +216,7 @@ test('selecting custom with no text shows an inline error and writes nothing', a
     let tree = await settle(b.runtime, element.type, element.props);
     assert.equal(radios(expand(tree), 'pace').length, 5, 'the pace group keeps its five options');
 
-    radios(expand(tree), 'pace')[4].props.onChange();
+    radios(expand(tree), 'pace')[4].props.onClick();
     tree = await settle(b.runtime, element.type, element.props);
     const shown = expand(tree);
     assert.equal(calls.filter((call) => call.method === 'POST').length, 0, 'selecting custom saves nothing');
@@ -246,12 +252,12 @@ test('an empty custom does not ride a save of another group', async () => {
   try {
     const element = b.tab.component(sessionProps());
     let tree = await settle(b.runtime, element.type, element.props);
-    radios(expand(tree), 'pace')[4].props.onChange();
+    radios(expand(tree), 'pace')[4].props.onClick();
     tree = await settle(b.runtime, element.type, element.props);
     assert.equal(calls.filter((call) => call.method === 'POST').length, 0);
 
     // Change evidence while the pace draft is still an empty custom.
-    radios(expand(tree), 'evidence')[1].props.onChange();
+    radios(expand(tree), 'evidence')[1].props.onClick();
     await settle(b.runtime, element.type, element.props);
     const posts = calls.filter((call) => call.method === 'POST');
     assert.equal(posts.length, 1, 'the other group saves');
@@ -275,7 +281,7 @@ test('named_human is a selectable evidence value', async () => {
     const evidence = radios(expand(tree), 'evidence');
     assert.equal(evidence.length, 6, 'evidence lists six options');
     assert.match(textOf(expand(tree)), /指定人访谈/, 'named_human is translated');
-    evidence[4].props.onChange();
+    evidence[4].props.onClick();
     await settle(b.runtime, element.type, element.props);
     const posts = calls.filter((call) => call.method === 'POST');
     assert.equal(posts.length, 1);
@@ -301,7 +307,7 @@ test('a settings save updates the composer entry without a remount', async () =>
     let [tabTree, entryTree] = await settleAll(b.runtime, entries);
     assert.match(textOf(expand(entryTree)), /设置 · 自动/, 'the entry names the default pace');
 
-    radios(expand(tabTree), 'pace')[1].props.onChange();
+    radios(expand(tabTree), 'pace')[1].props.onClick();
     [tabTree, entryTree] = await settleAll(b.runtime, entries);
     assert.match(textOf(expand(entryTree)), /设置 · 快/, 'the entry follows a saved pace without a remount');
     const posts = calls.filter((call) => call.method === 'POST');
@@ -445,7 +451,7 @@ test('a successful settings save clears the saving status', async () => {
     ]);
     const clicked = radios(expand(tabTree), 'pace')[1];
     assert.ok(clicked, 'the fast pace must render');
-    clicked.props.onChange();
+    clicked.props.onClick();
     let [nextTabTree] = await settleAll(b.runtime, [
       { Component: tabElement.type, props: tabElement.props },
       { Component: entryElement.type, props: entryElement.props },
@@ -489,7 +495,7 @@ test('a delayed locale write cannot overwrite a later user save', async () => {
       { Component: entryElement.type, props: entryElement.props },
       { Component: tabElement.type, props: tabElement.props },
     ]);
-    radios(expand(tabTree), 'pace')[1].props.onChange();
+    radios(expand(tabTree), 'pace')[1].props.onClick();
     await settleAll(b.runtime, [
       { Component: entryElement.type, props: entryElement.props },
       { Component: tabElement.type, props: tabElement.props },
@@ -653,22 +659,8 @@ test('the real DSH locale snapshot shape records en', async () => {
     assert.equal(posted.body.settings.locale, 'en');
 
     const brief = b.registrations.find((registration) => registration.key === 'dsh-bizsim-pack');
-    const surface = brief.component({ sessionId: SESSION, t: (key) => key, useSessions: sessionProps().useSessions });
-    const UnwrappedBrief = function UnwrappedBriefTab(p) {
-      const hubTree = surface.type(p);
-      const findEmbedded = (node) => {
-        if (!node || typeof node !== 'object') return null;
-        if (Array.isArray(node)) {
-          for (const item of node) { const hit = findEmbedded(item); if (hit) return hit; }
-          return null;
-        }
-        if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
-        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
-      };
-      const target = findEmbedded(hubTree);
-      return target ? target.type(target.props) : hubTree;
-    };
-    const tree = await settle(b.runtime, UnwrappedBrief, surface.props);
+    const surface = brief.component({ sessionId: SESSION, t: (key) => key, useSessions: sessionProps().useSessions, locale: () => 'en' });
+    const tree = await settle(b.runtime, surface.type, surface.props);
     const text = textOf(expand(tree), { separator: ' ', props: true });
     assert.match(text, /2 days ago/, 'an en interface still formatted the run time in zh');
   } finally {

@@ -146,7 +146,7 @@ export function SessionHeaderChip(props) {
     React.createElement(DshButton, {
       variant: 'ghost',
       size: 'sm',
-      className: 'bsim-button bsim-header-trigger',
+      className: 'bsim-header-trigger',
       buttonRef: triggerRef,
       'aria-expanded': menuOpen,
       onClick: function () { setMenuOpen(!menuOpen); },
@@ -157,12 +157,12 @@ export function SessionHeaderChip(props) {
     menuOpen
       ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
         React.createElement('div', { className: 'bsim-popover-meta' }, text(p.run.id, '')),
-        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
-        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
-        React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')),
         p.final && p.final.exists && typeof props.openDocument === 'function'
           ? React.createElement(DshButton, {
-            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            variant: 'ghost', size: 'sm',
             onClick: function () {
               setMenuOpen(false);
               props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
@@ -170,7 +170,7 @@ export function SessionHeaderChip(props) {
           }, tr(t, 'doc.previewFinal'))
           : null,
         typeof props.openCases === 'function'
-          ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-button', onClick: function () { setMenuOpen(false); props.openCases(); } }, tr(t, 'ambient.openCases'))
+          ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { setMenuOpen(false); props.openCases(); } }, tr(t, 'ambient.openCases'))
           : null)
       : null);
 }
@@ -200,12 +200,12 @@ export function CaseProgressDock(props) {
       React.createElement('div', { className: 'bsim-dock-actions' },
         props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
           ? React.createElement(DshButton, {
-            variant: 'ghost', size: 'sm', className: 'bsim-button',
+            variant: 'ghost', size: 'sm',
             onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
           }, tr(t, 'ambient.openBrief'))
           : null,
         React.createElement(DshButton, {
-          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          variant: 'ghost', size: 'sm',
           onClick: function () { setCollapsed(!collapsed); },
         }, tr(t, collapsed ? 'ambient.expand' : 'ambient.collapse')))),
     !collapsed && steps.length
@@ -270,13 +270,13 @@ export function DeliverableTurnCard(props) {
     React.createElement('div', { className: 'bsim-dock-actions' },
       props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
         ? React.createElement(DshButton, {
-          variant: 'ghost', size: 'sm', className: 'bsim-button',
+          variant: 'ghost', size: 'sm',
           onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
         }, tr(t, 'ambient.openBrief'))
         : null,
       p.final && p.final.exists
         ? React.createElement(DshButton, {
-          variant: 'primary', size: 'sm', className: 'bsim-button bsim-button--primary',
+          variant: 'primary', size: 'sm',
           onClick: function () {
             if (typeof props.openDocument === 'function') {
               var ok = props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');

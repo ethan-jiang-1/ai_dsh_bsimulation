@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settleAll } from '../helpers/client-hooks.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { TOKENS } from '../../packages/bizsim-pack/src/client/style.mjs';
 import { resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 
 const loadBundle = () => loadClientBundle();
@@ -136,7 +137,12 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /\.bsim-filter-row\s*\{/);
   assert.match(css, /\.bsim-header-chip\s*\{/);
   assert.match(css, /\.bsim-dock\s*\{/);
-  assert.match(css, /--dsw-elevation-panel/);
+  assert.match(css, /box-shadow:\s*var\(--dsw-elevation-panel\)/);
+  assert.doesNotMatch(css, /background:\s*var\(--dsw-elevation-panel/, 'elevation shadow token must not be used as background');
+  assert.doesNotMatch(css, /--dsw-radius-full/, 'nonexistent --dsw-radius-full token must not be used');
+  assert.doesNotMatch(css, /--dsw-alias-fg/, 'nonexistent --dsw-alias-fg token must not be used');
+  assert.match(css, /\.bsim-filter-pill\s*\{[^}]*border-radius:\s*999px[^}]*corner-shape:\s*round/s, 'filter pills use 999px capsule radius paired with corner-shape: round');
+  assert.equal(TOKENS?.text?.color, 'var(--dsw-alias-label-primary)', 'style.mjs text token uses --dsw-alias-label-primary');
   assert.match(css, /\.bsim-turn-card\s*\{/);
   assert.match(css, /\.bsim-pace-menu\s*\{/);
   assert.match(source, /bizsim-surface/);

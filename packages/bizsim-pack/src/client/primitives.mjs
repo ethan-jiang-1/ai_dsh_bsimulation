@@ -1,7 +1,7 @@
 // Client module: primitives.js.
 
 import { React } from './react.mjs';
-import { DshButton, DshTag, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from './dsh-primitives.mjs';
+import { DshButton, DshDisclosureRow, DshTag } from './dsh-primitives.mjs';
 import { ASK_LIMIT, BizSimMark, askOptions, localeOf, relativeTime } from './helpers.mjs';
 import { SHELL } from './shell.mjs';
 import { text, tr } from './style.mjs';
@@ -78,13 +78,11 @@ export function Tag(props) {
           }),
           docs.length
             ? React.createElement('div', { className: 'bsim-doc-actions' }, docs.map(function (doc) {
-              var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
-              return React.createElement(useHost ? DshButton : 'button', {
+              return React.createElement(DshButton, {
                 key: doc.step,
                 type: 'button',
                 variant: 'ghost',
                 size: 'sm',
-                className: 'bsim-button',
                 onClick: function () { props.openDocument(props.sessionId, props.runPath, doc.rel); },
               }, props.t ? tr(props.t, doc.key) : doc.key);
             }))
@@ -166,6 +164,29 @@ export function Tag(props) {
       }
       return React.createElement('div', null, nodes);
     }
+
+export function missingCategoryKey(field) {
+  var raw = String(field || '').toLowerCase();
+  if (raw === 'brief') return 'brief.missingBrief';
+  if (raw.indexOf('call') === 0) return 'brief.missingCall';
+  if (raw.indexOf('criteria') === 0) return 'brief.missingCriteria';
+  if (raw.indexOf('crux') === 0) return 'brief.missingCrux';
+  if (raw.indexOf('change') === 0) return 'brief.missingChange';
+  if (raw.indexOf('gaps') === 0) return 'brief.missingGaps';
+  if (raw.indexOf('ask') === 0) return 'brief.missingAsk';
+  if (raw.indexOf('provenance') === 0) return 'brief.missingProvenance';
+  return 'brief.missingOther';
+}
+
+export function NotReadyTechDetails(props) {
+  var missing = props.missing || [];
+  if (missing.length === 0) return null;
+  return React.createElement(DshDisclosureRow, { title: tr(props.t, 'brief.techMissing') },
+    React.createElement('ul', { className: 'bsim-notready-list' }, missing.map(function (item, idx) {
+      var detail = String(item && item.field ? item.field : '') + (item && item.why ? ' — ' + String(item.why) : '');
+      return React.createElement('li', { key: idx }, detail);
+    })));
+}
 
     // The sidebar hands a tab body `.tabBody` (flex column, height 100%,
     // overflow hidden). The body must own its scroll: a plain block child is

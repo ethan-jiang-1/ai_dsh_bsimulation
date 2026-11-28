@@ -65,6 +65,9 @@ export function ProcessTab(props) {
       } else {
         body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
+      if (props.embedded) {
+        return React.createElement('div', { className: 'bsim-embedded' }, body);
+      }
       var header = React.createElement(SurfaceHeader, {
         t: t,
         title: tr(t, 'process.title'),
@@ -73,9 +76,6 @@ export function ProcessTab(props) {
         asOf: p && p.run ? p.run.as_of : null,
         locale: props.locale,
       });
-      if (props.embedded) {
-        return React.createElement('div', { className: 'bsim-embedded' }, header, body);
-      }
       return React.createElement(CockpitShell, {
         kind: 'process',
         header: header,
@@ -224,7 +224,6 @@ export function ProcessTab(props) {
                 size: 'sm',
                 disabled: !available,
                 title: available ? undefined : tr(t, 'process.subagentUnavailable'),
-                className: 'bsim-button',
                 onClick: available ? function () {
                   props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
                 } : undefined,

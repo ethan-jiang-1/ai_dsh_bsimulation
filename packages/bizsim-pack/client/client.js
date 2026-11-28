@@ -187,6 +187,28 @@ function DshMenuSurface(props) {
 	if (isHostPrimitive(HostSurface)) return React.createElement(HostSurface, props, props.children);
 	return React.createElement("div", { className: mergeClass("bsim-menu-surface", props.className) }, props.children);
 }
+function DshDisclosureRow(props) {
+	var HostDisclosure = PRIMITIVES && PRIMITIVES.DisclosureRow;
+	var state = typeof React.useState === "function" ? React.useState(Boolean(props.defaultOpen)) : [Boolean(props.defaultOpen), function() {}];
+	var open = props.open !== void 0 ? Boolean(props.open) : state[0];
+	var setOpen = state[1];
+	var onToggle = typeof props.onToggle === "function" ? props.onToggle : function() {
+		setOpen(!open);
+	};
+	if (isHostPrimitive(HostDisclosure)) return React.createElement(HostDisclosure, {
+		icon: props.icon || null,
+		title: props.title || "",
+		open,
+		expandable: true,
+		expandOnRowClick: true,
+		onToggle,
+		className: mergeClass("bsim-disclosure", props.className)
+	}, props.children);
+	return React.createElement("details", {
+		className: mergeClass("bsim-tech", props.className),
+		open: open ? true : void 0
+	}, React.createElement("summary", null, props.title || ""), props.children);
+}
 function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
 	var closeRef = React.useRef(onClose);
 	closeRef.current = onClose;
@@ -413,38 +435,58 @@ var SURFACE_CSS = [
 	".bsim-dot--blocked { background: var(--dsw-alias-state-error-primary); }",
 	".bsim-verdict { padding: 6px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }",
 	".bsim-verdict:first-child { border-top: 0; }",
+	".bsim-ml-auto { margin-left: auto; }",
+	".bsim-menu-surface { background: var(--dsw-alias-bg-module-platform); }",
+	".bsim-case-question-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }",
+	".bsim-case-ws-pill { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; corner-shape: round; padding: 1px 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); }",
+	".bsim-notready-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }",
+	".bsim-notready-lead { margin: 0 0 6px; font-size: 12px; color: var(--dsw-alias-label-primary); font-weight: 500; }",
+	".bsim-notready-list { margin: 0 0 10px; padding-left: 16px; display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-notready-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 6px; }",
+	".bsim-disclosure { margin-top: 8px; }",
 	".bsim-form { display: grid; gap: 10px; }",
-	".bsim-field { display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); }",
-	".bsim-choice { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-primary); cursor: pointer; }",
+	".bsim-field { display: grid; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); }",
+	".bsim-field-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
+	".bsim-choice-grid { display: grid; gap: 6px; }",
+	".bsim-choice { appearance: none; width: 100%; text-align: left; font: inherit; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); cursor: pointer; box-sizing: border-box; }",
+	".bsim-choice:hover { background: var(--dsw-alias-interactive-bg-hover); }",
+	".bsim-choice:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }",
+	".bsim-choice--active { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
+	".bsim-choice-body { display: grid; gap: 2px; min-width: 0; }",
+	".bsim-choice-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-primary); }",
+	".bsim-choice-hint { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary); }",
+	".bsim-choice-check { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-state-business-primary); }",
 	".bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }",
 	".bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }",
 	".bsim-field textarea { min-height: 140px; resize: vertical; }",
 	".bsim-form-actions { display: flex; justify-content: flex-end; }",
-	".bsim-segmented { margin-bottom: 12px; min-width: 0; }",
-	".bsim-segmented [role=\"tablist\"] { display: flex; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }",
-	".bsim-segmented [role=\"tablist\"]::-webkit-scrollbar { display: none; }",
-	".bsim-segmented [role=\"tab\"] { white-space: nowrap; flex-shrink: 0; }",
+	".bsim-segmented { margin-bottom: 10px; min-width: 0; }",
+	".bsim-segmented [role=\"tab\"] { padding-left: 6px; padding-right: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }",
 	".bsim-seg-tabs { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; gap: 4px; padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); box-sizing: border-box; }",
 	".bsim-seg-tab { appearance: none; border: 0; white-space: nowrap; flex-shrink: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; }",
 	".bsim-seg-tab--active { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-weight: 500; border: 0.5px solid var(--dsw-alias-border-l2); }",
 	".bsim-embedded { display: grid; gap: 10px; }",
-	".bsim-cases-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 42%); gap: 16px; height: 100%; min-height: 0; overflow: hidden; padding: 20px clamp(20px, 3vw, 36px); box-sizing: border-box; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }",
-	".bsim-cases-master { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 4px; }",
+	".bsim-cases-page { display: flex; height: 100%; min-height: 0; overflow: hidden; padding: 0; box-sizing: border-box; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }",
+	".bsim-cases-master { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 24px clamp(20px, 4vw, 48px) 36px; box-sizing: border-box; }",
+	".bsim-cases-inner { max-width: 960px; margin: 0 auto; width: 100%; box-sizing: border-box; }",
+	".bsim-cases-page--detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); gap: 16px; padding: 20px clamp(20px, 3vw, 36px); }",
+	".bsim-cases-page--detail .bsim-cases-master { padding: 0 4px 0 0; }",
+	".bsim-cases-page--detail .bsim-cases-inner { max-width: none; margin: 0; }",
 	".bsim-cases-detail { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-module-platform); padding: 14px 16px; }",
-	".bsim-cases-detail-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
+	".bsim-cases-detail-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
 	".bsim-cases-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }",
 	".bsim-cases-head h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 500; }",
 	".bsim-filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }",
-	".bsim-filter-pill { appearance: none; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }",
+	".bsim-filter-pill { appearance: none; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; corner-shape: round; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }",
 	".bsim-filter-pill--active { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); }",
 	".bsim-search-row { margin-bottom: 12px; width: 100%; }",
 	".bsim-search-row > * { width: 100%; box-sizing: border-box; }",
 	".bsim-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 10px; }",
 	".bsim-case--selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
-	"@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding-right: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }",
+	"@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }",
 	".bsim-header-chip { position: relative; display: inline-flex; align-items: center; }",
 	".bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }",
-	".bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }",
+	".bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
 	".bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }",
 	".bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin-bottom: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	":where(:has(> .bsim-view), main:has(.bsim-view)) .bsim-dock { display: none; }",
@@ -458,7 +500,7 @@ var SURFACE_CSS = [
 	".bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	".bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }",
 	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; }",
-	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-elevation-panel, var(--dsw-alias-bg-module-platform)); }",
+	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
 	".bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }",
 	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }"
 ].join("\n");
@@ -615,13 +657,11 @@ function EvidenceFooter(props) {
 		openDocument: props.openDocument,
 		label: props.finalLabel
 	}), docs.length ? React.createElement("div", { className: "bsim-doc-actions" }, docs.map(function(doc) {
-		var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
-		return React.createElement(useHost ? DshButton : "button", {
+		return React.createElement(DshButton, {
 			key: doc.step,
 			type: "button",
 			variant: "ghost",
 			size: "sm",
-			className: "bsim-button",
 			onClick: function() {
 				props.openDocument(props.sessionId, props.runPath, doc.rel);
 			}
@@ -720,6 +760,26 @@ function AskOptions(props) {
 		className: "bsim-note bsim-note--muted"
 	}, props.footnote));
 	return React.createElement("div", null, nodes);
+}
+function missingCategoryKey(field) {
+	var raw = String(field || "").toLowerCase();
+	if (raw === "brief") return "brief.missingBrief";
+	if (raw.indexOf("call") === 0) return "brief.missingCall";
+	if (raw.indexOf("criteria") === 0) return "brief.missingCriteria";
+	if (raw.indexOf("crux") === 0) return "brief.missingCrux";
+	if (raw.indexOf("change") === 0) return "brief.missingChange";
+	if (raw.indexOf("gaps") === 0) return "brief.missingGaps";
+	if (raw.indexOf("ask") === 0) return "brief.missingAsk";
+	if (raw.indexOf("provenance") === 0) return "brief.missingProvenance";
+	return "brief.missingOther";
+}
+function NotReadyTechDetails(props) {
+	var missing = props.missing || [];
+	if (missing.length === 0) return null;
+	return React.createElement(DshDisclosureRow, { title: tr(props.t, "brief.techMissing") }, React.createElement("ul", { className: "bsim-notready-list" }, missing.map(function(item, idx) {
+		var detail = String(item && item.field ? item.field : "") + (item && item.why ? " — " + String(item.why) : "");
+		return React.createElement("li", { key: idx }, detail);
+	})));
 }
 
 //#endregion
@@ -2486,7 +2546,7 @@ function SessionHeaderChip(props) {
 	}, React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button bsim-header-trigger",
+		className: "bsim-header-trigger",
 		buttonRef: triggerRef,
 		"aria-expanded": menuOpen,
 		onClick: function() {
@@ -2498,28 +2558,24 @@ function SessionHeaderChip(props) {
 	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" }, React.createElement("div", { className: "bsim-popover-meta" }, text(p.run.id, "")), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			openSection("brief");
 		}
 	}, tr(t, "ambient.openBrief")), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			openSection("process");
 		}
 	}, tr(t, "ambient.openProcess")), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			openSection("settings");
 		}
 	}, tr(t, "ambient.openSettings")), p.final && p.final.exists && typeof props.openDocument === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			setMenuOpen(false);
 			props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md");
@@ -2527,7 +2583,6 @@ function SessionHeaderChip(props) {
 	}, tr(t, "doc.previewFinal")) : null, typeof props.openCases === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			setMenuOpen(false);
 			props.openCases();
@@ -2554,14 +2609,12 @@ function CaseProgressDock(props) {
 	return React.createElement("div", { className: "bsim-dock" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, text(p.run.id, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label), hitl ? React.createElement(DshTag, { tone: "warn" }, hitl) : null), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
 		}
 	}, tr(t, "ambient.openBrief")) : null, React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			setCollapsed(!collapsed);
 		}
@@ -2631,14 +2684,12 @@ function DeliverableTurnCard(props) {
 	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, tr(t, "ambient.deliverable") + " · " + text(p.run.id, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: function() {
 			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
 		}
 	}, tr(t, "ambient.openBrief")) : null, p.final && p.final.exists ? React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
-		className: "bsim-button bsim-button--primary",
 		onClick: function() {
 			if (typeof props.openDocument === "function") {
 				if (props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md")) return;
@@ -2661,7 +2712,7 @@ function briefNotReady(props) {
 		return key;
 	};
 	var p = props.p || {};
-	var missing = p.missing || [];
+	var missing = Array.isArray(p.missing) ? p.missing : [];
 	var completeness = p.readiness && p.readiness.completeness;
 	var briefMissing = missing.find(function(item) {
 		return item && item.field === "brief";
@@ -2677,10 +2728,31 @@ function briefNotReady(props) {
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	var fields = missing.map(function(item) {
-		return item.field;
-	}).join(", ");
-	return React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady") + (fields ? ": " + tr(t, "brief.missing") + " " + fields : "")), React.createElement(FinalLink, {
+	var seen = {};
+	var humanItems = [];
+	missing.forEach(function(item) {
+		var key = missingCategoryKey(item && item.field);
+		if (!seen[key]) {
+			seen[key] = true;
+			humanItems.push(key);
+		}
+	});
+	if (humanItems.length === 0) humanItems.push("brief.missingOther");
+	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
+	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
+	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
+		return React.createElement("li", { key }, tr(t, key));
+	})), canDraft ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.inputActions.setDraft(tr(t, "brief.notReadyDraft"));
+			if (typeof props.openView === "function") props.openView("chat", "");
+		}
+	}, tr(t, "brief.askInChat"))) : null, React.createElement(NotReadyTechDetails, {
+		t,
+		missing
+	}), React.createElement(FinalLink, {
 		cwd: props.cwd,
 		sessionId: props.sessionId,
 		runPath,
@@ -2784,7 +2856,8 @@ function Brief(props) {
 		p,
 		cwd,
 		sessionId: props.sessionId,
-		openDocument: props.openDocument
+		openDocument: props.openDocument,
+		inputActions: props.inputActions
 	});
 	else body = briefDocument({
 		t,
@@ -2793,6 +2866,7 @@ function Brief(props) {
 		sessionId: props.sessionId,
 		openDocument: props.openDocument
 	});
+	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, body);
 	var caseId = p && p.run ? p.run.id : null;
 	var header = React.createElement(SurfaceHeader, {
 		t,
@@ -2802,7 +2876,6 @@ function Brief(props) {
 		asOf: p && p.run ? p.run.as_of : null,
 		locale: props.locale
 	});
-	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, header, body);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header,
@@ -2928,7 +3001,9 @@ function DecisionView(props) {
 		p,
 		cwd,
 		sessionId: props.sessionId,
-		openDocument: props.openDocument
+		openDocument: props.openDocument,
+		inputActions: props.inputActions,
+		openView: props.openView
 	});
 	else body = decisionDocument({
 		t,
@@ -3144,41 +3219,38 @@ function CaseCard(props) {
 	} : { className: cls };
 	if (row.error) {
 		var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error)) ? tr(t, "cases.unreadableDecisionsHint") : tr(t, "cases.unreadableHint");
-		return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-title" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("p", {
-			className: "bsim-case-question",
+		return React.createElement("div", cardProps, React.createElement("p", {
+			className: "bsim-case-question-title",
 			title: String(row.error)
-		}, errorHint), React.createElement("div", { className: "bsim-case-meta" }, React.createElement(Tag, { tone: "warn" }, tr(t, "cases.unreadable")), React.createElement(hasDshPrimitives() ? DshButton : "button", {
+		}, errorHint), React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("div", { className: "bsim-case-meta" }, React.createElement(Tag, { tone: "warn" }, tr(t, "cases.unreadable")), React.createElement(DshButton, {
 			type: "button",
 			disabled: true,
 			variant: "ghost",
 			size: "sm",
-			className: "bsim-button"
+			className: "bsim-ml-auto"
 		}, tr(t, "cases.open"))));
 	}
-	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-title" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("p", { className: "bsim-case-question" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, React.createElement("span", { className: "bsim-dot" }), React.createElement("span", null, phase), React.createElement("time", {
+	return React.createElement("div", cardProps, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("div", { className: "bsim-case-meta" }, React.createElement("span", { className: "bsim-dot" }), React.createElement("span", null, phase), React.createElement("time", {
 		className: "bsim-time",
 		dateTime: text(row.updatedAt, ""),
 		title: text(row.updatedAt, "")
-	}, updated), row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: row.session === "linked" ? "success" : "warn" }, tr(t, row.session === "linked" ? "cases.linked" : "cases.unlinked")), React.createElement(hasDshPrimitives() ? DshButton : "button", {
+	}, updated), row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: row.session === "linked" ? "success" : "warn" }, tr(t, row.session === "linked" ? "cases.linked" : "cases.unlinked")), React.createElement(DshButton, {
 		type: "button",
 		disabled: busy,
 		variant: "primary",
 		size: "sm",
+		className: "bsim-ml-auto",
 		onClick: function(event) {
 			if (event && typeof event.stopPropagation === "function") event.stopPropagation();
 			props.open();
-		},
-		className: "bsim-button bsim-button--primary"
+		}
 	}, busy ? tr(t, "cases.opening") : tr(t, "cases.open"))));
 }
 function CaseDetailPane(props) {
 	var t = props.t;
 	var selected = props.selected;
 	var view = useProjection(selected ? selected.row.path : null);
-	if (!selected) return React.createElement("aside", {
-		className: "bsim-cases-detail",
-		"aria-label": tr(t, "brief.title")
-	}, React.createElement(StateBox, null, tr(t, "cases.selectHint")));
+	if (!selected) return null;
 	var p = view.data;
 	var body = view.loading && !p ? React.createElement(Skeleton, null) : view.error && !p ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "brief.unreadable")) : !p ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question)) : p.readiness && p.readiness.state === "not_ready" ? briefNotReady({
 		t,
@@ -3198,26 +3270,30 @@ function CaseDetailPane(props) {
 		"aria-label": selected.row.slug || tr(t, "brief.title")
 	}, React.createElement("div", { className: "bsim-cases-detail-head" }, React.createElement("div", { style: {
 		minWidth: 0,
+		flex: "1 1 200px",
 		overflowWrap: "anywhere"
-	} }, React.createElement("strong", null, text(selected.workspace.title, selected.workspace.workspaceId)), React.createElement("span", {
-		className: "bsim-note",
-		style: { marginLeft: 8 }
-	}, text(selected.row.slug, ""))), React.createElement("div", { style: {
+	} }, React.createElement("div", {
+		className: "bsim-case-question-title",
+		style: { marginBottom: 4 }
+	}, caseQuestion(t, selected.row.question)), React.createElement("div", { style: {
+		display: "flex",
+		alignItems: "center",
+		gap: 6,
+		flexWrap: "wrap"
+	} }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(selected.workspace.title, selected.workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(selected.row.slug, "")))), React.createElement("div", { style: {
 		display: "flex",
 		gap: 6,
 		flexShrink: 0
-	} }, React.createElement(hasDshPrimitives() ? DshButton : "button", {
+	} }, React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
 		size: "sm",
 		disabled: Boolean(selected.row.error) || props.busy,
-		className: "bsim-button bsim-button--primary",
 		onClick: props.open
-	}, props.busy ? tr(t, "cases.opening") : tr(t, "cases.open")), React.createElement(hasDshPrimitives() ? DshButton : "button", {
+	}, props.busy ? tr(t, "cases.opening") : tr(t, "cases.open")), React.createElement(DshButton, {
 		type: "button",
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		onClick: props.close
 	}, tr(t, "cases.closePreview")))), body);
 }
@@ -3315,10 +3391,11 @@ function Cases(props) {
 	var retry = function() {
 		setRefresh(refresh + 1);
 	};
-	var retryButton = React.createElement("div", { style: { marginTop: 6 } }, React.createElement("button", {
+	var retryButton = React.createElement("div", { style: { marginTop: 6 } }, React.createElement(DshButton, {
 		type: "button",
-		onClick: retry,
-		className: "bsim-button"
+		variant: "ghost",
+		size: "sm",
+		onClick: retry
 	}, tr(t, "cases.refresh")));
 	function openSelected(workspaceId, runPath, options) {
 		if (typeof props.openCase !== "function") {
@@ -3348,7 +3425,6 @@ function Cases(props) {
 	var newAction = React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
-		className: "bsim-button bsim-button--primary",
 		onClick: function() {
 			var start = typeof props.onNewSimulation === "function" ? props.onNewSimulation : null;
 			if (!start) return;
@@ -3371,12 +3447,11 @@ function Cases(props) {
 		display: "flex",
 		gap: 8,
 		alignItems: "center"
-	} }, newAction, React.createElement(hasDshPrimitives() ? DshButton : "button", {
+	} }, newAction, React.createElement(DshButton, {
 		type: "button",
 		variant: "ghost",
 		size: "sm",
-		onClick: retry,
-		className: "bsim-button"
+		onClick: retry
 	}, tr(t, "cases.refresh"))));
 	var wrapMaster = function(content) {
 		return React.createElement("section", {
@@ -3385,17 +3460,16 @@ function Cases(props) {
 			onKeyDown: function(event) {
 				if (event && event.key === "Escape" && selectedPath) setSelectedPath(null);
 			}
-		}, React.createElement("div", { className: "bsim-cases-master" }, headBar, content));
+		}, React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, headBar, content)));
 	};
 	if (!props.workspaces) return wrapMaster(React.createElement(StateBox, { error: true }, tr(t, "cases.noService")));
 	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + workspaceError, retryButton)));
 	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
 	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + view.error, retryButton)));
-	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: { marginTop: 8 } }, React.createElement(hasDshPrimitives() ? DshButton : "button", {
+	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: { marginTop: 8 } }, React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
 		size: "sm",
-		className: "bsim-button bsim-button--primary",
 		disabled: picking.busy || typeof props.pickProject !== "function",
 		onClick: function() {
 			if (picking.busy || typeof props.pickProject !== "function") return;
@@ -3523,7 +3597,7 @@ function Cases(props) {
 			setSearch(event && event.target ? event.target.value : "");
 		}
 	};
-	var masterContent = React.createElement("div", { className: "bsim-cases-master" }, headBar, React.createElement("div", {
+	var masterContent = React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, headBar, React.createElement("div", {
 		className: "bsim-filter-row",
 		role: "group",
 		"aria-label": tr(t, "cases.title")
@@ -3544,25 +3618,25 @@ function Cases(props) {
 	}, tr(t, "cases.error") + ": " + view.error, retryButton) : null, opening.error ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }
-	}, tr(t, "cases.openFailed") + ": " + opening.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null, filtered.length === 0 ? React.createElement(StateBox, null, tr(t, "cases.noMatches")) : null, renderGroup("needsYou", tr(t, "cases.needsYou"), groups.needsYou), renderGroup("active", tr(t, "cases.active"), groups.active), renderGroup("closed", tr(t, "cases.closed"), groups.closed));
+	}, tr(t, "cases.openFailed") + ": " + opening.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null, filtered.length === 0 ? React.createElement(StateBox, null, tr(t, "cases.noMatches")) : null, renderGroup("needsYou", tr(t, "cases.needsYou"), groups.needsYou), renderGroup("active", tr(t, "cases.active"), groups.active), renderGroup("closed", tr(t, "cases.closed"), groups.closed)));
 	return React.createElement("section", {
 		className: "bsim-cases-page" + (selectedItem ? " bsim-cases-page--detail" : ""),
 		"aria-label": tr(t, "cases.title"),
 		onKeyDown: function(event) {
 			if (event && event.key === "Escape" && selectedItem) setSelectedPath(null);
 		}
-	}, masterContent, React.createElement(CaseDetailPane, {
+	}, masterContent, selectedItem ? React.createElement(CaseDetailPane, {
 		t,
 		selected: selectedItem,
 		openDocument: props.openDocument,
-		busy: Boolean(selectedItem && opening.id === selectedItem.row.path),
+		busy: Boolean(opening.id === selectedItem.row.path),
 		open: function() {
 			openItem(selectedItem);
 		},
 		close: function() {
 			setSelectedPath(null);
 		}
-	}));
+	}) : null);
 }
 
 //#endregion
@@ -3630,6 +3704,7 @@ function ProcessTab(props) {
 		openDocument: props.openDocument,
 		openResource: props.openResource
 	});
+	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, body);
 	var header = React.createElement(SurfaceHeader, {
 		t,
 		title: tr(t, "process.title"),
@@ -3638,7 +3713,6 @@ function ProcessTab(props) {
 		asOf: p && p.run ? p.run.as_of : null,
 		locale: props.locale
 	});
-	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, header, body);
 	return React.createElement(CockpitShell, {
 		kind: "process",
 		header,
@@ -3765,7 +3839,6 @@ function processDocument(props) {
 			size: "sm",
 			disabled: !available,
 			title: available ? void 0 : tr(t, "process.subagentUnavailable"),
-			className: "bsim-button",
 			onClick: available ? function() {
 				props.openResource(subagentChatAddress(props.sessionId, sub.sessionId, sub.mode), { preferNewPane: true });
 			} : void 0
@@ -3813,21 +3886,26 @@ function SettingsGroup(props) {
 	var text = props.settings[field + "_text"] || "";
 	var invalid = current === "custom" && String(text).trim() === "";
 	var rows = values.map(function(value) {
+		var active = current === value;
 		var label = tr(t, "settings." + field + "." + value);
 		var hint = field === "pace" ? tr(t, "settings.pace." + value + "Hint") : "";
-		return React.createElement("label", {
-			className: "bsim-choice",
-			key: value
-		}, React.createElement("input", {
-			type: "radio",
-			name: field,
-			checked: current === value,
-			onChange: function() {
+		return React.createElement("button", {
+			type: "button",
+			role: "radio",
+			"aria-checked": active,
+			"data-field": field,
+			"data-value": value,
+			className: "bsim-choice" + (active ? " bsim-choice--active" : ""),
+			key: value,
+			onClick: function() {
 				props.change(field, value);
 			}
-		}), React.createElement("span", null, label), hint ? React.createElement("span", { className: "bsim-note" }, " — " + hint) : null);
+		}, React.createElement("span", { className: "bsim-choice-body" }, React.createElement("span", { className: "bsim-choice-label" }, label), hint ? React.createElement("span", { className: "bsim-choice-hint" }, hint) : null), active ? React.createElement("span", {
+			className: "bsim-choice-check",
+			"aria-hidden": "true"
+		}, "✓") : null);
 	});
-	var custom = current === "custom" ? React.createElement("input", {
+	var custom = current === "custom" ? React.createElement(DshInput, {
 		type: "text",
 		className: "bsim-input",
 		value: text,
@@ -3844,7 +3922,11 @@ function SettingsGroup(props) {
 	return React.createElement("div", {
 		className: "bsim-field",
 		key: field
-	}, React.createElement("span", null, tr(t, "settings." + field)), rows, custom, problem);
+	}, React.createElement("span", { className: "bsim-field-title" }, tr(t, "settings." + field)), React.createElement("div", {
+		className: "bsim-choice-grid",
+		role: "radiogroup",
+		"aria-label": tr(t, "settings." + field)
+	}, rows), custom, problem);
 }
 function SettingsTab(props) {
 	var t = props.t;
@@ -3938,7 +4020,6 @@ function SettingsEntry(props) {
 	usePopoverDismiss(openMenu, function() {
 		setOpenMenu(false);
 	}, containerRef, triggerRef);
-	var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
 	var choosePace = function(pace) {
 		setOpenMenu(false);
 		if (!workspace || view && view.unavailable) {
@@ -3952,17 +4033,18 @@ function SettingsEntry(props) {
 	return React.createElement("span", {
 		className: "bsim-entry-split",
 		ref: containerRef
-	}, React.createElement(useHost ? DshButton : "button", {
+	}, React.createElement(DshButton, {
 		type: "button",
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-button",
 		title: props.title,
 		onClick: props.open
-	}, settingsEntryLabel(props.t, view)), React.createElement("button", {
+	}, settingsEntryLabel(props.t, view)), React.createElement(DshButton, {
 		type: "button",
-		ref: triggerRef,
-		className: "bsim-button bsim-pace-toggle",
+		variant: "ghost",
+		size: "sm",
+		buttonRef: triggerRef,
+		className: "bsim-pace-toggle",
 		"aria-label": tr(props.t, "settings.pace"),
 		"aria-haspopup": "menu",
 		"aria-expanded": openMenu,
@@ -3976,18 +4058,21 @@ function SettingsEntry(props) {
 		"slow"
 	].map(function(pace) {
 		var active = view && view.settings && view.settings.pace === pace;
-		return React.createElement("button", {
+		return React.createElement(DshButton, {
 			key: pace,
 			type: "button",
-			className: "bsim-button" + (active ? " bsim-pace-item--active" : ""),
+			variant: "ghost",
+			size: "sm",
+			className: active ? "bsim-pace-item--active" : void 0,
 			onClick: function() {
 				choosePace(pace);
 			}
 		}, tr(props.t, "settings.pace." + pace));
-	}), React.createElement("button", {
+	}), React.createElement(DshButton, {
 		key: "full",
 		type: "button",
-		className: "bsim-button",
+		variant: "ghost",
+		size: "sm",
 		onClick: function() {
 			setOpenMenu(false);
 			if (typeof props.open === "function") props.open();
@@ -4011,7 +4096,7 @@ function readNavigation(props, tabInfo) {
 	var directNav = props && props.navigation ? props.navigation : null;
 	var params = tabNav && tabNav.params || directNav && directNav.params || props && props.params || null;
 	var rawSection = params && params.section || (props ? props.section : null);
-	var revision = tabNav && tabNav.revision !== void 0 ? tabNav.revision : directNav && directNav.revision !== void 0 ? directNav.revision : void 0;
+	var revision = tabNav && tabInfo && tabNav.revision !== void 0 ? tabNav.revision : directNav && directNav.revision !== void 0 ? directNav.revision : void 0;
 	return {
 		explicit: Boolean(rawSection),
 		section: normalizeHubSection(rawSection),
@@ -4030,6 +4115,16 @@ function CockpitHub(props) {
 	var state = React.useState(nav.section);
 	var section = state[0];
 	var setSection = state[1];
+	var p = useProjection(cwdKey(props, props.useSessions ? props.useSessions(function(s) {
+		var session = s && s.byId ? s.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0)).data;
+	var level = p && p.process && p.process.level ? tr(t, "level." + p.process.level, p.process.level) : null;
+	var caseId = p && p.run ? p.run.id : null;
+	var readiness = p && p.readiness && p.readiness.state ? {
+		label: tr(t, "readiness." + p.readiness.state, p.readiness.state),
+		tone: toneForReadiness(p.readiness.state)
+	} : null;
 	React.useEffect(function() {
 		if (nav.explicit || nav.revision !== void 0) setSection(nav.section);
 	}, [
@@ -4052,7 +4147,7 @@ function CockpitHub(props) {
 		},
 		{
 			value: "settings",
-			label: tr(t, "settings.title"),
+			label: tr(t, "hub.settings"),
 			id: "bsim-hub-tab-settings",
 			panelId: "bsim-hub-panel-settings"
 		}
@@ -4064,7 +4159,9 @@ function CockpitHub(props) {
 		header: React.createElement(SurfaceHeader, {
 			t,
 			title: tr(t, "tab.title"),
-			level: section === "brief" ? tr(t, "hub.brief") : section === "process" ? tr(t, "process.title") : tr(t, "settings.title"),
+			level: [level, caseId].filter(Boolean).join(" · ") || null,
+			readiness,
+			asOf: p && p.run ? p.run.as_of : null,
 			locale: props.locale
 		}),
 		children: React.createElement("div", { className: "bsim-hub" }, React.createElement("div", { className: "bsim-segmented" }, React.createElement(DshSegmentedTabs, {
@@ -4086,6 +4183,7 @@ var ZH = {
 	"tab.title": "BizSim",
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "简报",
+	"hub.settings": "设置",
 	"brief.title": "决策简报",
 	"brief.noWorkspace": "没有工作区",
 	"brief.loading": "正在读取案件…",
@@ -4382,7 +4480,20 @@ var ZH = {
 	"cmd.paceDesc": "设置下一次新推演的默认档位",
 	"process.subagentSection": "角色推演对话",
 	"process.openSubagent": "查看子会话",
-	"process.subagentUnavailable": "记录不可用"
+	"process.subagentUnavailable": "记录不可用",
+	"brief.notReadyLead": "当前停在推演早期，决策简报尚未生成，可先补充以下内容：",
+	"brief.askInChat": "带到对话去补齐",
+	"brief.notReadyDraft": "请帮我检查当前案件缺少哪些关键输入或步骤，并带我推进下一步。",
+	"brief.techMissing": "技术明细（原始缺失字段）",
+	"brief.missingBrief": "决策简报（待完成模拟与评估阶段后自动产出）",
+	"brief.missingCall": "核心结论与推荐判断（进入 / 有条件 / 不进入）",
+	"brief.missingCriteria": "决策评估标准与风险偏好",
+	"brief.missingCrux": "关键假设与可证伪条件",
+	"brief.missingChange": "最可能改变判断的敏感变量",
+	"brief.missingGaps": "待补充缺口、影响范围与负责人",
+	"brief.missingAsk": "待你拍板的问题与备选方案",
+	"brief.missingProvenance": "证据来源与依据摘要",
+	"brief.missingOther": "其余待补全推演记录"
 };
 
 //#endregion
@@ -4391,6 +4502,7 @@ var EN = {
 	"tab.title": "BizSim",
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "Brief",
+	"hub.settings": "Settings",
 	"brief.title": "Decision brief",
 	"brief.noWorkspace": "No workspace",
 	"brief.loading": "Reading the case…",
@@ -4687,7 +4799,20 @@ var EN = {
 	"cmd.paceDesc": "Set default pace for upcoming runs",
 	"process.subagentSection": "Subagent chats",
 	"process.openSubagent": "Open subagent chat",
-	"process.subagentUnavailable": "Transcript unavailable"
+	"process.subagentUnavailable": "Transcript unavailable",
+	"brief.notReadyLead": "This run is still early and the decision brief is not ready yet. Still needed:",
+	"brief.askInChat": "Continue in chat",
+	"brief.notReadyDraft": "Please review what inputs or steps this case is missing and guide me through the next step.",
+	"brief.techMissing": "Technical detail (raw missing fields)",
+	"brief.missingBrief": "Decision brief (generated after simulation and assessment)",
+	"brief.missingCall": "Core recommendation and confidence call",
+	"brief.missingCriteria": "Decision criteria and risk appetite",
+	"brief.missingCrux": "Key crux assumptions and falsifiers",
+	"brief.missingChange": "Sensitivity drivers that would flip the call",
+	"brief.missingGaps": "Open gaps, impact, and owners",
+	"brief.missingAsk": "Decision prompt and candidate options for you",
+	"brief.missingProvenance": "Evidence sources and basis provenance",
+	"brief.missingOther": "Remaining simulation records"
 };
 
 //#endregion

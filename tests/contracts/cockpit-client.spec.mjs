@@ -986,7 +986,7 @@ test('a malformed case row renders its error and does not offer a failing open',
     const visible = flatText(badTree);
     assert.match(visible, /cases\.unreadable/, 'the card names the read failure');
     assert.doesNotMatch(visible, /Unexpected token/, 'the raw parser text is not the visible line');
-    const button = findElement(badTree, (node) => node.type === 'button');
+    const button = findElement(badTree, (node) => node.type === 'button' || (typeof node.type === 'function' && node.type.name === 'DshButton'));
     assert.ok(button, 'the card has an Open button');
     assert.equal(button.props.disabled, true, 'Open is disabled for an unreadable row');
 
@@ -2014,13 +2014,15 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     newBtn.props.onClick();
     assert.deepEqual(startCalls[0], { wsId: undefined, opts: { agentPreset: 'lead' } });
     const detailPane = findNode(cTree, (n) => n.type === 'aside' && String(n.props?.className || '').includes('bsim-cases-detail'));
-    assert.ok(detailPane, 'Cases main hub must render right-pane detail container');
+    assert.equal(detailPane, null, 'Cases main hub omits empty right-pane detail container until a case is selected');
 
     // Selecting a case renders its live preview in the right detail pane
     const firstCard = findNode(settledCases, (n) => typeof n.props?.onSelect === 'function');
     assert.ok(firstCard, 'CaseCard must wire onSelect for Master-Detail selection');
     firstCard.props.onSelect('/ws/runs/case-a');
     const selectedTree = expandHubTree(await settle(runtime, cEl.type, cEl.props));
+    const selectedDetailPane = findNode(selectedTree, (n) => n.type === 'aside' && String(n.props?.className || '').includes('bsim-cases-detail'));
+    assert.ok(selectedDetailPane, 'Selecting a case mounts right-pane detail container');
     const detailHead = findNode(selectedTree, (n) => String(n.props?.className || '').includes('bsim-cases-detail-head'));
     assert.ok(detailHead, 'Selecting a case must open the right-pane detail header');
     assert.match(textOf(selectedTree, { separator: ' ', props: true }), /case-alpha/);
@@ -2377,17 +2379,19 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
     const collectMenuBtns = (n) => {
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collectMenuBtns); return; }
-      if (n.type === 'button' && n.props?.onClick && !String(n.props?.className || '').includes('bsim-pace-toggle')) paceMenuBtns.push(n);
+      if ((n.type === 'button' || n.type === 'dsh-btn' || (typeof n.type === 'function' && n.type.name === 'DshButton')) && n.props?.onClick) paceMenuBtns.push(n);
       for (const k of n.kids ?? []) collectMenuBtns(k);
     };
-    collectMenuBtns(eOpenTree);
+    const menu1 = findNode(eOpenTree, (n) => String(n.props?.className || '').includes('bsim-pace-menu'));
+    collectMenuBtns(menu1);
     assert.equal(paceMenuBtns.length, 5, 'quick-pace menu lists 4 paces + full settings');
     paceMenuBtns[2].props.onClick();
     await flushMicro();
     toggle.props.onClick();
     const eOpenTree2 = await settle(runtime, eEl.type, eEl.props);
     paceMenuBtns.length = 0;
-    collectMenuBtns(eOpenTree2);
+    const menu2 = findNode(eOpenTree2, (n) => String(n.props?.className || '').includes('bsim-pace-menu'));
+    collectMenuBtns(menu2);
     paceMenuBtns[4].props.onClick();
 
     // Subscribe a projection, then emit connection/reset + workspaceFiles.changes to prove immediate invalidation
@@ -2929,7 +2933,8 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     const paceOutside = { id: 'outside-pace' };
     let paceFocused = 0;
     if (setTree1.props?.ref) setTree1.props.ref.current = { contains: (target) => target === paceInside };
-    if (paceBtn.props?.ref) paceBtn.props.ref.current = { focus: () => { paceFocused += 1; } };
+    const paceRef = paceBtn.props?.buttonRef || paceBtn.props?.ref;
+    if (paceRef) paceRef.current = { focus: () => { paceFocused += 1; } };
 
     for (const fn of listeners.pointerdown.slice()) fn({ target: paceInside });
     setTree1 = runtime.render(setEl.type, setEl.props);
@@ -3064,6 +3069,85 @@ test('disposing the client plugin fiber resets store and settings caches', async
     assert.equal(Object.keys(settingsCache).length, 0, 'disposing client plugin effects must clear settingsCache');
   } finally {
     globalThis.fetch = prevFetch;
+    resetStore();
+  }
+});
+
+test('DshButton call sites avoid bsim-button override, Settings uses card radios, and CockpitHub renders a single header', async () => {
+  const clientDir = at('packages/bizsim-pack/src/client');
+  const files = [];
+  (function walk(d) {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.mjs')) files.push(full);
+    }
+  })(clientDir);
+  for (const file of files) {
+    const rel = path.relative(clientDir, file).split(path.sep).join('/');
+    if (rel === 'dsh-primitives.mjs' || rel === 'shell.mjs') continue;
+    const text = fs.readFileSync(file, 'utf8');
+    assert.doesNotMatch(text, /\bbsim-button\b/, `${rel} must not pass bsim-button override class to DshButton`);
+  }
+  const settingsSrc = fs.readFileSync(path.join(clientDir, 'surfaces/settings.mjs'), 'utf8');
+  assert.doesNotMatch(settingsSrc, /type:\s*['"]radio['"]/, 'SettingsGroup must use card-radio buttons instead of native radio inputs');
+  assert.match(settingsSrc, /role:\s*['"]radiogroup['"]/, 'SettingsGroup exposes accessible radiogroup');
+  assert.match(settingsSrc, /role:\s*['"]radio['"]/, 'SettingsGroup exposes accessible radio buttons');
+
+  const zh = boot('zh');
+  const en = boot('en');
+  assert.equal(zh.dictionaries().zh['hub.settings'], '设置');
+  assert.equal(en.dictionaries().en['hub.settings'], 'Settings');
+
+  resetStore();
+  const runtime = hooksRuntime();
+  const regs = [];
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({ code: 'no-run' }) });
+  try {
+    const mod = createClient(runtime.React, {
+      Button: (p) => ({ type: 'dsh-btn', props: p }),
+      Tag: (p) => ({ type: 'dsh-tag', props: p }),
+      SegmentedTabs: (p) => ({ type: 'dsh-segtabs', props: p }),
+      StateDot: (p) => ({ type: 'dsh-dot', props: p }),
+    });
+    mod.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-hub': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      get: () => undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+    const hubReg = regs.find((r) => r.name === 'sidebar.right.pane.tab' && r.key === 'dsh-bizsim-pack');
+    const el = hubReg.component({ sessionId: 's-hub', useSessions: (s) => s({ byId: { 's-hub': { cwd: '/ws' } } }) });
+    const expandAll = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expandAll);
+      if (typeof node.type === 'function') {
+        const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+        return expandAll(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+      }
+      const nextProps = node.props && node.props.children !== undefined
+        ? { ...node.props, children: expandAll(node.props.children) }
+        : node.props;
+      return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandAll) };
+    };
+    const tree = expandAll(await settle(runtime, el.type, el.props));
+    const headers = [];
+    (function walk(n) {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.props && n.props.className === 'bsim-header-id') headers.push(n);
+      if (n.props && n.props.children) walk(n.props.children);
+      (n.kids ?? []).forEach(walk);
+    })(tree);
+    assert.equal(headers.length, 1, 'CockpitHub renders a single SurfaceHeader without nested embedded headers');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
     resetStore();
   }
 });

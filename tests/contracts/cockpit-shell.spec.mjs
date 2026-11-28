@@ -58,15 +58,20 @@ test('both sidebar tab bodies render through the shell', () => {
 test('segmented tabs stay single-line and SurfaceHeader title wraps cleanly under narrow split pane', () => {
   const { exported } = loadBundle();
   const SURFACE_CSS = exported.SURFACE_CSS;
-  assert.match(
+  assert.doesNotMatch(
     SURFACE_CSS,
-    /\.bsim-segmented\s+\[role="tablist"\][^}]*overflow-x:\s*auto[^}]*flex-wrap:\s*nowrap/s,
-    'SegmentedTabs role=tablist must allow horizontal scroll without wrapping onto multiple rows',
+    /\.bsim-segmented\s+\[role="tablist"\][^}]*display:\s*flex/s,
+    'SegmentedTabs role=tablist must preserve DSH native CSS Grid geometry without display:flex override',
+  );
+  assert.doesNotMatch(
+    SURFACE_CSS,
+    /\.bsim-segmented\s+\[role="tab"\][^}]*flex-shrink:\s*0/s,
+    'SegmentedTabs role=tab must not inject flex-shrink:0 over Grid tracks',
   );
   assert.match(
     SURFACE_CSS,
-    /\.bsim-segmented\s+\[role="tab"\][^}]*white-space:\s*nowrap[^}]*flex-shrink:\s*0/s,
-    'SegmentedTabs role=tab items must not wrap text or shrink below label width',
+    /\.bsim-segmented\s+\[role="tab"\][^}]*white-space:\s*nowrap[^}]*min-width:\s*0/s,
+    'SegmentedTabs role=tab keeps compact single-line ellipsis inside equal-width Grid columns',
   );
   assert.match(
     SURFACE_CSS,

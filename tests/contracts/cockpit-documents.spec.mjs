@@ -518,3 +518,52 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('not-ready brief explains human gaps, offers draft CTA, and folds technical schema fields', () => {
+  const b = loadBundle();
+  const drafts = [];
+  const views = [];
+  const p = {
+    run: { id: 'case-nr', phase: 'simulated' },
+    readiness: { state: 'not_ready', completeness: 'missing:brief' },
+    missing: [
+      { field: 'brief', why: 'assessment/DECISION.json is missing' },
+      { field: 'criteria', why: 'criteria missing' },
+      { field: 'change[0].effect_kind', why: 'missing effect_kind' },
+      { field: 'gaps[0].route_kind', why: 'missing route_kind' },
+      { field: 'provenance.source_basis_digest', why: 'missing source_basis_digest' },
+    ],
+    final: { exists: false },
+  };
+  const tree = expandDocTree(b.briefNotReady({
+    t,
+    p,
+    cwd: '/tmp/case-nr',
+    sessionId: 'session-nr',
+    inputActions: { setDraft: (text) => drafts.push(text) },
+    openView: (view, arg) => views.push({ view, arg }),
+  }));
+  const mainText = textWithoutDetails(tree);
+  assert.match(mainText, /brief\.notReadyLead/, 'not-ready surface shows humanized business lead');
+  assert.match(mainText, /brief\.missingBrief/, 'maps brief to business copy');
+  assert.match(mainText, /brief\.missingCriteria/, 'maps criteria to business copy');
+  assert.match(mainText, /brief\.missingChange/, 'maps change[0].effect_kind to business copy');
+  assert.doesNotMatch(mainText, /change\[0\]\.effect_kind|gaps\[0\]\.route_kind|source_basis_digest/, 'raw JSON schema paths stay out of main message');
+
+  const fullText = textOf(tree);
+  assert.match(fullText, /brief\.techMissing/, 'technical disclosure carries label');
+  assert.match(fullText, /change\[0\]\.effect_kind/, 'raw schema paths stay inspectable inside technical disclosure');
+
+  const cta = findElement(tree, (n) => n.type === 'button' && textOf(n).includes('brief.askInChat'));
+  assert.ok(cta, 'renders draft CTA when inputActions.setDraft is provided');
+  cta.props.onClick();
+  assert.deepEqual(drafts, ['brief.notReadyDraft'], 'clicking CTA only sets localized draft without sending');
+  assert.deepEqual(views, [{ view: 'chat', arg: '' }], 'clicking CTA switches back to chat view when openView is present');
+
+  const withoutActions = expandDocTree(b.briefNotReady({ t, p, cwd: '/tmp/case-nr', sessionId: 'session-nr' }));
+  assert.equal(
+    findElement(withoutActions, (n) => n.type === 'button' && textOf(n).includes('brief.askInChat')),
+    null,
+    'omits draft CTA when inputActions is absent',
+  );
+});

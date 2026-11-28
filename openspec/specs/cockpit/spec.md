@@ -265,12 +265,12 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The client SHALL register left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) and full-width `main` (`dsh-bizsim-cases`) Master-Detail panel with status filters, `DshInput` search, workspace-grouped cards, read-only Brief preview, Open/View actions, and New session via `uiWorkspace.startSession` (falling back to `sessions.create` + `openSession` or `chooseProject`, never `createNewCase`), never scanning a runs root.
+The client SHALL register left-sidebar and `main` Master-Detail `Cases` surfaces (`dsh-bizsim-cases`) with status filters, `DshInput` search, centered single-column (`max-width: 960px`) unselected layout omitting empty right-pane boxes, conditional right-pane read-only Brief preview on selection, decision-question primary titles, workspace pills, and `uiWorkspace.startSession` New session (no root scan or `createNewCase`).
 
 #### Scenario: Left-sidebar Master-Detail hub
 
-- **WHEN** the client bundle applies and `CasesMainPage` renders inside `main`
-- **THEN** it renders status filters, `DshInput` search, workspace-grouped cases, a right-pane read-only Brief preview on selection, and a New session CTA
+- **WHEN** the client bundle applies and `Cases` renders inside `main`
+- **THEN** unselected mode renders status filters, `DshInput` search, New session CTA, and decision-question-titled cards in a centered `960px` column with no `CaseDetailPane`, and selecting a case expands the right-pane read-only Brief preview
 
 #### Scenario: New session invokes Lead preset when uiWorkspace exists
 
@@ -562,18 +562,12 @@ The client SHALL bind an unbound run whose `state.session_id` equals the current
 
 ### Requirement: The run settings page is a right-sidebar page
 
-`bizsim-cockpit` SHALL provide a Run settings section with three groups: pace
-(`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`,
-`public_research`, `internal_data`, `named_human`, `custom`), and delivery
-(`auto`, `brief`, `one_pager`, `board_memo`, `custom`), defaulting to `auto`.
-`custom` SHALL carry text: empty text shows an inline error, saves nothing, and
-is refused by the route. It SHALL NOT offer a language control; a composer entry
-SHALL open it.
+`bizsim-cockpit` SHALL provide a Run settings section with three card-radio groups (`role="radiogroup"` + `button[role="radio"]`, no `<input type="radio">`): pace (`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`, `public_research`, `internal_data`, `named_human`, `custom`), and delivery (`auto`, `brief`, `one_pager`, `board_memo`, `custom`). Custom text MUST be non-empty; no language control is offered.
 
 #### Scenario: The page opens from the composer
 
 - **WHEN** the human activates the composer settings entry
-- **THEN** the right sidebar opens `bizsim-cockpit` on the run-settings section
+- **THEN** the right sidebar opens `bizsim-cockpit` on the run-settings section with card-radio option groups
 
 #### Scenario: Defaults are auto
 
@@ -1413,12 +1407,12 @@ When `CaseCard` renders a case row whose `error` begins with `decisions/DECISION
 
 ### Requirement: Narrow split-pane SegmentedTabs stay single-line and SurfaceHeader preserves short titles
 
-`SURFACE_CSS` SHALL constrain `.bsim-segmented [role="tablist"]` to single-line horizontal scroll (`flex-wrap: nowrap; overflow-x: auto; max-width: 100%`) with `.bsim-segmented [role="tab"]` kept non-wrapping (`white-space: nowrap; flex-shrink: 0`), and SHALL keep `.bsim-header-id > svg` and `.bsim-header-title` non-shrinking (`flex-shrink: 0` without title ellipsis) while `.bsim-header-level` absorbs horizontal overflow.
+`SURFACE_CSS` SHALL preserve DSH CSS Grid geometry on `.bsim-segmented [role="tablist"]` (no `flex` or `flex-shrink` overrides) alongside short hub tabs (`简报`/`过程`/`设置`; `Brief`/`Process`/`Settings`). `CockpitHub` SHALL own one compact `SurfaceHeader`, `DshButton` SHALL carry zero `bsim-button` overrides, and tokens SHALL use valid `--dsw-*` values (`box-shadow` with `border: 0` for `--dsw-elevation-panel`).
 
 #### Scenario: Narrow right-sidebar split pane displays Process header and SegmentedTabs
 
-- **WHEN** `SURFACE_CSS` renders `SegmentedTabs` and `SurfaceHeader` inside a narrow cockpit split pane
-- **THEN** `[role="tablist"]` scrolls horizontally on one line without wrapping tabs, and short localized titles such as `过程` remain untruncated while `.bsim-header-level` absorbs remaining shrink pressure
+- **WHEN** `CockpitHub` renders `SegmentedTabs` and `SurfaceHeader` inside a narrow right-sidebar split pane
+- **THEN** `[role="tablist"]` preserves CSS Grid track geometry so the sliding selection indicator aligns with the active short tab (`简报`, `过程`, or `设置`), `CockpitHub` renders one compact `SurfaceHeader` without nested duplicate headers, and no `DshButton` call site passes `bsim-button` or broken `--dsw-radius-full`/`--dsw-alias-fg` tokens
 
 ### Requirement: Client activation avoids un-injected Cordis proxy property reads and marks AskOptions fold toggles with aria-expanded
 
@@ -1437,3 +1431,12 @@ Client activation and deferred `ctx.inject` callbacks SHALL read optional host s
 
 - **WHEN** the client plugin activates via `apply(ctx)`, populates projection and run-settings caches, and runs its registered `ctx.effect` disposers
 - **THEN** `store`, `passiveBySession`, `autoOpenedSessions`, and `settingsCache` are cleared, and `Object.keys(createClient(react)).sort()` equals `['apply', 'inject']`
+
+### Requirement: Not-ready brief explains human gaps and folds technical schema fields
+
+When `readiness.state` is `'not_ready'` and the brief is missing rather than unreadable, `briefNotReady` SHALL display localized human-readable business gap items rather than exposing raw JSON schema paths in the main notice, SHALL provide a draft-only `inputActions.setDraft` CTA when session `inputActions` is supplied (never auto-sending), and SHALL fold raw missing field paths inside a default-collapsed technical disclosure control.
+
+#### Scenario: Missing brief and schema fields render human gaps and collapsed technical detail
+
+- **WHEN** `briefNotReady` renders a `not_ready` projection whose `missing[]` includes `brief`, `criteria`, and `change[0].effect_kind`
+- **THEN** the primary message lists localized business gaps without exposing `change[0].effect_kind` outside the collapsed technical disclosure, and clicking the chat CTA (when `inputActions.setDraft` is present) fills a localized prompt draft without auto-sending

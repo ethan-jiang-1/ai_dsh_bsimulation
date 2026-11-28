@@ -1,7 +1,7 @@
 // Client module: surfaces/settings.js.
 
 import { React } from '../react.mjs';
-import { DshButton, DshMenuSurface, PRIMITIVES, hasDshPrimitives, isHostPrimitive, usePopoverDismiss } from '../dsh-primitives.mjs';
+import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -40,20 +40,26 @@ import { fill, tr } from '../style.mjs';
       var text = props.settings[field + '_text'] || '';
       var invalid = current === 'custom' && String(text).trim() === '';
       var rows = values.map(function (value) {
+        var active = current === value;
         var label = tr(t, 'settings.' + field + '.' + value);
         var hint = field === 'pace' ? tr(t, 'settings.pace.' + value + 'Hint') : '';
-        return React.createElement('label', { className: 'bsim-choice', key: value },
-          React.createElement('input', {
-            type: 'radio',
-            name: field,
-            checked: current === value,
-            onChange: function () { props.change(field, value); },
-          }),
-          React.createElement('span', null, label),
-          hint ? React.createElement('span', { className: 'bsim-note' }, ' — ' + hint) : null);
+        return React.createElement('button', {
+          type: 'button',
+          role: 'radio',
+          'aria-checked': active,
+          'data-field': field,
+          'data-value': value,
+          className: 'bsim-choice' + (active ? ' bsim-choice--active' : ''),
+          key: value,
+          onClick: function () { props.change(field, value); },
+        },
+        React.createElement('span', { className: 'bsim-choice-body' },
+          React.createElement('span', { className: 'bsim-choice-label' }, label),
+          hint ? React.createElement('span', { className: 'bsim-choice-hint' }, hint) : null),
+        active ? React.createElement('span', { className: 'bsim-choice-check', 'aria-hidden': 'true' }, '✓') : null);
       });
       var custom = current === 'custom'
-        ? React.createElement('input', {
+        ? React.createElement(DshInput, {
           type: 'text',
           className: 'bsim-input',
           value: text,
@@ -69,8 +75,12 @@ import { fill, tr } from '../style.mjs';
         ? React.createElement('span', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.customRequired'))
         : null;
       return React.createElement('div', { className: 'bsim-field', key: field },
-        React.createElement('span', null, tr(t, 'settings.' + field)),
-        rows,
+        React.createElement('span', { className: 'bsim-field-title' }, tr(t, 'settings.' + field)),
+        React.createElement('div', {
+          className: 'bsim-choice-grid',
+          role: 'radiogroup',
+          'aria-label': tr(t, 'settings.' + field),
+        }, rows),
         custom,
         problem);
     }
@@ -155,7 +165,6 @@ import { fill, tr } from '../style.mjs';
       var containerRef = React.useRef(null);
       var triggerRef = React.useRef(null);
       usePopoverDismiss(openMenu, function () { setOpenMenu(false); }, containerRef, triggerRef);
-      var useHost = hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.Button);
       var choosePace = function (pace) {
         setOpenMenu(false);
         if (!workspace || (view && view.unavailable)) {
@@ -167,18 +176,19 @@ import { fill, tr } from '../style.mjs';
         saveSettingsDraft(workspace, next);
       };
       return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },
-        React.createElement(useHost ? DshButton : 'button', {
+        React.createElement(DshButton, {
           type: 'button',
           variant: 'ghost',
           size: 'sm',
-          className: 'bsim-button',
           title: props.title,
           onClick: props.open,
         }, settingsEntryLabel(props.t, view)),
-        React.createElement('button', {
+        React.createElement(DshButton, {
           type: 'button',
-          ref: triggerRef,
-          className: 'bsim-button bsim-pace-toggle',
+          variant: 'ghost',
+          size: 'sm',
+          buttonRef: triggerRef,
+          className: 'bsim-pace-toggle',
           'aria-label': tr(props.t, 'settings.pace'),
           'aria-haspopup': 'menu',
           'aria-expanded': openMenu,
@@ -188,17 +198,20 @@ import { fill, tr } from '../style.mjs';
           ? React.createElement(DshMenuSurface, { className: 'bsim-pace-menu' },
             ['auto', 'fast', 'medium', 'slow'].map(function (pace) {
               var active = view && view.settings && view.settings.pace === pace;
-              return React.createElement('button', {
+              return React.createElement(DshButton, {
                 key: pace,
                 type: 'button',
-                className: 'bsim-button' + (active ? ' bsim-pace-item--active' : ''),
+                variant: 'ghost',
+                size: 'sm',
+                className: active ? 'bsim-pace-item--active' : undefined,
                 onClick: function () { choosePace(pace); },
               }, tr(props.t, 'settings.pace.' + pace));
             }),
-            React.createElement('button', {
+            React.createElement(DshButton, {
               key: 'full',
               type: 'button',
-              className: 'bsim-button',
+              variant: 'ghost',
+              size: 'sm',
               onClick: function () { setOpenMenu(false); if (typeof props.open === 'function') props.open(); },
             }, tr(props.t, 'settings.title')))
           : null);

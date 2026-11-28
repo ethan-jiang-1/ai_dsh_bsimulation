@@ -2,7 +2,7 @@
 
     // --- Style tokens and small markup primitives ---
     export var TOKENS = {
-      text: { color: 'var(--dsw-alias-fg)' },
+      text: { color: 'var(--dsw-alias-label-primary)' },
       muted: { opacity: 0.65 },
       border: { border: '0.5px solid var(--dsw-alias-border-l2)' },
       accent: { color: 'var(--dsw-alias-link)' },

@@ -212,6 +212,65 @@ export function DshMenuSurface(props) {
   return React.createElement('div', { className: mergeClass('bsim-menu-surface', props.className) }, props.children);
 }
 
+export function DshSegmentedControl(props) {
+  var HostCtrl = PRIMITIVES && PRIMITIVES.SegmentedControl;
+  if (isHostPrimitive(HostCtrl)) {
+    return React.createElement(HostCtrl, {
+      id: props.id,
+      value: props.value,
+      options: props.options,
+      onChange: props.onChange,
+      label: props.label || '',
+      disabled: props.disabled,
+      className: props.className,
+    });
+  }
+  return React.createElement('div', {
+    role: 'tablist',
+    'aria-label': props.label || '',
+    className: mergeClass('bsim-seg-tabs', props.className),
+  }, (props.options || []).map(function (option) {
+    var active = option.value === props.value;
+    return React.createElement('button', {
+      key: option.value,
+      id: props.id ? props.id + '-' + option.value : undefined,
+      type: 'button',
+      role: 'tab',
+      'aria-selected': active,
+      disabled: props.disabled || option.disabled === true,
+      title: option.title,
+      className: mergeClass('bsim-seg-tab', active ? 'bsim-seg-tab--active' : ''),
+      onClick: function () { if (!active && typeof props.onChange === 'function') props.onChange(option.value); },
+    }, option.label);
+  }));
+}
+
+export function DshDisclosureRow(props) {
+  var HostDisclosure = PRIMITIVES && PRIMITIVES.DisclosureRow;
+  var hasState = typeof React.useState === 'function';
+  var state = hasState ? React.useState(Boolean(props.defaultOpen)) : [Boolean(props.defaultOpen), function () {}];
+  var open = props.open !== undefined ? Boolean(props.open) : state[0];
+  var setOpen = state[1];
+  var onToggle = typeof props.onToggle === 'function' ? props.onToggle : function () { setOpen(!open); };
+  if (isHostPrimitive(HostDisclosure)) {
+    return React.createElement(HostDisclosure, {
+      icon: props.icon || null,
+      title: props.title || '',
+      open: open,
+      expandable: true,
+      expandOnRowClick: true,
+      onToggle: onToggle,
+      className: mergeClass('bsim-disclosure', props.className),
+    }, props.children);
+  }
+  return React.createElement('details', {
+    className: mergeClass('bsim-tech', props.className),
+    open: open ? true : undefined,
+  },
+  React.createElement('summary', null, props.title || ''),
+  props.children);
+}
+
 export function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
   var closeRef = React.useRef(onClose);
   closeRef.current = onClose;

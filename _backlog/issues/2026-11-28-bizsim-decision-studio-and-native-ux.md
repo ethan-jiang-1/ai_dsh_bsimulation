@@ -164,3 +164,7 @@ type: Feature
 - why_this_many: 三个变更对应三个独立可验证的用户价值层，且各自控制在单能力 `cockpit` 内 ≤ 4 条 Added/Modified 需求、可独立跑完契约测试与真实页面亮/暗截图验收：（1）先清零现有 7 项视觉/组件硬伤与 Cases 信息架构缺陷，为后续高密度可视化打好干净基底；（2）再落地服务端只读 `detail=studio` 投影 + 主画布 Decision Studio 可视化、同构 What-If 与 `B-*` 溯源；（3）最后接入三个新增 DSH 宿主交互槽位（`tool.call.toolview`、`conversation.input.dock`、`sidebar.right.tab.document.actions`），打通从空白会话到多代理推演再到产物阅读的全旅程。
 - not_split_because: 每个变更内部强内聚（变更 1 共享样式 token、按键原语与列表架构；变更 2 的 `detail=studio` 投影数据结构与主画布图表/试算/溯源强耦合；变更 3 均为轻量 DSH 聊天流/预览流外围槽位且共享会话上下文读取），再细拆会把单一用户可见旅程割裂成半成品，超过 3 个变更也会引入不必要的串联摩擦。
 - landing_order: 严格串行 `cockpit-native-polish-and-cases-ia`（1/3）→ `cockpit-decision-studio-and-visuals`（2/3）→ `cockpit-live-expert-room-and-onboarding`（3/3）；前一步清完样式 token 与基础原语债后，第二步再构建基于 `--dsw-*` 的 Decision Studio，第三步再将文档工具条与聊天流卡片桥接回稳定后的简报与主画布。
+
+## 落地关联
+
+- change: `cockpit-native-polish-and-cases-ia` (archived 2026-11-28)

@@ -94,7 +94,8 @@ test('journey J4/J5/J9/J13 selectors and cockpit-shot run-path workspace resolut
 
   const j13 = journey.slice(journey.indexOf("id: 'J13'"), journey.indexOf("id: 'J15'"));
   assert.doesNotMatch(j13, /clickExact\(target\.label\)/, 'J13 must not rely on bare exact text match when pace radio labels include em-dash hints');
-  assert.match(j13, /input\[name="pace"\]/, 'J13 targets pace radio controls inside .bsim-choice');
+  assert.match(j13, /role="radio"/, 'J13 targets accessible card-radio controls');
+  assert.match(j13, /data-field="pace"/, 'J13 targets pace option via data-field="pace" inside .bsim-choice');
   assert.match(j13, /\.bsim-choice/, 'J13 selects pace option via .bsim-choice container');
 
   assert.match(shot, /path\.basename\(path\.dirname\(workspace\)\)\s*===\s*'runs'/, 'cockpit-shot resolves parent project workspace when --workspace points inside runs/<slug>');

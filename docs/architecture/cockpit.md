@@ -69,23 +69,31 @@ registry row whose path is a run is legacy and is not a project workspace.
 
 - **Unified right-sidebar `BizSim Cockpit` (`SegmentedTabs`)**: the single
   right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 so
-  DSH restores native card descriptions) switches via native `SegmentedTabs`
-  between **Brief**, **Process**, and **Run settings**, and honors
+  DSH restores native card descriptions) owns a single compact `SurfaceHeader`
+  and switches via DSH native Grid `SegmentedTabs` between short localized tabs
+  (**Brief / Process / Settings** | `简报 / 过程 / 设置`), honoring
   `navigation.params.section` (Composer `SettingsEntry` deep-links to
-  `section: 'settings'`). **Brief** is a compact body with the call, up to three
+  `section: 'settings'`). Embedded `Brief` and `ProcessTab` omit duplicate nested
+  headers. **Brief** is a compact body with the call, up to three
   crux items (status and falsifier), up to two countercase lines, up to three
   gaps with impact/owner/due, one reliability line, the ask, the next step, and
-  the FINAL link; no tables and no `phase`/`status`/`schema` words.
+  the FINAL link; no tables and no `phase`/`status`/`schema` words. When
+  `readiness.state` is `not_ready`, `briefNotReady` summarizes human business
+  gaps, offers a draft-only `inputActions.setDraft` CTA when present, and folds
+  raw schema fields inside a default-collapsed disclosure.
 - **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
   promoted from the narrow right rail to left-sidebar `sidebar.panellist`
   (`dsh-bizsim-cases`, icon `BizSimMark`) + full-width `main` Master-Detail
-  panel (`ui-schedule` pattern). Left pane holds the D145-compliant New session
+  panel (`ui-schedule` pattern: centered single-column `max-width: 960px` list
+  when no case is selected, expanding the right-pane read-only Brief preview
+  only upon selection). Cards headline the decision question with the workspace
+  title as a secondary pill. Left pane holds the D145-compliant New session
   action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`,
   falling back to `sessions.create({ workspaceId, agentPreset: 'lead' })` +
   `uiWorkspace.openSession`, then `chooseProject`, never `/bizsim/cases/new`),
-  status filter pills, `Input` search, and
-  workspace-grouped rows; right pane renders a live read-only Brief preview on
-  selection. It still lists **project workspaces**, joins each project to the
+  capsule status filter pills (`999px` + `corner-shape: round`), `Input` search,
+  and workspace-grouped rows; right pane renders a live read-only Brief preview
+  on selection. It still lists **project workspaces**, joins each project to the
   bounded `/bizsim/cases` response, opens runs via `sessions.create({
   workspaceId, agentPreset: 'lead' })` + `POST /bizsim/session/enter` +
   `uiWorkspace.openSession`, never scans `runs/`, and never registers a run as

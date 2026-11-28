@@ -2,8 +2,10 @@
 
 import { React } from '../react.mjs';
 import { DshSegmentedTabs } from '../dsh-primitives.mjs';
+import { toneForReadiness } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
+import { cwdKey, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
 import { Brief } from './brief.mjs';
 import { ProcessTab } from './process.mjs';
@@ -21,7 +23,7 @@ function readNavigation(props, tabInfo) {
   var directNav = props && props.navigation ? props.navigation : null;
   var params = (tabNav && tabNav.params) || (directNav && directNav.params) || (props && props.params) || null;
   var rawSection = (params && params.section) || (props ? props.section : null);
-  var revision = tabNav && tabNav.revision !== undefined
+  var revision = tabNav && tabInfo && tabNav.revision !== undefined
     ? tabNav.revision
     : (directNav && directNav.revision !== undefined ? directNav.revision : undefined);
   return {
@@ -42,6 +44,19 @@ export function CockpitHub(props) {
   var state = React.useState(nav.section);
   var section = state[0];
   var setSection = state[1];
+  var cwd = props.useSessions
+    ? props.useSessions(function (s) {
+      var session = s && s.byId ? s.byId[props.sessionId] : undefined;
+      return session ? session.cwd : undefined;
+    })
+    : undefined;
+  var proj = useProjection(cwdKey(props, cwd));
+  var p = proj.data;
+  var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
+  var caseId = p && p.run ? p.run.id : null;
+  var readiness = p && p.readiness && p.readiness.state
+    ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
+    : null;
 
   React.useEffect(function () {
     if (nav.explicit || nav.revision !== undefined) {
@@ -52,7 +67,7 @@ export function CockpitHub(props) {
   var items = [
     { value: 'brief', label: tr(t, 'hub.brief'), id: 'bsim-hub-tab-brief', panelId: 'bsim-hub-panel-brief' },
     { value: 'process', label: tr(t, 'process.title'), id: 'bsim-hub-tab-process', panelId: 'bsim-hub-panel-process' },
-    { value: 'settings', label: tr(t, 'settings.title'), id: 'bsim-hub-tab-settings', panelId: 'bsim-hub-panel-settings' },
+    { value: 'settings', label: tr(t, 'hub.settings'), id: 'bsim-hub-tab-settings', panelId: 'bsim-hub-panel-settings' },
   ];
 
   var childProps = Object.assign({}, props, { embedded: true });
@@ -67,7 +82,9 @@ export function CockpitHub(props) {
     header: React.createElement(SurfaceHeader, {
       t: t,
       title: tr(t, 'tab.title'),
-      level: section === 'brief' ? tr(t, 'hub.brief') : section === 'process' ? tr(t, 'process.title') : tr(t, 'settings.title'),
+      level: [level, caseId].filter(Boolean).join(' · ') || null,
+      readiness: readiness,
+      asOf: p && p.run ? p.run.as_of : null,
       locale: props.locale,
     }),
     children: React.createElement('div', { className: 'bsim-hub' },

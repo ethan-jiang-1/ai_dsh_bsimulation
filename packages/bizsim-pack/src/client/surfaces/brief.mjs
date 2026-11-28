@@ -1,9 +1,9 @@
 // Client module: surfaces/brief.js.
 
 import { React } from '../react.mjs';
-import { DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
@@ -18,7 +18,7 @@ function objectRows(value) {
     export function briefNotReady(props) {
       var t = props.t || function (key) { return key; };
       var p = props.p || {};
-      var missing = p.missing || [];
+      var missing = Array.isArray(p.missing) ? p.missing : [];
       var completeness = p.readiness && p.readiness.completeness;
       var briefMissing = missing.find(function (item) { return item && item.field === 'brief'; });
       var unreadable = briefMissing && (completeness === 'unreadable:brief'
@@ -32,9 +32,38 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
           React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       }
-      var fields = missing.map(function (item) { return item.field; }).join(', ');
+      var seen = {};
+      var humanItems = [];
+      missing.forEach(function (item) {
+        var key = missingCategoryKey(item && item.field);
+        if (!seen[key]) {
+          seen[key] = true;
+          humanItems.push(key);
+        }
+      });
+      if (humanItems.length === 0) humanItems.push('brief.missingOther');
+      var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
+      var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
       return React.createElement(StateBox, null,
-        React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
+        React.createElement('div', { className: 'bsim-notready-head' },
+          React.createElement('strong', null, tr(t, 'brief.notReady')),
+          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null),
+        React.createElement('p', { className: 'bsim-notready-lead' }, tr(t, 'brief.notReadyLead')),
+        React.createElement('ul', { className: 'bsim-notready-list' }, humanItems.map(function (key) {
+          return React.createElement('li', { key: key }, tr(t, key));
+        })),
+        canDraft
+          ? React.createElement('div', { className: 'bsim-notready-actions' },
+            React.createElement(DshButton, {
+              variant: 'primary',
+              size: 'sm',
+              onClick: function () {
+                props.inputActions.setDraft(tr(t, 'brief.notReadyDraft'));
+                if (typeof props.openView === 'function') props.openView('chat', '');
+              },
+            }, tr(t, 'brief.askInChat')))
+          : null,
+        React.createElement(NotReadyTechDetails, { t: t, missing: missing }),
         React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
     }
 
@@ -121,9 +150,12 @@ function objectRows(value) {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions });
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+      }
+      if (props.embedded) {
+        return React.createElement('div', { className: 'bsim-embedded' }, body);
       }
       var caseId = p && p.run ? p.run.id : null;
       var header = React.createElement(SurfaceHeader, {
@@ -134,9 +166,6 @@ function objectRows(value) {
         asOf: p && p.run ? p.run.as_of : null,
         locale: props.locale,
       });
-      if (props.embedded) {
-        return React.createElement('div', { className: 'bsim-embedded' }, header, body);
-      }
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: header,
@@ -263,7 +292,7 @@ function objectRows(value) {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions, openView: props.openView });
       } else {
         body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props), openDocument: props.openDocument });
       }

@@ -469,7 +469,7 @@ const journeys = [
       check(result, 'guide BizSim', /\bBizSim\b/.test(pane));
       await focusSection('简报');
       const segs = await evaluate(`[...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
-      for (const label of ['简报', '过程', '推演设置']) {
+      for (const label of ['简报', '过程', '设置']) {
         check(result, `seg tab ${label}`, segs.includes(label), segs);
       }
       await closeMenus();
@@ -659,19 +659,16 @@ const journeys = [
       let currentPace = null;
       try { currentPace = original ? JSON.parse(original).pace : null; } catch { currentPace = null; }
       const target = currentPace === 'fast'
-        ? { label: '中速 — 2～3 天，评审团 + 红队', pace: 'medium' }
-        : { label: '快 — 半天～1 天，直接判断', pace: 'fast' };
+        ? { pace: 'medium' }
+        : { pace: 'fast' };
       const beforeRunHash = hashTree(runs, { skip: ['_run-settings.json'] });
       try {
-        await focusSection('推演设置');
+        await focusSection('设置');
         await sleep(500);
         const clicked = await evaluate(`(() => {
-          const want = ${JSON.stringify(target.label)}.replace(/\\s+/g, ' ').trim();
-          const row = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] label.bsim-choice')]
-            .find((el) => el.querySelector('input[name="pace"]') && (el.textContent || '').replace(/\\s+/g, ' ').trim() === want);
-          const input = row?.querySelector('input[name="pace"]') ?? null;
-          if (!row || !input) return false;
-          input.click();
+          const btn = document.querySelector('[data-bizsim-shell="cockpit"] button.bsim-choice[role="radio"][data-field="pace"][data-value="' + ${JSON.stringify(target.pace)} + '"]');
+          if (!btn) return false;
+          btn.click();
           return true;
         })()`);
         check(result, 'pace option clicked', clicked);

@@ -371,11 +371,11 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 60
+      "tests": 61
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",

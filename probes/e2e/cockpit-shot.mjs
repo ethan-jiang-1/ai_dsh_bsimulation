@@ -389,7 +389,7 @@ try {
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
       await sleep(400);
     }
-    const sectionPattern = view === 'settings' ? '推演设置|Run settings|Settings' : '过程|Process';
+    const sectionPattern = view === 'settings' ? '设置|推演设置|Run settings|Settings' : '过程|Process';
     const openedRow = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wanted = ${JSON.stringify(wantedCase)};

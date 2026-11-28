@@ -112,8 +112,7 @@ function themeCss(isDark) {
   --dsw-alias-bg-layer-1: #181b20;
   --dsw-alias-bg-layer-2: #22262e;
   --dsw-alias-bg-module-platform: #1b1e24;
-  --dsw-elevation-panel: #1f232b;
-  --dsw-alias-fg: #f1f3f5;
+  --dsw-elevation-panel: 0 4px 16px rgba(0, 0, 0, 0.28);
   --dsw-alias-label-primary: #f1f3f5;
   --dsw-alias-label-secondary: #b8c0cc;
   --dsw-alias-label-tertiary: #8c96a6;
@@ -140,7 +139,6 @@ function themeCss(isDark) {
   --dsw-radius-sm: 6px;
   --dsw-radius-md: 8px;
   --dsw-radius-lg: 12px;
-  --dsw-radius-full: 9999px;
 }
 body { margin: 0; background: #14161a; color: #f1f3f5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 `
@@ -151,8 +149,7 @@ body { margin: 0; background: #14161a; color: #f1f3f5; font-family: system-ui, -
   --dsw-alias-bg-layer-1: #fff;
   --dsw-alias-bg-layer-2: #f5f5f5;
   --dsw-alias-bg-module-platform: #fafafa;
-  --dsw-elevation-panel: #fff;
-  --dsw-alias-fg: #111;
+  --dsw-elevation-panel: 0 4px 16px rgba(0, 0, 0, 0.12);
   --dsw-alias-label-primary: #111;
   --dsw-alias-label-secondary: #444;
   --dsw-alias-label-tertiary: #666;
@@ -179,7 +176,6 @@ body { margin: 0; background: #14161a; color: #f1f3f5; font-family: system-ui, -
   --dsw-radius-sm: 6px;
   --dsw-radius-md: 8px;
   --dsw-radius-lg: 12px;
-  --dsw-radius-full: 9999px;
 }
 body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 `;
