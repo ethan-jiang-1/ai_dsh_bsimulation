@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Feature
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:1e098411-01b7-46c6-bd5e-d11961352b16
+review_note: AC1: tests/lib/host/host-default-workspace.spec.mjs + tools/dev/gui.sh + live dev GUI 3132; AC2: tests/contracts/cockpit-settings-client.spec.mjs + live /bizsim/run-settings on default-bsim-workspace; AC3: tests/contracts/cockpit-settings-client.spec.mjs + tests/contracts/cockpit-cases-client.spec.mjs; AC4: vendor gate PASS (zero edits in vendor/dsh/); triggers T-001..T-024 scanned, none fire.
 ---
 
 # Issue: 使用独立的 default-bsim-workspace 替代落入通用 default-workspace
@@ -69,4 +73,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `default-bsim-workspace` (proposed)
+- change: `default-bsim-workspace` (archived 2026-11-28)

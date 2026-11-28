@@ -17,6 +17,7 @@ block instead of scanning the whole table.
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.e2e.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.spec.mjs` :: enterSession binds a contained run and reports every refusal |
 | host-boundary | The host session link retries a case created later | `tests/lib/host/host-session-link.spec.mjs` :: a session with no case at the first event links after the case is created |
+| host-boundary | The host half bootstraps and exposes a dedicated default-bsim-workspace | `tests/lib/host/host-default-workspace.spec.mjs` :: fresh home bootstraps default-bsim-workspace and POST /bizsim/workspace/default is idempotent |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.e2e.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
 | cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |
@@ -96,6 +97,7 @@ block instead of scanning the whole table.
 | cockpit | Pending H1 and H2 ask states highlight brief decision sections | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: H1/H2 pending highlights brief sections, composer padding clears float, and studio polish guards edge cases |
 | cockpit | Process projection clears superseded check failures after covering advance passes | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
 | cockpit | Process subagents and session-log lookup discover bare-UUID DSH child sessions | `tests/lib/evidence/session-log.spec.mjs` :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions |
+| cockpit | Cockpit enables settings in default-bsim-workspace and offers one-click switch from DSH default-workspace | `tests/contracts/cockpit-settings-client.spec.mjs` :: default-bsim-workspace supports run-settings + locale sync and default-workspace offers one-click switch |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
