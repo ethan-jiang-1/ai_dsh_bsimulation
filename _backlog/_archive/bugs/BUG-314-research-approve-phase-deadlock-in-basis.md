@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: research-approve-basis-phase-window
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:024a9f4e-ee48-4df3-bf0f-72ac2f6c3770
+review_note: backlog:prove-red BUG-314-research-approve-phase-deadlock-in-basis RED then GREEN (tests/lib/method/research.e2e.mjs :: research plan and approve succeed in basis phase before basis_authorize)
 ---
 
 # BUG-314: research_approve 仅允许 intake/framed 阶段记录，与 Basis 阶段编制 research/plan.json 死锁
