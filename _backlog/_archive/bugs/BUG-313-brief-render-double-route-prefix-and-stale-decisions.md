@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: brief-render-hygiene-and-decision-sync
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:0b747a5f-04db-4afb-8c9c-dcc8f2176d68
+review_note: backlog:prove-red BUG-313-brief-render-double-route-prefix-and-stale-decisions RED then GREEN (tests/lib/gates/brief.e2e.mjs :: brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise)
 ---
 
 # BUG-313: Decision Brief 渲染存在 route 重复前缀、decisions recorded 矛盾及 verified crux 尾随 no owner/no route

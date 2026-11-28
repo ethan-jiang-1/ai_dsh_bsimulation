@@ -115,6 +115,7 @@ block instead of scanning the whole table.
 | decision-brief | A rendered brief cell is grammar-safe | `tests/lib/gates/brief.e2e.mjs` :: writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief |
 | decision-brief | The brief region marker is structure, never a mention | `tests/lib/gates/brief.e2e.mjs` :: writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief |
 | decision-brief | A brief scalar is a single line | `tests/lib/gates/brief.e2e.mjs` :: a multi-line brief scalar is either rejected or rendered as a readable document |
+| decision-brief | Brief rendering normalizes gap routes, omits empty verified-crux noise, and syncs confirmed decisions | `tests/lib/gates/brief.e2e.mjs` :: brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise |
 | deployment | A command validates its flags and paths before acting | `tests/cli/commands-errors.e2e.mjs` :: every registered command declares and enforces its flag schema |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
