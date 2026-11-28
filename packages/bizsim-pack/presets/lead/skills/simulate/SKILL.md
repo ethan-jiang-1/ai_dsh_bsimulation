@@ -24,6 +24,9 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
    `## Derived Metrics` (`formula_ref` + `B-*` per row), and Scenario Matrix,
    plus `scenarios/model.json` with each parameter mapped to a `B-*`. Run
    `./bin/bsim calc <run>` to compute the outputs; do not hand-write a number.
+   If no closed `calc.*` formula matches the model/currency, set `derived: []`
+   plus `derived_not_applicable_reason` in `model.json` and explain why under
+   `## Derived Metrics` instead of forcing an unrelated metric.
    A base-only matrix needs a non-empty `no_alternative_reason`.
 4. Run PEV-A:
    - Planner (Lead or `analyst`) writes `pev/a/iter-1/PLAN.md` with hooks and the

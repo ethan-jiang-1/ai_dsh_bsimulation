@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { computeMetric, numericBasisValues } from '../calc.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
-import { columnIndex, sectionTable } from '../md.mjs';
+import { columnIndex, sectionContentLines, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
@@ -87,8 +87,52 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
   }
 }
 
-function checkDerivedV6(runDir, text, errors) {
+const PLACEHOLDER_REASON = /^(?:TBD|TODO|N\/A|none|pending.*|\.\.\.|not set|<[^>]*>|-)$/i;
+
+function readScenarioModel(runDir, errors) {
   const files = caseFiles(runDir);
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  if (!files.exists(modelFile)) {
+    errors.push('missing scenarios/model.json (the machine view of derived metrics)');
+    return null;
+  }
+  try {
+    const model = JSON.parse(files.read(modelFile));
+    if (!model || typeof model !== 'object' || Array.isArray(model) || !Array.isArray(model.derived)) {
+      errors.push('scenarios/model.json needs a derived array');
+      return null;
+    }
+    return model;
+  } catch (error) {
+    errors.push(`scenarios/model.json: ${error.message}`);
+    return null;
+  }
+}
+
+function allowNotApplicableDerived(model, text, errors) {
+  const reason = typeof model?.derived_not_applicable_reason === 'string'
+    ? model.derived_not_applicable_reason.trim()
+    : '';
+  if (!reason) {
+    errors.push('Derived Metrics has no row');
+    return;
+  }
+  if (PLACEHOLDER_REASON.test(reason)) {
+    errors.push('Derived Metrics derived_not_applicable_reason is a placeholder');
+    return;
+  }
+  if (!model || model.derived.length > 0) {
+    errors.push('Derived Metrics has no row (model.derived must be [] when not applicable)');
+    return;
+  }
+  const disclosure = sectionContentLines(text, 'Derived Metrics')
+    .some((line) => !PLACEHOLDER_REASON.test(line.trim()));
+  if (!disclosure) {
+    errors.push('Derived Metrics has no row and ## Derived Metrics lacks a non-applicable explanation');
+  }
+}
+
+function checkDerivedV6(runDir, text, errors) {
   const table = sectionTable(text, 'Derived Metrics');
   if (!table) {
     errors.push('missing ## Derived Metrics table');
@@ -99,25 +143,12 @@ function checkDerivedV6(runDir, text, errors) {
     columns[name] = exactColumn(table.headers, name);
     if (columns[name] < 0) errors.push(`Derived Metrics needs a ${name} column`);
   }
+  const model = readScenarioModel(runDir, errors);
   const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
   if (rows.length === 0) {
-    errors.push('Derived Metrics has no row');
+    allowNotApplicableDerived(model, text, errors);
     return;
   }
-
-  const modelFile = path.join(runDir, 'scenarios/model.json');
-  let model = null;
-  if (!files.exists(modelFile)) {
-    errors.push('missing scenarios/model.json (the machine view of derived metrics)');
-  } else {
-    try {
-      model = JSON.parse(files.read(modelFile));
-      if (!Array.isArray(model.derived)) errors.push('scenarios/model.json needs a derived array');
-    } catch (error) {
-      errors.push(`scenarios/model.json: ${error.message}`);
-    }
-  }
-  if (model && !Array.isArray(model.derived)) model = null;
   const entries = new Map((model?.derived ?? []).map((entry) => [entry.metric_id, entry]));
   const values = basisValues(runDir, errors);
   const seen = new Set();

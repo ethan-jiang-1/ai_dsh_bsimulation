@@ -27,6 +27,13 @@ export const calc = {
     const model = modelRes.value;
     const basis = basisRes.value;
     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
+    const naReason = typeof model.derived_not_applicable_reason === 'string'
+      ? model.derived_not_applicable_reason.trim()
+      : '';
+    if (model.derived.length === 0 && naReason) {
+      process.stdout.write(`derived: not applicable (${naReason})\n`);
+      return 0;
+    }
     const values = numericBasisValues(basis.items);
     for (const entry of model.derived) {
       const args = {};

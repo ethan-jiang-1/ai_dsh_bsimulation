@@ -7,7 +7,7 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP } from '../../helpers/paths.mjs';
-import { writeBasis } from '../../helpers/run.mjs';
+import { bsim, writeBasis } from '../../helpers/run.mjs';
 
 const bp = BP;
 const FILLED = `# Scenarios
@@ -270,4 +270,32 @@ test('the scenario gate names missing tables, columns, and legacy shape', () => 
   const noState = runGate(stateDir, 'scenario');
   assert.equal(noState.ok, false);
   assert.match(noState.errors.join('; '), /state/);
+});
+
+test('non-SaaS CNY case passes scenario gate honestly without fabricating bogus EUR cac metric', () => {
+  const runDir = freshRun();
+  const baseMd = `${FILLED.split('## Derived Metrics')[0]}## Derived Metrics\n\n| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |\n|---|---|---|---|---|---|---|\n\nNot applicable: CNY industrial equipment cashflow model uses Driver Tree ratios rather than closed EUR SaaS formulas.\n\n## Scenario Matrix${FILLED.split('## Scenario Matrix')[1]}`;
+  const honestModel = {
+    schema_version: 1,
+    drivers: [],
+    scenarios: [],
+    derived: [],
+    derived_not_applicable_reason: 'CNY industrial equipment cashflow model has no matching closed-registry EUR SaaS formula',
+  };
+  write(runDir, baseMd, honestModel);
+
+  const calcRes = bsim(['calc', runDir]);
+  assert.equal(calcRes.status, 0, calcRes.stderr);
+  const gate = runGate(runDir, 'scenario');
+  assert.equal(gate.ok, true, gate.errors.join('; '));
+
+  write(runDir, baseMd, { ...honestModel, derived_not_applicable_reason: 'TBD' });
+  assert.equal(runGate(runDir, 'scenario').ok, false, 'placeholder derived_not_applicable_reason must fail');
+
+  const noProseMd = `${FILLED.split('## Derived Metrics')[0]}## Derived Metrics\n\n| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |\n|---|---|---|---|---|---|---|\n\n## Scenario Matrix${FILLED.split('## Scenario Matrix')[1]}`;
+  write(runDir, noProseMd, honestModel);
+  assert.equal(runGate(runDir, 'scenario').ok, false, 'empty Derived Metrics without Markdown disclosure must fail');
+
+  write(runDir, baseMd, { ...honestModel, derived: MODEL.derived });
+  assert.equal(runGate(runDir, 'scenario').ok, false, 'contradicting non-empty model.derived with empty table must fail');
 });

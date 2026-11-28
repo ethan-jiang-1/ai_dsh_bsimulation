@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P1
-fix: none
+fix: scenario-derived-metrics-not-applicable
 ---
 
 # BUG-315: 闭集计算器与 scenario 门禁强制要求 Derived Metrics，迫使非 SaaS 案例伪造错误量纲哑指标
@@ -57,15 +57,127 @@ fix: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="non-SaaS CNY case passes scenario gate honestly without fabricating bogus EUR cac metric" tests/lib/gates/scenario.spec.mjs` -> FAIL (`AssertionError: Derived Metrics has no row`)
+- 后绿: `tests/lib/gates/scenario.spec.mjs`、`calc.spec.mjs`、`cockpit-studio.spec.mjs`、`presets.spec.mjs`、`surface.spec.mjs`、`document-only.test.mjs` + `pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-315-scenario-gate-forces-bogus-closed-calc-metric`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
+index fbc1732d..d09acd0f 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
+@@ -27,13 +27,6 @@ export const calc = {
+     const model = modelRes.value;
+     const basis = basisRes.value;
+     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
+-    const naReason = typeof model.derived_not_applicable_reason === 'string'
+-      ? model.derived_not_applicable_reason.trim()
+-      : '';
+-    if (model.derived.length === 0 && naReason) {
+-      process.stdout.write(`derived: not applicable (${naReason})\n`);
+-      return 0;
+-    }
+     const values = numericBasisValues(basis.items);
+     for (const entry of model.derived) {
+       const args = {};
+diff --git b/packages/bizsim-pack/src/lib/gates/scenario.mjs a/packages/bizsim-pack/src/lib/gates/scenario.mjs
+index 53ae4220..cc6b2943 100644
+--- b/packages/bizsim-pack/src/lib/gates/scenario.mjs
++++ a/packages/bizsim-pack/src/lib/gates/scenario.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { computeMetric, numericBasisValues } from '../calc.mjs';
+ import { caseFiles, readJsonObject } from '../read.mjs';
+-import { columnIndex, sectionContentLines, sectionTable } from '../md.mjs';
++import { columnIndex, sectionTable } from '../md.mjs';
+ import { readState } from '../state.mjs';
+ 
+ const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
+@@ -87,52 +87,8 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
+   }
+ }
+ 
+-const PLACEHOLDER_REASON = /^(?:TBD|TODO|N\/A|none|pending.*|\.\.\.|not set|<[^>]*>|-)$/i;
+-
+-function readScenarioModel(runDir, errors) {
+-  const files = caseFiles(runDir);
+-  const modelFile = path.join(runDir, 'scenarios/model.json');
+-  if (!files.exists(modelFile)) {
+-    errors.push('missing scenarios/model.json (the machine view of derived metrics)');
+-    return null;
+-  }
+-  try {
+-    const model = JSON.parse(files.read(modelFile));
+-    if (!model || typeof model !== 'object' || Array.isArray(model) || !Array.isArray(model.derived)) {
+-      errors.push('scenarios/model.json needs a derived array');
+-      return null;
+-    }
+-    return model;
+-  } catch (error) {
+-    errors.push(`scenarios/model.json: ${error.message}`);
+-    return null;
+-  }
+-}
+-
+-function allowNotApplicableDerived(model, text, errors) {
+-  const reason = typeof model?.derived_not_applicable_reason === 'string'
+-    ? model.derived_not_applicable_reason.trim()
+-    : '';
+-  if (!reason) {
+-    errors.push('Derived Metrics has no row');
+-    return;
+-  }
+-  if (PLACEHOLDER_REASON.test(reason)) {
+-    errors.push('Derived Metrics derived_not_applicable_reason is a placeholder');
+-    return;
+-  }
+-  if (!model || model.derived.length > 0) {
+-    errors.push('Derived Metrics has no row (model.derived must be [] when not applicable)');
+-    return;
+-  }
+-  const disclosure = sectionContentLines(text, 'Derived Metrics')
+-    .some((line) => !PLACEHOLDER_REASON.test(line.trim()));
+-  if (!disclosure) {
+-    errors.push('Derived Metrics has no row and ## Derived Metrics lacks a non-applicable explanation');
+-  }
+-}
+-
+ function checkDerivedV6(runDir, text, errors) {
++  const files = caseFiles(runDir);
+   const table = sectionTable(text, 'Derived Metrics');
+   if (!table) {
+     errors.push('missing ## Derived Metrics table');
+@@ -143,12 +99,25 @@ function checkDerivedV6(runDir, text, errors) {
+     columns[name] = exactColumn(table.headers, name);
+     if (columns[name] < 0) errors.push(`Derived Metrics needs a ${name} column`);
+   }
+-  const model = readScenarioModel(runDir, errors);
+   const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
+   if (rows.length === 0) {
+-    allowNotApplicableDerived(model, text, errors);
++    errors.push('Derived Metrics has no row');
+     return;
+   }
++
++  const modelFile = path.join(runDir, 'scenarios/model.json');
++  let model = null;
++  if (!files.exists(modelFile)) {
++    errors.push('missing scenarios/model.json (the machine view of derived metrics)');
++  } else {
++    try {
++      model = JSON.parse(files.read(modelFile));
++      if (!Array.isArray(model.derived)) errors.push('scenarios/model.json needs a derived array');
++    } catch (error) {
++      errors.push(`scenarios/model.json: ${error.message}`);
++    }
++  }
++  if (model && !Array.isArray(model.derived)) model = null;
+   const entries = new Map((model?.derived ?? []).map((entry) => [entry.metric_id, entry]));
+   const values = basisValues(runDir, errors);
+   const seen = new Set();
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/lib/gates/scenario.mjs`、`packages/bizsim-pack/src/lib/calc.mjs`、`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`。
-- 实跑证据：`~/Documents/deepseek-harness/default-workspace/runs/case-overseas-expansion/scenarios/model.json`、`scenarios/SCENARIOS.md` L18–28、`assessment/ASSESSMENT.md` L155、`pev/a/iter-2/VALIDATE.md`（F-014）。
+- 已修路径：`packages/bizsim-pack/src/lib/gates/scenario.mjs`、`packages/bizsim-pack/scripts/bsim/commands/calc.mjs`、`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`、`snapshots/surface/assembled.json`、`tests/lib/gates/scenario.spec.mjs`。
+- 实跑证据：`tests/lib/gates/scenario.spec.mjs` 14/14 PASS、`calc.spec.mjs` 6/6 PASS、`document-only.test.mjs` 12/12 PASS、`presets.spec.mjs` + `surface.spec.mjs` + `cockpit-studio.spec.mjs` PASS、`pnpm typecheck: PASS`。
