@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { tempDir } from '../../helpers/paths.mjs';
+import { at, tempDir } from '../../helpers/paths.mjs';
 import {
   DEFAULT_BSIM_WORKSPACE_DIR,
   bootstrapDefaultWorkspace,
@@ -304,7 +304,7 @@ test('bootstrap honors setup.json precedence, defers mkdir until initializeDefau
 
 test('profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed', async () => {
   // 1. Bundle cordis.patch.yml declares defaultWorkspace.directoryName: default-bsim-workspace
-  const patchText = fs.readFileSync(path.resolve('packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  const patchText = fs.readFileSync(at('packages/bizsim-pack/cordis.patch.yml'), 'utf8');
   assert.match(patchText, /defaultWorkspace:\s*\n\s+directoryName:\s*default-bsim-workspace/);
 
   // 2. Precedence: custom profile directoryName > BSIM_DEFAULT_WORKSPACE_DIR (overrides shipped default too) > default-bsim-workspace
