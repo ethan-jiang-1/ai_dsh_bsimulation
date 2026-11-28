@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P2
 fix: subagent-collaboration-skill-alignment
+review: agent
+reviewed: 2026-11-28
+reviewer: agent
+review_note: backlog:prove-red BUG-318-subagent-send-message-mismatch-and-sleep-polling RED then GREEN (tests/contracts/presets.spec.mjs :: lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces); pure skill/runbook fix without src/ changes
 ---
 
 # BUG-318: 子代理协同契约与工具面失配：文档引导不存在的 send_message、Lead sleep 忙轮询 21 次、analyst/validator 无执行自检能力
