@@ -1,0 +1,31 @@
+# Tasks
+
+## 1. Profile Cordis config and host leaf-name resolution
+
+- [x] 1.1 Add failing tests in `tests/lib/host/host-default-workspace.spec.mjs` covering `resolveDefaultWorkspaceDirName` (`config.defaultWorkspace.directoryName` > `BSIM_DEFAULT_WORKSPACE_DIR` > `default-bsim-workspace`), fail-closed rejection of `..`, `/`, `\`, and `default-workspace`, `registerCockpitRoutes(ctx, { defaultWorkspace })` propagating custom `directoryName` to `GET /bizsim/workspace` (`defaultWorkspaceName`) and `POST /bizsim/workspace/default`, and `packages/bizsim-pack/cordis.patch.yml` declaring `defaultWorkspace.directoryName: default-bsim-workspace`.
+- [x] 1.2 Declare `config.defaultWorkspace.directoryName: default-bsim-workspace` in `packages/bizsim-pack/cordis.patch.yml`, implement `resolveDefaultWorkspaceDirName` in `packages/bizsim-pack/src/host/default-workspace.mjs`, and thread `config?.defaultWorkspace` from `packages/bizsim-pack/src/index.js` into `registerCockpitRoutes` (`workspaceRoute` and `defaultWorkspaceRoute`).
+
+## 2. Cockpit dynamic workspace-name copy and docs
+
+- [x] 2.1 Add failing tests in `tests/contracts/cockpit-settings-client.spec.mjs` verifying `SettingsTab` renders the profile-configured `defaultWorkspaceName` returned by `GET /bizsim/workspace` on its switch button and switches via `POST /bizsim/workspace/default`.
+- [x] 2.2 Add `useDefaultWorkspaceName` in `packages/bizsim-pack/src/client/helpers.mjs`, wire `resetDefaultWorkspaceName` in `packages/bizsim-pack/src/client/settings.mjs`, update `surfaces/settings.mjs`, `surfaces/cases.mjs`, `dictionaries-zh.mjs`, and `dictionaries-en.mjs` to interpolate `{name}`, rebuild `packages/bizsim-pack/client/client.js`, and document profile-level `defaultWorkspace.directoryName` override in `docs/distribution/standalone.md` and `docs/architecture/data-and-storage.md`.
+
+## 3. Sighting & verification
+
+- [x] 3.1 Real entry: verified `dsh --profile bizsim --dump-config` outputs `defaultWorkspace.directoryName: default-bsim-workspace`, verified `--patch` override outputs `directoryName: acme-bsim-workspace`, and verified live isolated `dev:gui` `GET /bizsim/workspace` returns `defaultWorkspaceName: "default-bsim-workspace"`.
+- [x] 3.2 Falsifier: observed red failures on `tests/lib/host/host-default-workspace.spec.mjs` (`resolveDefaultWorkspaceDirName` missing) and `tests/contracts/cockpit-settings-client.spec.mjs` (button stayed `Use default-bsim-workspace` instead of `Use acme-bsim-workspace`) prior to implementation; re-ran 172/172 targeted tests, `tests/checks/gates/ledger-routing.test.mjs` (14/14), `pnpm typecheck`, `pnpm openspec:check`, and `pnpm verify:fast` (19/19 gates) green.
+
+## Delivery Record
+
+- 外部行为: `packages/bizsim-pack/cordis.patch.yml` declares `config.defaultWorkspace.directoryName: default-bsim-workspace` on `bizsim-hitl-answerer`, allowing any DSH profile patch or `--patch` (and `BSIM_DEFAULT_WORKSPACE_DIR` fallback) to customize BizSim's default workspace leaf directory name without modifying `vendor/dsh/`. Host bootstrap, `GET /bizsim/workspace` (`defaultWorkspaceName`), `POST /bizsim/workspace/default`, and Cockpit `SettingsTab`/`Cases` switch buttons (`使用 {name}` / `Use {name}`) all honor the configured name while failing closed on invalid or reserved (`default-workspace`) names.
+- 影响面: `packages/bizsim-pack/cordis.patch.yml`, `packages/bizsim-pack/src/host/default-workspace.mjs`, `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/client/helpers.mjs`, `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/src/client/dictionaries-zh.mjs`, `packages/bizsim-pack/src/client/dictionaries-en.mjs`, `packages/bizsim-pack/client/client.js`, `checks/test/suite-census.json`, `docs/distribution/standalone.md`, `docs/architecture/data-and-storage.md`, `docs/reference/decisions.md`, `docs/reference/decision-homes.md`, `tests/lib/host/host-default-workspace.spec.mjs`, `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/contracts/cockpit-cases-client.spec.mjs`, `tests/lib/cockpit/cockpit.e2e.mjs`
+- 验收面: L2
+- 证据等级: deterministic test, controlled observation
+- 实际跑了什么: `pnpm build:client`, `pnpm typecheck`, `node --import ./checks/test/preload.mjs --test tests/lib/host/host-default-workspace.spec.mjs tests/contracts/cockpit-settings-client.spec.mjs tests/contracts/cockpit-cases-client.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/client-modules.spec.mjs tests/contracts/locale-default.spec.mjs tests/contracts/presets.spec.mjs tests/contracts/surface.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs tests/lib/cockpit/cockpit-cases.e2e.mjs`, `node vendor/dsh/apps/cli/lib/bin.js --profile bizsim --dump-config` (default + `--patch` override), live isolated `bash tools/dev/gui.sh restart --verify --json` `GET /bizsim/workspace`, `pnpm openspec:check`, and `pnpm verify:fast`.
+- 证据坐标: `tests/lib/host/host-default-workspace.spec.mjs :: profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed`; `tests/contracts/cockpit-settings-client.spec.mjs :: SettingsTab renders profile-configured defaultWorkspaceName from GET /bizsim/workspace on its switch button`; `dsh --profile bizsim --dump-config` (default + `--patch` `acme-bsim-workspace`); live dev GUI `GET http://127.0.0.1:3132/bizsim/workspace`
+- 先红检查: Before implementation, `tests/lib/host/host-default-workspace.spec.mjs` failed (`SyntaxError: does not provide an export named 'resolveDefaultWorkspaceDirName'`) and `tests/contracts/cockpit-settings-client.spec.mjs` failed (`expected switch button with profile-configured name 'Use acme-bsim-workspace', got ... Use default-bsim-workspace`).
+- 未执行的检查: Full `pnpm test` runner stops on pre-existing `tests/lib/gates/scenario.spec.mjs` lane violation from commit `2585d951` (unrelated to this change); `pnpm test:mutants` and `pnpm release:smoke` deferred to release cut.
+
+## Deviation Register
+
+- none: all changes use BizSim's own `bizsim-hitl-answerer` Cordis config row with zero edits to `vendor/dsh/` and zero overrides to DSH's `workspace-controller` row.

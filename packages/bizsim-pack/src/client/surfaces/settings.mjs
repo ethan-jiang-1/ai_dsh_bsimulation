@@ -2,6 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-primitives.mjs';
+import { useDefaultWorkspaceName } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -110,6 +111,8 @@ import { fill, tr } from '../style.mjs';
       var switchState = React.useState({ busy: false, error: null });
       var switching = switchState[0];
       var setSwitching = switchState[1];
+      var canSwitchDefault = view.unavailable === 'dsh-default-workspace' && typeof props.onUseDefaultWorkspace === 'function';
+      var defaultWsName = useDefaultWorkspaceName(canSwitchDefault);
       var switchToDefault = function () {
         if (switching.busy || typeof props.onUseDefaultWorkspace !== 'function') return;
         setSwitching({ busy: true, error: null });
@@ -122,7 +125,6 @@ import { fill, tr } from '../style.mjs';
 
       var body = null;
       if (!workspace || view.unavailable) {
-        var canSwitchDefault = view.unavailable === 'dsh-default-workspace' && typeof props.onUseDefaultWorkspace === 'function';
         body = React.createElement('div', null,
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace')),
           view.unavailable === 'dsh-default-workspace'
@@ -136,7 +138,7 @@ import { fill, tr } from '../style.mjs';
                 size: 'sm',
                 disabled: switching.busy,
                 onClick: switchToDefault,
-              }, switching.busy ? tr(t, 'settings.switchingWorkspace') : tr(t, 'settings.useDefaultBsimWorkspace')))
+              }, switching.busy ? tr(t, 'settings.switchingWorkspace') : fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName })))
             : null,
           switching.error
             ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.switchFailed') + ': ' + switching.error)

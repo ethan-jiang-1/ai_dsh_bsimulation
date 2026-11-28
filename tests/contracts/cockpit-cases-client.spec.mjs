@@ -819,4 +819,67 @@ test('Cases empty state offers one-click switch to default-bsim-workspace via PO
   }
 });
 
+test('Cases empty state renders profile-configured defaultWorkspaceName from GET /bizsim/workspace in zh', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const opened = [];
+  const uiWorkspace = {
+    openWorkspace: async (workspaceId, _beforeOpen, options) => {
+      opened.push({ workspaceId, options });
+    },
+  };
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: { bind: () => (k) => ZH[k] || k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready', state: 'idle', error: null }), subscribe: () => () => {} } },
+    get: (name) => (name === 'uiWorkspace' ? uiWorkspace : undefined),
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: (_name, cb) => cb(), register: (opts, comp) => { registrations.push({ ...opts, comp }); return () => {}; } },
+  };
+  exported.apply(ctx);
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url) === '/bizsim/workspace') {
+      return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' }) };
+    }
+    if (String(url) === '/bizsim/workspace/default' && options.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ workspaceId: 'ws-acme-1', path: '/docs/deepseek-harness/acme-bsim-workspace', title: 'acme-bsim-workspace', created: true }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
+  };
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const findButtons = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findButtons(child, out)); return out; }
+    if (node.type === 'button') out.push(node);
+    (node.kids ?? []).forEach((child) => findButtons(child, out));
+    return out;
+  };
+  try {
+    const tab = registrations.find((e) => e.key === CASES_ID);
+    const surface = tab.comp({ sessionId: 's1', locale: () => 'zh' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const buttons = findButtons(expand(tree));
+    const defBtn = buttons.find((btn) => /使用 acme-bsim-workspace/.test(JSON.stringify(btn)));
+    assert.ok(defBtn, `Cases empty state must render zh button '使用 acme-bsim-workspace', got: ${JSON.stringify(buttons)}`);
+    await defBtn.props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(opened, [{ workspaceId: 'ws-acme-1', options: { agentPreset: 'lead' } }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
 

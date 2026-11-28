@@ -130,3 +130,53 @@ import { text, tr } from './style.mjs';
     export function BizSimName() {
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
+
+    var DEFAULT_WORKSPACE_FALLBACK = 'default-bsim-workspace';
+    var cachedDefaultWorkspaceName = null;
+    var defaultWorkspaceNameRequest = null;
+    var defaultWorkspaceNameGen = 0;
+
+    export function resetDefaultWorkspaceName() {
+      defaultWorkspaceNameGen += 1;
+      cachedDefaultWorkspaceName = null;
+      defaultWorkspaceNameRequest = null;
+    }
+
+    export function useDefaultWorkspaceName(enabled) {
+      var state = React.useState(cachedDefaultWorkspaceName || DEFAULT_WORKSPACE_FALLBACK);
+      var name = state[0];
+      var setName = state[1];
+      React.useEffect(function () {
+        if (!enabled || cachedDefaultWorkspaceName || typeof fetch !== 'function') return undefined;
+        var alive = true;
+        var gen = defaultWorkspaceNameGen;
+        if (!defaultWorkspaceNameRequest) {
+          defaultWorkspaceNameRequest = fetch('/bizsim/workspace', { cache: 'no-store' })
+            .then(function (response) {
+              if (!response || !response.ok) return null;
+              return response.json();
+            })
+            .then(function (data) {
+              var resolved = data && typeof data.defaultWorkspaceName === 'string' && data.defaultWorkspaceName.trim() !== ''
+                ? data.defaultWorkspaceName.trim()
+                : null;
+              if (gen !== defaultWorkspaceNameGen) return null;
+              if (resolved) {
+                cachedDefaultWorkspaceName = resolved;
+                return resolved;
+              }
+              defaultWorkspaceNameRequest = null;
+              return null;
+            })
+            .catch(function () {
+              if (gen === defaultWorkspaceNameGen) defaultWorkspaceNameRequest = null;
+              return null;
+            });
+        }
+        defaultWorkspaceNameRequest.then(function (resolved) {
+          if (alive && gen === defaultWorkspaceNameGen && resolved) setName(resolved);
+        });
+        return function () { alive = false; };
+      }, [enabled]);
+      return cachedDefaultWorkspaceName || name;
+    }

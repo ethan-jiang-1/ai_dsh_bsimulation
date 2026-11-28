@@ -1,6 +1,7 @@
 // Client module: settings.js.
 
 import { React } from './react.mjs';
+import { resetDefaultWorkspaceName } from './helpers.mjs';
 import { normalizePath } from './store.mjs';
 import { bump, createGeneration } from './async-guard.mjs';
 
@@ -385,4 +386,5 @@ import { bump, createGeneration } from './async-guard.mjs';
         clearLocaleRetry(current);
       });
       settingsCache = {};
+      resetDefaultWorkspaceName();
     }

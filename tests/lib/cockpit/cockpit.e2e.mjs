@@ -238,11 +238,11 @@ test('the cases route reads a project workspace and the startup route resolves e
     const env = response();
     routes.get('/bizsim/workspace')({ method: 'GET', url: '/bizsim/workspace' }, env.res);
     assert.equal(env.out.status, 200);
-    assert.deepEqual(JSON.parse(env.out.body), { workspace: ws, source: 'env', exists: true });
+    assert.deepEqual(JSON.parse(env.out.body), { workspace: ws, source: 'env', exists: true, defaultWorkspaceName: 'default-bsim-workspace' });
     delete process.env.BSIM_WORKSPACE;
     const none = response();
     routes.get('/bizsim/workspace')({ method: 'GET', url: '/bizsim/workspace' }, none.res);
-    assert.deepEqual(JSON.parse(none.out.body), { workspace: null, source: null, exists: false });
+    assert.deepEqual(JSON.parse(none.out.body), { workspace: null, source: null, exists: false, defaultWorkspaceName: 'default-bsim-workspace' });
   } finally {
     if (previousHome === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = previousHome;
     if (previousWorkspace === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = previousWorkspace;

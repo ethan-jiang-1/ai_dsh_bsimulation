@@ -1051,6 +1051,48 @@ function BizSimName() {
 		letterSpacing: "0.01em"
 	} }, "BizSim");
 }
+var DEFAULT_WORKSPACE_FALLBACK = "default-bsim-workspace";
+var cachedDefaultWorkspaceName = null;
+var defaultWorkspaceNameRequest = null;
+var defaultWorkspaceNameGen = 0;
+function resetDefaultWorkspaceName() {
+	defaultWorkspaceNameGen += 1;
+	cachedDefaultWorkspaceName = null;
+	defaultWorkspaceNameRequest = null;
+}
+function useDefaultWorkspaceName(enabled) {
+	var state = React.useState(cachedDefaultWorkspaceName || DEFAULT_WORKSPACE_FALLBACK);
+	var name = state[0];
+	var setName = state[1];
+	React.useEffect(function() {
+		if (!enabled || cachedDefaultWorkspaceName || typeof fetch !== "function") return void 0;
+		var alive = true;
+		var gen = defaultWorkspaceNameGen;
+		if (!defaultWorkspaceNameRequest) defaultWorkspaceNameRequest = fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
+			if (!response || !response.ok) return null;
+			return response.json();
+		}).then(function(data) {
+			var resolved = data && typeof data.defaultWorkspaceName === "string" && data.defaultWorkspaceName.trim() !== "" ? data.defaultWorkspaceName.trim() : null;
+			if (gen !== defaultWorkspaceNameGen) return null;
+			if (resolved) {
+				cachedDefaultWorkspaceName = resolved;
+				return resolved;
+			}
+			defaultWorkspaceNameRequest = null;
+			return null;
+		}).catch(function() {
+			if (gen === defaultWorkspaceNameGen) defaultWorkspaceNameRequest = null;
+			return null;
+		});
+		defaultWorkspaceNameRequest.then(function(resolved) {
+			if (alive && gen === defaultWorkspaceNameGen && resolved) setName(resolved);
+		});
+		return function() {
+			alive = false;
+		};
+	}, [enabled]);
+	return cachedDefaultWorkspaceName || name;
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/async-guard.mjs
@@ -1983,6 +2025,7 @@ function resetSettings() {
 		clearLocaleRetry(current);
 	});
 	settingsCache = {};
+	resetDefaultWorkspaceName();
 }
 
 //#endregion
@@ -4296,6 +4339,7 @@ function Cases(props) {
 	});
 	var switchingDefault = defaultWsState[0];
 	var setSwitchingDefault = defaultWsState[1];
+	var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === "function");
 	var pickGuardRef = React.useRef({
 		mounted: true,
 		timer: null,
@@ -4421,7 +4465,7 @@ function Cases(props) {
 				});
 			});
 		}
-	}, switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : tr(t, "settings.useDefaultBsimWorkspace")) : null, React.createElement(DshButton, {
+	}, switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName })) : null, React.createElement(DshButton, {
 		type: "button",
 		variant: typeof props.onUseDefaultWorkspace === "function" ? "outline" : "primary",
 		size: "sm",
@@ -4905,6 +4949,8 @@ function SettingsTab(props) {
 	});
 	var switching = switchState[0];
 	var setSwitching = switchState[1];
+	var canSwitchDefault = view.unavailable === "dsh-default-workspace" && typeof props.onUseDefaultWorkspace === "function";
+	var defaultWsName = useDefaultWorkspaceName(canSwitchDefault);
 	var switchToDefault = function() {
 		if (switching.busy || typeof props.onUseDefaultWorkspace !== "function") return;
 		setSwitching({
@@ -4926,16 +4972,14 @@ function SettingsTab(props) {
 		});
 	};
 	var body = null;
-	if (!workspace || view.unavailable) {
-		var canSwitchDefault = view.unavailable === "dsh-default-workspace" && typeof props.onUseDefaultWorkspace === "function";
-		body = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace")), view.unavailable === "dsh-default-workspace" ? React.createElement("p", { className: "bsim-note" }, tr(t, "settings.dshDefaultWorkspace")) : null, canSwitchDefault ? React.createElement("div", { style: { marginTop: 8 } }, React.createElement(DshButton, {
-			type: "button",
-			variant: "primary",
-			size: "sm",
-			disabled: switching.busy,
-			onClick: switchToDefault
-		}, switching.busy ? tr(t, "settings.switchingWorkspace") : tr(t, "settings.useDefaultBsimWorkspace"))) : null, switching.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switching.error) : null);
-	} else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
+	if (!workspace || view.unavailable) body = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace")), view.unavailable === "dsh-default-workspace" ? React.createElement("p", { className: "bsim-note" }, tr(t, "settings.dshDefaultWorkspace")) : null, canSwitchDefault ? React.createElement("div", { style: { marginTop: 8 } }, React.createElement(DshButton, {
+		type: "button",
+		variant: "primary",
+		size: "sm",
+		disabled: switching.busy,
+		onClick: switchToDefault
+	}, switching.busy ? tr(t, "settings.switchingWorkspace") : fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }))) : null, switching.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switching.error) : null);
+	else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
 	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, view.error);
 	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
 	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
@@ -5685,7 +5729,7 @@ var ZH = {
 	"settings.saveFailed": "保存失败",
 	"settings.noWorkspace": "没有工作区",
 	"settings.dshDefaultWorkspace": "当前位于 DSH 通用默认工作区，无法保存 BizSim 推演设置与界面语言。",
-	"settings.useDefaultBsimWorkspace": "使用 default-bsim-workspace",
+	"settings.useDefaultBsimWorkspace": "使用 {name}",
 	"settings.switchingWorkspace": "正在切换工作区…",
 	"settings.switchFailed": "切换工作区失败",
 	"settings.entry": "设置",
@@ -6069,7 +6113,7 @@ var EN = {
 	"settings.saveFailed": "Save failed",
 	"settings.noWorkspace": "No workspace",
 	"settings.dshDefaultWorkspace": "This session is in DSH generic default-workspace, so BizSim run settings and interface language handoff are unavailable here.",
-	"settings.useDefaultBsimWorkspace": "Use default-bsim-workspace",
+	"settings.useDefaultBsimWorkspace": "Use {name}",
 	"settings.switchingWorkspace": "Switching workspace…",
 	"settings.switchFailed": "Workspace switch failed",
 	"settings.entry": "Settings",

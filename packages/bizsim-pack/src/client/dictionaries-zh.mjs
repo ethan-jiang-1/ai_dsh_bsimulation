@@ -277,7 +277,7 @@ export var ZH = {
       'settings.saveFailed': '保存失败',
       'settings.noWorkspace': '没有工作区',
       'settings.dshDefaultWorkspace': '当前位于 DSH 通用默认工作区，无法保存 BizSim 推演设置与界面语言。',
-      'settings.useDefaultBsimWorkspace': '使用 default-bsim-workspace',
+      'settings.useDefaultBsimWorkspace': '使用 {name}',
       'settings.switchingWorkspace': '正在切换工作区…',
       'settings.switchFailed': '切换工作区失败',
       'settings.entry': '设置',

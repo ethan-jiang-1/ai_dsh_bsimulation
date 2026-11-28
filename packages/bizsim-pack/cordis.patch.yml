@@ -13,6 +13,9 @@
 - insert:
     - id: bizsim-hitl-answerer
       name: 'dsh-bizsim-pack'
+      config:
+        defaultWorkspace:
+          directoryName: default-bsim-workspace
 
 # The product starts Chinese; a profile or user preference overrides this base.
 - id: locale

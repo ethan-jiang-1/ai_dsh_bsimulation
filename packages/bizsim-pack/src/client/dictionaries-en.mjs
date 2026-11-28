@@ -276,7 +276,7 @@ export var EN = {
       'settings.saveFailed': 'Save failed',
       'settings.noWorkspace': 'No workspace',
       'settings.dshDefaultWorkspace': 'This session is in DSH generic default-workspace, so BizSim run settings and interface language handoff are unavailable here.',
-      'settings.useDefaultBsimWorkspace': 'Use default-bsim-workspace',
+      'settings.useDefaultBsimWorkspace': 'Use {name}',
       'settings.switchingWorkspace': 'Switching workspace…',
       'settings.switchFailed': 'Workspace switch failed',
       'settings.entry': 'Settings',

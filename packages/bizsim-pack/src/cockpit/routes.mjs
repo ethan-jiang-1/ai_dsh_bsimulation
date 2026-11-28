@@ -3,7 +3,7 @@ import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
 import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
-import { ensureDefaultBsimWorkspace } from '../host/default-workspace.mjs';
+import { ensureDefaultBsimWorkspace, resolveDefaultWorkspaceDirName } from '../host/default-workspace.mjs';
 import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
@@ -266,21 +266,37 @@ async function newCaseRoute(req, res) {
 /**
  * Read-only startup workspace lookup. The client cannot read the host process
  * env or `setup.json`; this route is the bridge. It never creates a directory.
+ * @param {{ directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } | undefined} [defaultWorkspaceConfig]
  */
-function workspaceRoute(req, res) {
-  if (req.method !== undefined && req.method !== 'GET') {
-    send(res, 405, { error: 'GET required' });
-    return;
-  }
-  let record = null;
-  try {
-    record = readSetup(resolveHome({}));
-  } catch {
-    record = null;
-  }
-  const resolved = resolveStartupWorkspace({ env: process.env.BSIM_WORKSPACE, record });
-  const exists = Boolean(resolved.workspace) && isDirectoryPath(resolved.workspace);
-  send(res, 200, { ...resolved, exists });
+function workspaceRoute(defaultWorkspaceConfig = undefined) {
+  return function workspaceHandler(req, res) {
+    if (req.method !== undefined && req.method !== 'GET') {
+      send(res, 405, { error: 'GET required' });
+      return;
+    }
+    let record = null;
+    try {
+      record = readSetup(resolveHome({}));
+    } catch {
+      record = null;
+    }
+    const resolved = resolveStartupWorkspace({ env: process.env.BSIM_WORKSPACE, record });
+    const exists = Boolean(resolved.workspace) && isDirectoryPath(resolved.workspace);
+    try {
+      const defaultWorkspaceName = resolveDefaultWorkspaceDirName({
+        directoryName: defaultWorkspaceConfig?.directoryName,
+        env: defaultWorkspaceConfig?.env,
+      });
+      send(res, 200, { ...resolved, exists, defaultWorkspaceName });
+    } catch (error) {
+      send(res, 200, {
+        ...resolved,
+        exists,
+        defaultWorkspaceName: null,
+        defaultWorkspaceError: error?.message ?? String(error),
+      });
+    }
+  };
 }
 
 function workspaceOfRequest(url, payload) {
@@ -360,14 +376,18 @@ async function runSettingsRoute(req, res) {
   }
 }
 
-function defaultWorkspaceRoute(ctx) {
+/**
+ * @param {any} ctx
+ * @param {{ directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } | undefined} [defaultWorkspaceConfig]
+ */
+function defaultWorkspaceRoute(ctx, defaultWorkspaceConfig = undefined) {
   return async function defaultWorkspace(req, res) {
     if (req.method !== undefined && req.method !== 'POST') {
       send(res, 405, { error: 'POST required', code: 'method-not-allowed' });
       return;
     }
     try {
-      const result = await ensureDefaultBsimWorkspace(ctx);
+      const result = await ensureDefaultBsimWorkspace(ctx, defaultWorkspaceConfig ?? {});
       send(res, 200, result);
     } catch (error) {
       const status = typeof error?.status === 'number' ? error.status : 400;
@@ -378,15 +398,20 @@ function defaultWorkspaceRoute(ctx) {
   };
 }
 
-export function registerCockpitRoutes(ctx) {
+/**
+ * @param {any} ctx
+ * @param {{ defaultWorkspace?: { directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } }} [options]
+ */
+export function registerCockpitRoutes(ctx, options = {}) {
+  const defaultWorkspaceConfig = options?.defaultWorkspace;
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: (req, res) => casesRoute(ctx, req, res) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: runSettingsRoute }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: defaultWorkspaceRoute(ctx) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute(defaultWorkspaceConfig) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: defaultWorkspaceRoute(ctx, defaultWorkspaceConfig) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: sessionEnterRoute(ctx) }),
   ];
   return () => {

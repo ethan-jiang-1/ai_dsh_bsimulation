@@ -18,8 +18,58 @@ import { assertWorkspace, isDirectoryPath } from '../lib/workspace.mjs';
 /** Leaf directory name for BizSim's dedicated default workspace. */
 export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';
 
+/** DSH's generic default workspace leaf name (must never be configured as BizSim's target). */
+const RESERVED_DSH_DEFAULT_DIR = 'default-workspace';
+
 /** Spellings that turn automatic fresh-home bootstrap off. */
 const OFF = /^(?:0|false|no|off)$/i;
+
+function invalidDirName(raw, detail) {
+  return Object.assign(
+    new Error(`invalid defaultWorkspace.directoryName (${JSON.stringify(raw)}): ${detail}`),
+    { code: 'invalid-default-workspace-name', status: 400 },
+  );
+}
+
+function validateLeafName(raw) {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw invalidDirName(raw, 'must be a non-empty single directory name');
+  }
+  const candidate = raw.trim();
+  if (
+    candidate === '.'
+    || candidate === '..'
+    || candidate.includes('/')
+    || candidate.includes('\\')
+    || candidate.includes('\0')
+    || path.basename(candidate) !== candidate
+  ) {
+    throw invalidDirName(candidate, 'must be a single safe directory name without separators or traversal');
+  }
+  if (candidate === RESERVED_DSH_DEFAULT_DIR) {
+    throw invalidDirName(candidate, `'${RESERVED_DSH_DEFAULT_DIR}' is reserved for DSH generic default workspace`);
+  }
+  return candidate;
+}
+
+/**
+ * Resolve and validate the default BizSim workspace leaf directory name.
+ * Precedence: non-default profile Cordis config `directoryName` -> `BSIM_DEFAULT_WORKSPACE_DIR` -> `default-bsim-workspace`.
+ * @param {{ directoryName?: string | null, env?: Record<string, string | undefined> }} [options]
+ */
+export function resolveDefaultWorkspaceDirName({ directoryName = undefined, env = process.env } = {}) {
+  const configured = directoryName !== undefined && directoryName !== null
+    ? validateLeafName(directoryName)
+    : null;
+  if (configured !== null && configured !== DEFAULT_BSIM_WORKSPACE_DIR) {
+    return configured;
+  }
+  const rawEnv = env?.BSIM_DEFAULT_WORKSPACE_DIR;
+  if (typeof rawEnv === 'string' && rawEnv.trim() !== '') {
+    return validateLeafName(rawEnv);
+  }
+  return configured ?? DEFAULT_BSIM_WORKSPACE_DIR;
+}
 
 /** A logger call that boot must survive: logging is best-effort. */
 function log(ctx, level, message) {
@@ -69,11 +119,12 @@ export function resolveDocumentsDir({
 
 /**
  * Canonical path for BizSim's dedicated default workspace:
- * `<Documents>/deepseek-harness/default-bsim-workspace`.
- * @param {{ env?: Record<string, string | undefined>, platform?: string, homedir?: string, documentsDir?: string | null }} [options]
+ * `<Documents>/deepseek-harness/<directoryName>` (default `default-bsim-workspace`).
+ * @param {{ env?: Record<string, string | undefined>, platform?: string, homedir?: string, documentsDir?: string | null, directoryName?: string | null }} [options]
  */
 export function defaultBsimWorkspacePath(options = {}) {
-  return path.join(resolveDocumentsDir(options), 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR);
+  const leaf = resolveDefaultWorkspaceDirName(options);
+  return path.join(resolveDocumentsDir(options), 'deepseek-harness', leaf);
 }
 
 /** Effective DSH home for boundary checks (options.home > env > ~/.dsh). */
@@ -135,7 +186,7 @@ async function hasExistingHostHistory(ctx, registry) {
  * Ensure `<Documents>/deepseek-harness/default-bsim-workspace` exists (validated
  * through `assertWorkspace`) and is registered in `ctx.workspaceRegistry`.
  * @param {any} ctx
- * @param {{ env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, homedir?: string, platform?: string }} [options]
+ * @param {{ env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, directoryName?: string | null, homedir?: string, platform?: string }} [options]
  */
 export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
   const registry = hostService(ctx, 'workspaceRegistry');
@@ -143,7 +194,8 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
     throw Object.assign(new Error('workspaceRegistry service is unavailable'), { code: 'workspace-registry-unavailable', status: 503 });
   }
   const home = effectiveHome(options);
-  const candidate = defaultBsimWorkspacePath(options);
+  const leaf = resolveDefaultWorkspaceDirName(options);
+  const candidate = defaultBsimWorkspacePath({ ...options, directoryName: leaf });
   const target = assertWorkspace(candidate, { packRoot: packRoot(), home, create: true });
 
   let existing = null;
@@ -154,7 +206,7 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
     return {
       workspaceId: existing.id ?? existing.workspaceId,
       path: existing.path,
-      title: existing.title ?? DEFAULT_BSIM_WORKSPACE_DIR,
+      title: existing.title ?? leaf,
       created: false,
     };
   }
@@ -162,7 +214,7 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
   return {
     workspaceId: created.id ?? created.workspaceId,
     path: created.path,
-    title: created.title ?? DEFAULT_BSIM_WORKSPACE_DIR,
+    title: created.title ?? leaf,
     created: true,
   };
 }
@@ -171,7 +223,7 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
  * Bootstrap a dedicated default workspace on a fresh empty DSH home.
  * Never mutates an existing home with workspaces or sessions.
  * @param {any} ctx
- * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, homedir?: string, platform?: string }} [options]
+ * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, directoryName?: string | null, homedir?: string, platform?: string }} [options]
  */
 export async function bootstrapDefaultWorkspace(ctx, options = {}) {
   const env = options.env ?? process.env;
@@ -222,7 +274,7 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
  * Wait for DSH's `workspaceRegistry` + `sessions` services and bootstrap
  * `default-bsim-workspace` on a fresh home once. Best-effort: never fails boot.
  * @param {any} ctx
- * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null }} [config]
+ * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, directoryName?: string | null }} [config]
  */
 export function installDefaultWorkspaceBootstrap(ctx, config = {}) {
   const options = {
@@ -230,6 +282,7 @@ export function installDefaultWorkspaceBootstrap(ctx, config = {}) {
     env: config?.env,
     home: config?.home,
     documentsDir: config?.documentsDir,
+    directoryName: config?.directoryName,
   };
   if (typeof ctx?.inject !== 'function') return undefined;
   return ctx.inject(['workspaceRegistry', 'sessions'], async (child) => {

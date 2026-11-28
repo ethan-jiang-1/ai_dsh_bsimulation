@@ -33,15 +33,19 @@ function settings(overrides = {}) {
 }
 
 /** Boot the real bundle with a fake host context and return its registrations. */
-function boot({ locale = 'zh', uiWorkspace = undefined } = {}) {
+function boot({ locale = 'zh', uiWorkspace = undefined, omitSwitchHandler = false } = {}) {
   const runtime = hooksRuntime();
   const exported = loadBundle(runtime.React);
   const registrations = [];
   let dictionaries = null;
   let currentLocale = locale;
   const localeListeners = [];
+  const effectDisposers = [];
   const ctx = {
-    effect: (fn) => fn(),
+    effect: (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') effectDisposers.push(cleanup);
+    },
     locale: {
       bind: () => (key) => (dictionaries && dictionaries[currentLocale] ? dictionaries[currentLocale][key] : key),
       register: (_namespace, registered) => {
@@ -93,7 +97,9 @@ function boot({ locale = 'zh', uiWorkspace = undefined } = {}) {
         return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
       };
       const target = findEmbedded(hubTree);
-      return target ? target.type(target.props) : hubTree;
+      if (!target) return hubTree;
+      const targetProps = omitSwitchHandler ? { ...target.props, onUseDefaultWorkspace: undefined } : target.props;
+      return target.type(targetProps);
     }
     : null;
   const tab = MountedSettingsHub
@@ -104,6 +110,9 @@ function boot({ locale = 'zh', uiWorkspace = undefined } = {}) {
     : rawTab;
   return {
     runtime, exported, entry, tab, registrations, dictionaries: () => dictionaries,
+    disposeEffects: () => {
+      while (effectDisposers.length > 0) effectDisposers.pop()();
+    },
     setLocale: (value) => {
       currentLocale = value;
       for (const listener of [...localeListeners]) listener();
@@ -978,6 +987,166 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
     if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs;
     b.runtime.dispose();
     fs.rmSync(tmpDocs, { recursive: true, force: true });
+  }
+});
+
+test('SettingsTab renders profile-configured defaultWorkspaceName from GET /bizsim/workspace on its switch button', async () => {
+  const tmpDocs = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-custom-name-'));
+  const docsGenericWs = path.join(tmpDocs, 'Documents', 'deepseek-harness', 'default-workspace');
+  fs.mkdirSync(docsGenericWs, { recursive: true });
+  const routes = new Map();
+  const openedWorkspaces = [];
+  const registry = {
+    list: () => [],
+    resolveByPath: async () => undefined,
+    create: async (target) => ({ id: 'ws-acme-1', path: fs.realpathSync(target), title: path.basename(target), sessionIds: [] }),
+  };
+  registerCockpitRoutes({
+    get: (name) => (name === 'workspaceRegistry' ? registry : undefined),
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+  }, {
+    defaultWorkspace: { directoryName: 'acme-bsim-workspace', documentsDir: path.join(tmpDocs, 'Documents') },
+  });
+  const b = boot({
+    locale: 'en',
+    uiWorkspace: {
+      openWorkspace: async (workspaceId, _beforeOpen, options) => {
+        openedWorkspaces.push({ workspaceId, options });
+      },
+    },
+  });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const bodyText = options.body ? String(options.body) : '';
+    const pathname = String(url).split('?')[0];
+    const handler = routes.get(pathname);
+    assert.ok(handler, `unhandled route: ${pathname}`);
+    const req = bodyText
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url) });
+    const out = { status: 0, body: '' };
+    await handler(req, {
+      writeHead: (status) => { out.status = status; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    return {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      json: async () => JSON.parse(out.body || '{}'),
+    };
+  };
+  try {
+    const tabEl = b.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    const [tree] = await settleAll(b.runtime, [{ Component: tabEl.type, props: tabEl.props }]);
+    await flushSettings();
+    const expanded = expand(tree);
+    const btn = nodes(expanded).find((node) => node.type === 'button' && /Use acme-bsim-workspace/.test(textOf(node)));
+    assert.ok(btn, `expected switch button with profile-configured name 'Use acme-bsim-workspace', got: ${textOf(expanded)}`);
+    b.setLocale('zh');
+    const [zhTree] = await settleAll(b.runtime, [{ Component: tabEl.type, props: tabEl.props }]);
+    await flushSettings();
+    const zhBtn = nodes(expand(zhTree)).find((node) => node.type === 'button' && /使用 acme-bsim-workspace/.test(textOf(node)));
+    assert.ok(zhBtn, `expected zh switch button '使用 acme-bsim-workspace', got: ${textOf(expand(zhTree))}`);
+    await btn.props.onClick();
+    await flushSettings();
+    assert.deepEqual(openedWorkspaces, [{ workspaceId: 'ws-acme-1', options: { agentPreset: 'lead' } }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+    fs.rmSync(tmpDocs, { recursive: true, force: true });
+  }
+});
+
+test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale responses across reset, and skips fetch without switch handler', async () => {
+  const docsGenericWs = '/tmp/Documents/deepseek-harness/default-workspace';
+  const previousFetch = globalThis.fetch;
+
+  // 1. No switch handler -> SettingsTab must not fetch /bizsim/workspace
+  const bNoSwitch = boot({ locale: 'en', omitSwitchHandler: true });
+  const noSwitchUrls = [];
+  globalThis.fetch = async (url) => {
+    noSwitchUrls.push(String(url));
+    if (String(url).startsWith('/bizsim/run-settings')) {
+      return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' }) };
+  };
+  try {
+    const tabEl = bNoSwitch.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    await settleAll(bNoSwitch.runtime, [{ Component: tabEl.type, props: tabEl.props }]);
+    await flushSettings();
+    assert.equal(noSwitchUrls.filter((u) => u === '/bizsim/workspace').length, 0, 'SettingsTab without switch handler must not fetch /bizsim/workspace');
+  } finally {
+    bNoSwitch.runtime.dispose();
+  }
+
+  // 2. Non-OK /bizsim/workspace response must not poison the cache; next mount recovers
+  let wsAttempts = 0;
+  const makeSwitchBoot = () => boot({ locale: 'en', uiWorkspace: { openWorkspace: async () => {} } });
+  const bRetry1 = makeSwitchBoot();
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('/bizsim/run-settings')) {
+      return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
+    }
+    if (String(url) === '/bizsim/workspace') {
+      wsAttempts += 1;
+      return wsAttempts === 1
+        ? { ok: false, status: 503, json: async () => ({ error: 'unavailable' }) }
+        : { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const tabEl1 = bRetry1.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    const [tree1] = await settleAll(bRetry1.runtime, [{ Component: tabEl1.type, props: tabEl1.props }]);
+    await flushSettings();
+    assert.equal(wsAttempts, 1);
+    assert.match(textOf(expand(tree1)), /Use default-bsim-workspace/);
+    // Unmount and re-mount within the same module instance (without resetSettings) must retry because 503 was not cached
+    bRetry1.runtime.dispose();
+    const tabEl2 = bRetry1.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    const RemountedRetry = (p) => tabEl2.type(p);
+    const [tree2] = await settleAll(bRetry1.runtime, [{ Component: RemountedRetry, props: tabEl2.props }]);
+    await flushSettings();
+    assert.equal(wsAttempts, 2, 'subsequent mount retries after non-OK /bizsim/workspace');
+    assert.match(textOf(expand(tree2)), /Use acme-bsim-workspace/);
+  } finally {
+    bRetry1.runtime.dispose();
+  }
+
+  // 3. In-flight /bizsim/workspace response resolving after fiber reset must be dropped on the same module instance
+  let resolveStale;
+  const stalePromise = new Promise((resolve) => { resolveStale = resolve; });
+  let phase = 'stale';
+  const bGen1 = makeSwitchBoot();
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('/bizsim/run-settings')) {
+      return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
+    }
+    if (String(url) === '/bizsim/workspace') {
+      if (phase === 'stale') return stalePromise;
+      return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'fresh-bsim-workspace' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const tabEl = bGen1.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    await settleAll(bGen1.runtime, [{ Component: tabEl.type, props: tabEl.props }]);
+    // Reset plugin effects (invokes resetSettings -> resetDefaultWorkspaceName) while stale request is still in flight
+    phase = 'fresh';
+    bGen1.disposeEffects();
+    bGen1.runtime.dispose();
+    resolveStale({ ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'stale-ws' }) });
+    await flushSettings();
+    const tabElFresh = bGen1.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
+    const RemountedFresh = (p) => tabElFresh.type(p);
+    const [treeFresh] = await settleAll(bGen1.runtime, [{ Component: RemountedFresh, props: tabElFresh.props }]);
+    await flushSettings();
+    assert.match(textOf(expand(treeFresh)), /Use fresh-bsim-workspace/, 'stale in-flight /bizsim/workspace response must not poison post-reset cache');
+  } finally {
+    globalThis.fetch = previousFetch;
+    bGen1.runtime.dispose();
   }
 });
 

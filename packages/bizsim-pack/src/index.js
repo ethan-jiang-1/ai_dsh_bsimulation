@@ -69,7 +69,10 @@ export function apply(ctx, config = {}) {
 
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
-    child.effect(() => registerCockpitRoutes(child), 'bizsim: cockpit routes');
+    child.effect(
+      () => registerCockpitRoutes(child, { defaultWorkspace: config?.defaultWorkspace }),
+      'bizsim: cockpit routes',
+    );
   });
 
   ctx.on('user-questions/request', async (request, next) => {

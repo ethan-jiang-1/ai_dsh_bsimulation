@@ -138,6 +138,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d144"></a>D144 | Fresh home inherits missing credential refs once | [h](decision-homes.md#d144) |
 | <a id="d145"></a>D145 | One UI entry: new session + pasted BP | [h](decision-homes.md#d145) |
 | <a id="d146"></a>D146 | Four-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
+| <a id="d147"></a>D147 | Profile Cordis config sets default workspace leaf | [h](decision-homes.md#d147) |
 
 ## Superseded / Void
 

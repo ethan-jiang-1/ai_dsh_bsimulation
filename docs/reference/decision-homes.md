@@ -137,6 +137,7 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d144"></a>D144 | [module](../../packages/bizsim-pack/src/host/credentials.mjs) |
 | <a id="d145"></a>D145 | [cockpit](../architecture/cockpit.md) |
 | <a id="d146"></a>D146 | [docs-readme](../README.md) |
+| <a id="d147"></a>D147 | [module](../../packages/bizsim-pack/src/host/default-workspace.mjs) |
 | <a id="d4"></a>D4 | superseded by [#d115](decisions.md#d115); [research](../../_backlog/_archive/research/2026-10-22-g8-agent-team-partial/2026-10-22-g8-agent-team-partial.md) |
 | <a id="d20"></a>D20 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](../architecture/data-and-storage.md) |
 | <a id="d31"></a>D31 | superseded by [#d84](decisions.md#d84); [change](../../openspec/changes/archive/2026-10-30-bizsim-question-checkpoints/proposal.md) |

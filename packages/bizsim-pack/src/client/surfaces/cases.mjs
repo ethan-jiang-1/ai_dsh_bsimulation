@@ -3,10 +3,10 @@
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
-import { BizSimMark, localeOf, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { BizSimMark, localeOf, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
 import { Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
-import { text, tr } from '../style.mjs';
+import { fill, text, tr } from '../style.mjs';
 import { briefDocument, briefNotReady } from './brief.mjs';
 
 export function CasesNavIcon(props) {
@@ -191,6 +191,7 @@ export function Cases(props) {
   var defaultWsState = React.useState({ busy: false, error: null });
   var switchingDefault = defaultWsState[0];
   var setSwitchingDefault = defaultWsState[1];
+  var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === 'function');
   var pickGuardRef = React.useRef({ mounted: true, timer: null, seq: 0 });
   React.useEffect(function () {
     var guard = pickGuardRef.current;
@@ -277,7 +278,7 @@ export function Cases(props) {
                 setSwitchingDefault({ busy: false, error: error && error.message ? error.message : String(error) });
               });
             },
-          }, switchingDefault.busy ? tr(t, 'settings.switchingWorkspace') : tr(t, 'settings.useDefaultBsimWorkspace'))
+          }, switchingDefault.busy ? tr(t, 'settings.switchingWorkspace') : fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName }))
           : null,
         React.createElement(DshButton, {
           type: 'button', variant: typeof props.onUseDefaultWorkspace === 'function' ? 'outline' : 'primary', size: 'sm',

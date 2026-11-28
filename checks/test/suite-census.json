@@ -367,7 +367,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 14
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
@@ -387,7 +387,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 23
+      "tests": 27
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -663,7 +663,7 @@
     },
     "tests/lib/gates/pev-contract.e2e.mjs": {
       "lane": "e2e",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
@@ -683,7 +683,7 @@
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",

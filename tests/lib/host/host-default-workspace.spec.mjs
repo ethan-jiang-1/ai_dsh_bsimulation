@@ -10,6 +10,7 @@ import {
   defaultBsimWorkspacePath,
   ensureDefaultBsimWorkspace,
   installDefaultWorkspaceBootstrap,
+  resolveDefaultWorkspaceDirName,
 } from '../../../packages/bizsim-pack/src/host/default-workspace.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 
@@ -80,7 +81,7 @@ function makeCtx({ registry, sessions = [], storedSessions = [], logs = [] } = {
   };
 }
 
-async function callDefaultRoute(ctx, method = 'POST') {
+async function callDefaultRoute(ctx, method = 'POST', options = undefined) {
   const routes = new Map();
   registerCockpitRoutes({
     ...ctx,
@@ -90,10 +91,32 @@ async function callDefaultRoute(ctx, method = 'POST') {
         return () => {};
       },
     },
-  });
+  }, options);
   const handler = routes.get('/bizsim/workspace/default');
   assert.ok(handler, '/bizsim/workspace/default route must be registered');
   const req = Object.assign(Readable.from([]), { method, url: '/bizsim/workspace/default' });
+  const out = { status: 0, body: '' };
+  await handler(req, {
+    writeHead: (status) => { out.status = status; },
+    end: (chunk) => { out.body = chunk ?? ''; },
+  });
+  return { status: out.status, body: JSON.parse(out.body || '{}') };
+}
+
+async function callWorkspaceRoute(ctx, options = undefined) {
+  const routes = new Map();
+  registerCockpitRoutes({
+    ...ctx,
+    webServer: {
+      register: (route) => {
+        routes.set(route.path, route.handler);
+        return () => {};
+      },
+    },
+  }, options);
+  const handler = routes.get('/bizsim/workspace');
+  assert.ok(handler, '/bizsim/workspace route must be registered');
+  const req = Object.assign(Readable.from([]), { method: 'GET', url: '/bizsim/workspace' });
   const out = { status: 0, body: '' };
   await handler(req, {
     writeHead: (status) => { out.status = status; },
@@ -277,4 +300,74 @@ test('bootstrap honors setup.json precedence, defers mkdir until initializeDefau
     if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs;
     if (prevHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevHome;
   }
+});
+
+test('profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed', async () => {
+  // 1. Bundle cordis.patch.yml declares defaultWorkspace.directoryName: default-bsim-workspace
+  const patchText = fs.readFileSync(path.resolve('packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  assert.match(patchText, /defaultWorkspace:\s*\n\s+directoryName:\s*default-bsim-workspace/);
+
+  // 2. Precedence: custom profile directoryName > BSIM_DEFAULT_WORKSPACE_DIR (overrides shipped default too) > default-bsim-workspace
+  assert.equal(resolveDefaultWorkspaceDirName({ directoryName: 'acme-bsim-workspace', env: { BSIM_DEFAULT_WORKSPACE_DIR: 'env-ws' } }), 'acme-bsim-workspace');
+  assert.equal(resolveDefaultWorkspaceDirName({ directoryName: DEFAULT_BSIM_WORKSPACE_DIR, env: { BSIM_DEFAULT_WORKSPACE_DIR: 'env-ws' } }), 'env-ws');
+  assert.equal(resolveDefaultWorkspaceDirName({ directoryName: DEFAULT_BSIM_WORKSPACE_DIR, env: { BSIM_DEFAULT_WORKSPACE_DIR: '   ' } }), DEFAULT_BSIM_WORKSPACE_DIR);
+  assert.equal(resolveDefaultWorkspaceDirName({ env: { BSIM_DEFAULT_WORKSPACE_DIR: 'env-ws' } }), 'env-ws');
+  assert.equal(resolveDefaultWorkspaceDirName({ env: {} }), DEFAULT_BSIM_WORKSPACE_DIR);
+
+  // 3. Invalid or reserved leaf names fail closed (both directoryName and BSIM_DEFAULT_WORKSPACE_DIR)
+  for (const bad of ['../escape', 'a/b', 'a\\b', 'a\0b', '.', '..', '', '   ', 'default-workspace', 123, {}]) {
+    assert.throws(
+      () => resolveDefaultWorkspaceDirName({ directoryName: bad }),
+      (err) => err?.code === 'invalid-default-workspace-name',
+      `expected invalid-default-workspace-name for ${JSON.stringify(bad)}`,
+    );
+  }
+  for (const badEnv of ['../escape', 'a/b', 'a\0b', 'default-workspace']) {
+    assert.throws(
+      () => resolveDefaultWorkspaceDirName({ directoryName: DEFAULT_BSIM_WORKSPACE_DIR, env: { BSIM_DEFAULT_WORKSPACE_DIR: badEnv } }),
+      (err) => err?.code === 'invalid-default-workspace-name',
+      `expected invalid-default-workspace-name for BSIM_DEFAULT_WORKSPACE_DIR=${JSON.stringify(badEnv)}`,
+    );
+  }
+
+  // 4. End-to-end bootstrap + GET /bizsim/workspace + POST /bizsim/workspace/default honor profile config
+  const root = tempDir('bsim-profile-cfg-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(docs, { recursive: true });
+  const customCfg = { directoryName: 'acme-bsim-workspace', documentsDir: docs, home };
+
+  const { registry } = makeRegistry();
+  const ctx = makeCtx({ registry });
+  const booted = await bootstrapDefaultWorkspace(ctx, { ...customCfg, env: { DSH_HOME: home } });
+  assert.equal(booted.reason, 'bootstrapped');
+  assert.equal(booted.workspace.title, 'acme-bsim-workspace');
+  assert.equal(fs.realpathSync(booted.workspace.path), fs.realpathSync(path.join(docs, 'deepseek-harness', 'acme-bsim-workspace')));
+
+  const wsRes = await callWorkspaceRoute(ctx, { defaultWorkspace: customCfg });
+  assert.equal(wsRes.status, 200);
+  assert.equal(wsRes.body.defaultWorkspaceName, 'acme-bsim-workspace');
+
+  const envWsRes = await callWorkspaceRoute(ctx, {
+    defaultWorkspace: { directoryName: DEFAULT_BSIM_WORKSPACE_DIR, env: { BSIM_DEFAULT_WORKSPACE_DIR: 'env-ws' } },
+  });
+  assert.equal(envWsRes.status, 200);
+  assert.equal(envWsRes.body.defaultWorkspaceName, 'env-ws');
+
+  const badWsRes = await callWorkspaceRoute(ctx, {
+    defaultWorkspace: { directoryName: '../escape', documentsDir: docs, home },
+  });
+  assert.equal(badWsRes.status, 200);
+  assert.equal(badWsRes.body.defaultWorkspaceName, null);
+  assert.match(badWsRes.body.defaultWorkspaceError, /invalid defaultWorkspace\.directoryName/);
+
+  const postRes = await callDefaultRoute(ctx, 'POST', { defaultWorkspace: customCfg });
+  assert.equal(postRes.status, 200);
+  assert.equal(postRes.body.title, 'acme-bsim-workspace');
+  assert.equal(postRes.body.created, false);
+
+  const badPost = await callDefaultRoute(ctx, 'POST', { defaultWorkspace: { directoryName: 'default-workspace', documentsDir: docs, home } });
+  assert.equal(badPost.status, 400);
+  assert.equal(badPost.body.code, 'invalid-default-workspace-name');
 });

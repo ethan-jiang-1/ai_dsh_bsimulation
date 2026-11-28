@@ -143,13 +143,15 @@ picker when no cases are present, while Run settings falls back to
 `GET /bizsim/workspace` (`BSIM_WORKSPACE` → the setup record → `null`) when no
 session workspace is active. On a fresh home with an empty workspace registry
 and no sessions, the pack bootstraps `<Documents>/deepseek-harness/default-bsim-workspace`
-(or an existing valid `BSIM_WORKSPACE` / setup workspace; disable with
-`BSIM_AUTO_DEFAULT_WORKSPACE=0`) via `ctx.workspaceRegistry` so first launch
-lands in an isolated BizSim workspace with full `runs/_run-settings.json` and
-interface `locale` sync instead of DSH's generic `default-workspace`. Existing
-homes that already opened DSH's generic `default-workspace` keep their files and
-cases untouched and receive a one-click switch button in Cockpit Settings and
-Cases.
+(or an existing valid `BSIM_WORKSPACE` / setup workspace; override the leaf
+directory name per profile via `bizsim-hitl-answerer`
+`config.defaultWorkspace.directoryName` in `cordis.patch.yml` or
+`BSIM_DEFAULT_WORKSPACE_DIR`; disable with `BSIM_AUTO_DEFAULT_WORKSPACE=0`) via
+`ctx.workspaceRegistry` so first launch lands in an isolated BizSim workspace
+with full `runs/_run-settings.json` and interface `locale` sync instead of DSH's
+generic `default-workspace`. Existing homes that already opened DSH's generic
+`default-workspace` keep their files and cases untouched and receive a one-click
+switch button in Cockpit Settings and Cases.
 `bsim list` and `bsim index` resolve `--workspace` → `BSIM_WORKSPACE` → the
 setup record (when `DSH_HOME`/`BSIM_HOME` is set) → the nearest ancestor whose
 `runs/` qualifies, and fail with the three next commands when none resolves;
