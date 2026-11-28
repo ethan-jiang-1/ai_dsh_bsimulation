@@ -314,6 +314,7 @@ block instead of scanning the whole table.
 | run-protocol | A command names a missing or unreadable artifact | `tests/cli/commands.spec.mjs` :: digest and calc name a missing artifact instead of leaking ENOENT |
 | run-protocol | A machine fact precedes the user note in a decision row | `tests/lib/run/human-control.e2e.mjs` :: a note cannot shadow the recorded basis_digest |
 | run-protocol | An accepted question reads back verbatim | `tests/cli/lifecycle.e2e.mjs` :: a structural single-line question is refused or read back verbatim after H0 confirm |
+| run-protocol | Multi-role trajectory diagnosis analyzes a run's session tree read-only from its bucket or a DSH export ZIP | `tests/lib/evidence/trajectory-diagnose.spec.mjs` :: diagnoseRun isolates its workspace bucket, computes per-role ledger, detects smells/projection drift, and correlates host logs |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |

@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Task
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:1e670898-d956-4b5e-a08b-7f2c08c5f542
+review_note: AC1: tests/lib/host/host-trace-log.spec.mjs (egress/HITL/Cockpit/receipt/session-link/tools-result PASS); AC2: tests/lib/host/host-trace-log.spec.mjs (redaction/rotation/fail-soft PASS); AC3: tests/lib/evidence/trajectory-diagnose.spec.mjs (single-bucket/ZIP/smells/projection-drift/host-window PASS) + probes/analyze/trajectory.mjs live sighting; AC4: docs/engineering/dev-environment.md + probes/README.md + full verify/test PASS
 ---
 
 # Issue: 继承 DSH 原生能力补齐运行态留痕、多角色推演诊断探针与排障手册
 
 ## 问题与期望结果
 
-2026-11-28 对一场真实多代理商业推演（`case-overseas-expansion`，1 个 Lead 会话含 1489 个事件 / 229 steps + 9 个子代理会话：`analyst`×3、`critic`×1、`panelist`×3、`validator`×2）做全轨迹复盘时，一次性挖出 10 个系统缺陷（已归档 [BUG-311](../_archive/bugs/BUG-311-cockpit-closed-phase-blocked-by-past-check-fail.md)–[BUG-320](../_archive/bugs/BUG-320-scaffold-missing-schemas-and-panel-zh-gate-friction.md)）。复盘过程暴露出三类问题：
+2026-11-28 对一场真实多代理商业推演（`case-overseas-expansion`，1 个 Lead 会话含 1489 个事件 / 229 steps + 9 个子代理会话：`analyst`×3、`critic`×1、`panelist`×3、`validator`×2）做全轨迹复盘时，一次性挖出 10 个系统缺陷（已归档 [BUG-311](../bugs/BUG-311-cockpit-closed-phase-blocked-by-past-check-fail.md)–[BUG-320](../bugs/BUG-320-scaffold-missing-schemas-and-panel-zh-gate-friction.md)）。复盘过程暴露出三类问题：
 
 1. **不知如何高效利用 DSH 原生排障栈**：`vendor/dsh` 已经默认挂载了 `ctx.sessionQuery`（多代理谱系与精确事件读）、`/export`（整棵会话树 ZIP 导出）、`sessionStats` / `ctx.sessionProjections`（分步耗时/TTFT/Decode 统计与持久化缓存）、`ui-trajectory`（时间轴视图）、`ctx.logger`（内置 1000 条环形缓冲与 `exporter`）、`repeat-tool-reminder`（循环提醒），以及可选的 `session-inspector` / `inspector`，但本仓缺少面向开发者与代理的**统一排障利用路径**，遇到问题时容易退回临时写解压脚本。
 2. **运行状态中关键决策与异常轨迹留痕不足**：[src/index.js](../../packages/bizsim-pack/src/index.js) 中的 `tools/pre-execute`（[egress.mjs](../../packages/bizsim-pack/src/hitl/egress.mjs) 拦截）、`user-questions/request`（[answers.mjs](../../packages/bizsim-pack/src/hitl/answers.mjs)）、[receipts.mjs](../../packages/bizsim-pack/src/host/receipts.mjs) 回执降级，以及 [routes.mjs](../../packages/bizsim-pack/src/cockpit/routes.mjs) 的 `/bizsim/*` 4xx/5xx 拒绝几乎零持久化留痕，未统一接入 Cordis `ctx.logger` 与 `ctx.logger.exporter()` 滚动落盘。
@@ -113,4 +117,4 @@ type: Task
 ## 落地关联
 
 - change: `runtime-native-trace-and-logging` (archived 2026-11-28)
-- change: `trajectory-diagnostic-probe-and-playbook` (proposed)
+- change: `trajectory-diagnostic-probe-and-playbook` (archived 2026-11-28)

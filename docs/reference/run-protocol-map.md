@@ -80,6 +80,7 @@ Read with [traces-and-feedback](../architecture/traces-and-feedback.md).
 - `The effective agent preset is the last selection event`
 - `The trace gate identifies a Lead run without prompt prose`
 - `The trace projection reports child sessions`
+- `Multi-role trajectory diagnosis analyzes a run's session tree read-only from its bucket or a DSH export ZIP`
 - `Full runs use fixed subagent roles`
 - `A run has one durable goal`
 - `The run goal yields at every human checkpoint`
