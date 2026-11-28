@@ -96,6 +96,7 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
 ```
 ## Rules
 
+- **Vendor is strictly read-only (iron law).** Never edit, write, patch, stage gitlink changes, or leave dirty/untracked files inside `vendor/dsh/` (record host gaps in `_backlog/issues/`). Enforced by `checks/gates/vendor.mjs` and `tools/dev/hooks/pre-commit`.
 - **DSH-first.** Use preset / bundle / session / tools / client slots. Do not
   invent a parallel runtime. The delivery unit is a distribution, not a plugin:
   the host owns install, profile writes and launch; see
@@ -103,8 +104,6 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   `_backlog/issues/` and use a public extension point.
 - **Native launch order.** Start only as profile → install → launch
   (`dsh --profile bizsim`); `tools/dev/gui.sh` wraps it and never adds a fourth path.
-- **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
-  First clone: `git submodule update --init --recursive`.
 - **Isolated dev home.** Run every agent/dev command with
   `DSH_HOME=runtime/harness-home` (source `tools/dev/env.sh`). Never write `~/.dsh`,
   never install/enable/disable global plugins, and never bind or reconfigure the

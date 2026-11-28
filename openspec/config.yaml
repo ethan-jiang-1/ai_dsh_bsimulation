@@ -11,8 +11,9 @@ context: |-
 
   A DSH-native BizSim plugin: a business plan becomes a governed what-if
   simulation, an expert panel, and a decision brief. DSH is the host and
-  skeleton; `vendor/dsh` is a pinned git submodule (gitlink `160000`) and
-  read-only. The pack is the only publish unit.
+  skeleton; `vendor/dsh` is a pinned git submodule (gitlink `160000`) under an
+  absolute read-only iron law (never edit, write, patch, or leave dirty files
+  inside `vendor/dsh/`). The pack is the only publish unit.
 
   ## Change cardinality
 
@@ -93,6 +94,7 @@ rules:
 operations:
   apply:
     guidance:
+      - "Never touch `vendor/dsh/` (iron law: zero edits, patches, dirty files, or unauthorized gitlink changes); enforced by `vendor` gate and `pre-commit`."
       - "Red test first. If the red run was not captured, say so in the Deviation Register instead of claiming it."
       - "Run `pnpm verify`, `pnpm test`, and the narrowest behavior check; `bsim check` is a different claim."
       - "After apply: the issue stays `待落地`; move the bug to `已落修`. Record what actually ran in the Delivery Record."

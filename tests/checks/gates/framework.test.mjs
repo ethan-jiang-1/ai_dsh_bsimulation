@@ -136,3 +136,142 @@ test('checkVendor fails when vendor/dsh/docs/upgrade-guide has an unreviewed rel
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+function gitCmd(cwd, args) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+function createTempVendorRepo(os, sourceRoot) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-vendor-guard-'));
+  const upstreamDir = path.join(tmp, 'upstream');
+  const superDir = path.join(tmp, 'super');
+  const manifest = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'vendor/MANIFEST.json'), 'utf8'));
+  const guide = manifest.reviewedUpgradeGuides[0];
+
+  fs.mkdirSync(path.join(upstreamDir, 'packages'), { recursive: true });
+  fs.mkdirSync(path.join(upstreamDir, 'docs/upgrade-guide', guide), { recursive: true });
+  fs.writeFileSync(path.join(upstreamDir, 'packages/.keep'), 'v1\n');
+  fs.writeFileSync(path.join(upstreamDir, 'docs/upgrade-guide', guide, 'README.md'), '# guide\n');
+  gitCmd(upstreamDir, ['init']);
+  gitCmd(upstreamDir, ['config', 'user.email', 'test@example.com']);
+  gitCmd(upstreamDir, ['config', 'user.name', 'Test']);
+  gitCmd(upstreamDir, ['add', '-A']);
+  gitCmd(upstreamDir, ['commit', '-m', 'upstream-1']);
+  const sha1 = gitCmd(upstreamDir, ['rev-parse', 'HEAD']);
+
+  fs.writeFileSync(path.join(upstreamDir, 'packages/.keep'), 'v2\n');
+  gitCmd(upstreamDir, ['add', '-A']);
+  gitCmd(upstreamDir, ['commit', '-m', 'upstream-2']);
+  const sha2 = gitCmd(upstreamDir, ['rev-parse', 'HEAD']);
+
+  fs.mkdirSync(superDir, { recursive: true });
+  gitCmd(superDir, ['init']);
+  gitCmd(superDir, ['config', 'user.email', 'test@example.com']);
+  gitCmd(superDir, ['config', 'user.name', 'Test']);
+  gitCmd(superDir, ['-c', 'protocol.file.allow=always', 'submodule', 'add', upstreamDir, 'vendor/dsh']);
+  gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '-q', sha1]);
+  gitCmd(superDir, ['add', 'vendor/dsh', '.gitmodules']);
+
+  const superManifest = { ...manifest, url: upstreamDir, commit: sha1, reviewedUpgradeGuides: [guide] };
+  fs.writeFileSync(path.join(superDir, 'vendor/MANIFEST.json'), `${JSON.stringify(superManifest, null, 2)}\n`);
+  gitCmd(superDir, ['add', 'vendor/MANIFEST.json']);
+  gitCmd(superDir, ['commit', '-m', 'baseline']);
+
+  return { tmp, superDir, upstreamDir, sha1, sha2 };
+}
+
+test('checkVendor fails when vendor/dsh worktree has modified tracked or untracked files', async () => {
+  const os = await import('node:os');
+  const { tmp, superDir } = createTempVendorRepo(os, root);
+  try {
+    const clean = checkVendor(superDir);
+    assert.equal(clean.ok, true, clean.errors.join('; '));
+
+    const tracked = path.join(superDir, 'vendor/dsh/packages/.keep');
+    fs.writeFileSync(tracked, 'dirty-edit\n');
+    const modifiedResult = checkVendor(superDir);
+    assert.equal(modifiedResult.ok, false, 'modified tracked file inside vendor/dsh must fail checkVendor');
+    assert.match(modifiedResult.errors.join('; '), /vendor\/dsh worktree is dirty/i);
+
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '--', 'packages/.keep']);
+    assert.equal(checkVendor(superDir).ok, true);
+
+    fs.writeFileSync(path.join(superDir, 'vendor/dsh/untracked-probe.txt'), 'stray\n');
+    const untrackedResult = checkVendor(superDir);
+    assert.equal(untrackedResult.ok, false, 'untracked file inside vendor/dsh must fail checkVendor');
+    assert.match(untrackedResult.errors.join('; '), /vendor\/dsh worktree is dirty/i);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('checkVendor fails when staged vendor/dsh gitlink SHA differs from MANIFEST commit', async () => {
+  const os = await import('node:os');
+  const { tmp, superDir, sha1, sha2 } = createTempVendorRepo(os, root);
+  try {
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '-q', sha2]);
+    gitCmd(superDir, ['add', 'vendor/dsh']);
+    // Restore submodule HEAD to sha1 so only the superproject staged gitlink differs
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '-q', sha1]);
+
+    const result = checkVendor(superDir);
+    assert.equal(result.ok, false, 'staged gitlink SHA drift must fail checkVendor');
+    assert.match(result.errors.join('; '), /staged vendor\/dsh gitlink .* != MANIFEST commit/i);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('pre-commit hook refuses staged vendor/dsh gitlink and dirty vendor/dsh worktree', async () => {
+  const os = await import('node:os');
+  const { tmp, superDir, sha1, sha2 } = createTempVendorRepo(os, root);
+  try {
+    const hookPath = path.join(superDir, 'tools/dev/hooks/pre-commit');
+    fs.mkdirSync(path.dirname(hookPath), { recursive: true });
+    fs.copyFileSync(path.join(root, 'tools/dev/hooks/pre-commit'), hookPath);
+    fs.chmodSync(hookPath, 0o755);
+
+    const binDir = path.join(tmp, 'bin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const pnpmStub = path.join(binDir, 'pnpm');
+    fs.writeFileSync(pnpmStub, '#!/usr/bin/env bash\nexit 0\n');
+    fs.chmodSync(pnpmStub, 0o755);
+    const env = { ...process.env, PATH: `${binDir}:${process.env.PATH}`, GIT_INDEX_FILE: '.git/index' };
+
+    // Clean baseline passes pre-commit even with git commit hook env (GIT_INDEX_FILE=.git/index)
+    execFileSync('bash', [hookPath], { env, encoding: 'utf8', stdio: 'pipe' });
+
+    // checkVendor also tolerates GIT_INDEX_FILE=.git/index when checking submodule
+    const prevIndex = process.env.GIT_INDEX_FILE;
+    process.env.GIT_INDEX_FILE = '.git/index';
+    try {
+      const cleanWithHookEnv = checkVendor(superDir);
+      assert.equal(cleanWithHookEnv.ok, true, cleanWithHookEnv.errors.join('; '));
+    } finally {
+      if (prevIndex === undefined) delete process.env.GIT_INDEX_FILE;
+      else process.env.GIT_INDEX_FILE = prevIndex;
+    }
+
+    // Case A: staged vendor/dsh gitlink (git diff --cached --name-only emits "vendor/dsh" without "/")
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '-q', sha2]);
+    gitCmd(superDir, ['add', 'vendor/dsh']);
+    assert.throws(
+      () => execFileSync('bash', [hookPath], { env, encoding: 'utf8', stdio: 'pipe' }),
+      (err) => err.status !== 0 && /vendor\/dsh is strictly read-only/i.test(String(err.stderr)),
+      'pre-commit must reject staged vendor/dsh gitlink',
+    );
+
+    gitCmd(superDir, ['reset', '-q', 'HEAD', '--', 'vendor/dsh']);
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['checkout', '-q', sha1]);
+
+    // Case B: dirty worktree inside vendor/dsh without any staged changes
+    fs.writeFileSync(path.join(superDir, 'vendor/dsh/packages/.keep'), 'dirty-worktree\n');
+    assert.throws(
+      () => execFileSync('bash', [hookPath], { env, encoding: 'utf8', stdio: 'pipe' }),
+      (err) => err.status !== 0 && /vendor\/dsh worktree is dirty/i.test(String(err.stderr)),
+      'pre-commit must reject dirty vendor/dsh worktree',
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

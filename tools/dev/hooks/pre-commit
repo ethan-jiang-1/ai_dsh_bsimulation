@@ -5,9 +5,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 
-if git diff --cached --name-only | grep -qE '^(vendor/dsh)/'; then
-  echo "pre-commit: vendor/dsh is read-only; refusing staged vendor changes" >&2
+if git diff --cached --name-only | grep -qE '^vendor/dsh(/|$)'; then
+  echo "pre-commit: vendor/dsh is strictly read-only; refusing staged vendor/dsh changes" >&2
   exit 1
+fi
+
+if [ -e "$ROOT/vendor/dsh/.git" ]; then
+  # Unset superproject hook GIT_* vars (e.g. GIT_INDEX_FILE=.git/index during git commit) before querying submodule.
+  VENDOR_DIRTY="$(unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX; git -C "$ROOT/vendor/dsh" status --porcelain --untracked-files=normal)"
+  if [ -n "$VENDOR_DIRTY" ]; then
+    echo "pre-commit: vendor/dsh worktree is dirty; vendor/dsh is strictly read-only — revert all changes inside vendor/dsh" >&2
+    exit 1
+  fi
 fi
 
 pnpm verify:fast

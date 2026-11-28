@@ -9,10 +9,15 @@ the policy owns the admission rule.
 
 ## 1. The host is the skeleton
 
-- **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, read-only submodule.
-- **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/distribution/spec.md).
-- **Detector:** `pnpm verify` (`pack` rejects a package `bin`, `terms` rejects the retired vocabulary).
-- **Anti-pattern:** a parallel runtime, a copied client bundle, or a second executable entry.
+- **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, strictly read-only
+  submodule — zero edits, patches, untracked files, or unauthorized gitlink bumps.
+- **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/distribution/spec.md) + [host-boundary spec](openspec/specs/host-boundary/spec.md).
+- **Detector:** `pnpm verify` (`vendor` enforces pin, staged gitlink SHA, and a clean
+  `vendor/dsh` worktree; `host-boundary` forbids `vendor/dsh` imports; `pack` rejects a
+  package `bin`; `terms` rejects retired vocabulary) and `tools/dev/hooks/pre-commit`
+  (blocks staged `vendor/dsh` or dirty worktree before commit).
+- **Anti-pattern:** editing, patching, or leaving dirty/untracked files inside
+  `vendor/dsh/`, a parallel runtime, a copied client bundle, or a second executable entry.
 
 ## 2. One state writer — with an honest limit
 

@@ -23,9 +23,12 @@ point here instead of repeating the SHA.
 
 ## Rules
 
-- **Read-only.** Do not edit `vendor/dsh` to make BizSim work. If a host change
-  is required, record the gap in `_backlog/issues/` and use a public extension
-  point or an upstream proposal.
+- **Read-only (iron law).** Never edit, write, patch, stage gitlink changes, or
+  leave dirty/untracked files inside `vendor/dsh/`. Do not touch `vendor/dsh` even
+  to make BizSim work or debug an upstream bug; record any host gap in
+  `_backlog/issues/` and use a public extension point or an upstream proposal.
+  Enforced mechanically by `checks/gates/vendor.mjs` (`pnpm verify`) and
+  `tools/dev/hooks/pre-commit`.
 - **Do not commit submodule content.** The only superproject entry is the
   gitlink. `git ls-files --stage vendor/dsh` must show mode `160000`.
 - **Do not add build outputs to the superproject.** `vendor/dsh/node_modules/`,

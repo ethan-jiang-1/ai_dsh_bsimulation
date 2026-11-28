@@ -1,6 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { exists, git, readJson } from './lib.mjs';
+
+const SUBMODULE_ENV_VARS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_PREFIX',
+];
+
+/** Run git inside vendor/dsh without inheriting superproject hook env vars (e.g. GIT_INDEX_FILE=.git/index). */
+function submoduleGit(cwd, args) {
+  const env = { ...process.env };
+  for (const key of SUBMODULE_ENV_VARS) delete env[key];
+  return execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
 
 export function checkVendor(root) {
   const errors = [];
@@ -30,8 +48,11 @@ export function checkVendor(root) {
 
   try {
     const staged = git(root, ['ls-files', '--stage', '--', 'vendor/dsh']);
-    if (!/^160000 [a-f0-9]{40} 0\tvendor\/dsh$/m.test(staged)) {
+    const gitlink = /^160000 ([a-f0-9]{40}) 0\tvendor\/dsh$/m.exec(staged);
+    if (!gitlink) {
       errors.push('vendor/dsh is not a gitlink (expected mode 160000)');
+    } else if (gitlink[1] !== manifest.commit) {
+      errors.push(`staged vendor/dsh gitlink ${gitlink[1]} != MANIFEST commit ${manifest.commit}`);
     }
   } catch (error) {
     errors.push(`git ls-files vendor/dsh failed: ${error.message}`);
@@ -41,10 +62,20 @@ export function checkVendor(root) {
     errors.push('vendor/dsh is not initialized; run git submodule update --init --recursive');
   } else {
     try {
-      const head = git(path.join(root, 'vendor/dsh'), ['rev-parse', 'HEAD']);
+      const head = submoduleGit(path.join(root, 'vendor/dsh'), ['rev-parse', 'HEAD']);
       if (head !== manifest.commit) errors.push(`submodule HEAD ${head} != MANIFEST commit ${manifest.commit}`);
     } catch (error) {
       errors.push(`submodule HEAD check failed: ${error.message}`);
+    }
+
+    try {
+      const dirty = submoduleGit(path.join(root, 'vendor/dsh'), ['status', '--porcelain', '--untracked-files=normal']);
+      if (dirty) {
+        const preview = dirty.split('\n').slice(0, 5).join('; ');
+        errors.push(`vendor/dsh worktree is dirty (vendor/dsh is strictly read-only; revert all changes inside vendor/dsh): ${preview}`);
+      }
+    } catch (error) {
+      errors.push(`submodule status check failed: ${error.message}`);
     }
 
     const upgradeDir = path.join(root, 'vendor/dsh/docs/upgrade-guide');
