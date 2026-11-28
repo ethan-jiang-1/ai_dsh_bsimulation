@@ -7,7 +7,7 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP } from '../../helpers/paths.mjs';
-import { bsim, writeBasis } from '../../helpers/run.mjs';
+import { writeBasis } from '../../helpers/run.mjs';
 
 const bp = BP;
 const FILLED = `# Scenarios
@@ -284,8 +284,6 @@ test('non-SaaS CNY case passes scenario gate honestly without fabricating bogus 
   };
   write(runDir, baseMd, honestModel);
 
-  const calcRes = bsim(['calc', runDir]);
-  assert.equal(calcRes.status, 0, calcRes.stderr);
   const gate = runGate(runDir, 'scenario');
   assert.equal(gate.ok, true, gate.errors.join('; '));
 

@@ -239,7 +239,7 @@
     },
     "tests/cli/calc.e2e.mjs": {
       "lane": "e2e",
-      "tests": 2
+      "tests": 3
     },
     "tests/cli/case-creation.e2e.mjs": {
       "lane": "e2e",

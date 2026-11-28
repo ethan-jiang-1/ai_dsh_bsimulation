@@ -30,3 +30,21 @@ test('bsim calc fails loudly on an unknown formula', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /unknown formula_ref/);
 });
+
+test('bsim calc succeeds without rewriting when derived_not_applicable_reason is declared', () => {
+  const runDir = initViaCli('quick_review');
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  const file = path.join(runDir, 'scenarios/model.json');
+  const model = {
+    schema_version: 1,
+    drivers: [],
+    scenarios: [],
+    derived: [],
+    derived_not_applicable_reason: 'CNY industrial equipment cashflow model has no matching closed-registry EUR SaaS formula',
+  };
+  fs.writeFileSync(file, `${JSON.stringify(model, null, 2)}\n`, 'utf8');
+  const result = bsim(['calc', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /derived: not applicable/);
+});
