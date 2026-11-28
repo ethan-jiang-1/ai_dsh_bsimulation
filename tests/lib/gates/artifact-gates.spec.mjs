@@ -416,7 +416,7 @@ test('final gate requires a real DEC reference and non-empty open gaps', () => {
   assert.equal(noDec.ok, false);
   assert.match(noDec.errors.join('; '), /no DEC-\* reference/);
 
-  fs.writeFileSync(file, text.replace('DEC-001', 'DEC-999'), 'utf8');
+  fs.writeFileSync(file, text.replace('DEC-001 adopted.', 'DEC-999 adopted.'), 'utf8');
   const ghost = runGate(runDir, 'final');
   assert.equal(ghost.ok, false);
   assert.match(ghost.errors.join('; '), /DEC-999.*not in decisions/);

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P1
-fix: none
+fix: brief-render-hygiene-and-decision-sync
 ---
 
 # BUG-313: Decision Brief 渲染存在 route 重复前缀、decisions recorded 矛盾及 verified crux 尾随 no owner/no route
@@ -59,15 +59,159 @@ fix: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise" tests/lib/gates/brief.e2e.mjs` -> FAIL (`AssertionError: doesNotMatch /evidence:evidence:|decision:decision:/`, reproduced double prefix, `no owner/no route`, duplicate `- decisions recorded: none`, and stale `DEC-002` sync)
+- 后绿: 同一命令（及 `brief.e2e.mjs` + `pack.e2e.mjs` + `did-settlement.e2e.mjs` + `lifecycle.e2e.mjs` 等 176 项与 `typecheck`）-> pass
+- 变异: `pnpm backlog:prove-red BUG-313-brief-render-double-route-prefix-and-stale-decisions`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/brief-render.mjs a/packages/bizsim-pack/src/lib/brief-render.mjs
+index 0d0c86f6..d14e91ad 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.mjs
++++ a/packages/bizsim-pack/src/lib/brief-render.mjs
+@@ -5,7 +5,6 @@ import { assertContainedPath } from './paths.mjs';
+ import { readState } from './state.mjs';
+ import { writeTransaction } from './write.mjs';
+ import { caseFiles, finalFile } from './read.mjs';
+-import { decisionRows } from './decisions.mjs';
+ import {
+   BRIEF_SCHEMA,
+   BRIEF_SCHEMA_VERSION,
+@@ -106,11 +105,7 @@ function renderCall(brief) {
+ function renderCrux(brief) {
+   return array(brief.crux).map((item) => {
+     const refs = array(item.refs).join(', ') || item.formula_ref || 'no ref';
+-    const hasOwnerRoute = Boolean(item.owner || item.route);
+-    const tail = item.status === 'verified' && !hasOwnerRoute
+-      ? refs
+-      : `${refs}; ${item.owner || 'no owner'}/${item.route || 'no route'}`;
+-    return `- [${item.status}] ${item.claim} — ${item.why} (${tail})`;
++    return `- [${item.status}] ${item.claim} — ${item.why} (${refs}; ${item.owner || 'no owner'}/${item.route || 'no route'})`;
+   }).join('\n');
+ }
+ 
+@@ -146,15 +141,7 @@ function renderAgainst(brief) {
+ }
+ 
+ function renderGaps(brief) {
+-  return array(brief.gaps).map((item) => {
+-    const kind = String(item.route_kind ?? '');
+-    const rawRoute = String(item.route ?? '');
+-    const prefix = `${kind}:`;
+-    const route = kind && rawRoute.toLowerCase().startsWith(prefix.toLowerCase())
+-      ? rawRoute.slice(prefix.length).trimStart()
+-      : rawRoute;
+-    return `- ${item.gap}${item.critical ? ' (critical)' : ''} — ${item.impact}; owner ${item.owner}; route ${kind}:${route}; due ${item.due}`;
+-  }).join('\n') || '- none';
++  return array(brief.gaps).map((item) => `- ${item.gap}${item.critical ? ' (critical)' : ''} — ${item.impact}; owner ${item.owner}; route ${item.route_kind}:${item.route}; due ${item.due}`).join('\n') || '- none';
+ }
+ 
+ function renderInstrument(brief) {
+@@ -167,6 +154,7 @@ function renderInstrument(brief) {
+     `- analysis: ${instrument.analysis ?? 'missing'}`,
+     `- panel: ${panel.nature ?? 'missing'}; ${panel.confidence ?? '?'} on ${panel.scale ?? 'missing scale'}`,
+     `- validation: assessment ${validation.assessment ?? 'missing'}; candidate ${validation.candidate ?? 'missing'}; conditions ${conditions}`,
++    `- decisions recorded: ${list(instrument.decisions)}`,
+     `- not done: ${instrument.not_done ?? 'missing'}`,
+   ].join('\n');
+ }
+@@ -257,18 +245,6 @@ function targetProblem(runDir, file) {
+   return null;
+ }
+ 
+-function syncRecordedDecisions(runDir, brief) {
+-  const confirmed = decisionRows(runDir)
+-    .filter((row) => String(row.status ?? '').toLowerCase() === 'confirmed')
+-    .map((row) => row.id);
+-  if (confirmed.length === 0) return brief;
+-  const current = array(brief.provenance?.decisions_recorded)
+-    .map((item) => text(item))
+-    .filter(Boolean);
+-  const merged = [...new Set([...current, ...confirmed])];
+-  return { ...brief, provenance: { ...(brief.provenance ?? {}), decisions_recorded: merged } };
+-}
+-
+ export function writeBrief(runDir, deps = {}) {
+   const rename = deps.rename ?? fs.renameSync;
+   let brief;
+@@ -285,16 +261,10 @@ export function writeBrief(runDir, deps = {}) {
+       errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
+     };
+   }
+-  let synced;
+-  try {
+-    synced = syncRecordedDecisions(runDir, brief);
+-  } catch (error) {
+-    return { ok: false, errors: [error.message] };
+-  }
+-  const validation = validateBrief(synced, { runType: state.run_type });
++  const validation = validateBrief(brief, { runType: state.run_type });
+   if (validation.errors.length > 0) return { ok: false, errors: validation.errors };
+-  const digest = briefDigest(runDir, synced);
+-  const block = renderBriefText(synced, digest);
++  const digest = briefDigest(runDir, brief);
++  const block = renderBriefText(brief, digest);
+   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
+     return {
+       ok: false,
+@@ -319,7 +289,7 @@ export function writeBrief(runDir, deps = {}) {
+     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
+     writes.push({ file, text: replaced });
+   }
+-  const next = { ...synced, provenance: { ...(synced.provenance ?? {}), brief_digest: digest } };
++  const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
+   try {
+     writeTransaction(
+       runDir,
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.mjs a/packages/bizsim-pack/src/lib/gates/brief.mjs
+index f34acc69..0c902705 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.mjs
++++ a/packages/bizsim-pack/src/lib/gates/brief.mjs
+@@ -11,7 +11,6 @@ import {
+ } from '../brief.mjs';
+ import { V9_FINAL_SECTIONS } from './final.mjs';
+ import { GrammarError } from '../document.mjs';
+-import { decisionRows } from '../decisions.mjs';
+ 
+ const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
+ 
+@@ -56,26 +55,6 @@ export function checkBrief(runDir) {
+   }
+ }
+ 
+-function checkConfirmedDecisions(runDir, brief, errors) {
+-  let rows = [];
+-  try {
+-    rows = decisionRows(runDir);
+-  } catch (error) {
+-    errors.push(`decisions/DECISIONS.md: ${error.message}`);
+-    return;
+-  }
+-  const recorded = new Set(
+-    (Array.isArray(brief.provenance?.decisions_recorded) ? brief.provenance.decisions_recorded : [])
+-      .map((id) => String(id ?? '').trim()),
+-  );
+-  const missing = rows
+-    .filter((row) => String(row.status ?? '').toLowerCase() === 'confirmed' && !recorded.has(row.id))
+-    .map((row) => row.id);
+-  if (missing.length > 0) {
+-    errors.push(`provenance.decisions_recorded is missing confirmed ledger decisions: ${missing.join(', ')}`);
+-  }
+-}
+-
+ function checkBriefInner(runDir) {
+   const errors = [];
+   let state = null;
+@@ -102,7 +81,6 @@ function checkBriefInner(runDir) {
+     errors.push(`readiness not_ready${why}`);
+   }
+ 
+-  checkConfirmedDecisions(runDir, status.brief, errors);
+   regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', status.digest, errors);
+   const final = finalFile(runDir);
+   if (final.isFile) {
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/lib/brief-render.mjs`、`packages/bizsim-pack/src/lib/brief-core.mjs`、`packages/bizsim-pack/src/lib/gates/brief.mjs`、`packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`。
-- 实跑证据：`~/Documents/deepseek-harness/default-workspace/runs/case-overseas-expansion/deliverables/FINAL.md` L27–80 与 `assessment/DECISION.json`。
+- 已修路径：`packages/bizsim-pack/src/lib/brief-render.mjs`、`packages/bizsim-pack/src/lib/gates/brief.mjs`、`packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`、`snapshots/surface/assembled.json`、`tests/lib/gates/brief.e2e.mjs`、`tests/helpers/bundle/final.mjs`、`tests/lib/gates/artifact-gates.spec.mjs`。
+- 实跑证据：`tests/lib/gates/brief.e2e.mjs` + `pack.e2e.mjs` + `presets.spec.mjs` + `surface.spec.mjs` + `artifact-gates.spec.mjs` + `did-settlement.e2e.mjs` + `lifecycle.e2e.mjs` + `iteration-binding.e2e.mjs` + `human-control.e2e.mjs` + `candidate-plan.e2e.mjs` + `document-only.test.mjs`（176/176 pass）及 `pnpm typecheck` PASS。

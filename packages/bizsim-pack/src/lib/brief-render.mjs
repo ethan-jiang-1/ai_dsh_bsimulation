@@ -5,6 +5,7 @@ import { assertContainedPath } from './paths.mjs';
 import { readState } from './state.mjs';
 import { writeTransaction } from './write.mjs';
 import { caseFiles, finalFile } from './read.mjs';
+import { decisionRows } from './decisions.mjs';
 import {
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_VERSION,
@@ -105,7 +106,11 @@ function renderCall(brief) {
 function renderCrux(brief) {
   return array(brief.crux).map((item) => {
     const refs = array(item.refs).join(', ') || item.formula_ref || 'no ref';
-    return `- [${item.status}] ${item.claim} — ${item.why} (${refs}; ${item.owner || 'no owner'}/${item.route || 'no route'})`;
+    const hasOwnerRoute = Boolean(item.owner || item.route);
+    const tail = item.status === 'verified' && !hasOwnerRoute
+      ? refs
+      : `${refs}; ${item.owner || 'no owner'}/${item.route || 'no route'}`;
+    return `- [${item.status}] ${item.claim} — ${item.why} (${tail})`;
   }).join('\n');
 }
 
@@ -141,7 +146,15 @@ function renderAgainst(brief) {
 }
 
 function renderGaps(brief) {
-  return array(brief.gaps).map((item) => `- ${item.gap}${item.critical ? ' (critical)' : ''} — ${item.impact}; owner ${item.owner}; route ${item.route_kind}:${item.route}; due ${item.due}`).join('\n') || '- none';
+  return array(brief.gaps).map((item) => {
+    const kind = String(item.route_kind ?? '');
+    const rawRoute = String(item.route ?? '');
+    const prefix = `${kind}:`;
+    const route = kind && rawRoute.toLowerCase().startsWith(prefix.toLowerCase())
+      ? rawRoute.slice(prefix.length).trimStart()
+      : rawRoute;
+    return `- ${item.gap}${item.critical ? ' (critical)' : ''} — ${item.impact}; owner ${item.owner}; route ${kind}:${route}; due ${item.due}`;
+  }).join('\n') || '- none';
 }
 
 function renderInstrument(brief) {
@@ -154,7 +167,6 @@ function renderInstrument(brief) {
     `- analysis: ${instrument.analysis ?? 'missing'}`,
     `- panel: ${panel.nature ?? 'missing'}; ${panel.confidence ?? '?'} on ${panel.scale ?? 'missing scale'}`,
     `- validation: assessment ${validation.assessment ?? 'missing'}; candidate ${validation.candidate ?? 'missing'}; conditions ${conditions}`,
-    `- decisions recorded: ${list(instrument.decisions)}`,
     `- not done: ${instrument.not_done ?? 'missing'}`,
   ].join('\n');
 }
@@ -245,6 +257,18 @@ function targetProblem(runDir, file) {
   return null;
 }
 
+function syncRecordedDecisions(runDir, brief) {
+  const confirmed = decisionRows(runDir)
+    .filter((row) => String(row.status ?? '').toLowerCase() === 'confirmed')
+    .map((row) => row.id);
+  if (confirmed.length === 0) return brief;
+  const current = array(brief.provenance?.decisions_recorded)
+    .map((item) => text(item))
+    .filter(Boolean);
+  const merged = [...new Set([...current, ...confirmed])];
+  return { ...brief, provenance: { ...(brief.provenance ?? {}), decisions_recorded: merged } };
+}
+
 export function writeBrief(runDir, deps = {}) {
   const rename = deps.rename ?? fs.renameSync;
   let brief;
@@ -261,10 +285,16 @@ export function writeBrief(runDir, deps = {}) {
       errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
     };
   }
-  const validation = validateBrief(brief, { runType: state.run_type });
+  let synced;
+  try {
+    synced = syncRecordedDecisions(runDir, brief);
+  } catch (error) {
+    return { ok: false, errors: [error.message] };
+  }
+  const validation = validateBrief(synced, { runType: state.run_type });
   if (validation.errors.length > 0) return { ok: false, errors: validation.errors };
-  const digest = briefDigest(runDir, brief);
-  const block = renderBriefText(brief, digest);
+  const digest = briefDigest(runDir, synced);
+  const block = renderBriefText(synced, digest);
   if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
     return {
       ok: false,
@@ -289,7 +319,7 @@ export function writeBrief(runDir, deps = {}) {
     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
     writes.push({ file, text: replaced });
   }
-  const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
+  const next = { ...synced, provenance: { ...(synced.provenance ?? {}), brief_digest: digest } };
   try {
     writeTransaction(
       runDir,

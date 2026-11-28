@@ -640,3 +640,83 @@ test('a multi-line brief scalar is either rejected or rendered as a readable doc
   assert.match(errors, /call\.confidence_reason.*single line/);
 });
 
+test('brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise', () => {
+  const runDir = assessedRun();
+  appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' });
+
+  const brief = sampleBrief(runDir);
+  brief.crux = [
+    {
+      id: 'K1',
+      claim: 'Cash runway is verified from ledger',
+      why: '12-month cash math',
+      status: 'verified',
+      refs: ['B-001'],
+      formula_ref: 'calc.runway.v1',
+      inputs: ['B-001'],
+      falsifier: 'external cash arrives',
+      owner: '',
+      route: '',
+    },
+    {
+      id: 'K2',
+      claim: 'Pricing sensitivity unverified',
+      why: 'needs buyer quote',
+      status: 'not_verified',
+      refs: ['B-001'],
+      falsifier: 'buyer rejects price',
+      owner: 'analyst',
+      route: 'evidence:quotes',
+    },
+  ];
+  brief.gaps = [
+    {
+      gap: 'DACH willingness to pay',
+      critical: true,
+      impact: 'pricing',
+      owner: 'analyst',
+      route: 'evidence:interviews',
+      route_kind: 'evidence',
+      due: '2026-11-15',
+    },
+    {
+      gap: 'Primary country choice',
+      critical: false,
+      impact: 'channel focus',
+      owner: 'founder',
+      route: 'decision:choose Germany vs NL',
+      route_kind: 'decision',
+      due: '2026-11-20',
+    },
+  ];
+  delete brief.instrument.decisions;
+  brief.provenance.decisions_recorded = ['H0'];
+  writeBriefFile(runDir, brief);
+
+  assert.equal(bsim(['brief', runDir, '--write']).status, 0);
+  const assessmentText = fs.readFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'utf8');
+  assert.doesNotMatch(assessmentText, /evidence:evidence:|decision:decision:/);
+  assert.match(assessmentText, /route evidence:interviews/);
+  assert.match(assessmentText, /route decision:choose Germany vs NL/);
+  assert.doesNotMatch(assessmentText, /no owner\/no route/);
+  assert.match(assessmentText, /\[verified\] Cash runway is verified from ledger — 12-month cash math \(B-001\)/);
+  assert.match(assessmentText, /analyst\/evidence:quotes/);
+  const recordedLines = assessmentText.match(/^- decisions recorded:.*$/gm) ?? [];
+  assert.equal(recordedLines.length, 1, 'decisions recorded should appear once (under Provenance), never under How this run was made');
+  assert.match(recordedLines[0], /DEC-001/);
+
+  mutateState(runDir, (state) => { state.phase = 'reviewed'; });
+  appendDecision(runDir, { type: 'review_route', option: 'finalize', owner: 'human' });
+  const stale = runGate(runDir, 'brief');
+  assert.equal(stale.ok, false);
+  assert.match(stale.errors.join('; '), /DEC-002/);
+
+  assert.equal(bsim(['brief', runDir, '--write']).status, 0);
+  const updated = readBrief(runDir).brief;
+  assert.ok(updated.provenance.decisions_recorded.includes('DEC-001'));
+  assert.ok(updated.provenance.decisions_recorded.includes('DEC-002'));
+  const fresh = runGate(runDir, 'brief');
+  assert.equal(fresh.ok, true, fresh.errors.join('; '));
+});
+
+

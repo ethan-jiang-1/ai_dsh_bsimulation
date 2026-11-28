@@ -11,6 +11,7 @@ import {
 } from '../brief.mjs';
 import { V9_FINAL_SECTIONS } from './final.mjs';
 import { GrammarError } from '../document.mjs';
+import { decisionRows } from '../decisions.mjs';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
 
@@ -55,6 +56,26 @@ export function checkBrief(runDir) {
   }
 }
 
+function checkConfirmedDecisions(runDir, brief, errors) {
+  let rows = [];
+  try {
+    rows = decisionRows(runDir);
+  } catch (error) {
+    errors.push(`decisions/DECISIONS.md: ${error.message}`);
+    return;
+  }
+  const recorded = new Set(
+    (Array.isArray(brief.provenance?.decisions_recorded) ? brief.provenance.decisions_recorded : [])
+      .map((id) => String(id ?? '').trim()),
+  );
+  const missing = rows
+    .filter((row) => String(row.status ?? '').toLowerCase() === 'confirmed' && !recorded.has(row.id))
+    .map((row) => row.id);
+  if (missing.length > 0) {
+    errors.push(`provenance.decisions_recorded is missing confirmed ledger decisions: ${missing.join(', ')}`);
+  }
+}
+
 function checkBriefInner(runDir) {
   const errors = [];
   let state = null;
@@ -81,6 +102,7 @@ function checkBriefInner(runDir) {
     errors.push(`readiness not_ready${why}`);
   }
 
+  checkConfirmedDecisions(runDir, status.brief, errors);
   regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', status.digest, errors);
   const final = finalFile(runDir);
   if (final.isFile) {

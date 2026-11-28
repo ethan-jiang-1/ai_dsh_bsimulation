@@ -33,7 +33,10 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
    `against`, `gaps`, `instrument`, `ask`, and `provenance`. Name the row
    fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
    (or `resolved_by`); `against.red_team[]` uses `failure_mode` +
-   `kill_criterion`; `change[]` uses `current` + `source` (or `reason`). An
+   `kill_criterion`; `change[]` uses `current` + `source` (or `reason`);
+   `gaps[].route` omits repeating `route_kind:`. Decisions belong in
+   `provenance.decisions_recorded` (not `instrument`), and `--write` syncs
+   confirmed `DEC-*` ids from `DECISIONS.md`. Re-run `--write` after H1/H2. An
    older shape (`dissent`, `criterion`, no `current`) renders with `(not
    stated)`; `--write` refuses a template `undefined`. Every number
    carries a unit and a period; every computed number a formula and inputs; an

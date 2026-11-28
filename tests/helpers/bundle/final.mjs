@@ -3,6 +3,7 @@ import path from 'node:path';
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { REGION_START, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
 import { briefBlock, ensureBrief } from '../brief.mjs';
 
 export const FINAL_SECTIONS = [
@@ -62,6 +63,15 @@ export function syncEvidenceHeaders(runDir) {
     text = setHeader(text, 'source_iteration', iteration);
     text = setHeader(text, 'source_basis_digest', basis);
     fs.writeFileSync(assessment, text, 'utf8');
+    if (
+      Number.isInteger(state.run_schema_version)
+      && state.run_schema_version >= 9
+      && fs.existsSync(path.join(runDir, 'assessment/DECISION.json'))
+      && text.includes(REGION_START)
+    ) {
+      const res = writeBrief(runDir);
+      if (!res.ok) throw new Error(`syncEvidenceHeaders writeBrief: ${res.errors.join('; ')}`);
+    }
   }
   const pevA = path.join(runDir, 'pev/a');
   if (fs.existsSync(pevA)) {
