@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BizSim on DSH — Decision Studio &amp; Native UX Prototype</title>
+<style>
+/* ===== Authentic DSH design-platform.css & base.css tokens (Light + Dark) ===== */
+:root {
+  --dsw-radius-xs: 4px;
+  --dsw-radius-sm: 8px;
+  --dsw-radius-md: 12px;
+  --dsw-radius-lg: 16px;
+  --dsw-radius-xl: 20px;
+  --dsw-radius-panel: 28px;
+}
+
+body {
+  --dsw-alias-bg-base: rgb(255, 255, 255);
+  --dsw-alias-bg-layer-1: rgb(255, 255, 255);
+  --dsw-alias-bg-layer-2: rgb(255, 255, 255);
+  --dsw-alias-bg-layer-3: rgb(255, 255, 255);
+  --dsw-alias-bg-module-platform: rgb(245, 246, 247);
+  --dsw-specific-sidebar-fill: rgb(249, 250, 251);
+  --dsw-specific-sidebar-nav-item-active: rgb(235, 238, 242);
+  --dsw-specific-sidebar-nav-item-hover: rgb(241, 243, 245);
+  --dsw-specific-bubble: rgb(237, 243, 254);
+  --dsw-menu-surface-fill: rgba(248, 249, 250, 0.94);
+
+  --dsw-alias-border-l1: rgba(0, 0, 0, 0.04);
+  --dsw-alias-border-l2: rgba(0, 0, 0, 0.10);
+  --dsw-alias-border-l3: rgba(0, 0, 0, 0.12);
+  --dsw-alias-border-l4: rgba(0, 0, 0, 0.16);
+
+  --dsw-alias-label-primary: rgb(15, 17, 21);
+  --dsw-alias-label-primary-foreground: rgb(255, 255, 255);
+  --dsw-alias-label-secondary: rgb(97, 102, 107);
+  --dsw-alias-label-tertiary: rgb(129, 133, 140);
+  --dsw-alias-label-caption: rgb(173, 178, 184);
+
+  --dsw-alias-button-primary-fill: rgb(15, 17, 21);
+  --dsw-alias-button-primary-hover: rgb(67, 69, 74);
+  --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.06);
+  --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.10);
+
+  --dsw-alias-link: rgb(65, 118, 230);
+  --dsw-alias-state-business-primary: rgb(65, 118, 230);
+  --dsw-alias-state-business-tertiary: rgb(228, 237, 253);
+  --dsw-alias-state-success-primary: rgb(34, 197, 94);
+  --dsw-alias-state-success-tertiary: rgb(230, 250, 237);
+  --dsw-alias-state-warn-label: rgb(221, 134, 41);
+  --dsw-alias-state-warn-primary: rgb(245, 158, 11);
+  --dsw-alias-state-warn-tertiary: rgb(254, 245, 231);
+  --dsw-alias-state-error-primary: rgb(236, 19, 19);
+  --dsw-alias-state-error-tertiary: rgba(236, 19, 19, 0.09);
+  --dsw-alias-state-idle-primary: rgb(212, 212, 212);
+
+  --dsw-elevation-panel: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(15, 17, 21, 0.10);
+  --dsw-elevation-soft: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(15, 17, 21, 0.06);
+
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  -webkit-font-smoothing: antialiased;
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: rgb(21, 21, 23);
+  --dsw-alias-bg-layer-1: rgb(35, 35, 36);
+  --dsw-alias-bg-layer-2: rgb(44, 44, 46);
+  --dsw-alias-bg-layer-3: rgb(53, 54, 56);
+  --dsw-alias-bg-module-platform: rgb(38, 39, 42);
+  --dsw-specific-sidebar-fill: rgb(27, 27, 28);
+  --dsw-specific-sidebar-nav-item-active: rgb(53, 54, 56);
+  --dsw-specific-sidebar-nav-item-hover: rgb(44, 44, 46);
+  --dsw-specific-bubble: rgb(40, 49, 66);
+  --dsw-menu-surface-fill: rgba(48, 49, 54, 0.94);
+
+  --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
+  --dsw-alias-border-l4: rgba(255, 255, 255, 0.22);
+
+  --dsw-alias-label-primary: rgb(249, 250, 251);
+  --dsw-alias-label-primary-foreground: rgb(15, 17, 21);
+  --dsw-alias-label-secondary: rgb(207, 211, 214);
+  --dsw-alias-label-tertiary: rgb(151, 157, 166);
+  --dsw-alias-label-caption: rgb(110, 114, 122);
+
+  --dsw-alias-button-primary-fill: rgb(249, 250, 251);
+  --dsw-alias-button-primary-hover: rgb(225, 229, 238);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
+
+  --dsw-alias-link: rgb(122, 170, 255);
+  --dsw-alias-state-business-primary: rgb(122, 170, 255);
+  --dsw-alias-state-business-tertiary: rgb(40, 52, 76);
+  --dsw-alias-state-success-primary: rgb(78, 209, 126);
+  --dsw-alias-state-success-tertiary: rgb(30, 56, 40);
+  --dsw-alias-state-warn-label: rgb(247, 173, 49);
+  --dsw-alias-state-warn-primary: rgb(245, 158, 11);
+  --dsw-alias-state-warn-tertiary: rgb(54, 44, 28);
+  --dsw-alias-state-error-primary: rgb(242, 90, 90);
+  --dsw-alias-state-error-tertiary: rgba(242, 90, 90, 0.14);
+  --dsw-alias-state-idle-primary: rgb(84, 85, 87);
+
+  --dsw-elevation-panel: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --dsw-elevation-soft: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+.app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+/* ===== Prototype top switcher ribbon ===== */
+.proto-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 42px; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 16px;
+  background: var(--dsw-specific-sidebar-fill);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+.proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.proto-badge {
+  font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
+  background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary);
+}
+.proto-tabs { display: flex; gap: 4px; }
+.proto-tab {
+  appearance: none; border: 0; background: transparent; cursor: pointer;
+  padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 500;
+  color: var(--dsw-alias-label-secondary); transition: background 140ms, color 140ms;
+}
+.proto-tab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.proto-tab.active { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+.proto-controls { display: flex; align-items: center; gap: 8px; }
+
+.shell { display: flex; flex: 1; margin-top: 42px; height: calc(100vh - 42px); min-height: 0; }
+
+/* ===== Authentic DSH Buttons, Tags, SegmentedTabs ===== */
+.dsh-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 28px; padding: 0 11px; border: 0; border-radius: var(--dsw-radius-sm);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: background 140ms, opacity 140ms;
+}
+.dsh-btn--primary { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+.dsh-btn--primary:hover { background: var(--dsw-alias-button-primary-hover); }
+.dsh-btn--ghost { background: transparent; color: var(--dsw-alias-label-secondary); }
+.dsh-btn--ghost:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-btn--outline { background: transparent; color: var(--dsw-alias-label-primary); border: 0.5px solid var(--dsw-alias-border-l3); }
+.dsh-btn--outline:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-btn--pill { border-radius: 999px; height: 30px; padding: 0 13px; }
+.dsh-btn--accent { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.dsh-btn--accent:hover { filter: brightness(0.96); }
+
+.dsh-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; height: 20px;
+  border-radius: var(--dsw-radius-xs); font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+.dsh-tag--success { background: var(--dsw-alias-state-success-tertiary); color: var(--dsw-alias-state-success-primary); }
+.dsh-tag--warn { background: var(--dsw-alias-state-warn-tertiary); color: var(--dsw-alias-state-warn-label); }
+.dsh-tag--danger { background: var(--dsw-alias-state-error-tertiary); color: var(--dsw-alias-state-error-primary); }
+.dsh-tag--info { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.dsh-tag--neutral { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot--done { background: var(--dsw-alias-state-success-primary); }
+.dot--ongoing { background: var(--dsw-alias-state-business-primary); box-shadow: 0 0 0 3px var(--dsw-alias-state-business-tertiary); }
+.dot--warn { background: var(--dsw-alias-state-warn-primary); }
+.dot--error { background: var(--dsw-alias-state-error-primary); }
+.dot--idle { background: var(--dsw-alias-state-idle-primary); }
+
+/* Native DSH Grid SegmentedTabs — ZERO indicator drift! */
+.seg-tabs {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform);
+}
+.seg-indicator {
+  position: absolute; top: 3px; bottom: 3px; left: 3px;
+  width: calc((100% - 6px) / 3);
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-3);
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+  pointer-events: none;
+}
+.seg-tab {
+  position: relative; z-index: 1; appearance: none; border: 0; background: transparent;
+  height: 30px; padding: 0 6px; font: inherit; font-size: 12.5px; font-weight: 500;
+  color: var(--dsw-alias-label-secondary); cursor: pointer; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.seg-tab.active { color: var(--dsw-alias-label-primary); font-weight: 600; }
+
+/* ===== Left Sidebar ===== */
+.left-rail {
+  width: 224px; flex-shrink: 0; display: flex; flex-direction: column;
+  background: var(--dsw-specific-sidebar-fill); border-right: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 12px 10px; gap: 4px;
+}
+.left-brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 10px; font-size: 15px; font-weight: 600; }
+.nav-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 10px; border-radius: var(--dsw-radius-sm); border: 0; background: transparent;
+  color: var(--dsw-alias-label-secondary); font: inherit; font-size: 13px; cursor: pointer; text-align: left;
+}
+.nav-item:hover { background: var(--dsw-specific-sidebar-nav-item-hover); color: var(--dsw-alias-label-primary); }
+.nav-item.active { background: var(--dsw-specific-sidebar-nav-item-active); color: var(--dsw-alias-label-primary); font-weight: 500; }
+.nav-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-section { font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-tertiary); padding: 12px 10px 4px; }
+.ws-row { display: flex; align-items: center; gap: 7px; padding: 6px 10px; font-size: 12.5px; color: var(--dsw-alias-label-secondary); }
+.sess-row {
+  display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: var(--dsw-radius-sm);
+  font-size: 12.5px; color: var(--dsw-alias-label-primary); background: var(--dsw-specific-sidebar-nav-item-active);
+}
+
+/* ===== Main Column ===== */
+.main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); overflow: hidden; }
+.conv-header {
+  flex-shrink: 0; padding: 10px 20px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.conv-header-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.conv-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 0; }
+.conv-views { display: flex; gap: 24px; }
+.conv-view-tab {
+  appearance: none; border: 0; background: transparent; padding: 0 0 9px; font: inherit; font-size: 13px; font-weight: 500;
+  color: var(--dsw-alias-label-tertiary); cursor: pointer; position: relative;
+}
+.conv-view-tab.active { color: var(--dsw-alias-state-business-primary); }
+.conv-view-tab.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -0.5px; height: 2px;
+  border-radius: 2px; background: var(--dsw-alias-state-business-primary);
+}
+.scroll-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 36px; scrollbar-gutter: stable; }
+
+/* ===== View 1: Decision Studio (Wide 1120px Multi-Column Executive Canvas) ===== */
+.studio-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.studio-hero {
+  border-radius: var(--dsw-radius-xl); padding: 18px 20px;
+  border: 1px solid var(--dsw-alias-state-warn-primary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 18px;
+}
+@media (max-width: 960px) { .studio-hero { grid-template-columns: 1fr; } }
+.hero-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.hero-headline { font-size: 16px; font-weight: 600; line-height: 1.45; margin: 0 0 8px; color: var(--dsw-alias-label-primary); }
+.hero-sub { font-size: 12.5px; color: var(--dsw-alias-label-secondary); margin: 0 0 12px; }
+.meter { display: inline-flex; gap: 3px; align-items: center; }
+.meter i { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-border-l3); display: inline-block; }
+.meter i.on { background: var(--dsw-alias-state-business-primary); }
+
+.meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-content: start; }
+.meta-kv { background: color-mix(in srgb, var(--dsw-alias-bg-base) 65%, transparent); border-radius: var(--dsw-radius-md); padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); }
+.meta-k { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.meta-v { font-size: 12.5px; font-weight: 600; margin-top: 1px; color: var(--dsw-alias-label-primary); }
+
+.studio-grid-2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 960px) { .studio-grid-2 { grid-template-columns: 1fr; } }
+
+.card {
+  border-radius: var(--dsw-radius-lg); padding: 16px 18px;
+  background: var(--dsw-alias-bg-module-platform);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+}
+.card--plain { background: var(--dsw-alias-bg-base); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); display: flex; align-items: center; gap: 6px; }
+.card-sub { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+
+/* Evidence Coverage Bar */
+.cov-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--dsw-alias-border-l1); gap: 2px; }
+.cov-seg { height: 100%; transition: width 220ms; }
+.cov-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.cov-legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Ref chips with interactive HoverCard */
+.ref-chip {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; height: 19px;
+  border-radius: var(--dsw-radius-xs); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 500;
+  background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary);
+  border: 0; cursor: pointer; vertical-align: middle; margin: 0 2px;
+}
+.ref-chip:hover { filter: brightness(0.95); text-decoration: underline dotted; text-underline-offset: 2px; }
+
+.hovercard {
+  position: fixed; z-index: 120; width: 310px; padding: 12px 14px;
+  border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--dsw-elevation-panel); border: 0; pointer-events: auto;
+  display: none;
+}
+.hovercard.show { display: block; }
+.hc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.hc-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; font-size: 12px; }
+.hc-val { font-size: 15px; font-weight: 600; margin: 2px 0 4px; color: var(--dsw-alias-label-primary); }
+.hc-meta { font-size: 11.5px; color: var(--dsw-alias-label-secondary); display: grid; gap: 2px; }
+
+/* Sensitivity Tornado SVG */
+.sens-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px; align-items: center; gap: 10px; padding: 7px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); font-size: 12px; }
+.sens-row:first-child { border-top: 0; }
+.sens-name { font-weight: 500; color: var(--dsw-alias-label-primary); }
+.sens-sub { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* What-If Interactive Lab */
+.whatif-kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+@media (max-width: 720px) { .whatif-kpi-row { grid-template-columns: repeat(2, 1fr); } }
+.kpi-box {
+  background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md); padding: 10px 12px;
+}
+.kpi-box.danger { border-color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-state-error-tertiary); }
+.kpi-box.ok { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }
+.kpi-label { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.kpi-num { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.kpi-delta { font-size: 11px; margin-top: 2px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.slider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+@media (max-width: 720px) { .slider-grid { grid-template-columns: 1fr; } }
+.slider-item { display: flex; flex-direction: column; gap: 4px; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+.slider-item input[type=range] { width: 100%; accent-color: var(--dsw-alias-state-business-primary); cursor: pointer; }
+
+/* Panel Matrix */
+.panel-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1020px) { .panel-grid { grid-template-columns: repeat(2, 1fr); } }
+.seat-card {
+  background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md); padding: 12px; display: flex; flex-direction: column; gap: 7px;
+}
+.seat-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.seat-list { margin: 0; padding-left: 15px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.seat-list li { margin-bottom: 3px; }
+.seat-kill { font-size: 11px; padding: 6px 8px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-state-error-tertiary); color: var(--dsw-alias-state-error-primary); }
+
+/* Tables */
+.bsim-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bsim-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--dsw-alias-label-tertiary); padding: 6px 8px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
+.bsim-table td { padding: 8px; border-bottom: 0.5px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary); }
+.bsim-table tr:last-child td { border-bottom: 0; }
+
+/* ===== View 2: Chat + ToolView Expert Room + Compact Right Sidebar ===== */
+.chat-layout { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.chat-col { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.chat-stream { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; max-width: 800px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.user-bubble { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radius: var(--dsw-radius-lg); background: var(--dsw-specific-bubble); font-size: 13px; }
+.role-card {
+  border-radius: var(--dsw-radius-md); border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-module-platform); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+}
+.role-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+.role-card-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.role-card-body { font-size: 12px; color: var(--dsw-alias-label-secondary); padding-top: 6px; border-top: 0.5px solid var(--dsw-alias-border-l1); display: none; }
+.role-card.open .role-card-body { display: block; }
+.shimmer { background: linear-gradient(90deg, var(--dsw-alias-label-primary) 25%, var(--dsw-alias-state-business-primary) 50%, var(--dsw-alias-label-primary) 75%); background-size: 200% 100%; -webkit-background-clip: text; color: transparent; animation: shim 2.2s linear infinite; }
+@keyframes shim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.composer-zone { flex-shrink: 0; max-width: 800px; width: 100%; margin: 0 auto; padding: 0 24px 16px; display: flex; flex-direction: column; gap: 8px; }
+.quickstart-dock {
+  border-radius: var(--dsw-radius-lg); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform);
+  box-shadow: var(--dsw-elevation-soft); display: flex; flex-direction: column; gap: 10px;
+}
+.qs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.qs-card {
+  text-align: left; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base); padding: 10px; cursor: pointer; font: inherit; color: inherit;
+  transition: border-color 140ms, background 140ms;
+}
+.qs-card:hover { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+.composer-box {
+  border-radius: var(--dsw-radius-xl); padding: 12px 14px 10px;
+  background: var(--dsw-alias-bg-base); box-shadow: var(--dsw-elevation-soft);
+}
+.composer-box textarea {
+  width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 13.5px; min-height: 44px;
+}
+.composer-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+
+/* Right Sidebar (Unified Compact Cockpit) */
+.right-pane {
+  width: 390px; flex-shrink: 0; border-left: 0.5px solid var(--dsw-alias-border-l2);
+  display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); overflow: hidden;
+}
+.right-head {
+  flex-shrink: 0; height: 42px; padding: 0 14px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.right-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
+.setting-card {
+  border-radius: var(--dsw-radius-md); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-module-platform); display: flex; flex-direction: column; gap: 8px;
+}
+.opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.opt-tile {
+  text-align: left; padding: 8px 10px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base);
+  cursor: pointer; font: inherit; color: inherit;
+}
+.opt-tile.selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+
+/* ===== View 3: Cases Master-Detail (Aligned with ui-schedule) ===== */
+.cases-shell { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.cases-list-pane { flex: 1; min-width: 0; overflow-y: auto; padding: 28px clamp(20px, 4vw, 48px) 48px; }
+.cases-list-inner { max-width: 960px; margin: 0 auto; }
+.cases-detail-pane {
+  width: 44%; max-width: 520px; min-width: 340px; border-left: 0.5px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-base); overflow-y: auto; padding: 18px 20px 28px; display: none;
+}
+.cases-shell.has-detail .cases-detail-pane { display: block; }
+.filter-pills { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.filter-pill {
+  appearance: none; border: 0; border-radius: 999px; height: 28px; padding: 0 12px;
+  background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 13px; cursor: pointer;
+}
+.filter-pill:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.filter-pill.active { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); font-weight: 500; }
+.search-wrap {
+  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; margin-bottom: 18px;
+  border-radius: var(--dsw-radius-md); border: 0.5px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-base);
+}
+.search-wrap input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; }
+.case-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: var(--dsw-radius-md); cursor: pointer;
+  border: 0.5px solid transparent; transition: background 120ms, border-color 120ms;
+}
+.case-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.case-row.selected { background: var(--dsw-alias-state-business-tertiary); border-color: var(--dsw-alias-state-business-primary); }
+.case-q { font-size: 14px; font-weight: 500; color: var(--dsw-alias-label-primary); margin-bottom: 4px; }
+.case-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 200;
+  padding: 8px 16px; border-radius: 999px; background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground); font-size: 12.5px; box-shadow: var(--dsw-elevation-panel);
+  opacity: 0; pointer-events: none; transition: opacity 160ms;
+}
+.toast.show { opacity: 1; }
+
+.view-panel { display: none; flex: 1; min-height: 0; overflow: hidden; }
+.view-panel.active { display: flex; }
+</style>
+</head>
+<body>
+
+<div class="proto-bar">
+  <div class="proto-brand">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>
+    <span>BizSim on DSH · UX/UI 原型实验室</span>
+    <span class="proto-badge">2026-11-28 Research Candidate</span>
+  </div>
+  <div class="proto-tabs" role="tablist">
+    <button class="proto-tab active" data-view="studio">1. 高管决策室 (Decision Studio)</button>
+    <button class="proto-tab" data-view="chat">2. 对话专家现场 + 精简右栏</button>
+    <button class="proto-tab" data-view="cases">3. 案件主从工作台 (Cases)</button>
+    <button class="proto-tab" data-view="compare">4. 痛点前后对照</button>
+  </div>
+  <div class="proto-controls">
+    <button class="dsh-btn dsh-btn--outline" id="themeBtn">深色模式</button>
+  </div>
+</div>
+
+<div class="shell">
+  <!-- Shared DSH Left Sidebar -->
+  <aside class="left-rail">
+    <div class="left-brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>
+      <span>BizSim</span>
+    </div>
+    <button class="dsh-btn dsh-btn--outline dsh-btn--pill" style="width:100%;margin-bottom:6px" onclick="switchToBlankChat()">+ 新推演会话</button>
+    <button class="nav-item" id="nav-cases" onclick="setView('cases')">
+      <span class="nav-label">🧭 案件</span>
+      <span class="dsh-tag dsh-tag--warn">2 待决定</span>
+    </button>
+    <button class="nav-item active" id="nav-studio" onclick="setView('studio')">
+      <span class="nav-label">📊 当前决策室</span>
+    </button>
+    <button class="nav-item" id="nav-chat" onclick="setView('chat')">
+      <span class="nav-label">💬 专家推演现场</span>
+    </button>
+    <div class="nav-section">工作区</div>
+    <div class="ws-row">📁 nordic-desk-expansion</div>
+    <div class="sess-row"><span class="dot dot--warn"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">DACH 市场扩张评估</span></div>
+  </aside>
+
+  <!-- ==================== VIEW 1: DECISION STUDIO ==================== -->
+  <section class="view-panel active" id="panel-studio">
+    <div class="main-area">
+      <div class="conv-header">
+        <div class="conv-header-top">
+          <div class="conv-title">
+            <span>DACH 市场扩张：立即重投入还是 12 个月限量试点？</span>
+            <span class="dsh-tag dsh-tag--neutral">BizSim Lead</span>
+            <span class="dsh-tag dsh-tag--warn">待你决定：H2 采纳决定</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="dsh-btn dsh-btn--ghost" onclick="openDocToast('deliverables/FINAL.md')">分屏预览 FINAL</button>
+            <button class="dsh-btn dsh-btn--primary" onclick="jumpToChatDecision()">回到对话拍板 →</button>
+          </div>
+        </div>
+        <div class="conv-views">
+          <button class="conv-view-tab" onclick="setView('chat')">对话</button>
+          <button class="conv-view-tab" onclick="showToast('轨迹视图（DSH 原生 Trajectory）')">轨迹</button>
+          <button class="conv-view-tab active">决策</button>
+        </div>
+      </div>
+
+      <div class="scroll-pane">
+        <div class="studio-wrap">
+          <!-- Executive Call Hero -->
+          <div class="studio-hero">
+            <div>
+              <div class="hero-top">
+                <span class="dsh-tag dsh-tag--warn" style="font-size:12px;height:24px;padding:0 10px">有条件进入 · Conditional Go</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)">
+                  置信度：中 <span class="meter"><i class="on"></i><i class="on"></i><i></i></span>
+                </span>
+                <span class="dsh-tag dsh-tag--neutral">决策评审 · case-dach-pilot</span>
+              </div>
+              <p class="hero-headline">当前现金跑道可支撑 6 个月限量试点（月净烧钱封顶 €13.3k），但 DACH 支付意愿与真实流失率尚未核实，不建议全量铺开。</p>
+              <p class="hero-sub">
+                依据：<button class="ref-chip" data-ref="B-001">B-001</button> 起始现金 €600k、
+                <button class="ref-chip" data-ref="B-008">B-008</button> 月固定成本 €45k、
+                <button class="ref-chip" data-ref="B-005">B-005</button> 假设月流失 2.5%（未证实）。
+                <strong>反向条件：</strong>若拿到 ≥€250k 外部承诺资金且试点期月流失 &lt; 3%，可切回加速扩张。
+              </p>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                <span class="dsh-tag dsh-tag--danger">关键放行条件 1 未满足：试点止损线与退出机制未签字</span>
+                <span class="dsh-tag dsh-tag--warn">关键放行条件 2 待验证：15 家 DACH 工作室付费意愿访谈</span>
+              </div>
+            </div>
+            <div class="meta-grid">
+              <div class="meta-kv"><div class="meta-k">决策负责人</div><div class="meta-v">Founder / CEO</div></div>
+              <div class="meta-kv"><div class="meta-k">决策时点</div><div class="meta-v">签约 DACH 渠道前</div></div>
+              <div class="meta-kv"><div class="meta-k">可逆性与复查日</div><div class="meta-v">可逆（双向门）· 2026-12-30</div></div>
+              <div class="meta-kv"><div class="meta-k">决策偏好（Criteria）</div><div class="meta-v">现金安全优先 · 均衡风险</div></div>
+              <div class="meta-kv" style="grid-column:1/-1">
+                <div class="meta-k">证据覆盖（18 条 Basis）· 独立评审 4 席 · PEV-A 通过</div>
+                <div class="cov-bar" style="margin-top:6px">
+                  <div class="cov-seg" style="width:61%;background:var(--dsw-alias-state-success-primary)" title="可用 11"></div>
+                  <div class="cov-seg" style="width:22%;background:var(--dsw-alias-state-warn-primary)" title="有条件 4"></div>
+                  <div class="cov-seg" style="width:11%;background:var(--dsw-alias-state-error-primary)" title="缺失 2"></div>
+                  <div class="cov-seg" style="width:6%;background:var(--dsw-alias-state-idle-primary)" title="冲突 1"></div>
+                </div>
+                <div class="cov-legend">
+                  <span><i class="dot dot--done"></i>可用 11</span>
+                  <span><i class="dot dot--warn"></i>有条件 4</span>
+                  <span><i class="dot dot--error"></i>缺失 2</span>
+                  <span><i class="dot dot--idle"></i>冲突 1</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Sensitivity Tornado + Interactive Read-Only What-If Lab -->
+          <div class="studio-grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">最可能改变判断的变量（敏感性临界阈值）</div>
+                <span class="card-sub">按 12 个月末现金影响排序</span>
+              </div>
+              <div id="tornadoContainer"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">What-If 交互试算器 <span class="dsh-tag dsh-tag--info">本地只读 · 不改案件</span></div>
+                <div style="display:flex;gap:6px">
+                  <button class="dsh-btn dsh-btn--ghost" id="resetWhatIf">重置基准</button>
+                  <button class="dsh-btn dsh-btn--accent" id="askWhatIf">带参数回对话追问</button>
+                </div>
+              </div>
+              <div class="whatif-kpi-row" id="whatIfKpis"></div>
+              <div class="slider-grid" id="whatIfSliders"></div>
+            </div>
+          </div>
+
+          <!-- Row 3: Expert Panel Spectrum & 4-Seat Comparison -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">独立专家评审团（4 席 · 保留分歧不求平均）</div>
+              <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+                <span class="dsh-tag dsh-tag--success">支持 1</span>
+                <span class="dsh-tag dsh-tag--warn">有条件 2</span>
+                <span class="dsh-tag dsh-tag--danger">反对 1</span>
+              </div>
+            </div>
+            <div class="cov-bar" style="height:6px;margin-bottom:14px">
+              <div class="cov-seg" style="width:25%;background:var(--dsw-alias-state-success-primary)"></div>
+              <div class="cov-seg" style="width:50%;background:var(--dsw-alias-state-warn-primary)"></div>
+              <div class="cov-seg" style="width:25%;background:var(--dsw-alias-state-error-primary)"></div>
+            </div>
+            <div class="panel-grid" id="panelGrid"></div>
+          </div>
+
+          <!-- Row 4: Scenarios Matrix + Red Team & Gaps -->
+          <div class="studio-grid-2">
+            <div class="card card--plain">
+              <div class="card-head">
+                <div class="card-title">情景矩阵（Scenario Matrix）</div>
+                <button class="dsh-btn dsh-btn--ghost" onclick="openDocToast('scenarios/SCENARIOS.md')">打开 SCENARIOS.md</button>
+              </div>
+              <table class="bsim-table">
+                <thead><tr><th>情景</th><th>12 月末现金</th><th>可观察触发条件</th><th>负责人</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>基准 (Base)</strong></td><td>€119,264</td><td>月流失 ≤ 2.5%，第 9 月伙伴渠道起量</td><td>Founder</td></tr>
+                  <tr><td><strong style="color:var(--dsw-alias-state-success-primary)">上行 (Upside)</strong></td><td>€248,400</td><td>付费工作室 ≥ 160 家，客单价提升至 €35/席</td><td>Head of Sales</td></tr>
+                  <tr><td><strong style="color:var(--dsw-alias-state-error-primary)">下行 (Downside)</strong></td><td style="color:var(--dsw-alias-state-error-primary)">-€42,100</td><td>月流失 ≥ 5% 或 DACH 销售周期 &gt; 6 个月</td><td>CFO</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card card--plain">
+              <div class="card-head">
+                <div class="card-title">未决缺口与红队止损线</div>
+                <span class="card-sub">3 条关键缺口</span>
+              </div>
+              <table class="bsim-table">
+                <thead><tr><th>缺口 / 止损项</th><th>影响</th><th>补数路径 &amp; 负责人</th><th>期限</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>DACH 付费意愿</strong> <span class="dsh-tag dsh-tag--danger">关键</span></td><td>定价与转化率</td><td>15 家目标客户访谈 · Analyst</td><td>12-05</td></tr>
+                  <tr><td><strong>会计事务所分润比例</strong> <span class="dsh-tag dsh-tag--warn">重要</span></td><td>渠道 CAC 与毛利</td><td>2 份意向书条款核验 · Founder</td><td>12-10</td></tr>
+                  <tr><td><strong>红队止损线</strong></td><td>现金断裂风险</td><td>连续 2 月流失 &gt; 4.5% 立即冻结投放</td><td>持续</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Bottom Human Decision Reminder -->
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:13px;font-weight:600">你的决定（H2 采纳决定 · 本面只读，拍板留在对话原生决策卡）</div>
+              <div style="font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:2px">
+                可选：1. 附条件采纳限量试点（推荐） · 2. 修订条件后采纳 · 3. 退回看候选方案 · 4. 拒绝本次扩张
+              </div>
+            </div>
+            <button class="dsh-btn dsh-btn--primary dsh-btn--pill" onclick="jumpToChatDecision()">切回对话完成 H2 拍板 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: CHAT + LIVE EXPERT ROOM + COMPACT RIGHT COCKPIT ==================== -->
+  <section class="view-panel" id="panel-chat">
+    <div class="chat-layout">
+      <div class="chat-col">
+        <div class="conv-header">
+          <div class="conv-header-top">
+            <div class="conv-title">
+              <span>DACH 市场扩张评估</span>
+              <span class="dsh-tag dsh-tag--neutral">BizSim Lead</span>
+              <button class="dsh-btn dsh-btn--outline" id="toggleBlankBtn" onclick="toggleBlankMode()">切换到：空白冷启动态</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="dsh-tag dsh-tag--warn">● BizSim · 有条件进入</span>
+            </div>
+          </div>
+          <div class="conv-views">
+            <button class="conv-view-tab active">对话</button>
+            <button class="conv-view-tab" onclick="showToast('轨迹视图')">轨迹</button>
+            <button class="conv-view-tab" onclick="setView('studio')">决策</button>
+          </div>
+        </div>
+
+        <div class="chat-stream" id="chatStream"></div>
+
+        <div class="composer-zone">
+          <!-- Blank-session Quickstart OR Bound Progress Dock -->
+          <div id="dockContainer"></div>
+
+          <div class="composer-box">
+            <textarea id="composerInput" placeholder="回复 H2 决定、追问任意 B-* 假设，或直接贴入新的 BP…"></textarea>
+            <div class="composer-tools">
+              <div style="display:flex;gap:6px;align-items:center">
+                <button class="dsh-btn dsh-btn--ghost" onclick="showToast('/bizsim · /pace 原生命令菜单')">+</button>
+                <button class="dsh-btn dsh-btn--ghost" onclick="selectRightTab('settings')">设置 · 中速 ▾</button>
+              </div>
+              <button class="dsh-btn dsh-btn--primary dsh-btn--pill" onclick="showToast('原型演示：实际运行时由 DSH 原生 Composer 发送，BizSim 绝不自动提交')">发送 ↑</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Compact Right Sidebar (Fixed Single Header + Aligned Grid SegmentedTabs) -->
+      <aside class="right-pane" id="rightPane">
+        <div class="right-head">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0">
+            <span style="font-weight:600;white-space:nowrap">BizSim</span>
+            <span style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">决策评审 · case-dach-pilot</span>
+            <span class="dsh-tag dsh-tag--warn">有缺口</span>
+          </div>
+          <span style="font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap">3 分钟前</span>
+        </div>
+        <div style="padding:10px 14px 0">
+          <div class="seg-tabs" role="tablist" aria-label="BizSim">
+            <span class="seg-indicator" id="segIndicator"></span>
+            <button class="seg-tab active" data-rtab="brief" onclick="selectRightTab('brief')">简报</button>
+            <button class="seg-tab" data-rtab="process" onclick="selectRightTab('process')">过程</button>
+            <button class="seg-tab" data-rtab="settings" onclick="selectRightTab('settings')">设置</button>
+          </div>
+        </div>
+        <div class="right-body" id="rightBody"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: CASES MASTER-DETAIL (ui-schedule aligned) ==================== -->
+  <section class="view-panel" id="panel-cases">
+    <div class="cases-shell" id="casesShell">
+      <div class="cases-list-pane">
+        <div class="cases-list-inner">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px">
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <h1 style="margin:0;font-size:20px;font-weight:500">案件</h1>
+              <span style="font-size:12.5px;color:var(--dsw-alias-label-tertiary)" id="casesCount"></span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="dsh-btn dsh-btn--ghost" onclick="showToast('已刷新项目工作区案件')">刷新</button>
+              <button class="dsh-btn dsh-btn--primary dsh-btn--pill" onclick="switchToBlankChat()">+ 新建推演</button>
+            </div>
+          </div>
+
+          <div class="filter-pills" id="caseFilters">
+            <button class="filter-pill active" data-filter="all">全部</button>
+            <button class="filter-pill" data-filter="needsYou">待你决定</button>
+            <button class="filter-pill" data-filter="active">进行中</button>
+            <button class="filter-pill" data-filter="closed">已关闭</button>
+          </div>
+
+          <div class="search-wrap">
+            <span style="color:var(--dsw-alias-label-tertiary)">🔍</span>
+            <input id="caseSearch" type="search" placeholder="搜索决策问题、案件或项目工作区…" />
+          </div>
+
+          <div id="casesList"></div>
+        </div>
+      </div>
+
+      <aside class="cases-detail-pane" id="casesDetail"></aside>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 4: BEFORE vs AFTER ==================== -->
+  <section class="view-panel" id="panel-compare">
+    <div class="main-area">
+      <div class="scroll-pane">
+        <div class="studio-wrap">
+          <h2 style="margin:0 0 4px;font-size:18px;font-weight:600">Round 1 遗留痛点 → 本轮方案对比</h2>
+          <p style="margin:0 0 8px;color:var(--dsw-alias-label-secondary)">每一项均严格立足 `vendor/dsh` 原生能力、零第三方依赖、零破坏 `bsim` 单一状态写者契约。</p>
+          <div class="card card--plain">
+            <table class="bsim-table">
+              <thead><tr><th style="width:180px">维度</th><th>Round 1 现状（实图可证）</th><th>本轮重构（可在本原型直接体验）</th></tr></thead>
+              <tbody>
+                <tr><td><strong>SegmentedTabs 滑块</strong></td><td>覆写为 `display: flex` 导致白底滑块飘到右侧空白处（J10/J13）</td><td>恢复原生 Grid + 短标签（`简报/过程/设置`），滑块 100% 对齐</td></tr>
+                <tr><td><strong>按钮与胶囊体系</strong></td><td>`DshButton` 叠 `.bsim-button` 打回蓝细框；`--dsw-radius-full` 失效成方框</td><td>移除覆写恢复 DSH 原生填充/ghost 按钮；真 `999px` 胶囊 + 无边框浮层阴影</td></tr>
+                <tr><td><strong>右侧栏头部</strong></td><td>Tab + `CockpitHub` 头 + `SegmentedTabs` + 子页头 4 层套娃占 155px</td><td>合为单层紧凑顶栏 + 页签，首屏多出 ~55px 真内容区</td></tr>
+                <tr><td><strong>全屏决策室</strong></td><td>720px 单列纯文字拼接，无图表、无 `criteria`、无专家风险与止损</td><td>1120px 多栏 Decision Studio + 纯 SVG 图表 + 专家矩阵 + What-If 只读试算 + `openView('chat')` 回对话</td></tr>
+                <tr><td><strong>多代理推演期</strong></td><td>聊天流刷满 `Tool call · analyst/panelist` 黑盒折叠行</td><td>`tool.call.toolview` 专家会议现场实时卡（角色、进度、立场、分屏看子会话）</td></tr>
+                <tr><td><strong>冷启动与收口</strong></td><td>空白会话只写编程提示词；`FINAL.md` 预览无业务快捷动作</td><td>空白 `Lead` 会话 `input.dock` 3 场景启动条；`FINAL.md` 预览顶栏「回到简报 / 复制一页纸」</td></tr>
+                <tr><td><strong>案件总览 Cases</strong></td><td>每行大标题都是 `project`；未选时右侧空 42% 灰盒</td><td>对齐 `ui-schedule`：未选居中 960px 满宽、决策问题作主标题、点选展开预览</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Shared Interactive HoverCard for B-*/SRC-* -->
+<div class="hovercard" id="hoverCard"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== Realistic Complex Business Case Fixture =====
+const BASIS = {
+  'B-001': { id:'B-001', label:'起始现金', value:'600,000', unit:'EUR', scope:'month 0', status:'usable', materiality:'decision_critical', source:'SRC-1 (BP §4)', note:'账面可用现金余额，未含信用额度' },
+  'B-003': { id:'B-003', label:'12 个月目标客户数', value:'120', unit:'studios', scope:'month 12', status:'conditional', materiality:'decision_critical', source:'SRC-1 (BP §4)', note:'依赖第 9 月会计事务所伙伴渠道起量' },
+  'B-004': { id:'B-004', label:'获客成本 (CAC)', value:'420', unit:'EUR', scope:'per studio', status:'conditional', materiality:'scenario_material', source:'SRC-1 (BP §4)', note:'仅覆盖创始人直销期，未含伙伴分润' },
+  'B-005': { id:'B-005', label:'月客户流失率', value:'2.5', unit:'%', scope:'monthly', status:'missing', materiality:'decision_critical', source:'SRC-1 (BP §4)', note:'BP 声称 2.5% 但无历史留存数据佐证' },
+  'B-008': { id:'B-008', label:'月固定成本', value:'45,000', unit:'EUR/mo', scope:'monthly', status:'usable', materiality:'decision_critical', source:'SRC-1 (BP §4)', note:'含 6 人团队薪资与基础云成本' },
+  'B-009': { id:'B-009', label:'单工作室月收入 (ARPU)', value:'232', unit:'EUR/mo', scope:'monthly', status:'usable', materiality:'scenario_material', source:'SRC-1 (BP §2)', note:'€29/席 × 平均 8 席 = €232/月' },
+};
+
+const SENSITIVITY = [
+  { variable:'月客户流失率', ref:'B-005', current:'2.5%/月', threshold:'< 4.5%/月', effect:-148000, pct:100, dir:'neg', unit:'EUR', period:'12m' },
+  { variable:'起始可用现金', ref:'B-001', current:'€600k', threshold:'≥ €500k', effect:119264, pct:81, dir:'pos', unit:'EUR', period:'m0' },
+  { variable:'12 月新增客户数', ref:'B-003', current:'120 家', threshold:'≥ 95 家', effect:92400, pct:62, dir:'pos', unit:'EUR', period:'12m' },
+  { variable:'DACH 获客成本', ref:'B-004', current:'€420', threshold:'≤ €780', effect:-64800, pct:44, dir:'neg', unit:'EUR', period:'12m' },
+  { variable:'单工作室 ARPU', ref:'B-009', current:'€232/月', threshold:'≥ €195/月', effect:53100, pct:36, dir:'pos', unit:'EUR', period:'12m' },
+];
+
+const PANEL = [
+  { lens:'CFO · 财务席', verdict:'反对', tone:'danger', conf:4, strengths:['毛利率 82% 具备软件杠杆','双向门试点可设硬预算上限'], risks:['流失率若达 5%，第 10 月现金跌破安全垫','未计入 DACH 本地合规与销售薪资'], kill:'连续 2 个月净烧钱 > €52k 或流失 > 4.5%', dissent:'在未获外部承诺资金前，反对启动任何全量市场投放。' },
+  { lens:'CMO · 市场增长席', verdict:'有条件', tone:'warn', conf:3, strengths:['设计工作室高频协作切口清晰','会计事务所渠道杠杆强'], risks:['DACH 客户采购周期显著长于北欧','缺乏 15 家目标客户的付费意愿一手访谈'], kill:'30 天冷启访谈付费转化意向 < 20%', dissent:'仅支持先做 6 周轻量需求验证，不签年度渠道保底。' },
+  { lens:'COO · 运营交付席', verdict:'有条件', tone:'warn', conf:4, strengths:['现有 6 人团队可支撑 ≤ 80 家试点客户','产品无需年内部署私有化'], risks:['创始人同时承担直销与客服，超过 100 家将过载','缺乏德语一线技术支持'], kill:'试点客户首月工单响应 > 24h', dissent:'要求将试点上限锁定在 50 家工作室并设专职支持预案。' },
+  { lens:'行业客户代表席', verdict:'支持', tone:'success', conf:3, strengths:['跨客户文件交付与项目利润追踪痛点真实','€232/月相对工作室人力成本极易过审'], risks:['若缺少与主流财务软件集成，留存会迅速滑坡'], kill:'核心文件交接周活 < 40%', dissent:'' },
+];
+
+const CASES = [
+  { id:'case-dach-pilot', ws:'nordic-desk-expansion', question:'DACH 市场扩张：立即重投入还是 12 个月限量试点？', phase:'已评审', updated:'3 分钟前', group:'needsYou', hitl:'H2 采纳决定', rec:'有条件进入', tone:'warn', gaps:3, linked:true },
+  { id:'case-pricing-tier', ws:'nordic-desk-expansion', question:'企业版定价从 €29/席上调至 €39/席是否会导致续费崩盘？', phase:'已评审', updated:'2 小时前', group:'needsYou', hitl:'H1 路线选择', rec:'进入', tone:'success', gaps:1, linked:true },
+  { id:'case-east-dc', ws:'acme-supply-chain', question:'华东区域仓：立即自建还是先租赁过渡 18 个月？', phase:'已模拟', updated:'昨天', group:'active', hitl:null, rec:'未就绪', tone:'neutral', gaps:2, linked:true },
+  { id:'case-ai-addon', ws:'nordic-desk-expansion', question:'是否单独推出 AI 自动报价插件作为第二增长曲线？', phase:'已关闭', updated:'4 天前', group:'closed', hitl:null, rec:'不进入', tone:'danger', gaps:0, linked:false },
+];
+
+// ===== Render Sensitivity Tornado =====
+function renderTornado() {
+  const el = document.getElementById('tornadoContainer');
+  el.innerHTML = SENSITIVITY.map(s => {
+    const color = s.dir === 'neg' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)';
+    const sign = s.effect >= 0 ? '+' : '';
+    return `
+      <div class="sens-row">
+        <div>
+          <div class="sens-name">${s.variable} <button class="ref-chip" data-ref="${s.ref}">${s.ref}</button></div>
+          <div class="sens-sub">当前 ${s.current} · 红线 ${s.threshold}</div>
+        </div>
+        <svg width="100%" height="22" viewBox="0 0 240 22" preserveAspectRatio="none" aria-label="${s.variable}">
+          <rect x="0" y="7" width="240" height="8" rx="4" fill="var(--dsw-alias-border-l1)"/>
+          <rect x="0" y="7" width="${Math.round(s.pct * 2.2)}" height="8" rx="4" fill="${color}" opacity="0.82"/>
+          <line x1="168" y1="2" x2="168" y2="20" stroke="var(--dsw-alias-state-error-primary)" stroke-width="1.2" stroke-dasharray="3 2"/>
+        </svg>
+        <div class="sens-val" style="color:${color}">${sign}€${Math.abs(s.effect).toLocaleString()}</div>
+      </div>`;
+  }).join('');
+}
+
+// ===== What-If Calculator (Isomorphic with src/lib/calc.mjs) =====
+const BASE_WI = { cash: 600000, burn: 45000, customers: 120, arpu: 232, cac: 420, churn: 2.5 };
+let wi = { ...BASE_WI };
+
+function calcMetrics(v) {
+  const runway = +(v.cash / v.burn).toFixed(2);
+  const mrr = +(v.customers * v.arpu).toFixed(0);
+  const lifetime = +(100 / Math.max(v.churn, 0.5)).toFixed(1);
+  const ltv = +(v.arpu * 0.82 * lifetime).toFixed(0);
+  const ltvCac = +(ltv / Math.max(v.cac, 1)).toFixed(1);
+  const endCash = Math.round(v.cash + (mrr * 0.82 * 6.5) - (v.burn * 12) - (v.customers * v.cac));
+  return { runway, mrr, ltv, ltvCac, endCash };
+}
+
+function renderWhatIf() {
+  const base = calcMetrics(BASE_WI);
+  const cur = calcMetrics(wi);
+  const kpiEl = document.getElementById('whatIfKpis');
+  const dRunway = +(cur.runway - base.runway).toFixed(2);
+  const dCash = cur.endCash - base.endCash;
+  kpiEl.innerHTML = `
+    <div class="kpi-box ${cur.runway < 10 ? 'danger' : 'ok'}">
+      <div class="kpi-label">现金跑道 (calc.runway.v1)</div>
+      <div class="kpi-num">${cur.runway} 月</div>
+      <div class="kpi-delta">${dRunway >= 0 ? '+' : ''}${dRunway} 月 · 红线 ≥10月</div>
+    </div>
+    <div class="kpi-box ${cur.endCash < 0 ? 'danger' : ''}">
+      <div class="kpi-label">12 月末现金估算</div>
+      <div class="kpi-num">€${cur.endCash.toLocaleString()}</div>
+      <div class="kpi-delta">${dCash >= 0 ? '+' : '-'}€${Math.abs(dCash).toLocaleString()} vs 基准</div>
+    </div>
+    <div class="kpi-box ${cur.ltvCac < 3 ? 'danger' : 'ok'}">
+      <div class="kpi-label">LTV / CAC (calc.ltv.v1)</div>
+      <div class="kpi-num">${cur.ltvCac}x</div>
+      <div class="kpi-delta">LTV €${cur.ltv.toLocaleString()} · 红线 ≥3x</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">12 月 MRR (calc.revenue.v1)</div>
+      <div class="kpi-num">€${cur.mrr.toLocaleString()}</div>
+      <div class="kpi-delta">${wi.customers} 家 × €${wi.arpu}</div>
+    </div>`;
+
+  const sliders = [
+    { key:'cash', ref:'B-001', label:'起始现金 (EUR)', min:300000, max:900000, step:25000, fmt:v=>'€'+v.toLocaleString() },
+    { key:'burn', ref:'B-008', label:'月固定成本 (EUR)', min:30000, max:70000, step:1000, fmt:v=>'€'+v.toLocaleString() },
+    { key:'churn', ref:'B-005', label:'月流失率 (%)', min:1.0, max:8.0, step:0.5, fmt:v=>v.toFixed(1)+'%' },
+    { key:'customers', ref:'B-003', label:'12 月客户数 (家)', min:50, max:200, step:5, fmt:v=>v+' 家' },
+  ];
+  const sEl = document.getElementById('whatIfSliders');
+  if (!sEl.dataset.mounted) {
+    sEl.dataset.mounted = '1';
+    sEl.innerHTML = sliders.map(s => `
+      <div class="slider-item">
+        <div class="slider-head">
+          <span>${s.label} <button class="ref-chip" data-ref="${s.ref}">${s.ref}</button></span>
+          <strong id="val-${s.key}">${s.fmt(wi[s.key])}</strong>
+        </div>
+        <input type="range" id="rng-${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${wi[s.key]}" />
+      </div>`).join('');
+    sliders.forEach(s => {
+      document.getElementById('rng-' + s.key).addEventListener('input', e => {
+        wi[s.key] = Number(e.target.value);
+        document.getElementById('val-' + s.key).textContent = s.fmt(wi[s.key]);
+        renderWhatIf();
+      });
+    });
+  } else {
+    sliders.forEach(s => {
+      document.getElementById('rng-' + s.key).value = wi[s.key];
+      document.getElementById('val-' + s.key).textContent = s.fmt(wi[s.key]);
+    });
+  }
+}
+
+document.getElementById('resetWhatIf').addEventListener('click', () => { wi = { ...BASE_WI }; renderWhatIf(); showToast('已重置为基准情景参数'); });
+document.getElementById('askWhatIf').addEventListener('click', () => {
+  const cur = calcMetrics(wi);
+  const text = `请基于以下 What-If 试算假设评估对 DACH 试点的结论影响（不直接修改 state）：起始现金 €${wi.cash.toLocaleString()}、月固定成本 €${wi.burn.toLocaleString()}、月流失率 ${wi.churn}%、12 月客户 ${wi.customers} 家（估算跑道 ${cur.runway} 月、LTV/CAC ${cur.ltvCac}x）。`;
+  setView('chat');
+  blankMode = false;
+  renderChat();
+  const ta = document.getElementById('composerInput');
+  ta.value = text;
+  ta.focus();
+  showToast('已通过 openView("chat") + setDraft() 预填追问草稿（未自动发送）');
+});
+
+// ===== Render Panel Matrix =====
+function renderPanel() {
+  document.getElementById('panelGrid').innerHTML = PANEL.map(p => `
+    <div class="seat-card">
+      <div class="seat-head">
+        <strong>${p.lens}</strong>
+        <span class="dsh-tag dsh-tag--${p.tone}">${p.verdict} · ${p.conf}/5</span>
+      </div>
+      <div style="font-size:11px;color:var(--dsw-alias-label-tertiary)">核心风险</div>
+      <ul class="seat-list">${p.risks.map(r => `<li>${r}</li>`).join('')}</ul>
+      <div class="seat-kill"><strong>止损条件：</strong>${p.kill}</div>
+      ${p.dissent ? `<div style="font-size:11.5px;color:var(--dsw-alias-label-secondary)"><strong>分歧：</strong>${p.dissent}</div>` : ''}
+      <div style="margin-top:auto;padding-top:4px">
+        <button class="dsh-btn dsh-btn--ghost" style="width:100%" onclick="showToast('分屏打开 dsh-resource://subagentchat/session/${p.lens.split(' ')[0].toLowerCase()}')">侧栏看该专家推导过程 ↗</button>
+      </div>
+    </div>`).join('');
+}
+
+// ===== Chat + Live Expert Room (tool.call.toolview) + Blank Quickstart =====
+let blankMode = false;
+function renderChat() {
+  const stream = document.getElementById('chatStream');
+  const dock = document.getElementById('dockContainer');
+  document.getElementById('toggleBlankBtn').textContent = blankMode ? '切回：进行中案件态' : '切换到：空白冷启动态';
+  if (blankMode) {
+    stream.innerHTML = `
+      <div style="margin:auto;text-align:center;max-width:460px;padding:40px 0">
+        <div style="display:inline-flex;align-items:center;gap:10px;font-size:24px;font-weight:600;margin-bottom:8px">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>
+          <span>探索未至之境</span><span class="dsh-tag dsh-tag--info">预览版</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--dsw-alias-label-tertiary)">不替换 DSH Hero 骨架，只在空白 Lead 会话通过 conversation.input.dock 提供零摩擦商业启动引导</div>
+      </div>`;
+    dock.innerHTML = `
+      <div class="quickstart-dock">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:12px;font-weight:600">🧭 开始一次受治理商业推演（贴入或拖入 BP 文件，Lead 经 H0 确认后立项）</span>
+          <button class="dsh-btn dsh-btn--ghost" onclick="blankMode=false;renderChat()">收起</button>
+        </div>
+        <div class="qs-grid">
+          <button class="qs-card" onclick="fillTemplate('quick')">
+            <div style="font-weight:600;margin-bottom:3px">⚡ 快速评审</div>
+            <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">半天口径 · Lead + 2 分析师 + 红队，直接抓最致命假设</div>
+          </button>
+          <button class="qs-card" onclick="fillTemplate('stress')">
+            <div style="font-weight:600;margin-bottom:3px">🧪 压力测试</div>
+            <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">2–3 天口径 · 3 情景模型 + 红队 + 3 席独立评审团</div>
+          </button>
+          <button class="qs-card" onclick="fillTemplate('decision')">
+            <div style="font-weight:600;margin-bottom:3px">🏛 投委会决策评审</div>
+            <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">完整深度 · 5 席专家团 + 候选方案 + PEV 独立复核</div>
+          </button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  stream.innerHTML = `
+    <div class="user-bubble">请对附件 Nordic Desk 商业计划做一次决策评审：我们是否应该在 Q1 立即进军 DACH 市场，还是先做限量试点？</div>
+    <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary)">【第 4/6 步 · 独立评审与验证进行中】以下为 <code>tool.call.toolview</code> 接管 4 个角色子代理后的「专家会议现场」实时卡片（点击展开）：</div>
+    ${[
+      { role:'Analyst · 财务分析师', state:'done', badge:'已完成', tone:'success', desc:'拆解单位经济模型、12 个月现金跑道与盈亏平衡点', out:'work/finance.md', sub:'sub-fin-01', detail:'已按 calc.runway.v1 复算：基准跑道 13.33 月，若月流失升至 5% 则第 10 月现金跌破 €50k 安全垫。引用 B-001 / B-008 / B-005。' },
+      { role:'Critic · 红队审查', state:'done', badge:'3 条击穿条件', tone:'danger', desc:'挑战 BP 流失率与 DACH 渠道起量假设', out:'work/red-team.md', sub:'sub-crit-02', detail:'定位 3 条致命失效模式：1) 2.5% 流失率无历史来源；2) 会计事务所渠道未计入分成；3) 创始人兼任销售客服在 >100 家时过载。' },
+      { role:'Panelist · CFO 独立评审席', state:'done', badge:'反对 · 4/5', tone:'danger', desc:'独立财务风险裁决（不互看其他评审）', out:'panel/verdicts/cfo.json', sub:'sub-cfo-03', detail:'在未获外部承诺资金前反对全量投入，建议以 €13.3k/月净烧钱封顶做 6 个月双向门试点。' },
+      { role:'Validator · PEV-A 独立复核', state:'ongoing', badge:'复核中…', tone:'info', desc:'逐条验证 Basis 摘要、D-ID 证据链与 calc 数值一致性', out:'pev/a/iter-1/VALIDATE.md', sub:'sub-val-04', detail:'正在检查 6 条 Derived Metrics 与 scenarios/model.json 确定性计算一致性…' },
+    ].map((c, idx) => `
+      <div class="role-card ${idx===2?'open':''}" onclick="this.classList.toggle('open')">
+        <div class="role-card-head">
+          <div class="role-card-left">
+            <span class="dot dot--${c.state}"></span>
+            <strong class="${c.state==='ongoing'?'shimmer':''}">${c.role}</strong>
+            <span style="color:var(--dsw-alias-label-tertiary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.desc}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0" onclick="event.stopPropagation()">
+            <span class="dsh-tag dsh-tag--${c.tone}">${c.badge}</span>
+            <button class="dsh-btn dsh-btn--ghost" onclick="openDocToast('${c.out}')">看产出</button>
+            <button class="dsh-btn dsh-btn--ghost" onclick="showToast('分屏打开 subagentchat://${c.sub}')">看对话 ↗</button>
+          </div>
+        </div>
+        <div class="role-card-body">${c.detail}</div>
+      </div>`).join('')}
+    <div class="card card--plain" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:15px">📄</span>
+        <div>
+          <div style="font-weight:600">已生成决策简报 · case-dach-pilot <span class="dsh-tag dsh-tag--warn">有条件进入</span></div>
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">deliverables/FINAL.md · 含证据映射与 3 条未决缺口</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="dsh-btn dsh-btn--ghost" onclick="setView('studio')">打开决策室</button>
+        <button class="dsh-btn dsh-btn--primary" onclick="openDocToast('deliverables/FINAL.md')">分屏预览 FINAL</button>
+      </div>
+    </div>`;
+
+  dock.innerHTML = `
+    <div style="border-radius:var(--dsw-radius-md);padding:8px 12px;background:var(--dsw-alias-bg-module-platform);border:0.5px solid var(--dsw-alias-border-l2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong>case-dach-pilot</strong>
+        <span class="dsh-tag dsh-tag--warn">待你决定：H2</span>
+        <span style="color:var(--dsw-alias-label-secondary);font-size:11.5px">● 立项 · ● 基准 · ● 情景 · ● 评审 · ◉ 采纳</span>
+      </div>
+      <button class="dsh-btn dsh-btn--ghost" onclick="setView('studio')">进入宽屏决策室 ↗</button>
+    </div>`;
+}
+
+function toggleBlankMode() { blankMode = !blankMode; renderChat(); }
+function switchToBlankChat() { setView('chat'); blankMode = true; renderChat(); }
+function fillTemplate(kind) {
+  const map = {
+    quick: '【快速评审请求】\n决策问题：是否应启动本项目/策略？\n我的核心顾虑：现金消耗与最脆弱假设。\n商业计划（BP）如下：\n',
+    stress: '【压力测试请求】\n决策问题：\n请重点做 Base / Upside / Downside 三情景与红队击穿测试。\n商业计划（BP）如下：\n',
+    decision: '【投委会决策评审请求】\n决策问题：\n请组织完整独立专家评审团、产出候选方案并进行 PEV 独立复核。\n商业计划（BP）如下：\n',
+  };
+  const ta = document.getElementById('composerInput');
+  ta.value = map[kind];
+  ta.focus();
+  showToast('已通过 inputActions.setDraft() 填入模板，贴入 BP 后手动发送即可');
+}
+
+// ===== Right Sidebar SegmentedTabs (Zero indicator drift!) =====
+let activeRightTab = 'brief';
+let settingPace = 'medium';
+function selectRightTab(tab) {
+  activeRightTab = tab;
+  const idx = ['brief', 'process', 'settings'].indexOf(tab);
+  document.getElementById('segIndicator').style.transform = `translateX(${idx * 100}%)`;
+  document.querySelectorAll('.seg-tab').forEach(b => b.classList.toggle('active', b.dataset.rtab === tab));
+  const body = document.getElementById('rightBody');
+  if (tab === 'brief') {
+    body.innerHTML = `
+      <div style="border-radius:var(--dsw-radius-lg);padding:12px 14px;border:1px solid var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-state-warn-tertiary)">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span class="dsh-tag dsh-tag--warn">有条件进入</span>
+          <span style="font-size:11.5px;color:var(--dsw-alias-label-secondary)">置信度：中 <span class="meter"><i class="on"></i><i class="on"></i><i></i></span></span>
+        </div>
+        <div style="font-size:12.5px;font-weight:500;margin-bottom:8px">现金跑道可支撑 6 个月限量试点，但 DACH 付费意愿与流失率未证实。</div>
+        <div class="cov-bar" style="height:6px;margin-bottom:6px">
+          <div class="cov-seg" style="width:61%;background:var(--dsw-alias-state-success-primary)"></div>
+          <div class="cov-seg" style="width:22%;background:var(--dsw-alias-state-warn-primary)"></div>
+          <div class="cov-seg" style="width:11%;background:var(--dsw-alias-state-error-primary)"></div>
+          <div class="cov-seg" style="width:6%;background:var(--dsw-alias-state-idle-primary)"></div>
+        </div>
+        <div style="font-size:11px;color:var(--dsw-alias-label-secondary)">可靠性：证据 15/18 · 独立评审 4 席 · 验证 通过</div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary);margin-bottom:6px">关键点</div>
+        <div style="font-size:12.5px;font-weight:500">现金在 DACH 扩张前偏紧 <span class="dsh-tag dsh-tag--success">已验证</span> <button class="ref-chip" data-ref="B-001">B-001</button></div>
+        <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary);margin-top:2px">什么会推翻：获得 ≥€250k 外部承诺资金</div>
+      </div>
+      <div style="border-top:0.5px solid var(--dsw-alias-border-l2);padding-top:10px">
+        <div style="font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary);margin-bottom:6px">最硬反方（H2 必看）</div>
+        <div style="font-size:12px;color:var(--dsw-alias-label-secondary)"><strong>CFO 反对：</strong>未获外部资金前反对全量投放 — 解决：设定 €13.3k/月烧钱硬上限</div>
+      </div>
+      <div style="border-top:0.5px solid var(--dsw-alias-border-l2);padding-top:10px;display:flex;justify-content:space-between;align-items:center">
+        <button class="dsh-btn dsh-btn--ghost" onclick="openDocToast('deliverables/FINAL.md')">分屏看 FINAL</button>
+        <button class="dsh-btn dsh-btn--accent" onclick="setView('studio')">展开完整决策室 →</button>
+      </div>`;
+  } else if (tab === 'process') {
+    body.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px"><span class="dsh-tag dsh-tag--neutral">人工决策</span><span style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">不是真实董事会决定</span></div>
+      ${[
+        ['立项','完成','done','问题、边界与成功标准已确认'],
+        ['基准','完成','done','18 条假设：可用 11 / 有条件 4 / 缺 2 / 冲突 1'],
+        ['已模拟','完成','done','3 个情景与红队击穿条件已生成'],
+        ['已评审','进行中','ongoing','4 席独立评审：支持 1 / 有条件 2 / 反对 1'],
+        ['已关闭','待走','idle','待 H2 采纳决定与 FINAL 发布'],
+      ].map(([n,st,dot,sum]) => `
+        <div style="display:flex;gap:8px;padding:7px 8px;border-radius:var(--dsw-radius-sm);background:${dot==='ongoing'?'var(--dsw-alias-state-business-tertiary)':'transparent'}">
+          <span class="dot dot--${dot}" style="margin-top:5px"></span>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between"><strong>${n}</strong><span style="font-size:11px;color:var(--dsw-alias-label-tertiary)">${st}</span></div>
+            <div style="font-size:11.5px;color:var(--dsw-alias-label-secondary)">${sum}</div>
+          </div>
+        </div>`).join('')}`;
+  } else {
+    body.innerHTML = `
+      <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">只影响下一次新推演；BP 和决策问题在对话里提交</div>
+      <div class="setting-card">
+        <strong style="font-size:12px">推演档位（替代原生 radio）</strong>
+        <div class="opt-grid">
+          ${[
+            ['auto','自动','Lead 根据 BP 判断'],
+            ['fast','快','半天口径 · 直接抓假设'],
+            ['medium','中速','红队 + 3 席专家评审'],
+            ['slow','慢（尽调）','5 席 + 候选 + 独立验证'],
+          ].map(([k,l,h]) => `
+            <button class="opt-tile ${settingPace===k?'selected':''}" onclick="settingPace='${k}';selectRightTab('settings');showToast('已保存档位：${l}')">
+              <div style="font-size:12.5px;font-weight:600">${l}</div>
+              <div style="font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:2px">${h}</div>
+            </button>`).join('')}
+        </div>
+      </div>`;
+  }
+}
+
+// ===== Cases Master-Detail (ui-schedule pattern: centered full-width until selected!) =====
+let caseFilter = 'all';
+let selectedCaseId = null;
+
+function renderCases() {
+  const q = (document.getElementById('caseSearch').value || '').trim().toLowerCase();
+  const rows = CASES.filter(c => {
+    if (caseFilter !== 'all' && c.group !== caseFilter) return false;
+    if (!q) return true;
+    return (c.question + ' ' + c.ws + ' ' + c.id).toLowerCase().includes(q);
+  });
+  document.getElementById('casesCount').textContent = `${rows.length} 个案件`;
+  const shell = document.getElementById('casesShell');
+  const selected = CASES.find(c => c.id === selectedCaseId) || null;
+  shell.classList.toggle('has-detail', Boolean(selected));
+
+  const groups = [
+    ['needsYou', '待你决定'],
+    ['active', '进行中'],
+    ['closed', '已关闭'],
+  ];
+  document.getElementById('casesList').innerHTML = groups.map(([gKey, gLabel]) => {
+    const list = rows.filter(r => r.group === gKey);
+    if (!list.length) return '';
+    return `
+      <div style="margin-bottom:18px">
+        <div style="font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 14px 6px">${gLabel} · ${list.length}</div>
+        ${list.map(c => `
+          <div class="case-row ${selectedCaseId===c.id?'selected':''}" onclick="selectCase('${c.id}')">
+            <div style="min-width:0;flex:1">
+              <div class="case-q">${c.question}</div>
+              <div class="case-meta">
+                <span class="dsh-tag dsh-tag--${c.tone}">${c.rec}</span>
+                ${c.hitl ? `<span class="dsh-tag dsh-tag--warn">${c.hitl}</span>` : ''}
+                <span>📁 ${c.ws}</span>
+                <span>· ${c.phase}</span>
+                <span>· ${c.updated}</span>
+              </div>
+            </div>
+            <button class="dsh-btn dsh-btn--primary" onclick="event.stopPropagation();setView('studio')">打开</button>
+          </div>`).join('')}
+      </div>`;
+  }).join('') || `<div class="card" style="text-align:center;color:var(--dsw-alias-label-tertiary)">没有匹配的案件</div>`;
+
+  if (selected) {
+    document.getElementById('casesDetail').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:0.5px solid var(--dsw-alias-border-l2)">
+        <div>
+          <div style="font-size:14px;font-weight:600">${selected.id}</div>
+          <div style="font-size:11.5px;color:var(--dsw-alias-label-tertiary)">📁 ${selected.ws} · ${selected.updated}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="dsh-btn dsh-btn--primary" onclick="setView('studio')">打开会话</button>
+          <button class="dsh-btn dsh-btn--ghost" onclick="selectCase(null)">✕</button>
+        </div>
+      </div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:10px">${selected.question}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+        <span class="dsh-tag dsh-tag--${selected.tone}">${selected.rec}</span>
+        <span class="dsh-tag dsh-tag--neutral">${selected.phase}</span>
+        <span class="dsh-tag dsh-tag--neutral">未决缺口 ${selected.gaps} 条</span>
+      </div>
+      <div class="card">
+        <div style="font-size:12px;color:var(--dsw-alias-label-secondary)">这里直接复用紧凑只读 Brief 预览组件（含结论、关键点、反方与缺口）；关闭预览或按 Esc 后左侧自动恢复 960px 满宽居中，不再常驻 42% 空白盒。</div>
+      </div>`;
+  }
+}
+
+function selectCase(id) { selectedCaseId = selectedCaseId === id ? null : id; renderCases(); }
+document.getElementById('caseFilters').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-pill');
+  if (!btn) return;
+  caseFilter = btn.dataset.filter;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p === btn));
+  renderCases();
+});
+document.getElementById('caseSearch').addEventListener('input', renderCases);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && selectedCaseId) { selectedCaseId = null; renderCases(); } });
+
+// ===== Shared HoverCard over B-* chips =====
+const hc = document.getElementById('hoverCard');
+let hcTimer = null;
+document.addEventListener('mouseover', e => {
+  const chip = e.target.closest('.ref-chip');
+  if (!chip) return;
+  clearTimeout(hcTimer);
+  const item = BASIS[chip.dataset.ref];
+  if (!item) return;
+  const tone = item.status === 'usable' ? 'success' : item.status === 'conditional' ? 'warn' : 'danger';
+  const statusZh = item.status === 'usable' ? '可用' : item.status === 'conditional' ? '有条件' : '缺失（需核实）';
+  hc.innerHTML = `
+    <div class="hc-head">
+      <span class="hc-id">${item.id} · ${item.label}</span>
+      <span class="dsh-tag dsh-tag--${tone}">${statusZh}</span>
+    </div>
+    <div class="hc-val">${item.value} <span style="font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary)">${item.unit} · ${item.scope}</span></div>
+    <div class="hc-meta">
+      <div>来源：${item.source}</div>
+      <div>说明：${item.note}</div>
+      <div style="margin-top:6px"><button class="dsh-btn dsh-btn--ghost" style="padding:0 6px;height:24px" onclick="openDocToast('basis/BASIS.md')">在右侧分屏定位 BASIS.md ↗</button></div>
+    </div>`;
+  const r = chip.getBoundingClientRect();
+  hc.style.left = Math.min(r.left, window.innerWidth - 326) + 'px';
+  hc.style.top = (r.bottom + 8 + 150 > window.innerHeight ? Math.max(50, r.top - 150) : r.bottom + 8) + 'px';
+  hc.classList.add('show');
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('.ref-chip') || e.target.closest('.hovercard')) {
+    hcTimer = setTimeout(() => { if (!hc.matches(':hover')) hc.classList.remove('show'); }, 180);
+  }
+});
+hc.addEventListener('mouseenter', () => clearTimeout(hcTimer));
+hc.addEventListener('mouseleave', () => hc.classList.remove('show'));
+
+// ===== Navigation, Theme, Toast =====
+function setView(name) {
+  document.querySelectorAll('.proto-tab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.id === 'nav-' + name));
+}
+document.querySelectorAll('.proto-tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+function jumpToChatDecision() {
+  setView('chat');
+  blankMode = false;
+  renderChat();
+  showToast('通过 ConvViewOwnerProps.openView("chat", "") 切回对话拍板');
+}
+function openDocToast(rel) {
+  showToast(`调用 openResource("dsh-resource://file/session/.../${rel}") · 顶栏附「回到简报 / 复制一页纸」`);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const dark = document.body.toggleAttribute('data-ds-dark-theme');
+  document.getElementById('themeBtn').textContent = dark ? '浅色模式' : '深色模式';
+});
+
+// Boot all views
+renderTornado();
+renderWhatIf();
+renderPanel();
+renderChat();
+selectRightTab('brief');
+renderCases();
+</script>
+</body>
+</html>
