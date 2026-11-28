@@ -74,6 +74,10 @@ export function resolveDefaultWorkspaceDirName({ directoryName = undefined, env 
 /** A logger call that boot must survive: logging is best-effort. */
 function log(ctx, level, message) {
   try {
+    if (typeof ctx?.logger === 'function') {
+      ctx.logger('bizsim:host')?.[level]?.(message);
+      return;
+    }
     ctx?.logger?.[level]?.(message);
   } catch {
     /* a logger is not a dependency of a boot */

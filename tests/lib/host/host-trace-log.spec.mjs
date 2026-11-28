@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../../packages/bizsim-pack/src/index.js';
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import {
   DEFAULT_MAX_LOG_BYTES,
   HOST_LOG_BACKUP_FILE,
@@ -75,7 +76,7 @@ test('redactLogValue masks secret keys, inline tokens, and caps long strings', (
     apiKey: 'sk-1234567890abcdef',
     authorization: 'Bearer abcdef123456',
     url: 'http://127.0.0.1:4999/?token=GovaupUabNHcsVjZ&tab=cases',
-    note: 'use sk-proj-9999999999999999 and Bearer xyz.123.abc',
+    note: 'use sk-proj-9999999999999999 and Bearer xyz.123.abc DEEPSEEK_API_KEY="quoted-secret-1" API_KEY=\'quoted-secret-2\'',
     longText: 'x'.repeat(600),
     nested: { cookie: 'sid=abc', ok: 'visible' },
   };
@@ -89,6 +90,8 @@ test('redactLogValue masks secret keys, inline tokens, and caps long strings', (
   assert.match(out.url, /token=\[REDACTED\]/);
   assert.doesNotMatch(out.note, /sk-proj-9999999999999999/);
   assert.doesNotMatch(out.note, /xyz\.123\.abc/);
+  assert.doesNotMatch(out.note, /quoted-secret-1/);
+  assert.doesNotMatch(out.note, /quoted-secret-2/);
   assert.ok(out.longText.length <= 420);
 });
 
@@ -154,6 +157,23 @@ test('installHostLogExporter stays inactive when no home is configured and fails
   const disposeBad = installHostLogExporter(ctxBadDir, { logDir: blockingFile });
   assert.doesNotThrow(() => emitHostTrace(ctxBadDir, 'bizsim:host', 'warn', { kind: 'cannot-write' }));
   disposeBad();
+
+  // Exporter must contain non-finite timestamps and throwing getters without crashing Cordis dispatch
+  const goodHome = makeTempDir('bizsim-exporter-safe-');
+  t.after(() => fs.rmSync(goodHome, { recursive: true, force: true }));
+  let capturedExporter = null;
+  const rawCtx = {
+    logger: { exporter: (exp) => { capturedExporter = exp; return () => {}; } },
+    get: () => null,
+  };
+  installHostLogExporter(rawCtx, { home: goodHome });
+  assert.ok(capturedExporter, 'exporter must be captured');
+  const hostile = {};
+  Object.defineProperty(hostile, 'boom', { enumerable: true, get() { throw new Error('getter explosion'); } });
+  assert.doesNotThrow(() => capturedExporter.export({ name: 'bizsim:host', type: 'warn', ts: Number.NaN, args: [{ ok: true }] }));
+  assert.doesNotThrow(() => capturedExporter.export({ name: 'bizsim:host', type: 'warn', ts: Date.now(), args: [hostile] }));
+  const safeRows = readJsonl(path.join(goodHome, 'logs', HOST_LOG_FILE));
+  assert.equal(safeRows.length, 1, 'non-finite ts falls back to valid ISO timestamp while throwing getter is contained');
 });
 
 test('detectRuntimeToolSmells identifies protected artifact writes, sleep polling, source fishing, tmp writes, and tool errors', () => {
@@ -302,6 +322,40 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
   assert.equal(statusCode, 404);
   assert.match(bodyText, /no-run/);
 
+  // 5. Trigger receipt skip (corrupt state.json in a second case) & session.link refusal (foreign owner)
+  const ownedRun = path.join(workspace, 'runs', 'case-owned');
+  fs.mkdirSync(ownedRun, { recursive: true });
+  fs.writeFileSync(path.join(ownedRun, 'RUN_RECORD.md'), '# Run Record\n');
+  fs.writeFileSync(path.join(ownedRun, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-owned', runType: 'quick_review', bpSha256: 'b'.repeat(64) }),
+    phase: 'basis',
+    session_id: 'session-other-owner',
+  }));
+  const sessionCreated = listeners.get('session/created')?.[0];
+  const sessionEvent = listeners.get('session/event')?.[0];
+  assert.ok(sessionCreated && sessionEvent, 'session lifecycle listeners must be registered');
+  const foreignSession = { header: { id: 'session-intruder', cwd: workspace } };
+  const prevGet = workingDirectory.get;
+  workingDirectory.get = () => ownedRun;
+  sessionCreated(foreignSession);
+  workingDirectory.get = prevGet;
+
+  const badReceiptCase = path.join(workspace, 'runs', 'case-bad-receipt');
+  fs.mkdirSync(path.join(badReceiptCase, 'deliverables'), { recursive: true });
+  fs.mkdirSync(path.join(badReceiptCase, 'logs', 'present.jsonl'), { recursive: true });
+  fs.writeFileSync(path.join(badReceiptCase, 'RUN_RECORD.md'), '# Run Record\n');
+  fs.writeFileSync(path.join(badReceiptCase, 'state.json'), JSON.stringify(
+    newState({ runId: 'case-bad-receipt', runType: 'quick_review', bpSha256: 'c'.repeat(64) }),
+  ));
+  fs.writeFileSync(path.join(badReceiptCase, 'deliverables', 'FINAL.md'), '# final\n');
+  for (const fn of listeners.get('session/event') ?? []) {
+    fn(session, {
+      type: 'deliverables/presented',
+      seq: 99,
+      data: { files: [{ path: path.join(badReceiptCase, 'deliverables', 'FINAL.md') }] },
+    });
+  }
+
   // Session.append must NEVER be called with custom events (DSH practices.md)
   assert.equal(appendedEvents.length, 0, 'host half must not append custom Session events');
 
@@ -311,5 +365,7 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
   assert.ok(rows.some((row) => row.name === 'bizsim:hitl' && row.data?.kind === 'hitl.headless'), 'expected bizsim:hitl row');
   assert.ok(rows.some((row) => row.name === 'bizsim:runtime' && row.data?.smell === 'protected-artifact-write'), 'expected bizsim:runtime row');
   assert.ok(rows.some((row) => row.name === 'bizsim:cockpit' && row.data?.status === 404 && row.data?.code === 'no-run'), 'expected bizsim:cockpit row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:host' && row.data?.kind === 'session.link.refused'), 'expected bizsim:host session.link.refused row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:host' && row.data?.kind === 'receipt.skip'), 'expected bizsim:host receipt.skip row');
   assert.doesNotMatch(fs.readFileSync(logPath, 'utf8'), /leak999/, 'secret token must be redacted in persisted host log');
 });

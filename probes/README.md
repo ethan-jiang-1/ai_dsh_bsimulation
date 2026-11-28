@@ -24,10 +24,15 @@ resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/t
 - [cdp/](cdp/README.md) — `page-probe.mjs` renders the real Web page through Chrome DevTools
   (title, visible text, affordances, console errors, screenshot);
 - [session/](session/README.md) — `preset-mount-probe.mjs` (session/create), `follow-probe.mjs` (headless `session/follow` driver), `lead-turn-probe.mjs` (RPC prompt), `session-trace-probe.mjs` (raw zstd session log), shared `session-log.mjs`.
-- [analyze/](analyze/README.md) — three read-only reports over repository
-  artifacts, not a live session: the run-bundle audit (`runs.mjs`), the backlog
-  intake (`backlog.mjs`), and the archived-change audit (`archive.mjs`). They back
-  `pnpm backlog:status` and `pnpm openspec:audit` and print; `runs`/`archive` exit
-  1 only under `--strict`, and `backlog` never exits 1.
+- [analyze/](analyze/README.md) — four read-only reports over repository
+  and run artifacts, not a live session: the run-bundle audit (`runs.mjs`), the
+  multi-role trajectory diagnosis (`trajectory.mjs`, over `--run` or a DSH `/export`
+  `--zip`), the backlog intake (`backlog.mjs`), and the archived-change audit
+  (`archive.mjs`). They back `pnpm backlog:status`, `pnpm probe:trajectory`, and
+  `pnpm openspec:audit` and print; `runs`/`trajectory`/`archive` exit 1 only under
+  `--strict`, and `backlog` never exits 1. For the scenario-based troubleshooting
+  workflow combining DSH native tools (`ui-trajectory`, `/export`,
+  `inspector-profile`) with `trajectory.mjs`, see
+  [dev-environment](../docs/engineering/dev-environment.md#troubleshooting-with-dsh-native-tools-and-bizsim-probes).
 
 A probe result is an observation, not a success claim.

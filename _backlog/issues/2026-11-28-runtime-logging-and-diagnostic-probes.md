@@ -113,3 +113,4 @@ type: Task
 ## 落地关联
 
 - change: `runtime-native-trace-and-logging` (archived 2026-11-28)
+- change: `trajectory-diagnostic-probe-and-playbook` (proposed)

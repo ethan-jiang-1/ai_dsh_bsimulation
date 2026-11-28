@@ -25,7 +25,7 @@ behavior, then follow its imports; do not read all of `src/`.
 | `gates` | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
 | `case` | `pack-id.mjs`, `compat.mjs`, `case-create.mjs`, `case-ops.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, shared case operation skeletons, staged adopt, export/import, archive |
 | `delivery` | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
-| `evidence` | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs` | log adapter, derived TRACE, portable receipt |
+| `evidence` | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs`, `trajectory-diagnose.mjs` | log adapter, derived TRACE, portable receipt, read-only multi-role trajectory & `/export` ZIP diagnosis |
 | `method` | `research.mjs`, `calc.mjs`, `document.mjs`, `md.mjs`, `read.mjs`, `write.mjs`, `value.mjs` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify` |
 
 `gates/` is the only subdirectory: a gate is one file because each is an

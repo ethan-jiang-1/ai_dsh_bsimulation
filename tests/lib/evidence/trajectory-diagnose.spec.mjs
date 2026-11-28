@@ -1,0 +1,340 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as zlib from 'node:zlib';
+import {
+  diagnoseExportZip,
+  diagnoseRun,
+  formatDiagnosisReport,
+} from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+
+function makeTempDir(prefix = 'bizsim-traj-diag-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    crc ^= buf[i];
+    for (let j = 0; j < 8; j += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Build a real standard DEFLATE ZIP archive (same layout as DSH `/export`). */
+function buildZip(entries) {
+  const localChunks = [];
+  const centralChunks = [];
+  let offset = 0;
+  for (const { name, content } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const rawBuf = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+    const compressed = zlib.deflateRawSync(rawBuf);
+    const crc = crc32(rawBuf);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(8, 8); // DEFLATE
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(rawBuf.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    localChunks.push(local, nameBuf, compressed);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(rawBuf.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centralChunks.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + compressed.length;
+  }
+  const centralSize = centralChunks.reduce((sum, buf) => sum + buf.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...localChunks, ...centralChunks, eocd]);
+}
+
+function makeLeadEvents({ leadId, workspace, runDir, analystId, validatorId, baseTime }) {
+  const t = (sec) => baseTime + sec * 1000;
+  return [
+    { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'working-directory/change', seq: 1, time: t(1), data: { cwd: runDir } },
+    { type: 'turn/start', seq: 2, time: t(2), data: { turn: 1 } },
+    { type: 'step/start', seq: 3, time: t(2), data: { turn: 1, step: 1 } },
+    { type: 'request/header', seq: 4, time: t(2), data: { header: { tools: [{ name: 'bash' }, { name: 'write' }, { name: 'read' }, { name: 'analyst' }, { name: 'validator' }] } } },
+    { type: 'assistant/message', seq: 5, time: t(6), data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'Delegating.' }] }, usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 800 } } },
+    { type: 'tool/call', seq: 6, time: t(7), data: { turn: 1, step: 1, callId: 'c1', name: 'analyst', arguments: JSON.stringify({ prompt: 'Run finance check and call send_message when done.' }) } },
+    { type: 'subagent/catalog', seq: 7, time: t(7), data: { childId: analystId, label: 'Finance lens' } },
+    { type: 'tool/result', seq: 8, time: t(20), data: { turn: 1, step: 1, message: { source: { callId: 'c1' }, isError: false, content: [{ type: 'text', text: 'done' }] } } },
+    { type: 'tool/call', seq: 9, time: t(21), data: { turn: 1, step: 1, callId: 'c2', name: 'bash', arguments: JSON.stringify({ command: 'sleep 10' }) } },
+    { type: 'tool/result', seq: 10, time: t(31), data: { turn: 1, step: 1, message: { source: { callId: 'c2' }, isError: false, content: [{ type: 'text', text: '' }] } } },
+    { type: 'tool/call', seq: 11, time: t(32), data: { turn: 1, step: 1, callId: 'c3', name: 'bash', arguments: JSON.stringify({ command: 'sleep 15' }) } },
+    { type: 'tool/result', seq: 12, time: t(47), data: { turn: 1, step: 1, message: { source: { callId: 'c3' }, isError: false, content: [{ type: 'text', text: '' }] } } },
+    { type: 'tool/call', seq: 13, time: t(48), data: { turn: 1, step: 1, callId: 'c4', name: 'read', arguments: JSON.stringify({ path: '/repo/node_modules/dsh-bizsim-pack/src/lib/gates/panel.mjs' }) } },
+    { type: 'tool/result', seq: 14, time: t(49), data: { turn: 1, step: 1, message: { source: { callId: 'c4' }, isError: false, content: [{ type: 'text', text: 'code' }] } } },
+    { type: 'tool/call', seq: 15, time: t(50), data: { turn: 1, step: 1, callId: 'c5', name: 'write', arguments: JSON.stringify({ path: `${runDir}/pev/a/iter-1/VALIDATE.md`, content: 'edited by lead' }) } },
+    { type: 'tool/result', seq: 16, time: t(51), data: { turn: 1, step: 1, message: { source: { callId: 'c5' }, isError: true, content: [{ type: 'text', text: 'FS_NOT_OBSERVED: read before write' }] } } },
+    { type: 'tool/call', seq: 17, time: t(52), data: { turn: 1, step: 1, callId: 'c6', name: 'write', arguments: JSON.stringify({ path: `${runDir}/pev/a/iter-1/VALIDATE.md`, content: 'rewritten' }) } },
+    { type: 'tool/result', seq: 18, time: t(53), data: { turn: 1, step: 1, message: { source: { callId: 'c6' }, isError: false, content: [{ type: 'text', text: 'ok' }] } } },
+    { type: 'tool/call', seq: 19, time: t(54), data: { turn: 1, step: 1, callId: 'c7', name: 'bash', arguments: JSON.stringify({ command: 'echo ok > /tmp/leak.txt' }) } },
+    { type: 'tool/result', seq: 20, time: t(55), data: { turn: 1, step: 1, message: { source: { callId: 'c7' }, isError: false, content: [{ type: 'text', text: '' }] } } },
+    { type: 'subagent/catalog', seq: 21, time: t(56), data: { childId: validatorId, label: 'PEV validator' } },
+    { type: 'step/end', seq: 22, time: t(59), data: { turn: 1, step: 1 } },
+    { type: 'turn/end', seq: 23, time: t(60), data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+}
+
+function makeChildEvents({ id, parentId, workspace, preset, label, tools, baseTime }) {
+  const t = (sec) => baseTime + sec * 1000;
+  return [
+    { type: 'session', id, formatVersion: 4, createdAt: t(8), cwd: workspace, agentPreset: preset, parentSession: parentId, origin: 'subagent', delegationDepth: 1 },
+    { type: 'subagent/descriptor', seq: 1, time: t(8), data: { label, mode: 'one-shot' } },
+    { type: 'step/start', seq: 2, time: t(9), data: { turn: 1, step: 1 } },
+    { type: 'request/header', seq: 3, time: t(9), data: { header: { tools: tools.map((name) => ({ name })) } } },
+    { type: 'assistant/message', seq: 4, time: t(14), data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'Finished.' }] }, usage: { inputTokens: 600, outputTokens: 200, cacheReadTokens: 400 } } },
+    { type: 'step/end', seq: 5, time: t(15), data: { turn: 1, step: 1 } },
+    { type: 'turn/end', seq: 6, time: t(15), data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+}
+
+function writeJsonl(filePath, events) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+}
+
+test('diagnoseRun isolates its workspace bucket, computes per-role ledger, detects smells/projection drift, and correlates host logs', (t) => {
+  const home = makeTempDir('bizsim-diag-home-');
+  const workspace = makeTempDir('bizsim-diag-ws-');
+  const unrelatedBucket = path.join(home, 'sessions', '--unrelated-workspace--');
+  t.after(() => {
+    try { fs.chmodSync(unrelatedBucket, 0o700); } catch {}
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(workspace, { recursive: true, force: true });
+  });
+
+  const runDir = path.join(workspace, 'runs', 'case-demo');
+  const leadId = 'session-lead-001';
+  const analystId = '11111111-1111-4111-8111-111111111111';
+  const validatorId = '22222222-2222-4222-8222-222222222222';
+  const baseTime = Date.parse('2026-11-28T10:00:00.000Z');
+
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-demo', runType: 'stress_test', bpSha256: 'a'.repeat(64) }),
+    phase: 'closed',
+    status: 'accepted_working_view',
+    revision: 3,
+    session_id: leadId,
+  }));
+  // Stale frozen session-summary.json (mimics BUG-317: turns=0, turnEnded=false, missing children)
+  fs.writeFileSync(path.join(runDir, 'logs', 'session-summary.json'), JSON.stringify({
+    schema: 1,
+    frozen_at: '2026-11-28T10:00:30.000Z',
+    source: { session_id: leadId, log: 'session.v4.jsonl', preset: 'lead' },
+    summary: { eventCount: 5, skippedLines: 0, counts: { turns: 0, steps: 0, toolErrors: 0, retries: 0, aborted: 0, permissions: 0, teamMembers: 0 }, turnEnded: false },
+    childSessions: [],
+  }));
+  // logs/checks.md with 3 consecutive FAIL rows on check:pev (gate thrashing)
+  fs.writeFileSync(path.join(runDir, 'logs', 'checks.md'), [
+    '# Checks',
+    '',
+    '| Time | Gate | Result | Detail |',
+    '|---|---|---|---|',
+    '| 2026-11-28T10:00:20Z | check:pev | FAIL | backtick heading |',
+    '| 2026-11-28T10:00:25Z | check:pev | FAIL | missing hook |',
+    '| 2026-11-28T10:00:30Z | check:pev | FAIL | bad verdict |',
+    '| 2026-11-28T10:00:35Z | check:pev | PASS | ok |',
+    '',
+  ].join('\n'));
+
+  // Target workspace bucket
+  const bucket = path.join(home, 'sessions', '--demo-workspace--');
+  writeJsonl(
+    path.join(bucket, leadId, 'session.v4.jsonl'),
+    makeLeadEvents({ leadId, workspace, runDir, analystId, validatorId, baseTime }),
+  );
+  writeJsonl(
+    path.join(bucket, analystId, 'session.v4.jsonl'),
+    makeChildEvents({ id: analystId, parentId: leadId, workspace, preset: 'analyst', label: 'Finance lens', tools: ['read', 'write'], baseTime }),
+  );
+  writeJsonl(
+    path.join(bucket, validatorId, 'session.v4.jsonl'),
+    makeChildEvents({ id: validatorId, parentId: leadId, workspace, preset: 'validator', label: 'PEV validator', tools: ['read'], baseTime }),
+  );
+
+  // Unrelated bucket that MUST NOT be scanned (even chmod 0o000 unreadable!)
+  const decoyId = '99999999-9999-4999-8999-999999999999';
+  writeJsonl(
+    path.join(unrelatedBucket, decoyId, 'session.v4.jsonl'),
+    makeChildEvents({ id: decoyId, parentId: leadId, workspace: '/other/ws', preset: 'critic', label: 'Decoy', tools: ['read'], baseTime }),
+  );
+  if (process.platform !== 'win32') {
+    fs.chmodSync(unrelatedBucket, 0o000);
+  }
+
+  // Basis with empty value/label columns to trigger studio-empty-basis-labels consistency check
+  fs.writeFileSync(path.join(runDir, 'basis', 'basis.json'), JSON.stringify({
+    schema: 1,
+    items: [{ basis_id: 'B-1', role: 'bp_claim', materiality: 'decision_critical', status: 'usable' }],
+  }));
+  fs.writeFileSync(path.join(runDir, 'basis', 'BASIS.md'), [
+    '# Simulation Basis',
+    '',
+    '| id | role | value | unit | scope | materiality | status | source_ref | route |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| B-1 | bp_claim | | | 2026 | decision_critical | usable | SRC-1 | - |',
+    '',
+  ].join('\n'));
+
+  // Host structured log: one in-window record, one out-of-window record
+  fs.mkdirSync(path.join(home, 'logs'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'logs', 'bizsim-host.jsonl'), [
+    JSON.stringify({ ts: '2026-11-28T08:00:00.000Z', level: 'warn', name: 'bizsim:egress', data: { kind: 'egress.deny', sessionId: leadId } }),
+    JSON.stringify({ ts: '2026-11-28T10:00:25.000Z', level: 'warn', name: 'bizsim:egress', data: { kind: 'egress.deny', sessionId: leadId, tool: 'web_fetch' } }),
+  ].join('\n') + '\n');
+
+  const report = diagnoseRun(runDir, { home });
+  assert.equal(report.source.kind, 'run');
+  assert.equal(report.scannedBuckets, 1, 'must scan only the Lead workspace bucket');
+  assert.equal(report.sessions.length, 3, 'Lead + 2 children from own bucket; unrelated decoy excluded');
+  assert.ok(report.sessions.every((s) => s.sessionId !== decoyId));
+
+  // Totals
+  assert.equal(report.totals.turns, 3);
+  assert.equal(report.totals.steps, 3);
+  assert.equal(report.totals.toolErrors, 1);
+  assert.equal(report.totals.usage.inputTokens, 2400);
+  assert.equal(report.totals.usage.outputTokens, 700);
+  assert.equal(report.totals.usage.cacheReadTokens, 1600);
+
+  // Smells
+  const smellKinds = new Set(report.smells.map((item) => item.kind));
+  assert.ok(smellKinds.has('protected-artifact-write'));
+  assert.ok(smellKinds.has('bash-sleep-polling'));
+  assert.ok(smellKinds.has('source-tree-fishing'));
+  assert.ok(smellKinds.has('tmp-out-of-workspace'));
+  assert.ok(smellKinds.has('tool-contract-mismatch'));
+  assert.ok(smellKinds.has('fs-not-observed-rewrite'));
+  assert.ok(smellKinds.has('gate-thrashing'));
+
+  const sleepSmell = report.smells.find((item) => item.kind === 'bash-sleep-polling');
+  assert.equal(sleepSmell.count, 2);
+  assert.equal(sleepSmell.totalSeconds, 25);
+
+  // Projection / frozen-summary consistency (real buildProcessDetail + buildStudioDetail succeed alongside chmod 0o000 unrelated bucket)
+  const driftKinds = new Set(report.consistency.map((item) => item.kind));
+  assert.ok(driftKinds.has('frozen-summary-stale'), 'stale session-summary.json turns=0 must be flagged');
+  assert.ok(driftKinds.has('frozen-summary-missing-children'), 'empty frozen childSessions must be flagged');
+  assert.ok(!driftKinds.has('process-missing-subagents'), 'listChildSubagents must find children in Lead bucket without crashing on chmod 0o000 unrelated bucket');
+
+  // Verify Cockpit projection drift detectors fire on regressed process/studio snapshots
+  const driftedReport = diagnoseRun(runDir, {
+    home,
+    buildProcess: () => ({ subagents: [], phases: [{ id: 'closed', stage: 'blocked' }] }),
+    buildStudio: () => ({ basis: { items: [{ id: 'B-1', label: '' }] } }),
+  });
+  const regressedKinds = new Set(driftedReport.consistency.map((item) => item.kind));
+  assert.ok(regressedKinds.has('process-missing-subagents'), 'empty process subagents drift must be flagged');
+  assert.ok(regressedKinds.has('process-closed-blocked'), 'closed-marked-blocked drift must be flagged');
+  assert.ok(regressedKinds.has('studio-empty-basis-labels'), 'empty studio basis labels drift must be flagged');
+
+  // Time-window host log correlation
+  assert.equal(report.hostEvents.length, 1);
+  assert.equal(report.hostEvents[0].name, 'bizsim:egress');
+
+  // Graceful degradation when logs/checks.md and bizsim-host.jsonl are absent
+  fs.rmSync(path.join(runDir, 'logs', 'checks.md'));
+  fs.rmSync(path.join(home, 'logs', 'bizsim-host.jsonl'));
+  const degraded = diagnoseRun(runDir, { home });
+  assert.equal(degraded.checksCount, 0);
+  assert.deepEqual(degraded.hostEvents, []);
+
+  // Human formatter
+  const text = formatDiagnosisReport(report);
+  assert.match(text, /case-demo/);
+  assert.match(text, /protected-artifact-write/);
+  assert.match(text, /bash-sleep-polling/);
+});
+
+test('diagnoseExportZip rejects corrupt, truncated, or non-ZIP inputs cleanly', (t) => {
+  const tmp = makeTempDir('bizsim-diag-badzip-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const notZip = path.join(tmp, 'not.zip');
+  fs.writeFileSync(notZip, 'plain text');
+  assert.throws(() => diagnoseExportZip(notZip), /not a valid ZIP archive/);
+
+  // Truncated ZIP payload must fail instead of silently slicing
+  const validBuf = buildZip([{ name: 'session.v4.jsonl', content: '{"type":"session"}\n' }]);
+  const tampered = Buffer.from(validBuf);
+  const eocdPos = tampered.length - 22;
+  tampered.writeUInt16LE(0xffff, eocdPos + 10); // ZIP64 sentinel
+  const zip64Path = path.join(tmp, 'zip64.zip');
+  fs.writeFileSync(zip64Path, tampered);
+  assert.throws(() => diagnoseExportZip(zip64Path), /ZIP64 archive unsupported/);
+});
+
+test('diagnoseExportZip parses DSH /export DEFLATE ZIP without DSH_HOME and degrades hostEvents cleanly', (t) => {
+  const tmp = makeTempDir('bizsim-diag-zip-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const leadId = 'session-zip-001';
+  const analystId = '33333333-3333-4333-8333-333333333333';
+  const validatorId = '44444444-4444-4444-8444-444444444444';
+  const workspace = '/proj/ws';
+  const runDir = '/proj/ws/runs/case-zip';
+  const baseTime = Date.parse('2026-11-28T11:00:00.000Z');
+
+  const leadLines = makeLeadEvents({ leadId, workspace, runDir, analystId, validatorId, baseTime }).map((e) => JSON.stringify(e)).join('\n') + '\n';
+  const analystLines = makeChildEvents({ id: analystId, parentId: leadId, workspace, preset: 'analyst', label: 'Market lens', tools: ['read'], baseTime }).map((e) => JSON.stringify(e)).join('\n') + '\n';
+  const validatorLines = makeChildEvents({ id: validatorId, parentId: leadId, workspace, preset: 'validator', label: 'Validator', tools: ['read'], baseTime }).map((e) => JSON.stringify(e)).join('\n') + '\n';
+
+  const zipPath = path.join(tmp, `dsh-session-${leadId}.zip`);
+  fs.writeFileSync(zipPath, buildZip([
+    { name: 'session.v4.jsonl', content: leadLines },
+    { name: `subagents/${analystId}/session.v4.jsonl`, content: analystLines },
+    { name: `subagents/${validatorId}/session.v4.jsonl`, content: validatorLines },
+  ]));
+
+  const report = diagnoseExportZip(zipPath);
+  assert.equal(report.source.kind, 'zip');
+  assert.equal(report.sessions.length, 3);
+  assert.equal(report.totals.turns, 3);
+  assert.deepEqual(report.hostEvents, []);
+  const smellKinds = new Set(report.smells.map((item) => item.kind));
+  assert.ok(smellKinds.has('tool-contract-mismatch'));
+  assert.ok(smellKinds.has('bash-sleep-polling'));
+});

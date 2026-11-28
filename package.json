@@ -19,6 +19,7 @@
     "openspec:audit": "node probes/analyze/archive.mjs",
     "openspec:index": "node tools/openspec/archive-index.mjs",
     "backlog:status": "node probes/analyze/backlog.mjs",
+    "probe:trajectory": "node probes/analyze/trajectory.mjs",
     "backlog:new": "node tools/backlog/new.mjs",
     "backlog:move": "node tools/backlog/move.mjs",
     "pretest": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",

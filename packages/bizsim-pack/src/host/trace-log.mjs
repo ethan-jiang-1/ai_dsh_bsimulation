@@ -13,14 +13,16 @@ const INLINE_REDACTIONS = [
   [/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]'],
   [/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]'],
   [/([?&](?:token|api_key|apikey|access_token|secret)=)[^&\s"'<>]+/gi, '$1[REDACTED]'],
-  [/(\b(?:DEEPSEEK_API_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN)\s*=\s*)[^\s"'`]+/gi, '$1[REDACTED]'],
+  [/(\b(?:DEEPSEEK_API_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN)\s*=\s*["']?)[^\s"'`]+/gi, '$1[REDACTED]'],
 ];
 
 const WRITE_TOOLS = new Set([
-  'write', 'edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
+  'write', 'edit', 'fs_write', 'fs_edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
 ]);
 const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
+const PROTECTED_BASH_WRITE_RE = /(?:>|tee\b|sed\s+-i|python3?\b|node\s+-e|writeFileSync|open\().*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json).*(?:writeFileSync|open\([^)]*['"]w|sed\s+-i)/is;
 const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
+const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
 const SLEEP_POLL_RE = /\bsleep\s+\d+(?:\.\d+)?\b/;
 
 /** Redact sensitive inline patterns and cap string length. */
@@ -143,7 +145,8 @@ function appendRotatingJsonl(logDir, line, maxBytes) {
 function formatExporterRecord(message) {
   const name = typeof message?.name === 'string' ? message.name : 'default';
   const level = typeof message?.type === 'string' ? message.type : 'info';
-  const ts = new Date(typeof message?.ts === 'number' ? message.ts : Date.now()).toISOString();
+  const rawTs = typeof message?.ts === 'number' && Number.isFinite(message.ts) ? message.ts : Date.now();
+  const ts = new Date(rawTs).toISOString();
   const args = Array.isArray(message?.args) ? message.args : [];
   if (args.length === 1 && args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]) && !(args[0] instanceof Error)) {
     return { ts, level, name, data: redactLogValue(args[0]) };
@@ -165,12 +168,16 @@ export function installHostLogExporter(ctx, options = {}) {
     colors: false,
     levels: { default: 3 },
     export(message) {
-      const name = typeof message?.name === 'string' ? message.name : '';
-      const type = typeof message?.type === 'string' ? message.type : '';
-      const keep = name.startsWith('bizsim:') || type === 'warn' || type === 'error';
-      if (!keep) return;
-      const row = formatExporterRecord(message);
-      appendRotatingJsonl(logDir, `${JSON.stringify(row)}\n`, maxBytes);
+      try {
+        const name = typeof message?.name === 'string' ? message.name : '';
+        const type = typeof message?.type === 'string' ? message.type : '';
+        const keep = name.startsWith('bizsim:') || type === 'warn' || type === 'error';
+        if (!keep) return;
+        const row = formatExporterRecord(message);
+        appendRotatingJsonl(logDir, `${JSON.stringify(row)}\n`, maxBytes);
+      } catch {
+        /* fail-soft: malformed log payloads or throwing getters must never break Cordis logger dispatch */
+      }
     },
   };
   try {
@@ -183,7 +190,7 @@ export function installHostLogExporter(ctx, options = {}) {
 
 function argPathOf(args) {
   if (!args || typeof args !== 'object') return '';
-  for (const key of ['path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
+  for (const key of ['file_path', 'path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
     if (typeof args[key] === 'string' && args[key].trim() !== '') return args[key].trim();
   }
   return '';
@@ -226,13 +233,15 @@ export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPres
   const smells = [];
   const isLeadOrUnknown = !agentPreset || agentPreset === 'lead';
 
-  if (isLeadOrUnknown && WRITE_TOOLS.has(tool) && PROTECTED_ARTIFACT_RE.test(targetPath)) {
-    smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: targetPath });
+  if (isLeadOrUnknown && ((WRITE_TOOLS.has(tool) && PROTECTED_ARTIFACT_RE.test(targetPath))
+    || (tool === 'bash' && PROTECTED_BASH_WRITE_RE.test(command)))) {
+    smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: targetPath || command });
   }
   if (tool === 'bash' && SLEEP_POLL_RE.test(command)) {
     smells.push({ smell: 'bash-sleep-polling', level: 'warn', detail: command });
   }
-  if (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command)) {
+  const isBsimCli = tool === 'bash' && BSIM_CLI_INVOCATION_RE.test(command);
+  if (!isBsimCli && (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command))) {
     smells.push({ smell: 'source-tree-fishing', level: 'warn', detail: targetPath || command });
   }
   if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || tool === 'bash')) {

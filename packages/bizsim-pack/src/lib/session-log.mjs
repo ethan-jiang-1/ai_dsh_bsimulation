@@ -507,8 +507,12 @@ export function listChildSubagents(parentSessionId, { sessionsDir = configuredSe
   if (max <= 0 || typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir || !fs.existsSync(sessionsDir)) {
     return [];
   }
+  const parentDir = findSessionDir(parentSessionId, sessionsDir);
+  const candidates = parentDir
+    ? realChildDirs(path.dirname(parentDir)).filter((entry) => entry.name !== parentSessionId && isSessionId(entry.name))
+    : scanSessionCandidates(sessionsDir);
   const items = [];
-  for (const candidate of scanSessionCandidates(sessionsDir)) {
+  for (const candidate of candidates) {
     const meta = readSubagentMeta(candidate.name, candidate.dir, sessionsDir);
     if (!meta || meta.origin !== 'subagent' || meta.parentSession !== parentSessionId) continue;
     const mode = meta.mode === 'one-shot' || meta.mode === 'continuable' ? meta.mode : 'unknown';

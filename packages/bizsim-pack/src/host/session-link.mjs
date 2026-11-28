@@ -1,4 +1,5 @@
 import { attachSession } from '../lib/trace.mjs';
+import { emitHostTrace } from './trace-log.mjs';
 import { resolveRunForSession, sessionOwnerOf } from './workspace.mjs';
 
 /** The session id DSH records, wherever the caller's session object keeps it. */
@@ -32,6 +33,10 @@ export function installSessionLink(ctx) {
   const refused = new Set();
   const warnPending = (error) => {
     try {
+      if (typeof ctx?.logger === 'function') {
+        emitHostTrace(ctx, 'bizsim:host', 'warn', { kind: 'session.link.pending', error: error.message });
+        return;
+      }
       ctx.logger?.warn?.(`bizsim: session link pending (${error.message}); the case stays unlinked until a readable log proves its cwd`);
     } catch {
       /* logging is best-effort */
@@ -39,6 +44,10 @@ export function installSessionLink(ctx) {
   };
   const warnRefused = (run, owner, sessionId) => {
     try {
+      if (typeof ctx?.logger === 'function') {
+        emitHostTrace(ctx, 'bizsim:host', 'warn', { kind: 'session.link.refused', run, owner, sessionId });
+        return;
+      }
       ctx.logger?.warn?.(`bizsim: session link refused: ${run} is already linked to ${owner}; ${sessionId} stays unlinked`);
     } catch {
       /* logging is best-effort */

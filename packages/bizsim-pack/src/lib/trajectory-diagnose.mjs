@@ -1,0 +1,756 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import * as zlib from 'node:zlib';
+import { buildProcessDetail } from '../cockpit/process.mjs';
+import { buildStudioDetail } from '../cockpit/studio.mjs';
+import { HOST_LOG_BACKUP_FILE, HOST_LOG_FILE } from '../host/trace-log.mjs';
+import { GrammarError, parseDocument, tableRows } from './document.mjs';
+import { insidePath } from './paths.mjs';
+import { caseFiles } from './read.mjs';
+import {
+  findSessionDir,
+  isSessionId,
+  readEvents,
+  resolveSessionLog,
+} from './session-log.mjs';
+import { readState } from './state.mjs';
+import { readTraceSummary } from './trace.mjs';
+import { isRecord } from './value.mjs';
+
+const EOCD_SIG = 0x06054b50;
+const CD_SIG = 0x02014b50;
+const LFH_SIG = 0x04034b50;
+const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
+const HOST_WINDOW_PAD_MS = 60_000;
+
+const WRITE_TOOLS = new Set([
+  'write', 'edit', 'fs_write', 'fs_edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
+]);
+const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
+const PROTECTED_BASH_WRITE_RE = /(?:>|tee\b|sed\s+-i|python3?\b|node\s+-e|writeFileSync|open\().*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json).*(?:writeFileSync|open\([^)]*['"]w|sed\s+-i)/is;
+const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
+const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
+const SLEEP_POLL_RE = /\bsleep\s+(\d+(?:\.\d+)?)\b/g;
+const CHILD_PROMPT_TOOL_RE = /\b(send_message|ask_user_question|web_search|web_fetch|present)\b/g;
+const EXPORT_LOG_RE = /^(?:subagents\/([^/]+)\/)?session(?:\.v\d+)?\.jsonl$/;
+
+/** Parse raw JSONL text into event objects, skipping malformed lines cleanly. */
+function parseJsonlEvents(text) {
+  const events = [];
+  for (const line of String(text ?? '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (isRecord(parsed)) events.push(parsed);
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  return events;
+}
+
+/** Locate EOCD verifying comment length matches buffer end. */
+function findZipEocd(buf, zipPath) {
+  const minOffset = Math.max(0, buf.length - 65557);
+  for (let pos = buf.length - 22; pos >= minOffset; pos -= 1) {
+    if (buf.readUInt32LE(pos) === EOCD_SIG && pos + 22 + buf.readUInt16LE(pos + 20) === buf.length) {
+      return pos;
+    }
+  }
+  throw new Error(`not a valid ZIP archive: ${zipPath}`);
+}
+
+/** Extract one bounded entry payload from a local file header. */
+function extractZipEntry(buf, { name, method, compSize, rawSize, localOffset }) {
+  if (compSize === 0xffffffff || rawSize === 0xffffffff || localOffset === 0xffffffff) {
+    throw new Error(`ZIP64 entry unsupported: ${name}`);
+  }
+  if (rawSize > MAX_ZIP_ENTRY_BYTES) throw new Error(`ZIP entry exceeds cap: ${name}`);
+  if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LFH_SIG) {
+    throw new Error(`corrupt ZIP local header for ${name}`);
+  }
+  const localNameLen = buf.readUInt16LE(localOffset + 26);
+  const localExtraLen = buf.readUInt16LE(localOffset + 28);
+  const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+  if (dataStart > buf.length || dataStart + compSize > buf.length) {
+    throw new Error(`truncated ZIP entry payload for ${name}`);
+  }
+  const slice = buf.subarray(dataStart, dataStart + compSize);
+  const content = method === 0
+    ? slice
+    : method === 8
+      ? zlib.inflateRawSync(slice, { maxOutputLength: MAX_ZIP_ENTRY_BYTES })
+      : null;
+  if (!content) throw new Error(`unsupported ZIP compression method ${method} for ${name}`);
+  return content.toString('utf8');
+}
+
+/** Parse standard 32-bit ZIP Central Directory entries via built-in `node:zlib`. */
+function readZipJsonlEntries(zipPath) {
+  // bizsim-lint-allow no-raw-case-fs: reads external DSH /export ZIP archive
+  const buf = fs.readFileSync(zipPath);
+  const eocd = findZipEocd(buf, zipPath);
+  const entryCount = buf.readUInt16LE(eocd + 10);
+  const cdOffset = buf.readUInt32LE(eocd + 16);
+  if (entryCount === 0xffff || cdOffset === 0xffffffff) {
+    throw new Error(`ZIP64 archive unsupported: ${zipPath}`);
+  }
+  const entries = [];
+  let cursor = cdOffset;
+  for (let i = 0; i < entryCount; i += 1) {
+    if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CD_SIG) {
+      throw new Error(`corrupt ZIP central directory in ${zipPath}`);
+    }
+    const method = buf.readUInt16LE(cursor + 10);
+    const compSize = buf.readUInt32LE(cursor + 20);
+    const rawSize = buf.readUInt32LE(cursor + 24);
+    const nameLen = buf.readUInt16LE(cursor + 28);
+    const extraLen = buf.readUInt16LE(cursor + 30);
+    const commentLen = buf.readUInt16LE(cursor + 32);
+    const localOffset = buf.readUInt32LE(cursor + 42);
+    const nextCursor = cursor + 46 + nameLen + extraLen + commentLen;
+    if (nextCursor > buf.length) throw new Error(`truncated ZIP central directory in ${zipPath}`);
+    const name = buf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8');
+    cursor = nextCursor;
+    if (!EXPORT_LOG_RE.test(name) || name.includes('..')) continue;
+    entries.push({ name, text: extractZipEntry(buf, { name, method, compSize, rawSize, localOffset }) });
+  }
+  return entries;
+}
+
+function parseToolArgs(raw) {
+  if (isRecord(raw)) return raw;
+  if (typeof raw !== 'string' || raw.trim() === '') return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : {};
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: malformed model tool-argument JSON degrades to empty object during read-only diagnosis
+    return {};
+  }
+}
+
+function extractText(value) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(extractText).filter(Boolean).join('\n');
+  if (isRecord(value)) {
+    if (typeof value.text === 'string') return value.text;
+    if (value.content !== undefined) return extractText(value.content);
+  }
+  return '';
+}
+
+function argPathOf(args) {
+  for (const key of ['file_path', 'path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
+    if (typeof args[key] === 'string' && args[key].trim() !== '') return args[key].trim();
+  }
+  return '';
+}
+
+function argCommandOf(args) {
+  if (typeof args.command === 'string') return args.command;
+  if (typeof args.CommandLine === 'string') return args.CommandLine;
+  return '';
+}
+
+function touchesTmp(targetPath, command) {
+  const tmpPrefix = os.tmpdir().replace(/[/\\]+$/, '');
+  for (const text of [targetPath, command]) {
+    if (!text) continue;
+    if (/(?:^|[\s"'`=<>])\/tmp(?:[/\\]|$)/.test(text)) return true;
+    if (tmpPrefix && tmpPrefix !== '/tmp' && text.includes(tmpPrefix)) return true;
+  }
+  return false;
+}
+
+function numberOrZero(val) {
+  return typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : 0;
+}
+
+function addUsage(acc, usage) {
+  if (!isRecord(usage)) return;
+  acc.inputTokens += numberOrZero(usage.inputTokens ?? usage.input_tokens ?? usage.promptTokens ?? usage.prompt_tokens);
+  acc.outputTokens += numberOrZero(usage.outputTokens ?? usage.output_tokens ?? usage.completionTokens ?? usage.completion_tokens);
+  acc.cacheReadTokens += numberOrZero(usage.cacheReadTokens ?? usage.cache_read_tokens ?? usage.cacheReadInputTokens);
+  acc.cacheWriteTokens += numberOrZero(usage.cacheWriteTokens ?? usage.cache_write_tokens ?? usage.cacheCreationInputTokens);
+}
+
+function eventTimeOf(event) {
+  if (typeof event.time === 'number' && Number.isFinite(event.time)) return event.time;
+  if (typeof event.createdAt === 'number' && Number.isFinite(event.createdAt)) return event.createdAt;
+  return null;
+}
+
+function extractToolsList(event, data) {
+  const raw = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => (typeof item === 'string' ? item : isRecord(item) && typeof item.name === 'string' ? item.name : null))
+    .filter(Boolean);
+}
+
+function applySessionMetaEvent(meta, catalogChildren, type, event, data) {
+  if (type === 'session') {
+    if (typeof event.id === 'string' && event.id) meta.sessionId = event.id;
+    if (typeof event.agentPreset === 'string' && event.agentPreset) meta.role = event.agentPreset;
+    if (typeof event.parentSession === 'string') meta.parentSession = event.parentSession;
+    if (typeof event.origin === 'string') meta.origin = event.origin;
+    if (Number.isInteger(event.delegationDepth)) meta.delegationDepth = event.delegationDepth;
+    return;
+  }
+  if (type === 'agent-preset/selected' && typeof data.agentPreset === 'string' && data.agentPreset) {
+    meta.role = data.agentPreset;
+  } else if (type === 'subagent/descriptor' && typeof data.label === 'string') {
+    meta.label = data.label;
+  } else if (type === 'subagent/catalog' && typeof data.childId === 'string') {
+    catalogChildren.push({ childId: data.childId, label: typeof data.label === 'string' ? data.label : null });
+  }
+}
+
+function applyToolEvent(acc, type, event, data, time) {
+  if (type === 'tool/call') {
+    acc.toolCalls += 1;
+    const callId = typeof data.callId === 'string' ? data.callId : `seq-${event.seq ?? acc.toolCalls}`;
+    const name = String(data.name ?? data.message?.name ?? '');
+    const args = parseToolArgs(data.arguments ?? data.input ?? data.message?.arguments ?? data.message?.input);
+    acc.toolCounts[name] = (acc.toolCounts[name] ?? 0) + 1;
+    const callRecord = { callId, name, args, time, isError: false, resultText: '' };
+    acc.pendingCalls.set(callId, callRecord);
+    acc.calls.push(callRecord);
+    return;
+  }
+  const msg = isRecord(data.message) ? data.message : {};
+  const src = isRecord(msg.source) ? msg.source : {};
+  const callId = typeof src.callId === 'string' ? src.callId : (typeof data.callId === 'string' ? data.callId : null);
+  const isErr = msg.isError === true || data.isError === true;
+  const resultText = extractText(msg.content ?? data.content);
+  if (isErr) acc.toolErrors += 1;
+  if (callId && acc.pendingCalls.has(callId)) {
+    const rec = acc.pendingCalls.get(callId);
+    acc.pendingCalls.delete(callId);
+    rec.isError = isErr;
+    rec.resultText = resultText;
+    if (rec.time !== null && time !== null) acc.toolMs += Math.max(0, time - rec.time);
+  }
+}
+
+function applyLifecycleEvent(acc, type, data, time) {
+  if (type === 'step/start') {
+    acc.openStepTime = time;
+  } else if (type === 'assistant/message') {
+    if (acc.openStepTime !== null && time !== null) acc.llmMs += Math.max(0, time - acc.openStepTime);
+    acc.openStepTime = null;
+    addUsage(acc.usage, data.usage);
+  } else if (type === 'step/end') {
+    acc.steps += 1;
+    acc.openStepTime = null;
+  } else if (type === 'turn/end') {
+    acc.turns += 1;
+    acc.turnEnded = true;
+  } else if (type === 'turn/failed' || type === 'turn/aborted') {
+    acc.aborted += 1;
+  } else if (type === 'llm/retry') {
+    acc.retries += 1;
+  }
+}
+
+/** Analyze one session's events into a per-role ledger plus raw call/prompt facts. */
+function analyzeSession(events, fallbackId = 'unknown') {
+  const meta = {
+    sessionId: fallbackId,
+    role: 'unknown',
+    label: null,
+    parentSession: null,
+    origin: null,
+    delegationDepth: 0,
+  };
+  const catalogChildren = [];
+  const toolsExposed = new Set();
+  const acc = {
+    usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    toolCounts: {},
+    pendingCalls: new Map(),
+    calls: [],
+    firstTime: null,
+    lastTime: null,
+    openStepTime: null,
+    turns: 0,
+    steps: 0,
+    toolCalls: 0,
+    toolErrors: 0,
+    retries: 0,
+    aborted: 0,
+    llmMs: 0,
+    toolMs: 0,
+    turnEnded: false,
+  };
+
+  for (const event of events) {
+    const type = String(event.type ?? '');
+    const data = isRecord(event.data) ? event.data : {};
+    const time = eventTimeOf(event);
+    if (time !== null) {
+      if (acc.firstTime === null || time < acc.firstTime) acc.firstTime = time;
+      if (acc.lastTime === null || time > acc.lastTime) acc.lastTime = time;
+    }
+    applySessionMetaEvent(meta, catalogChildren, type, event, data);
+    if (type === 'tool/call' || type === 'tool/result') {
+      applyToolEvent(acc, type, event, data, time);
+    } else {
+      applyLifecycleEvent(acc, type, data, time);
+    }
+    for (const toolName of extractToolsList(event, data)) toolsExposed.add(toolName);
+  }
+
+  const wallClockMs = acc.firstTime !== null && acc.lastTime !== null ? Math.max(0, acc.lastTime - acc.firstTime) : 0;
+  return {
+    ...meta,
+    eventCount: events.length,
+    firstTime: acc.firstTime,
+    lastTime: acc.lastTime,
+    wallClockMs,
+    turns: acc.turns,
+    steps: acc.steps,
+    turnEnded: acc.turnEnded,
+    toolCalls: acc.toolCalls,
+    toolErrors: acc.toolErrors,
+    retries: acc.retries,
+    aborted: acc.aborted,
+    llmMs: acc.llmMs,
+    toolMs: acc.toolMs,
+    usage: acc.usage,
+    toolsExposed: [...toolsExposed].sort(),
+    toolCounts: acc.toolCounts,
+    catalogChildren,
+    calls: acc.calls,
+  };
+}
+
+function sumTotals(sessions) {
+  const totals = {
+    sessions: sessions.length,
+    turns: 0,
+    steps: 0,
+    toolCalls: 0,
+    toolErrors: 0,
+    retries: 0,
+    aborted: 0,
+    llmMs: 0,
+    toolMs: 0,
+    usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+  };
+  for (const s of sessions) {
+    totals.turns += s.turns;
+    totals.steps += s.steps;
+    totals.toolCalls += s.toolCalls;
+    totals.toolErrors += s.toolErrors;
+    totals.retries += s.retries;
+    totals.aborted += s.aborted;
+    totals.llmMs += s.llmMs;
+    totals.toolMs += s.toolMs;
+    addUsage(totals.usage, s.usage);
+  }
+  return totals;
+}
+
+function detectSessionSmells(session, smells) {
+  const isLead = session.role === 'lead' || session.delegationDepth === 0;
+  let sleepCount = 0;
+  let sleepSeconds = 0;
+  const fsNotObservedPaths = new Set();
+
+  for (const call of session.calls) {
+    const targetPath = argPathOf(call.args);
+    const command = argCommandOf(call.args);
+    if (isLead && ((WRITE_TOOLS.has(call.name) && PROTECTED_ARTIFACT_RE.test(targetPath))
+      || (call.name === 'bash' && PROTECTED_BASH_WRITE_RE.test(command)))) {
+      smells.push({ kind: 'protected-artifact-write', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) });
+    }
+    if (call.name === 'bash' && command) {
+      for (const match of command.matchAll(SLEEP_POLL_RE)) {
+        sleepCount += 1;
+        sleepSeconds += Number(match[1]) || 0;
+      }
+    }
+    const isBsimCli = call.name === 'bash' && BSIM_CLI_INVOCATION_RE.test(command);
+    if (!isBsimCli && (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command))) {
+      smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) });
+    }
+    if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
+      smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: targetPath || command });
+    }
+    if (call.isError && /FS_NOT_OBSERVED/.test(call.resultText) && targetPath) {
+      fsNotObservedPaths.add(targetPath);
+    } else if (!call.isError && WRITE_TOOLS.has(call.name) && targetPath && fsNotObservedPaths.has(targetPath)) {
+      fsNotObservedPaths.delete(targetPath);
+      smells.push({ kind: 'fs-not-observed-rewrite', sessionId: session.sessionId, role: session.role, detail: targetPath });
+    }
+  }
+  if (sleepCount > 0) {
+    smells.push({
+      kind: 'bash-sleep-polling',
+      sessionId: session.sessionId,
+      role: session.role,
+      count: sleepCount,
+      totalSeconds: sleepSeconds,
+      detail: `${sleepCount} bash sleep call(s), ~${sleepSeconds}s`,
+    });
+  }
+}
+
+function detectToolContractMismatches(lead, children, smells) {
+  if (!lead || children.length === 0) return;
+  const childrenByRole = new Map();
+  for (const child of children) {
+    if (!childrenByRole.has(child.role)) childrenByRole.set(child.role, []);
+    childrenByRole.get(child.role).push(child);
+  }
+  for (const call of lead.calls) {
+    const roleChildren = childrenByRole.get(call.name);
+    if (!roleChildren) continue;
+    const prompt = typeof call.args.prompt === 'string' ? call.args.prompt : '';
+    if (!prompt) continue;
+    for (const match of prompt.matchAll(CHILD_PROMPT_TOOL_RE)) {
+      const expectedTool = match[1];
+      const missingIn = roleChildren.filter((c) => c.toolsExposed.length > 0 && !c.toolsExposed.includes(expectedTool));
+      if (missingIn.length > 0) {
+        smells.push({
+          kind: 'tool-contract-mismatch',
+          sessionId: lead.sessionId,
+          role: call.name,
+          tool: expectedTool,
+          detail: `Lead prompt asked ${call.name} to use ${expectedTool}, absent from child exposed tools`,
+        });
+      }
+    }
+  }
+}
+
+function detectGateThrashing(runDir, smells) {
+  const files = caseFiles(runDir);
+  const checksPath = path.join(runDir, 'logs', 'checks.md');
+  if (!files.exists(checksPath)) return [];
+  let rows = [];
+  try {
+    const doc = parseDocument(files.read(checksPath));
+    rows = tableRows(doc).map(({ cells }) => ({
+      time: cells[0] ?? '',
+      gate: cells[1] ?? '',
+      result: cells[2] ?? '',
+      detail: cells[3] ?? '',
+    }));
+  } catch (error) {
+    if (error instanceof GrammarError) return [];
+    throw error;
+  }
+  const streak = new Map();
+  const flagged = new Set();
+  for (const row of rows) {
+    const gate = row.gate.trim();
+    if (!gate) continue;
+    if (/^FAIL\b/i.test(row.result.trim())) {
+      const next = (streak.get(gate) ?? 0) + 1;
+      streak.set(gate, next);
+      if (next >= 3 && !flagged.has(gate)) {
+        flagged.add(gate);
+        smells.push({
+          kind: 'gate-thrashing',
+          gate,
+          consecutiveFails: next,
+          detail: `${gate} failed ${next}+ consecutive times in logs/checks.md`,
+        });
+      }
+    } else {
+      streak.set(gate, 0);
+    }
+  }
+  return rows;
+}
+
+function checkProjectionConsistency(runDir, state, lead, children, home, projectors = {}) {
+  const issues = [];
+  const frozen = readTraceSummary(runDir);
+  if (frozen && lead) {
+    if (lead.turns > 0 && (frozen.summary?.counts?.turns === 0 || frozen.summary?.turnEnded === false)) {
+      issues.push({
+        kind: 'frozen-summary-stale',
+        detail: `logs/session-summary.json recorded turns=${frozen.summary?.counts?.turns}, turnEnded=${frozen.summary?.turnEnded} while raw log has turns=${lead.turns}, turnEnded=${lead.turnEnded}`,
+      });
+    }
+    const frozenChildren = Array.isArray(frozen.childSessions) ? frozen.childSessions.length : 0;
+    if (children.length > 0 && frozenChildren === 0) {
+      issues.push({
+        kind: 'frozen-summary-missing-children',
+        detail: `logs/session-summary.json recorded 0 childSessions while raw bucket has ${children.length}`,
+      });
+    }
+  }
+  const sessionsDir = home ? path.join(path.resolve(home), 'sessions') : undefined;
+  const processFn = typeof projectors.buildProcess === 'function' ? projectors.buildProcess : buildProcessDetail;
+  const studioFn = typeof projectors.buildStudio === 'function' ? projectors.buildStudio : buildStudioDetail;
+  try {
+    const proc = processFn(runDir, state, sessionsDir ? { sessionsDir } : undefined);
+    if (children.length > 0 && Array.isArray(proc.subagents) && proc.subagents.length === 0) {
+      issues.push({
+        kind: 'process-missing-subagents',
+        detail: `buildProcessDetail reported 0 subagents while raw bucket has ${children.length}`,
+      });
+    }
+    const closedPhase = Array.isArray(proc.phases) ? proc.phases.find((p) => p.id === 'closed') : null;
+    if (state.phase === 'closed' && closedPhase?.stage === 'blocked') {
+      issues.push({
+        kind: 'process-closed-blocked',
+        detail: 'state.phase is closed but buildProcessDetail marks closed stage as blocked',
+      });
+    }
+  } catch {
+    /* projection consistency check is best-effort for incomplete fixtures */
+  }
+  try {
+    const studio = studioFn(runDir, state);
+    const items = Array.isArray(studio?.basis?.items) ? studio.basis.items : [];
+    const emptyLabels = items.filter((item) => typeof item.label !== 'string' || item.label.trim() === '');
+    if (items.length > 0 && emptyLabels.length === items.length) {
+      issues.push({
+        kind: 'studio-empty-basis-labels',
+        detail: `all ${items.length} studio basis items have empty label`,
+      });
+    }
+  } catch {
+    /* studio consistency check is best-effort for incomplete fixtures */
+  }
+  return issues;
+}
+
+function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
+  if (!home) return [];
+  const logDir = path.join(path.resolve(home), 'logs');
+  const candidates = [path.join(logDir, HOST_LOG_BACKUP_FILE), path.join(logDir, HOST_LOG_FILE)];
+  const matched = [];
+  const start = firstTime !== null ? firstTime - HOST_WINDOW_PAD_MS : null;
+  const end = lastTime !== null ? lastTime + HOST_WINDOW_PAD_MS : null;
+  for (const file of candidates) {
+    let raw = null;
+    try {
+      // bizsim-lint-allow no-raw-case-fs: reads external $DSH_HOME/logs/bizsim-host.jsonl for time-window correlation
+      raw = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const row of parseJsonlEvents(raw)) {
+      const ts = typeof row.ts === 'string' ? Date.parse(row.ts) : NaN;
+      if (start !== null && end !== null && Number.isFinite(ts) && (ts < start || ts > end)) continue;
+      const data = isRecord(row.data) ? row.data : {};
+      const belongs = (leadId && data.sessionId === leadId)
+        || (runDir && typeof data.run === 'string' && path.resolve(data.run) === path.resolve(runDir))
+        || row.level === 'warn' || row.level === 'error';
+      if (belongs) matched.push(row);
+    }
+  }
+  return matched;
+}
+
+/** Discover child sessions strictly inside the Lead's own workspace bucket (never scans unrelated buckets). */
+function loadBucketTree(leadId, sessionsDir) {
+  const leadDir = findSessionDir(leadId, sessionsDir);
+  if (!leadDir) return { lead: null, children: [], scannedBuckets: 0 };
+  const leadLog = resolveSessionLog(leadDir);
+  if (!leadLog) return { lead: null, children: [], scannedBuckets: 1 };
+  const lead = analyzeSession(readEvents(leadLog), leadId);
+  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId));
+  const bucketDir = path.dirname(leadDir);
+  const children = [];
+  let entries = [];
+  try {
+    // bizsim-lint-allow no-raw-case-fs: reads only the Lead's single workspace bucket under $DSH_HOME/sessions
+    entries = fs.readdirSync(bucketDir, { withFileTypes: true });
+  } catch {
+    entries = [];
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name === leadId || !isSessionId(entry.name)) continue;
+    const childDir = path.join(bucketDir, entry.name);
+    if (!insidePath(bucketDir, childDir)) continue;
+    const childLog = resolveSessionLog(childDir);
+    if (!childLog) continue;
+    try {
+      const child = analyzeSession(readEvents(childLog), entry.name);
+      if (child.parentSession === leadId || catalogIds.has(entry.name)) {
+        children.push(child);
+      }
+    } catch {
+      /* skip unreadable child log */
+    }
+  }
+  children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0));
+  return { lead, children, scannedBuckets: 1 };
+}
+
+function summarizeSession(session) {
+  return {
+    sessionId: session.sessionId,
+    role: session.role,
+    label: session.label,
+    parentSession: session.parentSession,
+    delegationDepth: session.delegationDepth,
+    eventCount: session.eventCount,
+    turns: session.turns,
+    steps: session.steps,
+    turnEnded: session.turnEnded,
+    wallClockMs: session.wallClockMs,
+    llmMs: session.llmMs,
+    toolMs: session.toolMs,
+    toolCalls: session.toolCalls,
+    toolErrors: session.toolErrors,
+    retries: session.retries,
+    aborted: session.aborted,
+    usage: session.usage,
+    toolsExposed: session.toolsExposed,
+    toolCounts: session.toolCounts,
+  };
+}
+
+/**
+ * @param {{
+ *   source: Record<string, unknown>,
+ *   runId?: string | null,
+ *   lead: any,
+ *   children: any[],
+ *   scannedBuckets: number,
+ *   checkRows?: any[],
+ *   consistency?: any[],
+ *   hostEvents?: any[],
+ * }} params
+ */
+function buildReport({ source, runId = null, lead, children, scannedBuckets, checkRows = [], consistency = [], hostEvents = [] }) {
+  const all = [lead, ...children].filter(Boolean);
+  const smells = [];
+  for (const s of all) detectSessionSmells(s, smells);
+  detectToolContractMismatches(lead, children, smells);
+  return {
+    schema: 'bizsim-trajectory-diagnosis/1',
+    source,
+    runId,
+    scannedBuckets,
+    totals: sumTotals(all),
+    sessions: all.map(summarizeSession),
+    smells,
+    consistency,
+    checksCount: checkRows.length,
+    hostEvents,
+  };
+}
+
+/** Read-only multi-role trajectory diagnosis for a local run bundle. */
+export function diagnoseRun(runDir, options = {}) {
+  const resolvedRun = path.resolve(runDir);
+  const state = readState(resolvedRun);
+  const home = options.home
+    ?? (String(process.env.BSIM_HOME ?? '').trim() || String(process.env.DSH_HOME ?? '').trim() || null);
+  const sessionsDir = home ? path.join(path.resolve(home), 'sessions') : null;
+  const tree = state.session_id && sessionsDir
+    ? loadBucketTree(state.session_id, sessionsDir)
+    : { lead: null, children: [], scannedBuckets: 0 };
+  const smells = [];
+  const checkRows = detectGateThrashing(resolvedRun, smells);
+  const consistency = checkProjectionConsistency(resolvedRun, state, tree.lead, tree.children, home, {
+    buildProcess: options.buildProcess,
+    buildStudio: options.buildStudio,
+  });
+  const hostEvents = readHostEventsInWindow(home, {
+    firstTime: tree.lead?.firstTime ?? null,
+    lastTime: tree.lead?.lastTime ?? null,
+    leadId: state.session_id ?? null,
+    runDir: resolvedRun,
+  });
+  const report = buildReport({
+    source: { kind: 'run', runDir: resolvedRun, sessionId: state.session_id ?? null },
+    runId: state.run_id ?? path.basename(resolvedRun),
+    lead: tree.lead,
+    children: tree.children,
+    scannedBuckets: tree.scannedBuckets,
+    checkRows,
+    consistency,
+    hostEvents,
+  });
+  report.smells.push(...smells);
+  return report;
+}
+
+/** Read-only multi-role trajectory diagnosis directly from a DSH `/export` ZIP archive. */
+export function diagnoseExportZip(zipPath, options = {}) {
+  const resolvedZip = path.resolve(zipPath);
+  const entries = readZipJsonlEntries(resolvedZip);
+  let lead = null;
+  const children = [];
+  for (const entry of entries) {
+    const match = entry.name.match(EXPORT_LOG_RE);
+    if (!match) continue;
+    const events = parseJsonlEvents(entry.text);
+    if (match[1]) {
+      children.push(analyzeSession(events, match[1]));
+    } else {
+      lead = analyzeSession(events, 'root');
+    }
+  }
+  children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0));
+  const hostEvents = options.home
+    ? readHostEventsInWindow(options.home, {
+      firstTime: lead?.firstTime ?? null,
+      lastTime: lead?.lastTime ?? null,
+      leadId: lead?.sessionId ?? null,
+      runDir: null,
+    })
+    : [];
+  return buildReport({
+    source: { kind: 'zip', zipPath: resolvedZip, sessionId: lead?.sessionId ?? null },
+    runId: lead?.sessionId ?? path.basename(resolvedZip),
+    lead,
+    children,
+    scannedBuckets: 0,
+    hostEvents,
+  });
+}
+
+/** Format a human-readable diagnostic report for terminal inspection. */
+export function formatDiagnosisReport(report) {
+  const lines = [
+    `# Trajectory Diagnosis — ${report.runId ?? 'unknown'} (${report.source.kind})`,
+    `sessions: ${report.totals.sessions} | turns: ${report.totals.turns} | steps: ${report.totals.steps} | toolCalls: ${report.totals.toolCalls} | toolErrors: ${report.totals.toolErrors} | retries: ${report.totals.retries}`,
+    `timing: llm=${Math.round(report.totals.llmMs)}ms tool=${Math.round(report.totals.toolMs)}ms | tokens: in=${report.totals.usage.inputTokens} out=${report.totals.usage.outputTokens} cacheRead=${report.totals.usage.cacheReadTokens}`,
+    '',
+    '## Sessions',
+  ];
+  for (const s of report.sessions) {
+    lines.push(`- [${s.role}] ${s.sessionId}${s.label ? ` (${s.label})` : ''}: turns=${s.turns} steps=${s.steps} calls=${s.toolCalls} errs=${s.toolErrors} wall=${Math.round(s.wallClockMs)}ms`);
+  }
+  lines.push('', `## Diagnostic Smells (${report.smells.length})`);
+  if (report.smells.length === 0) lines.push('- none');
+  const shownByKind = new Map();
+  const suppressedByKind = new Map();
+  for (const item of report.smells) {
+    const seen = shownByKind.get(item.kind) ?? 0;
+    if (seen < 5) {
+      shownByKind.set(item.kind, seen + 1);
+      lines.push(`- ${item.kind}: ${item.detail}`);
+    } else {
+      suppressedByKind.set(item.kind, (suppressedByKind.get(item.kind) ?? 0) + 1);
+    }
+  }
+  for (const [kind, extra] of suppressedByKind) {
+    lines.push(`- ${kind}: ... (+${extra} more; pass --json for all)`);
+  }
+  lines.push('', `## Projection Consistency (${report.consistency.length})`);
+  if (report.consistency.length === 0) lines.push('- ok');
+  for (const item of report.consistency) {
+    lines.push(`- ${item.kind}: ${item.detail}`);
+  }
+  lines.push('', `## Host Events in Window (${report.hostEvents.length})`);
+  if (report.hostEvents.length === 0) lines.push('- none');
+  for (const row of report.hostEvents.slice(0, 20)) {
+    lines.push(`- ${row.ts ?? '--'} [${row.level ?? 'info'}] ${row.name ?? 'host'} ${JSON.stringify(row.data ?? row.message ?? '')}`);
+  }
+  return `${lines.join('\n')}\n`;
+}

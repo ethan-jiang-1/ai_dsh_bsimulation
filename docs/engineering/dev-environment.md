@@ -266,6 +266,19 @@ The file is the dev convenience; the environment variable is the contract
 full-access default can never turn the install gate into a full-access run — the
 green still means "the tarball works under the product default".
 
+## Troubleshooting with DSH native tools and BizSim probes
+
+Use DSH's native observability surfaces first, then BizSim's read-only domain
+probe for cross-subagent smells and projection checks:
+
+| Symptom | Step 1 — DSH native tool | Step 2 — BizSim tool |
+|---|---|---|
+| Single turn slow, tool error, TTFT/args inspection | Open the Web session's **Trajectory** tab (`ui-trajectory`) for the turn/step timeline and record inspector | In dev, mount DSH's `inspector-profile` for the **Session Log** raw virtual table |
+| Hand off a broken run for offline forensics | Type **`/export`** in the Web chat to download `dsh-session-<id>.zip` (Lead + all descendants + attachments) | Run `pnpm probe:trajectory -- --zip <export.zip> [--json]` (no `$DSH_HOME` needed) |
+| Suspected role-boundary edit, `sleep` polling, gate thrashing, or Cockpit panel drift | Inspect `bsim trace <run>` and native `sessionStats` | Run `DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir>` to check the full subagent tree, smells, `logs/checks.md`, and raw ↔ summary ↔ Cockpit consistency |
+| Web boot or plugin-load failure | Read DSH's `$DSH_HOME/logs/startup-*.log` | Run `bsim doctor` to verify profile, pack, and workspace setup |
+| Suspected `/bizsim/*` 4xx/5xx refusal, egress denial, or runtime smell | Check DSH DevTools / Network (`inspector-profile`) and Cordis `ctx.logger.buffer` | Inspect `$DSH_HOME/logs/bizsim-host.jsonl` (redacted rotating JSONL written via `ctx.logger.exporter()`; auto-sliced by `probe:trajectory`) |
+
 ## Audit
 
 ```sh

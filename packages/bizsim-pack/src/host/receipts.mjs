@@ -5,6 +5,7 @@ import {
 } from '../lib/present-receipt.mjs';
 import { readState } from '../lib/state.mjs';
 import { sessionIdOf } from './session-link.mjs';
+import { emitHostTrace } from './trace-log.mjs';
 
 /**
  * Stamp one receipt per presented file that belongs to a BizSim case.
@@ -54,12 +55,27 @@ export function recordPresentEvent({ session, event, onSkip = null }) {
 
 /** Install the listener; a failing receipt must not fail the session. */
 export function installPresentReceipts(ctx) {
+  const warnSkip = (skip) => {
+    if (typeof ctx?.logger === 'function') {
+      emitHostTrace(ctx, 'bizsim:host', 'warn', {
+        kind: 'receipt.skip',
+        path: skip.path ?? null,
+        error: skip.error ?? null,
+      });
+      return;
+    }
+    ctx.logger?.warn?.(
+      skip.path
+        ? `bizsim: present receipt skipped for ${skip.path}: ${skip.error}`
+        : `bizsim: present receipt skipped: ${skip.error}`,
+    );
+  };
   const dispose = ctx.on('session/event', (session, event) => {
     try {
-      recordPresentEvent({ session, event, onSkip: (skip) => ctx.logger?.warn?.(`bizsim: present receipt skipped for ${skip.path}: ${skip.error}`) });
+      recordPresentEvent({ session, event, onSkip: warnSkip });
     } catch (error) {
       try {
-        ctx.logger?.warn?.(`bizsim: present receipt skipped: ${error.message}`);
+        warnSkip({ path: null, error: error.message });
       } catch {
         /* logging is best-effort too */
       }

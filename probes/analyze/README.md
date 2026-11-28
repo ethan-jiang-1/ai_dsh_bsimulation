@@ -2,11 +2,31 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Three reports — `runs.mjs`, `backlog.mjs`, `archive.mjs`. None is a registered
-gate and none is scheduled by `pnpm test`, but the `openspec` gate calls
-`auditArchive` from `archive.mjs`, so an incomplete archive record can make
-`pnpm verify` red. The CLI forms still exit 0 unless their `--strict` form is
-asked for a defect; `backlog.mjs` is a report either way.
+Four reports — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`. None
+is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
+gate calls `auditArchive` from `archive.mjs`, so an incomplete archive record
+can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
+form is asked for a defect; `backlog.mjs` is a report either way.
+
+## Multi-role trajectory diagnosis
+
+```sh
+# Local run bundle (scans only the Lead's workspace bucket under $DSH_HOME/sessions)
+DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir> [--json] [--strict]
+
+# DSH native `/export` ZIP archive (Lead + descendants; works without DSH_HOME)
+pnpm probe:trajectory -- --zip <dsh-session-*.zip> [--json] [--strict]
+```
+
+Read-only (`show` surface). Reconstructs the Lead + subagent tree (`analyst`,
+`critic`, `panelist`, `validator`), computes per-role and total turns/steps/
+timing/usage, flags BizSim diagnostic smells (Lead editing `VALIDATE.md` or
+`panel/verdicts/*.json`, `bash sleep` polling, `node_modules/` fishing, temp-dir
+writes, subagent tool-contract mismatch, `FS_NOT_OBSERVED` rewrite waste,
+consecutive `logs/checks.md` gate failures), checks raw-log vs
+`logs/session-summary.json` vs Cockpit projection consistency, and correlates
+time-windowed `$DSH_HOME/logs/bizsim-host.jsonl` host events. `--strict` exits 1
+when smells or consistency mismatches are found.
 
 ## Run bundles
 
