@@ -12,7 +12,9 @@ import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
-import { advanceViaCli, initViaCli } from '../helpers/run.mjs';
+import { BP, tempDir } from '../helpers/paths.mjs';
+import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 const t = (key) => key;
 const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
@@ -29,8 +31,12 @@ function findAll(node, predicate, out = []) {
 }
 
 function seedStudioCase() {
-  const runDir = initViaCli('decision_review', { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
+  const root = tempDir('bsim-studio-');
+  const ws = path.join(root, 'ws-studio');
+  const runDir = path.join(ws, 'runs', 'case-studio');
+  fs.mkdirSync(path.join(ws, 'runs'), { recursive: true });
+  writeRunSetMarker(path.join(ws, 'runs'));
+  initRun({ runDir, bpPath: BP, runType: 'decision_review' });
   fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({
     sources: [
       { source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' },
