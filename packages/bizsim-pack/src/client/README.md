@@ -48,6 +48,9 @@ no tab label is a literal.
 | `surfaces/settings.mjs` | the Run settings section, composer entry, and quick-pace menu |
 | `surfaces/cockpit-hub.mjs` | unified right-sidebar `BizSim` `SegmentedTabs` hub |
 | `surfaces/ambient.mjs` | ambient conversation perception slots & one-shot auto-open |
+| `surfaces/tool-views.mjs` | keyed `tool.call.toolview` Live Expert Room cards (`analyst`, `critic`, `panelist`, `validator`) |
+| `surfaces/quickstart.mjs` | 4-guard `conversation.input.dock` draft-only quickstart for blank Lead sessions |
+| `surfaces/doc-actions.mjs` | path-scoped `sidebar.right.tab.document.actions` brief/copy bar for case files |
 | `enhancements.mjs` | optional runtime `ctx.inject` (`commandUi`, `shortcuts`, `remote`) |
 | `registration.mjs` | `apply` and the slot/registry contributions |
 | `index.mjs` | `createClient(react)`: the module the tests import |

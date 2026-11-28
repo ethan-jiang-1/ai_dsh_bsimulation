@@ -348,3 +348,52 @@ export function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
     return false;
   }
 }
+
+export function DshTextShimmer(props) {
+  var active = Boolean(props && props.active);
+  var HostShimmer = PRIMITIVES && PRIMITIVES.TextShimmer;
+  if (isHostPrimitive(HostShimmer)) {
+    return React.createElement(HostShimmer, {
+      active: active,
+      className: props.className,
+    }, props.children);
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-shimmer', active ? 'bsim-shimmer--active' : '', props && props.className),
+  }, props ? props.children : null);
+}
+
+function execCopyFallback(raw) {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function' || !document.body) return false;
+  var ta = document.createElement('textarea');
+  ta.value = raw;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    return Boolean(document.execCommand('copy'));
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: clipboard fallback', err);
+    return false;
+  } finally {
+    ta.remove();
+  }
+}
+
+export function dshWriteClipboard(value) {
+  var raw = value === null || value === undefined ? '' : String(value);
+  var hostWrite = PRIMITIVES && PRIMITIVES.writeClipboard;
+  if (typeof hostWrite === 'function') {
+    return Promise.resolve(hostWrite(raw))
+      .then(function (ok) { return ok ? true : execCopyFallback(raw); })
+      .catch(function () { return execCopyFallback(raw); });
+  }
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    return navigator.clipboard.writeText(raw)
+      .then(function () { return true; })
+      .catch(function () { return execCopyFallback(raw); });
+  }
+  return Promise.resolve(execCopyFallback(raw));
+}

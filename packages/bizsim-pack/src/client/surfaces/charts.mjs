@@ -27,7 +27,9 @@ export function EvidenceCoverageBar(props) {
   var usable = Number(ev.usable) || 0;
   var conditional = Number(ev.conditional) || 0;
   var missing = Number(ev.missing) || 0;
-  var conflicting = Math.max(0, Number(ev.conflicting) || (total - usable - conditional - missing));
+  var conflicting = ev.conflicting !== undefined && ev.conflicting !== null
+    ? Math.max(0, Number(ev.conflicting) || 0)
+    : Math.max(0, total - usable - conditional - missing);
   var segs = [
     ['usable', usable, tr(t, 'studio.covUsable')],
     ['conditional', conditional, tr(t, 'studio.covConditional')],

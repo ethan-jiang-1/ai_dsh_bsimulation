@@ -140,6 +140,12 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'conversation.view',
     'conversation.session.header.utilities',
     'conversation.input.dock',
+    'conversation.input.dock',
+    'tool.call.toolview',
+    'tool.call.toolview',
+    'tool.call.toolview',
+    'tool.call.toolview',
+    'sidebar.right.tab.document.actions',
     'sidebar.session.row.leading',
     'sidebar.session.row.hover',
     'conversation.chat.turnTail',
@@ -423,7 +429,7 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/);
   const fetches = [...source.matchAll(/fetch\(['"]([^'"]+)['"]/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace']);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/final?run=', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace']);
   assert.doesNotMatch(source, /\/bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose /bizsim/cases/new, dead onCreate, or createNewCase');
   assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
   assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');

@@ -208,6 +208,9 @@ function objectRows(value) {
           : trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) }))
         : tr(t, 'brief.noHuman');
       var heroTone = call.recommendation ? ' bsim-hero--' + String(call.recommendation).replace(/[^a-z_]/gi, '') : '';
+      var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
+      var hitlFocus = hitlType === 'H1' || hitlType === 'H2' || hitlType === 'review_route' || hitlType === 'candidate_selection' || hitlType === 'candidate_disposition';
+      var focusClass = hitlFocus ? 'bsim-section--highlight' : undefined;
       var runPath = p.run ? p.run.path : null;
       return React.createElement('div', { className: 'bsim-doc' },
         degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
@@ -238,7 +241,7 @@ function objectRows(value) {
               item.why ? React.createElement('p', { className: 'bsim-crux-why' }, text(item.why, '')) : null,
               item.falsifier ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'brief.falsifier') + ': ' + text(item.falsifier, '')) : null);
           })) : null,
-        React.createElement(Section, { title: tr(t, 'brief.against') },
+        React.createElement(Section, { title: tr(t, 'brief.against'), className: focusClass },
           counter.length
             ? React.createElement('div', null, counter.map(function (item, index) {
               return React.createElement(Paragraph, { key: index, muted: true }, item.label + ': ' + item.body);
@@ -255,7 +258,10 @@ function objectRows(value) {
                 + (item.due ? ' · ' + tr(t, 'brief.gapDue') + ': ' + text(item.due, '') : ''));
             }))
             : React.createElement(Paragraph, { muted: true }, tr(t, 'brief.noGaps'))),
-        React.createElement(Section, { title: tr(t, 'brief.ask') },
+        React.createElement(Section, { title: tr(t, 'brief.ask'), className: focusClass },
+          hitlFocus ? React.createElement('div', { className: 'bsim-hitl-cue' },
+            React.createElement(Tag, { tone: 'warn' }, tr(t, 'hitl.' + hitlType, hitlType)),
+            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.hitlFocus'))) : null,
           React.createElement('div', { className: 'bsim-ask' },
             React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
             React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),

@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | [2026-11-28-bizsim-decision-studio-and-native-ux.md](../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) | 3 份 + 交互原型 |
+| [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | [2026-11-28-bizsim-decision-studio-and-native-ux.md](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) | 3 份 + 交互原型 |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）

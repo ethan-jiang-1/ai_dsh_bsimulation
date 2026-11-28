@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Feature
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:832bb2f4-7c5f-418d-b839-133a9024cab0
+review_note: AC1: tests/contracts/cockpit-shell.spec.mjs + shell.mjs; AC2: tests/contracts/cockpit-documents.spec.mjs + cockpit-cases-client.spec.mjs + cases.mjs/brief.mjs; AC3: tests/contracts/cockpit-studio.spec.mjs + src/cockpit/studio.mjs; AC4: runtime/e2e/change2-shots/* + charts.mjs/decision-studio.mjs; AC5: tests/contracts/cockpit-studio.spec.mjs + what-if-calc.mjs; AC6: tests/contracts/cockpit-expert-onboarding.spec.mjs + surfaces/tool-views.mjs; AC7: runtime/e2e/change3-shots/* + surfaces/quickstart.mjs/doc-actions.mjs; AC8: tests/contracts/client-modules.spec.mjs + cockpit-client.spec.mjs (31/31 <=400 lines, 375/375 zh/en parity, zero vendor/dsh edits); AC9: runtime/e2e/change1..3-shots + subagents eb6119ba/23c33404/832bb2f4
 ---
 
 # Issue: BizSim 商业决策工作台 UX/UI 全面重构与 DSH 高阶原生能力落地
 
-> 来源研究：[2026-11-28-bizsim-decision-workbench-ux/README.md](../research/2026-11-28-bizsim-decision-workbench-ux/README.md)
-> 证据材料：[01-ux-audit-and-journey-frictions.md](../research/2026-11-28-bizsim-decision-workbench-ux/01-ux-audit-and-journey-frictions.md)、[02-dsh-advanced-primitives-and-host-gaps.md](../research/2026-11-28-bizsim-decision-workbench-ux/02-dsh-advanced-primitives-and-host-gaps.md)、[03-decision-studio-and-ux-blueprint.md](../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md)
-> 交互原型：[candidates/decision-studio-prototype.html](../research/2026-11-28-bizsim-decision-workbench-ux/candidates/decision-studio-prototype.html)（浏览器可直接打开审阅视觉、动效、亮暗主题与 What-If 试算体验）
+> 来源研究：[2026-11-28-bizsim-decision-workbench-ux/README.md](../../research/2026-11-28-bizsim-decision-workbench-ux/README.md)
+> 证据材料：[01-ux-audit-and-journey-frictions.md](../../research/2026-11-28-bizsim-decision-workbench-ux/01-ux-audit-and-journey-frictions.md)、[02-dsh-advanced-primitives-and-host-gaps.md](../../research/2026-11-28-bizsim-decision-workbench-ux/02-dsh-advanced-primitives-and-host-gaps.md)、[03-decision-studio-and-ux-blueprint.md](../../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md)
+> 交互原型：[candidates/decision-studio-prototype.html](../../research/2026-11-28-bizsim-decision-workbench-ux/candidates/decision-studio-prototype.html)（浏览器可直接打开审阅视觉、动效、亮暗主题与 What-If 试算体验）
 
 ## 问题与期望结果
 
@@ -55,7 +59,7 @@ type: Feature
 
 ## 未决问题
 
-无阻塞性未决问题。全部 5 项设计分叉已在研究材料 [03-decision-studio-and-ux-blueprint.md](../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md) 定案：
+无阻塞性未决问题。全部 5 项设计分叉已在研究材料 [03-decision-studio-and-ux-blueprint.md](../../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md) 定案：
 - 本卡 `class: contract`（不涉及 CHARTER 受保护契约或 `checks/gates/` / `state.json` 写者语义变更，仅修改 `cockpit` 能力与客户端/只读投影路由），不需要提前修改 `docs/reference/decisions.md` 保护审批；若实现中新增跨变更长期 UI 约束，可在对应变更收尾补一条简洁的 `docs/reference/decisions.md` 记录。
 - 若变更中未触碰 `checks/gates/` 或 `gate/protocol/state` seam，常规 `review: agent` 即可，但**本卡仍要求每个变更归档前启动 1 名只读独立 subagent 做视觉/代码/双语复核**（记录 `reviewer: subagent:<id>`），防止自审漏掉布局错位、CJK 漏翻或 token 误用。
 - 本卡处于 `待落地` 表示契约、边界、步骤与验收判据已齐备，**并不自动授权开工**；等待用户审阅或通过 `/goal` 下达执行指令后启动变更 1。
@@ -125,7 +129,7 @@ type: Feature
 
 ## 方案与取舍
 
-### 五项已定案的设计分叉（详证见 [03-decision-studio-and-ux-blueprint.md](../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md)）
+### 五项已定案的设计分叉（详证见 [03-decision-studio-and-ux-blueprint.md](../../research/2026-11-28-bizsim-decision-workbench-ux/03-decision-studio-and-ux-blueprint.md)）
 1. **数据可视化栈**：采用零外部依赖的纯响应式 SVG 组件 + `--dsw-*` CSS 变量，**不引入** Chart.js / ECharts / Recharts（避免打包体积膨胀、暗色主题双写与 React 版本/SSR 兼容性风险）。
 2. **What-If 试算与状态写者主权**：客户端内嵌与 `src/lib/calc.mjs` 同构的只读试算器（纯内存预览，显式标注“未写入状态”），用户确认后仅通过 `openView('chat', '')` + `inputActions.setDraft()` 生成重算草稿交由 Lead 执行 `bsim` 落盘，**绝不提供写回 `state.json` 的 HTTP POST 写接口**（守住 CHARTER 单状态写者红线）。
 3. **主画布 vs 右栏的分工**：右栏回归**随手可查的导航与轻量控制塔**（无嵌套头、短标签 `简报/过程/设置`）；重型可视化（龙卷风图、What-If 沙盘、4 席位评审团矩阵、完整决策简报）统一放入全宽主画布 **Decision Studio**，让老板在宽屏上一次看清全局。
@@ -169,3 +173,4 @@ type: Feature
 
 - change: `cockpit-native-polish-and-cases-ia` (archived 2026-11-28)
 - change: `cockpit-decision-studio-and-visuals` (archived 2026-11-28)
+- change: `cockpit-live-expert-room-and-onboarding` (archived 2026-11-28)

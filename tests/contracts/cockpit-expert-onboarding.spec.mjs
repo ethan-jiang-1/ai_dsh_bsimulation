@@ -1,0 +1,377 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { resetStore, store } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
+import { WHAT_IF_FORMULAS, computeWhatIfMetric } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
+import { EvidenceCoverageBar } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import {
+  EXPERT_TOOL_NAMES,
+  ExpertToolCard,
+  extractArtifactPath,
+  extractSubagentId,
+  parseToolCallArgs,
+} from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
+import {
+  QuickstartDock,
+  resetQuickstartState,
+  setOptionalRemote,
+} from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import {
+  CaseDocActions,
+  matchCaseDocPath,
+} from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
+import { hooksRuntime } from '../helpers/client-hooks.mjs';
+import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+const t = (key) => key;
+const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
+
+function renderFull(el) {
+  if (el === null || el === undefined || typeof el !== 'object') return el;
+  if (Array.isArray(el)) return el.map(renderFull);
+  if (typeof el.type === 'function') {
+    const kids = el.kids ?? [];
+    const nextProps = kids.length
+      ? Object.assign({}, el.props, { children: kids.length === 1 ? kids[0] : kids })
+      : el.props;
+    return renderFull(el.type(nextProps));
+  }
+  return { ...el, kids: (el.kids ?? []).map(renderFull) };
+}
+
+function findAll(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, predicate, out);
+    return out;
+  }
+  if (predicate(node)) out.push(node);
+  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  return out;
+}
+
+test('registration wires expert toolviews, quickstart dock, and case doc actions cleanly without touching sidebar.toggle.badge', () => {
+  const registered = [];
+  const effects = [];
+  const disposers = [];
+  const runtime = hooksRuntime();
+  const plugin = createClient(runtime.React, null);
+  assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject']);
+  assert.equal(plugin.inject.includes('sidebar.toggle.badge'), false);
+
+  const ctx = {
+    locale: { bind: () => t, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (opts, comp) => {
+        registered.push({ ...opts, comp });
+        return () => {};
+      },
+    },
+    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} } },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {}, openResource: () => {} },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+    effect: (fn) => {
+      const cleanup = fn();
+      effects.push(fn);
+      if (typeof cleanup === 'function') disposers.push(cleanup);
+      return cleanup || (() => {});
+    },
+    on: () => () => {},
+    get: () => undefined,
+  };
+
+  plugin.apply(ctx);
+  const toolKeys = registered.filter((r) => r.name === 'tool.call.toolview').map((r) => r.key).sort();
+  assert.deepEqual(toolKeys, ['analyst', 'critic', 'panelist', 'validator']);
+  assert.equal(registered.some((r) => r.name === 'sidebar.toggle.badge'), false);
+  assert.ok(registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart'));
+  assert.ok(registered.some((r) => r.name === 'sidebar.right.tab.document.actions' && r.id === 'bizsim-doc-actions'));
+
+  for (const cleanup of disposers) cleanup();
+});
+
+test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, child navigation, and cached panelist verdicts', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
+    StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
+  });
+
+  assert.deepEqual(EXPERT_TOOL_NAMES, ['analyst', 'critic', 'panelist', 'validator']);
+  assert.equal(extractSubagentId({ kind: 'tool_result', content: [{ type: 'text', text: 'started subagent child-42' }] }), 'child-42');
+  assert.equal(extractArtifactPath('Write panel/verdicts/cfo.json carefully'), 'panel/verdicts/cfo.json');
+  assert.equal(extractArtifactPath('Read ../../etc/passwd now'), null);
+  assert.deepEqual(parseToolCallArgs({ phase: 'start', argsRaw: '{bad' }), {});
+
+  const prepTree = renderFull(ExpertToolCard({ t, toolName: 'analyst', phase: 'preparing', block: { phase: 'preparing', callId: 'c0', name: 'analyst' } }));
+  assert.match(textOf(prepTree), /tool\.role\.analyst/);
+
+  const startTree = renderFull(ExpertToolCard({
+    t,
+    toolName: 'critic',
+    phase: 'start',
+    block: {
+      phase: 'start',
+      callId: 'c1',
+      name: 'critic',
+      time: 1000,
+      argsRaw: JSON.stringify({ description: 'Stress-test churn', prompt: 'Inspect basis/BASIS.md and write panel/verdicts/critic.json' }),
+    },
+    openFile: () => {},
+  }));
+  assert.match(textOf(startTree), /Stress-test churn/);
+  assert.ok(findAll(startTree, (n) => n.props?.className === 'mock-shimmer' && n.props['data-active'] === true).length >= 1);
+
+  const openedResources = [];
+  const openedFiles = [];
+  const resTree = renderFull(ExpertToolCard({
+    t,
+    toolName: 'panelist',
+    phase: 'result',
+    sessionId: 'sess-1',
+    cwd: '/ws/case-run',
+    block: {
+      kind: 'tool_result',
+      callId: 'c2',
+      isError: false,
+      time: 6500,
+      call: {
+        name: 'panelist',
+        time: 1500,
+        argsRaw: JSON.stringify({ description: 'CFO panel verdict', prompt: 'Write panel/verdicts/cfo.json' }),
+      },
+      content: [{ type: 'text', text: 'started subagent child-42' }],
+    },
+    cachedVerdicts: [{ lens: 'cfo', verdict: 'conditional', confidence: 4 }],
+    useSessions: (sel) => sel({ byId: { 'child-42': { status: 'idle', running: false } } }),
+    openResource: (addr, opts) => openedResources.push({ addr, opts }),
+    openFile: (file) => openedFiles.push(file),
+  }));
+  const txt = textOf(resTree);
+  assert.match(txt, /CFO panel verdict/);
+  assert.match(txt, /verdict\.conditional/);
+  assert.doesNotMatch(txt, /started subagent child-42/);
+  const buttons = findAll(resTree, (n) => n.type === 'button');
+  assert.equal(buttons.length, 2);
+  for (const btn of buttons) btn.props.onClick();
+  assert.equal(openedResources.length, 1);
+  assert.match(openedResources[0].addr, /^dsh-resource:\/\/subagentchat\/session\/child-42\?/);
+  assert.equal(openedFiles[0], 'panel/verdicts/cfo.json');
+
+  const errTree = renderFull(ExpertToolCard({
+    t,
+    toolName: 'validator',
+    phase: 'result',
+    block: { kind: 'tool_result', callId: 'c3', isError: true, call: { name: 'validator', argsRaw: '{bad' }, content: [{ type: 'text', text: 'boom' }] },
+  }));
+  assert.ok(findAll(errTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'error').length === 1);
+});
+
+test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and only sets draft', async () => {
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+  });
+
+  const drafts = [];
+  let submits = 0;
+  const inputActions = {
+    setDraft: (value) => drafts.push(value),
+    submit: () => { submits += 1; },
+  };
+
+  // Explicit non-Lead -> silent null
+  const ptcTree = runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-ptc',
+    session: { id: 's-ptc', blank: true, projectionValues: { agentPreset: 'ptc' } },
+    input: { draft: '' },
+    inputActions,
+  });
+  assert.equal(ptcTree, null);
+
+  // Explicit Lead + blank + empty draft -> renders 3 scenario pills + dismiss
+  const leadTree = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-lead',
+    session: { id: 's-lead', blank: true, projectionValues: { agentPreset: 'lead' } },
+    input: { draft: '' },
+    inputActions,
+  }));
+  const btns = findAll(leadTree, (n) => n.type === 'button');
+  assert.equal(btns.length, 4); // dismiss + 3 scenarios
+  btns[1].props.onClick();
+  assert.equal(drafts.length, 1);
+  assert.match(drafts[0], /^quickstart\.prompt\./);
+  assert.equal(submits, 0);
+
+  // Dismiss hides dock for this session
+  btns[0].props.onClick();
+  const dismissedTree = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-lead',
+    session: { id: 's-lead', blank: true, projectionValues: { agentPreset: 'lead' } },
+    input: { draft: '' },
+    inputActions,
+  }));
+  assert.equal(dismissedTree, null);
+
+  // Non-empty draft -> silent null
+  const nonEmptyTree = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-lead-2',
+    session: { id: 's-lead-2', blank: true, projectionValues: { agentPreset: 'lead' } },
+    input: { draft: 'existing draft' },
+    inputActions,
+  }));
+  assert.equal(nonEmptyTree, null);
+
+  // Undefined agentPreset resolves via host remote.agentPresets.list() when default is 'lead'
+  const remoteLead = {
+    agentPresets: { list: async () => ({ ok: true, value: { presets: [{ id: 'lead', isDefault: true }] } }) },
+  };
+  const tree1 = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-default',
+    session: { id: 's-default', blank: true, projectionValues: {} },
+    input: { draft: '' },
+    remote: remoteLead,
+    inputActions,
+  }));
+  assert.equal(tree1, null); // wait until async host default resolves
+  await flush();
+  const tree2 = renderFull(runtime.render(QuickstartDock, {
+    t,
+    sessionId: 's-default',
+    session: { id: 's-default', blank: true, projectionValues: {} },
+    input: { draft: '' },
+    remote: remoteLead,
+    inputActions,
+  }));
+  assert.equal(findAll(tree2, (n) => n.type === 'button').length, 4);
+
+  // DSH SessionSnapshot shape (`session: { sessionId, blank: true }` without `projectionValues`)
+  // resolves `agentPreset` from `useSessions` or `setOptionalRemote` fallback.
+  const snapRt = hooksRuntime();
+  createClient(snapRt.React, {
+    Button: (props) => snapRt.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+  });
+  setOptionalRemote(remoteLead);
+  await flush();
+  const snapTree = renderFull(snapRt.render(QuickstartDock, {
+    t,
+    sessionId: 's-snap',
+    session: { sessionId: 's-snap', blank: true },
+    useSessions: (sel) => sel({ byId: { 's-snap': { cwd: '/ws/empty', blank: true, projectionValues: {} } } }),
+    input: { draft: '' },
+    inputActions,
+  }));
+  assert.equal(findAll(snapTree, (n) => n.type === 'button').length, 4);
+
+  // Active bound case -> silent null
+  const boundRt = hooksRuntime();
+  createClient(boundRt.React, {
+    Button: (props) => boundRt.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+  });
+  store['session:s-bound'] = { started: true, seq: { value: 0 }, loading: false, data: { run: { id: 'case-x', path: '/ws/case-x' } }, error: null, failure: null, listeners: [] };
+  const boundProps = {
+    t,
+    sessionId: 's-bound',
+    session: { id: 's-bound', blank: true, projectionValues: { agentPreset: 'lead' } },
+    input: { draft: '' },
+    inputActions,
+  };
+  boundRt.render(QuickstartDock, boundProps);
+  const boundTree = renderFull(boundRt.render(QuickstartDock, boundProps));
+  assert.equal(boundTree, null);
+  resetStore();
+  resetQuickstartState();
+});
+
+test('CaseDocActions scopes strictly to case paths, opens Brief tab, and copies FINAL one-pager', async () => {
+  const runtime = hooksRuntime();
+  const copied = [];
+  createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    writeClipboard: async (value) => { copied.push(value); return true; },
+  });
+
+  assert.equal(matchCaseDocPath('/tmp/readme.md'), null);
+  assert.ok(matchCaseDocPath('/ws/runs/case-alpha/deliverables/FINAL.md'));
+
+  assert.equal(CaseDocActions({ t, absolutePath: '/tmp/readme.md' }), null);
+
+  const openedTabs = [];
+  const basisTree = renderFull(runtime.render(() => CaseDocActions({
+    t,
+    absolutePath: '/ws/runs/case-alpha/basis/BASIS.md',
+    sidebarRight: { openTab: (kind, opts) => openedTabs.push({ kind, opts }) },
+  })));
+  const basisBtns = findAll(basisTree, (n) => n.type === 'button');
+  assert.equal(basisBtns.length, 1);
+  basisBtns[0].props.onClick();
+  assert.equal(openedTabs[0].opts.params.section, 'brief');
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /^\/bizsim\/final\?run=/);
+    return { ok: true, text: async () => JSON.stringify({ content: '# Decision Final One Pager\nGo with pilot.' }) };
+  };
+  try {
+    const finalTree = renderFull(runtime.render(() => CaseDocActions({
+      t,
+      absolutePath: '/ws/runs/case-alpha/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    })));
+    const finalBtns = findAll(finalTree, (n) => n.type === 'button');
+    assert.equal(finalBtns.length, 2);
+    await finalBtns[1].props.onClick();
+    await flush();
+    await flush();
+    assert.deepEqual(copied, ['# Decision Final One Pager\nGo with pilot.']);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('H1/H2 pending highlights brief sections, composer padding clears float, and studio polish guards edge cases', () => {
+  const mkProj = (hitlType) => ({
+    run: { id: 'case-demo', path: '/ws/runs/case-demo', as_of: '2026-11-28T00:00:00.000Z' },
+    readiness: { state: 'ready' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pilot' },
+      crux: [{ claim: 'c1', status: 'verified' }],
+      against: { dissent: [{ lens: 'cfo', claim: 'cap burn' }] },
+      gaps: [],
+      ask: { question: 'Approve pilot?', options: [{ id: 'approve', label: 'Approve' }] },
+    },
+    ask: hitlType ? { hitl: { type: hitlType } } : { hitl: null },
+  });
+  const hlTree = briefDocument({ t, p: mkProj('review_route') });
+  const h2Tree = briefDocument({ t, p: mkProj('candidate_disposition') });
+  const plainTree = briefDocument({ t, p: mkProj(null) });
+  assert.equal(findAll(hlTree, (n) => String(n.props?.className || '').includes('bsim-section--highlight')).length >= 1, true);
+  assert.equal(findAll(h2Tree, (n) => String(n.props?.className || '').includes('bsim-section--highlight')).length >= 1, true);
+  assert.equal(findAll(plainTree, (n) => String(n.props?.className || '').includes('bsim-section--highlight')).length, 0);
+
+  assert.match(SURFACE_CSS, /\.bsim-view--wide\s*\{[^}]*padding-bottom:\s*1\d\dpx/);
+  assert.ok(WHAT_IF_FORMULAS['calc.runway.v1']);
+  assert.equal(computeWhatIfMetric('calc.runway.v1', { cash: '   ', monthly_burn: 100 }), null);
+
+  createClient(elementReact, null);
+  const barTree = EvidenceCoverageBar({
+    t,
+    evidence: { total: 6, usable: 3, conditional: 1, missing: 1, conflicting: 0 },
+  });
+  assert.doesNotMatch(textOf(barTree), /studio\.covConflicting 1/);
+});

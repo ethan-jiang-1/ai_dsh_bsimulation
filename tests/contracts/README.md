@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Thirty-five `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Thirty-six `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -25,6 +25,7 @@ policy suites stay under `tests/checks/`.
 | `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
 | `cockpit-client.spec.mjs` | the pack declares its client bundle and package edges |
 | `cockpit-documents.spec.mjs` | the brief, decision and process documents render without a fetch or a model |
+| `cockpit-expert-onboarding.spec.mjs` | `tool.call.toolview`, 4-guard `QuickstartDock`, path-scoped `CaseDocActions`, and H1/H2 Brief highlight |
 | `cockpit-cases-client.spec.mjs` | the Cases home refetches on a list revision and keeps its rows on a failed refresh |
 | `cockpit-async-interleaving.spec.mjs` | the four client async surfaces share one latest-wins/generation controller |
 | `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |

@@ -277,6 +277,48 @@ function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
 		return false;
 	}
 }
+function DshTextShimmer(props) {
+	var active = Boolean(props && props.active);
+	var HostShimmer = PRIMITIVES && PRIMITIVES.TextShimmer;
+	if (isHostPrimitive(HostShimmer)) return React.createElement(HostShimmer, {
+		active,
+		className: props.className
+	}, props.children);
+	return React.createElement("span", { className: mergeClass("bsim-shimmer", active ? "bsim-shimmer--active" : "", props && props.className) }, props ? props.children : null);
+}
+function execCopyFallback(raw) {
+	if (typeof document === "undefined" || typeof document.execCommand !== "function" || !document.body) return false;
+	var ta = document.createElement("textarea");
+	ta.value = raw;
+	ta.setAttribute("readonly", "");
+	ta.style.position = "fixed";
+	ta.style.left = "-9999px";
+	document.body.appendChild(ta);
+	ta.select();
+	try {
+		return Boolean(document.execCommand("copy"));
+	} catch (err) {
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: clipboard fallback", err);
+		return false;
+	} finally {
+		ta.remove();
+	}
+}
+function dshWriteClipboard(value) {
+	var raw = value === null || value === void 0 ? "" : String(value);
+	var hostWrite = PRIMITIVES && PRIMITIVES.writeClipboard;
+	if (typeof hostWrite === "function") return Promise.resolve(hostWrite(raw)).then(function(ok) {
+		return ok ? true : execCopyFallback(raw);
+	}).catch(function() {
+		return execCopyFallback(raw);
+	});
+	if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") return navigator.clipboard.writeText(raw).then(function() {
+		return true;
+	}).catch(function() {
+		return execCopyFallback(raw);
+	});
+	return Promise.resolve(execCopyFallback(raw));
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/constants.mjs
@@ -290,7 +332,7 @@ var POLL_MS = 2e3;
 //#endregion
 //#region packages/bizsim-pack/src/client/studio-styles.mjs
 var STUDIO_CSS = [
-	".bsim-view--wide { max-width: 1120px; }",
+	".bsim-view--wide { max-width: 1120px; padding-bottom: 132px; }",
 	".bsim-studio { container-type: inline-size; max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }",
 	".bsim-studio-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
 	".bsim-studio-titlewrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }",
@@ -349,6 +391,21 @@ var STUDIO_CSS = [
 	".bsim-seat-kill { font-size: 11px; padding: 6px 8px; border-radius: var(--dsw-radius-sm); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); }",
 	".bsim-brief-meta-strip { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 6px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }",
 	".bsim-ask-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }",
+	".bsim-section--highlight { border-left: 2.5px solid var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); border-radius: var(--dsw-radius-md); padding: 10px 12px; }",
+	".bsim-hitl-cue { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }",
+	".bsim-expert-card { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 10px 12px; background: var(--dsw-alias-bg-module-platform); display: grid; gap: 6px; margin: 4px 0; }",
+	".bsim-expert-card--error { border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }",
+	".bsim-expert-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }",
+	".bsim-expert-role { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+	".bsim-expert-status { font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-expert-desc { font-size: 12.5px; color: var(--dsw-alias-label-primary); line-height: 1.45; }",
+	".bsim-expert-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+	".bsim-quickstart { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); padding: 10px 12px; background: var(--dsw-alias-bg-module-platform); display: grid; gap: 8px; margin-bottom: 6px; }",
+	".bsim-quickstart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }",
+	".bsim-quickstart-title { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }",
+	".bsim-quickstart-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+	".bsim-doc-actions-bar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }",
+	".bsim-doc-actions-bar button { white-space: nowrap; flex-shrink: 0; padding: 2px 6px; }",
 	"@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }",
 	"@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }"
 ].join("\n");
@@ -708,7 +765,7 @@ function Meter(props) {
 	}, dots);
 }
 function Section(props) {
-	return React.createElement("section", { className: "bsim-section" }, props.title ? React.createElement("div", { className: "bsim-section-title" }, props.title) : null, props.children);
+	return React.createElement("section", { className: "bsim-section" + (props.className ? " " + props.className : "") }, props.title ? React.createElement("div", { className: "bsim-section-title" }, props.title) : null, props.children);
 }
 function Row(props) {
 	return React.createElement("div", { className: "bsim-row" }, React.createElement("span", { className: "bsim-row-label" }, props.label), React.createElement("strong", { className: "bsim-row-value" }, text(props.value, "—")));
@@ -1929,6 +1986,123 @@ function resetSettings() {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+var dismissedBySession = {};
+var resolvedHostDefaultPreset;
+var hostDefaultPending = null;
+var hostDefaultListeners = [];
+var optionalRemote = null;
+function resetQuickstartState() {
+	dismissedBySession = {};
+	resolvedHostDefaultPreset = void 0;
+	hostDefaultPending = null;
+	hostDefaultListeners = [];
+	optionalRemote = null;
+}
+function setOptionalRemote(remote) {
+	optionalRemote = remote || null;
+	if (optionalRemote && resolvedHostDefaultPreset === void 0) readHostDefaultPreset(optionalRemote);
+}
+onStoreReset(resetQuickstartState);
+function notifyDefaultResolved() {
+	hostDefaultListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
+function readHostDefaultPreset(remote) {
+	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
+	if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== "function") return void 0;
+	if (!hostDefaultPending) hostDefaultPending = Promise.resolve(remote.agentPresets.list()).then(function(res) {
+		var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
+			return item && item.isDefault;
+		});
+		resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
+		notifyDefaultResolved();
+	}).catch(function(err) {
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
+		resolvedHostDefaultPreset = "";
+		notifyDefaultResolved();
+	});
+}
+var SCENARIO_KEYS = [
+	"expansion",
+	"pricing",
+	"channel"
+];
+function QuickstartDock(props) {
+	var t = props.t || function(k) {
+		return k;
+	};
+	var setTick = React.useState(0)[1];
+	var sid = props.sessionId || props.session && (props.session.sessionId || props.session.id) || "";
+	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return sid && state && state.byId ? state.byId[sid] : null;
+	}) : null;
+	var hookDraft = typeof props.useInput === "function" ? props.useInput(function(state) {
+		return state ? state.draft : void 0;
+	}) : void 0;
+	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd;
+	var view = useProjection(cwdKey({
+		sessionId: sid,
+		cwd
+	}, cwd));
+	React.useEffect(function() {
+		var fn = function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		};
+		hostDefaultListeners.push(fn);
+		return function() {
+			hostDefaultListeners = hostDefaultListeners.filter(function(item) {
+				return item !== fn;
+			});
+		};
+	}, []);
+	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
+	if (sid && dismissedBySession[sid]) return null;
+	if (view && view.data && view.data.run && !view.data.error) return null;
+	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
+	if (String(draft).trim() !== "") return null;
+	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
+	if (typeof preset === "string" && preset) {
+		if (preset !== "lead") return null;
+	} else {
+		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null) || optionalRemote;
+		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
+	}
+	if (!Boolean(props.inputActions && typeof props.inputActions.setDraft === "function")) return null;
+	return React.createElement("section", {
+		className: "bsim-quickstart",
+		"aria-label": tr(t, "quickstart.title")
+	}, React.createElement("div", { className: "bsim-quickstart-head" }, React.createElement("span", { className: "bsim-quickstart-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, tr(t, "quickstart.title")), React.createElement("span", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, tr(t, "quickstart.bpHint"))), React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		"aria-label": tr(t, "quickstart.dismiss"),
+		onClick: function() {
+			if (sid) dismissedBySession[sid] = true;
+			setTick(function(v) {
+				return v + 1;
+			});
+		}
+	}, dshIcon("IconCloseOutlineRegular", { size: 14 }) || tr(t, "quickstart.dismiss"))), React.createElement("div", { className: "bsim-quickstart-pills" }, SCENARIO_KEYS.map(function(key) {
+		return React.createElement(DshButton, {
+			key,
+			variant: "outline",
+			size: "sm",
+			className: "bsim-pill",
+			onClick: function() {
+				props.inputActions.setDraft(tr(t, "quickstart.prompt." + key));
+			}
+		}, tr(t, "quickstart.pill." + key));
+	})));
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/enhancements.mjs
 function BizSimCommandIcon(props) {
 	var size = props && props.size ? props.size : 14;
@@ -2205,9 +2379,17 @@ function mountEnhancements(ctx, t) {
 					refreshAllProjections();
 				});
 			}, "bizsim: remote connection reset");
-			if (remote) scope.effect(function() {
-				return watchWorkspaceFiles(ctx, scope, remote);
-			}, "bizsim: remote workspaceFiles");
+			if (remote) {
+				scope.effect(function() {
+					setOptionalRemote(remote);
+					return function() {
+						setOptionalRemote(null);
+					};
+				}, "bizsim: quickstart remote");
+				scope.effect(function() {
+					return watchWorkspaceFiles(ctx, scope, remote);
+				}, "bizsim: remote workspaceFiles");
+			}
 		});
 	} catch (err) {
 		warnOptional("remote", err);
@@ -2798,7 +2980,7 @@ function statusTone(status) {
 	if (status === "missing" || status === "conflicting") return "danger";
 	return "neutral";
 }
-function verdictTone(bucket) {
+function verdictTone$1(bucket) {
 	if (bucket === "support") return "success";
 	if (bucket === "oppose") return "danger";
 	if (bucket === "conditional") return "warn";
@@ -2812,7 +2994,7 @@ function EvidenceCoverageBar(props) {
 	var usable = Number(ev.usable) || 0;
 	var conditional = Number(ev.conditional) || 0;
 	var missing = Number(ev.missing) || 0;
-	var conflicting = Math.max(0, Number(ev.conflicting) || total - usable - conditional - missing);
+	var conflicting = ev.conflicting !== void 0 && ev.conflicting !== null ? Math.max(0, Number(ev.conflicting) || 0) : Math.max(0, total - usable - conditional - missing);
 	var segs = [
 		[
 			"usable",
@@ -2989,7 +3171,7 @@ function PanelSpectrumMatrix(props) {
 		return React.createElement("div", {
 			key: seat.lens + "-" + idx,
 			className: "bsim-seat-card"
-		}, React.createElement("div", { className: "bsim-seat-head" }, React.createElement("strong", null, text(seat.lens, "")), React.createElement(Tag, { tone: verdictTone(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== void 0 ? " · " + seat.confidence + "/5" : ""))), seat.confidence !== null && seat.confidence !== void 0 ? React.createElement(Meter, {
+		}, React.createElement("div", { className: "bsim-seat-head" }, React.createElement("strong", null, text(seat.lens, "")), React.createElement(Tag, { tone: verdictTone$1(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== void 0 ? " · " + seat.confidence + "/5" : ""))), seat.confidence !== null && seat.confidence !== void 0 ? React.createElement(Meter, {
 			level: confDots,
 			label: String(seat.confidence)
 		}) : null, seat.top_risks && seat.top_risks.length ? React.createElement("ul", { className: "bsim-seat-list" }, seat.top_risks.slice(0, 2).map(function(r, ri) {
@@ -3001,9 +3183,14 @@ function PanelSpectrumMatrix(props) {
 //#endregion
 //#region packages/bizsim-pack/src/client/studio-store.mjs
 var studioGeneration = createGeneration();
+var studioVerdictsByKey = {};
 onStoreReset(function() {
 	bump(studioGeneration);
+	studioVerdictsByKey = {};
 });
+function cachedStudioVerdicts(key) {
+	return key && Array.isArray(studioVerdictsByKey[key]) ? studioVerdictsByKey[key] : null;
+}
 function useStudio(key) {
 	var state = React.useState({
 		loading: Boolean(key),
@@ -3043,6 +3230,7 @@ function useStudio(key) {
 				return response.json();
 			}).then(function(data) {
 				if (!alive || !isCurrent(seq, studioGeneration, token)) return;
+				if (data && Array.isArray(data.verdicts)) studioVerdictsByKey[key] = data.verdicts;
 				setView({
 					loading: false,
 					data,
@@ -3127,8 +3315,11 @@ function computeWhatIfMetric(formulaRef, values) {
 	for (var i = 0; i < formula.params.length; i += 1) {
 		var param = formula.params[i];
 		if (!(param in values)) return null;
-		var num = Number(values[param]);
-		if (!Number.isFinite(num) || values[param] === "" || values[param] === null || typeof values[param] === "boolean") return null;
+		var rawVal = values[param];
+		if (typeof rawVal !== "number" && typeof rawVal !== "string") return null;
+		if (typeof rawVal === "string" && rawVal.trim() === "") return null;
+		var num = Number(rawVal);
+		if (!Number.isFinite(num)) return null;
 		args[param] = num;
 	}
 	var raw = formula.compute(args);
@@ -3752,6 +3943,9 @@ function briefDocument(props) {
 	});
 	var next = p.ask && p.ask.hitl ? p.ask.hitl.type === "blocked" ? tr(t, "hitl.blocked") + (p.ask.hitl.reason ? " — " + p.ask.hitl.reason : "") : trParams(t, "brief.hitl", { type: tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type) }) : tr(t, "brief.noHuman");
 	var heroTone = call.recommendation ? " bsim-hero--" + String(call.recommendation).replace(/[^a-z_]/gi, "") : "";
+	var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
+	var hitlFocus = hitlType === "H1" || hitlType === "H2" || hitlType === "review_route" || hitlType === "candidate_selection" || hitlType === "candidate_disposition";
+	var focusClass = hitlFocus ? "bsim-section--highlight" : void 0;
 	var runPath = p.run ? p.run.path : null;
 	return React.createElement("div", { className: "bsim-doc" }, degraded ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
@@ -3775,7 +3969,10 @@ function briefDocument(props) {
 			key: index,
 			className: "bsim-crux"
 		}, React.createElement("div", { className: "bsim-crux-head" }, React.createElement("span", { className: "bsim-crux-claim" }, text(item.claim, "")), status ? React.createElement(Tag, { tone: item.status === "verified" ? "success" : item.status === "rejected" ? "danger" : "neutral" }, status) : null), item.why ? React.createElement("p", { className: "bsim-crux-why" }, text(item.why, "")) : null, item.falsifier ? React.createElement("p", { className: "bsim-note" }, tr(t, "brief.falsifier") + ": " + text(item.falsifier, "")) : null);
-	})) : null, React.createElement(Section, { title: tr(t, "brief.against") }, counter.length ? React.createElement("div", null, counter.map(function(item, index) {
+	})) : null, React.createElement(Section, {
+		title: tr(t, "brief.against"),
+		className: focusClass
+	}, counter.length ? React.createElement("div", null, counter.map(function(item, index) {
 		return React.createElement(Paragraph, {
 			key: index,
 			muted: true
@@ -3786,7 +3983,13 @@ function briefDocument(props) {
 			key: index,
 			muted: true
 		}, text(item.gap, "") + " — " + tr(t, "brief.impact") + ": " + impact + (item.route ? " · " + tr(t, "view.route") + ": " + text(item.route, "") : "") + (item.owner ? " · " + tr(t, "brief.gapOwner") + ": " + text(item.owner, "") : "") + (item.due ? " · " + tr(t, "brief.gapDue") + ": " + text(item.due, "") : ""));
-	})) : React.createElement(Paragraph, { muted: true }, tr(t, "brief.noGaps"))), React.createElement(Section, { title: tr(t, "brief.ask") }, React.createElement("div", { className: "bsim-ask" }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
+	})) : React.createElement(Paragraph, { muted: true }, tr(t, "brief.noGaps"))), React.createElement(Section, {
+		title: tr(t, "brief.ask"),
+		className: focusClass
+	}, hitlFocus ? React.createElement("div", { className: "bsim-hitl-cue" }, React.createElement(Tag, { tone: "warn" }, tr(t, "hitl." + hitlType, hitlType)), React.createElement("span", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, tr(t, "brief.hitlFocus"))) : null, React.createElement("div", { className: "bsim-ask" }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
 		t,
 		ask,
 		footnote: tr(t, "brief.answer")
@@ -4867,6 +5070,247 @@ function CockpitHub(props) {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
+var CASE_PATH_RE = /([/\\]runs[/\\]case-[^/\\]+)[/\\]/;
+var FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i;
+function matchCaseDocPath(absolutePath) {
+	if (typeof absolutePath !== "string" || !absolutePath) return null;
+	var m = absolutePath.match(CASE_PATH_RE);
+	if (!m) return null;
+	var idx = absolutePath.indexOf(m[0]);
+	if (idx < 0) return null;
+	return {
+		runRoot: absolutePath.slice(0, idx + m[1].length),
+		isFinal: FINAL_RE.test(absolutePath)
+	};
+}
+function cachedBriefText(t) {
+	var keys = Object.keys(store);
+	for (var i = 0; i < keys.length; i += 1) {
+		var entry = store[keys[i]];
+		var p = entry && entry.data;
+		if (p && p.brief && p.brief.call) return [
+			p.run && p.run.id ? p.run.id : "",
+			p.brief.call.recommendation || "",
+			p.brief.call.confidence_reason || ""
+		].filter(Boolean).join("\n");
+	}
+	return tr(t, "docActions.emptyFinal");
+}
+function parseFinalJson(raw) {
+	try {
+		var val = JSON.parse(raw);
+		if (!val || typeof val !== "object" || Array.isArray(val)) return null;
+		return val;
+	} catch (err) {
+		if (err instanceof SyntaxError) return null;
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: final json parse", err);
+		return null;
+	}
+}
+function readFinalOnePager(runRoot, t) {
+	if (typeof fetch !== "function") return Promise.resolve(cachedBriefText(t));
+	return fetch("/bizsim/final?run=" + encodeURIComponent(runRoot), { cache: "no-store" }).then(function(response) {
+		if (!response.ok) throw new Error("final HTTP " + response.status);
+		return response.text();
+	}).then(function(raw) {
+		var trimmed = typeof raw === "string" ? raw.trim() : "";
+		if (!trimmed) return cachedBriefText(t);
+		var obj = trimmed.charAt(0) === "{" ? parseFinalJson(raw) : null;
+		if (obj) {
+			if (typeof obj.content === "string") return obj.content;
+			if (typeof obj.markdown === "string") return obj.markdown;
+			if (typeof obj.text === "string") return obj.text;
+		}
+		return raw;
+	}).catch(function(err) {
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: final read fallback", err);
+		return cachedBriefText(t);
+	});
+}
+function CaseDocActions(props) {
+	var t = props.t || function(k) {
+		return k;
+	};
+	var statusState = React.useState("idle");
+	var copyStatus = statusState[0];
+	var setCopyStatus = statusState[1];
+	var matched = matchCaseDocPath(props && props.absolutePath);
+	if (!matched) return null;
+	var runRoot = matched.runRoot;
+	var copyOnePager = function() {
+		readFinalOnePager(runRoot, t).then(function(body) {
+			return dshWriteClipboard(body);
+		}).then(function(ok) {
+			setCopyStatus(ok ? "copied" : "failed");
+		});
+	};
+	return React.createElement("span", { className: "bsim-doc-actions-bar" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		title: tr(t, "docActions.backToBriefTitle"),
+		"aria-label": tr(t, "docActions.backToBriefTitle"),
+		onClick: function() {
+			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+		}
+	}, tr(t, "docActions.backToBrief")) : null, matched.isFinal ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		title: tr(t, "docActions.copyFinalTitle"),
+		"aria-label": tr(t, "docActions.copyFinalTitle"),
+		onClick: copyOnePager
+	}, dshIcon("IconCopyOutlineRegular", { size: 13 }), tr(t, copyStatus === "copied" ? "docActions.copied" : copyStatus === "failed" ? "docActions.copyFailed" : "docActions.copyFinal")) : null);
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/surfaces/tool-views.mjs
+var EXPERT_TOOL_NAMES = [
+	"analyst",
+	"critic",
+	"panelist",
+	"validator"
+];
+var ROLE_ICONS = {
+	analyst: "IconSearchOutlineRegular",
+	critic: "IconAlertCircleOutlineRegular",
+	panelist: "IconUsersOutlineRegular",
+	validator: "IconChecklistOutlineRegular"
+};
+function parseToolCallArgs(block) {
+	if (!block || typeof block !== "object") return {};
+	if (block.phase === "preparing") return {};
+	var call = "kind" in block ? block.call : block;
+	if (!call || typeof call !== "object") return {};
+	if (call.args && typeof call.args === "object" && !Array.isArray(call.args)) return call.args;
+	if (typeof call.argsRaw !== "string" || !call.argsRaw.trim()) return {};
+	try {
+		var parsed = JSON.parse(call.argsRaw);
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+	} catch (err) {
+		if (err instanceof SyntaxError) return {};
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: tool args parse", err);
+		return {};
+	}
+}
+function extractSubagentId(block) {
+	if (!block || typeof block !== "object" || !Array.isArray(block.content)) return null;
+	for (var i = 0; i < block.content.length; i += 1) {
+		var item = block.content[i];
+		if (item && item.type === "text" && typeof item.text === "string") {
+			var m = item.text.trim().match(/^started (?:background subagent job|subagent) (\S+)$/);
+			if (m && m[1]) return m[1];
+		}
+	}
+	return null;
+}
+var ARTIFACT_RE = /\b((?:frame|basis|research|scenarios|candidates|panel|assessment|decisions|deliverables)\/[A-Za-z0-9._/-]+\.(?:md|json|txt))\b/;
+function extractArtifactPath(prompt) {
+	if (typeof prompt !== "string" || !prompt) return null;
+	var m = prompt.match(ARTIFACT_RE);
+	if (!m || !m[1]) return null;
+	var rel = m[1];
+	if (rel.indexOf("..") !== -1 || rel.indexOf("\\") !== -1 || rel.indexOf("://") !== -1 || rel.charAt(0) === "/") return null;
+	return rel;
+}
+function verdictTone(verdict) {
+	if (verdict === "support" || verdict === "strong_support") return "success";
+	if (verdict === "oppose" || verdict === "strong_oppose") return "danger";
+	if (verdict === "conditional") return "warn";
+	return "neutral";
+}
+function cachedPanelistVerdict(props, args) {
+	if (props.toolName !== "panelist") return null;
+	var key = cwdKey(props, props.cwd);
+	var verdicts = Array.isArray(props.cachedVerdicts) ? props.cachedVerdicts : cachedStudioVerdicts(key) || key && store["process:" + key] && store["process:" + key].data && store["process:" + key].data.verdicts || null;
+	if (!Array.isArray(verdicts) || !verdicts.length) return null;
+	var hay = (text(args.description, "") + " " + text(args.prompt, "")).toLowerCase();
+	for (var i = 0; i < verdicts.length; i += 1) {
+		var row = verdicts[i];
+		if (row && row.lens && hay.indexOf(String(row.lens).toLowerCase()) !== -1) return row;
+	}
+	return null;
+}
+function elapsedLabel(t, block, phase) {
+	if (phase !== "result" || !block || !block.call) return null;
+	var endTs = typeof block.time === "number" ? block.time : null;
+	var startTs = typeof block.call.time === "number" ? block.call.time : null;
+	if (endTs === null || startTs === null || endTs < startTs) return null;
+	var sec = Math.max(0, (endTs - startTs) / 1e3);
+	var formatted = sec >= 10 ? String(Math.round(sec)) + "s" : sec.toFixed(1) + "s";
+	return tr(t, "tool.elapsed") + " " + formatted;
+}
+function ExpertToolCard(props) {
+	var t = props.t || function(k) {
+		return k;
+	};
+	var toolName = EXPERT_TOOL_NAMES.indexOf(props.toolName) !== -1 ? props.toolName : "analyst";
+	var block = props.block || {};
+	var phase = props.phase || ("kind" in block ? "result" : block.phase === "preparing" ? "preparing" : "start");
+	var args = parseToolCallArgs(block);
+	var childId = phase === "result" ? extractSubagentId(block) : null;
+	var childSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return childId && state && state.byId ? state.byId[childId] : null;
+	}) : null;
+	var isRunning = phase === "preparing" || phase === "start" || Boolean(childSession && (childSession.running === true || childSession.status === "running" || childSession.status === "streaming"));
+	var isError = phase === "result" && Boolean(block.isError);
+	var dotState = isError ? "blocked" : isRunning ? "active" : "done";
+	var statusLabel = tr(t, isError ? "tool.status.error" : isRunning ? "tool.status.running" : "tool.status.done");
+	var desc = text(args.description, "");
+	var artifactRel = extractArtifactPath(args.prompt);
+	var duration = elapsedLabel(t, block, phase);
+	var panelVerdict = cachedPanelistVerdict(props, args);
+	var canInspectChild = Boolean(childId && props.sessionId && typeof props.openResource === "function");
+	var canOpenArtifact = Boolean(artifactRel && typeof props.openFile === "function");
+	return React.createElement("div", {
+		className: "bsim-expert-card" + (isError ? " bsim-expert-card--error" : ""),
+		"data-expert-role": toolName
+	}, React.createElement("div", { className: "bsim-expert-head" }, React.createElement("span", { className: "bsim-expert-role" }, React.createElement(DshStateDot, {
+		state: dotState,
+		size: 7
+	}), dshIcon(ROLE_ICONS[toolName], { size: 14 }), React.createElement(DshTag, { tone: isError ? "danger" : toolName === "critic" ? "warn" : "info" }, tr(t, "tool.role." + toolName)), React.createElement(DshTextShimmer, {
+		active: isRunning,
+		className: "bsim-expert-status"
+	}, statusLabel), duration ? React.createElement("span", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, duration) : null), panelVerdict && panelVerdict.verdict ? React.createElement(DshTag, { tone: verdictTone(panelVerdict.verdict) }, verdictLabel(t, panelVerdict.verdict)) : null), desc ? React.createElement("div", { className: "bsim-expert-desc" }, desc) : React.createElement("div", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, tr(t, "tool.preparing")), canInspectChild || canOpenArtifact ? React.createElement("div", { className: "bsim-expert-actions" }, canInspectChild ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			props.openResource(subagentChatAddress(props.sessionId, childId, "one-shot"), { preferNewPane: true });
+		}
+	}, tr(t, "tool.openSubagent")) : null, canOpenArtifact ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			props.openFile(artifactRel);
+		}
+	}, tr(t, "tool.openArtifact") + ": " + artifactRel) : null) : null);
+}
+function registerExpertToolViews(ctx, deps) {
+	EXPERT_TOOL_NAMES.forEach(function(roleName) {
+		ctx.effect(function() {
+			return ctx.slots.inject("tool.call.toolview", function() {
+				return ctx.slots.register({
+					name: "tool.call.toolview",
+					key: roleName,
+					locale: deps.ns
+				}, function(props) {
+					return React.createElement(ExpertToolCard, Object.assign({}, props, {
+						t: deps.t,
+						toolName: props.toolName || roleName,
+						openResource: deps.openResource
+					}));
+				});
+			});
+		}, "bizsim: toolview " + roleName);
+	});
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/dictionaries-zh.mjs
 var ZH = {
 	"tab.title": "BizSim",
@@ -5215,7 +5659,35 @@ var ZH = {
 	"panel.strong_support": "强烈支持",
 	"panel.conditional": "有条件",
 	"panel.oppose": "反对",
-	"panel.strong_oppose": "强烈反对"
+	"panel.strong_oppose": "强烈反对",
+	"brief.hitlFocus": "待你审查反方分歧并拍板",
+	"tool.role.analyst": "证据分析师",
+	"tool.role.critic": "红队质疑官",
+	"tool.role.panelist": "独立评审席",
+	"tool.role.validator": "独立验证官",
+	"tool.status.running": "推演分析中…",
+	"tool.status.done": "已提交记录",
+	"tool.status.error": "执行异常",
+	"tool.elapsed": "耗时",
+	"tool.preparing": "正在组装任务指令…",
+	"tool.openSubagent": "查看子会话",
+	"tool.openArtifact": "打开产出",
+	"quickstart.title": "商业推演快速启动",
+	"quickstart.bpHint": "可直接粘贴或拖入 BP 文件",
+	"quickstart.dismiss": "收起",
+	"quickstart.pill.expansion": "新市场扩张评估",
+	"quickstart.pill.pricing": "新品定价与毛利测算",
+	"quickstart.pill.channel": "渠道转型与现金流压力测试",
+	"quickstart.prompt.expansion": "请基于我的商业计划（可直接在此补充或粘贴 BP），做一次新市场扩张可行性与现金流护栏推演。",
+	"quickstart.prompt.pricing": "请评估当前产品的定价梯度、获客成本回收周期（CAC/LTV）与毛利敏感性，找出最可能改变决策的关键假设。",
+	"quickstart.prompt.channel": "请模拟从直销转向渠道合伙后的现金流承压情况、关键违约风险与红队翻盘条件。",
+	"docActions.backToBrief": "简报",
+	"docActions.backToBriefTitle": "回到决策简报",
+	"docActions.copyFinal": "一页纸",
+	"docActions.copyFinalTitle": "复制一页纸决策摘要",
+	"docActions.copied": "已复制",
+	"docActions.copyFailed": "复制失败",
+	"docActions.emptyFinal": "暂无可复制的一页纸摘要"
 };
 
 //#endregion
@@ -5567,7 +6039,35 @@ var EN = {
 	"panel.strong_support": "Strong support",
 	"panel.conditional": "Conditional",
 	"panel.oppose": "Oppose",
-	"panel.strong_oppose": "Strong oppose"
+	"panel.strong_oppose": "Strong oppose",
+	"brief.hitlFocus": "Review countercase and decide",
+	"tool.role.analyst": "Analyst",
+	"tool.role.critic": "Red-team Critic",
+	"tool.role.panelist": "Panelist",
+	"tool.role.validator": "Validator",
+	"tool.status.running": "Running analysis…",
+	"tool.status.done": "Recorded",
+	"tool.status.error": "Execution failed",
+	"tool.elapsed": "Elapsed",
+	"tool.preparing": "Preparing delegation…",
+	"tool.openSubagent": "Open subagent",
+	"tool.openArtifact": "Open artifact",
+	"quickstart.title": "BizSim Quickstart",
+	"quickstart.bpHint": "Paste or drop your BP anytime",
+	"quickstart.dismiss": "Dismiss",
+	"quickstart.pill.expansion": "New market expansion",
+	"quickstart.pill.pricing": "Pricing & unit economics",
+	"quickstart.pill.channel": "Channel shift stress test",
+	"quickstart.prompt.expansion": "Please evaluate new market expansion feasibility and cash-burn guardrails for our business plan (paste or attach BP context below).",
+	"quickstart.prompt.pricing": "Please test our pricing tiers, CAC payback, LTV/margin sensitivity, and the key assumptions most likely to flip the decision.",
+	"quickstart.prompt.channel": "Please stress-test cash runway, channel ramp timing, and kill criteria if we shift acquisition toward partner channels.",
+	"docActions.backToBrief": "Brief",
+	"docActions.backToBriefTitle": "Back to decision brief",
+	"docActions.copyFinal": "Copy",
+	"docActions.copyFinalTitle": "Copy one-pager decision brief",
+	"docActions.copied": "Copied",
+	"docActions.copyFailed": "Failed",
+	"docActions.emptyFinal": "No one-pager summary available"
 };
 
 //#endregion
@@ -5622,6 +6122,7 @@ function apply(ctx) {
 			if (typeof disposeStyles === "function") disposeStyles();
 			resetStore();
 			resetSettings();
+			resetQuickstartState();
 		};
 	}, "bizsim: surface styles");
 	ctx.effect(function() {
@@ -5826,6 +6327,44 @@ function apply(ctx) {
 			});
 		});
 	}, "bizsim: input dock");
+	ctx.effect(function() {
+		var resolveRemote = function() {
+			return typeof ctx.get === "function" ? ctx.get("remote") : void 0;
+		};
+		return ctx.slots.inject("conversation.input.dock", function() {
+			return ctx.slots.register({
+				name: "conversation.input.dock",
+				id: "bizsim-quickstart",
+				order: 15,
+				locale: NS
+			}, function(props) {
+				return React.createElement(QuickstartDock, Object.assign({}, props, {
+					t,
+					resolveRemote
+				}));
+			});
+		});
+	}, "bizsim: quickstart dock");
+	registerExpertToolViews(ctx, {
+		ns: NS,
+		t,
+		openResource
+	});
+	ctx.effect(function() {
+		return ctx.slots.inject("sidebar.right.tab.document.actions", function() {
+			return ctx.slots.register({
+				name: "sidebar.right.tab.document.actions",
+				id: "bizsim-doc-actions",
+				order: 10,
+				locale: NS
+			}, function(props) {
+				return React.createElement(CaseDocActions, Object.assign({}, props, {
+					t,
+					sidebarRight: ctx.sidebarRight
+				}));
+			});
+		});
+	}, "bizsim: case doc actions");
 	ctx.effect(function() {
 		return ctx.slots.inject("sidebar.session.row.leading", function() {
 			return ctx.slots.register({

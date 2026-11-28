@@ -12,7 +12,10 @@ import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHov
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
 import { CockpitHub } from './surfaces/cockpit-hub.mjs';
+import { CaseDocActions } from './surfaces/doc-actions.mjs';
+import { QuickstartDock, resetQuickstartState } from './surfaces/quickstart.mjs';
 import { SettingsEntry } from './surfaces/settings.mjs';
+import { registerExpertToolViews } from './surfaces/tool-views.mjs';
 import { ZH } from './dictionaries-zh.mjs';
 import { EN } from './dictionaries-en.mjs';
 import { resetStore } from './store.mjs';
@@ -73,6 +76,7 @@ import { resetSettings } from './settings.mjs';
           if (typeof disposeStyles === 'function') disposeStyles();
           resetStore();
           resetSettings();
+          resetQuickstartState();
         };
       }, 'bizsim: surface styles');
       ctx.effect(function () {
@@ -242,6 +246,40 @@ import { resetSettings } from './settings.mjs';
           });
         });
       }, 'bizsim: input dock');
+      ctx.effect(function () {
+        var resolveRemote = function () {
+          return typeof ctx.get === 'function' ? ctx.get('remote') : undefined;
+        };
+        return ctx.slots.inject('conversation.input.dock', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.dock',
+            id: 'bizsim-quickstart',
+            order: 15,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(QuickstartDock, Object.assign({}, props, {
+              t: t,
+              resolveRemote: resolveRemote,
+            }));
+          });
+        });
+      }, 'bizsim: quickstart dock');
+      registerExpertToolViews(ctx, { ns: NS, t: t, openResource: openResource });
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.tab.document.actions', function () {
+          return ctx.slots.register({
+            name: 'sidebar.right.tab.document.actions',
+            id: 'bizsim-doc-actions',
+            order: 10,
+            locale: NS,
+          }, function (props) {
+            return React.createElement(CaseDocActions, Object.assign({}, props, {
+              t: t,
+              sidebarRight: ctx.sidebarRight,
+            }));
+          });
+        });
+      }, 'bizsim: case doc actions');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.session.row.leading', function () {
           return ctx.slots.register({

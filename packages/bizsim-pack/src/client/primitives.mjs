@@ -25,7 +25,7 @@ export function Tag(props) {
       return React.createElement('span', { className: 'bsim-meter', title: props.label || '', 'aria-label': props.label || '' }, dots);
     }
     export function Section(props) {
-      return React.createElement('section', { className: 'bsim-section' },
+      return React.createElement('section', { className: 'bsim-section' + (props.className ? ' ' + props.className : '') },
         props.title ? React.createElement('div', { className: 'bsim-section-title' }, props.title) : null,
         props.children);
     }

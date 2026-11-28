@@ -5,10 +5,16 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
 import { onStoreReset, projectionUrl } from './store.mjs';
 
 var studioGeneration = createGeneration();
+var studioVerdictsByKey = {};
 
 onStoreReset(function () {
   bump(studioGeneration);
+  studioVerdictsByKey = {};
 });
+
+export function cachedStudioVerdicts(key) {
+  return key && Array.isArray(studioVerdictsByKey[key]) ? studioVerdictsByKey[key] : null;
+}
 
 // Lazy bounded studio projection hook: fetches on mount and window focus,
 // never on the 2s projection poll.
@@ -37,6 +43,7 @@ export function useStudio(key) {
         })
         .then(function (data) {
           if (!alive || !isCurrent(seq, studioGeneration, token)) return;
+          if (data && Array.isArray(data.verdicts)) studioVerdictsByKey[key] = data.verdicts;
           setView({ loading: false, data: data, error: null });
         })
         .catch(function (error) {

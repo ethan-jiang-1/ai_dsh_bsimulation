@@ -6,6 +6,7 @@ import { CASES_ID, KIND } from './constants.mjs';
 import { BizSimMark } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
 import { onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
+import { setOptionalRemote } from './surfaces/quickstart.mjs';
 import { tr } from './style.mjs';
 
 function BizSimCommandIcon(props) {
@@ -225,6 +226,10 @@ export function mountEnhancements(ctx, t) {
         }, 'bizsim: remote connection reset');
       }
       if (remote) {
+        scope.effect(function () {
+          setOptionalRemote(remote);
+          return function () { setOptionalRemote(null); };
+        }, 'bizsim: quickstart remote');
         scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote); }, 'bizsim: remote workspaceFiles');
       }
     });

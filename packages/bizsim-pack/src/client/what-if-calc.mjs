@@ -43,10 +43,11 @@ export function computeWhatIfMetric(formulaRef, values) {
   for (var i = 0; i < formula.params.length; i += 1) {
     var param = formula.params[i];
     if (!(param in values)) return null;
-    var num = Number(values[param]);
-    if (!Number.isFinite(num) || values[param] === '' || values[param] === null || typeof values[param] === 'boolean') {
-      return null;
-    }
+    var rawVal = values[param];
+    if (typeof rawVal !== 'number' && typeof rawVal !== 'string') return null;
+    if (typeof rawVal === 'string' && rawVal.trim() === '') return null;
+    var num = Number(rawVal);
+    if (!Number.isFinite(num)) return null;
     args[param] = num;
   }
   var raw = formula.compute(args);

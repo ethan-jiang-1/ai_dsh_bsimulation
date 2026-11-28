@@ -78,8 +78,17 @@ registry row whose path is a run is legacy and is not a project workspace.
   headers. **Brief** is a compact body with a slim Hero (`EvidenceCoverageBar`
   plus compact metadata strip), up to three crux items (status and falsifier),
   up to two countercase lines, up to three gaps with impact/owner/due, reliability,
-  the ask, the next step, and the FINAL link; **Settings** arranges options in
+  the ask, the next step, and the FINAL link (highlighting `against` and `ask`
+  when `ask.hitl.type` is `H1` or `H2`); **Settings** arranges options in
   a compact two-column card-radio grid.
+- **Live Expert Room & Scoped Onboarding (`tool.call.toolview`, `conversation.input.dock`, `document.actions`)**:
+  `surfaces/tool-views.mjs` registers keyed role cards for `analyst`,
+  `critic`, `panelist`, and `validator` (live `DshTextShimmer` progress via
+  `useSessions`, safe relative artifact opening, child `subagentchat` navigation,
+  and cached-only `panelist` verdict tags); `surfaces/quickstart.mjs` offers a
+  dismissible 3-scenario draft starter exclusively on blank Lead sessions with
+  empty drafts; `surfaces/doc-actions.mjs` adds Back-to-brief and `FINAL.md`
+  `writeClipboard` Copy one-pager actions strictly for case file paths.
 - **Full-width Decision Studio (`conversation.view`: `Decision` / `决策`)**:
   rendered in `surfaces/decision-studio.mjs` and `surfaces/charts.mjs` with lazy
   `useStudio` (`detail=studio`), rendering up to 1120px multi-column visual layout
