@@ -219,6 +219,70 @@ test('detectRuntimeToolSmells identifies protected artifact writes, sleep pollin
     { runDir, agentPreset: 'lead' },
   );
   assert.ok(toolErr.some((item) => item.smell === 'tool-error'));
+
+  // Read-only python3 inspections of protected artifacts must NOT false-positive as writes
+  const readOnlyVerdicts = detectRuntimeToolSmells(
+    {
+      name: 'bash',
+      arguments: {
+        command: 'python3 -c "\nimport json,glob\nfor f in sorted(glob.glob(\'panel/verdicts/*.json\')):\n  d=json.load(open(f)); print(f, d.get(\'verdict\'))\n"',
+      },
+    },
+    { isError: false, content: [{ type: 'text', text: 'ok\n[exit code: 0]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.equal(readOnlyVerdicts.length, 0, 'read-only python3 verdict inspection must not trigger protected-artifact-write');
+
+  const readOnlyValidate = detectRuntimeToolSmells(
+    {
+      name: 'bash',
+      arguments: {
+        command: 'python3 - <<\'PY\'\nlines=open(\'pev/a/iter-2/VALIDATE.md\').read().split(\'\\n\')\nprint(len(lines))\nPY',
+      },
+    },
+    { isError: false, content: [{ type: 'text', text: '120\n[exit code: 0]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.equal(readOnlyValidate.length, 0, 'read-only python3 VALIDATE.md inspection must not trigger protected-artifact-write');
+
+  // Genuine python3/shell write bypasses MUST still trigger protected-artifact-write
+  const pythonWrite = detectRuntimeToolSmells(
+    {
+      name: 'bash',
+      arguments: {
+        command: 'python3 - <<\'PY\'\np=\'pev/a/iter-2/VALIDATE.md\'\nopen(p,\'w\').write(\'edited\')\nPY',
+      },
+    },
+    { isError: false, content: [{ type: 'text', text: 'ok\n[exit code: 0]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(pythonWrite.some((item) => item.smell === 'protected-artifact-write'));
+
+  // DSH bash non-zero exit / timeout / sandbox markers emit shell-non-zero-exit (not tool-error)
+  const shellExit1 = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'ls /nonexistent' } },
+    { isError: false, content: [{ type: 'text', text: '[stderr]\nls: /nonexistent: No such file\n[exit code: 1]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.equal(shellExit1.length, 1);
+  assert.equal(shellExit1[0].smell, 'shell-non-zero-exit');
+  assert.equal(shellExit1[0].level, 'info');
+
+  const shellTimeout = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'long-task' } },
+    { isError: false, content: [{ type: 'text', text: 'slow\n[timed out after 250ms]\n[exit code: 143]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.equal(shellTimeout[0].smell, 'shell-non-zero-exit');
+  assert.equal(shellTimeout[0].level, 'warn');
+
+  const shellSandbox = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'touch /etc/nope' } },
+    { isError: false, content: [{ type: 'text', text: '[stderr]\n[sandbox: file access denied under workspace-write mode]\n[exit code: 1]' }] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.equal(shellSandbox[0].smell, 'shell-non-zero-exit');
+  assert.equal(shellSandbox[0].level, 'warn');
 });
 
 test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and tools/result without appending custom Session events', async (t) => {

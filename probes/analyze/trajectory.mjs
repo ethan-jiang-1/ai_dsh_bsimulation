@@ -16,20 +16,58 @@ import {
   formatDiagnosisReport,
 } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 
-function flagValue(argv, name) {
-  const index = argv.indexOf(name);
-  return index >= 0 && index + 1 < argv.length ? argv[index + 1] : null;
+const USAGE = 'usage: node probes/analyze/trajectory.mjs (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n';
+const VALUE_FLAGS = new Set(['--run', '--zip', '--home']);
+
+function parseCliArgs(argv) {
+  /** @type {{ runDir: string | null, zipPath: string | null, home: string | null, asJson: boolean, strict: boolean, help: boolean, error: string | null }} */
+  const parsed = { runDir: null, zipPath: null, home: null, asJson: false, strict: false, help: false, error: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '-h' || arg === '--help') {
+      parsed.help = true;
+      continue;
+    }
+    if (arg === '--json') {
+      parsed.asJson = true;
+      continue;
+    }
+    if (arg === '--strict') {
+      parsed.strict = true;
+      continue;
+    }
+    if (VALUE_FLAGS.has(arg)) {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('--')) {
+        parsed.error = `missing value for ${arg}`;
+        return parsed;
+      }
+      if (arg === '--run') parsed.runDir = value;
+      else if (arg === '--zip') parsed.zipPath = value;
+      else parsed.home = value;
+      i += 1;
+      continue;
+    }
+    parsed.error = `unknown argument: ${arg}`;
+    return parsed;
+  }
+  return parsed;
 }
 
 function main(argv = process.argv.slice(2)) {
-  const runDir = flagValue(argv, '--run');
-  const zipPath = flagValue(argv, '--zip');
-  const home = flagValue(argv, '--home');
-  const asJson = argv.includes('--json');
-  const strict = argv.includes('--strict');
+  const { runDir, zipPath, home, asJson, strict, help, error } = parseCliArgs(argv);
+  if (help) {
+    process.stdout.write(USAGE);
+    return;
+  }
+  if (error) {
+    process.stderr.write(`probe:trajectory: ${error}\n${USAGE}`);
+    process.exitCode = 2;
+    return;
+  }
 
   if ((!runDir && !zipPath) || (runDir && zipPath)) {
-    process.stderr.write('usage: node probes/analyze/trajectory.mjs (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n');
+    process.stderr.write(USAGE);
     process.exitCode = 2;
     return;
   }

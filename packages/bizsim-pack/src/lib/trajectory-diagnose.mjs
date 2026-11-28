@@ -4,7 +4,15 @@ import path from 'node:path';
 import * as zlib from 'node:zlib';
 import { buildProcessDetail } from '../cockpit/process.mjs';
 import { buildStudioDetail } from '../cockpit/studio.mjs';
-import { HOST_LOG_BACKUP_FILE, HOST_LOG_FILE } from '../host/trace-log.mjs';
+import {
+  BSIM_CLI_INVOCATION_RE,
+  HOST_LOG_BACKUP_FILE,
+  HOST_LOG_FILE,
+  isProtectedBashWrite,
+  PROTECTED_ARTIFACT_RE,
+  SOURCE_FISHING_RE,
+  WRITE_TOOLS,
+} from '../host/trace-log.mjs';
 import { GrammarError, parseDocument, tableRows } from './document.mjs';
 import { insidePath } from './paths.mjs';
 import { caseFiles } from './read.mjs';
@@ -24,13 +32,6 @@ const LFH_SIG = 0x04034b50;
 const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
 const HOST_WINDOW_PAD_MS = 60_000;
 
-const WRITE_TOOLS = new Set([
-  'write', 'edit', 'fs_write', 'fs_edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
-]);
-const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
-const PROTECTED_BASH_WRITE_RE = /(?:>|tee\b|sed\s+-i|python3?\b|node\s+-e|writeFileSync|open\().*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json).*(?:writeFileSync|open\([^)]*['"]w|sed\s+-i)/is;
-const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
-const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
 const SLEEP_POLL_RE = /\bsleep\s+(\d+(?:\.\d+)?)\b/g;
 const CHILD_PROMPT_TOOL_RE = /\b(send_message|ask_user_question|web_search|web_fetch|present)\b/g;
 const EXPORT_LOG_RE = /^(?:subagents\/([^/]+)\/)?session(?:\.v\d+)?\.jsonl$/;
@@ -365,7 +366,7 @@ function detectSessionSmells(session, smells) {
     const targetPath = argPathOf(call.args);
     const command = argCommandOf(call.args);
     if (isLead && ((WRITE_TOOLS.has(call.name) && PROTECTED_ARTIFACT_RE.test(targetPath))
-      || (call.name === 'bash' && PROTECTED_BASH_WRITE_RE.test(command)))) {
+      || ((call.name === 'bash' || call.name === 'pwsh') && isProtectedBashWrite(command)))) {
       smells.push({ kind: 'protected-artifact-write', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) });
     }
     if (call.name === 'bash' && command) {

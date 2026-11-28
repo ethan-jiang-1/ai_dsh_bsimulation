@@ -16,14 +16,30 @@ const INLINE_REDACTIONS = [
   [/(\b(?:DEEPSEEK_API_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN)\s*=\s*["']?)[^\s"'`]+/gi, '$1[REDACTED]'],
 ];
 
-const WRITE_TOOLS = new Set([
+export const WRITE_TOOLS = new Set([
   'write', 'edit', 'fs_write', 'fs_edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
 ]);
-const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
-const PROTECTED_BASH_WRITE_RE = /(?:>|tee\b|sed\s+-i|python3?\b|node\s+-e|writeFileSync|open\().*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json).*(?:writeFileSync|open\([^)]*['"]w|sed\s+-i)/is;
-const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
-const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
+export const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
+const PROTECTED_PATH_IN_CMD_RE = /(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)/i;
+const SHELL_REDIRECT_PROTECTED_RE = /(?:^|[^0-9&])>>?\s*(?!\/dev\/null\b)(?!&)["']?[^\s;&|]*?(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)/i;
+const SHELL_MUTATE_PROTECTED_RE = /(?:\btee\s+(?:-a\s+)?["']?[^\s;&|]*?(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|\b(?:cp|mv|rm|truncate|install)\b[^\n;&|]*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\b(?:perl|ruby)\s+-[a-zA-Z]*i\b)/i;
+const SCRIPT_WRITE_PRIMITIVE_RE = /(?:\b(?:writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync)\s*\(|\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?['"][wax+]|(?:\.|->)\s*write(?:_text|_bytes|lines)?\s*\(|\bjson\.dump\s*\(|\b(?:shutil\.(?:copy|copy2|copyfile|move)|os\.(?:remove|unlink|replace|rename))\s*\()/is;
+export const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
+export const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
 const SLEEP_POLL_RE = /\bsleep\s+\d+(?:\.\d+)?\b/;
+const SHELL_TOOLS = new Set(['bash', 'pwsh']);
+const SHELL_EXIT_CODE_RE = /\n\[exit code: (\d+)\]$/;
+const SHELL_SIGNAL_RE = /\n\[killed by signal: ([^\]]+)\]$/;
+const SHELL_TIMEOUT_RE = /\n\[timed out after (\d+ms)\]/;
+const SHELL_SANDBOX_DENIED_RE = /\n\[sandbox: file access denied[^\]]*\]/;
+
+/** True only when a shell command mentions a protected artifact AND performs a write/mutation (not read-only inspection). */
+export function isProtectedBashWrite(command) {
+  if (typeof command !== 'string' || !PROTECTED_PATH_IN_CMD_RE.test(command)) return false;
+  return SHELL_REDIRECT_PROTECTED_RE.test(command)
+    || SHELL_MUTATE_PROTECTED_RE.test(command)
+    || SCRIPT_WRITE_PRIMITIVE_RE.test(command);
+}
 
 /** Redact sensitive inline patterns and cap string length. */
 function redactString(raw) {
@@ -203,15 +219,42 @@ function argCommandOf(args) {
   return '';
 }
 
+function resultTextOf(result) {
+  if (!Array.isArray(result?.content)) return '';
+  return result.content
+    .filter((block) => typeof block?.text === 'string')
+    .map((block) => block.text)
+    .join('\n');
+}
+
 function errorMessageOf(result) {
   if (typeof result?.error?.message === 'string' && result.error.message.trim() !== '') {
     return result.error.message.trim();
   }
-  if (Array.isArray(result?.content)) {
-    const first = result.content.find((block) => typeof block?.text === 'string' && block.text.trim() !== '');
-    if (first) return first.text.trim();
+  const text = resultTextOf(result).trim();
+  return text || 'tool returned isError=true';
+}
+
+/** Detect DSH shell-seam failure markers (`[exit code: N]`, signal, timeout, sandbox denial) on non-isError shell results. */
+export function detectShellExitFailure(result) {
+  const text = resultTextOf(result);
+  if (!text) return null;
+  const sandbox = text.match(SHELL_SANDBOX_DENIED_RE);
+  if (sandbox) return { level: 'warn', exitCode: null, reason: sandbox[0].trim() };
+  const timeout = text.match(SHELL_TIMEOUT_RE);
+  const signal = text.match(SHELL_SIGNAL_RE);
+  if (timeout || signal) {
+    return {
+      level: 'warn',
+      exitCode: null,
+      reason: [timeout ? `timed out after ${timeout[1]}` : null, signal ? `killed by signal ${signal[1]}` : null].filter(Boolean).join('; '),
+    };
   }
-  return 'tool returned isError=true';
+  const exit = text.match(SHELL_EXIT_CODE_RE);
+  if (!exit) return null;
+  const code = Number(exit[1]);
+  if (!Number.isFinite(code) || code === 0) return null;
+  return { level: code >= 126 ? 'warn' : 'info', exitCode: code, reason: `exit code ${code}` };
 }
 
 function touchesTmp(targetPath, command) {
@@ -234,21 +277,31 @@ export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPres
   const isLeadOrUnknown = !agentPreset || agentPreset === 'lead';
 
   if (isLeadOrUnknown && ((WRITE_TOOLS.has(tool) && PROTECTED_ARTIFACT_RE.test(targetPath))
-    || (tool === 'bash' && PROTECTED_BASH_WRITE_RE.test(command)))) {
+    || (SHELL_TOOLS.has(tool) && isProtectedBashWrite(command)))) {
     smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: targetPath || command });
   }
-  if (tool === 'bash' && SLEEP_POLL_RE.test(command)) {
+  if (SHELL_TOOLS.has(tool) && SLEEP_POLL_RE.test(command)) {
     smells.push({ smell: 'bash-sleep-polling', level: 'warn', detail: command });
   }
-  const isBsimCli = tool === 'bash' && BSIM_CLI_INVOCATION_RE.test(command);
+  const isBsimCli = SHELL_TOOLS.has(tool) && BSIM_CLI_INVOCATION_RE.test(command);
   if (!isBsimCli && (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command))) {
     smells.push({ smell: 'source-tree-fishing', level: 'warn', detail: targetPath || command });
   }
-  if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || tool === 'bash')) {
+  if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || SHELL_TOOLS.has(tool))) {
     smells.push({ smell: 'tmp-out-of-workspace', level: 'warn', detail: targetPath || command });
   }
   if (result?.isError === true) {
     smells.push({ smell: 'tool-error', level: 'warn', detail: errorMessageOf(result), runDir });
+  } else if (SHELL_TOOLS.has(tool)) {
+    const shellFailure = detectShellExitFailure(result);
+    if (shellFailure) {
+      smells.push({
+        smell: 'shell-non-zero-exit',
+        level: shellFailure.level,
+        detail: `${shellFailure.reason}: ${command || '(unknown command)'}`,
+        runDir,
+      });
+    }
   }
   return smells;
 }

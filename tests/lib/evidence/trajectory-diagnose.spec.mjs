@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -337,4 +338,20 @@ test('diagnoseExportZip parses DSH /export DEFLATE ZIP without DSH_HOME and degr
   const smellKinds = new Set(report.smells.map((item) => item.kind));
   assert.ok(smellKinds.has('tool-contract-mismatch'));
   assert.ok(smellKinds.has('bash-sleep-polling'));
+});
+
+test('probe:trajectory CLI rejects unknown options and missing values loudly and supports --help', () => {
+  const cli = path.resolve(process.cwd(), 'probes/analyze/trajectory.mjs');
+
+  const unknown = spawnSync(process.execPath, [cli, '--zip', 'demo.zip', '--dsh-home', 'some-home'], { encoding: 'utf8' });
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /unknown argument: --dsh-home/);
+
+  const missingVal = spawnSync(process.execPath, [cli, '--zip', 'demo.zip', '--home'], { encoding: 'utf8' });
+  assert.equal(missingVal.status, 2);
+  assert.match(missingVal.stderr, /missing value for --home/);
+
+  const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--home <dshHome>/);
 });
