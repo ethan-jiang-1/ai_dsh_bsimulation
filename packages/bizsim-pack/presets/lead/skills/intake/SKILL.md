@@ -28,10 +28,11 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    or `decision_review`).
 5. Run `./bin/bsim status <run>` to confirm the case is at `intake`.
 5b. If a decision-critical fact is not in the BP, draft `research/plan.json` with
-   exact https URLs, purpose, limits, and output handling. Include it in the H0
-   card. After the human approves, record
-   `./bin/bsim research approve <run> --plan <id>` at H0. Do not fetch before
-   approval; `web_search` is unavailable and `web_fetch` is exact-URL only.
+   exact https URLs, purpose, limits, and output handling (during H0 if URLs
+   are ready, or in `basis` once `B-*` ids exist, before `basis_authorize`).
+   Include any ready plan in H0 and record
+   `./bin/bsim research approve <run> --plan <id>` after human approval. Do not
+   fetch before approval; `web_search` is unavailable and `web_fetch` is exact-URL only.
 6. Ask one H0 card with: run type, decision question, the frame summary (success
    measures, fixed constraints, decision preferences, owner, non-goals), the run
    posture (family / evidence / output), horizon and risk appetite, the research

@@ -74,7 +74,7 @@ export const DECISION_PHASES = {
   frame_run: ['intake'],
   basis_authorize: ['basis'],
   review_route: ['reviewed'],
-  research_approve: ['intake', 'framed'],
+  research_approve: ['intake', 'framed', 'basis'],
   candidate_selection: ['reviewed'],
   candidate_disposition: ['reviewed', 'validated'],
 };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { readResults, readSources, validatePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
-import { advanceViaCli, bsim, initViaCli } from '../../helpers/run.mjs';
+import { advanceViaCli, bsim, initViaCli, seedReviewed } from '../../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';
 const HASH = 'a'.repeat(64);
@@ -157,4 +157,28 @@ test('the research CLI names unknown subcommands and invalid plan/record inputs'
   const notPlanned = bsim(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.match(notPlanned.stderr, /not in the approved plan/);
   assert.match(bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'nope']).stderr, /DEC-\* id/);
+});
+
+test('research plan and approve succeed in basis phase before basis_authorize', () => {
+  const runDir = initViaCli('quick_review', { seed: false });
+  advanceViaCli(runDir, ['framed']);
+  assert.equal(bsim(['advance', runDir, '--to', 'basis']).status, 0);
+  assert.equal(readState(runDir).phase, 'basis');
+  seedReviewed(runDir);
+
+  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
+  const approveAtBasis = bsim(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'human']);
+  assert.equal(approveAtBasis.status, 0, approveAtBasis.stderr);
+  assert.equal(readState(runDir).phase, 'basis');
+
+  const record = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
+  assert.equal(record.status, 0, record.stderr);
+
+  advanceViaCli(runDir, ['simulated']);
+  const lateRun = initViaCli('quick_review', { seed: true });
+  advanceViaCli(lateRun, ['framed', 'basis', 'simulated']);
+  assert.equal(bsim(['research', 'plan', lateRun, '--file', planFile()]).status, 0);
+  const approveAtSimulated = bsim(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'human']);
+  assert.equal(approveAtSimulated.status, 2);
+  assert.match(approveAtSimulated.stderr, /intake, framed, or basis.*simulated|current: simulated/);
 });

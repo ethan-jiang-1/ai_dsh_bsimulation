@@ -11,9 +11,9 @@ assumptions, branches, or backlog.
 
 - H0: fill `frame/GOAL.md`, write the exact question in `RUN.md`, record
   `frame_run confirm`; then advance to `framed`. If a decision-critical fact
-  needs public research, draft `research/plan.json` and include it in the H0
-  card; record `research approve` after the human approves. Do not fetch before
-  approval.
+  needs public research, draft `research/plan.json` (at H0 or once `B-*` ids
+  exist in `basis`, before `basis_authorize`) and record `research approve`
+  after human approval. Do not fetch before approval.
 - Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
   `simulated`.
 - H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.

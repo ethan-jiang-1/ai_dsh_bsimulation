@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P1
-fix: none
+fix: research-approve-basis-phase-window
 ---
 
 # BUG-314: research_approve 仅允许 intake/framed 阶段记录，与 Basis 阶段编制 research/plan.json 死锁
@@ -50,15 +50,27 @@ fix: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="research plan and approve succeed in basis phase before basis_authorize" tests/lib/method/research.e2e.mjs` -> FAIL (`bsim: research_approve is recorded at intake or framed (current: basis)`)
+- 后绿: `node --test tests/lib/method/research.e2e.mjs`（9/9）及 `egress.spec.mjs`、`cockpit.e2e.mjs`、`presets.spec.mjs`、`surface.spec.mjs`、`human-control.e2e.mjs`、`state.e2e.mjs` + `pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-314-research-approve-phase-deadlock-in-basis`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index 131ef878..776dff62 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -74,7 +74,7 @@ export const DECISION_PHASES = {
+   frame_run: ['intake'],
+   basis_authorize: ['basis'],
+   review_route: ['reviewed'],
+-  research_approve: ['intake', 'framed', 'basis'],
++  research_approve: ['intake', 'framed'],
+   candidate_selection: ['reviewed'],
+   candidate_disposition: ['reviewed', 'validated'],
+ };
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/lib/ledger.mjs`、`packages/bizsim-pack/src/lib/research.mjs`、`packages/bizsim-pack/scripts/bsim/commands/research.mjs`、`packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`、`packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`、`docs/architecture/run-state.md`。
-- 实跑证据：Lead 会话 `<lead-session-id>` `seq 210–215, 324, 389` 及 `case-overseas-expansion/basis/BASIS.md` L69–73。
+- 已修路径：`packages/bizsim-pack/src/lib/ledger.mjs`、`docs/architecture/run-state.md`、`packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`、`packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`、`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`、`snapshots/surface/assembled.json`、`tests/lib/method/research.e2e.mjs`。
+- 实跑证据：`tests/lib/method/research.e2e.mjs` 9/9 PASS、`egress.spec.mjs` + `cockpit.e2e.mjs` + `presets.spec.mjs` + `surface.spec.mjs` + `human-control.e2e.mjs` + `state.e2e.mjs` PASS、`pnpm typecheck: PASS`。

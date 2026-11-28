@@ -71,7 +71,7 @@ For v7+, a `decision_review` candidate names `plan_level`
 `quick_review`/`stress_test` reports `plan` as not-applicable.
 
 Public research is opt-in: `research/plan.json` lists exact https URLs; a
-`research_approve approve` row at `intake`/`framed` is human; the host guard
+`research_approve approve` row at `intake`/`framed`/`basis` is human; the host guard
 allows only those URLs before `reviewed`, denies `web_search`, and fails closed
 without an approved plan. `research record` is pre-simulation and adds a
 reference-only `SRC-*`; `research accept` at `reviewed` with a `DEC-*` makes it
