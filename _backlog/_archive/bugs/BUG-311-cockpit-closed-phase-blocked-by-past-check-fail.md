@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: process-superseded-check-fail-resolution
+review: agent
+reviewed: 2026-11-28
+reviewer: agent
+review_note: backlog:prove-red BUG-311-cockpit-closed-phase-blocked-by-past-check-fail RED then GREEN (tests/lib/cockpit/cockpit-process.spec.mjs :: closed published run with earlier check:brief FAIL does not render blocked)
 ---
 
 # BUG-311: Cockpit Process 视图将已关闭并发布的案例误标为 closed 阶段 blocked/gate 异常

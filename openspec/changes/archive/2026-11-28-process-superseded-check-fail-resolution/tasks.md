@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: 已完成 `advance:closed` 并 `publish`（`accepted_working_view`）的案例，即使历史上曾有 `check:brief` 等门禁失败并被后续 `advance` 覆盖通过，Process 视图不再将 `closed` 误报为 `blocked` / `{ key: 'gate' }`；晚于最后一次覆盖 `advance` 的新失败仍保持 `blocked`。
-- 影响面: `packages/bizsim-pack/src/cockpit/process.mjs`, `packages/bizsim-pack/src/lib/check.mjs`, `tests/lib/cockpit/cockpit-process.spec.mjs`, `docs/reference/spec-trace.md`
+- 影响面: `packages/bizsim-pack/src/cockpit/process.mjs`, `packages/bizsim-pack/src/lib/check.mjs`, `tests/lib/cockpit/cockpit-process.spec.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/cockpit/cockpit-process.spec.mjs tests/lib/gates/gates.spec.mjs tests/contracts/cockpit-documents.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs && pnpm typecheck`
