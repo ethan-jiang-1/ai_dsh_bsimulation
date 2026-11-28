@@ -1224,10 +1224,7 @@ H0, H1, and H2 SHALL each be one `ask_user_question` call with one question, fin
 
 ### Requirement: A closed run keeps a frozen trace summary
 
-A run bundle SHALL freeze the execution projection at the moment it closes, while
-the DSH session log is still reachable, and `bsim trace` SHALL fall back to that
-frozen record when the log is gone. The frozen record SHALL name when it was taken
-and which log it came from, and SHALL never be presented as a re-read of the log.
+A run bundle SHALL freeze `logs/session-summary.json` at close and refresh it on publish while the DSH session log is reachable, and `bsim trace` SHALL fall back to that frozen record when the log is gone without presenting it as a live re-read.
 
 #### Scenario: Closing a run with a reachable log
 
@@ -1235,6 +1232,11 @@ and which log it came from, and SHALL never be presented as a re-read of the log
 - **THEN** `logs/session-summary.json` holds the projection, its `frozen_at` time,
   and the source log identity
 - **AND** the raw log is not copied into the run bundle
+
+#### Scenario: Publishing a closed run refreshes the frozen trace summary
+
+- **WHEN** a closed run executes `publish` (`accepted_working_view`) while its session log is reachable
+- **THEN** `logs/session-summary.json` is refreshed with the updated `frozen_at` time, turn outcome, counts, and goal state
 
 #### Scenario: A closed run whose home is gone
 
@@ -1250,9 +1252,8 @@ and which log it came from, and SHALL never be presented as a re-read of the log
 
 #### Scenario: Nothing to freeze
 
-- **WHEN** a run closes with no linked session, or with a log that cannot be read
-- **THEN** no frozen summary is written
-- **AND** closing the run still succeeds
+- **WHEN** a run closes or publishes with no linked session, or with a log that cannot be read
+- **THEN** advancing and publishing still succeed and leave no stale live assumption
 
 ### Requirement: The trace projection reports child sessions
 

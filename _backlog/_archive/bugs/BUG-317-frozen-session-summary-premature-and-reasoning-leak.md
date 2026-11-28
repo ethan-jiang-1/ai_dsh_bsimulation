@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: session-summary-fidelity-and-publish-freeze
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:e6c9ba0d-0544-41a6-877b-054845744a78
+review_note: backlog:prove-red BUG-317-frozen-session-summary-premature-and-reasoning-leak RED then GREEN (tests/lib/evidence/session-log.spec.mjs :: summarizeSessionLog excludes reasoning blocks from assistantText/lastAssistant and publish refreshes frozen summary)
 ---
 
 # BUG-317: 冻结的 logs/session-summary.json 采集过早导致 turns/goal 失真，且 contentText 泄漏内部 reasoning
