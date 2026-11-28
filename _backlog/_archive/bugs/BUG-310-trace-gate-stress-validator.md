@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: trace-gate-stress-validator
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:50bf1ce7-1bb4-4602-bd50-db090b92f95f
+review_note: Re-ran pnpm backlog:prove-red BUG-310-trace-gate-stress-validator: RED (not ok 1 - trace gate requires a validator child in a stress_test run) -> GREEN (tests/lib/evidence/trace.spec.mjs :: trace gate requires a validator child in a stress_test run); openspec:check PASS
 ---
 
 # BUG-310: stress_test 的 trace 门禁漏检 validator 子会话，与 pev 门禁不对称

@@ -305,9 +305,9 @@ fail as unreadable, not as missing.
 
 `bsim check --gate trace` SHALL report each child of the linked Lead with its
 `agentPreset`, depth, and label, and SHALL enforce the full-run role set:
-analyst+critic for `quick_review`, plus panelist for `stress_test`, plus
-validator for `decision_review`. It SHALL reject a `lead`/unknown preset child
-and an unreadable child.
+`analyst` + `critic` for `quick_review`, plus `panelist` and `validator` for
+`stress_test` and `decision_review`. It SHALL reject a `lead`/unknown preset
+child and an unreadable child.
 
 #### Scenario: A panelist child is reported
 
@@ -321,7 +321,7 @@ and an unreadable child.
 
 #### Scenario: A missing required role fails
 
-- **WHEN** a `decision_review` has no validator child
+- **WHEN** a `stress_test` or `decision_review` has no `validator` child
 - **THEN** the trace gate fails naming the missing role
 
 #### Scenario: An unreadable child is unavailable
