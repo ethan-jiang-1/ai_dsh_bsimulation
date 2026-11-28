@@ -113,3 +113,43 @@ test('PEV gate accepts bare-UUID validator child session and rejects non-validat
   assert.equal(wrongRole.ok, false);
   assert.match(wrongRole.errors.join('; '), /validated_by .* is not a validator child/);
 });
+
+test('PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md', () => {
+  const runDir = freshLane('pass');
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const planTpl = fs.readFileSync(path.resolve('packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md'), 'utf8');
+  const filledPlan = planTpl
+    .replaceAll('<lane>', 'a')
+    .replaceAll('<n>', String(state.iteration))
+    .replaceAll('<64-hex>', state.basis_digest)
+    .replace('| H-001 |  |  |  |', '| H-001 | artifact exists | the validated artifact | non-empty |');
+  fs.writeFileSync(laneFile(runDir, 'PLAN.md'), filledPlan, 'utf8');
+  const first = runGate(runDir, 'pev');
+  assert.equal(first.ok, true, `substituted PEV-A PLAN.template.md must pass pev gate: ${first.errors.join('; ')}`);
+
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-tamper-'));
+  const workspace = workspaceOf(runDir);
+  const validatorUuid = '91a2b3c4-1111-4222-8333-444455556666';
+  writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-tamper-lead', origin: 'subagent', delegationDepth: 1 });
+  writeLog(home, 'session-pev-tamper-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'tool/call', data: { message: { name: 'read_file', input: { Path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } } } },
+    { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'cat pev/a/iter-1/VALIDATE.md' } } } },
+  ]);
+  assert.equal(withHome(home, () => bsim(['session', runDir, '--id', 'session-pev-tamper-lead'])).status, 0);
+  const cleanReadOnly = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(cleanReadOnly.ok, true, cleanReadOnly.errors.join('; '));
+
+  writeLog(home, 'session-pev-tamper-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'tool/call', data: { message: { name: 'edit_file', input: { Path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } } } },
+  ]);
+  const directEdit = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(directEdit.ok, false);
+  assert.match(directEdit.errors.join('; '), /Lead session.*VALIDATE\.md/);
+
+  writeLog(home, 'session-pev-tamper-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'python3 -c "open(\'pev/a/iter-1/VALIDATE.md\',\'a\').write(\'x\')"' } } } },
+  ]);
+  const bashMutate = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(bashMutate.ok, false);
+  assert.match(bashMutate.errors.join('; '), /Lead session.*VALIDATE\.md/);
+});

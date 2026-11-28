@@ -119,14 +119,14 @@
       "validator": {
         "patchBytes": 2343,
         "skillCatalogBytes": 150,
-        "skillBodyBytes": 1198,
+        "skillBodyBytes": 1340,
         "skills": 1
       }
     },
     "totals": {
       "patchBytes": 15523,
       "skillCatalogBytes": 1693,
-      "skillBodyBytes": 29051,
+      "skillBodyBytes": 29193,
       "skills": 11
     }
   },

@@ -26,3 +26,4 @@ validation_verdict: fail
 
 - PASS only when zero CRITICAL and every hook passes.
 - Do not read `EXECUTE.md` reasoning.
+- Keep header values plain (no backticks); use exact `## Hook results` (`result` = `pass` or `fail` only) and `## Findings` headings with one table per section. Lead never modifies `VALIDATE.md`.

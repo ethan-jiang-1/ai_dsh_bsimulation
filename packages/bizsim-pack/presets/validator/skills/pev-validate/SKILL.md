@@ -13,11 +13,11 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
 3. For each hook, record pass/fail and the exact evidence.
 4. Write `pev/<lane>/iter-<n>/VALIDATE.md`:
    - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`
-     (PEV-C), copied from PLAN;
+     (PEV-C), copied from PLAN without backticks;
    - `validation_verdict: pass | fail | human_review_required`;
-   - per-hook results;
-   - findings: `finding_id`, `severity` (CRITICAL/MAJOR/MINOR), `basis_refs`,
-     `required_action`;
+   - `## Hook results` table (`result` is strictly `pass` or `fail`, never notes);
+   - exact `## Findings` table (one table per section, matching column count):
+     `finding_id`, `severity` (CRITICAL/MAJOR/MINOR), `basis_refs`, `required_action`;
    - uncovered items.
 5. PASS only when zero CRITICAL and all hooks pass. Never weaken a hook to get
    PASS. If an input is unreadable, fail and say why.

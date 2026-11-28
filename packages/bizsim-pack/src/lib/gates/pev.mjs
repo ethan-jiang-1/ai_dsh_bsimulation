@@ -3,7 +3,7 @@ import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { caseFiles } from '../read.mjs';
 import { childSessionsForRun } from '../trace.mjs';
-import { isSessionId } from '../session-log.mjs';
+import { describeSessionLookup, forEachSessionEvent, isSessionId } from '../session-log.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { iterationNumber } from '../decisions.mjs';
@@ -195,6 +195,45 @@ function checkDispositionRows(dispositions, findingIds, rel, errors) {
   }
 }
 
+const WRITE_TOOLS = new Set([
+  'write_file', 'edit_file', 'replace_file_content', 'multi_replace_file_content', 'patch', 'apply_patch',
+]);
+const SHELL_TOOLS = new Set(['bash', 'shell', 'run_command', 'terminal']);
+const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b)/i;
+
+function toolInputText(input) {
+  if (typeof input === 'string') return input;
+  if (!input || typeof input !== 'object') return '';
+  return JSON.stringify(input);
+}
+
+function toolCallMutatesValidate(event, validateRel) {
+  if (event?.type !== 'tool/call') return null;
+  const data = event.data ?? {};
+  const msg = data.message ?? {};
+  const name = String(msg.name ?? data.name ?? '').trim();
+  const lower = name.toLowerCase();
+  const payload = toolInputText(msg.input ?? msg.arguments ?? data.arguments ?? data.input).replaceAll('\\', '/');
+  if (!payload.includes(validateRel)) return null;
+  if (WRITE_TOOLS.has(lower) || /^(write|edit|patch|replace)/.test(lower)) return name || 'write';
+  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return name || 'bash';
+  return null;
+}
+
+function checkLeadValidateTampering(state, rel, errors) {
+  const lookup = describeSessionLookup(state.session_id);
+  if (!lookup.log) return;
+  const validateRel = `${rel}/VALIDATE.md`.replaceAll('\\', '/');
+  let matchedTool = null;
+  forEachSessionEvent(lookup.log, (event) => {
+    const tool = toolCallMutatesValidate(event, validateRel);
+    if (tool) matchedTool = tool;
+  });
+  if (matchedTool) {
+    errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`);
+  }
+}
+
 function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
   const validatedBy = headerValue(validate, 'validated_by');
   if (!validatedBy) {
@@ -214,6 +253,7 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
     else if (validatedBy && isSessionId(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
       errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
     }
+    checkLeadValidateTampering(state, rel, errors);
   }
 }
 

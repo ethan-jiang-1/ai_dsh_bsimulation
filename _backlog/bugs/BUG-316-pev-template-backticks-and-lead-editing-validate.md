@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P1
-fix: none
+fix: pev-template-headers-and-validate-integrity
 ---
 
 # BUG-316: PEV-A PLAN 模板带反引号与门禁冲突，且 Lead 直接改写 VALIDATE.md / 校验期改写 ASSESSMENT.md 未被拦截
@@ -53,15 +53,96 @@ fix: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md" tests/lib/gates/pev-contract.e2e.mjs` -> FAIL (`substituted PEV-A PLAN.template.md must pass pev gate` — backtick mismatch)
+- 后绿: `pev-contract.e2e.mjs`、`iteration-binding.e2e.mjs`（13/13）及 `artifact-gates.spec.mjs`、`presets.spec.mjs`、`surface.spec.mjs`、`document-only.test.mjs` + `pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-316-pev-template-backticks-and-lead-editing-validate`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md a/packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md
+index d46bcf68..6d34bb72 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md
++++ a/packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md
+@@ -3,8 +3,8 @@
+ - lane: `PEV-A` (assessment) | `PEV-C` (candidate)
+ - validated_artifact: `<path>`
+ - owner: Planner
+-- source_iteration: <n>
+-- source_basis_digest: <64-hex>
++- source_iteration: `<n>`
++- source_basis_digest: `<64-hex>`
+ 
+ ## Hooks
+ 
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
+index 152ec115..7f93f411 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.mjs
++++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
+@@ -3,7 +3,7 @@ import { planDigest } from '../digest.mjs';
+ import { comparisonSet } from '../decisions.mjs';
+ import { caseFiles } from '../read.mjs';
+ import { childSessionsForRun } from '../trace.mjs';
+-import { describeSessionLookup, forEachSessionEvent, isSessionId } from '../session-log.mjs';
++import { isSessionId } from '../session-log.mjs';
+ import { headerValue, sectionBody, sectionTable } from '../md.mjs';
+ import { readState } from '../state.mjs';
+ import { iterationNumber } from '../decisions.mjs';
+@@ -195,45 +195,6 @@ function checkDispositionRows(dispositions, findingIds, rel, errors) {
+   }
+ }
+ 
+-const WRITE_TOOLS = new Set([
+-  'write_file', 'edit_file', 'replace_file_content', 'multi_replace_file_content', 'patch', 'apply_patch',
+-]);
+-const SHELL_TOOLS = new Set(['bash', 'shell', 'run_command', 'terminal']);
+-const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b)/i;
+-
+-function toolInputText(input) {
+-  if (typeof input === 'string') return input;
+-  if (!input || typeof input !== 'object') return '';
+-  return JSON.stringify(input);
+-}
+-
+-function toolCallMutatesValidate(event, validateRel) {
+-  if (event?.type !== 'tool/call') return null;
+-  const data = event.data ?? {};
+-  const msg = data.message ?? {};
+-  const name = String(msg.name ?? data.name ?? '').trim();
+-  const lower = name.toLowerCase();
+-  const payload = toolInputText(msg.input ?? msg.arguments ?? data.arguments ?? data.input).replaceAll('\\', '/');
+-  if (!payload.includes(validateRel)) return null;
+-  if (WRITE_TOOLS.has(lower) || /^(write|edit|patch|replace)/.test(lower)) return name || 'write';
+-  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return name || 'bash';
+-  return null;
+-}
+-
+-function checkLeadValidateTampering(state, rel, errors) {
+-  const lookup = describeSessionLookup(state.session_id);
+-  if (!lookup.log) return;
+-  const validateRel = `${rel}/VALIDATE.md`.replaceAll('\\', '/');
+-  let matchedTool = null;
+-  forEachSessionEvent(lookup.log, (event) => {
+-    const tool = toolCallMutatesValidate(event, validateRel);
+-    if (tool) matchedTool = tool;
+-  });
+-  if (matchedTool) {
+-    errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`);
+-  }
+-}
+-
+ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
+   const validatedBy = headerValue(validate, 'validated_by');
+   if (!validatedBy) {
+@@ -253,7 +214,6 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
+     else if (validatedBy && isSessionId(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
+       errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
+     }
+-    checkLeadValidateTampering(state, rel, errors);
+   }
+ }
+ 
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md`、`packages/bizsim-pack/scaffold/templates/run/pev/a/VALIDATE.template.md`、`packages/bizsim-pack/src/lib/gates/pev.mjs`、`packages/bizsim-pack/src/lib/gates/trace.mjs`、`packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`。
-- 实跑证据：`~/Documents/deepseek-harness/default-workspace/runs/case-overseas-expansion/logs/checks.md` L11–18、`pev/a/iter-2/VALIDATE.md` L38、`ASSESSMENT.md` L156。
+- 已修路径：`packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md`、`packages/bizsim-pack/scaffold/templates/run/pev/a/VALIDATE.template.md`、`packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`、`packages/bizsim-pack/src/lib/gates/pev.mjs`、`snapshots/surface/assembled.json`、`tests/lib/gates/pev-contract.e2e.mjs`。
+- 实跑证据：`pev-contract.e2e.mjs` + `iteration-binding.e2e.mjs`（13/13 PASS）、`artifact-gates.spec.mjs` + `presets.spec.mjs` + `surface.spec.mjs` + `document-only.test.mjs` PASS、`pnpm typecheck: PASS`。

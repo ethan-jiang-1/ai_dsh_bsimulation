@@ -3,8 +3,8 @@
 - lane: `PEV-A` (assessment) | `PEV-C` (candidate)
 - validated_artifact: `<path>`
 - owner: Planner
-- source_iteration: `<n>`
-- source_basis_digest: `<64-hex>`
+- source_iteration: <n>
+- source_basis_digest: <64-hex>
 
 ## Hooks
 
