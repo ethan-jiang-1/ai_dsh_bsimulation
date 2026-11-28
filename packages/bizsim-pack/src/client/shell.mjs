@@ -1,6 +1,7 @@
 // Client module: shell.js.
 
 import { React } from './react.mjs';
+import { STUDIO_CSS } from './studio-styles.mjs';
 
 export var SHELL = {
       root: {
@@ -119,8 +120,11 @@ export var SHELL = {
       '.bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
       '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
       '.bsim-list { display: grid; gap: 10px; }',
-      '.bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); cursor: pointer; }',
-      '.bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }',
+      '.bsim-case { border: 0.5px solid transparent; border-radius: var(--dsw-radius-md); padding: 12px 14px; background: transparent; cursor: pointer; transition: background 120ms, border-color 120ms; }',
+      '.bsim-case:hover { background: var(--dsw-alias-interactive-bg-hover); }',
+      '.bsim-case-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }',
+      '.bsim-case-row > button, .bsim-case-row > .bsim-ml-auto { flex-shrink: 0; white-space: nowrap; }',
+      '.bsim-case-main { min-width: 0; flex: 1 1 auto; }',
       '.bsim-case:focus-within { border-color: var(--dsw-alias-state-business-primary); }',
       '.bsim-case:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-color: var(--dsw-alias-state-business-primary); }',
       '.bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }',
@@ -175,7 +179,9 @@ export var SHELL = {
       '.bsim-form { display: grid; gap: 10px; }',
       '.bsim-field { display: grid; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); }',
       '.bsim-field-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
-      '.bsim-choice-grid { display: grid; gap: 6px; }',
+      '.bsim-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }',
+      '.bsim-choice--wide { grid-column: 1 / -1; }',
+      '@media (max-width: 320px) { .bsim-choice-grid { grid-template-columns: 1fr; } }',
       '.bsim-choice { appearance: none; width: 100%; text-align: left; font: inherit; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); cursor: pointer; box-sizing: border-box; }',
       '.bsim-choice:hover { background: var(--dsw-alias-interactive-bg-hover); }',
       '.bsim-choice:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }',
@@ -231,6 +237,7 @@ export var SHELL = {
       '.bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }',
       '.bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
+      STUDIO_CSS,
     ].join('\n');
 
     export function injectSurfaceStyles() {

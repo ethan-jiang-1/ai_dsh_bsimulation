@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Thirty-four `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Thirty-five `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -30,6 +30,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
+| `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.mjs` formula isomorphism, and Decision Studio components |
 | `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
 | `data-card.spec.mjs` | every card table carries the ten per-fact columns |
 | `defensive-coverage.spec.mjs` | host, CLI, and client fail-closed guards reject malformed inputs and degraded filesystem states |

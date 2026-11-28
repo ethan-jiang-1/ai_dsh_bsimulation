@@ -454,7 +454,7 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
   try {
     const ctx = {
       effect: (fn) => fn(),
-      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      locale: { bind: () => (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
       sessions: {
         create: () => Promise.resolve('session-adopt'),
         list: { getSnapshot: () => ({ ids: [], byId: {} }) },
@@ -573,7 +573,7 @@ test('clicking New session after Cases view open does not reuse run-bound blank 
     };
     const ctx = {
       effect: (fn) => fn(),
-      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      locale: { bind: () => (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
       sessions,
       workspaces: {
         list: {
@@ -612,7 +612,7 @@ test('apply activates cleanly on a strict Cordis Context proxy before uiWorkspac
     effect: (fn) => fn(),
     inject: (deps, cb) => deferred.push({ deps, cb }),
     get: () => undefined,
-    locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    locale: { bind: () => (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
     sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }) } },
     workspaces: { list: { getSnapshot: () => ({ items: [], archivedSessionIds: [] }), subscribe: () => () => {} } },
     sidebarRightTabs: { register: () => () => {} },
@@ -692,4 +692,68 @@ test('apply activates cleanly on a strict Cordis Context proxy before uiWorkspac
   assert.ok(foldMatch, 'AskOptions fold toggle button marks aria-expanded: false');
   runtime.dispose();
 });
+
+test('CaseCard renders recommendation verdict badge when row.recommendation is present', () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const list = {
+    getSnapshot: () => ({ items: [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+    subscribe: () => () => {},
+  };
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: { bind: () => (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+    workspaces: { list },
+    get: () => undefined,
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: (_name, cb) => cb(), register: (opts, comp) => { registrations.push({ ...opts, comp }); return () => {}; } },
+  };
+  exported.apply(ctx);
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      cases: [{
+        path: '/ws',
+        isWorkspace: true,
+        runs: [{
+          path: '/ws/runs/case-rec',
+          isRun: true,
+          slug: 'case-rec',
+          question: 'Expand to DACH?',
+          phase: 'reviewed',
+          ready: 'ready_with_gaps',
+          recommendation: 'conditional_go',
+          session: 'unlinked',
+          sessionId: null,
+          pending: 'candidate_disposition',
+          updatedAt: '2026-11-28T00:00:00.000Z',
+          error: null,
+        }],
+      }],
+    }),
+  });
+  const tab = registrations.find((e) => e.key === CASES_ID);
+  const surface = tab.comp({ sessionId: 's1', t: (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), locale: () => 'en' });
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  return settle(runtime, surface.type, surface.props).then((tree) => {
+    assert.match(JSON.stringify(expand(tree)), /"bsim-tag bsim-tag--warn"\},"kids":\[\[\["Conditional go"\]\]\]/, 'CaseCard shows verdict badge when present');
+  }).finally(() => {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  });
+});
+
 

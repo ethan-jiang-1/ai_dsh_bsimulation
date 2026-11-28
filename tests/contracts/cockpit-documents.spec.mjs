@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { hookedReact, elementReact } from '../helpers/client-bundle.mjs';
 import { hooksRuntime } from '../helpers/client-hooks.mjs';
 import * as react from '../../packages/bizsim-pack/src/client/react.mjs';
 import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs';
@@ -195,7 +196,7 @@ function textWithoutDetails(node) {
 }
 
 test('the executive brief carries the countercase, gaps, reliability, and the next step', () => {
-  const b = loadBundle();
+  const b = loadClientBundle({ react: hookedReact, assertReactId: false }).exported;
   const p = {
     ...projection,
     reliability: {
@@ -209,7 +210,13 @@ test('the executive brief carries the countercase, gaps, reliability, and the ne
     },
     ask: { ...projection.brief.ask, hitl: { type: 'candidate_disposition', phase: 'reviewed', options: '' } },
   };
-  const text = textOf(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case' }));
+  let tree;
+  try {
+    tree = expandDocTree(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case' }));
+  } finally {
+    loadClientBundle({ react: elementReact, assertReactId: false });
+  }
+  const text = textOf(tree);
   assert.match(text, /反方/);
   assert.match(text, /反对 finance/);
   assert.match(text, /还不知道的/);
@@ -222,6 +229,7 @@ test('the executive brief carries the countercase, gaps, reliability, and the ne
   assert.match(text, /什么会推翻/);
   assert.match(text, /下一步/);
   assert.match(text, /待你决定：采纳决定/);
+  assert.ok(findElement(tree, (n) => n.props && String(n.props.className || '').includes('bsim-cov-bar')), 'briefDocument renders EvidenceCoverageBar');
 });
 
 test('the process document keeps gate detail out of the main list', () => {

@@ -51,7 +51,8 @@ The process detail document (`buildProcessDetail`) adds `stage`
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
 `src/cockpit/routes.mjs` registers seven routes: four read-only —
-`/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>` (markdown),
+`/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
+bounded `bizsim-studio/1` visual data via `src/cockpit/studio.mjs`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
 setup record → null) — plus two write routes, `POST /bizsim/cases/new` and
@@ -74,13 +75,20 @@ registry row whose path is a run is legacy and is not a project workspace.
   (**Brief / Process / Settings** | `简报 / 过程 / 设置`), honoring
   `navigation.params.section` (Composer `SettingsEntry` deep-links to
   `section: 'settings'`). Embedded `Brief` and `ProcessTab` omit duplicate nested
-  headers. **Brief** is a compact body with the call, up to three
-  crux items (status and falsifier), up to two countercase lines, up to three
-  gaps with impact/owner/due, one reliability line, the ask, the next step, and
-  the FINAL link; no tables and no `phase`/`status`/`schema` words. When
-  `readiness.state` is `not_ready`, `briefNotReady` summarizes human business
-  gaps, offers a draft-only `inputActions.setDraft` CTA when present, and folds
-  raw schema fields inside a default-collapsed disclosure.
+  headers. **Brief** is a compact body with a slim Hero (`EvidenceCoverageBar`
+  plus compact metadata strip), up to three crux items (status and falsifier),
+  up to two countercase lines, up to three gaps with impact/owner/due, reliability,
+  the ask, the next step, and the FINAL link; **Settings** arranges options in
+  a compact two-column card-radio grid.
+- **Full-width Decision Studio (`conversation.view`: `Decision` / `决策`)**:
+  rendered in `surfaces/decision-studio.mjs` and `surfaces/charts.mjs` with lazy
+  `useStudio` (`detail=studio`), rendering up to 1120px multi-column visual layout
+  (dual-column Hero + `EvidenceCoverageBar`, `--dsw-*` SVG `SensitivityTornado`,
+  4-seat `PanelSpectrumMatrix`, Scenario Matrix, `B-*`/`SRC-*` `DshHoverCard`
+  provenance with `inline: true, grouped: true`, and isomorphic local read-only
+  `WhatIfLab` mirroring `src/lib/calc.mjs` 5 closed formulas with draft-only
+  `inputActions.setDraft` + `openView('chat', '')` handoff). When `model.derived`
+  is absent or unmatched, `WhatIfLab` stays hidden cleanly.
 - **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
   promoted from the narrow right rail to left-sidebar `sidebar.panellist`
   (`dsh-bizsim-cases`, icon `BizSimMark`) + full-width `main` Master-Detail

@@ -1,0 +1,189 @@
+// Client module: surfaces/charts.js.
+
+import { React } from '../react.mjs';
+import { DshHoverCard } from '../dsh-primitives.mjs';
+import { text, tr } from '../style.mjs';
+import { Meter, Paragraph, Tag } from '../primitives.mjs';
+
+function statusTone(status) {
+  if (status === 'usable') return 'success';
+  if (status === 'conditional') return 'warn';
+  if (status === 'missing' || status === 'conflicting') return 'danger';
+  return 'neutral';
+}
+
+function verdictTone(bucket) {
+  if (bucket === 'support') return 'success';
+  if (bucket === 'oppose') return 'danger';
+  if (bucket === 'conditional') return 'warn';
+  return 'neutral';
+}
+
+export function EvidenceCoverageBar(props) {
+  var t = props.t;
+  var ev = props.evidence || {};
+  var total = Number(ev.total) || 0;
+  if (total <= 0) return null;
+  var usable = Number(ev.usable) || 0;
+  var conditional = Number(ev.conditional) || 0;
+  var missing = Number(ev.missing) || 0;
+  var conflicting = Math.max(0, Number(ev.conflicting) || (total - usable - conditional - missing));
+  var segs = [
+    ['usable', usable, tr(t, 'studio.covUsable')],
+    ['conditional', conditional, tr(t, 'studio.covConditional')],
+    ['missing', missing, tr(t, 'studio.covMissing')],
+    ['conflicting', conflicting, tr(t, 'studio.covConflicting')],
+  ].filter(function (row) { return row[1] > 0; });
+  return React.createElement('div', { className: 'bsim-cov-wrap' },
+    React.createElement('div', { className: 'bsim-cov-bar', role: 'img', 'aria-label': tr(t, 'studio.covLabel') },
+      segs.map(function (row) {
+        var pct = Math.max(4, Math.round((row[1] / total) * 100));
+        return React.createElement('div', {
+          key: row[0],
+          className: 'bsim-cov-seg bsim-cov-seg--' + row[0],
+          style: { width: pct + '%' },
+          title: row[2] + ' ' + row[1],
+        });
+      })),
+    !props.compact ? React.createElement('div', { className: 'bsim-cov-legend' },
+      segs.map(function (row) {
+        return React.createElement('span', { key: row[0], className: 'bsim-cov-key' },
+          React.createElement('span', { className: 'bsim-dot bsim-dot--' + (row[0] === 'usable' ? 'done' : row[0] === 'conditional' ? 'rework' : row[0] === 'missing' ? 'blocked' : 'pending') }),
+          row[2] + ' ' + row[1]);
+      })) : null);
+}
+
+export function BasisRefChip(props) {
+  var t = props.t;
+  var refId = String(props.refId || '').trim();
+  if (!refId) return null;
+  var item = props.basisMap && props.basisMap[refId];
+  var src = item && item.source_ref && props.sourceMap ? props.sourceMap[item.source_ref] : (props.sourceMap ? props.sourceMap[refId] : null);
+  var openBasis = typeof props.openDocument === 'function' && props.runPath
+    ? function () { props.openDocument(props.sessionId, props.runPath, 'basis/BASIS.md'); }
+    : undefined;
+  var chip = React.createElement('button', {
+    type: 'button',
+    className: 'bsim-ref-chip',
+    onClick: openBasis,
+    title: item ? (refId + (item.label ? ': ' + item.label : '')) : refId,
+  }, refId);
+  if (!item && !src) return chip;
+  var statusLabel = item && item.status ? tr(t, 'studio.status.' + item.status, item.status) : null;
+  var card = React.createElement('div', { className: 'bsim-hc' },
+    React.createElement('div', { className: 'bsim-hc-head' },
+      React.createElement('strong', null, refId + (item && item.label ? ' · ' + item.label : '')),
+      statusLabel ? React.createElement(Tag, { tone: statusTone(item.status) }, statusLabel) : null),
+    item && (item.value || item.unit)
+      ? React.createElement('div', { className: 'bsim-hc-val' },
+        text(item.value, '') + (item.unit ? ' ' + item.unit : '') + (item.scope ? ' · ' + item.scope : ''))
+      : null,
+    React.createElement('div', { className: 'bsim-hc-meta' },
+      src ? React.createElement('div', null, tr(t, 'view.source') + ': ' + src.id + (src.locator ? ' (' + src.locator + ')' : '')) : null,
+      item && item.materiality ? React.createElement('div', null, tr(t, 'studio.materiality') + ': ' + item.materiality) : null));
+  return React.createElement(DshHoverCard, {
+    anchor: chip,
+    content: card,
+    fallbackTitle: item ? (refId + ' · ' + text(item.label, '') + ' ' + text(item.value, '')) : refId,
+  });
+}
+
+function parseEffect(raw) {
+  var cleaned = String(raw ?? '').replace(/[^0-9.+-]/g, '');
+  if (!cleaned) return null;
+  var num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+export function SensitivityTornado(props) {
+  var t = props.t;
+  var rows = Array.isArray(props.change) ? props.change.slice() : [];
+  if (rows.length === 0) {
+    return React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'));
+  }
+  rows.sort(function (a, b) {
+    var ea = parseEffect(a && a.effect);
+    var eb = parseEffect(b && b.effect);
+    if (ea === null && eb === null) return 0;
+    if (ea === null) return 1;
+    if (eb === null) return -1;
+    return Math.abs(eb) - Math.abs(ea);
+  });
+  var maxAbs = rows.reduce(function (acc, item) {
+    if (item && item.not_computed) return acc;
+    var val = parseEffect(item && item.effect);
+    return val !== null && Math.abs(val) > acc ? Math.abs(val) : acc;
+  }, 0) || 1;
+  return React.createElement('div', { className: 'bsim-sens-list' }, rows.slice(0, 8).map(function (item, idx) {
+    var isUncomputed = Boolean(item && item.not_computed);
+    var val = !isUncomputed ? parseEffect(item && item.effect) : null;
+    var neg = val !== null ? val < 0 : /^-\s*/.test(String(item && item.effect || ''));
+    var ratio = val !== null ? Math.max(0.08, Math.min(1, Math.abs(val) / maxAbs)) : 0;
+    var barWidth = Math.round(ratio * 220);
+    var fillToken = neg ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)';
+    var refMatch = item && item.source ? String(item.source).trim().match(/^B-\d+/) : null;
+    var refId = refMatch ? refMatch[0] : null;
+    return React.createElement('div', { key: 'sens-' + idx, className: 'bsim-sens-row' },
+      React.createElement('div', null,
+        React.createElement('div', { className: 'bsim-sens-name' },
+          text(item && item.variable, ''),
+          refId ? React.createElement(BasisRefChip, { t: t, refId: refId, basisMap: props.basisMap, sourceMap: props.sourceMap, sessionId: props.sessionId, runPath: props.runPath, openDocument: props.openDocument }) : null),
+        React.createElement('div', { className: 'bsim-sens-sub' },
+          tr(t, 'view.currentValue', 'current') + ' ' + text(item && item.current, '—') + ' · ' + tr(t, 'view.threshold', 'threshold') + ' ' + text(item && item.threshold, tr(t, 'view.none')))),
+      isUncomputed || val === null
+        ? React.createElement('div', { className: 'bsim-sens-uncomputed' }, text(item && item.not_computed, text(item && item.reason, tr(t, 'studio.notComputed'))))
+        : React.createElement('svg', {
+          width: '100%',
+          height: 22,
+          viewBox: '0 0 240 22',
+          preserveAspectRatio: 'none',
+          role: 'img',
+          'aria-label': text(item && item.variable, 'sensitivity'),
+        },
+        React.createElement('rect', { x: 0, y: 7, width: 240, height: 8, rx: 4, fill: 'var(--dsw-alias-border-l1)' }),
+        React.createElement('rect', { x: 0, y: 7, width: barWidth, height: 8, rx: 4, fill: fillToken, opacity: 0.84 }),
+        React.createElement('line', { x1: 168, y1: 2, x2: 168, y2: 20, stroke: 'var(--dsw-alias-state-error-primary)', strokeWidth: 1.2, strokeDasharray: '3 2' })),
+      React.createElement('div', {
+        className: 'bsim-sens-val ' + (neg ? 'bsim-sens-val--neg' : 'bsim-sens-val--pos'),
+      }, isUncomputed ? '—' : (text(item && item.effect, '') + (item && item.unit ? ' ' + item.unit : '') + (item && item.period ? ' / ' + item.period : ''))));
+  }));
+}
+
+export function PanelSpectrumMatrix(props) {
+  var t = props.t;
+  var verdicts = Array.isArray(props.verdicts) ? props.verdicts : [];
+  if (verdicts.length === 0) return null;
+  var counts = { support: 0, conditional: 0, oppose: 0 };
+  verdicts.forEach(function (v) {
+    var b = v && v.bucket;
+    if (b === 'support' || b === 'conditional' || b === 'oppose') counts[b] += 1;
+  });
+  var total = Math.max(1, verdicts.length);
+  return React.createElement('section', { className: 'bsim-card bsim-studio-panel' },
+    React.createElement('div', { className: 'bsim-card-head' },
+      React.createElement('div', { className: 'bsim-card-title' }, tr(t, 'studio.panelTitle') + ' (' + verdicts.length + ')'),
+      React.createElement('div', { className: 'bsim-studio-actions' },
+        React.createElement(Tag, { tone: 'success' }, tr(t, 'studio.panelSupport') + ' ' + counts.support),
+        React.createElement(Tag, { tone: 'warn' }, tr(t, 'studio.panelConditional') + ' ' + counts.conditional),
+        React.createElement(Tag, { tone: 'danger' }, tr(t, 'studio.panelOppose') + ' ' + counts.oppose))),
+    React.createElement('div', { className: 'bsim-cov-bar', role: 'img', 'aria-label': tr(t, 'studio.panelTitle') },
+      counts.support > 0 ? React.createElement('div', { className: 'bsim-cov-seg bsim-cov-seg--usable', style: { width: Math.round((counts.support / total) * 100) + '%' } }) : null,
+      counts.conditional > 0 ? React.createElement('div', { className: 'bsim-cov-seg bsim-cov-seg--conditional', style: { width: Math.round((counts.conditional / total) * 100) + '%' } }) : null,
+      counts.oppose > 0 ? React.createElement('div', { className: 'bsim-cov-seg bsim-cov-seg--missing', style: { width: Math.round((counts.oppose / total) * 100) + '%' } }) : null),
+    React.createElement('div', { className: 'bsim-panel-grid' }, verdicts.map(function (seat, idx) {
+      var label = seat.verdict ? tr(t, 'panel.' + seat.verdict, seat.verdict) : '—';
+      var confDots = seat.confidence >= 4 ? 'high' : seat.confidence >= 2 ? 'medium' : 'low';
+      return React.createElement('div', { key: seat.lens + '-' + idx, className: 'bsim-seat-card' },
+        React.createElement('div', { className: 'bsim-seat-head' },
+          React.createElement('strong', null, text(seat.lens, '')),
+          React.createElement(Tag, { tone: verdictTone(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== undefined ? ' · ' + seat.confidence + '/5' : ''))),
+        seat.confidence !== null && seat.confidence !== undefined ? React.createElement(Meter, { level: confDots, label: String(seat.confidence) }) : null,
+        seat.top_risks && seat.top_risks.length ? React.createElement('ul', { className: 'bsim-seat-list' }, seat.top_risks.slice(0, 2).map(function (r, ri) {
+          return React.createElement('li', { key: 'r-' + ri }, r);
+        })) : null,
+        seat.kill_criteria && seat.kill_criteria.length ? React.createElement('div', { className: 'bsim-seat-kill' },
+          React.createElement('strong', null, tr(t, 'view.kill', 'kill') + ': '),
+          seat.kill_criteria[0]) : null,
+        seat.dissent_note ? React.createElement('div', { className: 'bsim-sens-sub' }, seat.dissent_note) : null);
+    })));
+}

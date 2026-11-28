@@ -1,0 +1,316 @@
+import path from 'node:path';
+import { FORMULAS } from '../lib/calc.mjs';
+import { panelVerdictClass } from '../lib/gates/panel.mjs';
+import { columnIndex, sectionTable } from '../lib/md.mjs';
+import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+import { basisCounts } from './basis-counts.mjs';
+
+const CAPS = {
+  basis: 60,
+  sources: 40,
+  derived: 24,
+  scenarios: 12,
+  verdicts: 12,
+  criteria: 12,
+  listItems: 5,
+  text: 240,
+};
+
+function clip(value, max = CAPS.text) {
+  const s = String(value ?? '').trim();
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+function clipList(list, maxItems = CAPS.listItems) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    const text = clip(item);
+    if (text) out.push(text);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function parseFiniteNumber(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replaceAll(',', '').trim();
+  if (cleaned === '') return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function readSectionTableSafe(runDir, rel, heading, errors) {
+  const files = caseFiles(runDir);
+  const full = path.join(runDir, rel);
+  if (!files.exists(full)) return null;
+  try {
+    return sectionTable(files.read(full), heading);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    errors.push(`${rel}: ${error.message}`);
+    return null;
+  }
+}
+
+function basisTableMeta(runDir, errors) {
+  const table = readSectionTableSafe(runDir, 'basis/BASIS.md', 'Basis Items', errors);
+  const byId = new Map();
+  if (!table) return byId;
+  const idCol = table.headers.indexOf('basis_id');
+  if (idCol < 0) return byId;
+  const labelCol = ['label', 'title', 'claim', 'assumption', 'summary', 'description']
+    .map((h) => table.headers.indexOf(h))
+    .find((idx) => idx >= 0) ?? -1;
+  const valueCol = table.headers.indexOf('value');
+  const unitCol = table.headers.indexOf('unit');
+  const scopeCol = ['time_scope', 'scope'].map((h) => table.headers.indexOf(h)).find((idx) => idx >= 0) ?? -1;
+  for (const row of table.data) {
+    const id = clip(row[idCol], 48);
+    if (!id) continue;
+    byId.set(id, {
+      label: labelCol >= 0 ? clip(row[labelCol], 160) : '',
+      value: valueCol >= 0 ? clip(row[valueCol], 64) : '',
+      unit: unitCol >= 0 ? clip(row[unitCol], 32) : '',
+      scope: scopeCol >= 0 ? clip(row[scopeCol], 64) : '',
+    });
+  }
+  return byId;
+}
+
+function readBasis(runDir, errors) {
+  const empty = { counts: { total: 0, usable: 0, conditional: 0, missing: 0, conflicting: 0 }, items: [], truncated: false };
+  const res = readJsonObject(runDir, 'basis/basis.json');
+  if (res.status === 'absent') return { basis: empty, numericBasis: {} };
+  if (!res.ok) {
+    errors.push(`basis/basis.json: ${res.error.message}`);
+    return { basis: empty, numericBasis: {} };
+  }
+  const rawItems = Array.isArray(res.value.items) ? res.value.items : [];
+  const meta = basisTableMeta(runDir, errors);
+  const counts = basisCounts(rawItems) || empty.counts;
+  const numericBasis = {};
+  const items = [];
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== 'object' || typeof raw.basis_id !== 'string') continue;
+    const id = clip(raw.basis_id, 48);
+    if (!id) continue;
+    const md = meta.get(id) || {};
+    const valStr = clip(raw.value ?? md.value ?? '', 64);
+    const num = parseFiniteNumber(raw.value ?? md.value);
+    if (num !== null) numericBasis[id] = num;
+    if (items.length < CAPS.basis) {
+      items.push({
+        id,
+        label: clip(raw.label ?? raw.title ?? md.label ?? '', 160),
+        role: clip(raw.role ?? '', 48),
+        value: valStr,
+        unit: clip(raw.unit ?? md.unit ?? '', 32),
+        scope: clip(raw.time_scope ?? raw.scope ?? md.scope ?? '', 64),
+        materiality: clip(raw.materiality ?? '', 48),
+        status: clip(raw.status ?? '', 32),
+        source_ref: clip(raw.source_ref ?? '', 64),
+        route: clip(raw.route_or_revisit ?? '', 64),
+      });
+    }
+  }
+  return {
+    basis: { counts, items, truncated: rawItems.length > CAPS.basis },
+    numericBasis,
+  };
+}
+
+function readSources(runDir, errors) {
+  const res = readJsonObject(runDir, 'basis/sources.json');
+  if (res.status === 'absent') return [];
+  if (!res.ok) {
+    errors.push(`basis/sources.json: ${res.error.message}`);
+    return [];
+  }
+  const list = Array.isArray(res.value.sources) ? res.value.sources : [];
+  const out = [];
+  for (const s of list) {
+    if (!s || typeof s !== 'object' || typeof s.source_id !== 'string') continue;
+    out.push({
+      id: clip(s.source_id, 48),
+      kind: clip(s.kind ?? '', 48),
+      locator: clip(s.locator ?? '', 180),
+      readiness: clip(s.readiness ?? '', 48),
+      sensitivity: clip(s.sensitivity ?? '', 48),
+    });
+    if (out.length >= CAPS.sources) break;
+  }
+  return out;
+}
+
+function readModel(runDir, numericBasis, errors) {
+  const res = readJsonObject(runDir, 'scenarios/model.json');
+  if (res.status === 'absent') return { derived: [], numericBasis: {} };
+  if (!res.ok) {
+    errors.push(`scenarios/model.json: ${res.error.message}`);
+    return { derived: [], numericBasis: {} };
+  }
+  const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Derived Metrics', errors);
+  const mdById = new Map();
+  if (table) {
+    const idCol = table.headers.indexOf('metric_id');
+    const refCol = table.headers.indexOf('formula_ref');
+    const unitCol = table.headers.indexOf('unit');
+    const scopeCol = table.headers.indexOf('time_scope');
+    if (idCol >= 0) {
+      for (const row of table.data) {
+        const id = clip(row[idCol], 64);
+        if (!id) continue;
+        mdById.set(id, {
+          formula_ref: refCol >= 0 ? clip(row[refCol], 64) : '',
+          unit: unitCol >= 0 ? clip(row[unitCol], 32) : '',
+          time_scope: scopeCol >= 0 ? clip(row[scopeCol], 64) : '',
+        });
+      }
+    }
+  }
+  const rawDerived = Array.isArray(res.value.derived) ? res.value.derived : [];
+  const derived = [];
+  const referencedNumeric = {};
+  for (const entry of rawDerived) {
+    if (!entry || typeof entry !== 'object') continue;
+    const metricId = clip(entry.metric_id ?? '', 64);
+    const md = mdById.get(metricId) || {};
+    const formulaRef = clip(entry.formula_ref || md.formula_ref || '', 64);
+    if (!Object.prototype.hasOwnProperty.call(FORMULAS, formulaRef)) continue;
+    const formula = FORMULAS[formulaRef];
+    const inputs = entry.inputs;
+    if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) continue;
+    const mapped = {};
+    let validInputs = true;
+    for (const param of formula.params) {
+      const refId = clip(inputs[param] ?? '', 48);
+      if (!refId || !(refId in numericBasis)) {
+        validInputs = false;
+        break;
+      }
+      mapped[param] = refId;
+      referencedNumeric[refId] = numericBasis[refId];
+    }
+    if (!validInputs) continue;
+    const outputNum = parseFiniteNumber(entry.output);
+    derived.push({
+      metric_id: metricId || formulaRef,
+      formula_ref: formulaRef,
+      inputs: mapped,
+      output: outputNum !== null ? outputNum : null,
+      unit: clip(entry.unit || md.unit || formula.unit, 32),
+      time_scope: clip(entry.time_scope || md.time_scope || '', 64),
+    });
+    if (derived.length >= CAPS.derived) break;
+  }
+  return { derived, numericBasis: referencedNumeric };
+}
+
+function readScenarios(runDir, errors) {
+  const table = readSectionTableSafe(runDir, 'scenarios/SCENARIOS.md', 'Scenario Matrix', errors);
+  if (!table) return [];
+  const scenarioCol = columnIndex(table.headers, 'scenario');
+  if (scenarioCol < 0) return [];
+  const outputsCol = columnIndex(table.headers, 'outputs');
+  const deltaCol = columnIndex(table.headers, 'delta');
+  const triggerCol = columnIndex(table.headers, 'trigger');
+  const ownerCol = columnIndex(table.headers, 'human_owner');
+  const reserved = new Set([scenarioCol, outputsCol, deltaCol, triggerCol, ownerCol]);
+  const out = [];
+  for (const row of table.data) {
+    if (!row.some((c) => String(c ?? '').trim() !== '')) continue;
+    const extraOutputs = table.headers
+      .map((h, idx) => (!reserved.has(idx) && h !== 'no_alternative_reason' && String(row[idx] ?? '').trim()
+        ? `${h}: ${clip(row[idx], 80)}` : ''))
+      .filter(Boolean)
+      .join(' · ');
+    out.push({
+      scenario: clip(String(row[scenarioCol] ?? '').replace(/\*/g, ''), 48),
+      outputs: outputsCol >= 0 ? clip(row[outputsCol], 180) : clip(extraOutputs, 180),
+      delta: deltaCol >= 0 ? clip(row[deltaCol], 80) : '',
+      trigger: triggerCol >= 0 ? clip(row[triggerCol], 180) : '',
+      human_owner: ownerCol >= 0 ? clip(row[ownerCol], 80) : '',
+    });
+    if (out.length >= CAPS.scenarios) break;
+  }
+  return out;
+}
+
+function readVerdicts(runDir, errors) {
+  const files = caseFiles(runDir);
+  const dir = path.join(runDir, 'panel/verdicts');
+  if (!files.exists(dir)) return [];
+  let names = [];
+  try {
+    names = files.list(dir).filter((n) => n.endsWith('.json')).sort();
+  } catch (error) {
+    errors.push(`panel/verdicts: ${error.message}`);
+    return [];
+  }
+  const out = [];
+  for (const name of names) {
+    const res = readJsonObject(runDir, path.join('panel/verdicts', name));
+    if (!res.ok) {
+      errors.push(`panel/verdicts/${name}: ${res.error.message}`);
+      continue;
+    }
+    const v = res.value;
+    const verdict = clip(v.verdict ?? '', 48);
+    const conf = typeof v.confidence === 'number' && Number.isFinite(v.confidence) ? v.confidence : null;
+    out.push({
+      lens: clip(v.lens ?? path.basename(name, '.json'), 64),
+      verdict,
+      bucket: panelVerdictClass(verdict),
+      confidence: conf,
+      top_strengths: clipList(v.top_strengths),
+      top_risks: clipList(v.top_risks),
+      must_answer: clipList(v.must_answer),
+      kill_criteria: clipList(v.kill_criteria),
+      basis_refs: clipList(v.basis_refs, 10),
+      dissent_note: clip(v.dissent_note ?? ''),
+    });
+    if (out.length >= CAPS.verdicts) break;
+  }
+  return out;
+}
+
+function readCriteria(runDir, errors) {
+  const out = [];
+  for (const [heading, kind] of [['Fixed constraints', 'constraint'], ['Decision preferences', 'preference']]) {
+    const table = readSectionTableSafe(runDir, 'frame/GOAL.md', heading, errors);
+    if (!table) continue;
+    const idCol = table.headers.indexOf('id');
+    const textCol = table.headers.findIndex((h, idx) => idx !== idCol && !h.includes('source'));
+    for (const row of table.data) {
+      const id = idCol >= 0 ? clip(row[idCol], 32) : '';
+      const label = textCol >= 0 ? clip(row[textCol], 180) : '';
+      if (!id && !label) continue;
+      out.push({ id, kind, label });
+      if (out.length >= CAPS.criteria) return out;
+    }
+  }
+  return out;
+}
+
+/** Read-only bounded studio projection (`bizsim-studio/1`); never writes state. */
+export function buildStudioDetail(runDir, _state = null) {
+  const errors = [];
+  const { basis, numericBasis } = readBasis(runDir, errors);
+  const sources = readSources(runDir, errors);
+  const model = readModel(runDir, numericBasis, errors);
+  const scenarios = readScenarios(runDir, errors);
+  const verdicts = readVerdicts(runDir, errors);
+  const criteria = readCriteria(runDir, errors);
+  return {
+    schema: 'bizsim-studio/1',
+    basis,
+    sources,
+    model,
+    scenarios,
+    verdicts,
+    criteria,
+    errors,
+  };
+}

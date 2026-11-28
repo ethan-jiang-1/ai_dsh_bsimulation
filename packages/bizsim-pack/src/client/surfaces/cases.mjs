@@ -3,7 +3,7 @@
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
-import { BizSimMark, localeOf, relativeTime } from '../helpers.mjs';
+import { BizSimMark, localeOf, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
@@ -52,21 +52,23 @@ export function CaseCard(props) {
           className: 'bsim-ml-auto',
         }, tr(t, 'cases.open'))));
   }
+  var recLabel = row.recommendation ? tr(t, 'recommendation.' + row.recommendation, row.recommendation) : null;
   return React.createElement('div', cardProps,
-    React.createElement('p', { className: 'bsim-case-question-title' }, caseQuestion(t, row.question)),
-    React.createElement('div', { className: 'bsim-case-head' },
-      React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
-      React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
-    React.createElement('div', { className: 'bsim-case-meta' },
-      React.createElement('span', { className: 'bsim-dot' }),
-      React.createElement('span', null, phase),
-      React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
-      row.pending === 'blocked'
-        ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.blocked'))
-        : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
-      props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
-      React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
-      React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')),
+    React.createElement('div', { className: 'bsim-case-row' },
+      React.createElement('div', { className: 'bsim-case-main' },
+        React.createElement('p', { className: 'bsim-case-question-title' }, caseQuestion(t, row.question)),
+        React.createElement('div', { className: 'bsim-case-meta' },
+          recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null,
+          row.pending === 'blocked'
+            ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.blocked'))
+            : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
+          props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
+          React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
+          React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—')),
+          React.createElement('span', null, phase),
+          React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
+          React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
+          React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')))),
       React.createElement(DshButton, {
         type: 'button',
         disabled: busy,
@@ -231,13 +233,13 @@ export function Cases(props) {
       React.createElement('h1', null, tr(t, 'cases.title')),
       count ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'cases.found').replace('{n}', String(count))) : null),
     React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
-      newAction,
       React.createElement(DshButton, {
         type: 'button',
         variant: 'ghost',
         size: 'sm',
         onClick: retry,
-      }, tr(t, 'cases.refresh'))));
+      }, tr(t, 'cases.refresh')),
+      newAction));
   var wrapMaster = function (content) {
     return React.createElement('section', {
       className: 'bsim-cases-page' + (selectedPath ? ' bsim-cases-page--detail' : ''),

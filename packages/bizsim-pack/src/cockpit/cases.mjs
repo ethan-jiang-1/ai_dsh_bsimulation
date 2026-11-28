@@ -17,20 +17,25 @@ function emptyCase(pathValue) {
     phase: null,
     updatedAt: null,
     ready: null,
+    recommendation: null,
     pending: null,
     sessionId: null,
     error: null,
   };
 }
 
-/** The derived readiness state, or null when the bundle cannot answer. */
-function readinessOf(runDir) {
+/** The derived readiness state & optional call recommendation, or nulls when unreadable. */
+function briefMetaOf(runDir) {
   try {
-    return briefStatus(runDir).readiness.state;
+    const status = briefStatus(runDir);
+    return {
+      ready: status.readiness.state,
+      recommendation: status.brief?.call?.recommendation ?? null,
+    };
   } catch (error) {
     if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
       || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
-      return null;
+      return { ready: null, recommendation: null };
     }
     throw error;
   }
@@ -68,6 +73,7 @@ function readCase(pathValue) {
     const unreadableLedger = ledgerErrors.find((line) => /^decisions\/DECISIONS\.md:/.test(line));
     error = error ?? unreadableLedger ?? null;
   }
+  const briefMeta = briefMetaOf(runDir);
   return {
     path: runDir,
     isRun: true,
@@ -75,7 +81,8 @@ function readCase(pathValue) {
     question: readQuestionSafe(runDir),
     phase: state?.phase ?? null,
     updatedAt: state?.updated_at ?? null,
-    ready: readinessOf(runDir),
+    ready: briefMeta.ready,
+    recommendation: briefMeta.recommendation,
     session: state?.session_id ? 'linked' : 'unlinked',
     sessionId: state?.session_id ?? null,
     pending: pending ? pending.type : null,

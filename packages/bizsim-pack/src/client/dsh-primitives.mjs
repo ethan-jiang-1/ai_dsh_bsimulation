@@ -271,6 +271,31 @@ export function DshDisclosureRow(props) {
   props.children);
 }
 
+export function DshHoverCardGroup(props) {
+  var HostGroup = PRIMITIVES && PRIMITIVES.HoverCardGroup;
+  if (isHostPrimitive(HostGroup)) {
+    return React.createElement(HostGroup, { className: props.className }, props.children);
+  }
+  return React.createElement('div', { className: props.className }, props.children);
+}
+
+export function DshHoverCard(props) {
+  var HostHover = PRIMITIVES && PRIMITIVES.HoverCard;
+  if (isHostPrimitive(HostHover)) {
+    return React.createElement(HostHover, {
+      anchor: props.anchor,
+      content: props.content,
+      inline: true,
+      grouped: true,
+      openDelayMs: typeof props.openDelayMs === 'number' ? props.openDelayMs : 180,
+    });
+  }
+  return React.createElement('span', {
+    className: mergeClass('bsim-hover-fallback', props.className),
+    title: props.fallbackTitle || undefined,
+  }, props.anchor);
+}
+
 export function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
   var closeRef = React.useRef(onClose);
   closeRef.current = onClose;

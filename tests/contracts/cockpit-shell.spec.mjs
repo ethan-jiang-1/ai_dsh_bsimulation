@@ -88,4 +88,14 @@ test('segmented tabs stay single-line and SurfaceHeader title wraps cleanly unde
     /\.bsim-header-title[^}]*text-overflow:\s*ellipsis/,
     'SurfaceHeader title must stay readable instead of ellipsizing short titles',
   );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-choice-grid[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
+    'Settings choices use a compact two-column card grid matching the prototype',
+  );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-case\s*\{[^}]*background:\s*transparent/s,
+    'Cases rows use borderless transparent idle background aligning with ui-schedule',
+  );
 });

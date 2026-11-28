@@ -49,7 +49,7 @@ import { fill, tr } from '../style.mjs';
           'aria-checked': active,
           'data-field': field,
           'data-value': value,
-          className: 'bsim-choice' + (active ? ' bsim-choice--active' : ''),
+          className: 'bsim-choice' + (active ? ' bsim-choice--active' : '') + (value === 'custom' && active ? ' bsim-choice--wide' : ''),
           key: value,
           onClick: function () { props.change(field, value); },
         },

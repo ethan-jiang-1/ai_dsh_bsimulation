@@ -265,12 +265,12 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The client SHALL register left-sidebar and `main` Master-Detail `Cases` surfaces (`dsh-bizsim-cases`) with status filters, `DshInput` search, centered single-column (`max-width: 960px`) unselected layout omitting empty right-pane boxes, conditional right-pane read-only Brief preview on selection, decision-question primary titles, workspace pills, and `uiWorkspace.startSession` New session (no root scan or `createNewCase`).
+The client SHALL register left-sidebar and `main` Master-Detail `Cases` surfaces (`dsh-bizsim-cases`) with status filters, `DshInput` search, centered single-column (`max-width: 960px`) unselected layout, conditional right-pane read-only Brief preview on selection, borderless hoverable rows showing decision-question titles, optional recommendation badges, workspace pills, Refresh-before-New header controls, and `uiWorkspace.startSession` New session.
 
 #### Scenario: Left-sidebar Master-Detail hub
 
 - **WHEN** the client bundle applies and `Cases` renders inside `main`
-- **THEN** unselected mode renders status filters, `DshInput` search, New session CTA, and decision-question-titled cards in a centered `960px` column with no `CaseDetailPane`, and selecting a case expands the right-pane read-only Brief preview
+- **THEN** unselected mode renders Refresh and New session actions, status filters, `DshInput` search, and borderless hoverable decision-question rows (with recommendation badge when present) in a centered `960px` column with no `CaseDetailPane`, and selecting a row expands the right-pane read-only Brief preview
 
 #### Scenario: New session invokes Lead preset when uiWorkspace exists
 
@@ -562,12 +562,12 @@ The client SHALL bind an unbound run whose `state.session_id` equals the current
 
 ### Requirement: The run settings page is a right-sidebar page
 
-`bizsim-cockpit` SHALL provide a Run settings section with three card-radio groups (`role="radiogroup"` + `button[role="radio"]`, no `<input type="radio">`): pace (`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`, `public_research`, `internal_data`, `named_human`, `custom`), and delivery (`auto`, `brief`, `one_pager`, `board_memo`, `custom`). Custom text MUST be non-empty; no language control is offered.
+`bizsim-cockpit` SHALL provide a Run settings section with three compact two-column card-radio groups (`role="radiogroup"` + `button[role="radio"]`, no `<input type="radio">`): pace (`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`, `public_research`, `internal_data`, `named_human`, `custom`), and delivery (`auto`, `brief`, `one_pager`, `board_memo`, `custom`). Custom text MUST be non-empty; no language control is offered.
 
 #### Scenario: The page opens from the composer
 
 - **WHEN** the human activates the composer settings entry
-- **THEN** the right sidebar opens `bizsim-cockpit` on the run-settings section with card-radio option groups
+- **THEN** the right sidebar opens `bizsim-cockpit` on the run-settings section with compact two-column card-radio option groups
 
 #### Scenario: Defaults are auto
 
@@ -1440,3 +1440,31 @@ When `readiness.state` is `'not_ready'` and the brief is missing rather than unr
 
 - **WHEN** `briefNotReady` renders a `not_ready` projection whose `missing[]` includes `brief`, `criteria`, and `change[0].effect_kind`
 - **THEN** the primary message lists localized business gaps without exposing `change[0].effect_kind` outside the collapsed technical disclosure, and clicking the chat CTA (when `inputActions.setDraft` is present) fills a localized prompt draft without auto-sending
+
+### Requirement: Studio projection serves bounded read-only decision visuals
+
+`GET /bizsim/projection?detail=studio` SHALL return a read-only `bizsim-studio/1` JSON payload containing bounded `basis` (max 60), `sources` (max 40), `model` (max 24 derived metrics restricted to registered `calc.mjs` formulas), `scenarios` (max 12), `verdicts` (max 12), `criteria` (max 12), and `errors`. Missing or malformed files SHALL degrade safely without altering default `detail=process` responses, and `cases` rows MAY include `recommendation`.
+
+#### Scenario: Complete run serves bounded bizsim-studio/1 payload
+
+- **WHEN** a client requests `GET /bizsim/projection?run=<dir>&detail=studio` on a case with basis, sources, scenarios/model, and panel verdicts
+- **THEN** the route answers 200 with `schema: 'bizsim-studio/1'`, joined `basis` labels and `counts`, closed-formula `model.derived` entries, scenario rows, split panel `verdicts` buckets, and bounded arrays without touching `state.json`
+
+#### Scenario: Missing or corrupt studio artifacts degrade gracefully
+
+- **WHEN** a run lacks `scenarios/model.json` or `panel/verdicts/`, or contains malformed JSON/Markdown tables
+- **THEN** `buildStudioDetail` records readable entries in `errors`, returns empty arrays/zeroed counts for unavailable sections, leaves default `/bizsim/projection` unchanged, and never returns HTTP 500
+
+### Requirement: Decision Studio renders token-native visuals, HoverCard provenance, and isomorphic read-only What-If
+
+`DecisionView` and `decisionDocument` SHALL render an up to 1120px multi-column studio with 4-color `EvidenceCoverageBar`, token-only SVG sensitivity bars, split-stance expert panel cards, `B-*`/`SRC-*` `DshHoverCard` provenance (`inline: true, grouped: true`), and read-only `WhatIfLab` matching `calc.mjs`'s 5 closed formulas. What-If and chat return actions SHALL use `inputActions.setDraft` and `openView('chat', '')` only without auto-sending or writing state.
+
+#### Scenario: Decision Studio renders visuals and hides What-If when model is absent
+
+- **WHEN** `decisionDocument` renders with `studio` data containing closed-formula `model.derived` entries and panel `verdicts`
+- **THEN** it displays `EvidenceCoverageBar`, SVG sensitivity bars, split panel stance cards, `WhatIfLab` sliders with explicit read-only notice, and inline grouped `B-*` `HoverCard` triggers; when `model.derived` is empty or unlinked to registered formulas, `WhatIfLab` stays hidden without inventing values
+
+#### Scenario: What-If calculations match calc.mjs and return-to-chat only drafts prompts
+
+- **WHEN** the user adjusts What-If sliders or activates Ask in chat / Back to chat with `inputActions.setDraft` and `openView`
+- **THEN** `what-if-calc.mjs` computes identical numeric outputs and units as `packages/bizsim-pack/src/lib/calc.mjs` across all 5 registered formulas, writes nothing to `state.json`, fills the structured draft via `setDraft`, and navigates via `openView('chat', '')` without auto-sending

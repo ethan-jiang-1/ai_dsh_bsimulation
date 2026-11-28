@@ -89,6 +89,8 @@ block instead of scanning the whole table.
 | cockpit | Client activation avoids un-injected Cordis proxy property reads and marks AskOptions fold toggles with aria-expanded | `tests/contracts/cockpit-cases-client.spec.mjs` :: apply activates cleanly on a strict Cordis Context proxy before uiWorkspace is provided |
 | cockpit | Disposing the client plugin fiber resets module caches and the client bundle exports only apply and inject | `tests/contracts/cockpit-client.spec.mjs` :: disposing the client plugin fiber resets store and settings caches |
 | cockpit | Not-ready brief explains human gaps and folds technical schema fields | `tests/contracts/cockpit-documents.spec.mjs` :: not-ready brief explains human gaps, offers draft CTA, and folds technical schema fields |
+| cockpit | Studio projection serves bounded read-only decision visuals | `tests/contracts/cockpit-studio.spec.mjs` :: buildStudioDetail and detail=studio route return bounded visuals without changing default projection |
+| cockpit | Decision Studio renders token-native visuals, HoverCard provenance, and isomorphic read-only What-If | `tests/contracts/cockpit-studio.spec.mjs` :: decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,grouped), and draft-only WhatIfLab |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |

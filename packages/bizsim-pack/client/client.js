@@ -209,6 +209,25 @@ function DshDisclosureRow(props) {
 		open: open ? true : void 0
 	}, React.createElement("summary", null, props.title || ""), props.children);
 }
+function DshHoverCardGroup(props) {
+	var HostGroup = PRIMITIVES && PRIMITIVES.HoverCardGroup;
+	if (isHostPrimitive(HostGroup)) return React.createElement(HostGroup, { className: props.className }, props.children);
+	return React.createElement("div", { className: props.className }, props.children);
+}
+function DshHoverCard(props) {
+	var HostHover = PRIMITIVES && PRIMITIVES.HoverCard;
+	if (isHostPrimitive(HostHover)) return React.createElement(HostHover, {
+		anchor: props.anchor,
+		content: props.content,
+		inline: true,
+		grouped: true,
+		openDelayMs: typeof props.openDelayMs === "number" ? props.openDelayMs : 180
+	});
+	return React.createElement("span", {
+		className: mergeClass("bsim-hover-fallback", props.className),
+		title: props.fallbackTitle || void 0
+	}, props.anchor);
+}
 function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
 	var closeRef = React.useRef(onClose);
 	closeRef.current = onClose;
@@ -267,6 +286,72 @@ var CASES_ID = "dsh-bizsim-cases";
 var VIEW_ID = "bizsim-decision";
 var NS = "bizsim";
 var POLL_MS = 2e3;
+
+//#endregion
+//#region packages/bizsim-pack/src/client/studio-styles.mjs
+var STUDIO_CSS = [
+	".bsim-view--wide { max-width: 1120px; }",
+	".bsim-studio { container-type: inline-size; max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }",
+	".bsim-studio-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
+	".bsim-studio-titlewrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }",
+	".bsim-studio-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }",
+	".bsim-studio-hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr); gap: 16px; border-radius: var(--dsw-radius-xl); padding: 16px 18px; border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform); }",
+	".bsim-studio-hero--go { border-color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); }",
+	".bsim-studio-hero--conditional_go { border-color: var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }",
+	".bsim-studio-hero--no_go, .bsim-studio-hero--stop { border-color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }",
+	".bsim-studio-headline { margin: 8px 0 6px; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }",
+	".bsim-studio-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; }",
+	".bsim-meta-tile { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 8px 10px; background: var(--dsw-alias-bg-base); min-width: 0; }",
+	".bsim-meta-tile--full { grid-column: 1 / -1; }",
+	".bsim-meta-k { font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
+	".bsim-meta-v { font-size: 12px; font-weight: 600; margin-top: 2px; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }",
+	".bsim-studio-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }",
+	".bsim-card { border-radius: var(--dsw-radius-lg); padding: 14px 16px; border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform); min-width: 0; }",
+	".bsim-card--plain { background: var(--dsw-alias-bg-base); }",
+	".bsim-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }",
+	".bsim-card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
+	".bsim-cov-bar { display: flex; height: 7px; border-radius: 999px; corner-shape: round; overflow: hidden; background: var(--dsw-alias-border-l1); gap: 2px; margin-top: 6px; }",
+	".bsim-cov-seg { height: 100%; min-width: 3px; }",
+	".bsim-cov-seg--usable { background: var(--dsw-alias-state-success-primary); }",
+	".bsim-cov-seg--conditional { background: var(--dsw-alias-state-warn-primary); }",
+	".bsim-cov-seg--missing { background: var(--dsw-alias-state-error-primary); }",
+	".bsim-cov-seg--conflicting { background: var(--dsw-alias-border-l4); }",
+	".bsim-cov-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; font-size: 11px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-cov-key { display: inline-flex; align-items: center; gap: 4px; }",
+	".bsim-ref-chip { appearance: none; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; height: 19px; border-radius: var(--dsw-radius-xs); corner-shape: round; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 500; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); border: 0; cursor: pointer; vertical-align: middle; margin: 0 2px; }",
+	".bsim-ref-chip:hover { filter: brightness(0.95); }",
+	".bsim-ref-chip:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }",
+	".bsim-hc { display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-primary); }",
+	".bsim-hc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }",
+	".bsim-hc-val { font-size: 14px; font-weight: 600; }",
+	".bsim-hc-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); display: grid; gap: 2px; }",
+	".bsim-sens-row { display: grid; grid-template-columns: minmax(110px, 1.1fr) minmax(80px, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); font-size: 12px; }",
+	".bsim-sens-row:first-child { border-top: 0; }",
+	".bsim-sens-name { font-weight: 500; color: var(--dsw-alias-label-primary); }",
+	".bsim-sens-sub { font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
+	".bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }",
+	".bsim-sens-val--pos { color: var(--dsw-alias-state-success-primary); }",
+	".bsim-sens-val--neg { color: var(--dsw-alias-state-error-primary); }",
+	".bsim-sens-uncomputed { border: 0.5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs); padding: 2px 6px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
+	".bsim-whatif-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }",
+	".bsim-kpi-box { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 8px 10px; background: var(--dsw-alias-bg-base); }",
+	".bsim-kpi-label { font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
+	".bsim-kpi-num { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; color: var(--dsw-alias-label-primary); }",
+	".bsim-kpi-delta { font-size: 11px; margin-top: 2px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); }",
+	".bsim-slider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }",
+	".bsim-slider-item { display: grid; gap: 4px; font-size: 12px; }",
+	".bsim-slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }",
+	".bsim-slider-item input[type=\"range\"] { width: 100%; accent-color: var(--dsw-alias-state-business-primary); cursor: pointer; }",
+	".bsim-panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }",
+	".bsim-seat-card { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 11px 12px; background: var(--dsw-alias-bg-base); display: flex; flex-direction: column; gap: 6px; }",
+	".bsim-seat-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }",
+	".bsim-seat-list { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); display: grid; gap: 2px; }",
+	".bsim-seat-kill { font-size: 11px; padding: 6px 8px; border-radius: var(--dsw-radius-sm); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); color: var(--dsw-alias-state-error-primary); }",
+	".bsim-brief-meta-strip { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 6px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-ask-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }",
+	"@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }",
+	"@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }"
+].join("\n");
 
 //#endregion
 //#region packages/bizsim-pack/src/client/shell.mjs
@@ -391,8 +476,11 @@ var SURFACE_CSS = [
 	".bsim-skeleton-line { height: 10px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }",
 	"@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }",
 	".bsim-list { display: grid; gap: 10px; }",
-	".bsim-case { border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 12px 14px; background: var(--dsw-alias-bg-module-platform); cursor: pointer; }",
-	".bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }",
+	".bsim-case { border: 0.5px solid transparent; border-radius: var(--dsw-radius-md); padding: 12px 14px; background: transparent; cursor: pointer; transition: background 120ms, border-color 120ms; }",
+	".bsim-case:hover { background: var(--dsw-alias-interactive-bg-hover); }",
+	".bsim-case-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }",
+	".bsim-case-row > button, .bsim-case-row > .bsim-ml-auto { flex-shrink: 0; white-space: nowrap; }",
+	".bsim-case-main { min-width: 0; flex: 1 1 auto; }",
 	".bsim-case:focus-within { border-color: var(--dsw-alias-state-business-primary); }",
 	".bsim-case:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; border-color: var(--dsw-alias-state-business-primary); }",
 	".bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }",
@@ -447,7 +535,9 @@ var SURFACE_CSS = [
 	".bsim-form { display: grid; gap: 10px; }",
 	".bsim-field { display: grid; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); }",
 	".bsim-field-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
-	".bsim-choice-grid { display: grid; gap: 6px; }",
+	".bsim-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }",
+	".bsim-choice--wide { grid-column: 1 / -1; }",
+	"@media (max-width: 320px) { .bsim-choice-grid { grid-template-columns: 1fr; } }",
 	".bsim-choice { appearance: none; width: 100%; text-align: left; font: inherit; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); cursor: pointer; box-sizing: border-box; }",
 	".bsim-choice:hover { background: var(--dsw-alias-interactive-bg-hover); }",
 	".bsim-choice:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }",
@@ -502,7 +592,8 @@ var SURFACE_CSS = [
 	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; }",
 	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
 	".bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }",
-	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }"
+	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }",
+	STUDIO_CSS
 ].join("\n");
 function injectSurfaceStyles() {
 	if (typeof document === "undefined" || !document.head) return void 0;
@@ -2700,6 +2791,757 @@ function DeliverableTurnCard(props) {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/surfaces/charts.mjs
+function statusTone(status) {
+	if (status === "usable") return "success";
+	if (status === "conditional") return "warn";
+	if (status === "missing" || status === "conflicting") return "danger";
+	return "neutral";
+}
+function verdictTone(bucket) {
+	if (bucket === "support") return "success";
+	if (bucket === "oppose") return "danger";
+	if (bucket === "conditional") return "warn";
+	return "neutral";
+}
+function EvidenceCoverageBar(props) {
+	var t = props.t;
+	var ev = props.evidence || {};
+	var total = Number(ev.total) || 0;
+	if (total <= 0) return null;
+	var usable = Number(ev.usable) || 0;
+	var conditional = Number(ev.conditional) || 0;
+	var missing = Number(ev.missing) || 0;
+	var conflicting = Math.max(0, Number(ev.conflicting) || total - usable - conditional - missing);
+	var segs = [
+		[
+			"usable",
+			usable,
+			tr(t, "studio.covUsable")
+		],
+		[
+			"conditional",
+			conditional,
+			tr(t, "studio.covConditional")
+		],
+		[
+			"missing",
+			missing,
+			tr(t, "studio.covMissing")
+		],
+		[
+			"conflicting",
+			conflicting,
+			tr(t, "studio.covConflicting")
+		]
+	].filter(function(row) {
+		return row[1] > 0;
+	});
+	return React.createElement("div", { className: "bsim-cov-wrap" }, React.createElement("div", {
+		className: "bsim-cov-bar",
+		role: "img",
+		"aria-label": tr(t, "studio.covLabel")
+	}, segs.map(function(row) {
+		var pct = Math.max(4, Math.round(row[1] / total * 100));
+		return React.createElement("div", {
+			key: row[0],
+			className: "bsim-cov-seg bsim-cov-seg--" + row[0],
+			style: { width: pct + "%" },
+			title: row[2] + " " + row[1]
+		});
+	})), !props.compact ? React.createElement("div", { className: "bsim-cov-legend" }, segs.map(function(row) {
+		return React.createElement("span", {
+			key: row[0],
+			className: "bsim-cov-key"
+		}, React.createElement("span", { className: "bsim-dot bsim-dot--" + (row[0] === "usable" ? "done" : row[0] === "conditional" ? "rework" : row[0] === "missing" ? "blocked" : "pending") }), row[2] + " " + row[1]);
+	})) : null);
+}
+function BasisRefChip(props) {
+	var t = props.t;
+	var refId = String(props.refId || "").trim();
+	if (!refId) return null;
+	var item = props.basisMap && props.basisMap[refId];
+	var src = item && item.source_ref && props.sourceMap ? props.sourceMap[item.source_ref] : props.sourceMap ? props.sourceMap[refId] : null;
+	var openBasis = typeof props.openDocument === "function" && props.runPath ? function() {
+		props.openDocument(props.sessionId, props.runPath, "basis/BASIS.md");
+	} : void 0;
+	var chip = React.createElement("button", {
+		type: "button",
+		className: "bsim-ref-chip",
+		onClick: openBasis,
+		title: item ? refId + (item.label ? ": " + item.label : "") : refId
+	}, refId);
+	if (!item && !src) return chip;
+	var statusLabel = item && item.status ? tr(t, "studio.status." + item.status, item.status) : null;
+	var card = React.createElement("div", { className: "bsim-hc" }, React.createElement("div", { className: "bsim-hc-head" }, React.createElement("strong", null, refId + (item && item.label ? " · " + item.label : "")), statusLabel ? React.createElement(Tag, { tone: statusTone(item.status) }, statusLabel) : null), item && (item.value || item.unit) ? React.createElement("div", { className: "bsim-hc-val" }, text(item.value, "") + (item.unit ? " " + item.unit : "") + (item.scope ? " · " + item.scope : "")) : null, React.createElement("div", { className: "bsim-hc-meta" }, src ? React.createElement("div", null, tr(t, "view.source") + ": " + src.id + (src.locator ? " (" + src.locator + ")" : "")) : null, item && item.materiality ? React.createElement("div", null, tr(t, "studio.materiality") + ": " + item.materiality) : null));
+	return React.createElement(DshHoverCard, {
+		anchor: chip,
+		content: card,
+		fallbackTitle: item ? refId + " · " + text(item.label, "") + " " + text(item.value, "") : refId
+	});
+}
+function parseEffect(raw) {
+	var cleaned = String(raw ?? "").replace(/[^0-9.+-]/g, "");
+	if (!cleaned) return null;
+	var num = Number(cleaned);
+	return Number.isFinite(num) ? num : null;
+}
+function SensitivityTornado(props) {
+	var t = props.t;
+	var rows = Array.isArray(props.change) ? props.change.slice() : [];
+	if (rows.length === 0) return React.createElement(Paragraph, { muted: true }, tr(t, "view.none"));
+	rows.sort(function(a, b) {
+		var ea = parseEffect(a && a.effect);
+		var eb = parseEffect(b && b.effect);
+		if (ea === null && eb === null) return 0;
+		if (ea === null) return 1;
+		if (eb === null) return -1;
+		return Math.abs(eb) - Math.abs(ea);
+	});
+	var maxAbs = rows.reduce(function(acc, item) {
+		if (item && item.not_computed) return acc;
+		var val = parseEffect(item && item.effect);
+		return val !== null && Math.abs(val) > acc ? Math.abs(val) : acc;
+	}, 0) || 1;
+	return React.createElement("div", { className: "bsim-sens-list" }, rows.slice(0, 8).map(function(item, idx) {
+		var isUncomputed = Boolean(item && item.not_computed);
+		var val = !isUncomputed ? parseEffect(item && item.effect) : null;
+		var neg = val !== null ? val < 0 : /^-\s*/.test(String(item && item.effect || ""));
+		var ratio = val !== null ? Math.max(.08, Math.min(1, Math.abs(val) / maxAbs)) : 0;
+		var barWidth = Math.round(ratio * 220);
+		var fillToken = neg ? "var(--dsw-alias-state-error-primary)" : "var(--dsw-alias-state-success-primary)";
+		var refMatch = item && item.source ? String(item.source).trim().match(/^B-\d+/) : null;
+		var refId = refMatch ? refMatch[0] : null;
+		return React.createElement("div", {
+			key: "sens-" + idx,
+			className: "bsim-sens-row"
+		}, React.createElement("div", null, React.createElement("div", { className: "bsim-sens-name" }, text(item && item.variable, ""), refId ? React.createElement(BasisRefChip, {
+			t,
+			refId,
+			basisMap: props.basisMap,
+			sourceMap: props.sourceMap,
+			sessionId: props.sessionId,
+			runPath: props.runPath,
+			openDocument: props.openDocument
+		}) : null), React.createElement("div", { className: "bsim-sens-sub" }, tr(t, "view.currentValue", "current") + " " + text(item && item.current, "—") + " · " + tr(t, "view.threshold", "threshold") + " " + text(item && item.threshold, tr(t, "view.none")))), isUncomputed || val === null ? React.createElement("div", { className: "bsim-sens-uncomputed" }, text(item && item.not_computed, text(item && item.reason, tr(t, "studio.notComputed")))) : React.createElement("svg", {
+			width: "100%",
+			height: 22,
+			viewBox: "0 0 240 22",
+			preserveAspectRatio: "none",
+			role: "img",
+			"aria-label": text(item && item.variable, "sensitivity")
+		}, React.createElement("rect", {
+			x: 0,
+			y: 7,
+			width: 240,
+			height: 8,
+			rx: 4,
+			fill: "var(--dsw-alias-border-l1)"
+		}), React.createElement("rect", {
+			x: 0,
+			y: 7,
+			width: barWidth,
+			height: 8,
+			rx: 4,
+			fill: fillToken,
+			opacity: .84
+		}), React.createElement("line", {
+			x1: 168,
+			y1: 2,
+			x2: 168,
+			y2: 20,
+			stroke: "var(--dsw-alias-state-error-primary)",
+			strokeWidth: 1.2,
+			strokeDasharray: "3 2"
+		})), React.createElement("div", { className: "bsim-sens-val " + (neg ? "bsim-sens-val--neg" : "bsim-sens-val--pos") }, isUncomputed ? "—" : text(item && item.effect, "") + (item && item.unit ? " " + item.unit : "") + (item && item.period ? " / " + item.period : "")));
+	}));
+}
+function PanelSpectrumMatrix(props) {
+	var t = props.t;
+	var verdicts = Array.isArray(props.verdicts) ? props.verdicts : [];
+	if (verdicts.length === 0) return null;
+	var counts = {
+		support: 0,
+		conditional: 0,
+		oppose: 0
+	};
+	verdicts.forEach(function(v) {
+		var b = v && v.bucket;
+		if (b === "support" || b === "conditional" || b === "oppose") counts[b] += 1;
+	});
+	var total = Math.max(1, verdicts.length);
+	return React.createElement("section", { className: "bsim-card bsim-studio-panel" }, React.createElement("div", { className: "bsim-card-head" }, React.createElement("div", { className: "bsim-card-title" }, tr(t, "studio.panelTitle") + " (" + verdicts.length + ")"), React.createElement("div", { className: "bsim-studio-actions" }, React.createElement(Tag, { tone: "success" }, tr(t, "studio.panelSupport") + " " + counts.support), React.createElement(Tag, { tone: "warn" }, tr(t, "studio.panelConditional") + " " + counts.conditional), React.createElement(Tag, { tone: "danger" }, tr(t, "studio.panelOppose") + " " + counts.oppose))), React.createElement("div", {
+		className: "bsim-cov-bar",
+		role: "img",
+		"aria-label": tr(t, "studio.panelTitle")
+	}, counts.support > 0 ? React.createElement("div", {
+		className: "bsim-cov-seg bsim-cov-seg--usable",
+		style: { width: Math.round(counts.support / total * 100) + "%" }
+	}) : null, counts.conditional > 0 ? React.createElement("div", {
+		className: "bsim-cov-seg bsim-cov-seg--conditional",
+		style: { width: Math.round(counts.conditional / total * 100) + "%" }
+	}) : null, counts.oppose > 0 ? React.createElement("div", {
+		className: "bsim-cov-seg bsim-cov-seg--missing",
+		style: { width: Math.round(counts.oppose / total * 100) + "%" }
+	}) : null), React.createElement("div", { className: "bsim-panel-grid" }, verdicts.map(function(seat, idx) {
+		var label = seat.verdict ? tr(t, "panel." + seat.verdict, seat.verdict) : "—";
+		var confDots = seat.confidence >= 4 ? "high" : seat.confidence >= 2 ? "medium" : "low";
+		return React.createElement("div", {
+			key: seat.lens + "-" + idx,
+			className: "bsim-seat-card"
+		}, React.createElement("div", { className: "bsim-seat-head" }, React.createElement("strong", null, text(seat.lens, "")), React.createElement(Tag, { tone: verdictTone(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== void 0 ? " · " + seat.confidence + "/5" : ""))), seat.confidence !== null && seat.confidence !== void 0 ? React.createElement(Meter, {
+			level: confDots,
+			label: String(seat.confidence)
+		}) : null, seat.top_risks && seat.top_risks.length ? React.createElement("ul", { className: "bsim-seat-list" }, seat.top_risks.slice(0, 2).map(function(r, ri) {
+			return React.createElement("li", { key: "r-" + ri }, r);
+		})) : null, seat.kill_criteria && seat.kill_criteria.length ? React.createElement("div", { className: "bsim-seat-kill" }, React.createElement("strong", null, tr(t, "view.kill", "kill") + ": "), seat.kill_criteria[0]) : null, seat.dissent_note ? React.createElement("div", { className: "bsim-sens-sub" }, seat.dissent_note) : null);
+	})));
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/studio-store.mjs
+var studioGeneration = createGeneration();
+onStoreReset(function() {
+	bump(studioGeneration);
+});
+function useStudio(key) {
+	var state = React.useState({
+		loading: Boolean(key),
+		data: null,
+		error: null
+	});
+	var view = state[0];
+	var setView = state[1];
+	React.useEffect(function() {
+		if (!key) {
+			setView({
+				loading: false,
+				data: null,
+				error: "no-workspace"
+			});
+			return;
+		}
+		if (typeof fetch !== "function") {
+			setView({
+				loading: false,
+				data: null,
+				error: "fetch unavailable"
+			});
+			return;
+		}
+		setView({
+			loading: true,
+			data: null,
+			error: null
+		});
+		var alive = true;
+		var seq = { value: 0 };
+		var fetchStudio = function() {
+			var token = begin(seq, studioGeneration);
+			fetch(projectionUrl(key, "studio"), { cache: "no-store" }).then(function(response) {
+				if (!response.ok) throw new Error("studio HTTP " + response.status);
+				return response.json();
+			}).then(function(data) {
+				if (!alive || !isCurrent(seq, studioGeneration, token)) return;
+				setView({
+					loading: false,
+					data,
+					error: null
+				});
+			}).catch(function(error) {
+				if (!alive || !isCurrent(seq, studioGeneration, token)) return;
+				setView(function(current) {
+					return {
+						loading: false,
+						data: current.data,
+						error: error && error.message ? error.message : String(error)
+					};
+				});
+			});
+		};
+		fetchStudio();
+		var onFocus = function() {
+			fetchStudio();
+		};
+		if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("focus", onFocus);
+		return function() {
+			alive = false;
+			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("focus", onFocus);
+		};
+	}, [key]);
+	return view;
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/what-if-calc.mjs
+var WHAT_IF_FORMULAS = {
+	"calc.revenue.v1": {
+		params: ["customers", "arpu"],
+		unit: "EUR",
+		decimals: 2,
+		compute: function(a) {
+			return a.customers * a.arpu;
+		}
+	},
+	"calc.cac.v1": {
+		params: ["spend", "customers"],
+		unit: "EUR",
+		decimals: 2,
+		compute: function(a) {
+			return a.spend / a.customers;
+		}
+	},
+	"calc.ltv.v1": {
+		params: [
+			"arpu",
+			"margin",
+			"lifetime_months"
+		],
+		unit: "EUR",
+		decimals: 2,
+		compute: function(a) {
+			return a.arpu * a.margin * a.lifetime_months;
+		}
+	},
+	"calc.runway.v1": {
+		params: ["cash", "monthly_burn"],
+		unit: "months",
+		decimals: 2,
+		compute: function(a) {
+			return a.cash / a.monthly_burn;
+		}
+	},
+	"calc.human_efficiency.v1": {
+		params: ["revenue", "headcount"],
+		unit: "CNY/person",
+		decimals: 0,
+		compute: function(a) {
+			return a.revenue / a.headcount;
+		}
+	}
+};
+function computeWhatIfMetric(formulaRef, values) {
+	var formula = WHAT_IF_FORMULAS[formulaRef];
+	if (!formula || !values || typeof values !== "object" || Array.isArray(values)) return null;
+	var args = {};
+	for (var i = 0; i < formula.params.length; i += 1) {
+		var param = formula.params[i];
+		if (!(param in values)) return null;
+		var num = Number(values[param]);
+		if (!Number.isFinite(num) || values[param] === "" || values[param] === null || typeof values[param] === "boolean") return null;
+		args[param] = num;
+	}
+	var raw = formula.compute(args);
+	if (!Number.isFinite(raw)) return null;
+	return {
+		value: Number(raw.toFixed(formula.decimals)),
+		raw,
+		unit: formula.unit,
+		decimals: formula.decimals
+	};
+}
+function niceStep(base) {
+	var abs = Math.abs(base);
+	if (abs === 0) return 1;
+	if (abs <= 2) return .1;
+	if (abs <= 20) return .5;
+	if (abs <= 200) return 5;
+	if (abs <= 2e3) return 25;
+	if (abs <= 2e4) return 250;
+	if (abs <= 2e5) return 1e3;
+	return 1e4;
+}
+function driverBounds(base) {
+	var abs = Math.abs(base);
+	var span = abs > 0 ? abs * .5 : 10;
+	var min = base >= 0 ? Math.max(0, base - span) : base - span;
+	var max = base + span;
+	var step = niceStep(abs);
+	min = Number(min.toFixed(2));
+	max = Number(max.toFixed(2));
+	if (base > 0 && min === 0) min = step < base ? step : Number((base * .1).toFixed(2));
+	if (max <= min) max = min + step * 4;
+	return {
+		min,
+		max,
+		step
+	};
+}
+function extractWhatIfDrivers(studio) {
+	if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
+	var numeric = studio.model.numericBasis;
+	var items = studio.basis && Array.isArray(studio.basis.items) ? studio.basis.items : [];
+	var byId = {};
+	items.forEach(function(item) {
+		if (item && item.id) byId[item.id] = item;
+	});
+	var seen = {};
+	var drivers = [];
+	studio.model.derived.forEach(function(entry) {
+		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		var formula = WHAT_IF_FORMULAS[entry.formula_ref];
+		if (!formula.params.every(function(p) {
+			var id = entry.inputs[p];
+			return id && Number.isFinite(Number(numeric[id]));
+		})) return;
+		formula.params.forEach(function(p) {
+			var id = entry.inputs[p];
+			if (!id || seen[id]) return;
+			seen[id] = true;
+			var base = Number(numeric[id]);
+			var meta = byId[id] || {};
+			var bounds = driverBounds(base);
+			drivers.push({
+				id,
+				param: p,
+				label: meta.label || p,
+				unit: meta.unit || "",
+				base,
+				min: bounds.min,
+				max: bounds.max,
+				step: bounds.step
+			});
+		});
+	});
+	return drivers;
+}
+function evaluateWhatIf(studio, overrides) {
+	if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
+	var baseValues = studio.model.numericBasis;
+	var nextValues = Object.assign({}, baseValues, overrides || {});
+	var out = [];
+	studio.model.derived.forEach(function(entry) {
+		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		var formula = WHAT_IF_FORMULAS[entry.formula_ref];
+		var baseArgs = {};
+		var curArgs = {};
+		for (var i = 0; i < formula.params.length; i += 1) {
+			var p = formula.params[i];
+			var id = entry.inputs[p];
+			if (!id || !(id in baseValues)) return;
+			baseArgs[p] = baseValues[id];
+			curArgs[p] = nextValues[id];
+		}
+		var baseRes = computeWhatIfMetric(entry.formula_ref, baseArgs);
+		var curRes = computeWhatIfMetric(entry.formula_ref, curArgs);
+		if (!baseRes || !curRes) return;
+		out.push({
+			metric_id: entry.metric_id || entry.formula_ref,
+			formula_ref: entry.formula_ref,
+			unit: entry.unit || curRes.unit,
+			time_scope: entry.time_scope || "",
+			baseValue: baseRes.value,
+			currentValue: curRes.value,
+			delta: Number((curRes.value - baseRes.value).toFixed(curRes.decimals))
+		});
+	});
+	return out;
+}
+function buildWhatIfDraft(t, drivers, overrides, results) {
+	var parts = (drivers || []).map(function(d) {
+		var val = overrides && d.id in overrides ? overrides[d.id] : d.base;
+		return d.id + " (" + d.label + "): " + val + (d.unit ? " " + d.unit : "");
+	});
+	var metrics = (results || []).map(function(r) {
+		return r.metric_id + " = " + r.currentValue + (r.unit ? " " + r.unit : "");
+	});
+	return trParams(t, "studio.whatIfDraft", {
+		inputs: parts.join(", "),
+		metrics: metrics.join(", ")
+	}) || tr(t, "studio.whatIfAsk");
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+function objectRows$1(value) {
+	return Array.isArray(value) ? value.filter(function(item) {
+		return item && typeof item === "object";
+	}) : [];
+}
+function indexById(items) {
+	var map = {};
+	(items || []).forEach(function(item) {
+		if (item && item.id) map[item.id] = item;
+	});
+	return map;
+}
+function WhatIfLab(props) {
+	var t = props.t;
+	var studio = props.studio;
+	var drivers = extractWhatIfDrivers(studio);
+	var state = typeof React.useState === "function" ? React.useState({}) : [{}, function() {}];
+	var overrides = state[0];
+	var setOverrides = state[1];
+	if (drivers.length === 0) return null;
+	var results = evaluateWhatIf(studio, overrides);
+	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
+	return React.createElement("section", { className: "bsim-card bsim-whatif-lab" }, React.createElement("div", { className: "bsim-card-head" }, React.createElement("div", { className: "bsim-card-title" }, tr(t, "studio.whatIfTitle"), React.createElement(Tag, { tone: "info" }, tr(t, "studio.whatIfReadOnly"))), React.createElement("div", { className: "bsim-studio-actions" }, React.createElement(DshButton, {
+		type: "button",
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			setOverrides({});
+		}
+	}, tr(t, "studio.whatIfReset")), canDraft ? React.createElement(DshButton, {
+		type: "button",
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.inputActions.setDraft(buildWhatIfDraft(t, drivers, overrides, results));
+			if (typeof props.openView === "function") props.openView("chat", "");
+		}
+	}, tr(t, "studio.whatIfAsk")) : null)), React.createElement("div", { className: "bsim-whatif-kpis" }, results.map(function(r) {
+		var deltaStr = r.delta === 0 ? "±0" : r.delta > 0 ? "+" + r.delta : String(r.delta);
+		return React.createElement("div", {
+			key: r.metric_id,
+			className: "bsim-kpi-box"
+		}, React.createElement("div", { className: "bsim-kpi-label" }, r.metric_id + " (" + r.formula_ref + ")"), React.createElement("div", { className: "bsim-kpi-num" }, String(r.currentValue) + (r.unit ? " " + r.unit : "")), React.createElement("div", { className: "bsim-kpi-delta" }, deltaStr + " " + tr(t, "studio.vsBase")));
+	})), React.createElement("div", { className: "bsim-slider-grid" }, drivers.map(function(d) {
+		var current = d.id in overrides ? overrides[d.id] : d.base;
+		return React.createElement("label", {
+			key: d.id,
+			className: "bsim-slider-item"
+		}, React.createElement("div", { className: "bsim-slider-head" }, React.createElement("span", null, d.label + " ", React.createElement(BasisRefChip, {
+			t,
+			refId: d.id,
+			basisMap: props.basisMap,
+			sourceMap: props.sourceMap,
+			sessionId: props.sessionId,
+			runPath: props.runPath,
+			openDocument: props.openDocument
+		})), React.createElement("strong", null, String(current) + (d.unit ? " " + d.unit : ""))), React.createElement("input", {
+			type: "range",
+			"data-driver": d.id,
+			min: String(d.min),
+			max: String(d.max),
+			step: String(d.step),
+			value: String(current),
+			onChange: function(event) {
+				var nextVal = Number(event && event.target ? event.target.value : current);
+				if (!Number.isFinite(nextVal)) return;
+				setOverrides(function(prev) {
+					var next = Object.assign({}, prev);
+					next[d.id] = nextVal;
+					return next;
+				});
+			}
+		}));
+	})));
+}
+function ScenariosCard(props) {
+	var t = props.t;
+	var scenarios = Array.isArray(props.scenarios) ? props.scenarios : [];
+	if (scenarios.length === 0) return null;
+	var openScenarios = typeof props.openDocument === "function" && props.runPath ? function() {
+		props.openDocument(props.sessionId, props.runPath, "scenarios/SCENARIOS.md");
+	} : void 0;
+	return React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement("div", { className: "bsim-card-head" }, React.createElement("div", { className: "bsim-card-title" }, tr(t, "studio.scenariosTitle")), openScenarios ? React.createElement(DshButton, {
+		type: "button",
+		variant: "ghost",
+		size: "sm",
+		onClick: openScenarios
+	}, tr(t, "doc.scenarios")) : null), React.createElement("div", { className: "bsim-table-wrap" }, React.createElement("table", { className: "bsim-table" }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", null, tr(t, "studio.scenarioCol")), React.createElement("th", null, tr(t, "studio.outputCol")), React.createElement("th", null, tr(t, "view.trigger")), React.createElement("th", null, tr(t, "view.owner")))), React.createElement("tbody", null, scenarios.map(function(row, idx) {
+		return React.createElement("tr", { key: "sc-" + idx }, React.createElement("td", null, React.createElement("strong", null, text(row.scenario, ""))), React.createElement("td", null, text(row.outputs, text(row.delta, "—"))), React.createElement("td", null, text(row.trigger, "—")), React.createElement("td", null, text(row.human_owner, "—")));
+	})))));
+}
+function decisionDocument(props) {
+	var t = props.t;
+	var p = props.p || {};
+	var studio = props.studio || {};
+	var cwd = props.cwd;
+	var b = p.brief || {};
+	var call = b.call || {};
+	var ask = b.ask || {};
+	var recommendation = call.recommendation ? tr(t, "recommendation." + call.recommendation, call.recommendation) : null;
+	var confidence = call.confidence ? tr(t, "confidence." + call.confidence, call.confidence) : null;
+	var runPath = p.run ? p.run.path : null;
+	var asOf = p.run ? p.run.as_of : null;
+	var asOfText = relativeTime(asOf, props.locale || "zh") || text(asOf, "—");
+	var basisMap = indexById(studio.basis && studio.basis.items);
+	var sourceMap = indexById(studio.sources);
+	var hasWhatIf = extractWhatIfDrivers(studio).length > 0;
+	var covData = studio.basis && studio.basis.counts && studio.basis.counts.total > 0 ? studio.basis.counts : p.reliability && p.reliability.evidence;
+	var heroTone = call.recommendation ? " bsim-studio-hero--" + String(call.recommendation).replace(/[^a-z_]/gi, "") : "";
+	var criteriaText = Array.isArray(studio.criteria) && studio.criteria.length ? studio.criteria.slice(0, 2).map(function(c) {
+		return c.label || c.id;
+	}).filter(Boolean).join(" · ") : tr(t, "view.none");
+	var dissentItems = objectRows$1(b.against && b.against.dissent).map(function(item) {
+		return tr(t, "brief.againstDissent") + " " + text(item.lens, "") + ": " + text(item.claim, "") + " — " + tr(t, "view.resolve", "resolve") + ": " + text(item.what_would_resolve, text(item.resolved_by, tr(t, "view.none")));
+	});
+	var redTeamItems = objectRows$1(b.against && b.against.red_team).map(function(item) {
+		return tr(t, "brief.againstRedTeam") + ": " + text(item.failure_mode, "") + " — " + tr(t, "view.kill", "kill") + ": " + text(item.kill_criterion, "");
+	});
+	var againstItems = dissentItems.concat(redTeamItems);
+	var canChat = typeof props.openView === "function";
+	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, p.errors && p.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
+		className: "bsim-note",
+		dateTime: asOf || void 0,
+		title: asOf || void 0,
+		style: { margin: 0 }
+	}, tr(t, "brief.updated") + " " + asOfText)), React.createElement("div", { className: "bsim-studio-actions" }, React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}), canChat ? React.createElement(DshButton, {
+		type: "button",
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.openView("chat", "");
+		}
+	}, tr(t, "studio.backToChat")) : null)), React.createElement("section", { className: "bsim-studio-hero" + heroTone }, React.createElement("div", null, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
+		level: call.confidence,
+		label: confidence
+	})) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
+		className: "bsim-studio-headline",
+		text: text(call.confidence_reason, "")
+	}) : React.createElement("p", { className: "bsim-studio-headline" }, text(call.confidence_reason, "")), call.trigger ? React.createElement("p", {
+		className: "bsim-note",
+		style: { marginTop: 6 }
+	}, React.createElement("strong", null, tr(t, "view.trigger") + ": "), call.trigger) : null), React.createElement("div", { className: "bsim-studio-meta-grid" }, React.createElement("div", { className: "bsim-meta-tile" }, React.createElement("div", { className: "bsim-meta-k" }, tr(t, "view.owner")), React.createElement("div", { className: "bsim-meta-v" }, text(call.owner, "—"))), React.createElement("div", { className: "bsim-meta-tile" }, React.createElement("div", { className: "bsim-meta-k" }, tr(t, "view.clock")), React.createElement("div", { className: "bsim-meta-v" }, text(call.clock, "—"))), React.createElement("div", { className: "bsim-meta-tile" }, React.createElement("div", { className: "bsim-meta-k" }, tr(t, "view.reversibility") + " · " + tr(t, "view.review")), React.createElement("div", { className: "bsim-meta-v" }, [call.reversibility ? reversibilityLabel(t, call.reversibility) : null, call.review_date].filter(Boolean).join(" · ") || "—")), React.createElement("div", { className: "bsim-meta-tile" }, React.createElement("div", { className: "bsim-meta-k" }, tr(t, "studio.criteriaTitle")), React.createElement("div", { className: "bsim-meta-v" }, criteriaText)), React.createElement("div", { className: "bsim-meta-tile bsim-meta-tile--full" }, React.createElement("div", { className: "bsim-meta-k" }, tr(t, "process.reliability") + ": " + reliabilityText(t, p.reliability)), React.createElement(EvidenceCoverageBar, {
+		t,
+		evidence: covData
+	})))), React.createElement("div", { className: hasWhatIf ? "bsim-studio-grid-2" : void 0 }, React.createElement("section", { className: "bsim-card" }, React.createElement("div", { className: "bsim-card-head" }, React.createElement("div", { className: "bsim-card-title" }, tr(t, "view.change"))), React.createElement(SensitivityTornado, {
+		t,
+		change: b.change,
+		basisMap,
+		sourceMap,
+		sessionId: props.sessionId,
+		runPath,
+		openDocument: props.openDocument
+	})), hasWhatIf ? React.createElement(WhatIfLab, {
+		t,
+		studio,
+		basisMap,
+		sourceMap,
+		sessionId: props.sessionId,
+		runPath,
+		openDocument: props.openDocument,
+		inputActions: props.inputActions,
+		openView: props.openView
+	}) : null), React.createElement(PanelSpectrumMatrix, {
+		t,
+		verdicts: studio.verdicts
+	}), React.createElement("div", { className: studio.scenarios && studio.scenarios.length ? "bsim-studio-grid-2" : void 0 }, React.createElement(ScenariosCard, {
+		t,
+		scenarios: studio.scenarios,
+		sessionId: props.sessionId,
+		runPath,
+		openDocument: props.openDocument
+	}), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.gaps") }, (b.gaps || []).length ? (b.gaps || []).map(function(item, idx) {
+		return React.createElement(Paragraph, { key: "gap-" + idx }, text(item.gap, "") + (item.critical ? " (critical)" : "") + " — " + text(item.owner, "") + " / " + text(item.route, "") + " / " + text(item.due, ""));
+	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none"))), React.createElement(Section, { title: tr(t, "view.instrument") }, React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, tr(t, "view.none")))))), React.createElement("div", { className: "bsim-studio-grid-2" }, React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement("div", {
+		className: "bsim-card-title",
+		style: { marginBottom: 8 }
+	}, tr(t, "view.crux")), (b.crux || []).length ? (b.crux || []).map(function(item, idx) {
+		return React.createElement("div", {
+			key: "crux-" + idx,
+			className: "bsim-crux"
+		}, React.createElement("span", { className: "bsim-crux-claim" }, text(item.claim, "") + " — " + text(item.why, "") + " "), (item.refs || []).map(function(refId) {
+			return React.createElement(BasisRefChip, {
+				key: refId,
+				t,
+				refId,
+				basisMap,
+				sourceMap,
+				sessionId: props.sessionId,
+				runPath,
+				openDocument: props.openDocument
+			});
+		}));
+	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none"))), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement("div", {
+		className: "bsim-card-title",
+		style: { marginBottom: 8 }
+	}, tr(t, "view.against")), againstItems.length ? againstItems.map(function(line, idx) {
+		return React.createElement(Paragraph, { key: "ag-" + idx }, line);
+	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none")))), React.createElement("section", { className: "bsim-card bsim-ask" }, React.createElement("div", { className: "bsim-ask-banner" }, React.createElement("div", { style: { flex: "1 1 320px" } }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
+		t,
+		ask,
+		expanded: true,
+		footnote: tr(t, "view.answerInComposer")
+	})), canChat ? React.createElement(DshButton, {
+		type: "button",
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.openView("chat", "");
+		}
+	}, tr(t, "studio.backToChat")) : null)), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.evidence") }, React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, tr(t, "view.source") + ": " + (p.provenance && p.provenance.sources || []).join(", ")), React.createElement("span", {
+		className: "bsim-note",
+		style: { marginLeft: 12 }
+	}, "D-ID: " + String(p.audit ? p.audit.dids : 0)), React.createElement("span", {
+		className: "bsim-note",
+		style: { marginLeft: 12 }
+	}, "DEC: " + String(p.audit ? p.audit.decisions : 0)), EvidenceFooter({
+		t,
+		cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists: false,
+		openDocument: props.openDocument,
+		finalLabel: tr(t, "brief.final"),
+		steps: p.process && p.process.steps
+	})))));
+}
+function DecisionView(props) {
+	var t = props.t || function(key) {
+		return key;
+	};
+	var cwd = props.cwd;
+	var key = cwdKey(props, cwd);
+	var view = useProjection(key);
+	var studioView = useStudio(key);
+	React.useEffect(function() {
+		return retainDecisionView();
+	}, []);
+	var p = view.data;
+	var body = null;
+	var runPath = p && p.run ? p.run.path : null;
+	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (view.loading && !p) body = React.createElement(Skeleton, null);
+	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
+		t,
+		workspace: projectionState(view).workspace,
+		runSet: cwd
+	});
+	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+		cwd,
+		sessionId: props.sessionId,
+		runPath,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	}));
+	else if (p.readiness.state === "not_ready") body = briefNotReady({
+		t,
+		p,
+		cwd,
+		sessionId: props.sessionId,
+		openDocument: props.openDocument,
+		inputActions: props.inputActions,
+		openView: props.openView
+	});
+	else body = decisionDocument({
+		t,
+		p,
+		studio: studioView.data,
+		cwd,
+		sessionId: props.sessionId,
+		locale: localeOf(props),
+		openDocument: props.openDocument,
+		openResource: props.openResource,
+		inputActions: props.inputActions,
+		openView: props.openView
+	});
+	return React.createElement("div", { className: "bsim-view bsim-view--wide" }, body);
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/brief.mjs
 /** Against rows are authored JSON; a non-object row is skipped, never dereferenced. */
 function objectRows(value) {
@@ -2920,21 +3762,13 @@ function briefDocument(props) {
 	})) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
 		className: "bsim-hero-reason",
 		text: text(call.confidence_reason, "")
-	}) : React.createElement("p", { className: "bsim-hero-reason" }, text(call.confidence_reason, "")), React.createElement(Row, {
-		label: tr(t, "view.owner"),
-		value: call.owner
-	}), React.createElement(Row, {
-		label: tr(t, "view.clock"),
-		value: call.clock
-	}), call.reversibility ? React.createElement(Row, {
-		label: tr(t, "view.reversibility"),
-		value: reversibilityLabel(t, call.reversibility)
-	}) : null, call.review_date ? React.createElement(Row, {
-		label: tr(t, "view.review"),
-		value: call.review_date
-	}) : null, call.trigger ? React.createElement(Row, {
-		label: tr(t, "view.trigger"),
-		value: call.trigger
+	}) : React.createElement("p", { className: "bsim-hero-reason" }, text(call.confidence_reason, "")), React.createElement("div", { className: "bsim-brief-meta-strip" }, call.owner ? React.createElement("span", null, tr(t, "view.owner") + ": " + call.owner) : null, call.clock ? React.createElement("span", null, tr(t, "view.clock") + ": " + call.clock) : null, call.reversibility ? React.createElement("span", null, reversibilityLabel(t, call.reversibility)) : null, call.review_date ? React.createElement("span", null, tr(t, "view.review") + ": " + call.review_date) : null), call.trigger ? React.createElement("p", {
+		className: "bsim-note",
+		style: { marginTop: 2 }
+	}, tr(t, "view.trigger") + ": " + call.trigger) : null, p.reliability && p.reliability.evidence ? React.createElement(EvidenceCoverageBar, {
+		t,
+		evidence: p.reliability.evidence,
+		compact: true
 	}) : null, React.createElement("p", { className: "bsim-note bsim-reliability" }, React.createElement("strong", null, tr(t, "process.reliability") + ": "), reliabilityText(t, p.reliability))), crux.length ? React.createElement(Section, { title: tr(t, "brief.crux") }, crux.slice(0, 3).map(function(item, index) {
 		var status = item.status ? tr(t, "crux." + item.status, item.status) : null;
 		return React.createElement("div", {
@@ -2966,152 +3800,6 @@ function briefDocument(props) {
 		finalLabel: tr(t, "brief.final"),
 		steps: p.process && p.process.steps
 	}));
-}
-function DecisionView(props) {
-	var t = props.t || function(key) {
-		return key;
-	};
-	var cwd = props.cwd;
-	var view = useProjection(cwdKey(props, cwd));
-	React.useEffect(function() {
-		return retainDecisionView();
-	}, []);
-	var p = view.data;
-	var body = null;
-	var runPath = p && p.run ? p.run.path : null;
-	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	else if (view.loading && !p) body = React.createElement(Skeleton, null);
-	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
-		t,
-		workspace: projectionState(view).workspace,
-		runSet: cwd
-	});
-	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
-		cwd,
-		sessionId: props.sessionId,
-		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
-		openDocument: props.openDocument,
-		label: tr(t, "brief.final")
-	}));
-	else if (p.readiness.state === "not_ready") body = briefNotReady({
-		t,
-		p,
-		cwd,
-		sessionId: props.sessionId,
-		openDocument: props.openDocument,
-		inputActions: props.inputActions,
-		openView: props.openView
-	});
-	else body = decisionDocument({
-		t,
-		p,
-		cwd,
-		sessionId: props.sessionId,
-		locale: localeOf(props),
-		openDocument: props.openDocument
-	});
-	return React.createElement("div", { className: "bsim-view" }, body);
-}
-function decisionDocument(props) {
-	var t = props.t;
-	var p = props.p;
-	var cwd = props.cwd;
-	var b = p.brief || {};
-	var call = b.call || {};
-	var ask = b.ask || {};
-	var recommendation = call.recommendation ? tr(t, "recommendation." + call.recommendation, call.recommendation) : null;
-	var confidence = call.confidence ? tr(t, "confidence." + call.confidence, call.confidence) : null;
-	var rows = function(items, key) {
-		if (!items || items.length === 0) return React.createElement(Paragraph, { muted: true }, tr(t, "view.none"));
-		return React.createElement("div", null, items.map(function(item, index) {
-			return React.createElement(Paragraph, { key: key + "-" + index }, item);
-		}));
-	};
-	var changeRows = (b.change || []).map(function(item, index) {
-		return React.createElement("tr", { key: "change-" + index }, React.createElement("td", null, text(item.variable, "")), React.createElement("td", null, text(item.current, "")), React.createElement("td", null, text(item.threshold, tr(t, "view.none"))), React.createElement("td", null, text(item.effect, "") + " " + text(item.unit, "") + " / " + text(item.period, "")), React.createElement("td", null, text(item.source, text(item.reason, ""))));
-	});
-	var heroTone = call.recommendation ? " bsim-hero--" + String(call.recommendation).replace(/[^a-z_]/gi, "") : "";
-	var runPath = p.run ? p.run.path : null;
-	var asOf = p.run.as_of;
-	var asOfText = relativeTime(asOf, props.locale || "zh") || text(asOf, "—");
-	var againstItems = [].concat(objectRows(b.against && b.against.dissent).map(function(item) {
-		return tr(t, "brief.againstDissent") + " " + text(item.lens, "") + ": " + text(item.claim, "") + " — " + tr(t, "view.resolve", "resolve") + ": " + text(item.what_would_resolve, text(item.resolved_by, tr(t, "view.none")));
-	})).concat(objectRows(b.against && b.against.red_team).map(function(item) {
-		return tr(t, "brief.againstRedTeam") + ": " + text(item.failure_mode, "") + " — " + tr(t, "view.kill", "kill") + ": " + text(item.kill_criterion, "");
-	}));
-	return React.createElement("div", { className: "bsim-doc" }, p.errors && p.errors.length ? React.createElement("div", {
-		className: "bsim-state bsim-state--error",
-		style: { marginBottom: 10 }
-	}, tr(t, "brief.degraded")) : null, React.createElement("div", { style: {
-		display: "flex",
-		justifyContent: "space-between",
-		gap: 8,
-		alignItems: "baseline",
-		marginBottom: 10
-	} }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run.id, "")), React.createElement("time", {
-		className: "bsim-note",
-		dateTime: asOf || void 0,
-		title: asOf || void 0,
-		style: { margin: 0 }
-	}, tr(t, "brief.updated") + " " + asOfText)), React.createElement("section", { className: "bsim-hero" + heroTone }, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
-		level: call.confidence,
-		label: confidence
-	})) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
-		className: "bsim-hero-reason",
-		text: text(call.confidence_reason, "")
-	}) : React.createElement("p", { className: "bsim-hero-reason" }, text(call.confidence_reason, "")), React.createElement(Row, {
-		label: tr(t, "view.owner"),
-		value: call.owner
-	}), React.createElement(Row, {
-		label: tr(t, "view.clock"),
-		value: call.clock
-	}), call.reversibility ? React.createElement(Row, {
-		label: tr(t, "view.reversibility"),
-		value: reversibilityLabel(t, call.reversibility)
-	}) : null, call.review_date ? React.createElement(Row, {
-		label: tr(t, "view.review"),
-		value: call.review_date
-	}) : null, call.trigger ? React.createElement(Row, {
-		label: tr(t, "view.trigger"),
-		value: call.trigger
-	}) : null), React.createElement(Section, { title: tr(t, "view.crux") }, rows((b.crux || []).map(function(item) {
-		return text(item.claim, "") + " — " + text(item.why, "") + " (" + (item.refs || []).join(", ") + ")";
-	}), "crux")), React.createElement(Section, { title: tr(t, "view.change") }, React.createElement("div", { className: "bsim-table-wrap" }, React.createElement("table", { className: "bsim-table" }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", null, tr(t, "view.variable", "variable")), React.createElement("th", null, tr(t, "view.currentValue", "current")), React.createElement("th", null, tr(t, "view.threshold", "threshold")), React.createElement("th", null, tr(t, "view.effect", "effect")), React.createElement("th", null, tr(t, "view.source")))), React.createElement("tbody", null, changeRows)))), React.createElement(Section, { title: tr(t, "view.against") }, againstItems.length ? React.createElement("div", { className: "bsim-against-grid" }, againstItems.map(function(item, index) {
-		return React.createElement("div", {
-			key: "against-" + index,
-			className: "bsim-against-card"
-		}, React.createElement(Paragraph, null, item));
-	})) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none"))), React.createElement(Section, { title: tr(t, "view.gaps") }, rows((b.gaps || []).map(function(item) {
-		return text(item.gap, "") + (item.critical ? " (critical)" : "") + " — " + text(item.owner, "") + " / " + text(item.route, "") + " / " + text(item.due, "");
-	}), "gaps")), React.createElement(Section, { title: tr(t, "view.instrument") }, React.createElement("div", null, rows((p.process.steps || []).map(function(step) {
-		return step.id + ": " + step.state;
-	}), "step"), React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, "")))), React.createElement(Section, { title: tr(t, "view.ask") }, React.createElement("div", { className: "bsim-ask" }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
-		t,
-		ask,
-		expanded: true,
-		footnote: tr(t, "view.answerInComposer")
-	}))), React.createElement(Section, { title: tr(t, "view.evidence") }, React.createElement("div", null, React.createElement(Row, {
-		label: tr(t, "view.source"),
-		value: (p.provenance.sources || []).join(", ")
-	}), React.createElement(Row, {
-		label: "D-ID",
-		value: p.audit.dids
-	}), React.createElement(Row, {
-		label: "DEC",
-		value: p.audit.decisions
-	}), EvidenceFooter({
-		t,
-		cwd,
-		sessionId: props.sessionId,
-		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
-		openDocument: props.openDocument,
-		finalLabel: tr(t, "brief.final"),
-		steps: p.process && p.process.steps
-	}))));
 }
 
 //#endregion
@@ -3230,11 +3918,12 @@ function CaseCard(props) {
 			className: "bsim-ml-auto"
 		}, tr(t, "cases.open"))));
 	}
-	return React.createElement("div", cardProps, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("div", { className: "bsim-case-meta" }, React.createElement("span", { className: "bsim-dot" }), React.createElement("span", null, phase), React.createElement("time", {
+	var recLabel = row.recommendation ? tr(t, "recommendation." + row.recommendation, row.recommendation) : null;
+	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—")), React.createElement("span", null, phase), React.createElement("time", {
 		className: "bsim-time",
 		dateTime: text(row.updatedAt, ""),
 		title: text(row.updatedAt, "")
-	}, updated), row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: row.session === "linked" ? "success" : "warn" }, tr(t, row.session === "linked" ? "cases.linked" : "cases.unlinked")), React.createElement(DshButton, {
+	}, updated), React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: row.session === "linked" ? "success" : "warn" }, tr(t, row.session === "linked" ? "cases.linked" : "cases.unlinked")))), React.createElement(DshButton, {
 		type: "button",
 		disabled: busy,
 		variant: "primary",
@@ -3447,12 +4136,12 @@ function Cases(props) {
 		display: "flex",
 		gap: 8,
 		alignItems: "center"
-	} }, newAction, React.createElement(DshButton, {
+	} }, React.createElement(DshButton, {
 		type: "button",
 		variant: "ghost",
 		size: "sm",
 		onClick: retry
-	}, tr(t, "cases.refresh"))));
+	}, tr(t, "cases.refresh")), newAction));
 	var wrapMaster = function(content) {
 		return React.createElement("section", {
 			className: "bsim-cases-page" + (selectedPath ? " bsim-cases-page--detail" : ""),
@@ -3895,7 +4584,7 @@ function SettingsGroup(props) {
 			"aria-checked": active,
 			"data-field": field,
 			"data-value": value,
-			className: "bsim-choice" + (active ? " bsim-choice--active" : ""),
+			className: "bsim-choice" + (active ? " bsim-choice--active" : "") + (value === "custom" && active ? " bsim-choice--wide" : ""),
 			key: value,
 			onClick: function() {
 				props.change(field, value);
@@ -4493,7 +5182,40 @@ var ZH = {
 	"brief.missingGaps": "待补充缺口、影响范围与负责人",
 	"brief.missingAsk": "待你拍板的问题与备选方案",
 	"brief.missingProvenance": "证据来源与依据摘要",
-	"brief.missingOther": "其余待补全推演记录"
+	"brief.missingOther": "其余待补全推演记录",
+	"studio.covLabel": "证据覆盖率",
+	"studio.covUsable": "可用",
+	"studio.covConditional": "有条件",
+	"studio.covMissing": "缺失",
+	"studio.covConflicting": "冲突",
+	"studio.status.usable": "可用",
+	"studio.status.conditional": "有条件",
+	"studio.status.missing": "缺失",
+	"studio.status.conflicting": "冲突",
+	"studio.status.stale": "过期",
+	"studio.status.excluded": "已排除",
+	"studio.materiality": "重要度",
+	"studio.notComputed": "未重算",
+	"studio.panelTitle": "独立专家评审团",
+	"studio.panelSupport": "支持",
+	"studio.panelConditional": "有条件",
+	"studio.panelOppose": "反对",
+	"studio.whatIfTitle": "What-If 交互试算器",
+	"studio.whatIfReadOnly": "本地只读 · 不改案件状态",
+	"studio.whatIfReset": "重置基准",
+	"studio.whatIfAsk": "带参数回对话追问",
+	"studio.whatIfDraft": "请基于以下只读 What-If 假设评估结论影响（不直接写 state）：{inputs}。当前试算结果：{metrics}。",
+	"studio.vsBase": "较基准",
+	"studio.scenariosTitle": "情景矩阵",
+	"studio.scenarioCol": "情景",
+	"studio.outputCol": "关键输出",
+	"studio.criteriaTitle": "决策偏好（Criteria）",
+	"studio.backToChat": "回到对话拍板 →",
+	"panel.support": "支持",
+	"panel.strong_support": "强烈支持",
+	"panel.conditional": "有条件",
+	"panel.oppose": "反对",
+	"panel.strong_oppose": "强烈反对"
 };
 
 //#endregion
@@ -4812,7 +5534,40 @@ var EN = {
 	"brief.missingGaps": "Open gaps, impact, and owners",
 	"brief.missingAsk": "Decision prompt and candidate options for you",
 	"brief.missingProvenance": "Evidence sources and basis provenance",
-	"brief.missingOther": "Remaining simulation records"
+	"brief.missingOther": "Remaining simulation records",
+	"studio.covLabel": "Evidence coverage",
+	"studio.covUsable": "Usable",
+	"studio.covConditional": "Conditional",
+	"studio.covMissing": "Missing",
+	"studio.covConflicting": "Conflicting",
+	"studio.status.usable": "Usable",
+	"studio.status.conditional": "Conditional",
+	"studio.status.missing": "Missing",
+	"studio.status.conflicting": "Conflicting",
+	"studio.status.stale": "Stale",
+	"studio.status.excluded": "Excluded",
+	"studio.materiality": "Materiality",
+	"studio.notComputed": "Not computed",
+	"studio.panelTitle": "Independent expert panel",
+	"studio.panelSupport": "Support",
+	"studio.panelConditional": "Conditional",
+	"studio.panelOppose": "Oppose",
+	"studio.whatIfTitle": "What-If sandbox",
+	"studio.whatIfReadOnly": "Local read-only · state untouched",
+	"studio.whatIfReset": "Reset baseline",
+	"studio.whatIfAsk": "Ask in chat",
+	"studio.whatIfDraft": "Please evaluate the impact of these read-only What-If assumptions without writing state directly: {inputs}. Estimated metrics: {metrics}.",
+	"studio.vsBase": "vs base",
+	"studio.scenariosTitle": "Scenario matrix",
+	"studio.scenarioCol": "Scenario",
+	"studio.outputCol": "Outputs",
+	"studio.criteriaTitle": "Decision criteria",
+	"studio.backToChat": "Back to chat to decide →",
+	"panel.support": "Support",
+	"panel.strong_support": "Strong support",
+	"panel.conditional": "Conditional",
+	"panel.oppose": "Oppose",
+	"panel.strong_oppose": "Strong oppose"
 };
 
 //#endregion
@@ -5032,7 +5787,8 @@ function apply(ctx) {
 						sessionId,
 						t,
 						locale: localeId,
-						openDocument
+						openDocument,
+						openResource
 					};
 				}
 			}, DecisionView);

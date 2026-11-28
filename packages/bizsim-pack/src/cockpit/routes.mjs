@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
+import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
@@ -85,6 +86,10 @@ function projectionRoute(req, res) {
   try {
     if (detail === 'process') {
       send(res, 200, buildProcessDetail(run, readState(run)));
+      return;
+    }
+    if (detail === 'studio') {
+      send(res, 200, buildStudioDetail(run, readState(run)));
       return;
     }
     send(res, 200, buildProjection(run));

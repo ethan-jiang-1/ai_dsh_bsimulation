@@ -168,3 +168,4 @@ type: Feature
 ## 落地关联
 
 - change: `cockpit-native-polish-and-cases-ia` (archived 2026-11-28)
+- change: `cockpit-decision-studio-and-visuals` (archived 2026-11-28)

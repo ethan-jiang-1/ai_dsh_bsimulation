@@ -2,11 +2,12 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
+import { RunSetState, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
-import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
+import { cwdKey, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
+import { EvidenceCoverageBar } from './charts.mjs';
 
 
 /** Against rows are authored JSON; a non-object row is skipped, never dereferenced. */
@@ -217,11 +218,13 @@ function objectRows(value) {
           (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
             ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
-          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
-          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
-          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
-          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
-          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null,
+          React.createElement('div', { className: 'bsim-brief-meta-strip' },
+            call.owner ? React.createElement('span', null, tr(t, 'view.owner') + ': ' + call.owner) : null,
+            call.clock ? React.createElement('span', null, tr(t, 'view.clock') + ': ' + call.clock) : null,
+            call.reversibility ? React.createElement('span', null, reversibilityLabel(t, call.reversibility)) : null,
+            call.review_date ? React.createElement('span', null, tr(t, 'view.review') + ': ' + call.review_date) : null),
+          call.trigger ? React.createElement('p', { className: 'bsim-note', style: { marginTop: 2 } }, tr(t, 'view.trigger') + ': ' + call.trigger) : null,
+          p.reliability && p.reliability.evidence ? React.createElement(EvidenceCoverageBar, { t: t, evidence: p.reliability.evidence, compact: true }) : null,
           React.createElement('p', { className: 'bsim-note bsim-reliability' },
             React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
             reliabilityText(t, p.reliability))),
@@ -266,132 +269,4 @@ function objectRows(value) {
         }));
     }
 
-    export function DecisionView(props) {
-      var t = props.t || function (key) { return key; };
-      var cwd = props.cwd;
-      var key = cwdKey(props, cwd);
-      var view = useProjection(key);
-      React.useEffect(function () { return retainDecisionView(); }, []);
-      var p = view.data;
-      var body = null;
-      var runPath = p && p.run ? p.run.path : null;
-      if (!cwd && !props.sessionId) {
-        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-      } else if (view.loading && !p) {
-        body = React.createElement(Skeleton, null);
-      } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
-      } else if (projectionState(view).kind === 'no-case') {
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.noCase')),
-          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
-      } else if (!p) {
-        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
-      } else if (p.legacy) {
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
-      } else if (p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions, openView: props.openView });
-      } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props), openDocument: props.openDocument });
-      }
-      return React.createElement('div', { className: 'bsim-view' }, body);
-    }
-
-    export function decisionDocument(props) {
-      var t = props.t;
-      var p = props.p;
-      var cwd = props.cwd;
-      var b = p.brief || {};
-      var call = b.call || {};
-      var ask = b.ask || {};
-      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
-      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
-      var rows = function (items, key) {
-        if (!items || items.length === 0) return React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'));
-        return React.createElement('div', null, items.map(function (item, index) {
-          return React.createElement(Paragraph, { key: key + '-' + index }, item);
-        }));
-      };
-      var changeRows = (b.change || []).map(function (item, index) {
-        return React.createElement('tr', { key: 'change-' + index },
-          React.createElement('td', null, text(item.variable, '')),
-          React.createElement('td', null, text(item.current, '')),
-          React.createElement('td', null, text(item.threshold, tr(t, 'view.none'))),
-          React.createElement('td', null, text(item.effect, '') + ' ' + text(item.unit, '') + ' / ' + text(item.period, '')),
-          React.createElement('td', null, text(item.source, text(item.reason, ''))));
-      });
-      var heroTone = call.recommendation ? ' bsim-hero--' + String(call.recommendation).replace(/[^a-z_]/gi, '') : '';
-      var runPath = p.run ? p.run.path : null;
-      var asOf = p.run.as_of;
-      var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
-      var againstItems = /** @type {string[]} */ ([])
-        .concat(objectRows(b.against && b.against.dissent).map(function (item) {
-          return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
-        }))
-        .concat(objectRows(b.against && b.against.red_team).map(function (item) {
-          return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
-        }));
-      return React.createElement('div', { className: 'bsim-doc' },
-        p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
-        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 10 } },
-          React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run.id, '')),
-          React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
-        React.createElement('section', { className: 'bsim-hero' + heroTone },
-          React.createElement('div', { className: 'bsim-hero-meta' },
-            recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
-            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
-          (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
-            ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
-            : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
-          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
-          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
-          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
-          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
-          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
-        React.createElement(Section, { title: tr(t, 'view.crux') },
-          rows((b.crux || []).map(function (item) {
-            return text(item.claim, '') + ' — ' + text(item.why, '') + ' (' + (item.refs || []).join(', ') + ')';
-          }), 'crux')),
-        React.createElement(Section, { title: tr(t, 'view.change') },
-          React.createElement('div', { className: 'bsim-table-wrap' },
-            React.createElement('table', { className: 'bsim-table' },
-              React.createElement('thead', null, React.createElement('tr', null,
-                React.createElement('th', null, tr(t, 'view.variable', 'variable')),
-                React.createElement('th', null, tr(t, 'view.currentValue', 'current')),
-                React.createElement('th', null, tr(t, 'view.threshold', 'threshold')),
-                React.createElement('th', null, tr(t, 'view.effect', 'effect')),
-                React.createElement('th', null, tr(t, 'view.source')))),
-              React.createElement('tbody', null, changeRows)))),
-        React.createElement(Section, { title: tr(t, 'view.against') },
-          againstItems.length
-            ? React.createElement('div', { className: 'bsim-against-grid' }, againstItems.map(function (item, index) {
-              return React.createElement('div', { key: 'against-' + index, className: 'bsim-against-card' },
-                React.createElement(Paragraph, null, item));
-            }))
-            : React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'))),
-        React.createElement(Section, { title: tr(t, 'view.gaps') },
-          rows((b.gaps || []).map(function (item) {
-            return text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, '');
-          }), 'gaps')),
-        React.createElement(Section, { title: tr(t, 'view.instrument') },
-          React.createElement('div', null,
-            rows((p.process.steps || []).map(function (step) { return step.id + ': ' + step.state; }), 'step'),
-            React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, '')))),
-        React.createElement(Section, { title: tr(t, 'view.ask') },
-          React.createElement('div', { className: 'bsim-ask' },
-            React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
-            React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }))),
-        React.createElement(Section, { title: tr(t, 'view.evidence') },
-          React.createElement('div', null,
-            React.createElement(Row, { label: tr(t, 'view.source'), value: (p.provenance.sources || []).join(', ') }),
-            React.createElement(Row, { label: 'D-ID', value: p.audit.dids }),
-            React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
-            EvidenceFooter({
-              t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
-              finalExists: Boolean(p.final && p.final.exists === true),
-              openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
-              steps: p.process && p.process.steps,
-            }))));
-    }
+export { DecisionView, decisionDocument } from './decision-studio.mjs';

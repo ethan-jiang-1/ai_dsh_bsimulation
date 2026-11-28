@@ -31,12 +31,17 @@ no tab label is a literal.
 | `style.mjs` | style tokens and the text/tr/fill helpers |
 | `async-guard.mjs` | the latest-wins/generation controller shared by the async surfaces |
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
+| `studio-store.mjs` | lazy bounded studio projection (`detail=studio`) cache and focus reload |
+| `studio-styles.mjs` | token-only CSS (`--dsw-*`) for Decision Studio grids, SVG charts, What-If, and HoverCards |
+| `what-if-calc.mjs` | client-side isomorphic closed calculator mirroring `src/lib/calc.mjs` 5 formulas |
 | `cases.mjs` | pure case helpers (readiness, question, grouping) |
 | `settings.mjs` | run-settings cache, save queue, locale handoff |
 | `primitives.mjs` | small components shared by the surfaces |
 | `shell.mjs` | `CockpitShell`, `SHELL`, and the surface CSS |
 | `helpers.mjs` | time, ask fold, tone, brand marks |
-| `surfaces/brief.mjs` | Brief and Decision documents |
+| `surfaces/brief.mjs` | Brief surface, humanized `briefNotReady`, and Decision Studio re-exports |
+| `surfaces/charts.mjs` | token-native SVG sensitivity tornado, coverage bar, expert spectrum, and `HoverCard` chips |
+| `surfaces/decision-studio.mjs` | multi-column Decision Studio main view and local read-only What-If lab |
 | `surfaces/cases.mjs` | the Cases page |
 | `surfaces/actions.mjs` | open/choose/create entry actions |
 | `surfaces/process.mjs` | the Process section and document (incl. subagent chat links) |

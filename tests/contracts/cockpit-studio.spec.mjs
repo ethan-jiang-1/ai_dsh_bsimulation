@@ -1,0 +1,279 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
+import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
+import { advanceViaCli, initViaCli } from '../helpers/run.mjs';
+
+const t = (key) => key;
+const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
+
+function findAll(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, predicate, out);
+    return out;
+  }
+  if (predicate(node)) out.push(node);
+  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  return out;
+}
+
+function seedStudioCase() {
+  const runDir = initViaCli('decision_review', { seed: true });
+  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({
+    sources: [
+      { source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '600000', unit: 'EUR' },
+      { basis_id: 'B-002', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', route_or_revisit: 'none', value: '45000', unit: 'EUR' },
+      { basis_id: 'B-003', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'scenario_material', use_mode: 'scenario', status: 'conditional', route_or_revisit: 'human_now', value: '120', unit: 'studios' },
+      { basis_id: 'B-004', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'sensitivity', status: 'missing', route_or_revisit: 'human_now', value: '232', unit: 'EUR' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), [
+    '# Basis',
+    '',
+    '## Readiness Summary',
+    '',
+    'Ready for pilot check.',
+    '',
+    '## Basis Items',
+    '',
+    '| basis_id | label | role | source_ref | value_kind | value | unit | materiality | use_mode | status | route_or_revisit |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    '| B-001 | Opening cash | bp_number | SRC-1 | number | 600000 | EUR | decision_critical | base | usable | none |',
+    '| B-002 | Monthly burn | bp_number | SRC-1 | number | 45000 | EUR | decision_critical | base | usable | none |',
+    '| B-003 | Target customers | bp_number | SRC-1 | number | 120 | studios | scenario_material | scenario | conditional | human_now |',
+    '| B-004 | Monthly ARPU | bp_number | SRC-1 | number | 232 | EUR | decision_critical | sensitivity | missing | human_now |',
+  ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    derived: [
+      { metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months', time_scope: 'month 0' },
+      { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' }, output: 27840, unit: 'EUR', time_scope: 'month 12' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+    '# Scenarios',
+    '',
+    '## Driver Tree',
+    '',
+    '| driver_id | formula | input_basis_refs |',
+    '|---|---|---|',
+    '| DRV-1 | cash / burn | B-001, B-002 |',
+    '',
+    '## Derived Metrics',
+    '',
+    '| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |',
+    '|---|---|---|---|---|---|---|',
+    '| M-RUNWAY | cash / burn | calc.runway.v1 | B-001, B-002 | 13.33 | months | month 0 |',
+    '| M-REV | customers * arpu | calc.revenue.v1 | B-003, B-004 | 27840 | EUR | month 12 |',
+    '',
+    '## Scenario Matrix',
+    '',
+    '| scenario | outputs | delta | trigger | human_owner |',
+    '|---|---|---|---|---|',
+    '| base | 119264 EUR | 0 | churn <= 2.5% | founder |',
+    '| upside | 248400 EUR | +129136 EUR | studios >= 160 | sales |',
+    '| downside | -42100 EUR | -161364 EUR | churn >= 5% | cfo |',
+  ].join('\n'), 'utf8');
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  for (const [seat, verdict, conf, dissent] of [
+    ['cfo', 'oppose', 4, 'Cap burn at 13.3k/mo'],
+    ['cmo', 'conditional', 3, 'Need 15 customer interviews'],
+    ['ops', 'conditional', 4, 'Cap pilot at 50 studios'],
+    ['buyer', 'support', 3, ''],
+  ]) {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${seat}.json`), JSON.stringify({
+      lens: seat,
+      verdict,
+      confidence: conf,
+      top_strengths: [`${seat} strength`],
+      top_risks: [`${seat} risk`],
+      must_answer: [`${seat} question`],
+      kill_criteria: [`${seat} kill`],
+      basis_refs: ['B-001'],
+      ...(dissent ? { dissent_note: dissent } : {}),
+    }), 'utf8');
+  }
+  return runDir;
+}
+
+test('what-if-calc.mjs mirrors calc.mjs closed formulas exactly and hides missing models', () => {
+  assert.deepEqual(Object.keys(WHAT_IF_FORMULAS).sort(), Object.keys(FORMULAS).sort());
+  const vectors = [
+    ['calc.revenue.v1', { customers: 120, arpu: 232 }],
+    ['calc.cac.v1', { spend: 50400, customers: 120 }],
+    ['calc.ltv.v1', { arpu: 232, margin: 0.82, lifetime_months: 40 }],
+    ['calc.runway.v1', { cash: 600000, monthly_burn: 45000 }],
+    ['calc.human_efficiency.v1', { revenue: 1200000, headcount: 6 }],
+  ];
+  for (const [ref, params] of vectors) {
+    assert.deepEqual(computeWhatIfMetric(ref, params), computeMetric(ref, params), `${ref} mismatch`);
+  }
+  assert.equal(computeWhatIfMetric('calc.unknown.v1', { a: 1 }), null);
+  assert.equal(computeWhatIfMetric('calc.runway.v1', { cash: 100, monthly_burn: 0 }), null);
+  assert.deepEqual(extractWhatIfDrivers(null), []);
+  assert.deepEqual(extractWhatIfDrivers({ model: { derived: [{ formula_ref: 'calc.custom.v9', inputs: { x: 'B-1' } }], numericBasis: { 'B-1': 10 } } }), []);
+});
+
+test('buildStudioDetail and detail=studio route return bounded visuals without changing default projection', () => {
+  const runDir = seedStudioCase();
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    const studio = buildStudioDetail(runDir, state);
+    assert.equal(studio.schema, 'bizsim-studio/1');
+    assert.equal(studio.basis.counts.total, 4);
+    assert.equal(studio.basis.counts.usable, 2);
+    assert.equal(studio.basis.items.find((i) => i.id === 'B-001').label, 'Opening cash');
+    assert.equal(studio.sources[0].id, 'SRC-1');
+    assert.equal(studio.model.derived.length, 2);
+    assert.equal(studio.model.numericBasis['B-001'], 600000);
+    assert.equal(studio.scenarios.length, 3);
+    assert.equal(studio.verdicts.length, 4);
+    assert.deepEqual(studio.errors, []);
+
+    const routes = new Map();
+    registerCockpitRoutes({ webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {}; } } });
+    const invoke = (url) => {
+      const out = { status: 0, body: '' };
+      routes.get('/bizsim/projection')({ url }, {
+        writeHead: (s) => { out.status = s; },
+        end: (b) => { out.body = b; },
+      });
+      return { status: out.status, json: JSON.parse(out.body) };
+    };
+    const std = invoke(`/bizsim/projection?run=${encodeURIComponent(runDir)}`);
+    const stu = invoke(`/bizsim/projection?run=${encodeURIComponent(runDir)}&detail=studio`);
+    assert.equal(std.status, 200);
+    assert.equal(stu.status, 200);
+    assert.equal(std.json.schema, undefined);
+    assert.equal(stu.json.schema, 'bizsim-studio/1');
+    assert.deepEqual(buildProjection(runDir).brief, std.json.brief);
+
+    // Corrupt model.json and delete panel/verdicts -> degrades cleanly, never throws
+    fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), '{bad-json', 'utf8');
+    fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+    const degraded = buildStudioDetail(runDir, state);
+    assert.equal(degraded.schema, 'bizsim-studio/1');
+    assert.deepEqual(degraded.model.derived, []);
+    assert.deepEqual(degraded.verdicts, []);
+    assert.ok(degraded.errors.length >= 1);
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true });
+  }
+});
+
+test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,grouped), and draft-only WhatIfLab', async () => {
+  const hoverCalls = [];
+  const runtime = hooksRuntime();
+  const MockHoverCard = (props) => {
+    hoverCalls.push({ inline: props.inline, grouped: props.grouped, anchor: props.anchor, content: props.content });
+    return runtime.React.createElement('span', { className: 'mock-hc', 'data-inline': props.inline, 'data-grouped': props.grouped }, props.anchor, props.content);
+  };
+  const MockHoverGroup = (props) => runtime.React.createElement('div', { className: props.className }, props.children);
+  createClient(runtime.React, { HoverCard: MockHoverCard, HoverCardGroup: MockHoverGroup });
+
+  const drafts = [];
+  const views = [];
+  const p = {
+    run: { id: 'case-dach', as_of: '2026-11-28T00:00:00.000Z' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pilot only', owner: 'Founder', clock: 'before signing' },
+      crux: [{ claim: 'cash is tight', why: 'fixed burn', refs: ['B-001'] }],
+      change: [
+        { variable: 'burn', current: '45k', threshold: '<50k', effect: '-148000', unit: 'EUR', period: '12m', source: 'B-002' },
+        { variable: 'churn', current: 'unknown', threshold: 'n/a', effect: '', unit: 'EUR', period: '12m', source: 'B-004', not_computed: 'missing baseline churn' },
+      ],
+      against: { dissent: [{ lens: 'cfo', claim: 'cap burn', what_would_resolve: 'committed funding' }], red_team: [] },
+      gaps: [{ gap: 'WTP survey', critical: true, owner: 'analyst', route: 'interviews', due: '12-05' }],
+      ask: { question: 'Approve pilot?', options: [{ label: 'Conditional go', protocol_option: 'conditional_go', consequence: 'cap 13.3k' }], recommended: 'conditional_go' },
+      instrument: { not_done: '' },
+    },
+    process: { steps: [{ id: 'basis', state: 'ran' }] },
+    provenance: { sources: ['SRC-1'] },
+    reliability: { evidence: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 }, panel: { seats: 4, state: 'ok' }, validation: { state: 'pass' } },
+    audit: { dids: 1, decisions: 1 },
+    final: { path: 'deliverables/FINAL.md', exists: true },
+    errors: [],
+    legacy: false,
+  };
+  const studio = {
+    schema: 'bizsim-studio/1',
+    basis: {
+      counts: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 },
+      items: [
+        { id: 'B-001', label: 'Opening cash', value: '600000', unit: 'EUR', scope: 'month 0', status: 'usable', materiality: 'decision_critical', source_ref: 'SRC-1' },
+        { id: 'B-002', label: 'Monthly burn', value: '45000', unit: 'EUR', scope: 'monthly', status: 'usable', materiality: 'decision_critical', source_ref: 'SRC-1' },
+      ],
+      truncated: false,
+    },
+    sources: [{ id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', readiness: 'evidence_ready', sensitivity: 'internal' }],
+    model: {
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months' }],
+      numericBasis: { 'B-001': 600000, 'B-002': 45000 },
+    },
+    scenarios: [{ scenario: 'base', outputs: '119264 EUR', delta: '0', trigger: 'churn <= 2.5%', human_owner: 'founder' }],
+    verdicts: [{ lens: 'cfo', verdict: 'oppose', bucket: 'oppose', confidence: 4, top_strengths: ['margin'], top_risks: ['burn'], kill_criteria: ['churn > 4.5%'], dissent_note: 'cap spend' }],
+    criteria: [{ id: 'DP-1', label: 'Protect runway' }],
+    errors: [],
+  };
+
+  const expandTree = async (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return Promise.all(node.map(expandTree));
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expandTree(await settle(runtime, node.type, merged));
+    }
+    return {
+      ...node,
+      props: node.props ? { ...node.props } : node.props,
+      kids: await Promise.all((node.kids ?? []).map(expandTree)),
+    };
+  };
+
+  try {
+    const rawTree = await settle(runtime, decisionDocument, {
+      t,
+      p,
+      studio,
+      cwd: '/tmp/case-dach',
+      inputActions: { setDraft: (text) => drafts.push(text) },
+      openView: (view, arg) => views.push({ view, arg }),
+      openDocument: () => {},
+    });
+    const tree = await expandTree(rawTree);
+    const out = textOf(tree);
+    assert.match(out, /studio\.whatIfReadOnly/);
+    assert.match(out, /13\.33/);
+    assert.match(out, /missing baseline churn/);
+    assert.match(out, /cap spend/);
+    assert.ok(hoverCalls.length >= 1, 'HoverCard used for B-* refs');
+    assert.ok(hoverCalls.every((c) => c.inline === true && c.grouped === true), 'HoverCard must set inline:true and grouped:true');
+    const svgs = findAll(tree, (n) => n.type === 'svg');
+    assert.ok(svgs.length >= 1, 'SensitivityTornado renders SVG bar');
+
+    const askBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('studio.whatIfAsk'))[0];
+    assert.ok(askBtn, 'renders What-If Ask button');
+    askBtn.props.onClick();
+    assert.equal(drafts.length, 1);
+    assert.deepEqual(views, [{ view: 'chat', arg: '' }]);
+  } finally {
+    runtime.dispose();
+    createClient(elementReact, null);
+  }
+});
