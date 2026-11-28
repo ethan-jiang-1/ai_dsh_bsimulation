@@ -1467,4 +1467,4 @@ When `readiness.state` is `'not_ready'` and the brief is missing rather than unr
 #### Scenario: What-If calculations match calc.mjs and return-to-chat only drafts prompts
 
 - **WHEN** the user adjusts What-If sliders or activates Ask in chat / Back to chat with `inputActions.setDraft` and `openView`
-- **THEN** `what-if-calc.mjs` computes identical numeric outputs and units as `packages/bizsim-pack/src/lib/calc.mjs` across all 5 registered formulas, writes nothing to `state.json`, fills the structured draft via `setDraft`, and navigates via `openView('chat', '')` without auto-sending
+- **THEN** `what-if-calc.mjs` computes identical numeric outputs and units as `calc.mjs` `FORMULAS` across all 5 registered formulas, writes nothing to `state.json`, fills the structured draft via `setDraft`, and navigates via `openView('chat', '')` without auto-sending

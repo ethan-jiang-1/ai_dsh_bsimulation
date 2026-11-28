@@ -33,7 +33,7 @@ no tab label is a literal.
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
 | `studio-store.mjs` | lazy bounded studio projection (`detail=studio`) cache and focus reload |
 | `studio-styles.mjs` | token-only CSS (`--dsw-*`) for Decision Studio grids, SVG charts, What-If, and HoverCards |
-| `what-if-calc.mjs` | client-side isomorphic closed calculator mirroring `src/lib/calc.mjs` 5 formulas |
+| `what-if-calc.mjs` | client-side isomorphic closed calculator mirroring `calc.mjs` 5 `FORMULAS` |
 | `cases.mjs` | pure case helpers (readiness, question, grouping) |
 | `settings.mjs` | run-settings cache, save queue, locale handoff |
 | `primitives.mjs` | small components shared by the surfaces |

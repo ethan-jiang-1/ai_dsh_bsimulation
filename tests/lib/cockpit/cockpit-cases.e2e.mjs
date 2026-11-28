@@ -136,11 +136,12 @@ test('the cases route returns project metadata and writes nothing', async () => 
   assert.equal(row.isWorkspace, true);
   assert.equal(row.runs.length, 1);
   const run = row.runs[0];
-  assert.deepEqual(Object.keys(run).sort(), ['error', 'isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'sessionId', 'slug', 'updatedAt']);
+  assert.deepEqual(Object.keys(run).sort(), ['error', 'isRun', 'path', 'pending', 'phase', 'question', 'ready', 'recommendation', 'session', 'sessionId', 'slug', 'updatedAt']);
   assert.equal(run.error, null);
   assert.equal(run.sessionId, null);
   assert.equal(run.session, 'unlinked');
   assert.equal(run.pending, null);
+  assert.equal(run.recommendation, null);
   assert.equal(run.path, path.resolve(runDir));
   assert.equal(run.isRun, true);
   assert.equal(run.slug, 'case-alpha');

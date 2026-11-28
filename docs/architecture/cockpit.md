@@ -86,7 +86,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   (dual-column Hero + `EvidenceCoverageBar`, `--dsw-*` SVG `SensitivityTornado`,
   4-seat `PanelSpectrumMatrix`, Scenario Matrix, `B-*`/`SRC-*` `DshHoverCard`
   provenance with `inline: true, grouped: true`, and isomorphic local read-only
-  `WhatIfLab` mirroring `src/lib/calc.mjs` 5 closed formulas with draft-only
+  `WhatIfLab` mirroring the 5 registered `calc.mjs` `FORMULAS` with draft-only
   `inputActions.setDraft` + `openView('chat', '')` handoff). When `model.derived`
   is absent or unmatched, `WhatIfLab` stays hidden cleanly.
 - **Left-sidebar `Cases` Master-Detail hub (`sidebar.panellist` + `main`)**:
