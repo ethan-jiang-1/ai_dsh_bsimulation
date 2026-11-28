@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 type: Feature
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:4bab2a10-c816-48cf-ae61-11f04cb94f9e
+review_note: AC1: packages/bizsim-pack/cordis.patch.yml + dsh --profile bizsim --dump-config (default + --patch acme-bsim-workspace); AC2: tests/lib/host/host-default-workspace.spec.mjs :: profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed; AC3: tests/contracts/cockpit-settings-client.spec.mjs :: SettingsTab renders profile-configured defaultWorkspaceName from GET /bizsim/workspace on its switch button + tests/contracts/cockpit-cases-client.spec.mjs + live dev GUI GET /bizsim/workspace; AC4: vendor gate PASS (zero edits in vendor/dsh/); triggers T-001..T-024 scanned, none fire.
 ---
 
 # Issue: 支持按 profile 配置 BizSim 默认工作区叶子目录名
@@ -61,4 +65,4 @@ DSH 宿主在 `vendor/dsh/packages/api/workspace-controller/src/default-workspac
 
 ## 落地关联
 
-- change: `profile-default-workspace-config` (proposed)
+- change: `profile-default-workspace-config` (archived 2026-11-28)

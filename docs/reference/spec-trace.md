@@ -98,6 +98,7 @@ block instead of scanning the whole table.
 | cockpit | Process projection clears superseded check failures after covering advance passes | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
 | cockpit | Process subagents and session-log lookup discover bare-UUID DSH child sessions | `tests/lib/evidence/session-log.spec.mjs` :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions |
 | cockpit | Cockpit enables settings in default-bsim-workspace and offers one-click switch from DSH default-workspace | `tests/contracts/cockpit-settings-client.spec.mjs` :: default-bsim-workspace supports run-settings + locale sync and default-workspace offers one-click switch |
+| cockpit | Cockpit switch actions reflect the profile-configured default workspace name | `tests/contracts/cockpit-settings-client.spec.mjs` :: SettingsTab renders profile-configured defaultWorkspaceName from GET /bizsim/workspace on its switch button |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -160,6 +161,7 @@ block instead of scanning the whole table.
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.spec.mjs` :: the public working-directory service wins over the session header |
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.mjs` :: a presented file in a case gets one relative receipt |
 | host-boundary | The bundle defaults the GUI to Chinese | `tests/contracts/locale-default.spec.mjs` :: the bundle sets a Chinese locale base that a profile or user preference overrides |
+| host-boundary | Profile Cordis config customizes the default BizSim workspace directory name | `tests/lib/host/host-default-workspace.spec.mjs` :: profile Cordis config customizes default workspace leaf name across bootstrap, GET /bizsim/workspace, and POST /bizsim/workspace/default, and invalid names fail closed |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.e2e.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/run/on-demand.e2e.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/run/on-demand.e2e.mjs` :: a v8 init has no later-phase real artifacts |
