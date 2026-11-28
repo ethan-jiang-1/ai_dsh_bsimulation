@@ -97,6 +97,7 @@ block instead of scanning the whole table.
 | cockpit | Pending H1 and H2 ask states highlight brief decision sections | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: H1/H2 pending highlights brief sections, composer padding clears float, and studio polish guards edge cases |
 | cockpit | Process projection clears superseded check failures after covering advance passes | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
 | cockpit | Process subagents and session-log lookup discover bare-UUID DSH child sessions | `tests/lib/evidence/session-log.spec.mjs` :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions |
+| cockpit | Cockpit Studio derives readable basis labels and strips scenario Markdown syntax | `tests/contracts/cockpit-studio.spec.mjs` :: buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios |
 | cockpit | Cockpit enables settings in default-bsim-workspace and offers one-click switch from DSH default-workspace | `tests/contracts/cockpit-settings-client.spec.mjs` :: default-bsim-workspace supports run-settings + locale sync and default-workspace offers one-click switch |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P2
 fix: cockpit-studio-basis-label-and-scenario-text
+review: agent
+reviewed: 2026-11-28
+reviewer: agent
+review_note: backlog:prove-red BUG-319-cockpit-studio-empty-basis-labels-and-raw-scenario-cells RED then GREEN (tests/contracts/cockpit-studio.spec.mjs :: buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios)
 ---
 
 # BUG-319: Cockpit Studio 视图中 basis.items[].label 恒为空且 scenarios 拼接原始 Markdown 并截断破损
