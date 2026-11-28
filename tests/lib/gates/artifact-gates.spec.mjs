@@ -1038,3 +1038,17 @@ test('pev rejects two lane directories that name the same numeric iteration', ()
   const ok = runGate(runDir, 'pev');
   assert.equal(ok.ok, true, ok.errors.join('; '));
 });
+
+test('structure gate handles missing status line and malformed GOAL.md or RUN.md during compass check', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const currentFile = path.join(runDir, 'CURRENT.md');
+  const current = fs.readFileSync(currentFile, 'utf8').replace(/^- status: .*$/m, '');
+  fs.writeFileSync(currentFile, current, 'utf8');
+  // Unclosed fences in GOAL.md and RUN.md exercise postureSummary/readQuestionSafe error tolerance.
+  fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), '```unclosed\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'RUN.md'), '```unclosed\n', 'utf8');
+
+  const res = runGate(runDir, 'structure');
+  assert.equal(res.ok, false);
+  assert.match(res.errors.join('; '), /status mismatch/);
+});
