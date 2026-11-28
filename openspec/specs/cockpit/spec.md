@@ -1505,3 +1505,12 @@ When `logs/checks.md` records a `check:<gate> FAIL` followed by an `advance:<pha
 - **WHEN** a `closed` + `accepted_working_view` run has `check:brief | FAIL` followed by `advance:reviewed | PASS`, `advance:closed | PASS`, and `publish | PASS`
 - **THEN** `closed.stage` is `'done'`, `closed.exception` is `null`, `closed.summary.key` is `'closedDelivered'`, and `check:brief` retains `fails: 1`
 - **AND** a subsequent `check:brief | FAIL` appended after `advance:closed | PASS` still yields `closed.stage === 'blocked'` and `closed.exception.key === 'gate'`
+
+### Requirement: Process subagents and session-log lookup discover bare-UUID DSH child sessions
+
+`isSessionId`, `findSessionDir`, `hasSessionLog`, `listChildSubagents`, and `buildProcessDetail` SHALL recognize both `session-<id>` and bare RFC-4122 UUID DSH subagent session directories while still ignoring arbitrary non-session directories, symlinks, and path-traversal inputs.
+
+#### Scenario: Bare-UUID subagent session appears in listChildSubagents and process projection
+
+- **WHEN** `sessions/<group>/<uuid>/session.v4.jsonl` contains `origin: 'subagent'` and `parentSession` matching the case's `session_id`, alongside an unrelated non-UUID directory
+- **THEN** `listChildSubagents` and `buildProcessDetail().subagents` return that bare-UUID subagent with `available: true` and ignore the non-UUID directory

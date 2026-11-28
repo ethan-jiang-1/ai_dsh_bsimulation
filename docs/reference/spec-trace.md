@@ -95,6 +95,7 @@ block instead of scanning the whole table.
 | cockpit | Blank Lead sessions show dismissible draft-only Quickstart dock and case documents expose scoped actions | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and only sets draft |
 | cockpit | Pending H1 and H2 ask states highlight brief decision sections | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: H1/H2 pending highlights brief sections, composer padding clears float, and studio polish guards edge cases |
 | cockpit | Process projection clears superseded check failures after covering advance passes | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
+| cockpit | Process subagents and session-log lookup discover bare-UUID DSH child sessions | `tests/lib/evidence/session-log.spec.mjs` :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -202,6 +203,7 @@ block instead of scanning the whole table.
 | run-gates | A lane iteration number names exactly one directory | `tests/lib/gates/artifact-gates.spec.mjs` :: pev rejects two lane directories that name the same numeric iteration |
 | run-gates | CURRENT.md is derived, singular, and complete | `tests/lib/run/state.e2e.mjs` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
 | run-gates | The compass Gate line is derived from the gate owner | `tests/lib/run/state.e2e.mjs` :: the compass Gate line names exactly the gates phaseGates returns |
+| run-gates | PEV validator evidence accepts bare-UUID validator child session ids | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate accepts bare-UUID validator child session and rejects non-validator bare-UUID |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |

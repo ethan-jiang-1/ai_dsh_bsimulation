@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: bare-uuid-subagent-session-discovery
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:7d4bdc54-b6b7-4052-8952-275d3d1843ae
+review_note: backlog:prove-red BUG-312-cockpit-subagents-empty-for-uuid-child-sessions RED then GREEN (tests/lib/evidence/session-log.spec.mjs :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions)
 ---
 
 # BUG-312: listChildSubagents 仅接受 session- 前缀导致 Cockpit Process 漏检全部真实 DSH 子代理会话
