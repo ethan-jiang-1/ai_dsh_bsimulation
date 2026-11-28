@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: pev-template-headers-and-validate-integrity
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:5284bcc6-c9d3-4eb0-958a-b54710578525
+review_note: backlog:prove-red BUG-316-pev-template-backticks-and-lead-editing-validate RED then GREEN (tests/lib/gates/pev-contract.e2e.mjs :: PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md)
 ---
 
 # BUG-316: PEV-A PLAN 模板带反引号与门禁冲突，且 Lead 直接改写 VALIDATE.md / 校验期改写 ASSESSMENT.md 未被拦截
@@ -132,14 +136,13 @@ index 152ec115..7f93f411 100644
  function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
    const validatedBy = headerValue(validate, 'validated_by');
    if (!validatedBy) {
-@@ -253,7 +214,6 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
+@@ -253,6 +214,5 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
      else if (validatedBy && isSessionId(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
        errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
      }
 -    checkLeadValidateTampering(state, rel, errors);
    }
  }
- 
 ```
 
 ## 修复关联

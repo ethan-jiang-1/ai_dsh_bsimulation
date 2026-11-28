@@ -207,6 +207,7 @@ block instead of scanning the whole table.
 | run-gates | CURRENT.md is derived, singular, and complete | `tests/lib/run/state.e2e.mjs` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
 | run-gates | The compass Gate line is derived from the gate owner | `tests/lib/run/state.e2e.mjs` :: the compass Gate line names exactly the gates phaseGates returns |
 | run-gates | PEV validator evidence accepts bare-UUID validator child session ids | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate accepts bare-UUID validator child session and rejects non-validator bare-UUID |
+| run-gates | PEV-A templates omit header backticks and PEV gate detects Lead tampering with VALIDATE.md | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
