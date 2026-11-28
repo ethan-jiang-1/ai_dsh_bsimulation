@@ -89,3 +89,27 @@ test('PEV gate requires a validator child when the home is readable', () => {
   const present = withHome(home, () => runGate(runDir, 'pev'));
   assert.equal(present.ok, true, present.errors.join('; '));
 });
+
+test('PEV gate accepts bare-UUID validator child session and rejects non-validator bare-UUID', () => {
+  const runDir = freshLane('pass');
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-uuid-'));
+  const workspace = workspaceOf(runDir);
+  const validatorUuid = '77d549fe-2627-47ed-8c0f-bac0a694d251';
+  const analystUuid = '1dfe8a0e-c79c-4e65-94b6-527b7a532a90';
+  writeLog(home, 'session-pev-uuid-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir });
+  writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-uuid-lead', origin: 'subagent', delegationDepth: 1 });
+  writeLog(home, analystUuid, { agentPreset: 'analyst', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-uuid-lead', origin: 'subagent', delegationDepth: 1 });
+  const attached = withHome(home, () => bsim(['session', runDir, '--id', 'session-pev-uuid-lead']));
+  assert.equal(attached.status, 0, attached.stderr);
+
+  const validatePath = laneFile(runDir, 'VALIDATE.md');
+  const baseValidate = fs.readFileSync(validatePath, 'utf8');
+  fs.writeFileSync(validatePath, baseValidate.replace('- validated_by: validator', `- validated_by: ${validatorUuid}`), 'utf8');
+  const validResult = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(validResult.ok, true, validResult.errors.join('; '));
+
+  fs.writeFileSync(validatePath, baseValidate.replace('- validated_by: validator', `- validated_by: ${analystUuid}`), 'utf8');
+  const wrongRole = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(wrongRole.ok, false);
+  assert.match(wrongRole.errors.join('; '), /validated_by .* is not a validator child/);
+});

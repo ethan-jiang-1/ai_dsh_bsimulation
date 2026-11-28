@@ -3,6 +3,7 @@ import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { caseFiles } from '../read.mjs';
 import { childSessionsForRun } from '../trace.mjs';
+import { isSessionId } from '../session-log.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { iterationNumber } from '../decisions.mjs';
@@ -198,7 +199,7 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
   const validatedBy = headerValue(validate, 'validated_by');
   if (!validatedBy) {
     errors.push(`${rel}: VALIDATE.md missing validated_by`);
-  } else if (validatedBy !== 'validator' && !/^session-/.test(validatedBy)) {
+  } else if (validatedBy !== 'validator' && !isSessionId(validatedBy)) {
     errors.push(`${rel}: VALIDATE.md validated_by ${validatedBy} must be validator or a validator child session id`);
   }
   if (!process.env.DSH_HOME) {
@@ -210,7 +211,7 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
     const validators = children.filter((child) => child.agentPreset === 'validator');
     if (validators.some((child) => child.unavailable)) errors.push(`${rel}: validator child session unavailable`);
     if (validators.length === 0) errors.push(`${rel}: no validator child session for this run`);
-    else if (validatedBy && /^session-/.test(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
+    else if (validatedBy && isSessionId(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
       errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
     }
   }

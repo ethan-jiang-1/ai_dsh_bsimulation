@@ -11,6 +11,7 @@ export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap((generation) => [
   `session.${generation}.jsonl`,
 ]);
 const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
+const UUID_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/;
 
 /** A file name that is a DSH session log (the case tree must never carry one). */
@@ -18,8 +19,9 @@ export function isSessionLogName(name) {
   return LOG_NAME.test(String(name));
 }
 
-function validSessionId(sessionId) {
-  return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
+/** True for a DSH root (`session-*`) or child subagent (bare UUID) session id. */
+export function isSessionId(sessionId) {
+  return typeof sessionId === 'string' && (SESSION_ID.test(sessionId) || UUID_SESSION_ID.test(sessionId));
 }
 
 export function sessionsRoot() {
@@ -29,7 +31,7 @@ export function sessionsRoot() {
 }
 
 export function findSessionDir(sessionId, root = sessionsRoot()) {
-  if (!validSessionId(sessionId) || !fs.existsSync(root)) return null;
+  if (!isSessionId(sessionId) || !fs.existsSync(root)) return null;
   for (const group of fs.readdirSync(root)) {
     const dir = path.join(root, group, sessionId);
     if (!fs.existsSync(dir) || !insidePath(root, dir)) continue;
@@ -443,9 +445,9 @@ function realChildDirs(dir) {
 function scanSessionCandidates(root) {
   const out = [];
   for (const level1 of realChildDirs(root)) {
-    if (validSessionId(level1.name)) out.push(level1);
+    if (isSessionId(level1.name)) out.push(level1);
     for (const level2 of realChildDirs(level1.dir)) {
-      if (validSessionId(level2.name)) out.push(level2);
+      if (isSessionId(level2.name)) out.push(level2);
     }
   }
   return out;

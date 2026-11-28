@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { findSessionEvent, forEachSessionEvent, readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
+import { freshRun } from '../../helpers/run.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 
 const events = [
   { type: 'session', agentPreset: 'lead' },
@@ -224,4 +227,56 @@ test('skips non-object JSONL rows such as null, scalars, and arrays without cras
   assert.equal(summary.turnEnded, true);
   assert.equal(sessionTimeline(file).length, 3);
   assert.equal(findSessionEvent(file, (event) => event.type === 'turn/end')?.type, 'turn/end');
+});
+
+test('listChildSubagents and process projection discover bare-UUID DSH subagent sessions', () => {
+  const sessionsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-uuid-sub-'));
+  const groupDir = path.join(sessionsDir, '--workspace-group--');
+  const childId = '77d549fe-2627-47ed-8c0f-bac0a694d251';
+  const childDir = path.join(groupDir, childId);
+  const junkDir = path.join(groupDir, 'not-a-session-dir');
+  fs.mkdirSync(childDir, { recursive: true });
+  fs.mkdirSync(junkDir, { recursive: true });
+  fs.writeFileSync(path.join(childDir, 'session.v4.jsonl'), [
+    JSON.stringify({
+      type: 'session',
+      version: 4,
+      id: childId,
+      cwd: '/tmp/ws',
+      origin: 'subagent',
+      parentSession: 'session-lead-1',
+      delegationDepth: 1,
+      agentPreset: 'validator',
+    }),
+    JSON.stringify({
+      type: 'subagent/descriptor',
+      seq: 1,
+      data: { label: 'PEV-A validation iter-2', mode: 'continuable' },
+    }),
+  ].join('\n') + '\n', 'utf8');
+  fs.writeFileSync(path.join(junkDir, 'session.v4.jsonl'), JSON.stringify({
+    type: 'session',
+    id: 'not-a-session-dir',
+    origin: 'subagent',
+    parentSession: 'session-lead-1',
+    agentPreset: 'validator',
+  }) + '\n', 'utf8');
+
+  assert.equal(findSessionDir(childId, sessionsDir), childDir);
+  assert.equal(hasSessionLog(childId, { sessionsDir }), true);
+  assert.equal(hasSessionLog('not-a-session-dir', { sessionsDir }), false);
+
+  const children = listChildSubagents('session-lead-1', { sessionsDir });
+  assert.deepEqual(children, [
+    { sessionId: childId, mode: 'continuable', role: 'PEV-A validation iter-2' },
+  ]);
+
+  const runDir = freshRun({ type: 'stress_test' });
+  mutateState(runDir, (state) => {
+    state.session_id = 'session-lead-1';
+  });
+  const detail = buildProcessDetail(runDir, readState(runDir), { sessionsDir });
+  assert.deepEqual(detail.subagents, [
+    { sessionId: childId, mode: 'continuable', role: 'PEV-A validation iter-2', available: true },
+  ]);
 });
