@@ -22,3 +22,16 @@
   name: '@deepseek-ai/dsh-client-locale'
   config:
     preference: zh
+
+# Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
+# New Terminal) on startup without touching any host agent tool or CLI path.
+# A user profile patch (`<profile>/cordis.patch.yml`) can set `disabled: false`
+# on any row to re-enable it.
+- id: ui-plugin-manager
+  disabled: true
+- id: ui-schedule
+  disabled: true
+- id: entry-customization
+  disabled: true
+- id: ui-sidebar-terminal
+  disabled: true

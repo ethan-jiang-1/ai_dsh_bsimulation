@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadClientBundle } from '../helpers/client-bundle.mjs';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 // The bundle is a browser module; evaluate the loader wrapper with a React stub
 // that records elements. The shell is a pure function, so the test can render it
@@ -98,4 +103,30 @@ test('segmented tabs stay single-line and SurfaceHeader title wraps cleanly unde
     /\.bsim-case\s*\{[^}]*background:\s*transparent/s,
     'Cases rows use borderless transparent idle background aligning with ui-schedule',
   );
+});
+
+test('the bundle hides non-BizSim Web UI chrome rows whose IDs exist in upstream web-app', () => {
+  const patch = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  const upstreamWebApp = fs.readFileSync(
+    path.join(ROOT, 'vendor/dsh/packages/bundle/web-app/cordis.patch.yml'),
+    'utf8',
+  );
+  const hiddenChromeIds = [
+    'ui-plugin-manager',
+    'ui-schedule',
+    'entry-customization',
+    'ui-sidebar-terminal',
+  ];
+  for (const id of hiddenChromeIds) {
+    assert.match(
+      patch,
+      new RegExp(`^- id: ${id}\\n  disabled: true$`, 'm'),
+      `cordis.patch.yml must disable non-BizSim Web UI chrome row ${id}`,
+    );
+    assert.match(
+      upstreamWebApp,
+      new RegExp(`\\bid:\\s*${id}\\b`),
+      `upstream web-app bundle must still define ${id} so the disable patch does not silently drift`,
+    );
+  }
 });
