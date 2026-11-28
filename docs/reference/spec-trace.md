@@ -310,6 +310,7 @@ block instead of scanning the whole table.
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
 | scenario-model | The calculator includes a human-efficiency formula | `tests/lib/method/calc.spec.mjs` :: the human-efficiency formula is registered and computes CNY per person |
+| scenario-model | Non-SaaS cases may explicitly disclose when closed derived formulas do not apply | `tests/lib/gates/scenario.spec.mjs` :: non-SaaS CNY case passes scenario gate honestly without fabricating bogus EUR cac metric |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run/run.spec.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/gates/sources.spec.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |

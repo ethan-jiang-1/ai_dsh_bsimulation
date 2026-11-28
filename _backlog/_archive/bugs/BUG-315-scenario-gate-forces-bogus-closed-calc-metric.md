@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P1
 fix: scenario-derived-metrics-not-applicable
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:d1adb483-841d-4a7f-8644-3e5721771e95
+review_note: backlog:prove-red BUG-315-scenario-gate-forces-bogus-closed-calc-metric RED then GREEN (tests/lib/gates/scenario.spec.mjs :: non-SaaS CNY case passes scenario gate honestly without fabricating bogus EUR cac metric)
 ---
 
 # BUG-315: 闭集计算器与 scenario 门禁强制要求 Derived Metrics，迫使非 SaaS 案例伪造错误量纲哑指标
