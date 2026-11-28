@@ -500,3 +500,35 @@ test('unclosed phase never claims closedDelivered summary and missing subagent s
     loadClientBundle({ assertReactId: false });
   }
 });
+
+test('closed published run with earlier check:brief FAIL does not render blocked', () => {
+  const runDir = processRun();
+  writeFile(path.join(runDir, 'logs/checks.md'), [
+    '| timestamp | gate | result | detail |',
+    '|---|---|---|---|',
+    '| 2026-11-28T07:00:00.000Z | init | PASS | run_type=decision_review |',
+    '| 2026-11-28T07:10:37.286Z | check:brief | FAIL | ASSESSMENT.md has no marked decision-brief region |',
+    '| 2026-11-28T07:10:57.298Z | advance:reviewed | PASS | gates authorize+structure+brief+assessment+scenario+panel+pev PASS |',
+    '| 2026-11-28T07:22:36.237Z | advance:closed | PASS | gates authorize+structure+brief+record+final+review+panel+pev PASS |',
+    '| 2026-11-28T07:22:40.794Z | publish | PASS | FINAL presented: deliverables/FINAL.md (session log) |',
+  ].join('\n'));
+
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const closed = data.phases.find((phase) => phase.id === 'closed');
+  const reviewed = data.phases.find((phase) => phase.id === 'reviewed');
+  assert.equal(closed.stage, 'done');
+  assert.equal(closed.exception, null);
+  assert.deepEqual(closed.summary, { key: 'closedDelivered' });
+  assert.ok(reviewed.gates.some((gate) => gate.gate === 'check:brief'));
+  const briefGate = data.gates.find((gate) => gate.gate === 'check:brief');
+  assert.equal(briefGate.fails, 1);
+
+  fs.appendFileSync(
+    path.join(runDir, 'logs/checks.md'),
+    '\n| 2026-11-28T07:25:00.000Z | check:brief | FAIL | brief tampered after publish |\n',
+  );
+  const regression = buildProcessDetail(runDir, stateOf(runDir));
+  const blockedClosed = regression.phases.find((phase) => phase.id === 'closed');
+  assert.equal(blockedClosed.stage, 'blocked');
+  assert.deepEqual(blockedClosed.exception, { key: 'gate' });
+});

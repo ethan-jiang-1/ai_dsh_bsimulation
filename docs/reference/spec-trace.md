@@ -94,6 +94,7 @@ block instead of scanning the whole table.
 | cockpit | Live Expert Room renders role-specific subagent tool views | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: ExpertToolCard safely handles preparing/start/result, malformed argsRaw, child navigation, and cached panelist verdicts |
 | cockpit | Blank Lead sessions show dismissible draft-only Quickstart dock and case documents expose scoped actions | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and only sets draft |
 | cockpit | Pending H1 and H2 ask states highlight brief decision sections | `tests/contracts/cockpit-expert-onboarding.spec.mjs` :: H1/H2 pending highlights brief sections, composer padding clears float, and studio polish guards edge cases |
+| cockpit | Process projection clears superseded check failures after covering advance passes | `tests/lib/cockpit/cockpit-process.spec.mjs` :: closed published run with earlier check:brief FAIL does not render blocked |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |

@@ -104,7 +104,7 @@ export const PHASE_LOG_GATES = {
   framed: ['check:frame', 'advance:framed'],
   basis: ['check:basis', 'check:sources', 'check:authorize', 'advance:basis'],
   simulated: ['check:scenario', 'check:assessment', 'advance:simulated'],
-  reviewed: ['check:panel', 'check:pev', 'check:review', 'advance:reviewed'],
+  reviewed: ['check:panel', 'check:pev', 'check:brief', 'check:review', 'advance:reviewed'],
   candidates: ['check:plan', 'advance:candidates'],
   validated: ['check:final', 'advance:validated'],
   closed: ['check:final', 'check:brief', 'check:record', 'check:trace', 'publish', 'advance:closed'],

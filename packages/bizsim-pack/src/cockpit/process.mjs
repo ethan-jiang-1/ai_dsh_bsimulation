@@ -6,7 +6,7 @@ import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mj
 import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
 import { PHASES } from '../lib/state.mjs';
-import { PHASE_LOG_GATES } from '../lib/check.mjs';
+import { PHASE_LOG_GATES, phaseGates } from '../lib/check.mjs';
 import { hasSessionLog, listChildSubagents } from '../lib/session-log.mjs';
 
 /**
@@ -58,9 +58,23 @@ function parseChecks(text, errors) {
   return rows;
 }
 
+/** Mark `check:<g>` failures resolved when a later `advance:<phase> PASS` re-evaluates them. */
+function markCoveredGates(unresolved, row, state) {
+  if (row.gate.startsWith('advance:') && /PASS/i.test(row.result)) {
+    const target = row.gate.slice('advance:'.length);
+    const covered = phaseGates(state?.run_type ?? 'decision_review', target, state?.run_schema_version ?? 0);
+    for (const name of covered) unresolved.delete(`check:${name}`);
+    unresolved.delete(row.gate);
+    return;
+  }
+  if (/FAIL/i.test(row.result)) unresolved.add(row.gate);
+  else if (/PASS/i.test(row.result)) unresolved.delete(row.gate);
+}
+
 /** Aggregate attempts per gate name; the last row wins, the counts keep the friction. */
-function aggregateGates(rows) {
+function aggregateGates(rows, state = null) {
   const byGate = new Map();
+  const unresolved = new Set();
   for (const row of rows) {
     const current = byGate.get(row.gate) ?? { gate: row.gate, attempts: 0, fails: 0, last: null, at: null };
     current.attempts += 1;
@@ -68,8 +82,9 @@ function aggregateGates(rows) {
     current.last = row.result;
     current.at = row.at;
     byGate.set(row.gate, current);
+    markCoveredGates(unresolved, row, state);
   }
-  return [...byGate.values()];
+  return { gates: [...byGate.values()], unresolved };
 }
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
@@ -323,14 +338,16 @@ function verdictDistribution(verdicts) {
 }
 
 /** One manager-facing stage, kept separate from the machine `state`. */
-function stageOf(phase) {
+function stageOf(phase, state, unresolved) {
   if (phase.state === 'n/a') return 'na';
   if (phase.state === 'skipped') return 'skipped';
   if (phase.state === 'blocked') return 'blocked';
   if (phase.state === 'pending') return 'pending';
   const gates = phase.gates || [];
   if (phase.state === 'current') {
-    return gates.some((gate) => /FAIL/i.test(gate.last)) ? 'blocked' : 'active';
+    const blockedByGate = gates.some((gate) => unresolved.has(gate.gate) && /FAIL/i.test(gate.last));
+    if (blockedByGate) return 'blocked';
+    return phase.id === 'closed' && state?.status === 'accepted_working_view' ? 'done' : 'active';
   }
   return gates.some((gate) => gate.fails > 0) ? 'rework' : 'done';
 }
@@ -427,7 +444,7 @@ export function buildProcessDetail(runDir, state, options = {}) {
   const files = caseFiles(runDir);
   const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), errors);
   const checks = checksText === null ? [] : parseChecks(checksText, errors);
-  const gates = aggregateGates(checks);
+  const { gates, unresolved } = aggregateGates(checks, state);
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors);
   const pev = readPev(runDir, state, errors);
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
@@ -441,7 +458,7 @@ export function buildProcessDetail(runDir, state, options = {}) {
       artifacts: artifacts[phase.id] ?? [],
       gates: gates.filter((gate) => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
     };
-    const stage = stageOf(withGates);
+    const stage = stageOf(withGates, state, unresolved);
     return {
       ...withGates,
       stage,
