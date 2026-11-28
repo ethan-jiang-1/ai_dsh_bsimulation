@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { tempDir } from '../../helpers/paths.mjs';
+import {
+  DEFAULT_BSIM_WORKSPACE_DIR,
+  bootstrapDefaultWorkspace,
+  defaultBsimWorkspacePath,
+  ensureDefaultBsimWorkspace,
+  installDefaultWorkspaceBootstrap,
+} from '../../../packages/bizsim-pack/src/host/default-workspace.mjs';
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
+
+function makeRegistry(initial = [], { archivedSessionIds = [], withInitializeDefault = true } = {}) {
+  const items = initial.map((entry, idx) => ({
+    id: entry.id ?? `ws-${idx + 1}`,
+    path: fs.realpathSync(entry.path),
+    title: entry.title ?? path.basename(entry.path),
+    sessionIds: entry.sessionIds ?? [],
+  }));
+  let seq = items.length;
+  let defaultId;
+  const registry = {
+    archivedSessionIds,
+    list: () => [...items],
+    resolveByPath: async (target) => {
+      const canonical = fs.existsSync(target) ? fs.realpathSync(target) : path.resolve(target);
+      return items.find((item) => item.path === canonical);
+    },
+    create: async (target) => {
+      const canonical = fs.realpathSync(target);
+      const found = items.find((item) => item.path === canonical);
+      if (found) return found;
+      seq += 1;
+      const created = { id: `ws-${seq}`, path: canonical, title: path.basename(target), sessionIds: [] };
+      items.unshift(created);
+      return created;
+    },
+  };
+  if (withInitializeDefault) {
+    registry.initializeDefault = async (resolveDirectory) => {
+      if (defaultId !== undefined) return items.find((item) => item.id === defaultId);
+      if (items.length > 0 || archivedSessionIds.length > 0) return undefined;
+      const dir = await resolveDirectory();
+      fs.mkdirSync(dir, { recursive: true });
+      const entity = await registry.create(dir);
+      defaultId = entity.id;
+      return entity;
+    };
+  }
+  return { registry, items };
+}
+
+function makeCtx({ registry, sessions = [], storedSessions = [], logs = [] } = {}) {
+  const services = {
+    workspaceRegistry: registry,
+    sessions: { list: () => sessions },
+    sessionPersistence: { list: async () => storedSessions },
+  };
+  return {
+    get: (name) => services[name],
+    logger: {
+      info: (msg) => logs.push({ level: 'info', msg }),
+      warn: (msg) => logs.push({ level: 'warn', msg }),
+    },
+    inject: (deps, callback) => {
+      if (deps.every((dep) => services[dep] !== undefined)) {
+        return callback({
+          get: (name) => services[name],
+          logger: {
+            info: (msg) => logs.push({ level: 'info', msg }),
+            warn: (msg) => logs.push({ level: 'warn', msg }),
+          },
+        });
+      }
+      return undefined;
+    },
+  };
+}
+
+async function callDefaultRoute(ctx, method = 'POST') {
+  const routes = new Map();
+  registerCockpitRoutes({
+    ...ctx,
+    webServer: {
+      register: (route) => {
+        routes.set(route.path, route.handler);
+        return () => {};
+      },
+    },
+  });
+  const handler = routes.get('/bizsim/workspace/default');
+  assert.ok(handler, '/bizsim/workspace/default route must be registered');
+  const req = Object.assign(Readable.from([]), { method, url: '/bizsim/workspace/default' });
+  const out = { status: 0, body: '' };
+  await handler(req, {
+    writeHead: (status) => { out.status = status; },
+    end: (chunk) => { out.body = chunk ?? ''; },
+  });
+  return { status: out.status, body: JSON.parse(out.body || '{}') };
+}
+
+test('fresh home bootstraps default-bsim-workspace and POST /bizsim/workspace/default is idempotent', async () => {
+  const root = tempDir('bsim-defws-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(docs, { recursive: true });
+
+  const expected = path.join(docs, 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR);
+  assert.equal(defaultBsimWorkspacePath({ env: { BSIM_DOCUMENTS_DIR: docs } }), expected);
+
+  const { registry, items } = makeRegistry();
+  const ctx = makeCtx({ registry });
+  const env = { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs };
+
+  const booted = await bootstrapDefaultWorkspace(ctx, { env, home });
+  assert.equal(booted.reason, 'bootstrapped');
+  assert.equal(booted.workspace.title, DEFAULT_BSIM_WORKSPACE_DIR);
+  assert.equal(fs.realpathSync(booted.workspace.path), fs.realpathSync(expected));
+  assert.equal(items.length, 1);
+
+  // Route is idempotent on already-registered default-bsim-workspace.
+  const prevDocs = process.env.BSIM_DOCUMENTS_DIR;
+  const prevHome = process.env.DSH_HOME;
+  process.env.BSIM_DOCUMENTS_DIR = docs;
+  process.env.DSH_HOME = home;
+  try {
+    const reuse = await callDefaultRoute(ctx, 'POST');
+    assert.equal(reuse.status, 200);
+    assert.equal(reuse.body.workspaceId, items[0].id);
+    assert.equal(reuse.body.title, DEFAULT_BSIM_WORKSPACE_DIR);
+    assert.equal(reuse.body.created, false);
+    assert.equal(fs.realpathSync(reuse.body.path), fs.realpathSync(expected));
+
+    const methodErr = await callDefaultRoute(ctx, 'GET');
+    assert.equal(methodErr.status, 405);
+
+    const noReg = await callDefaultRoute(makeCtx({ registry: undefined }), 'POST');
+    assert.equal(noReg.status, 503);
+  } finally {
+    if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs;
+    if (prevHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevHome;
+  }
+});
+
+test('bootstrap skips non-empty homes, sessions, and BSIM_AUTO_DEFAULT_WORKSPACE=0', async () => {
+  const root = tempDir('bsim-defws-skip-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const existingWs = path.join(root, 'existing');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(existingWs, { recursive: true });
+  const env = { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs };
+
+  // Opt-out via env kill-switch
+  const off = makeRegistry();
+  const rOff = await bootstrapDefaultWorkspace(makeCtx({ registry: off.registry }), {
+    env: { ...env, BSIM_AUTO_DEFAULT_WORKSPACE: '0' },
+    home,
+  });
+  assert.equal(rOff.reason, 'disabled');
+  assert.equal(fs.existsSync(path.join(docs, 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR)), false);
+
+  // Existing registered workspace
+  const populated = makeRegistry([{ path: existingWs, title: 'default-workspace' }]);
+  const rPop = await bootstrapDefaultWorkspace(makeCtx({ registry: populated.registry }), { env, home });
+  assert.equal(rPop.reason, 'not-empty');
+  assert.equal(populated.items.length, 1);
+
+  // Stored session history present
+  const withStored = makeRegistry();
+  const rStored = await bootstrapDefaultWorkspace(
+    makeCtx({ registry: withStored.registry, storedSessions: [{ id: 'session-old' }] }),
+    { env, home },
+  );
+  assert.equal(rStored.reason, 'not-empty');
+  assert.equal(withStored.items.length, 0);
+});
+
+test('bootstrap prefers valid BSIM_WORKSPACE and falls back to create without initializeDefault', async () => {
+  const root = tempDir('bsim-defws-env-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const explicitWs = path.join(root, 'my-project');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(explicitWs, { recursive: true });
+
+  const { registry, items } = makeRegistry([], { withInitializeDefault: false });
+  const ctx = makeCtx({ registry });
+  const result = await bootstrapDefaultWorkspace(ctx, {
+    env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs, BSIM_WORKSPACE: explicitWs },
+    home,
+  });
+  assert.equal(result.reason, 'bootstrapped');
+  assert.equal(result.source, 'env');
+  assert.equal(fs.realpathSync(result.workspace.path), fs.realpathSync(explicitWs));
+  assert.equal(items.length, 1);
+
+  // Direct ensureDefaultBsimWorkspace still creates and registers default-bsim-workspace on demand.
+  const ensured = await ensureDefaultBsimWorkspace(ctx, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs }, home });
+  assert.equal(ensured.created, true);
+  assert.equal(ensured.title, DEFAULT_BSIM_WORKSPACE_DIR);
+  assert.equal(items.length, 2);
+
+  // installDefaultWorkspaceBootstrap runs best-effort without throwing.
+  const logs = [];
+  await installDefaultWorkspaceBootstrap(makeCtx({ registry: makeRegistry().registry, logs }), {
+    env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs },
+    home,
+  });
+  assert.equal(logs.filter((entry) => entry.level === 'warn').length, 0);
+});

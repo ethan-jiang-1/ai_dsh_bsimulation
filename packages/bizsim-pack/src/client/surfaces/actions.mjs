@@ -323,6 +323,29 @@ export function openCase(ctx, workspaceId, runPath, options) {
       });
     }
 
+    /** Ensure and switch to `default-bsim-workspace` via the host route. */
+    export function useDefaultBsimWorkspace(ctx) {
+      if (typeof fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'));
+      return fetch('/bizsim/workspace/default', { method: 'POST', cache: 'no-store' })
+        .then(function (response) { return response.ok ? response.json() : readHttpError(response); })
+        .then(function (result) {
+          var workspaceId = result && (result.workspaceId || result.id);
+          if (!workspaceId) throw new Error('workspace id is unavailable');
+          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+          if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
+            return Promise.resolve(uiWorkspace.openWorkspace(workspaceId, undefined, { agentPreset: 'lead' })).then(function () { return result; });
+          }
+          var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+          if (sessions && typeof sessions.create === 'function') {
+            return Promise.resolve(sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' })).then(function (sessionId) {
+              if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+              return result;
+            });
+          }
+          return result;
+        });
+    }
+
     export function createNewCase(ctx, input) {
       if (!input || typeof input.workspace !== 'string' || input.workspace.trim() === '') {
         return Promise.reject(new Error('a project workspace is required before creating a run'));

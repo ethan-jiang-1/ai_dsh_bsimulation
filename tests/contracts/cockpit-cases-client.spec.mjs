@@ -756,4 +756,67 @@ test('CaseCard renders recommendation verdict badge when row.recommendation is p
   });
 });
 
+test('Cases empty state offers one-click switch to default-bsim-workspace via POST /bizsim/workspace/default', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const opened = [];
+  const calls = [];
+  const uiWorkspace = {
+    openWorkspace: async (workspaceId, _beforeOpen, options) => {
+      opened.push({ workspaceId, options });
+    },
+  };
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: { bind: () => (k) => EN[k] || k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready', state: 'idle', error: null }), subscribe: () => () => {} } },
+    get: (name) => (name === 'uiWorkspace' ? uiWorkspace : undefined),
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: (_name, cb) => cb(), register: (opts, comp) => { registrations.push({ ...opts, comp }); return () => {}; } },
+  };
+  exported.apply(ctx);
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), method: options.method || 'GET' });
+    if (String(url) === '/bizsim/workspace/default' && options.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ workspaceId: 'ws-default-bsim', path: '/docs/deepseek-harness/default-bsim-workspace', title: 'default-bsim-workspace', created: true }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
+  };
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const findButtons = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findButtons(child, out)); return out; }
+    if (node.type === 'button') out.push(node);
+    (node.kids ?? []).forEach((child) => findButtons(child, out));
+    return out;
+  };
+  try {
+    const tab = registrations.find((e) => e.key === CASES_ID);
+    const surface = tab.comp({ sessionId: 's1', locale: () => 'en' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const buttons = findButtons(expand(tree));
+    const defBtn = buttons.find((btn) => /default-bsim-workspace/.test(JSON.stringify(btn)));
+    assert.ok(defBtn, 'Cases empty state must offer a button to use default-bsim-workspace');
+    await defBtn.props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(calls.some((call) => call.url === '/bizsim/workspace/default' && call.method === 'POST'));
+    assert.deepEqual(opened, [{ workspaceId: 'ws-default-bsim', options: { agentPreset: 'lead' } }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
 

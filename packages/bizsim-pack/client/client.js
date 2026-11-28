@@ -2676,6 +2676,32 @@ function chooseProject(ctx) {
 		});
 	});
 }
+/** Ensure and switch to `default-bsim-workspace` via the host route. */
+function useDefaultBsimWorkspace(ctx) {
+	if (typeof fetch !== "function") return Promise.reject(/* @__PURE__ */ new Error("fetch is unavailable"));
+	return fetch("/bizsim/workspace/default", {
+		method: "POST",
+		cache: "no-store"
+	}).then(function(response) {
+		return response.ok ? response.json() : readHttpError(response);
+	}).then(function(result) {
+		var workspaceId = result && (result.workspaceId || result.id);
+		if (!workspaceId) throw new Error("workspace id is unavailable");
+		var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
+		if (uiWorkspace && typeof uiWorkspace.openWorkspace === "function") return Promise.resolve(uiWorkspace.openWorkspace(workspaceId, void 0, { agentPreset: "lead" })).then(function() {
+			return result;
+		});
+		var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
+		if (sessions && typeof sessions.create === "function") return Promise.resolve(sessions.create({
+			workspaceId,
+			agentPreset: "lead"
+		})).then(function(sessionId) {
+			if (uiWorkspace && typeof uiWorkspace.openSession === "function") uiWorkspace.openSession(sessionId);
+			return result;
+		});
+		return result;
+	});
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/ambient.mjs
@@ -4264,6 +4290,12 @@ function Cases(props) {
 	});
 	var picking = pickState[0];
 	var setPicking = pickState[1];
+	var defaultWsState = React.useState({
+		busy: false,
+		error: null
+	});
+	var switchingDefault = defaultWsState[0];
+	var setSwitchingDefault = defaultWsState[1];
 	var pickGuardRef = React.useRef({
 		mounted: true,
 		timer: null,
@@ -4358,9 +4390,40 @@ function Cases(props) {
 	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + workspaceError, retryButton)));
 	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
 	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + view.error, retryButton)));
-	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: { marginTop: 8 } }, React.createElement(DshButton, {
+	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: {
+		marginTop: 8,
+		display: "flex",
+		gap: 8,
+		flexWrap: "wrap"
+	} }, typeof props.onUseDefaultWorkspace === "function" ? React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
+		size: "sm",
+		disabled: switchingDefault.busy,
+		onClick: function() {
+			if (switchingDefault.busy) return;
+			setSwitchingDefault({
+				busy: true,
+				error: null
+			});
+			Promise.resolve().then(function() {
+				return props.onUseDefaultWorkspace();
+			}).then(function() {
+				setSwitchingDefault({
+					busy: false,
+					error: null
+				});
+				retry();
+			}).catch(function(error) {
+				setSwitchingDefault({
+					busy: false,
+					error: error && error.message ? error.message : String(error)
+				});
+			});
+		}
+	}, switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : tr(t, "settings.useDefaultBsimWorkspace")) : null, React.createElement(DshButton, {
+		type: "button",
+		variant: typeof props.onUseDefaultWorkspace === "function" ? "outline" : "primary",
 		size: "sm",
 		disabled: picking.busy || typeof props.pickProject !== "function",
 		onClick: function() {
@@ -4428,7 +4491,7 @@ function Cases(props) {
 				});
 			});
 		}
-	}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject"))), picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
+	}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject"))), switchingDefault.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switchingDefault.error) : null, picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
 	var hostBound = !!view && view.currentRun !== void 0;
 	var boundRun = hostBound ? view.currentRun : currentCwd;
 	if (!hostBound) {
@@ -4836,9 +4899,43 @@ function SettingsTab(props) {
 		if (value === "custom") return;
 		save(next);
 	};
+	var switchState = React.useState({
+		busy: false,
+		error: null
+	});
+	var switching = switchState[0];
+	var setSwitching = switchState[1];
+	var switchToDefault = function() {
+		if (switching.busy || typeof props.onUseDefaultWorkspace !== "function") return;
+		setSwitching({
+			busy: true,
+			error: null
+		});
+		Promise.resolve().then(function() {
+			return props.onUseDefaultWorkspace();
+		}).then(function() {
+			setSwitching({
+				busy: false,
+				error: null
+			});
+		}).catch(function(error) {
+			setSwitching({
+				busy: false,
+				error: error && error.message ? error.message : String(error)
+			});
+		});
+	};
 	var body = null;
-	if (!workspace || view.unavailable) body = React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace"));
-	else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
+	if (!workspace || view.unavailable) {
+		var canSwitchDefault = view.unavailable === "dsh-default-workspace" && typeof props.onUseDefaultWorkspace === "function";
+		body = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.noWorkspace")), view.unavailable === "dsh-default-workspace" ? React.createElement("p", { className: "bsim-note" }, tr(t, "settings.dshDefaultWorkspace")) : null, canSwitchDefault ? React.createElement("div", { style: { marginTop: 8 } }, React.createElement(DshButton, {
+			type: "button",
+			variant: "primary",
+			size: "sm",
+			disabled: switching.busy,
+			onClick: switchToDefault
+		}, switching.busy ? tr(t, "settings.switchingWorkspace") : tr(t, "settings.useDefaultBsimWorkspace"))) : null, switching.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switching.error) : null);
+	} else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
 	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, view.error);
 	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
 	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
@@ -5587,6 +5684,10 @@ var ZH = {
 	"settings.saving": "保存中…",
 	"settings.saveFailed": "保存失败",
 	"settings.noWorkspace": "没有工作区",
+	"settings.dshDefaultWorkspace": "当前位于 DSH 通用默认工作区，无法保存 BizSim 推演设置与界面语言。",
+	"settings.useDefaultBsimWorkspace": "使用 default-bsim-workspace",
+	"settings.switchingWorkspace": "正在切换工作区…",
+	"settings.switchFailed": "切换工作区失败",
 	"settings.entry": "设置",
 	"settings.entryWith": "{entry} · {pace}",
 	"settings.entryUnread": "设置 · 未读取",
@@ -5967,6 +6068,10 @@ var EN = {
 	"settings.saving": "Saving…",
 	"settings.saveFailed": "Save failed",
 	"settings.noWorkspace": "No workspace",
+	"settings.dshDefaultWorkspace": "This session is in DSH generic default-workspace, so BizSim run settings and interface language handoff are unavailable here.",
+	"settings.useDefaultBsimWorkspace": "Use default-bsim-workspace",
+	"settings.switchingWorkspace": "Switching workspace…",
+	"settings.switchFailed": "Workspace switch failed",
 	"settings.entry": "Settings",
 	"settings.entryWith": "{entry} · {pace}",
 	"settings.entryUnread": "Settings · Unavailable",
@@ -6169,6 +6274,9 @@ function apply(ctx) {
 			}]
 		});
 	}, "bizsim-cockpit: tab type");
+	var switchToDefaultWorkspace = function() {
+		return useDefaultBsimWorkspace(ctx);
+	};
 	ctx.effect(function() {
 		return ctx.slots.inject("sidebar.right.pane.tab", function() {
 			return ctx.slots.register({
@@ -6180,7 +6288,8 @@ function apply(ctx) {
 					locale: localeId,
 					localeSubscribe,
 					openDocument,
-					openResource
+					openResource,
+					onUseDefaultWorkspace: switchToDefaultWorkspace
 				}));
 			});
 		});
@@ -6239,6 +6348,7 @@ function apply(ctx) {
 					openCase: openSelected,
 					openDocument,
 					onNewSimulation,
+					onUseDefaultWorkspace: switchToDefaultWorkspace,
 					pickProject: function() {
 						return chooseProject(ctx);
 					}

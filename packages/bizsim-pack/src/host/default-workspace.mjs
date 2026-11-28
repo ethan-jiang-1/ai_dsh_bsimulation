@@ -1,0 +1,235 @@
+/**
+ * Dedicated default BizSim workspace (`default-bsim-workspace`).
+ *
+ * DSH's `workspace-controller` hardcodes `default-workspace` under
+ * `<Documents>/deepseek-harness/default-workspace`, which accumulates general
+ * DSH experiments and is refused by `/bizsim/run-settings` (`dsh-default-workspace`).
+ * Because `WorkspaceRegistry.initializeDefault()` only runs when both the
+ * registry and session history are empty, registering `default-bsim-workspace`
+ * on a fresh home via the public `ctx.workspaceRegistry` seam isolates BizSim
+ * cleanly without touching read-only `vendor/dsh/`.
+ */
+import os from 'node:os';
+import path from 'node:path';
+import { packRoot } from '../lib/paths.mjs';
+import { expandHome, readSetup, resolveHome } from '../lib/setup-record.mjs';
+import { assertWorkspace, isDirectoryPath } from '../lib/workspace.mjs';
+
+/** Leaf directory name for BizSim's dedicated default workspace. */
+export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';
+
+/** Spellings that turn automatic fresh-home bootstrap off. */
+const OFF = /^(?:0|false|no|off)$/i;
+
+/** A logger call that boot must survive: logging is best-effort. */
+function log(ctx, level, message) {
+  try {
+    ctx?.logger?.[level]?.(message);
+  } catch {
+    /* a logger is not a dependency of a boot */
+  }
+}
+
+/** Optional host service lookup returning null when unregistered. */
+function hostService(ctx, name) {
+  try {
+    return ctx?.get?.(name) ?? null;
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: optional DSH host service returns null when absent
+    return null;
+  }
+}
+
+/**
+ * Resolve the Documents directory without spawning a subprocess.
+ * Order: explicit `documentsDir`, `BSIM_DOCUMENTS_DIR`, Linux `XDG_DOCUMENTS_DIR`,
+ * then `<homedir>/Documents`.
+ * @param {{ env?: Record<string, string | undefined>, platform?: string, homedir?: string, documentsDir?: string | null }} [options]
+ */
+export function resolveDocumentsDir({
+  env = process.env,
+  platform = process.platform,
+  homedir = os.homedir(),
+  documentsDir = null,
+} = {}) {
+  const explicit = typeof documentsDir === 'string' && documentsDir.trim() !== ''
+    ? documentsDir.trim()
+    : (typeof env.BSIM_DOCUMENTS_DIR === 'string' && env.BSIM_DOCUMENTS_DIR.trim() !== ''
+      ? env.BSIM_DOCUMENTS_DIR.trim()
+      : null);
+  if (explicit) return path.resolve(expandHome(explicit));
+  if (platform === 'linux') {
+    const xdg = typeof env.XDG_DOCUMENTS_DIR === 'string' ? env.XDG_DOCUMENTS_DIR.trim() : '';
+    if (xdg !== '' && path.isAbsolute(xdg) && path.resolve(xdg) !== path.resolve(homedir)) {
+      return path.resolve(xdg);
+    }
+  }
+  return path.join(homedir, 'Documents');
+}
+
+/**
+ * Canonical path for BizSim's dedicated default workspace:
+ * `<Documents>/deepseek-harness/default-bsim-workspace`.
+ * @param {{ env?: Record<string, string | undefined>, platform?: string, homedir?: string, documentsDir?: string | null }} [options]
+ */
+export function defaultBsimWorkspacePath(options = {}) {
+  return path.join(resolveDocumentsDir(options), 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR);
+}
+
+/** Effective DSH home for boundary checks (options.home > env > ~/.dsh). */
+function effectiveHome(options) {
+  if (typeof options.home === 'string' && options.home.trim() !== '') {
+    return path.resolve(expandHome(options.home.trim()));
+  }
+  const env = options.env ?? process.env;
+  const raw = (env.BSIM_HOME || '').trim() || (env.DSH_HOME || '').trim();
+  return raw !== '' ? path.resolve(expandHome(raw)) : resolveHome({});
+}
+
+/** Resolve an existing valid startup workspace from env or setup.json, or null. */
+function configuredStartupWorkspace(env, home) {
+  const candidates = [];
+  if (typeof env.BSIM_WORKSPACE === 'string' && env.BSIM_WORKSPACE.trim() !== '') {
+    candidates.push({ raw: env.BSIM_WORKSPACE.trim(), source: 'env' });
+  }
+  try {
+    const record = readSetup(home);
+    if (typeof record?.workspace?.path === 'string' && record.workspace.path.trim() !== '') {
+      candidates.push({ raw: record.workspace.path.trim(), source: 'setup' });
+    }
+  } catch {
+    /* unreadable setup.json falls back to default-bsim-workspace */
+  }
+  for (const candidate of candidates) {
+    const resolved = path.resolve(candidate.raw);
+    if (!isDirectoryPath(resolved)) continue;
+    try {
+      const valid = assertWorkspace(resolved, { packRoot: packRoot(), home });
+      return { path: valid, source: candidate.source };
+    } catch {
+      /* invalid startup workspace candidate is skipped in favor of next valid option */
+    }
+  }
+  return null;
+}
+
+/** True when the DSH home already has any workspace or session history. */
+async function hasExistingHostHistory(ctx, registry) {
+  const existingWorkspaces = typeof registry.list === 'function' ? registry.list() : [];
+  if (Array.isArray(existingWorkspaces) && existingWorkspaces.length > 0) return true;
+  if (Array.isArray(registry.archivedSessionIds) && registry.archivedSessionIds.length > 0) return true;
+  const sessions = hostService(ctx, 'sessions');
+  if (sessions && typeof sessions.list === 'function') {
+    const live = sessions.list();
+    if (Array.isArray(live) && live.length > 0) return true;
+  }
+  const persistence = hostService(ctx, 'sessionPersistence');
+  if (persistence && typeof persistence.list === 'function') {
+    const stored = await persistence.list();
+    if (Array.isArray(stored) && stored.length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Ensure `<Documents>/deepseek-harness/default-bsim-workspace` exists (validated
+ * through `assertWorkspace`) and is registered in `ctx.workspaceRegistry`.
+ * @param {any} ctx
+ * @param {{ env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, homedir?: string, platform?: string }} [options]
+ */
+export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
+  const registry = hostService(ctx, 'workspaceRegistry');
+  if (!registry || typeof registry.create !== 'function') {
+    throw Object.assign(new Error('workspaceRegistry service is unavailable'), { code: 'workspace-registry-unavailable', status: 503 });
+  }
+  const home = effectiveHome(options);
+  const candidate = defaultBsimWorkspacePath(options);
+  const target = assertWorkspace(candidate, { packRoot: packRoot(), home, create: true });
+
+  let existing = null;
+  if (typeof registry.resolveByPath === 'function') {
+    existing = await registry.resolveByPath(target);
+  }
+  if (existing) {
+    return {
+      workspaceId: existing.id ?? existing.workspaceId,
+      path: existing.path,
+      title: existing.title ?? DEFAULT_BSIM_WORKSPACE_DIR,
+      created: false,
+    };
+  }
+  const created = await registry.create(target);
+  return {
+    workspaceId: created.id ?? created.workspaceId,
+    path: created.path,
+    title: created.title ?? DEFAULT_BSIM_WORKSPACE_DIR,
+    created: true,
+  };
+}
+
+/**
+ * Bootstrap a dedicated default workspace on a fresh empty DSH home.
+ * Never mutates an existing home with workspaces or sessions.
+ * @param {any} ctx
+ * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null, homedir?: string, platform?: string }} [options]
+ */
+export async function bootstrapDefaultWorkspace(ctx, options = {}) {
+  const env = options.env ?? process.env;
+  const enabled = typeof options.enabled === 'boolean'
+    ? options.enabled
+    : !OFF.test(String(env.BSIM_AUTO_DEFAULT_WORKSPACE ?? '').trim());
+  if (!enabled) return { workspace: null, source: null, reason: 'disabled' };
+
+  const registry = hostService(ctx, 'workspaceRegistry');
+  if (!registry || (typeof registry.create !== 'function' && typeof registry.initializeDefault !== 'function')) {
+    return { workspace: null, source: null, reason: 'no-registry' };
+  }
+  if (await hasExistingHostHistory(ctx, registry)) {
+    return { workspace: null, source: null, reason: 'not-empty' };
+  }
+
+  const home = effectiveHome(options);
+  const configured = configuredStartupWorkspace(env, home);
+  const source = configured ? configured.source : 'default';
+  const target = configured
+    ? configured.path
+    : assertWorkspace(defaultBsimWorkspacePath(options), { packRoot: packRoot(), home, create: true });
+
+  let entity = null;
+  if (typeof registry.initializeDefault === 'function') {
+    entity = await registry.initializeDefault(async () => target);
+  } else {
+    entity = await registry.create(target);
+  }
+  if (!entity) {
+    return { workspace: null, source: null, reason: 'not-empty' };
+  }
+  const workspace = {
+    workspaceId: entity.id ?? entity.workspaceId,
+    path: entity.path,
+    title: entity.title ?? path.basename(target),
+  };
+  log(ctx, 'info', `bizsim: registered initial workspace ${workspace.title} (${source})`);
+  return { workspace, source, reason: 'bootstrapped' };
+}
+
+/**
+ * Wait for DSH's `workspaceRegistry` + `sessions` services and bootstrap
+ * `default-bsim-workspace` on a fresh home once. Best-effort: never fails boot.
+ * @param {any} ctx
+ * @param {{ enabled?: boolean, env?: Record<string, string | undefined>, home?: string, documentsDir?: string | null }} [config]
+ */
+export function installDefaultWorkspaceBootstrap(ctx, config = {}) {
+  const options = {
+    enabled: typeof config?.enabled === 'boolean' ? config.enabled : undefined,
+    env: config?.env,
+    home: config?.home,
+    documentsDir: config?.documentsDir,
+  };
+  if (typeof ctx?.inject !== 'function') return undefined;
+  return ctx.inject(['workspaceRegistry', 'sessions'], async (child) => {
+    await bootstrapDefaultWorkspace(child, options).catch((error) => {
+      log(child, 'warn', `bizsim: default workspace bootstrap skipped (${error?.message ?? error})`);
+    });
+  });
+}

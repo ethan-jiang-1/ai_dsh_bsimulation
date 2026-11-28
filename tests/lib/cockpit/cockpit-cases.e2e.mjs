@@ -51,7 +51,7 @@ function runRow(result, runDir) {
 function caseHandler(extras = {}) {
   const routes = new Map();
   registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } }, ...extras });
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/session/enter']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
 

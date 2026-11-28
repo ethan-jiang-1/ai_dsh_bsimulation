@@ -132,10 +132,12 @@ prints the token URL. A healthy recorded server is reused as-is, so the launcher
 never starts a second host on the dev home and the URL stays stable; `--restart`
 replaces it. A cold start picks the first free port from 3132, waits for the
 URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
-present) with `BSIM_WORKSPACE` set. The install step runs only when the profile
-or its link is missing. `--overlays` adds the two dev-only overlays; a launch
-with them is not product evidence (P6). `--json` prints one object, including
-`mode` (`built`, `source`, or `external`).
+present) with `BSIM_WORKSPACE` set (defaulting to the gitignored
+`runtime/default-bsim-workspace` so dev runs do not pollute the repository root
+or host `~/Documents`; pass `--workspace <dir>` to override). The install step
+runs only when the profile or its link is missing. `--overlays` adds the two
+dev-only overlays; a launch with them is not product evidence (P6). `--json`
+prints one object, including `mode` (`built`, `source`, or `external`).
 
 `bash tools/dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
 agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first

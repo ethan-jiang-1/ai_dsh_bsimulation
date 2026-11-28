@@ -138,11 +138,18 @@ is legacy and rejected. DSH's file sandbox is `workspace-write`, so the project
 one to open, not the run.
 
 The **Cases** page reads registered project workspaces from DSH's `workspaces`
-registry and offers the folder picker when none is registered, while Run
-settings falls back to `GET /bizsim/workspace` (`BSIM_WORKSPACE` → the setup
-record → `null`) when no session workspace is active. A dedicated profile's
-first page opens DSH's default workspace under `<home>/workspace-documents/...`,
-not the project; that directory is DSH's first-use workspace, not your data.
+registry and offers both one-click `default-bsim-workspace` setup and the folder
+picker when no cases are present, while Run settings falls back to
+`GET /bizsim/workspace` (`BSIM_WORKSPACE` → the setup record → `null`) when no
+session workspace is active. On a fresh home with an empty workspace registry
+and no sessions, the pack bootstraps `<Documents>/deepseek-harness/default-bsim-workspace`
+(or an existing valid `BSIM_WORKSPACE` / setup workspace; disable with
+`BSIM_AUTO_DEFAULT_WORKSPACE=0`) via `ctx.workspaceRegistry` so first launch
+lands in an isolated BizSim workspace with full `runs/_run-settings.json` and
+interface `locale` sync instead of DSH's generic `default-workspace`. Existing
+homes that already opened DSH's generic `default-workspace` keep their files and
+cases untouched and receive a one-click switch button in Cockpit Settings and
+Cases.
 `bsim list` and `bsim index` resolve `--workspace` → `BSIM_WORKSPACE` → the
 setup record (when `DSH_HOME`/`BSIM_HOME` is set) → the nearest ancestor whose
 `runs/` qualifies, and fail with the three next commands when none resolves;

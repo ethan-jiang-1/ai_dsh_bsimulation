@@ -33,7 +33,7 @@ function settings(overrides = {}) {
 }
 
 /** Boot the real bundle with a fake host context and return its registrations. */
-function boot({ locale = 'zh' } = {}) {
+function boot({ locale = 'zh', uiWorkspace = undefined } = {}) {
   const runtime = hooksRuntime();
   const exported = loadBundle(runtime.React);
   const registrations = [];
@@ -65,7 +65,7 @@ function boot({ locale = 'zh' } = {}) {
     workspaces: {
       list: { getSnapshot: () => ({ items: [], phase: 'ready', state: 'idle', error: null }), subscribe: () => () => {} },
     },
-    get: () => undefined,
+    get: (name) => (name === 'uiWorkspace' ? uiWorkspace : undefined),
     sidebarRightTabs: { register: () => () => {} },
     sidebarRight: { openTab: () => {} },
     slots: {
@@ -880,6 +880,102 @@ test('DSH Documents default-workspace and directories containing .desk/state.jso
     assert.doesNotMatch(textOf(expand(projTabTree)), /is a run set|Unavailable/, 'regular project with .desk/state.json must load default settings cleanly');
   } finally {
     globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+    fs.rmSync(tmpDocs, { recursive: true, force: true });
+  }
+});
+
+test('default-bsim-workspace supports run-settings + locale sync and default-workspace offers one-click switch', async () => {
+  const tmpDocs = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-default-bsim-ws-'));
+  const docsGenericWs = path.join(tmpDocs, 'Documents', 'deepseek-harness', 'default-workspace');
+  const docsBsimWs = path.join(tmpDocs, 'Documents', 'deepseek-harness', 'default-bsim-workspace');
+  fs.mkdirSync(docsGenericWs, { recursive: true });
+  fs.mkdirSync(docsBsimWs, { recursive: true });
+  const routes = new Map();
+  const openedWorkspaces = [];
+  const registry = {
+    list: () => [],
+    resolveByPath: async () => undefined,
+    create: async (target) => ({ id: 'ws-bsim-1', path: fs.realpathSync(target), title: path.basename(target), sessionIds: [] }),
+  };
+  registerCockpitRoutes({
+    get: (name) => (name === 'workspaceRegistry' ? registry : undefined),
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+  });
+  const settingsHandler = routes.get('/bizsim/run-settings');
+  const defaultWsHandler = routes.get('/bizsim/workspace/default');
+  assert.ok(defaultWsHandler, '/bizsim/workspace/default route must exist');
+
+  const prevDocs = process.env.BSIM_DOCUMENTS_DIR;
+  process.env.BSIM_DOCUMENTS_DIR = path.join(tmpDocs, 'Documents');
+  const b = boot({
+    locale: 'en',
+    uiWorkspace: {
+      openWorkspace: async (workspaceId, _beforeOpen, options) => {
+        openedWorkspaces.push({ workspaceId, options });
+      },
+    },
+  });
+  const calls = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const bodyText = options.body ? String(options.body) : '';
+    calls.push({ url: String(url), method });
+    const handler = String(url).startsWith('/bizsim/workspace/default') ? defaultWsHandler : settingsHandler;
+    const req = bodyText
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url) });
+    const out = { status: 0, body: '' };
+    await handler(req, {
+      writeHead: (status) => { out.status = status; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    return {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      json: async () => JSON.parse(out.body || '{}'),
+    };
+  };
+  try {
+    // 1. default-bsim-workspace reads/writes settings and syncs locale: 'en'
+    const entryEl = b.entry.component({
+      ...propsWithCwd(docsBsimWs),
+      locale: () => 'en',
+      label: 'Settings',
+      title: 'Run settings',
+      open: () => {},
+    });
+    const tabEl = b.tab.component({ ...propsWithCwd(docsBsimWs), locale: () => 'en' });
+    const [entryTree, tabTree] = await settleAll(b.runtime, [
+      { Component: entryEl.type, props: entryEl.props },
+      { Component: tabEl.type, props: tabEl.props },
+    ]);
+    await flushSettings();
+    assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'default-bsim-workspace must load settings normally');
+    assert.doesNotMatch(textOf(expand(tabTree)), /No workspace/, 'default-bsim-workspace must render the settings form');
+    const persisted = JSON.parse(fs.readFileSync(path.join(docsBsimWs, 'runs', '_run-settings.json'), 'utf8'));
+    assert.equal(persisted.locale, 'en', 'interface locale must persist into default-bsim-workspace/runs/_run-settings.json');
+
+    // 2. generic default-workspace renders one-click switch button wired through registration.mjs
+    const genericTabEl = b.tab.component({
+      ...propsWithCwd(docsGenericWs),
+      locale: () => 'en',
+    });
+    const [genericTree] = await settleAll(b.runtime, [
+      { Component: genericTabEl.type, props: genericTabEl.props },
+    ]);
+    await flushSettings();
+    const expanded = expand(genericTree);
+    const switchBtn = nodes(expanded).find((node) => node.type === 'button' && /default-bsim-workspace/.test(textOf(node)));
+    assert.ok(switchBtn, 'SettingsTab on generic default-workspace must offer one-click switch to default-bsim-workspace');
+    await switchBtn.props.onClick();
+    await flushSettings();
+    assert.ok(calls.some((call) => call.url === '/bizsim/workspace/default' && call.method === 'POST'));
+    assert.deepEqual(openedWorkspaces, [{ workspaceId: 'ws-bsim-1', options: { agentPreset: 'lead' } }]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs;
     b.runtime.dispose();
     fs.rmSync(tmpDocs, { recursive: true, force: true });
   }

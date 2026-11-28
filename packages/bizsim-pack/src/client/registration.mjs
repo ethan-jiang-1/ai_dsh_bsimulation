@@ -7,7 +7,7 @@ import { mountEnhancements } from './enhancements.mjs';
 import { BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
-import { chooseProject, installViewerReuseGuard, openCase } from './surfaces/actions.mjs';
+import { chooseProject, installViewerReuseGuard, openCase, useDefaultBsimWorkspace } from './surfaces/actions.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './surfaces/ambient.mjs';
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
@@ -108,6 +108,9 @@ import { resetSettings } from './settings.mjs';
           }],
         });
       }, 'bizsim-cockpit: tab type');
+      var switchToDefaultWorkspace = function () {
+        return useDefaultBsimWorkspace(ctx);
+      };
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
@@ -117,6 +120,7 @@ import { resetSettings } from './settings.mjs';
               localeSubscribe: localeSubscribe,
               openDocument: openDocument,
               openResource: openResource,
+              onUseDefaultWorkspace: switchToDefaultWorkspace,
             }));
           });
         });
@@ -171,6 +175,7 @@ import { resetSettings } from './settings.mjs';
               openCase: openSelected,
               openDocument: openDocument,
               onNewSimulation: onNewSimulation,
+              onUseDefaultWorkspace: switchToDefaultWorkspace,
               pickProject: function () { return chooseProject(ctx); },
             }));
           });

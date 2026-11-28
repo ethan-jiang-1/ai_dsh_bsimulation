@@ -21,7 +21,7 @@
 # Usage:
 #   pnpm dev:gui [start|status|stop|restart] [options]
 #     --port <n>         preferred port (default 3132, then upward to 3162)
-#     --workspace <dir>  BizSim workspace (default: this repository)
+#     --workspace <dir>  BizSim workspace (default: runtime/default-bsim-workspace)
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
 #     --source           force the tsx source CLI even when the built CLI exists
 #     --dsh-bin <path>   use an installed dsh for profile/install/launch (fresh clone without vendor dist)
@@ -44,7 +44,7 @@ PACK="$ROOT/packages/bizsim-pack"
 
 action=start
 port=""
-workspace="$ROOT"
+workspace="$ROOT/runtime/default-bsim-workspace"
 workspace_set=0
 reuse=1
 verify=0
@@ -91,11 +91,17 @@ if [ "$port" = "3080" ]; then
   die "3080 is the global GUI; pick another port"
 fi
 
-case "$workspace" in
-  /*) ;;
-  *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
-esac
-[ -d "$workspace" ] || die "workspace is not a directory: $workspace"
+if [ "$workspace_set" = "0" ]; then
+  if [ "$action" = "start" ] || [ "$action" = "restart" ]; then
+    mkdir -p "$workspace" || die "could not create default dev workspace: $workspace"
+  fi
+else
+  case "$workspace" in
+    /*) ;;
+    *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
+  esac
+  [ -d "$workspace" ] || die "workspace is not a directory: $workspace"
+fi
 
 resolve_path_bin() {
   local name="$1" dir candidate old_ifs="$IFS" had_noglob=0

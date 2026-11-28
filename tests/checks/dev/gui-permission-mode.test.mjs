@@ -35,3 +35,11 @@ test('the persisted mode file lives under the gitignored runtime tree', () => {
   assert.match(ignore, /^runtime\/\*$/m, 'runtime/ must stay ignored');
   assert.match(ignore, /^!runtime\/harness-home\/$/m, 'the tracked dev-home markers stay explicit');
 });
+
+test('the dev launcher defaults workspace to runtime/default-bsim-workspace instead of repo root', () => {
+  const help = gui(['--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /runtime\/default-bsim-workspace/);
+  const script = fs.readFileSync(path.join(ROOT, 'tools/dev/gui.sh'), 'utf8');
+  assert.match(script, /workspace="\$ROOT\/runtime\/default-bsim-workspace"/);
+});

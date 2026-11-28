@@ -9,6 +9,7 @@ import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
 import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 import { installCredentialInheritance } from './host/credentials.mjs';
+import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 import { installSessionLink } from './host/session-link.mjs';
 import { resolveRunForSession } from './host/workspace.mjs';
@@ -55,6 +56,10 @@ export function apply(ctx, config = {}) {
   // a composition with no seam (headless) leaves this fiber waiting, which is
   // how the optional cockpit route already behaves.
   installCredentialInheritance(ctx, config?.credentials);
+
+  // Isolate a fresh home onto default-bsim-workspace (or configured workspace)
+  // before DSH's first-use flow falls back to generic default-workspace.
+  installDefaultWorkspaceBootstrap(ctx, config?.defaultWorkspace);
 
   // Present receipts travel with the case; the log remains the fallback.
   installPresentReceipts(ctx);

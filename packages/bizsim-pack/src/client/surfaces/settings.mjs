@@ -107,9 +107,40 @@ import { fill, tr } from '../style.mjs';
         save(next);
       };
 
+      var switchState = React.useState({ busy: false, error: null });
+      var switching = switchState[0];
+      var setSwitching = switchState[1];
+      var switchToDefault = function () {
+        if (switching.busy || typeof props.onUseDefaultWorkspace !== 'function') return;
+        setSwitching({ busy: true, error: null });
+        Promise.resolve().then(function () { return props.onUseDefaultWorkspace(); }).then(function () {
+          setSwitching({ busy: false, error: null });
+        }).catch(function (error) {
+          setSwitching({ busy: false, error: error && error.message ? error.message : String(error) });
+        });
+      };
+
       var body = null;
       if (!workspace || view.unavailable) {
-        body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
+        var canSwitchDefault = view.unavailable === 'dsh-default-workspace' && typeof props.onUseDefaultWorkspace === 'function';
+        body = React.createElement('div', null,
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace')),
+          view.unavailable === 'dsh-default-workspace'
+            ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.dshDefaultWorkspace'))
+            : null,
+          canSwitchDefault
+            ? React.createElement('div', { style: { marginTop: 8 } },
+              React.createElement(DshButton, {
+                type: 'button',
+                variant: 'primary',
+                size: 'sm',
+                disabled: switching.busy,
+                onClick: switchToDefault,
+              }, switching.busy ? tr(t, 'settings.switchingWorkspace') : tr(t, 'settings.useDefaultBsimWorkspace')))
+            : null,
+          switching.error
+            ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.switchFailed') + ': ' + switching.error)
+            : null);
       } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
       } else if (view.error) {

@@ -149,9 +149,15 @@ async function bootProfile(homeDir) {
     resolvedDshBin ? args : ['--import', 'tsx/esm', sourceCli, ...args],
     {
       cwd: root,
-      // The smoke is keyless and hermetic: a credential inheritance would
-      // read the user's default home, which this check promises not to touch.
-      env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir, BSIM_INHERIT_CREDENTIALS: '0' },
+      // The smoke is keyless and hermetic: credential inheritance and default
+      // workspace bootstrap must not read or write the user's host home/Documents.
+      env: {
+        ...process.env,
+        NODE_V8_COVERAGE: '',
+        DSH_HOME: homeDir,
+        BSIM_INHERIT_CREDENTIALS: '0',
+        BSIM_AUTO_DEFAULT_WORKSPACE: '0',
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );

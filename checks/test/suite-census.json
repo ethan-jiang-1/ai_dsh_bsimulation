@@ -39,7 +39,7 @@
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
@@ -367,7 +367,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 12
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
@@ -387,7 +387,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 21
+      "tests": 23
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -563,7 +563,7 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 32
+      "tests": 33
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
@@ -603,7 +603,7 @@
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/evidence/trace-run.spec.mjs": {
       "lane": "spec",
@@ -627,7 +627,7 @@
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
-      "tests": 36
+      "tests": 37
     },
     "tests/lib/gates/candidate-plan.e2e.mjs": {
       "lane": "e2e",
@@ -663,11 +663,11 @@
     },
     "tests/lib/gates/pev-contract.e2e.mjs": {
       "lane": "e2e",
-      "tests": 4
+      "tests": 5
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
-      "tests": 13
+      "tests": 14
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
@@ -680,6 +680,10 @@
     "tests/lib/host/host-credentials.spec.mjs": {
       "lane": "spec",
       "tests": 20
+    },
+    "tests/lib/host/host-default-workspace.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",
@@ -719,7 +723,7 @@
     },
     "tests/lib/method/research.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/run/adoption-guard.e2e.mjs": {
       "lane": "e2e",

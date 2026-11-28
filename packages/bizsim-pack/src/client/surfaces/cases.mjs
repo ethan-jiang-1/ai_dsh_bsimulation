@@ -188,6 +188,9 @@ export function Cases(props) {
   var pickState = React.useState({ busy: false, error: null, canceled: false, workspace: null });
   var picking = pickState[0];
   var setPicking = pickState[1];
+  var defaultWsState = React.useState({ busy: false, error: null });
+  var switchingDefault = defaultWsState[0];
+  var setSwitchingDefault = defaultWsState[1];
   var pickGuardRef = React.useRef({ mounted: true, timer: null, seq: 0 });
   React.useEffect(function () {
     var guard = pickGuardRef.current;
@@ -260,11 +263,24 @@ export function Cases(props) {
       React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.entryHint')),
       React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
       React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickHint')),
-      React.createElement('div', { style: { marginTop: 8 } },
+      React.createElement('div', { style: { marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' } },
+        typeof props.onUseDefaultWorkspace === 'function'
+          ? React.createElement(DshButton, {
+            type: 'button', variant: 'primary', size: 'sm', disabled: switchingDefault.busy,
+            onClick: function () {
+              if (switchingDefault.busy) return;
+              setSwitchingDefault({ busy: true, error: null });
+              Promise.resolve().then(function () { return props.onUseDefaultWorkspace(); }).then(function () {
+                setSwitchingDefault({ busy: false, error: null });
+                retry();
+              }).catch(function (error) {
+                setSwitchingDefault({ busy: false, error: error && error.message ? error.message : String(error) });
+              });
+            },
+          }, switchingDefault.busy ? tr(t, 'settings.switchingWorkspace') : tr(t, 'settings.useDefaultBsimWorkspace'))
+          : null,
         React.createElement(DshButton, {
-          type: 'button',
-          variant: 'primary',
-          size: 'sm',
+          type: 'button', variant: typeof props.onUseDefaultWorkspace === 'function' ? 'outline' : 'primary', size: 'sm',
           disabled: picking.busy || typeof props.pickProject !== 'function',
           onClick: function () {
             if (picking.busy || typeof props.pickProject !== 'function') return;
@@ -319,6 +335,7 @@ export function Cases(props) {
             });
           },
         }, picking.busy ? tr(t, 'cases.picking') : tr(t, 'cases.pickProject'))),
+      switchingDefault.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.switchFailed') + ': ' + switchingDefault.error) : null,
       picking.canceled ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickCanceled')) : null,
       picking.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'cases.pickFailed') + ': ' + picking.error) : null,
       joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
