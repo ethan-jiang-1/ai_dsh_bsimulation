@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Thirty-three `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Thirty-four `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -32,6 +32,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
 | `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
 | `data-card.spec.mjs` | every card table carries the ten per-fact columns |
+| `defensive-coverage.spec.mjs` | host, CLI, and client fail-closed guards reject malformed inputs and degraded filesystem states |
 | `distribution-contract.spec.mjs` | guide 68 names the six distribution axes with an owner each |
 | `doc-contract.spec.mjs` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |

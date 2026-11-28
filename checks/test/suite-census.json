@@ -397,6 +397,10 @@
       "lane": "spec",
       "tests": 4
     },
+    "tests/contracts/defensive-coverage.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
+    },
     "tests/contracts/distribution-contract.spec.mjs": {
       "lane": "spec",
       "tests": 8
