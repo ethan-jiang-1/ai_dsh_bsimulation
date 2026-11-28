@@ -2,10 +2,12 @@
 
 > Read when: you are changing the client surfaces or the host projection.
 
-One read-only projection feeds two native surfaces: a compact right-sidebar
-`Brief` and a full `conversation.view` `Decision`. The cockpit never writes a
-run file, never scans a runs root, never adds a second HITL answer path, and
-never duplicates the Team task board.
+One read-only projection feeds the cockpit surfaces: the unified right-sidebar
+`BizSim Cockpit` hub (`Brief`, `Process`, and `Run settings`), the left-sidebar
+`Cases` Master-Detail preview, the full `conversation.view` `Decision`, and
+read-only ambient conversation perception slots. The cockpit never writes a run
+file, never scans a runs root, never adds a second HITL answer path, and never
+duplicates the Team task board.
 
 ## Host projection
 
@@ -13,7 +15,8 @@ never duplicates the Team task board.
 
 ```text
 run { id, path, type, iteration, schema, updated_at, as_of },
-readiness { completeness, evidence, judgments, state },
+session ('linked' | 'unlinked'),
+readiness { completeness, evidence, judgments, state, missing[], errors[] },
 brief { ...the DECISION.json shape, or null... },
 missing [{ field, why, owner_file, next_action }],
 process { level, steps[], refusals[], gates[], conditions[] },
@@ -28,8 +31,8 @@ legacy,
 errors[]
 ```
 
-`legacy` is `run_schema_version < 9`; a v9 run without the brief is `not_ready`
-with `missing: ["brief"]`, never legacy. A truncated `DECISION.json` returns
+`legacy` is `run_schema_version < 9`; a v9+ run without the brief is `not_ready`
+with `missing: [{ field: "brief", ... }]`, never legacy. A truncated `DECISION.json` returns
 `brief: null` + `errors[]`, not a 500. The projection reads no cache and writes
 nothing.
 
@@ -62,7 +65,7 @@ registry row whose path is a run is legacy and is not a project workspace.
 ## Client surfaces
 
 `client/client.js` is the pack's prebuilt client bundle. It injects
-`slots`, `sessions`, `sidebarRightTabs`, `locale`, and `workspaces`.
+`slots`, `sessions`, `sidebarRightTabs`, `sidebarRight`, `locale`, and `workspaces`.
 
 - **Unified right-sidebar `BizSim Cockpit` (`SegmentedTabs`)**: the single
   right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 so
@@ -77,15 +80,19 @@ registry row whose path is a run is legacy and is not a project workspace.
   promoted from the narrow right rail to left-sidebar `sidebar.panellist`
   (`dsh-bizsim-cases`, icon `BizSimMark`) + full-width `main` Master-Detail
   panel (`ui-schedule` pattern). Left pane holds the D145-compliant New session
-  action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`, with
-  `createNewCase` fallback), status filter pills, `Input` search, and
+  action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`,
+  falling back to `sessions.create({ workspaceId, agentPreset: 'lead' })` +
+  `uiWorkspace.openSession`, then `chooseProject`, never `/bizsim/cases/new`),
+  status filter pills, `Input` search, and
   workspace-grouped rows; right pane renders a live read-only Brief preview on
   selection. It still lists **project workspaces**, joins each project to the
   bounded `/bizsim/cases` response, opens runs via `sessions.create({
   workspaceId, agentPreset: 'lead' })` + `POST /bizsim/session/enter` +
   `uiWorkspace.openSession`, never scans `runs/`, and never registers a run as
   a workspace. Rows group as `待你决定`, `进行中`, and `已关闭`.
-- **One shell**: both sidebar bodies render through `CockpitShell` — a
+- **One shell**: the right-sidebar `CockpitHub` renders through `CockpitShell`
+  (while `Cases` renders its full-width `main` Master-Detail `<section>` with
+  independently scrolling panes) — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px
   inset, 720px reading column, `overscroll-behavior:contain`,
   `scrollbar-gutter:stable`). The host `.tabBody` clips and never scrolls, so
@@ -157,7 +164,8 @@ registry row whose path is a run is legacy and is not a project workspace.
   right-sidebar expand per bound session.
 
 `dsh.client` in `packages/bizsim-pack/package.json` declares the bundle and its
-sidebar/renderer/session/conversation package edges. The pack remains the only
+sidebar/renderer/session/conversation/locale/workspace-controller/ui-workspace
+package edges. The pack remains the only
 client owner; no shell fork and no global DSH change.
 
 ## Brand

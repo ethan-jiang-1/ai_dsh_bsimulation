@@ -27,11 +27,12 @@ green, an empty input is a failure whose message names what it looked for, and a
 changed predicate ships a fixture that proves it can go red. `static-shapes`
 fails an empty product file list for this reason.
 
-`static-shapes` is a lax `tsc --checkJs` over the shipped `.mjs`/`.js`:
-`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`.
-It includes the host, CLI, and client modules; it excludes the generated
-`client.js` bundle and vendor. It catches an unknown property, a call-site option, or an
-unused local/parameter, not every type error; runtime validators stay the authority. `pnpm typecheck` runs the same check without the other gates.
+`static-shapes` runs `tsc --checkJs` over the shipped `.mjs`/`.js` (excluding the
+generated `client.js` bundle and vendor) in two passes: a baseline pass
+(`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`) over
+every product file, plus a mandatory `--strictNullChecks` pass over the core host,
+CLI, lib, and client floor (`STRICT_FILES` in `checks/gates/static-shapes.mjs`).
+Runtime validators stay the authority; `pnpm typecheck` runs both passes without the other gates.
 
 `complexity` counts each function's own-body decisions (nested functions are
 separate) against `max` in `checks/quality/complexity-budget.json`. The
@@ -82,7 +83,7 @@ floor is 85.5. A file that exceeds its ledger fails naming the lines; a file
 missing from the ledger with uncovered lines is a reviewed gap (`--update`
 records it); a stale path or an exemption without a reason and a removal
 condition fails. `test:coverage:client` writes `lcov-client.info` and
-`posttest:coverage:client` runs the same gate for the 18 client modules (5-line
+`posttest:coverage:client` runs the same gate for the client modules under `src/client/` (5-line
 allowance, total client branch floor 66). Percentages are printed, not gated:
 identical runs moved branch percentages by 1–12pp while line sets moved by two
 lines.
@@ -95,7 +96,7 @@ and the latest ten successes. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
 
 Local gates are tiered: the pre-commit hook runs `verify:fast`; pre-push runs
-`verify` + `test` + `test:mutants`; CI runs `verify` + `test:coverage`. The real
+`verify` + `test` + `test:mutants`; CI runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke`. The real
 tarball install has one owner, `pack-install` in `pnpm verify`; the test suite
 does not re-run it.
 

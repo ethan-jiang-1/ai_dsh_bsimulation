@@ -11,10 +11,12 @@ pnpm bsim init --workspace . --slug example --bp tests/fixtures/bp/sample.md --t
 pnpm bsim status runs/case-example
 ```
 
-A v8 init contains L0, the intake frame, the run-wide ledgers, and scaffolds; the
-Basis, scenarios, assessment, and panel artifacts are written by the phase skill
-when the phase starts. `structure` checks the current phase's set; v7 runs keep
-the old list.
+A v8+ init (current schema: v11) contains L0, the intake frame (including
+`## Run posture` in `frame/GOAL.md` for v11), the run-wide ledgers, and
+scaffolds; the Basis, scenarios, assessment (`ASSESSMENT.md` +
+`DECISION.json`), and panel artifacts are written by the phase skill when the
+phase starts. `structure` checks the current phase's set; v7 runs keep the old
+list.
 
 Start the dev Web GUI with `pnpm dev:gui` (one command; see
 [dev-environment](../engineering/dev-environment.md#start-the-isolated-dev-gui)), select the project
@@ -27,15 +29,18 @@ map is `README.md`; the phase contract is `reference/PHASES.md`.
 
 Flow:
 
-1. H0: fill `frame/GOAL.md`, record `frame_run confirm`, → `framed`
+1. H0: fill `frame/GOAL.md` (including `## Run posture`) and `RUN.md`
+   `## Decision question`, record `frame_run confirm`, → `framed`
 2. Basis + source ledger → record `basis_authorize approve` with
    `./bin/bsim digest` → `simulated`
-3. simulation + red team + panel + PEV-A → `reviewed`
+3. simulation + red team + panel + PEV-A + `assessment/DECISION.json` → `reviewed`
 4. H1: record `review_route finalize / candidates / stop`
-5. candidates + PEV-C → `validated`
-6. H2 adopt / revise / reject at the review route (`validated` for a candidate
-   run; `reviewed` for a quick_review); FINAL → `advance --to closed` → `present`
-   → `publish` (publish verifies the present record)
+5. `candidate_selection` (`--candidate <id>` or `--candidates <id,id,...>`) +
+   candidates + PEV-C → `validated`
+6. H2 adopt / revise / alternative / reject at the review route (`validated`
+   for a candidate run; `reviewed` for a finalize/quick_review route); author
+   `FINAL.md` + `./bin/bsim brief . --write` → `advance --to closed` →
+   `present` → `publish` (publish verifies the present record)
 
 For headless runs, H0 can be answered from `human/ANSWERS.json` (H0-only; copy
 `human/ANSWERS.example.json`, set `operatorSupplied: true`). The `selected`
@@ -74,7 +79,8 @@ source map; key judgments and the map cite only settled D-IDs. FINAL may be
 written from `reviewed` once H2 exists.
 
 Derived metrics: a `## Derived Metrics` row names a closed `formula_ref`
-(`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`) and a
+(`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`,
+`calc.human_efficiency.v1`) and a
 matching `scenarios/model.json` entry whose `inputs` map each parameter to a
 `B-*`. Run `bsim calc <run>`; the scenario gate recomputes and compares the
 JSON/Markdown output and unit. Do not hand-write a derived number.

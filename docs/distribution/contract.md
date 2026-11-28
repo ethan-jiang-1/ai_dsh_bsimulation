@@ -41,7 +41,7 @@ The product's data CLI (`bsim`) is an **operator tool**, not a launch entry and
 not an install channel. It reads and writes the run set under the user's
 project; it never starts a server, never installs the pack, and never edits a
 profile patch. It may create the bare web profile when it is missing. `bsim start` is a thin bootstrap: it resolves the workspace, sets
-`BSIM_WORKSPACE`, and `exec`s `dsh --profile bizsim`. The only supported launch
+`BSIM_WORKSPACE`, and spawns `dsh --profile bizsim` (forwarding signals and exit status). The only supported launch
 is the named profile.
 
 ## The supported path
@@ -87,7 +87,7 @@ condition that retires it.
 | Deviation | Instead of | Why | Retires when |
 |---|---|---|---|
 | `bsim` data CLI ships in the bundle and runs from the pack directory | a pure bundle with no command | the product's state writer, gates and export must run without a model turn and outside the Host process | the Host exposes the same operations as services/tools |
-| `bsim start` thin bootstrap | telling users to type `dsh --profile bizsim` | it resolves the workspace and sets `BSIM_WORKSPACE`; it execs native `dsh` and writes no state | the client reads the workspace from DSH config without a bootstrap |
+| `bsim start` thin bootstrap | telling users to type `dsh --profile bizsim` | it resolves the workspace and sets `BSIM_WORKSPACE`; it spawns native `dsh` and writes no state | the client reads the workspace from DSH config without a bootstrap |
 | `$DSH_HOME/bizsim/setup.json` | profile config only | the CLI runs outside the Host process, so `ctx.storageDomain` is unreachable; the record must be a plain file | DSH offers an out-of-process state API |
 | five private DSH-format adapters ([pack-conformance §4](pack-conformance.md#4-deliberate-exceptions)) | Host services | the CLI has no in-process access to session persistence, profile patch, home resolution, or atomic append, and `credentials-local` exposes no cross-home key enumeration | DSH offers out-of-process read/write surfaces and cross-home credential enumeration |
 

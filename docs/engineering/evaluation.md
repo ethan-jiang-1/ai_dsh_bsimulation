@@ -15,7 +15,7 @@ remains human-owned (CHARTER §6).
 
 | Face | Proves | Owner | Evidence status | Evidence class | Minimum check |
 |---|---|---|---|---|---|
-| L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor declared in `checks/test/run.mjs` |
+| L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` + `pnpm test:coverage:client` hold the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.mjs` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs`; static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. |
 | L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
@@ -96,11 +96,14 @@ and a page screenshot is evidence of rendering and input, not of model quality.
 [T-023](../../openspec/triggers.md); the machine faces behind it are green. Run it
 on the workspace-entry baseline:
 
-1. **Choose the project.** Open the BizSim tab with no registered workspace;
-   `选择项目目录` must accept an existing folder, and Cancel must write nothing.
-2. **Start from that workspace.** The new-simulation screen must state, before
-   any field, what BizSim evaluates, needs, delivers, and who decides; a blocked
-   submit must name the missing input.
+1. **Choose the project.** Open the left-sidebar **Cases** (`案件`) page with no
+   registered workspace: the empty state states what BizSim evaluates, needs,
+   delivers, and who decides; `选择项目目录` must accept an existing folder, and
+   Cancel must write nothing.
+2. **Start from that workspace.** Start a new session (`新建会话`) with the
+   `BizSim Lead` preset in that project workspace and paste the BP; the Lead
+   initializes the case and presents the H0 card confirming question, posture,
+   and scope, naming or marking `missing` any missing input instead of guessing.
 3. **Drive one run to delivery.** Question + BP + type → H0/H1/H2 → `FINAL.md` →
    `present` → `publish`, with artifacts under `<workspace>/runs/case-<slug>/`.
 

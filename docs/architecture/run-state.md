@@ -146,6 +146,7 @@ the table.
   "basis_digest": "64-hex | null",
   "active_decision": "string | null",
   "active_candidate": "string | null",
+  "comparison_round": "integer >= 1 (optional; set on multi-candidate selection)",
   "session_id": "session-… | null",
   "created_at": "ISO-8601",
   "updated_at": "ISO-8601",
@@ -164,21 +165,26 @@ invocations:
 bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--language <zh|en>] [--question <text>]
 bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
-bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
+bsim decide <runDir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition|block_disposition> --option <...> [--owner human|operator] [--candidate <id>] [--candidates <id,id,id>] [--digest <64-hex>] [--authorize-candidates] [--note <text>]
 bsim publish <runDir>
 ```
 
-`list`, `index`, `doctor`, and `start` resolve a workspace from `--workspace`,
-then `BSIM_WORKSPACE`, then the selected setup record, then the nearest ancestor
-whose `runs/` qualifies, and fail with the next commands when none resolves.
-`init` requires `--workspace`, and `setup` records an existing project.
+`list` and `index` resolve a workspace from `--workspace`, then
+`BSIM_WORKSPACE`, then the selected setup record (when `DSH_HOME` or
+`BSIM_HOME` is set), then the nearest ancestor whose `runs/` qualifies, and fail
+with the next commands when none resolves. `start` uses the same order to set
+`BSIM_WORKSPACE` when available and still launches `dsh` when none resolves;
+`doctor` checks `--workspace` → `BSIM_WORKSPACE` → `setup.json` without an
+ancestor walk and warns when no workspace is configured. `init` requires
+`--workspace`, and `setup` records an existing project.
 `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` were removed in
 0.3.0; a legacy run enters a workspace only through `bsim adopt` (copy by
 default, `--move` explicit).
 
 `--gate` is required. `all` and `full` evaluate every gate (a maximal audit), not
-the phase set; a `quick_review` therefore reports `panel` and `trace` as not met
-by design. `check` never writes `state.json` or `CURRENT.md`; a failing `check`
+the phase set; a `quick_review` therefore reports `panel` as not met by design
+(`pev` and `plan` report not-applicable, while `trace` enforces the
+`quick_review` `analyst` + `critic` child set once linked). `check` never writes `state.json` or `CURRENT.md`; a failing `check`
 appends one FAIL row to `logs/checks.md` under `check:<gate>` (a pass appends
 nothing). `logs/checks.md` is append-only and is written by `init`, `advance`, `rerun`,
 `archive`/`restore`, `accept-pack`, `migrate-case`,
@@ -229,7 +235,8 @@ unchanged. No migration.
 ## Run record, list, and legacy
 
 `RUN_RECORD.md` is the write-once identity page written by `init` (`run_id`,
-`run_schema_version`, `created_with`, `agent_pack_name/version/digest`,
+`run_schema_version`, `created_with`,
+`agent_pack_name/version/digest/behavior_digest/assets_digest`,
 `created_at`, `run_type`, `bp_sha256`);
 `bsim` never rewrites it, and the structure gate fails a record that disagrees
 with `state.json`. `bsim list` reports every case in the resolved workspace

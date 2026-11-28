@@ -23,7 +23,9 @@ test('the README keeps the port and first-screen facts honest', () => {
   assert.doesNotMatch(readme, /3132 is the default/);
   assert.match(readme, /dsh default: 3080/i);
   assert.match(readme, /Start page/);
-  assert.match(readme, /Run process/);
+  assert.match(readme, /BizSim Cockpit/);
+  assert.match(readme, /\bProcess\b/);
+  assert.match(readme, /left sidebar has \*\*Cases\*\*/);
   assert.match(packReadme, /Run process/);
 });
 

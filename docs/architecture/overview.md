@@ -63,9 +63,9 @@ legacy session and is rejected; there is no compatibility branch.
 
 `state.json` remains the only mutable state and `bsim` the only writer. There is
 no shared mutable state between runs: a new question starts a new run, and a
-rerun stays in its run (D20, D32).
+rerun stays in its run (D32, D89).
 
-The run is portable, but not self-executing: a v10 run records the agent pack
+The run is portable, but not self-executing: a v10+ run records the agent pack
 identity, and `bin/bsim` resolves an installed pack rather than an absolute
 path. The DSH session log stays execution state, linked by
 `state.json#session_id`, never copied in; execution evidence is local to the DSH

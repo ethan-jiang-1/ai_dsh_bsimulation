@@ -47,7 +47,7 @@ dsh --profile bizsim --port 3132
 `<version>` is the release version; the generated
 [`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. After the
 profile restarts, `bsim setup` is optional: starting the product does not require
-it, the first screen asks for the project folder when no record exists, and it
+it, the Cases page offers `选择项目目录` when no workspace is registered, and it
 never installs the pack.
 
 `bsim setup`:
@@ -92,10 +92,10 @@ bsim="node $DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/c
 bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 ```
 
-`bsim start` is a thin bootstrap: it resolves the workspace, sets
-`BSIM_WORKSPACE`, and execs the native
-`dsh --profile bizsim --port <n> --no-open`. Without a workspace it still starts
-and the page asks for one.
+`bsim start` is a thin bootstrap: it resolves the workspace when available, sets
+`BSIM_WORKSPACE`, and spawns the native
+`dsh --profile bizsim --port <n> --no-open` (forwarding signals and exit status).
+Without a workspace it still starts and the page lets you pick a project folder.
 
 `bsim doctor` checks the `dsh` binary, home/profile identity, `<home>/.credentials.yaml`
 owner-only permissions (`0600`), pack version/digest, the official Agent Teams
@@ -124,8 +124,9 @@ cd /path/to/project/runs/case-<slug>
 
 `bsim init` creates `runs/`, the run-set marker and `.gitignore`, and one
 `case-<slug>/` bundle with `state.json`, `RUN_RECORD.md`, and the intake frame.
-It is an operator CLI action; the page's new-simulation route creates the same
-run through the host. `bsim list --workspace /path/to/project` and
+It is an operator CLI action; in the Web UI, starting a new Lead session and
+pasting a BP runs the same `bsim init` at H0 (`POST /bizsim/cases/new` remains
+for CLI/tests). `bsim list --workspace /path/to/project` and
 `bsim index --workspace /path/to/project` read the run set; the index is
 derived.
 
@@ -136,14 +137,18 @@ is legacy and rejected. DSH's file sandbox is `workspace-write`, so the project
 (and the run beneath it) is writable by the model; the project directory is the
 one to open, not the run.
 
-The page reads the startup workspace from `GET /bizsim/workspace`
-(`BSIM_WORKSPACE` → the setup record → `null`) and asks with the picker when it
-is empty. A dedicated profile's first page opens DSH's default workspace under
-`<home>/workspace-documents/...`, not the project; that directory is DSH's
-first-use workspace, not your data. `bsim list`, `bsim index`, `bsim doctor`,
-and `bsim start` resolve `--workspace` → `BSIM_WORKSPACE` → the setup record →
-the nearest ancestor whose `runs/` qualifies, and fail with the three next
-commands when none resolves.
+The **Cases** page reads registered project workspaces from DSH's `workspaces`
+registry and offers the folder picker when none is registered, while Run
+settings falls back to `GET /bizsim/workspace` (`BSIM_WORKSPACE` → the setup
+record → `null`) when no session workspace is active. A dedicated profile's
+first page opens DSH's default workspace under `<home>/workspace-documents/...`,
+not the project; that directory is DSH's first-use workspace, not your data.
+`bsim list` and `bsim index` resolve `--workspace` → `BSIM_WORKSPACE` → the
+setup record (when `DSH_HOME`/`BSIM_HOME` is set) → the nearest ancestor whose
+`runs/` qualifies, and fail with the three next commands when none resolves;
+`bsim start` uses the same order when available and still launches without one,
+while `bsim doctor` checks `--workspace` → `BSIM_WORKSPACE` → `setup.json`
+without an ancestor walk.
 
 An old case root is not a discovery source. Copy one run in with
 `bsim adopt /old/cases/case-x --workspace /path/to/project`; the source is
@@ -158,9 +163,11 @@ unchanged unless `--move` is passed, and the copy records
 - **Local execution evidence.** The DSH session log lives under `$DSH_HOME`.
   Moving a run to another home lets you read, check, and continue it with a
   compatible pack, but `publish` cannot re-prove the original present record.
-- **Pack version.** A v10 run records the pack identity. A mismatch is a
-  warning for reads and a fail-closed write; install the recorded pack or start
-  a new run.
+- **Pack version.** A v10+ run (current schema: v11) records `agent_pack`. A
+  same-schema behavior-digest drift warns on read and fails closed on write
+  until `bsim accept-pack <run>` records explicit acceptance (or `bsim
+  migrate-case <old> <new>` copies the run forward); an unsupported schema
+  requires installing the recorded pack or starting a new run.
 - **Profile ownership.** There is no dedicated/shared mode. `bsim setup` may
   create the bare web profile if it is missing, then requires the pack to be a
   profile layer; it never installs the pack and never writes a preset, locale,

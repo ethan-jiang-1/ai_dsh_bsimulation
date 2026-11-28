@@ -79,4 +79,10 @@ test('the retired entry has no live carrier', () => {
   const casesRow = clientReadme.split('\n').find((line) => line.includes('`surfaces/cases.mjs`'));
   assert.ok(casesRow, 'the client module table has a surfaces/cases.mjs row');
   assert.doesNotMatch(casesRow, /create form/i, 'the module table describes a create form');
+
+  const retiredProse = /\bnew-simulation\s+(?:screen|route|form|page)\b|\bfour\s+(?:right-sidebar\s+|sidebar\s+)?tabs\b/i;
+  const docCarriers = tracked.filter((rel) =>
+    (rel === 'README.md' || rel.startsWith('docs/')) && rel !== 'docs/reference/decision-homes.md');
+  const proseHits = docCarriers.filter((rel) => retiredProse.test(fs.readFileSync(at(rel), 'utf8')));
+  assert.deepEqual(proseHits, [], `retired four-tab or new-simulation prose in live docs: ${proseHits.join(', ')}`);
 });

@@ -61,7 +61,7 @@ directory; the product creates only `runs/` in it. The **run set** is
 One business question is one **case**, carried by one **run bundle** directory
 `runs/case-<slug>/`; the directory holds the case's product state. Execution
 evidence (the DSH session log) stays in the DSH home and is not copied into the
-case (D59). A new question is a new case; a rerun stays in its case (D20, D32).
+case (D59). A new question is a new case; a rerun stays in its case (D32, D89).
 Case is the product word; run bundle is the technical carrier. `_*` stays
 run-set meta, and legacy names are not renamed (D33).
 

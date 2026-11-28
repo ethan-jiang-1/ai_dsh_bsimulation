@@ -55,8 +55,8 @@ The cheapest lane that can falsify the claim wins. A spec suite that starts
 spawning is a misdeclaration: the runner refuses to run it — rename the file to
 `*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
 not overlap, so the name alone selects the lane.
-`entry` has one tarball install; the client browser entry remains a dispatch-only
-probe (`dom-smoke` / `dsh-page`), so `pnpm test` stays browser-free.
+`entry` has one tarball install; the client browser entry runs in CI via
+`dom-smoke` (`probes/e2e/dom-replay.mjs`, while `dsh-page` is dispatch-only), so `pnpm test` stays browser-free.
 
 ## Find the suite
 
@@ -87,7 +87,7 @@ pnpm test            # every lane, one process; works from any cwd
 pnpm test:spec       # the cheap lane (milliseconds per file)
 pnpm test:e2e        # the suites that spawn the product
 pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
-pnpm test:coverage   # same suite; total branch floor in checks/test/run.mjs, per-file ledger in checks/quality/coverage-baseline.json
+pnpm test:coverage   # same suite; total branch floor and per-file ledger in checks/quality/coverage-baseline.json
 ```
 
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
@@ -102,7 +102,7 @@ without grepping the suite. Node's built-in reporter stamps every case
 Local gates are tiered: every commit runs `pnpm verify:fast` (no
 `pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test` +
 `pnpm test:mutants`; CI
-runs `verify` + `test:coverage`. The real tarball install is `pack-install` in
+runs `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke`. The real tarball install is `pack-install` in
 `pnpm verify`; the test suite does not re-run it.
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
@@ -130,7 +130,7 @@ tree check, so a suite written, reviewed, and never run is caught.
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
 instrumentation to `packages/bizsim-pack/**` and excludes `src/client/**` — the
 shipped host and CLI; `posttest:coverage` runs the per-file ledger. The client
-half is measured by `pnpm test:coverage:client` (18 modules,
+half is measured by `pnpm test:coverage:client` (`src/client/**`,
 `lcov-client.info`), and `posttest:coverage:client` runs the same gate against
 it. `packages/bizsim-pack/client/client.js` is generated and **not**
 instrumented; its modules are. The printed percentages are context, not the

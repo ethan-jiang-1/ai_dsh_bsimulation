@@ -84,7 +84,6 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d85"></a>D85 | Candidate PEV: per-plan history, retries, block | [h](decision-homes.md#d85) |
 | <a id="d86"></a>D86 | `STATUS.md` hand-written; `openspec:check` audits | [h](decision-homes.md#d86) |
 | <a id="d87"></a>D87 | Research shelf shape checked live and archived | [h](decision-homes.md#d87) |
-| <a id="d88"></a>D88 | First screen states evaluate/need/deliver/decide | [h](decision-homes.md#d88) |
 | <a id="d89"></a>D89 | Run at `<workspace>/runs/case-<slug>` | [h](decision-homes.md#d89) |
 | <a id="d90"></a>D90 | Session on workspace, bound to run | [h](decision-homes.md#d90) |
 | <a id="d92"></a>D92 | Host owns install: profile, plugin add, launch | [h](decision-homes.md#d92) |
@@ -155,6 +154,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d67"></a>D67 | Default case root outside home | [h](decision-homes.md#d67) [#d89](#d89) [#d90](#d90) |
 | <a id="d71"></a>D71 | `BSIM_CASES` root resolution | [h](decision-homes.md#d71) [#d89](#d89) [#d90](#d90) |
 | <a id="d80"></a>D80 | `新建推演` form creates case | [h](decision-homes.md#d80) void: D145 |
+| <a id="d88"></a>D88 | First screen states evaluate/need/deliver/decide | [h](decision-homes.md#d88) [#d145](#d145) |
 | <a id="d91"></a>D91 | `--profile-mode` ownership | [h](decision-homes.md#d91) void: |
 | <a id="d105"></a>D105 | Advisory per-file coverage | [h](decision-homes.md#d105) [#d108](#d108) |
 | <a id="d106"></a>D106 | Cached install smoke report | [h](decision-homes.md#d106) [#d107](#d107) |

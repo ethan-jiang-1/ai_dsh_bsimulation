@@ -19,7 +19,7 @@ Otherwise it is a **skill or lens**, not a preset.
 
 | Preset | Owns | Does not | Tools |
 |---|---|---|---|
-| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, web, skill, todo, ask-user, goal, present, subagent, bash |
+| `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, search, web, skill, todo, ask-user, goal, present, subagent, subagent-control (`list-agents`), bash |
 | `analyst` | one domain lens per task (market/finance/ops), evidence | human decisions, final | fs, search, skill, todo |
 | `critic` | red team, evidence quality, kill criteria | ask user, present, delegate | fs, search, skill, todo |
 | `panelist` | one independent verdict per lens | ask user, present, delegate | fs, skill |
@@ -60,16 +60,18 @@ Two lanes, not one late node:
 
 Planner and Executor can be the Lead or `analyst` children. **Validator is
 always an independent `validator` child.** Repair path: `VALIDATE -> new PLAN
--> new EXECUTE -> new VALIDATE`; max 2 rounds, then escalate verbatim to H1/H2.
-No `main_agent_roles` self-validation mode.
+-> new EXECUTE -> new VALIDATE`; the attempt cap is 3 total (`initial + two
+retries`). Exhausting PEV-A escalates to H1; exhausting PEV-C terminal-blocks
+the candidate route (refusing H2 and `FINAL`, handing off to `bsim block` /
+human disposition). No `main_agent_roles` self-validation mode.
 
 ## Run-type roster
 
 | Type | Roster |
 |---|---|
 | `quick_review` | Lead + analyst ×2 + critic |
-| `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + PEV-A |
-| `decision_review` | above + panelist ×5 + PEV-C + validator |
+| `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + validator (PEV-A) |
+| `decision_review` | Lead + analyst ×3 + critic + panelist ×5 + validator (PEV-A + PEV-C) |
 
 ## See also
 

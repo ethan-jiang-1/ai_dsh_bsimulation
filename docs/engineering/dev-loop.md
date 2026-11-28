@@ -38,8 +38,8 @@ The same proof is not repeated at every step:
 | Stage | Runs | Why |
 |---|---|---|
 | commit | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | cheap structure signal; the pack surface is proven at push/CI |
-| push | `pnpm verify` + `pnpm test` | one full local proof before the remote |
-| CI | `verify` + `test:coverage` | the exhaustive, cross-OS record; coverage runs the same suite |
+| push | `pnpm verify` + `pnpm test` + `pnpm test:mutants` | one full local proof + kill-rate baseline before the remote |
+| CI | `verify` + `test:coverage` + `test:coverage:client` + `test:mutants` + `dom-smoke` | the exhaustive cross-OS + headless-browser record |
 
 The real tarball install is `pack-install` in `pnpm verify`. `pnpm test`
 exercises install *logic* against a fake host (`tests/installation/`), not the

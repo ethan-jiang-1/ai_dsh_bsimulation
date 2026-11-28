@@ -7,6 +7,7 @@ import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs'
 import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.mjs';
 import { parseDecisionLedger } from '../../checks/gates/ledger-routing.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -400,5 +401,57 @@ test('the candidate route skills name their advance and gate', () => {
   assert.match(candidate, /advance <run> --to validated/);
   assert.match(candidate, /check <run> --gate pev/);
   assert.match(read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md'), /candidates/);
+});
+
+test('docs do not advertise a repository-copy or repository-fallback bsim resolver', () => {
+  const docsFiles = [];
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const child = path.posix.join(rel, entry.name);
+      if (entry.isDirectory()) walk(child);
+      else if (entry.name.endsWith('.md')) docsFiles.push(child);
+    }
+  };
+  walk('docs');
+  for (const rel of docsFiles) {
+    if (rel === 'docs/reference/decisions.md' || rel === 'docs/reference/decision-homes.md') continue;
+    assert.doesNotMatch(
+      read(rel),
+      /\brepo(?:sitory)? (?:copy|fallback)\b|REPO_FALLBACK/i,
+      `${rel} advertises a retired repository-copy/fallback bsim resolver`,
+    );
+  }
+});
+
+test('every requirement row in artifact-grammar §9 resolves to a live OpenSpec requirement', () => {
+  const lines = read('docs/architecture/artifact-grammar.md').split('\n');
+  const start = lines.findIndex((line) => /^##\s+9\.\s+Rule\b/i.test(line.trim()));
+  assert.ok(start >= 0, 'artifact-grammar.md lost its §9 Rule -> requirement map');
+  const rows = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i])) break;
+    if (lines[i].trim().startsWith('|') && !/^\|[\s:|-]+\|$/.test(lines[i].trim())) rows.push(cells(lines[i]));
+  }
+  assert.ok(rows.length > 1, 'artifact-grammar.md §9 table has no rows');
+  for (const [first] of rows.slice(1)) {
+    const match = /^(.+?)\s+\(([a-z0-9-]+)\)$/.exec(first);
+    assert.ok(match, `malformed requirement row in artifact-grammar §9: ${first}`);
+    const [, req, capability] = match;
+    const specRel = `openspec/specs/${capability}/spec.md`;
+    assert.ok(fs.existsSync(path.join(root, specRel)), `artifact-grammar §9 cites missing capability ${capability}`);
+    const headings = new Set(
+      [...read(specRel).matchAll(/^### Requirement:\s+(.+?)\s*$/gm)].map((hit) => hit[1]),
+    );
+    assert.ok(headings.has(req), `artifact-grammar §9 cites unknown requirement "${req}" in ${specRel}`);
+  }
+});
+
+test('every documented calculator formula registry list matches FORMULAS', () => {
+  const expected = Object.keys(FORMULAS).sort();
+  const carriers = ['docs/architecture/simulation-method.md', 'docs/distribution/run-playbook.md'];
+  for (const rel of carriers) {
+    const found = [...new Set([...read(rel).matchAll(/`(calc\.[a-z0-9_]+\.v\d+)`/g)].map((hit) => hit[1]))].sort();
+    assert.deepEqual(found, expected, `${rel} documents a stale calculator formula registry`);
+  }
 });
 

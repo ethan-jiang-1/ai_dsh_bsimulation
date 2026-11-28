@@ -61,9 +61,10 @@ Minimum four groups:
 - delivery: capacity, fulfillment, headcount.
 
 Each node: id, formula/relation, input B-* refs, output, unit, time scope,
-sensitivity. Arithmetic comes from the closed deterministic registry
-(`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`) or an explicit
-formula; the model does not do mental math. Computed outputs are recorded in a
+sensitivity. Driver-tree relations state their formula, while every v6+
+`## Derived Metrics` row must name a closed `formula_ref` from the
+deterministic registry (`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`,
+`calc.runway.v1`, `calc.human_efficiency.v1`); the model does not do mental math. Computed outputs are recorded in a
 `## Derived Metrics` table with `metric_id`, `formula`, `formula_ref`,
 `input_basis_refs`, `output`, `unit`, `time_scope`, and mirrored in
 `scenarios/model.json` with each parameter mapped to a `B-*`. `bsim calc`
@@ -102,7 +103,7 @@ The final brief has: one-minute summary, decision question, BP basis and fragile
 assumptions, scenario table, key judgments, expert panel, red team, risks and
 triggers, 90-day actions, evidence map, human decision record, open gaps.
 
-For v9, the first block is the rendered `## Decision brief` from
+For v9+, the first block is the rendered `## Decision brief` from
 `assessment/DECISION.json` in place of the one-minute summary; the other
 sections stay. The brief gate reads the JSON and rejects a placeholder region,
 and readiness is derived rather than authored.

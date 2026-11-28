@@ -72,7 +72,7 @@ cross rows; give each row its own evidence.
 | pure logic / state machine | spec: boundaries, malformed input, exact limits | none | spawn `bsim` to test a function |
 | a gate's predicate | spec + one negative case per rejection path | `bsim check` on a real run bundle | testing only the accepting input; an empty input passes |
 | CLI command surface | e2e: exit code, stderr, file effects in a temp workspace | one real command through the tarball or entry lane | importing the handler and skipping the exit code |
-| client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: four tabs, settings label, one error state | asserting effects through a fake React runtime |
+| client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: unified `BizSim` segmented hub, `Cases` Master-Detail hub, `Decision` view, settings label, one error state | asserting effects through a fake React runtime |
 | preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot (`snapshots/surface/`) + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
 | a document grammar rule | a corpus document under `tests/fixtures/grammar/` (spec lane) | the rule id it must produce | a regex over raw gate text |
@@ -132,7 +132,7 @@ pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
 pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
-pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
+pnpm test:coverage  # all lanes + per-file ledger & branch floor in checks/quality/coverage-baseline.json (client: test:coverage:client)
 pnpm verify         # structure, pack, install, docs
 ```
 

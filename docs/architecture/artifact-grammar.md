@@ -36,14 +36,14 @@ applied. A rule violation is a gate failure, never a silent skip.
 |---|---|---|
 | G7 | Section lookup normalises the heading: trim, collapse internal whitespace, compare case-insensitively, at the requested level. A required `##` section is not satisfied by `###`. | `## Readiness summary` and `## readiness  summary` are the same section; a deeper heading is a different section (BUG-183). |
 | G8 | Two sibling headings with the same normalised text are ambiguous: any read of that section fails naming `G8`. | BUG-068's duplicate-posture hole. |
-| G9 | Fenced content is not structure: a heading, table row, or key line inside a fence never satisfies a structural read, in any gate. | BUG-068, and the surviving fenced-table mutant. |
-| G21 | An HTML comment region (`<!-- … -->`) is invisible: a heading, table row, or key line inside it never satisfies a structural read. An unclosed comment makes the document malformed. | A commented-out block was read as content (BUG-164/182). |
+| G9 | Fenced content is not structure: a heading, table row, or key line inside a fence never satisfies a structural read, in any gate. Single-pass precedence holds: an HTML comment opener inside an open fence is ignored. | BUG-068, and the surviving fenced-table mutant. |
+| G21 | An HTML comment region (`<!-- … -->`) is invisible: a heading, table row, or key line inside it never satisfies a structural read. Exact-length inline code spans hide `<!--` and `-->`, and a fence opener inside an open comment is ignored. An unclosed comment makes the document malformed. | A commented-out block was read as content (BUG-164/182). |
 
 ## 4. Tables
 
 | Id | Rule | Why / incident |
 |---|---|---|
-| G10 | A table is a header row, a delimiter row, and zero or more body rows. Rows are contiguous lines whose trimmed form starts with `\|`; a leading pipe is required and a trailing pipe is optional. Cells split on unescaped `\|`; `\|\|` is content. | One splitter, not one per gate. |
+| G10 | A table is a header row, a delimiter row, and zero or more body rows. Rows are contiguous lines whose trimmed form starts with `\|`; a leading pipe is required and a trailing pipe is optional. Cells split on unescaped `\|`; escaped `\\\|` and pipes inside exact-length inline code spans are content. | One splitter, not one per gate. |
 | G11 | Every row has the same cell count as the header. A mismatch makes the document malformed and a read fails naming `G11`. | Silent row truncation turned a missing column into a pass. |
 | G12 | The delimiter row is cells of optional spaces, at least one `-`, and an optional `:` at either edge. Anything else is not a table. | Prevents a data row being read as the delimiter. |
 | G13 | A section holds at most one table. A second table is malformed and a read fails naming `G13`. | BUG-065 family: reading the first of two tables hides a contradiction. |
@@ -83,7 +83,7 @@ documents through it rather than duplicating ad-hoc temp/rename loops.
 2. A structural fact comes from the parsed document, never from a substring of
    the raw text.
 3. A grammar violation is a gate error naming the rule id (`G4`, `G8`, `G11`,
-   `G13`, `G15`, `G17`, `G18`).
+   `G12`, `G13`, `G15`, `G16`, `G17`, `G18`, `G19`, `G20`, `G21`).
 4. A gate never re-implements a rule. If it needs a new one, the rule is added
    here first and the parser learns it; then every caller gets it.
 5. The rule is sampled by the `tests/fixtures/grammar/` corpus (invalid
@@ -93,7 +93,7 @@ documents through it rather than duplicating ad-hoc temp/rename loops.
 
 ## 9. Rule → requirement map
 
-The 14 structure/format requirements in `openspec/specs/` are historical case
+The structure/format requirements below in `openspec/specs/` are historical case
 law. Each one either follows from a rule here, or stays as an exception.
 
 | Requirement (capability) | Status |
@@ -110,7 +110,8 @@ law. Each one either follows from a rule here, or stays as an exception.
 | A case entry and discovery are relocatable (run-protocol) | Case law: semantic |
 | The rendered brief names every row field (decision-brief) | Case law: semantic |
 | The v8 structure gate follows the current phase (legacy-runs) | Case law: legacy |
-| A v7/v8 case keeps its structure set (legacy-runs) | Case law: legacy |
+| A v7 case keeps the 19-file structure gate (legacy-runs) | Case law: legacy |
+| A v8 case keeps its pre-v9 structure set (legacy-runs) | Case law: legacy |
 | Pack identity records behavior and assets separately (distribution) | Case law: not a document rule |
 
 Review question for a new requirement: **is it a rule here, or is it case law?**

@@ -68,8 +68,10 @@ implementation-level ones are:
 
 1. **Run-local resolver.** `bin/bsim` in a run is a generated resolver, not a
    code copy and not an install entry; it tries `BSIM_PACK`, then the installed
-   pack under `$DSH_HOME/profiles/*/node_modules/dsh-bizsim-pack`, then the
-   repository fallback. A moved run needs one of the three.
+   pack under `$DSH_HOME/profiles/*/node_modules/dsh-bizsim-pack` matching the
+   case's `created_with` version (failing closed on a version mismatch), then
+   `bsim` on `PATH`. A moved run needs one of those three installed or explicit
+   locations; it never walks out to a source checkout.
 2. **Copied run manual/reference.** Read-only snapshots of the run contract for
    old/portable runs; `agent_pack` + the manual-drift warning prevent them from
    being treated as current authority.
@@ -126,10 +128,10 @@ implementation-level ones are:
    `@deepseek-ai/dsh-experimental-agent-team-profile` still conflicts because it
    disables `tool-subagent*`, which those role tools need. `bsim setup`, `bsim
    doctor`, and `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`)
-   and refuse the combination on every path they control. D4/D100 are superseded
-   by D115; the refusal remains, not as row ownership but as an incompatible
-   tool face. The one path it cannot hook is the host's own install moment; a
-   profile built that way
+   and refuse the combination on every path they control. D4 is superseded by
+   D115 while D100 remains active for the `tool-subagent*` conflict; the refusal
+   stays as an incompatible tool face rather than Agent Teams row ownership. The
+   one path it cannot hook is the host's own install moment; a profile built that way
    is refused at the next launch instead of running half-configured.
 
 ## 5. Tests that keep this honest

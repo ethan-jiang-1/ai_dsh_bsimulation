@@ -407,7 +407,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 32
+      "tests": 38
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",
@@ -571,7 +571,7 @@
     },
     "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
       "lane": "e2e",
-      "tests": 3
+      "tests": 4
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",

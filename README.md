@@ -4,7 +4,7 @@ BizSim turns a business plan into a governed what-if simulation, an independent
 expert panel, and a decision brief. It runs inside DSH and writes its artifacts
 into your project; you keep the business decision.
 
-![BizSim start screen (2026-11-05 probe): new simulation, cockpit, cases, and run-process entries](docs/assets/readme-first-screen.png)
+![BizSim start screen (2026-11-05 historical probe): cockpit, cases, and run-process entries](docs/assets/readme-first-screen.png)
 
 ## What you get
 
@@ -43,8 +43,8 @@ After a CLI install, restart the profile (stop/start); membership is read at sta
 
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new DSH home inherits missing credential references from `~/.dsh` (or `$BSIM_CREDENTIALS_HOME`) once into `$DSH_HOME/.credentials.yaml` (`0600`); `BSIM_INHERIT_CREDENTIALS=0` turns it off, a launch env key prevents initial copy into an empty store, and once stored in `.credentials.yaml` the file entry outranks `process.env` until cleared in Settings. Start a **new session** in your project workspace and paste the BP; the Lead creates the run.
 
-Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar have
-**BizSim Cockpit**, **Cases**, **Run process** (`过程`), and **Run settings** (`推演设置`); a
+Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar has
+**BizSim Cockpit** (`Brief`/`简报`, `Process`/`过程`, and `Run settings`/`推演设置` segments), left sidebar has **Cases** (`案件`), and a session has the **Decision** (`决策`) view; a
 run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. Check:
 
 ```sh

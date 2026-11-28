@@ -83,7 +83,6 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d85"></a>D85 | [c](../../openspec/changes/archive/2026-10-30-bizsim-candidate-pev) |
 | <a id="d86"></a>D86 | [c](../../openspec/changes/archive/2026-10-30-openspec-status-audit) |
 | <a id="d87"></a>D87 | [c](../../openspec/changes/archive/2026-10-30-research-shelf-gate) |
-| <a id="d88"></a>D88 | [c](../../openspec/changes/archive/2026-10-31-start-new-first-screen) |
 | <a id="d89"></a>D89 | [spec](../../openspec/specs/run-protocol/spec.md) |
 | <a id="d90"></a>D90 | [c](../../openspec/changes/archive/2026-11-01-workspace-session-identity) |
 | <a id="d92"></a>D92 | [c](../../openspec/changes/archive/2026-11-02-pack-dsh-native-install) |
@@ -148,6 +147,7 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d66"></a>D66 | void: 0.4.0 removed those writes; [standalone](../distribution/standalone.md) |
 | <a id="d67"></a>D67 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](../architecture/data-and-storage.md) |
 | <a id="d71"></a>D71 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](../architecture/data-and-storage.md) |
+| <a id="d88"></a>D88 | superseded by [#d145](decisions.md#d145); [change](../../openspec/changes/archive/2026-10-31-start-new-first-screen/proposal.md) |
 | <a id="d91"></a>D91 | void: --profile-mode is retired; [change](../../openspec/changes/archive/2026-11-02-pack-profile-ownership/proposal.md) |
 | <a id="d105"></a>D105 | superseded by [#d108](decisions.md#d108); [change](../../openspec/changes/archive/2026-11-04-coverage-ratchet/design.md) |
 | <a id="d106"></a>D106 | superseded by [#d107](decisions.md#d107); [change](../../openspec/changes/archive/2026-11-04-fast-local-gates/design.md) |

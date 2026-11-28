@@ -73,12 +73,18 @@ disagree, the spec wins and this page is a bug.
 
 ## Startup resolution
 
-`bsim list`, `bsim index`, `bsim doctor`, `bsim start` resolve `--workspace`,
-then `BSIM_WORKSPACE`, then the selected setup record's `workspace.path`, then
-the nearest ancestor whose `runs/` qualifies, and fail with the next commands
-when none resolves. The page reads `GET /bizsim/workspace` (environment → setup
-record → `null`) and asks the user when it is empty. `bsim doctor --workspace
-<dir>` checks that project explicitly when given.
+`bsim list` and `bsim index` resolve `--workspace`, then `BSIM_WORKSPACE`, then
+the selected setup record's `workspace.path` (when `DSH_HOME` or `BSIM_HOME` is
+set), then the nearest ancestor whose `runs/` qualifies, and fail with the next
+commands when none resolves. `bsim start` uses the same order to populate
+`BSIM_WORKSPACE` when available, and still launches `dsh` when none resolves;
+`bsim doctor` checks `--workspace` → `BSIM_WORKSPACE` → `setup.json` without an
+ancestor walk (warning when `setup.json` has no workspace, or checking `<dir>`
+explicitly when `--workspace <dir>` is given). In the Web client, `Cases` reads
+registered project workspaces from DSH's `workspaces` service and offers
+`选择项目目录` when none is registered, while Run settings falls back to
+`GET /bizsim/workspace` (environment → setup record → `null`) when no session
+workspace is active.
 
 `bsim setup --workspace <dir>` requires an existing project directory unless
 `--create` is passed, and records it as `workspace.path` for the selected
