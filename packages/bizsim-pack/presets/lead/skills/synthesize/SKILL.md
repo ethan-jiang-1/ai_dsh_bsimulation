@@ -42,8 +42,8 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
    carries a unit and a period; every computed number a formula and inputs; an
    evidence route is not the candidate decision. The `brief` gate names a
    missing or placeholder field.
-2. Write the `## Decision brief` region into ASSESSMENT with these exact markers
-   (the writer reads them), then run `./bin/bsim brief <run> --write`:
+2. Copy `assessment/ASSESSMENT.template.md` (or include the `## Decision brief`
+   region markers below), then run `./bin/bsim brief <run> --write`:
 
    ```markdown
    <!-- bizsim:brief:start -->

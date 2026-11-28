@@ -107,7 +107,7 @@
       "lead": {
         "patchBytes": 5420,
         "skillCatalogBytes": 1103,
-        "skillBodyBytes": 25311,
+        "skillBodyBytes": 25513,
         "skills": 7
       },
       "panelist": {
@@ -126,7 +126,7 @@
     "totals": {
       "patchBytes": 15523,
       "skillCatalogBytes": 1693,
-      "skillBodyBytes": 29477,
+      "skillBodyBytes": 29679,
       "skills": 11
     }
   },

@@ -55,24 +55,36 @@ function reportContent(text, label) {
   return topHeaderValue(text, label);
 }
 
-/** The chair's consensus and dissent must agree with the verdict values (BUG-156). */
+const SPLIT_CONSENSUS =
+  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过).*(?:反对|否决)|(?:反对|否决).*(?:支持|同意|通过)|有条件.*反对|反对.*有条件/;
+const FALSE_UNANIMITY = /无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/;
+const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i;
+
+function isSplitConsensus(consensus) {
+  return !FALSE_UNANIMITY.test(consensus) && SPLIT_CONSENSUS.test(consensus);
+}
+
+function isNoDissent(dissent) {
+  const dissentWord = dissent.replace(/[.!。！]+$/g, '').trim();
+  return NO_DISSENT.test(dissentWord);
+}
+
+/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320). */
 function checkChairConsistency(text, verdicts, errors) {
   const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
   if (values.length === 0) return;
   const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
   const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
-  const dissentWord = dissent.replace(/[.!]+$/g, '').trim();
-  const noDissent = /^(none|no dissent|n\/a|—|-)$/.test(dissentWord);
   if (values.length === 1) {
     if (!new RegExp(`\\b${values[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)) {
       errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
     }
     return;
   }
-  if (!/\b(mixed|split)\b/.test(consensus)) {
-    errors.push('PANEL consensus must say mixed or split when the verdicts differ');
+  if (!isSplitConsensus(consensus)) {
+    errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ');
   }
-  if (noDissent) errors.push('PANEL dissent is none while the verdicts differ');
+  if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ');
 }
 
 /** The chair must report the four things the spec names, not just create the file. */

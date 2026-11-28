@@ -68,3 +68,48 @@ test('runGates expands an all entry instead of nesting it', () => {
   assert.equal(result.parts.some((part) => part.name === 'all'), false);
   assert.equal(result.parts.find((part) => part.name === 'structure').ok, true);
 });
+
+test('checkPanel accepts Chinese split/dissent consensus phrasing when verdicts differ while still rejecting false unanimity', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-panel-zh-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'stress_test', language: 'zh' });
+  const runId = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).run_id;
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), `# Panel brief\n\n- Run: ${runId}\n- Question: Proceed?\n- Basis: B-001 cash reserve\n- Scenarios: base vs downside\n`, 'utf8');
+  for (const [seat, verdict] of [['finance', 'conditional'], ['ops', 'conditional'], ['independent', 'oppose']]) {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${seat}.json`), JSON.stringify({
+      lens: seat,
+      verdict,
+      confidence: 3,
+      top_strengths: [`${seat} strength`],
+      top_risks: [`${seat} risk`],
+      must_answer: [`${seat} question`],
+      kill_criteria: [],
+      basis_refs: ['B-001'],
+      dissent_note: verdict === 'oppose' ? '账期回款不足以覆盖现金峰值' : '',
+    }), 'utf8');
+  }
+  const writePanelMd = (consensus, dissent) => {
+    fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), [
+      '# PANEL', '', '## Consensus', consensus, '', '## Dissent', dissent, '',
+      '## Conditions', '6 个月后复核回款', '', '## Unanswered', '首年备件库存上限', '',
+    ].join('\n'), 'utf8');
+  };
+
+  writePanelMd('三席存在明显分歧：两席有条件支持，一席独立反对。', '独立席认为账期回款不足以覆盖垫资峰值。');
+  const zhSplit = runGate(runDir, 'panel');
+  assert.equal(zhSplit.ok, true, zhSplit.errors.join('; '));
+
+  writePanelMd('专家全票一致通过，无异议。', '独立席有条件保留');
+  assert.equal(runGate(runDir, 'panel').ok, false, 'false unanimity in Chinese must fail when verdicts differ');
+
+  writePanelMd('存在分歧，两席有条件支持、一席反对。', '无分歧');
+  assert.equal(runGate(runDir, 'panel').ok, false, 'empty Chinese dissent must fail when verdicts differ');
+
+  const tpl = path.resolve('packages/bizsim-pack/scaffold/templates/run/assessment/ASSESSMENT.template.md');
+  assert.equal(fs.existsSync(tpl), true, 'ASSESSMENT.template.md must exist');
+  const tplText = fs.readFileSync(tpl, 'utf8');
+  assert.match(tplText, /<!--\s*bizsim:brief:start\s*-->/);
+  assert.match(tplText, /<!--\s*bizsim:brief:end\s*-->/);
+});

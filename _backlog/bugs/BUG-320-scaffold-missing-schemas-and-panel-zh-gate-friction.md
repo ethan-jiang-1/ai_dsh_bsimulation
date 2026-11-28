@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P2
-fix: none
+fix: panel-zh-consistency-and-scaffold-contracts
 ---
 
 # BUG-320: 案件脚手架缺关键结构契约致 Lead 频翻源码并透传错 verdict 枚举，且 check:panel 在中文案强检英文 mixed/split
@@ -52,15 +52,61 @@ fix: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="checkPanel accepts Chinese split/dissent consensus phrasing when verdicts differ while still rejecting false unanimity" tests/lib/gates/gates.spec.mjs` -> `AssertionError: PANEL consensus must say mixed or split when the verdicts differ`
+- 后绿: 同一命令 -> pass (`92/92` tests across `gates.spec.mjs`, `artifact-gates.spec.mjs`, `presets.spec.mjs`, `surface.spec.mjs`, `shipped-surface.e2e.mjs`, `on-demand.e2e.mjs`, `document-only.test.mjs`, plus `typecheck: PASS`)
+- 变异: `pnpm backlog:prove-red BUG-320-scaffold-missing-schemas-and-panel-zh-gate-friction`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/panel.mjs a/packages/bizsim-pack/src/lib/gates/panel.mjs
+index ed3ec223..43da7ccb 100644
+--- b/packages/bizsim-pack/src/lib/gates/panel.mjs
++++ a/packages/bizsim-pack/src/lib/gates/panel.mjs
+@@ -55,36 +55,24 @@ function reportContent(text, label) {
+   return topHeaderValue(text, label);
+ }
+ 
+-const SPLIT_CONSENSUS =
+-  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过).*(?:反对|否决)|(?:反对|否决).*(?:支持|同意|通过)|有条件.*反对|反对.*有条件/;
+-const FALSE_UNANIMITY = /无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/;
+-const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i;
+-
+-function isSplitConsensus(consensus) {
+-  return !FALSE_UNANIMITY.test(consensus) && SPLIT_CONSENSUS.test(consensus);
+-}
+-
+-function isNoDissent(dissent) {
+-  const dissentWord = dissent.replace(/[.!。！]+$/g, '').trim();
+-  return NO_DISSENT.test(dissentWord);
+-}
+-
+-/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320). */
++/** The chair's consensus and dissent must agree with the verdict values (BUG-156). */
+ function checkChairConsistency(text, verdicts, errors) {
+   const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
+   if (values.length === 0) return;
+   const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
+   const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
++  const dissentWord = dissent.replace(/[.!]+$/g, '').trim();
++  const noDissent = /^(none|no dissent|n\/a|—|-)$/.test(dissentWord);
+   if (values.length === 1) {
+     if (!new RegExp(`\\b${values[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)) {
+       errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
+     }
+     return;
+   }
+-  if (!isSplitConsensus(consensus)) {
+-    errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ');
++  if (!/\b(mixed|split)\b/.test(consensus)) {
++    errors.push('PANEL consensus must say mixed or split when the verdicts differ');
+   }
+-  if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ');
++  if (noDissent) errors.push('PANEL dissent is none while the verdicts differ');
+ }
+ 
+ /** The chair must report the four things the spec names, not just create the file. */
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/lib/gates/panel.mjs`、`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`、`packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`、`packages/bizsim-pack/scaffold/templates/run/panel/verdict.template.json`。
+- 待修路径：`packages/bizsim-pack/src/lib/gates/panel.mjs`、`packages/bizsim-pack/scaffold/templates/run/assessment/ASSESSMENT.template.md`、`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`、`packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`、`snapshots/surface/assembled.json`、`tests/lib/gates/gates.spec.mjs`。
 - 实跑证据：Lead 会话 `<lead-session-id>`（约 35 次 `node_modules` 源码探测、`seq 731–733, 808`）、`case-overseas-expansion/logs/checks.md` L10、L19。
