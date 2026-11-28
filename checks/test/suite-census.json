@@ -615,7 +615,7 @@
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/lib/gates/adversarial-matrix.spec.mjs": {
       "lane": "spec",
