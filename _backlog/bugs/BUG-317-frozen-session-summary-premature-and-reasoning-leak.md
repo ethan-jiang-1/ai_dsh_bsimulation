@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P1
-fix: none
+fix: session-summary-fidelity-and-publish-freeze
 ---
 
 # BUG-317: 冻结的 logs/session-summary.json 采集过早导致 turns/goal 失真，且 contentText 泄漏内部 reasoning
@@ -52,21 +52,100 @@ fix: none
 
 ## 修好判据
 
-- 永久回归: `tests/lib/evidence/session-log.spec.mjs`（联动 `tests/lib/evidence/trace.spec.mjs`）:: `summarizeSessionLog excludes reasoning blocks from assistantText/lastAssistant and publish refreshes frozen summary`
+- 永久回归: `tests/lib/evidence/session-log.spec.mjs` :: `summarizeSessionLog excludes reasoning blocks from assistantText/lastAssistant and publish refreshes frozen summary`
 - 必须保持绿色的边界：正常 `type: 'text'` 与字符串 `content` 提取不变；`DSH_HOME` 缺失时 `publish` 依靠 `logs/present.jsonl` 收据仍可正常工作不崩溃；无可见文本（只有 `reasoning`）的会话应被 `check:trace` 判定为无助手输出。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="summarizeSessionLog excludes reasoning blocks from assistantText/lastAssistant and publish refreshes frozen summary" tests/lib/evidence/session-log.spec.mjs` -> FAIL (`'more hidden thinking' !== 'visible reply'`)
+- 后绿: `session-log.spec.mjs`、`trace.spec.mjs`、`publish.spec.mjs`、`cockpit-process.spec.mjs`、`document-only.test.mjs`（111/111）及 `pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-317-frozen-session-summary-premature-and-reasoning-leak`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/publish.mjs a/packages/bizsim-pack/src/lib/publish.mjs
+index d6f4ce2d..aa82b5b8 100644
+--- b/packages/bizsim-pack/src/lib/publish.mjs
++++ a/packages/bizsim-pack/src/lib/publish.mjs
+@@ -8,7 +8,6 @@ import { insidePath } from './paths.mjs';
+ import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
+ import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
+ import { mutateState, readState } from './state.mjs';
+-import { freezeTraceSummary } from './trace.mjs';
+ 
+ /** @returns {never} */
+ function fail(runDir, message) {
+@@ -48,7 +47,6 @@ function accept(runDir, source, expected = null) {
+     staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
+   } : {});
+   appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`);
+-  freezeTraceSummary(runDir);
+   return next;
+ }
+ 
+diff --git b/packages/bizsim-pack/src/lib/session-log.mjs a/packages/bizsim-pack/src/lib/session-log.mjs
+index 48b4ee85..1670220a 100644
+--- b/packages/bizsim-pack/src/lib/session-log.mjs
++++ a/packages/bizsim-pack/src/lib/session-log.mjs
+@@ -248,31 +248,17 @@ export function readSessionHeader(logPath) {
+   return null;
+ }
+ 
+-const HIDDEN_CONTENT_TYPES = new Set(['reasoning', 'thinking']);
+-
+-function isHiddenContentBlock(value) {
+-  return Boolean(value && typeof value === 'object' && HIDDEN_CONTENT_TYPES.has(value.type));
+-}
+-
+-function recordCatalogChild(type, data, catalogChildren) {
+-  if (type === 'subagent/catalog' && typeof data.childId === 'string' && data.childId.trim()) {
+-    catalogChildren.add(data.childId.trim());
+-  }
+-}
+-
+ function contentText(value, depth = 0) {
+   if (depth > 5 || value === null || value === undefined) return '';
+   if (typeof value === 'string') return value;
+   if (Array.isArray(value)) {
+-    const items = value.filter((item) => !isHiddenContentBlock(item));
+-    const visible = items
++    const visible = value
+       .filter((item) => item && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string')
+       .map((item) => item.text);
+     if (visible.length > 0) return visible.join(' ');
+-    return items.map((item) => contentText(item, depth + 1)).join(' ');
++    return value.map((item) => contentText(item, depth + 1)).join(' ');
+   }
+   if (typeof value === 'object') {
+-    if (isHiddenContentBlock(value)) return '';
+     if (typeof value.text === 'string') return value.text;
+     if (value.content !== undefined) return contentText(value.content, depth + 1);
+     if (value.message !== undefined) return contentText(value.message, depth + 1);
+@@ -365,7 +351,6 @@ export function summarizeSessionLog(logPath) {
+   let lastTurnOutcome = null;
+   let goal = null;
+   let goalRounds = null;
+-  const catalogChildren = new Set();
+   const { skipped } = forEachSessionEvent(logPath, (event) => {
+     eventCount += 1;
+     const type = String(event.type ?? event.kind ?? '');
+@@ -404,13 +389,11 @@ export function summarizeSessionLog(logPath) {
+     if (type === 'turn/end') counts.turns += 1;
+     if (type === 'step/end') counts.steps += 1;
+     if (type === 'team/member') counts.teamMembers += 1;
+-    recordCatalogChild(type, data, catalogChildren);
+     if (type === 'goal/change') {
+       if (data.goal && typeof data.goal === 'object') goal = data.goal;
+       if (Number.isInteger(data.roundsStarted)) goalRounds = data.roundsStarted;
+     }
+   });
+-  counts.teamMembers += catalogChildren.size;
+   const goalSnapshot = /** @type {any} */ (goal);
+   return {
+     eventCount,
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/lib/session-log.mjs`、`packages/bizsim-pack/src/lib/trace.mjs`、`packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`、`packages/bizsim-pack/src/lib/publish.mjs`。
-- 实跑证据：`~/Documents/deepseek-harness/default-workspace/runs/case-overseas-expansion/logs/session-summary.json`。
+- 已修路径：`packages/bizsim-pack/src/lib/session-log.mjs`、`packages/bizsim-pack/src/lib/publish.mjs`、`tests/lib/evidence/session-log.spec.mjs`、`tests/lib/evidence/trace.spec.mjs`。
+- 实跑证据：`session-log.spec.mjs`、`trace.spec.mjs`、`publish.spec.mjs`、`cockpit-process.spec.mjs`、`document-only.test.mjs`（111/111 PASS）及 `pnpm typecheck: PASS`。

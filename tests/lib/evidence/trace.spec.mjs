@@ -469,3 +469,21 @@ test('the trace page reports an escaping FINAL as absent instead of throwing', (
   const text = traceRun(runDir);
   assert.match(text, /FINAL: absent \(leaves the case\)/);
 });
+
+test('trace gate rejects a session whose assistant/message contains only reasoning blocks', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-reasoning-'));
+  const dir = path.join(home, 'sessions', '--group--', 'session-missing-0001');
+  fs.mkdirSync(dir, { recursive: true });
+  const events = [
+    { type: 'session', id: 'session-missing-0001', agentPreset: 'lead', cwd: path.dirname(runDir) },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'internal reasoning only' }] } } },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /assistant/i);
+});
