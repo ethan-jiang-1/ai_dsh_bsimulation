@@ -248,17 +248,31 @@ export function readSessionHeader(logPath) {
   return null;
 }
 
+const HIDDEN_CONTENT_TYPES = new Set(['reasoning', 'thinking']);
+
+function isHiddenContentBlock(value) {
+  return Boolean(value && typeof value === 'object' && HIDDEN_CONTENT_TYPES.has(value.type));
+}
+
+function recordCatalogChild(type, data, catalogChildren) {
+  if (type === 'subagent/catalog' && typeof data.childId === 'string' && data.childId.trim()) {
+    catalogChildren.add(data.childId.trim());
+  }
+}
+
 function contentText(value, depth = 0) {
   if (depth > 5 || value === null || value === undefined) return '';
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) {
-    const visible = value
+    const items = value.filter((item) => !isHiddenContentBlock(item));
+    const visible = items
       .filter((item) => item && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string')
       .map((item) => item.text);
     if (visible.length > 0) return visible.join(' ');
-    return value.map((item) => contentText(item, depth + 1)).join(' ');
+    return items.map((item) => contentText(item, depth + 1)).join(' ');
   }
   if (typeof value === 'object') {
+    if (isHiddenContentBlock(value)) return '';
     if (typeof value.text === 'string') return value.text;
     if (value.content !== undefined) return contentText(value.content, depth + 1);
     if (value.message !== undefined) return contentText(value.message, depth + 1);
@@ -351,6 +365,7 @@ export function summarizeSessionLog(logPath) {
   let lastTurnOutcome = null;
   let goal = null;
   let goalRounds = null;
+  const catalogChildren = new Set();
   const { skipped } = forEachSessionEvent(logPath, (event) => {
     eventCount += 1;
     const type = String(event.type ?? event.kind ?? '');
@@ -389,11 +404,13 @@ export function summarizeSessionLog(logPath) {
     if (type === 'turn/end') counts.turns += 1;
     if (type === 'step/end') counts.steps += 1;
     if (type === 'team/member') counts.teamMembers += 1;
+    recordCatalogChild(type, data, catalogChildren);
     if (type === 'goal/change') {
       if (data.goal && typeof data.goal === 'object') goal = data.goal;
       if (Number.isInteger(data.roundsStarted)) goalRounds = data.roundsStarted;
     }
   });
+  counts.teamMembers += catalogChildren.size;
   const goalSnapshot = /** @type {any} */ (goal);
   return {
     eventCount,

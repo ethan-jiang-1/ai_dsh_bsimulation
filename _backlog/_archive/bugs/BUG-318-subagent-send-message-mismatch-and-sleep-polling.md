@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-28
 severity: P2
-fix: none
+fix: subagent-collaboration-skill-alignment
+review: agent
+reviewed: 2026-11-28
+reviewer: agent
+review_note: backlog:prove-red BUG-318-subagent-send-message-mismatch-and-sleep-polling RED then GREEN (tests/contracts/presets.spec.mjs :: lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces); pure skill/runbook fix without src/ changes
 ---
 
 # BUG-318: 子代理协同契约与工具面失配：文档引导不存在的 send_message、Lead sleep 忙轮询 21 次、analyst/validator 无执行自检能力
@@ -45,21 +49,57 @@ fix: none
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/presets.spec.mjs`（或对应 preset/skill 契约测试）:: `lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces`
+- 永久回归: `tests/contracts/presets.spec.mjs` :: `lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces`
 - 必须保持绿色的边界：子代理 preset 仍不得拥有 `ask_user_question`、`present` 或子代理派生权限；若暂不开放通用 shell 给 `analyst`/`validator`，需在卡片/设计中明确其受限确定性复算/门禁自检方案或记录显式取舍。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="lead skills clarify one-way send_message, forbid bash sleep polling, and align child tool faces" tests/contracts/presets.spec.mjs` -> FAIL (`simulate/SKILL.md must clarify send_message is Lead-only/one-way`)
+- 后绿: `node --test tests/contracts/presets.spec.mjs tests/contracts/surface.spec.mjs && pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-318-subagent-send-message-mismatch-and-sleep-polling`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+index 34a36744..4b3affee 100644
+--- b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+@@ -12,13 +12,9 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
+    one `analyst` child per lens and one `critic` child with the fixed role tools.
+    Put the methodology file, output path, and acceptance in every prompt. The
+    role tool binds its preset; the child does not inherit the Lead. Use
+-   one-way `send_message` (Lead-only; children lack `send_message` and reply
+-   via final output / `subagent-settled`) to steer, and wait for completion
+-   notifications instead of `bash sleep` polling. Child presets also lack a
+-   `bash` shell, so Lead runs `./bin/bsim calc` / `./bin/bsim check`; route
+-   any `VALIDATE.md` format or content fixes back to `validator` instead of
+-   editing `VALIDATE.md` directly. Do not start a generic `subagent` or team;
+-   there is no task board.
++   `send_message` to steer a running child and `list_agents` to see its status;
++   read the output file when the child completes. Do not start a generic
++   `subagent` or a team; there is no task board.
+ 2. Spawn the analyst/critic children. Put the methodology file and output path
+    in every prompt. They are fixed-preset workers; do not assume a domain preset
+    beyond the tool.
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+index 2dd344c7..763dd40b 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+@@ -45,9 +45,7 @@ A role earns a preset only for an authority boundary, context isolation, a
+ different tool face, or root entry. Otherwise use a lens/skill. The roster is
+ made of fixed subagent tools: `analyst`, `critic`, `panelist`, `validator`.
+ Each tool binds its Agent Preset, so a child does not inherit the Lead
+-composition. `send_message` is Lead-only one-way steering (`list_agents`
+-inspects status; children lack `send_message` and `bash` shell, reporting back
+-via final output/`subagent-settled` without `bash sleep` polling); Lead owns
+-`bsim` shell checks and routes `VALIDATE.md` fixes to `validator`. No task board.
++composition. The Lead uses `send_message`/`list_agents` to steer and observe;
++there is no team task board.
+ 
+ ## State and decisions
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`、`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`、`packages/bizsim-pack/presets/lead/preset.patch.yml`、`packages/bizsim-pack/presets/analyst/preset.patch.yml`、`packages/bizsim-pack/presets/validator/preset.patch.yml`。
-- 实跑证据：Lead 会话 `<lead-session-id>` 及 9 个子会话日志、`case-overseas-expansion/pev/a/iter-2/VALIDATE.md` L51、L113。
+- 已修路径：`packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`、`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`、`snapshots/surface/assembled.json`、`tests/contracts/presets.spec.mjs`。
+- 实跑证据：`presets.spec.mjs` + `surface.spec.mjs`（16/16 PASS）及 `pnpm typecheck: PASS`。

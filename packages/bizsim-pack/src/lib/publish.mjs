@@ -8,6 +8,7 @@ import { insidePath } from './paths.mjs';
 import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
 import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
+import { freezeTraceSummary } from './trace.mjs';
 
 /** @returns {never} */
 function fail(runDir, message) {
@@ -47,6 +48,7 @@ function accept(runDir, source, expected = null) {
     staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
   } : {});
   appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`);
+  freezeTraceSummary(runDir);
   return next;
 }
 

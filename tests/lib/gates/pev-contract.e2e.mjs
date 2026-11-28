@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { at } from '../../helpers/paths.mjs';
 import { bsim, initViaCli, withHome, workspaceOf, writePevLane } from '../../helpers/run.mjs';
 
 function freshLane(verdict = 'pass') {
@@ -117,7 +118,7 @@ test('PEV gate accepts bare-UUID validator child session and rejects non-validat
 test('PEV-A PLAN template placeholders round-trip cleanly and pev gate detects Lead tampering with VALIDATE.md', () => {
   const runDir = freshLane('pass');
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  const planTpl = fs.readFileSync(path.resolve('packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md'), 'utf8');
+  const planTpl = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/pev/a/PLAN.template.md'), 'utf8');
   const filledPlan = planTpl
     .replaceAll('<lane>', 'a')
     .replaceAll('<n>', String(state.iteration))

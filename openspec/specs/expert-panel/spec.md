@@ -72,11 +72,7 @@ SHALL reject a verdict whose judgment or evidence content is blank;
 
 ### Requirement: The chair preserves dissent
 
-`panel/PANEL.md` SHALL report consensus, dissent, conditions, and unanswered questions. It
-SHALL NOT average verdicts into a single score or hide a disagreement: when the verdicts are
-not unanimous, the consensus line SHALL say mixed/split and the dissent line SHALL name
-someone. The report SHALL carry one labelled section for each of the four, with at least one
-non-placeholder line; the four labels are the authoring contract the panel gate reads.
+`panel/PANEL.md` SHALL report consensus, dissent, conditions, and unanswered questions without averaging or hiding disagreement. When verdicts are not unanimous, consensus SHALL indicate split opinion (English or Chinese) and dissent SHALL name substantive disagreement; each labelled section SHALL carry a non-placeholder line.
 
 #### Scenario: Strong opposition
 
@@ -104,3 +100,9 @@ non-placeholder line; the four labels are the authoring contract the panel gate 
 - **WHEN** the verdicts agree on `conditional` and the chair writes `approve`, or the
   verdicts differ and the chair writes a single verdict with `none` dissent
 - **THEN** `bsim check --gate panel` fails naming the chair line
+
+#### Scenario: Chinese split consensus and dissent agreement
+
+- **WHEN** verdicts differ on a `language: zh` run and `PANEL.md` writes Chinese split consensus with substantive dissent
+- **THEN** `bsim check --gate panel` passes
+- **AND** writing Chinese false unanimity (`全票一致通过`) or empty dissent (`无`/`无分歧`) still fails

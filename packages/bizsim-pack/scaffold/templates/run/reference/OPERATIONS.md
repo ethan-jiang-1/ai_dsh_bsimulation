@@ -45,8 +45,10 @@ A role earns a preset only for an authority boundary, context isolation, a
 different tool face, or root entry. Otherwise use a lens/skill. The roster is
 made of fixed subagent tools: `analyst`, `critic`, `panelist`, `validator`.
 Each tool binds its Agent Preset, so a child does not inherit the Lead
-composition. The Lead uses `send_message`/`list_agents` to steer and observe;
-there is no team task board.
+composition. `send_message` is Lead-only one-way steering (`list_agents`
+inspects status; children lack `send_message` and `bash` shell, reporting back
+via final output/`subagent-settled` without `bash sleep` polling); Lead owns
+`bsim` shell checks and routes `VALIDATE.md` fixes to `validator`. No task board.
 
 ## State and decisions
 

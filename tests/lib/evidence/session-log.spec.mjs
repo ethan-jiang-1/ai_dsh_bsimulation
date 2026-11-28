@@ -6,7 +6,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { freshRun } from '../../helpers/run.mjs';
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
+import { freezeTraceSummary, readTraceSummary } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { freshRun, withHome } from '../../helpers/run.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 
 const events = [
@@ -163,7 +165,7 @@ test('summary walks nested content shapes and an aborted turn', () => {
   ];
   fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
   const summary = summarizeSessionLog(file);
-  assert.equal(summary.lastAssistant, 'only reasoning');
+  assert.equal(summary.lastAssistant, 'message text');
   assert.equal(summary.lastTurnOutcome, 'aborted');
   assert.equal(summary.counts.aborted, 1);
 });
@@ -279,4 +281,62 @@ test('listChildSubagents and process projection discover bare-UUID DSH subagent 
   assert.deepEqual(detail.subagents, [
     { sessionId: childId, mode: 'continuable', role: 'PEV-A validation iter-2', available: true },
   ]);
+});
+
+test('summarizeSessionLog excludes reasoning blocks from assistantText/lastAssistant and publish refreshes frozen summary', () => {
+  const file = tempFile('session.v4.jsonl');
+  const logEvents = [
+    { type: 'session', agentPreset: 'lead' },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'hidden prelude' }, { type: 'text', text: 'visible reply' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'secret internal thought' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'thinking', text: 'more hidden thinking' }] } } },
+    { type: 'subagent/catalog', data: { version: 0, childId: 'child-1', childCreatedAt: 1, mode: 'one-shot', label: 'analyst' } },
+    { type: 'subagent/catalog', data: { version: 0, childId: 'child-2', childCreatedAt: 2, mode: 'one-shot', label: 'critic' } },
+    { type: 'subagent/catalog', data: { version: 0, childId: 'child-1', childCreatedAt: 1, mode: 'one-shot', label: 'analyst' } },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(file, `${logEvents.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'visible reply');
+  assert.equal(summary.assistantText, 'visible reply');
+  assert.doesNotMatch(summary.assistantText, /hidden prelude|secret internal thought|more hidden thinking/);
+  assert.equal(summary.counts.teamMembers, 2);
+
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.phase = 'closed';
+    state.status = 'closed_unpublished';
+    state.session_id = 'session-publish-sync-1';
+  });
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  fs.mkdirSync(path.dirname(finalPath), { recursive: true });
+  fs.writeFileSync(finalPath, '# FINAL\n\n- outcome_kind: adopted\n\nbody\n', 'utf8');
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pub-freeze-'));
+  const logDir = path.join(home, 'sessions', '--group--', 'session-publish-sync-1');
+  fs.mkdirSync(logDir, { recursive: true });
+  const logFile = path.join(logDir, 'session.v4.jsonl');
+  const initialEvents = [
+    { type: 'session', id: 'session-publish-sync-1', agentPreset: 'lead', cwd: path.dirname(path.dirname(runDir)) },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'brief presented' }] } } },
+    { type: 'goal/change', data: { goal: { id: 'goal-1', revision: 1, objective: 'finish run', phase: 'active', maxGoalRounds: 16 }, roundsStarted: 1 } },
+  ];
+  fs.writeFileSync(logFile, `${initialEvents.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  withHome(home, () => freezeTraceSummary(runDir));
+  const before = readTraceSummary(runDir);
+  assert.equal(before.summary.turnEnded, false);
+  assert.equal(before.summary.goal.phase, 'active');
+
+  const trailingEvents = [
+    { seq: 10, type: 'deliverables/presented', data: { files: [{ path: finalPath, description: 'brief' }] } },
+    { seq: 11, type: 'goal/change', data: { goal: { id: 'goal-1', revision: 2, objective: 'finish run', phase: 'complete', maxGoalRounds: 16 }, roundsStarted: 2 } },
+    { seq: 12, type: 'turn/end' },
+  ];
+  fs.appendFileSync(logFile, `${trailingEvents.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  withHome(home, () => publishRun(runDir));
+  const after = readTraceSummary(runDir);
+  assert.equal(after.summary.turnEnded, true);
+  assert.equal(after.summary.counts.turns, 1);
+  assert.equal(after.summary.goal.phase, 'complete');
 });
