@@ -1,0 +1,269 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const HOST_LOG_FILE = 'bizsim-host.jsonl';
+export const HOST_LOG_BACKUP_FILE = 'bizsim-host.1.jsonl';
+export const DEFAULT_MAX_LOG_BYTES = 1024 * 1024;
+
+const MAX_STRING_CHARS = 400;
+const MAX_REDACT_DEPTH = 5;
+const SENSITIVE_KEY = /token|secret|password|passwd|api[-_]?key|authorization|cookie|credential/i;
+const INLINE_REDACTIONS = [
+  [/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]'],
+  [/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]'],
+  [/([?&](?:token|api_key|apikey|access_token|secret)=)[^&\s"'<>]+/gi, '$1[REDACTED]'],
+  [/(\b(?:DEEPSEEK_API_KEY|API_KEY|ACCESS_TOKEN|AUTH_TOKEN)\s*=\s*)[^\s"'`]+/gi, '$1[REDACTED]'],
+];
+
+const WRITE_TOOLS = new Set([
+  'write', 'edit', 'write_file', 'edit_file', 'apply_patch', 'multi_edit', 'replace_file_content',
+]);
+const PROTECTED_ARTIFACT_RE = /(?:^|[/\\])(?:pev[/\\][^/\\]+[/\\][^/\\]+[/\\]VALIDATE\.md|panel[/\\]verdicts[/\\][^/\\]+\.json)$/i;
+const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
+const SLEEP_POLL_RE = /\bsleep\s+\d+(?:\.\d+)?\b/;
+
+/** Redact sensitive inline patterns and cap string length. */
+function redactString(raw) {
+  let out = raw;
+  for (const [pattern, replacement] of INLINE_REDACTIONS) {
+    out = out.replace(pattern, replacement);
+  }
+  if (out.length > MAX_STRING_CHARS) {
+    return `${out.slice(0, MAX_STRING_CHARS)}...(truncated)`;
+  }
+  return out;
+}
+
+/** Recursively redact sensitive keys/strings with depth and cycle guards. */
+export function redactLogValue(value, depth = 0, seen = new WeakSet()) {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') return redactString(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (value instanceof Error) {
+    return { name: value.name, message: redactString(value.message) };
+  }
+  if (typeof value !== 'object') return String(value);
+  if (depth >= MAX_REDACT_DEPTH) return '[truncated]';
+  if (seen.has(value)) return '[circular]';
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => redactLogValue(item, depth + 1, seen));
+  }
+  /** @type {Record<string, unknown>} */
+  const out = {};
+  const entries = Object.entries(value).slice(0, 40);
+  for (const [key, item] of entries) {
+    out[key] = SENSITIVE_KEY.test(key) ? '[REDACTED]' : redactLogValue(item, depth + 1, seen);
+  }
+  return out;
+}
+
+/** Emit one structured record through Cordis `ctx.logger` (fail-soft). */
+export function emitHostTrace(ctx, topic, level, payload) {
+  const safe = redactLogValue(payload);
+  try {
+    if (typeof ctx?.logger === 'function') {
+      const scoped = ctx.logger(topic);
+      if (typeof scoped?.[level] === 'function') {
+        scoped[level](safe);
+        return;
+      }
+    }
+    if (typeof ctx?.logger?.[level] === 'function') {
+      ctx.logger[level](`${topic} ${JSON.stringify(safe)}`);
+    }
+  } catch {
+    /* logging is best-effort and must never break host boot or turns */
+  }
+}
+
+/** Resolve the isolated log directory without ever falling back to `~/.dsh`. */
+function resolveHostLogDir(ctx, options = {}) {
+  if (options.enabled === false) return null;
+  if (typeof options.logDir === 'string' && options.logDir.trim() !== '') {
+    return path.resolve(options.logDir);
+  }
+  if (typeof options.home === 'string' && options.home.trim() !== '') {
+    return path.join(path.resolve(options.home), 'logs');
+  }
+  let homePathFn = null;
+  try {
+    homePathFn = typeof ctx?.get === 'function' ? ctx.get('dshHomePath') : null;
+  } catch {
+    homePathFn = null;
+  }
+  if (typeof homePathFn === 'function') {
+    try {
+      const resolved = homePathFn('logs');
+      if (typeof resolved === 'string' && resolved.trim() !== '') return path.resolve(resolved);
+    } catch {
+      /* fall through to env lookup */
+    }
+  }
+  const env = options.env ?? process.env;
+  const rawHome = String(env.BSIM_HOME ?? '').trim() || String(env.DSH_HOME ?? '').trim();
+  return rawHome ? path.join(path.resolve(rawHome), 'logs') : null;
+}
+
+function fileSizeOrZero(filePath) {
+  try {
+    // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/logs/bizsim-host.jsonl rotation size
+    return fs.statSync(filePath).size;
+  } catch {
+    return 0;
+  }
+}
+
+function appendRotatingJsonl(logDir, line, maxBytes) {
+  const filePath = path.join(logDir, HOST_LOG_FILE);
+  const backupPath = path.join(logDir, HOST_LOG_BACKUP_FILE);
+  try {
+    // bizsim-lint-allow no-raw-case-fs: creates external $DSH_HOME/logs directory for host JSONL exporter
+    fs.mkdirSync(logDir, { recursive: true, mode: 0o700 });
+    const incomingBytes = Buffer.byteLength(line, 'utf8');
+    const currentSize = fileSizeOrZero(filePath);
+    if (currentSize > 0 && currentSize + incomingBytes > maxBytes) {
+      try {
+        // bizsim-lint-allow no-raw-case-fs: rotates external $DSH_HOME/logs/bizsim-host.jsonl to single backup
+        fs.renameSync(filePath, backupPath);
+      } catch {
+        // bizsim-lint-allow no-raw-case-fs: cross-device or Windows rotation fallback overwrites backup then truncates
+        fs.copyFileSync(filePath, backupPath);
+        fs.truncateSync(filePath, 0);
+      }
+    }
+    // bizsim-lint-allow no-raw-case-fs: appends redacted JSONL line into external $DSH_HOME/logs/bizsim-host.jsonl
+    fs.appendFileSync(filePath, line, { encoding: 'utf8', mode: 0o600 });
+  } catch {
+    /* fail-soft: unwritable log paths must never interrupt host boot or tool execution */
+  }
+}
+
+function formatExporterRecord(message) {
+  const name = typeof message?.name === 'string' ? message.name : 'default';
+  const level = typeof message?.type === 'string' ? message.type : 'info';
+  const ts = new Date(typeof message?.ts === 'number' ? message.ts : Date.now()).toISOString();
+  const args = Array.isArray(message?.args) ? message.args : [];
+  if (args.length === 1 && args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]) && !(args[0] instanceof Error)) {
+    return { ts, level, name, data: redactLogValue(args[0]) };
+  }
+  const text = args
+    .map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(redactLogValue(arg))))
+    .join(' ');
+  return { ts, level, name, message: redactString(text) };
+}
+
+/** Register a thin disposable Cordis `ctx.logger.exporter()` persisting `bizsim:*` and host `warn`/`error`. */
+export function installHostLogExporter(ctx, options = {}) {
+  const logDir = resolveHostLogDir(ctx, options);
+  if (!logDir || typeof ctx?.logger?.exporter !== 'function') return () => {};
+  const maxBytes = Number.isInteger(options.maxBytes) && options.maxBytes > 0
+    ? options.maxBytes
+    : DEFAULT_MAX_LOG_BYTES;
+  const exporter = {
+    colors: false,
+    levels: { default: 3 },
+    export(message) {
+      const name = typeof message?.name === 'string' ? message.name : '';
+      const type = typeof message?.type === 'string' ? message.type : '';
+      const keep = name.startsWith('bizsim:') || type === 'warn' || type === 'error';
+      if (!keep) return;
+      const row = formatExporterRecord(message);
+      appendRotatingJsonl(logDir, `${JSON.stringify(row)}\n`, maxBytes);
+    },
+  };
+  try {
+    const dispose = ctx.logger.exporter(exporter);
+    return typeof dispose === 'function' ? dispose : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+function argPathOf(args) {
+  if (!args || typeof args !== 'object') return '';
+  for (const key of ['path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
+    if (typeof args[key] === 'string' && args[key].trim() !== '') return args[key].trim();
+  }
+  return '';
+}
+
+function argCommandOf(args) {
+  if (!args || typeof args !== 'object') return '';
+  if (typeof args.command === 'string') return args.command;
+  if (typeof args.CommandLine === 'string') return args.CommandLine;
+  return '';
+}
+
+function errorMessageOf(result) {
+  if (typeof result?.error?.message === 'string' && result.error.message.trim() !== '') {
+    return result.error.message.trim();
+  }
+  if (Array.isArray(result?.content)) {
+    const first = result.content.find((block) => typeof block?.text === 'string' && block.text.trim() !== '');
+    if (first) return first.text.trim();
+  }
+  return 'tool returned isError=true';
+}
+
+function touchesTmp(targetPath, command) {
+  const tmpPrefix = os.tmpdir().replace(/[/\\]+$/, '');
+  const haystacks = [targetPath, command].filter(Boolean);
+  for (const text of haystacks) {
+    if (/(?:^|[\s"'`=<>])\/tmp(?:[/\\]|$)/.test(text)) return true;
+    if (tmpPrefix && tmpPrefix !== '/tmp' && text.includes(tmpPrefix)) return true;
+  }
+  return false;
+}
+
+/** Pure detector of runtime BizSim smells from one finalized `tools/result` observation. */
+export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPreset = null } = {}) {
+  const tool = typeof exec?.name === 'string' ? exec.name : '';
+  const args = exec?.arguments;
+  const targetPath = argPathOf(args);
+  const command = argCommandOf(args);
+  const smells = [];
+  const isLeadOrUnknown = !agentPreset || agentPreset === 'lead';
+
+  if (isLeadOrUnknown && WRITE_TOOLS.has(tool) && PROTECTED_ARTIFACT_RE.test(targetPath)) {
+    smells.push({ smell: 'protected-artifact-write', level: 'warn', detail: targetPath });
+  }
+  if (tool === 'bash' && SLEEP_POLL_RE.test(command)) {
+    smells.push({ smell: 'bash-sleep-polling', level: 'warn', detail: command });
+  }
+  if (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command)) {
+    smells.push({ smell: 'source-tree-fishing', level: 'warn', detail: targetPath || command });
+  }
+  if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || tool === 'bash')) {
+    smells.push({ smell: 'tmp-out-of-workspace', level: 'warn', detail: targetPath || command });
+  }
+  if (result?.isError === true) {
+    smells.push({ smell: 'tool-error', level: 'warn', detail: errorMessageOf(result), runDir });
+  }
+  return smells;
+}
+
+/** Observe finalized tool outcomes via DSH's weakest non-waterfall `tools/result` hook. */
+export function installRuntimeToolObserver(ctx, resolveRun) {
+  if (typeof ctx?.on !== 'function') return () => {};
+  return ctx.on('tools/result', (exec, result) => {
+    const agent = exec?.agent;
+    const session = agent?.session;
+    const sessionId = typeof session?.header?.id === 'string' ? session.header.id : null;
+    const agentPreset = typeof session?.header?.agentPreset === 'string' ? session.header.agentPreset : null;
+    const run = typeof resolveRun === 'function' ? resolveRun(agent) : null;
+    const smells = detectRuntimeToolSmells(exec, result, { runDir: run, agentPreset });
+    for (const item of smells) {
+      emitHostTrace(ctx, 'bizsim:runtime', item.level, {
+        kind: 'runtime.smell',
+        smell: item.smell,
+        tool: typeof exec?.name === 'string' ? exec.name : null,
+        sessionId,
+        preset: agentPreset,
+        run,
+        detail: item.detail,
+      });
+    }
+  });
+}

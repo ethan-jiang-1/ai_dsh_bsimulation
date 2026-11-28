@@ -38,7 +38,7 @@ one file uses twice.
 |---|---|
 | `cockpit/` | `projection.mjs` (read model), `routes.mjs` (eight routes: four read-only + three write + settings), `cases.mjs`, `process.mjs`, `studio.mjs`, `basis-counts.mjs` |
 | `hitl/` | `answers.mjs` (run-scoped H0 answers), `egress.mjs` (restricted/secret source guard) |
-| `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer), `workspace.mjs` (resolves and binds the session's run bundle), `default-workspace.mjs` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.mjs` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking) |
+| `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer), `workspace.mjs` (resolves and binds the session's run bundle), `default-workspace.mjs` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.mjs` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.mjs` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only `tools/result` runtime smell observer) |
 
 `../client/client.js` is the single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) and

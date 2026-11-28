@@ -1,0 +1,315 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { apply } from '../../../packages/bizsim-pack/src/index.js';
+import {
+  DEFAULT_MAX_LOG_BYTES,
+  HOST_LOG_BACKUP_FILE,
+  HOST_LOG_FILE,
+  detectRuntimeToolSmells,
+  emitHostTrace,
+  installHostLogExporter,
+  installRuntimeToolObserver,
+  redactLogValue,
+} from '../../../packages/bizsim-pack/src/host/trace-log.mjs';
+
+function makeTempDir(prefix = 'bizsim-trace-log-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function makeCordisLogger() {
+  const exporters = new Map();
+  let nextExporter = 0;
+  let sn = 0;
+  const buffer = [];
+
+  const dispatch = (name, type, args) => {
+    const levelMap = { error: 0, info: 1, warn: 2, debug: 3 };
+    const message = {
+      sn: ++sn,
+      ts: Date.now(),
+      name,
+      type,
+      level: levelMap[type] ?? 1,
+      args,
+    };
+    buffer.push(message);
+    for (const exp of exporters.values()) exp.export(message);
+  };
+
+  const logger = function namedLogger(name = 'default') {
+    return {
+      name,
+      error: (...args) => dispatch(name, 'error', args),
+      info: (...args) => dispatch(name, 'info', args),
+      warn: (...args) => dispatch(name, 'warn', args),
+      debug: (...args) => dispatch(name, 'debug', args),
+    };
+  };
+  logger.error = (...args) => dispatch('default', 'error', args);
+  logger.info = (...args) => dispatch('default', 'info', args);
+  logger.warn = (...args) => dispatch('default', 'warn', args);
+  logger.debug = (...args) => dispatch('default', 'debug', args);
+  logger.buffer = buffer;
+  logger.exporter = (exporter) => {
+    const id = ++nextExporter;
+    exporters.set(id, exporter);
+    return () => { exporters.delete(id); };
+  };
+  return logger;
+}
+
+function readJsonl(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  return fs.readFileSync(filePath, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line));
+}
+
+test('redactLogValue masks secret keys, inline tokens, and caps long strings', () => {
+  const input = {
+    token: 'secret-token-123',
+    apiKey: 'sk-1234567890abcdef',
+    authorization: 'Bearer abcdef123456',
+    url: 'http://127.0.0.1:4999/?token=GovaupUabNHcsVjZ&tab=cases',
+    note: 'use sk-proj-9999999999999999 and Bearer xyz.123.abc',
+    longText: 'x'.repeat(600),
+    nested: { cookie: 'sid=abc', ok: 'visible' },
+  };
+  const out = redactLogValue(input);
+  assert.equal(out.token, '[REDACTED]');
+  assert.equal(out.apiKey, '[REDACTED]');
+  assert.equal(out.authorization, '[REDACTED]');
+  assert.equal(out.nested.cookie, '[REDACTED]');
+  assert.equal(out.nested.ok, 'visible');
+  assert.doesNotMatch(out.url, /GovaupUabNHcsVjZ/);
+  assert.match(out.url, /token=\[REDACTED\]/);
+  assert.doesNotMatch(out.note, /sk-proj-9999999999999999/);
+  assert.doesNotMatch(out.note, /xyz\.123\.abc/);
+  assert.ok(out.longText.length <= 420);
+});
+
+test('installHostLogExporter persists bizsim:* and host warn/error, skips noisy non-bizsim info, and rotates at maxBytes', (t) => {
+  const home = makeTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const logger = makeCordisLogger();
+  const ctx = {
+    logger,
+    get: () => null,
+    effect: (fn) => fn(),
+  };
+
+  assert.equal(DEFAULT_MAX_LOG_BYTES, 1024 * 1024);
+  const dispose = installHostLogExporter(ctx, { home, maxBytes: 700 });
+  t.after(() => dispose());
+
+  logger('dsh-other').info('noisy startup info should not persist');
+  logger('dsh-host').warn('upstream warning with Bearer supersecret999');
+  emitHostTrace(ctx, 'bizsim:egress', 'warn', {
+    kind: 'egress.deny',
+    tool: 'web_fetch',
+    token: 'raw-token',
+    reason: 'web access denied',
+  });
+  for (let i = 0; i < 3; i += 1) {
+    emitHostTrace(ctx, 'bizsim:runtime', 'warn', {
+      kind: 'runtime.smell',
+      smell: 'bash-sleep-polling',
+      index: i,
+      detail: 'sleep 10 # padding '.repeat(4),
+    });
+  }
+
+  const logPath = path.join(home, 'logs', HOST_LOG_FILE);
+  const backupPath = path.join(home, 'logs', HOST_LOG_BACKUP_FILE);
+  assert.ok(fs.existsSync(logPath), 'primary host log must exist');
+  assert.ok(fs.existsSync(backupPath), 'backup rotated host log must exist after exceeding maxBytes');
+
+  const combined = [...readJsonl(backupPath), ...readJsonl(logPath)];
+  assert.ok(combined.some((row) => row.name === 'dsh-host' && row.level === 'warn'), 'host warn must be retained');
+  assert.ok(combined.every((row) => row.name !== 'dsh-other'), 'non-bizsim info must be filtered');
+  const egress = combined.find((row) => row.name === 'bizsim:egress');
+  assert.ok(egress, 'bizsim:egress record must persist');
+  assert.equal(egress.data?.token, '[REDACTED]');
+  const hostWarn = combined.find((row) => row.name === 'dsh-host');
+  assert.doesNotMatch(JSON.stringify(hostWarn), /supersecret999/);
+});
+
+test('installHostLogExporter stays inactive when no home is configured and fails soft on unwritable logDir', (t) => {
+  const dir = makeTempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const blockingFile = path.join(dir, 'not-a-directory');
+  fs.writeFileSync(blockingFile, 'x', 'utf8');
+
+  const logger = makeCordisLogger();
+  const ctxNoHome = { logger, get: () => null };
+  const disposeNoHome = installHostLogExporter(ctxNoHome, { env: {} });
+  assert.doesNotThrow(() => emitHostTrace(ctxNoHome, 'bizsim:host', 'info', { kind: 'noop' }));
+  disposeNoHome();
+
+  const ctxBadDir = { logger, get: () => null };
+  const disposeBad = installHostLogExporter(ctxBadDir, { logDir: blockingFile });
+  assert.doesNotThrow(() => emitHostTrace(ctxBadDir, 'bizsim:host', 'warn', { kind: 'cannot-write' }));
+  disposeBad();
+});
+
+test('detectRuntimeToolSmells identifies protected artifact writes, sleep polling, source fishing, tmp writes, and tool errors', () => {
+  const runDir = '/work/proj/runs/case-demo';
+  const protectedWrite = detectRuntimeToolSmells(
+    { name: 'write', arguments: { path: `${runDir}/pev/a/iter-2/VALIDATE.md` } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(protectedWrite.some((item) => item.smell === 'protected-artifact-write'));
+
+  const validatorWrite = detectRuntimeToolSmells(
+    { name: 'write', arguments: { path: `${runDir}/pev/a/iter-2/VALIDATE.md` } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'validator' },
+  );
+  assert.equal(validatorWrite.length, 0, 'validator writing VALIDATE.md is legitimate');
+
+  const sleepPoll = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'sleep 15 && ls' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(sleepPoll.some((item) => item.smell === 'bash-sleep-polling'));
+
+  const fishing = detectRuntimeToolSmells(
+    { name: 'read', arguments: { path: '/work/proj/node_modules/dsh-bizsim-pack/src/lib/gates/panel.mjs' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(fishing.some((item) => item.smell === 'source-tree-fishing'));
+
+  const tmpWrite = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'python3 calc.py > /tmp/debug-out.json' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(tmpWrite.some((item) => item.smell === 'tmp-out-of-workspace'));
+
+  const toolErr = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: './bin/bsim check' } },
+    { isError: true, error: { name: 'ToolError', message: 'exit code 1' }, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(toolErr.some((item) => item.smell === 'tool-error'));
+});
+
+test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and tools/result without appending custom Session events', async (t) => {
+  const home = makeTempDir('bizsim-host-e2e-home-');
+  const workspace = makeTempDir('bizsim-host-e2e-ws-');
+  t.after(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(workspace, { recursive: true, force: true });
+  });
+
+  const runDir = path.join(workspace, 'runs', 'case-demo');
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
+  fs.mkdirSync(path.join(runDir, 'human'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({ run_schema_version: 11, phase: 'framed' }));
+  fs.writeFileSync(path.join(runDir, 'basis', 'sources.json'), JSON.stringify({
+    sources: [{ source_id: 'SRC-1', sensitivity: 'restricted' }],
+  }));
+  fs.writeFileSync(path.join(runDir, 'human', 'ANSWERS.json'), JSON.stringify({
+    schema: 1,
+    operatorSupplied: true,
+    answers: { q1: { selected: ['confirm'] } },
+  }));
+
+  const logger = makeCordisLogger();
+  const listeners = new Map();
+  const routes = new Map();
+  const appendedEvents = [];
+
+  const session = {
+    header: { id: 'session-test-trace', cwd: workspace, agentPreset: 'lead' },
+    append: (...args) => { appendedEvents.push(args); },
+  };
+  const agent = { session };
+  const workingDirectory = { get: () => runDir };
+
+  const ctx = {
+    logger,
+    on: (name, fn) => {
+      if (!listeners.has(name)) listeners.set(name, []);
+      listeners.get(name).push(fn);
+      return () => {};
+    },
+    inject: (deps, cb) => {
+      if (Array.isArray(deps) && deps.includes('webServer')) {
+        cb({
+          logger,
+          get: (key) => (key === 'workingDirectory' ? workingDirectory : null),
+          effect: (fn) => fn(),
+          webServer: {
+            register: ({ path: routePath, handler }) => {
+              routes.set(routePath, handler);
+              return () => {};
+            },
+          },
+        });
+      }
+    },
+    get: (key) => {
+      if (key === 'workingDirectory') return workingDirectory;
+      if (key === 'dshHomePath') return (...parts) => path.join(home, ...parts);
+      return null;
+    },
+    effect: (fn) => fn(),
+  };
+
+  apply(ctx);
+
+  // 1. Trigger egress denial
+  const preExec = listeners.get('tools/pre-execute')?.[0];
+  assert.ok(preExec, 'tools/pre-execute listener must be registered');
+  const deny = await preExec({ agent, name: 'web_fetch', arguments: { url: 'https://example.com/?token=leak999' } }, async () => ({ kind: 'allow' }));
+  assert.equal(deny.kind, 'deny');
+
+  // 2. Trigger headless HITL answer
+  const hitl = listeners.get('user-questions/request')?.[0];
+  assert.ok(hitl, 'user-questions/request listener must be registered');
+  const batch = await hitl({ agent, questions: [{ id: 'q1', options: [{ label: 'confirm' }] }] }, async () => null);
+  assert.ok(batch, 'headless HITL batch should answer');
+
+  // 3. Trigger tools/result smell observation (non-mutating)
+  const toolResult = listeners.get('tools/result')?.[0];
+  assert.ok(toolResult, 'tools/result listener must be registered');
+  const frozenResult = Object.freeze({ isError: false, content: [] });
+  assert.doesNotThrow(() => toolResult(
+    Object.freeze({ agent, name: 'write', arguments: { path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } }),
+    frozenResult,
+  ));
+
+  // 4. Trigger Cockpit 404 refusal
+  const projectionHandler = routes.get('/bizsim/projection');
+  assert.ok(projectionHandler, '/bizsim/projection route must be registered');
+  let statusCode = 0;
+  let bodyText = '';
+  projectionHandler(
+    { method: 'GET', url: '/bizsim/projection' },
+    {
+      writeHead: (status) => { statusCode = status; },
+      end: (payload) => { bodyText = String(payload ?? ''); },
+    },
+  );
+  assert.equal(statusCode, 404);
+  assert.match(bodyText, /no-run/);
+
+  // Session.append must NEVER be called with custom events (DSH practices.md)
+  assert.equal(appendedEvents.length, 0, 'host half must not append custom Session events');
+
+  const logPath = path.join(home, 'logs', HOST_LOG_FILE);
+  const rows = readJsonl(logPath);
+  assert.ok(rows.some((row) => row.name === 'bizsim:egress' && row.data?.kind === 'egress.deny'), 'expected bizsim:egress row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:hitl' && row.data?.kind === 'hitl.headless'), 'expected bizsim:hitl row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:runtime' && row.data?.smell === 'protected-artifact-write'), 'expected bizsim:runtime row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:cockpit' && row.data?.status === 404 && row.data?.code === 'no-run'), 'expected bizsim:cockpit row');
+  assert.doesNotMatch(fs.readFileSync(logPath, 'utf8'), /leak999/, 'secret token must be redacted in persisted host log');
+});

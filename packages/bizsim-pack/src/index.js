@@ -12,6 +12,7 @@ import { installCredentialInheritance } from './host/credentials.mjs';
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 import { installSessionLink } from './host/session-link.mjs';
+import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.mjs';
 import { resolveRunForSession } from './host/workspace.mjs';
 
 
@@ -50,6 +51,10 @@ export function sessionDirectoryOf(ctx, agent) {
 }
 
 export function apply(ctx, config = {}) {
+  // Persist redacted bizsim:* traces and host warn/error records through
+  // Cordis's native ctx.logger.exporter() seam before later boot hooks run.
+  installHostLogExporter(ctx, config?.hostLog);
+
   // A fresh environment must not ask the user for a key it already has
   // (BUG-095). The seam is provided by a sibling row that may activate after
   // this one, so the copy waits for it instead of sampling a missing service;
@@ -67,6 +72,9 @@ export function apply(ctx, config = {}) {
   // Link a newly created Lead session to its case after the log proves cwd.
   installSessionLink(ctx);
 
+  // Observe finalized tool outcomes on DSH's weakest non-waterfall hook.
+  installRuntimeToolObserver(ctx, (agent) => sessionDirectoryOf(ctx, agent));
+
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
     child.effect(
@@ -79,6 +87,17 @@ export function apply(ctx, config = {}) {
     const runDir = sessionDirectoryOf(ctx, request?.agent);
     if (typeof runDir !== 'string') return next();
     const batch = readHeadlessAnswerBatch(runDir, request.questions);
+    if (batch) {
+      const sessionId = typeof request?.agent?.session?.header?.id === 'string'
+        ? request.agent.session.header.id
+        : null;
+      emitHostTrace(ctx, 'bizsim:hitl', 'info', {
+        kind: 'hitl.headless',
+        sessionId,
+        run: runDir,
+        questionCount: Array.isArray(request?.questions) ? request.questions.length : 0,
+      });
+    }
     return batch ?? next();
   }, { prepend: true });
 
@@ -89,6 +108,18 @@ export function apply(ctx, config = {}) {
     if (typeof runDir !== 'string') return next();
     const decision = shellEgressDecision(runDir, exec.name, exec.arguments)
       ?? webEgressDecision(runDir, exec.name, exec.arguments);
+    if (decision) {
+      const sessionId = typeof exec?.agent?.session?.header?.id === 'string'
+        ? exec.agent.session.header.id
+        : null;
+      emitHostTrace(ctx, 'bizsim:egress', 'warn', {
+        kind: 'egress.deny',
+        sessionId,
+        run: runDir,
+        tool: typeof exec?.name === 'string' ? exec.name : null,
+        reason: typeof decision.reason === 'string' ? decision.reason : null,
+      });
+    }
     return decision ?? next();
   });
 }

@@ -4,6 +4,7 @@ import { buildProcessDetail } from './process.mjs';
 import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import { ensureDefaultBsimWorkspace, resolveDefaultWorkspaceDirName } from '../host/default-workspace.mjs';
+import { emitHostTrace } from '../host/trace-log.mjs';
 import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
@@ -398,6 +399,47 @@ function defaultWorkspaceRoute(ctx, defaultWorkspaceConfig = undefined) {
   };
 }
 
+function parseRouteErrorPayload(payload) {
+  if (typeof payload !== 'string' || !payload.startsWith('{')) return { code: null, error: null };
+  try {
+    const parsed = JSON.parse(payload);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { code: null, error: null };
+    return {
+      code: typeof parsed.code === 'string' ? parsed.code : null,
+      error: typeof parsed.error === 'string' ? parsed.error : null,
+    };
+  } catch {
+    return { code: null, error: null };
+  }
+}
+
+/** Observe 4xx/5xx Cockpit responses via `ctx.logger('bizsim:cockpit')` without touching request bodies. */
+function observeRouteErrors(ctx, routePath, handler) {
+  return function observedRoute(req, res) {
+    let status = 200;
+    const wrappedRes = Object.create(res);
+    wrappedRes.writeHead = (code, ...rest) => {
+      if (typeof code === 'number') status = code;
+      return res.writeHead(code, ...rest);
+    };
+    wrappedRes.end = (payload, ...rest) => {
+      if (status >= 400) {
+        const parsed = parseRouteErrorPayload(payload);
+        emitHostTrace(ctx, 'bizsim:cockpit', status >= 500 ? 'error' : 'warn', {
+          kind: 'cockpit.error',
+          method: String(req?.method ?? 'GET').toUpperCase(),
+          path: routePath,
+          status,
+          code: parsed.code,
+          error: parsed.error,
+        });
+      }
+      return res.end(payload, ...rest);
+    };
+    return handler(req, wrappedRes);
+  };
+}
+
 /**
  * @param {any} ctx
  * @param {{ defaultWorkspace?: { directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } }} [options]
@@ -405,14 +447,14 @@ function defaultWorkspaceRoute(ctx, defaultWorkspaceConfig = undefined) {
 export function registerCockpitRoutes(ctx, options = {}) {
   const defaultWorkspaceConfig = options?.defaultWorkspace;
   const disposers = [
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: (req, res) => casesRoute(ctx, req, res) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: runSettingsRoute }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute(defaultWorkspaceConfig) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: defaultWorkspaceRoute(ctx, defaultWorkspaceConfig) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: sessionEnterRoute(ctx) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, projectionRoute)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(defaultWorkspaceConfig)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx)) }),
   ];
   return () => {
     for (const dispose of disposers) dispose();

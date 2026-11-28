@@ -9,7 +9,18 @@ not become a second event store.
 
 The DSH session log is the canonical execution trace. It records model-visible
 messages, tool calls and results, HITL questions/answers, and `present`. We do
-not copy it into the run bundle and we do not invent a parallel event stream.
+not copy it into the run bundle, we do not append custom `SessionEvent` types
+(DSH forbids unknown non-ignorable session events from external plugins), and we
+do not invent a parallel event stream.
+
+Operational host decisions that have no session-event home — `tools/pre-execute`
+egress denials, headless HITL hits, Cockpit `/bizsim/*` 4xx/5xx refusals, and
+read-only `tools/result` runtime anomaly observations — emit through Cordis
+`ctx.logger('bizsim:...')` and persist via a disposable `ctx.logger.exporter()`
+as redacted, byte-bounded rotating JSONL under `$DSH_HOME/logs/bizsim-host.jsonl`
+(with a single `.1.jsonl` backup, capturing host `warn`/`error` records as well).
+This host log is non-authoritative diagnostic telemetry: write failures degrade
+silently and never disrupt boot or execution.
 
 Execution evidence is **local to the DSH home**, but a run bundle is portable.
 When the host half observes `present`, it writes one run-relative row to
