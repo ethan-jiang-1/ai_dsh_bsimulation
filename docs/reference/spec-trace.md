@@ -155,7 +155,7 @@ block instead of scanning the whole table.
 | distribution | Shipped preset patches and skill catalogs stay within resident context byte ceilings | `tests/contracts/presets.spec.mjs` :: assembled resident prompt surface stays within lead, total patch, and skill catalog byte ceilings |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
-| expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
+| expert-panel | The chair preserves dissent | `tests/lib/gates/gates.spec.mjs` :: checkPanel accepts Chinese split/dissent consensus phrasing when verdicts differ while still rejecting false unanimity |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/gates/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/gates/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.spec.mjs` :: the public working-directory service wins over the session header |

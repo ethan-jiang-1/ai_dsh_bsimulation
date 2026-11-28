@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-28
 severity: P2
 fix: panel-zh-consistency-and-scaffold-contracts
+review: agent
+reviewed: 2026-11-28
+reviewer: subagent:6c390014-2d87-4232-aae6-383c860641f5
+review_note: backlog:prove-red BUG-320-scaffold-missing-schemas-and-panel-zh-gate-friction RED then GREEN (tests/lib/gates/gates.spec.mjs :: checkPanel accepts Chinese split/dissent consensus phrasing when verdicts differ while still rejecting false unanimity)
 ---
 
 # BUG-320: 案件脚手架缺关键结构契约致 Lead 频翻源码并透传错 verdict 枚举，且 check:panel 在中文案强检英文 mixed/split
