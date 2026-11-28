@@ -683,7 +683,7 @@
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",

@@ -191,14 +191,19 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
   const home = effectiveHome(options);
   const configured = configuredStartupWorkspace(env, home);
   const source = configured ? configured.source : 'default';
-  const target = configured
+  const prepareTarget = () => (configured
     ? configured.path
-    : assertWorkspace(defaultBsimWorkspacePath(options), { packRoot: packRoot(), home, create: true });
+    : assertWorkspace(defaultBsimWorkspacePath(options), { packRoot: packRoot(), home, create: true }));
 
+  let target = configured ? configured.path : defaultBsimWorkspacePath(options);
   let entity = null;
   if (typeof registry.initializeDefault === 'function') {
-    entity = await registry.initializeDefault(async () => target);
+    entity = await registry.initializeDefault(async () => {
+      target = prepareTarget();
+      return target;
+    });
   } else {
+    target = prepareTarget();
     entity = await registry.create(target);
   }
   if (!entity) {

@@ -213,3 +213,68 @@ test('bootstrap prefers valid BSIM_WORKSPACE and falls back to create without in
   });
   assert.equal(logs.filter((entry) => entry.level === 'warn').length, 0);
 });
+
+test('bootstrap honors setup.json precedence, defers mkdir until initializeDefault admits, and refuses protected roots', async () => {
+  const root = tempDir('bsim-defws-bounds-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const setupWs = path.join(root, 'setup-project');
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.mkdirSync(setupWs, { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
+    schema: 2,
+    profiles: {
+      bizsim: {
+        home,
+        profile: 'bizsim',
+        installSpec: 'already-installed',
+        port: 3132,
+        workspace: { path: setupWs },
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+    },
+  }));
+
+  // 1. setup.json workspace wins when BSIM_WORKSPACE is unset.
+  const setupReg = makeRegistry();
+  const fromSetup = await bootstrapDefaultWorkspace(makeCtx({ registry: setupReg.registry }), {
+    env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs },
+    home,
+  });
+  assert.equal(fromSetup.reason, 'bootstrapped');
+  assert.equal(fromSetup.source, 'setup');
+  assert.equal(fs.realpathSync(fromSetup.workspace.path), fs.realpathSync(setupWs));
+  assert.equal(fs.existsSync(path.join(docs, 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR)), false);
+
+  // 2. When initializeDefault refuses (e.g., defaultWorkspaceId already consumed), mkdir never runs.
+  const ineligibleDocs = path.join(root, 'IneligibleDocs');
+  const ineligibleHome = path.join(root, 'ineligible-home');
+  fs.mkdirSync(ineligibleHome, { recursive: true });
+  const refusedReg = {
+    archivedSessionIds: [],
+    list: () => [],
+    initializeDefault: async () => undefined,
+  };
+  const refused = await bootstrapDefaultWorkspace(makeCtx({ registry: refusedReg }), {
+    env: { DSH_HOME: ineligibleHome, BSIM_DOCUMENTS_DIR: ineligibleDocs },
+    home: ineligibleHome,
+  });
+  assert.equal(refused.reason, 'not-empty');
+  assert.equal(fs.existsSync(path.join(ineligibleDocs, 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR)), false);
+
+  // 3. Protected-root refusal: BSIM_DOCUMENTS_DIR inside DSH_HOME answers 400 and creates nothing.
+  const prevDocs = process.env.BSIM_DOCUMENTS_DIR;
+  const prevHome = process.env.DSH_HOME;
+  const badDocs = path.join(ineligibleHome, 'inside-home-docs');
+  process.env.BSIM_DOCUMENTS_DIR = badDocs;
+  process.env.DSH_HOME = ineligibleHome;
+  try {
+    const res = await callDefaultRoute(makeCtx({ registry: makeRegistry().registry }), 'POST');
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /inside the DSH home/);
+    assert.equal(fs.existsSync(badDocs), false);
+  } finally {
+    if (prevDocs === undefined) delete process.env.BSIM_DOCUMENTS_DIR; else process.env.BSIM_DOCUMENTS_DIR = prevDocs;
+    if (prevHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevHome;
+  }
+});
