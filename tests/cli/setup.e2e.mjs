@@ -590,3 +590,17 @@ test('a node-script host is printed and probed as the script', () => {
   assert.equal(JSON.parse(doctor.stdout).checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2');
 });
 
+test('setup refuses a mismatched installed package name and bootstraps a missing shipped web profile', () => {
+  const { home, workspace, dsh } = temp();
+  const installedManifest = path.join(home, 'profiles', 'bizsim', 'node_modules', 'dsh-bizsim-pack', 'package.json');
+  fs.writeFileSync(installedManifest, `${JSON.stringify({ name: 'other-pack', version })}\n`, 'utf8');
+  const mismatched = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  assert.notEqual(mismatched.status, 0);
+  assert.match(mismatched.stderr, /installed package is other-pack, not dsh-bizsim-pack/);
+
+  const missingWeb = bsim(['setup', '--home', home, '--profile', 'web', '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  assert.notEqual(missingWeb.status, 0);
+  assert.match(missingWeb.stderr, /profile web was not created by DSH/);
+});
+
+

@@ -315,7 +315,7 @@
     },
     "tests/cli/setup.e2e.mjs": {
       "lane": "e2e",
-      "tests": 34
+      "tests": 35
     },
     "tests/cli/start.e2e.mjs": {
       "lane": "e2e",
