@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-28
 severity: P2
-fix: none
+fix: cockpit-studio-basis-label-and-scenario-text
 ---
 
 # BUG-319: Cockpit Studio 视图中 basis.items[].label 恒为空且 scenarios 拼接原始 Markdown 并截断破损
@@ -44,21 +44,95 @@ Owner：`packages/bizsim-pack/src/cockpit/studio.mjs`（`basisTableMeta`、`read
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-studio.spec.mjs`（或对应 `studio` 投影测试）:: `buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios`
+- 永久回归: `tests/contracts/cockpit-studio.spec.mjs` :: `buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios`
 - 必须保持绿色的边界：显式提供 `label`/`title` 或 `outputs`/`delta` 的旧/自定义案例仍按原字段返回；超长字段截断仍受 `CAPS` 有界保护。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios" tests/contracts/cockpit-studio.spec.mjs` -> FAIL (`every basis item must carry non-empty label`)
+- 后绿: `cockpit-studio.spec.mjs`、`cockpit.e2e.mjs`、`document-only.test.mjs`（44/44）及 `pnpm typecheck` -> pass
+- 变异: `pnpm backlog:prove-red BUG-319-cockpit-studio-empty-basis-labels-and-raw-scenario-cells`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/studio.mjs a/packages/bizsim-pack/src/cockpit/studio.mjs
+index 05a1d72a..707ba9d9 100644
+--- b/packages/bizsim-pack/src/cockpit/studio.mjs
++++ a/packages/bizsim-pack/src/cockpit/studio.mjs
+@@ -21,28 +21,6 @@ function clip(value, max = CAPS.text) {
+   return s.length > max ? s.slice(0, max - 1) + '…' : s;
+ }
+ 
+-function stripInlineMarkdown(value) {
+-  return String(value ?? '')
+-    .replace(/\*\*(.+?)\*\*/g, '$1')
+-    .replace(/__(.+?)__/g, '$1')
+-    .replace(/`([^`]+)`/g, '$1')
+-    .replace(/(^|\s)\*([^\s*][^*]*?)\*(?=$|[\s.,;:!?，。；：！？])/g, '$1$2')
+-    .replace(/\*\*|__/g, '')
+-    .replace(/\s+/g, ' ')
+-    .trim();
+-}
+-
+-function deriveBasisLabel(raw, md, id) {
+-  const explicit = stripInlineMarkdown(raw.label ?? raw.title ?? md.label ?? '');
+-  if (explicit) return clip(explicit, 160);
+-  const val = stripInlineMarkdown(raw.value ?? md.value ?? '');
+-  const unit = stripInlineMarkdown(raw.unit ?? md.unit ?? '');
+-  const scope = stripInlineMarkdown(raw.time_scope ?? raw.scope ?? md.scope ?? '');
+-  const role = stripInlineMarkdown(raw.role ?? '');
+-  const measure = [val, unit].filter(Boolean).join(' ').trim();
+-  return clip(measure || scope || role || id, 160);
+-}
+-
+ function clipList(list, maxItems = CAPS.listItems) {
+   if (!Array.isArray(list)) return [];
+   const out = [];
+@@ -125,7 +103,7 @@ function readBasis(runDir, errors) {
+     if (items.length < CAPS.basis) {
+       items.push({
+         id,
+-        label: deriveBasisLabel(raw, md, id),
++        label: clip(raw.label ?? raw.title ?? md.label ?? '', 160),
+         role: clip(raw.role ?? '', 48),
+         value: valStr,
+         unit: clip(raw.unit ?? md.unit ?? '', 32),
+@@ -236,9 +214,7 @@ function readScenarios(runDir, errors) {
+   const scenarioCol = columnIndex(table.headers, 'scenario');
+   if (scenarioCol < 0) return [];
+   const outputsCol = columnIndex(table.headers, 'outputs');
+-  const deltaCol = ['delta', '关键差异', '差异', 'vs_base']
+-    .map((h) => columnIndex(table.headers, h))
+-    .find((idx) => idx >= 0) ?? -1;
++  const deltaCol = columnIndex(table.headers, 'delta');
+   const triggerCol = columnIndex(table.headers, 'trigger');
+   const ownerCol = columnIndex(table.headers, 'human_owner');
+   const reserved = new Set([scenarioCol, outputsCol, deltaCol, triggerCol, ownerCol]);
+@@ -247,15 +223,15 @@ function readScenarios(runDir, errors) {
+     if (!row.some((c) => String(c ?? '').trim() !== '')) continue;
+     const extraOutputs = table.headers
+       .map((h, idx) => (!reserved.has(idx) && h !== 'no_alternative_reason' && String(row[idx] ?? '').trim()
+-        ? `${h}: ${clip(stripInlineMarkdown(row[idx]), 80)}` : ''))
++        ? `${h}: ${clip(row[idx], 80)}` : ''))
+       .filter(Boolean)
+       .join(' · ');
+     out.push({
+-      scenario: clip(stripInlineMarkdown(row[scenarioCol]), 48),
+-      outputs: outputsCol >= 0 ? clip(stripInlineMarkdown(row[outputsCol]), 180) : clip(extraOutputs, 180),
+-      delta: deltaCol >= 0 ? clip(stripInlineMarkdown(row[deltaCol]), 80) : '',
+-      trigger: triggerCol >= 0 ? clip(stripInlineMarkdown(row[triggerCol]), 180) : '',
+-      human_owner: ownerCol >= 0 ? clip(stripInlineMarkdown(row[ownerCol]), 80) : '',
++      scenario: clip(String(row[scenarioCol] ?? '').replace(/\*/g, ''), 48),
++      outputs: outputsCol >= 0 ? clip(row[outputsCol], 180) : clip(extraOutputs, 180),
++      delta: deltaCol >= 0 ? clip(row[deltaCol], 80) : '',
++      trigger: triggerCol >= 0 ? clip(row[triggerCol], 180) : '',
++      human_owner: ownerCol >= 0 ? clip(row[ownerCol], 80) : '',
+     });
+     if (out.length >= CAPS.scenarios) break;
+   }
 ```
 
 ## 修复关联
 
-- 待修路径：`packages/bizsim-pack/src/cockpit/studio.mjs`、`packages/bizsim-pack/presets/lead/skills/basis/SKILL.md`。
-- 实跑证据：`case-overseas-expansion` 实测 `GET /bizsim/projection?detail=studio` 返回结果。
+- 已修路径：`packages/bizsim-pack/src/cockpit/studio.mjs`、`tests/contracts/cockpit-studio.spec.mjs`。
+- 实跑证据：`cockpit-studio.spec.mjs`、`cockpit.e2e.mjs`、`document-only.test.mjs`（44/44 PASS）及 `pnpm typecheck: PASS`。

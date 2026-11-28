@@ -21,6 +21,28 @@ function clip(value, max = CAPS.text) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
+function stripInlineMarkdown(value) {
+  return String(value ?? '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/(^|\s)\*([^\s*][^*]*?)\*(?=$|[\s.,;:!?，。；：！？])/g, '$1$2')
+    .replace(/\*\*|__/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function deriveBasisLabel(raw, md, id) {
+  const explicit = stripInlineMarkdown(raw.label ?? raw.title ?? md.label ?? '');
+  if (explicit) return clip(explicit, 160);
+  const val = stripInlineMarkdown(raw.value ?? md.value ?? '');
+  const unit = stripInlineMarkdown(raw.unit ?? md.unit ?? '');
+  const scope = stripInlineMarkdown(raw.time_scope ?? raw.scope ?? md.scope ?? '');
+  const role = stripInlineMarkdown(raw.role ?? '');
+  const measure = [val, unit].filter(Boolean).join(' ').trim();
+  return clip(measure || scope || role || id, 160);
+}
+
 function clipList(list, maxItems = CAPS.listItems) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -103,7 +125,7 @@ function readBasis(runDir, errors) {
     if (items.length < CAPS.basis) {
       items.push({
         id,
-        label: clip(raw.label ?? raw.title ?? md.label ?? '', 160),
+        label: deriveBasisLabel(raw, md, id),
         role: clip(raw.role ?? '', 48),
         value: valStr,
         unit: clip(raw.unit ?? md.unit ?? '', 32),
@@ -214,7 +236,9 @@ function readScenarios(runDir, errors) {
   const scenarioCol = columnIndex(table.headers, 'scenario');
   if (scenarioCol < 0) return [];
   const outputsCol = columnIndex(table.headers, 'outputs');
-  const deltaCol = columnIndex(table.headers, 'delta');
+  const deltaCol = ['delta', '关键差异', '差异', 'vs_base']
+    .map((h) => columnIndex(table.headers, h))
+    .find((idx) => idx >= 0) ?? -1;
   const triggerCol = columnIndex(table.headers, 'trigger');
   const ownerCol = columnIndex(table.headers, 'human_owner');
   const reserved = new Set([scenarioCol, outputsCol, deltaCol, triggerCol, ownerCol]);
@@ -223,15 +247,15 @@ function readScenarios(runDir, errors) {
     if (!row.some((c) => String(c ?? '').trim() !== '')) continue;
     const extraOutputs = table.headers
       .map((h, idx) => (!reserved.has(idx) && h !== 'no_alternative_reason' && String(row[idx] ?? '').trim()
-        ? `${h}: ${clip(row[idx], 80)}` : ''))
+        ? `${h}: ${clip(stripInlineMarkdown(row[idx]), 80)}` : ''))
       .filter(Boolean)
       .join(' · ');
     out.push({
-      scenario: clip(String(row[scenarioCol] ?? '').replace(/\*/g, ''), 48),
-      outputs: outputsCol >= 0 ? clip(row[outputsCol], 180) : clip(extraOutputs, 180),
-      delta: deltaCol >= 0 ? clip(row[deltaCol], 80) : '',
-      trigger: triggerCol >= 0 ? clip(row[triggerCol], 180) : '',
-      human_owner: ownerCol >= 0 ? clip(row[ownerCol], 80) : '',
+      scenario: clip(stripInlineMarkdown(row[scenarioCol]), 48),
+      outputs: outputsCol >= 0 ? clip(stripInlineMarkdown(row[outputsCol]), 180) : clip(extraOutputs, 180),
+      delta: deltaCol >= 0 ? clip(stripInlineMarkdown(row[deltaCol]), 80) : '',
+      trigger: triggerCol >= 0 ? clip(stripInlineMarkdown(row[triggerCol]), 180) : '',
+      human_owner: ownerCol >= 0 ? clip(stripInlineMarkdown(row[ownerCol]), 80) : '',
     });
     if (out.length >= CAPS.scenarios) break;
   }

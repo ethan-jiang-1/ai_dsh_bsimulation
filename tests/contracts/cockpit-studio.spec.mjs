@@ -283,3 +283,59 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
     createClient(elementReact, null);
   }
 });
+
+test('buildStudioDetail derives readable basis label fallback and strips Markdown syntax in scenarios', () => {
+  const runDir = seedStudioCase();
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-1', role: 'bp_claim', source_ref: 'SRC-1', value_kind: 'statement', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'medium', route_or_revisit: 'none', value: 'Industrial vision equipment B2B sales', unit: 'unit', time_scope: 'Y1', frame_ref: '' },
+      { basis_id: 'B-2', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', route_or_revisit: 'none', value: '36', unit: '%', time_scope: 'Y1', frame_ref: '' },
+      { basis_id: 'B-3', label: 'Explicit cash reserve', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'medium', route_or_revisit: 'none', value: '500', unit: 'k CNY', time_scope: 'Y1', frame_ref: '' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), [
+    '# Basis',
+    '',
+    '## Readiness Summary',
+    '',
+    '| readiness_class | basis_refs | safe_summary | route_or_revisit |',
+    '|---|---|---|---|',
+    '| core | B-1..B-3 | ready | none |',
+    '',
+    '## Basis Items',
+    '',
+    '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| B-1 | bp_claim | SRC-1 | statement | Industrial vision equipment B2B sales | unit | Y1 | decision_critical | base | usable | medium | none |  |',
+    '| B-2 | bp_number | SRC-1 | number | 36 | % | Y1 | decision_critical | base | usable | high | none |  |',
+    '| B-3 | assumption | SRC-1 | number | 500 | k CNY | Y1 | decision_critical | base | usable | medium | none |  |',
+  ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+    '# Scenarios',
+    '',
+    '## Driver Tree',
+    '',
+    '| driver_id | formula | input_basis_refs |',
+    '|---|---|---|',
+    '| DRV-1 | margin | B-2 |',
+    '',
+    '## Scenario Matrix',
+    '',
+    '| scenario | 进入结构 | 关键差异 | trigger | human_owner |',
+    '|---|---|---|---|---|',
+    '| **base** | 单国**非独家代理 / 按项目授权**先行（B-10 补齐前不签独家，见 DP-4），首年 3 台，OA 60 天，渠道折扣 20%，**可撤性不是结构属性而是合同条款约束必须保留退出通道** | **轻资产**；渠道后毛利 `20.0%`，**合规摊销暂记 0**，δ=25% 降至 14.7% | churn <= 2.5% | `founder` |',
+  ].join('\n'), 'utf8');
+
+  const studio = buildStudioDetail(runDir);
+  assert.ok(studio.basis.items.every((item) => typeof item.label === 'string' && item.label.trim().length > 0), 'every basis item must carry non-empty label');
+  assert.equal(studio.basis.items[2].label, 'Explicit cash reserve');
+  assert.match(studio.basis.items[0].label, /Industrial vision equipment B2B sales/);
+  assert.match(studio.basis.items[1].label, /36/);
+  assert.equal(studio.scenarios.length, 1);
+  assert.equal(studio.scenarios[0].scenario, 'base');
+  assert.ok(studio.scenarios[0].delta.length > 0, 'Chinese 关键差异 column must populate delta');
+  assert.doesNotMatch(studio.scenarios[0].outputs, /\*\*|__|`/);
+  assert.doesNotMatch(studio.scenarios[0].delta, /\*\*|__|`/);
+  assert.match(studio.scenarios[0].delta, /轻资产/);
+  assert.equal(studio.scenarios[0].human_owner, 'founder');
+});
