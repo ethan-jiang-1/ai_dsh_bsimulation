@@ -111,11 +111,9 @@ export function checkTrace(runDir) {
   }
   for (const child of unavailable) errors.push(`child session ${child.id} unavailable: ${child.unavailable}`);
   const presets = new Set(childSessions.map((child) => child.agentPreset).filter(Boolean));
-  const required = state?.run_type === 'decision_review'
+  const required = state?.run_type === 'decision_review' || state?.run_type === 'stress_test'
     ? ['analyst', 'critic', 'panelist', 'validator']
-    : state?.run_type === 'stress_test'
-      ? ['analyst', 'critic', 'panelist']
-      : ['analyst', 'critic'];
+    : ['analyst', 'critic'];
   for (const preset of required) {
     if (!presets.has(preset)) errors.push(`full run missing ${preset} child`);
   }

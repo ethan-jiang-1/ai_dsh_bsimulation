@@ -603,7 +603,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 29
+      "tests": 30
     },
     "tests/lib/gates/adversarial-matrix.spec.mjs": {
       "lane": "spec",

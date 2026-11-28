@@ -248,6 +248,36 @@ test('trace gate rejects a role-clone child in a full run', () => {
   assert.match(result.errors.join('; '), /role-clone child session-child-0002/);
 });
 
+test('trace gate requires a validator child in a stress_test run', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-stress-'));
+  const runDir = path.join(root, 'runs', 'case-stress');
+  initRun({ runDir, bpPath: bp, runType: 'stress_test' });
+  withHome(undefined, () => attachSession(runDir, 'session-missing-0001'));
+  const workspace = root;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', workspace, runDir);
+  for (const preset of ['analyst', 'critic', 'panelist']) {
+    writeSessionLog(home, `session-${preset}-0001`, workspace, runDir, {
+      parentSession: 'session-missing-0001',
+      origin: 'subagent',
+      delegationDepth: 1,
+      agentPreset: preset,
+    });
+  }
+  const withoutValidator = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(withoutValidator.ok, false, 'stress_test without validator child must fail trace gate');
+  assert.match(withoutValidator.errors.join('; '), /full run missing validator child/);
+
+  writeSessionLog(home, 'session-validator-0001', workspace, runDir, {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'validator',
+  });
+  const withValidator = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(withValidator.ok, true, withValidator.errors.join('; '));
+});
+
 test('trace gate requires a completed run goal at close', () => {
   const runDir = freshRun();
   const stateFile = path.join(runDir, 'state.json');
