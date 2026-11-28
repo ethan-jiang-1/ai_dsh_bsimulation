@@ -6,7 +6,7 @@ import path from 'node:path';
 import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { at, BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
 
@@ -107,7 +107,7 @@ test('checkPanel accepts Chinese split/dissent consensus phrasing when verdicts 
   writePanelMd('存在分歧，两席有条件支持、一席反对。', '无分歧');
   assert.equal(runGate(runDir, 'panel').ok, false, 'empty Chinese dissent must fail when verdicts differ');
 
-  const tpl = path.resolve('packages/bizsim-pack/scaffold/templates/run/assessment/ASSESSMENT.template.md');
+  const tpl = at('packages/bizsim-pack/scaffold/templates/run/assessment/ASSESSMENT.template.md');
   assert.equal(fs.existsSync(tpl), true, 'ASSESSMENT.template.md must exist');
   const tplText = fs.readFileSync(tpl, 'utf8');
   assert.match(tplText, /<!--\s*bizsim:brief:start\s*-->/);
