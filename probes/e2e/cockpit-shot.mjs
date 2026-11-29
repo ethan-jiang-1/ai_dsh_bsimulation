@@ -8,7 +8,9 @@
  * Starts the real Web GUI on the isolated dev home, opens the requested
  * workspace, switches to the left-sidebar Cases panellist or unified BizSim
  * right-sidebar tab, and screenshots what a human sees at the requested
- * viewport and theme. It also writes a sibling JSON report with the visible
+ * viewport and theme. The scheme is pinned to `light` unless `--dark`; it never
+ * inherits the host's OS appearance, because the page follows the browser. It
+ * also writes a sibling JSON report with the visible
  * text and the `check:` / `PASS` / `FAIL` tokens found in it, so an acceptance
  * claim can say what was actually on screen. `--view process|settings` opens the
  * case and selects the corresponding `.bsim-seg-tab` inside BizSim. It never
@@ -183,13 +185,13 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-  if (dark) {
-    await send('Emulation.setEmulatedMedia', {
-      media: 'screen',
-      features: [{ name: 'prefers-color-scheme', value: 'dark' }],
-    });
-  }
-  console.log(`step: cdp ready, navigating (${width}x${height}${dark ? ', dark' : ''})`);
+  // Pin the scheme instead of inheriting the machine's: a dark desktop must not
+  // turn a "light" capture dark, because the page follows the browser.
+  await send('Emulation.setEmulatedMedia', {
+    media: 'screen',
+    features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }],
+  });
+  console.log(`step: cdp ready, navigating (${width}x${height}, ${dark ? 'dark' : 'light'})`);
   await send('Page.navigate', { url });
   console.log('step: navigated');
 
