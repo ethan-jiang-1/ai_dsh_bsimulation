@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 type: Task
+review: skipped
+reviewed: 2026-11-29
+reviewer: agent
+review_note: direct change_count=0: pnpm test:client:whole (6.36s, 66 plugins, RemoteMock zero unmatched), CI job in .github/workflows/release-canary.yml, single-Chrome probes/e2e/dom-replay.mjs (1.43s warm), noPageErrors+noSseWarnings in probes/e2e/dsh-page.mjs, pnpm verify 21/21 + pnpm test:coverage PASS
 ---
 
 # Issue: 落地 DSH TestClient.start 66 插件整机客户端测试并收敛浏览器探针
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 1 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 1 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前客户端侧测试存在两个核心结构短板：
 1. **缺少零浏览器的 DSH 整机客户端集成层**：现有 12 个 `hooksRuntime` 假 React 套件（8,484 行）全靠手写假 `ctx`（假 `sidebarRight`、假 `uiWorkspace`、假 `locale`），无法捕获「上游 DSH 改动宿主服务生命周期导致 BizSim 侧栏/案件页断链」的真实跨插件回归；此前只能靠缓慢脆弱的真浏览器页面测试兜底。
@@ -69,3 +73,15 @@ type: Task
 - why_this_many: direct: adds whole-client Vitest harness and hardens browser probes with zero product runtime contract change
 - not_split_because: whole-client harness and browser-probe hardening are two halves of the same client-UI verification layer (promote fast whole-client, slim real browser)
 - landing_order: 3 of 4 (after Cards 1–2)
+
+## 落地关联
+
+- AC1: 新增 `checks/test/whole-client.vitest.config.ts`、`checks/test/run-whole-client.mjs`、`tests/contracts/dsh-whole-client.vitest.ts` 与 `package.json` 脚本 `pnpm test:client:whole`（复用 `vendor/dsh/node_modules/.bin/vitest`，零改动 `vendor/dsh/`、零新增根依赖），实测 6.36s（< 10s）零浏览器跑通 66 插件动态装配（从 `packages/bizsim-pack/cordis.patch.yml` 推导 4 项禁用 Chrome）、`ctx.locale` `en`/`zh` 实时切换、侧栏 `Cases` 点击渲染 `.bsim-case`、`RemoteMock.assertNoUnmatched()` 及 `dispose()` 零样式泄漏（并登记 `tests/contracts/README.md` 与 `docs/engineering/testing.md`，commit `837d5c2a`）
+- AC2: `.github/workflows/release-canary.yml` 已接入独立 `whole-client` CI job 运行 `pnpm test:client:whole`
+- AC3: `probes/e2e/dom-replay.mjs` 合并 3 次串行 Chrome 启动为单次 CDP 会话（`chromeSpawns: 1`，warm `pnpm test:page` 从 6.17s 降至 1.43s），保留 `doc`/`settings`/`studioNarrow` 全量检查并补齐 `noPageErrors`；`probes/e2e/page-replay.mjs` 与 `probes/e2e/dsh-page.mjs` 补齐 `noPageErrors` / `noSseWarnings` 绊线（配 `tests/checks/e2e/probe-report.test.mjs`）；`probes/e2e/README.md` 新增探针分层表
+- AC4: `pnpm verify`（21/21 PASS）、`pnpm test:coverage`（207 suites 0 fail / 0 skip，host 96 + client 31 双绿）、`pnpm openspec:check` PASS、`pnpm typecheck` PASS
+- AC5: 工作树干净提交，本卡经 `pnpm backlog:move 2026-11-29-dsh-whole-client-test-harness --status 已结` 归档收口
+
+## 落地关联
+
+- change: none (direct: adds whole-client Vitest harness and hardens browser probes with zero product runtime contract change)

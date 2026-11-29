@@ -34,7 +34,7 @@ review_note: direct change_count=0: tests/lib/host/dsh-agent-loop-host.spec.mjs 
 
 ## 下一步
 
-新建 `tests/lib/host/` 下的宿主真轮次 spec，补齐五大盲区变异体并跑通 `pnpm test:mutants --record-baseline` 与全量门禁，关闭本卡后推进顺位 3 卡 [dsh-whole-client-test-harness](../../issues/2026-11-29-dsh-whole-client-test-harness.md)。
+新建 `tests/lib/host/` 下的宿主真轮次 spec，补齐五大盲区变异体并跑通 `pnpm test:mutants --record-baseline` 与全量门禁，关闭本卡后推进顺位 3 卡 [dsh-whole-client-test-harness](2026-11-29-dsh-whole-client-test-harness.md)。
 
 ## 方案与取舍
 
