@@ -82,8 +82,8 @@ The dev wrapper is not a second launch order. The supported order is still
 profile → install → `dsh --profile bizsim`
 ([distribution/contract](../distribution/contract.md#the-supported-path)); the wrapper adds the isolated
 home, reuse/state, and port/URL handling around it. That is DSH's own entry
-shape: `dsh` is the sole supported Node application launcher, `dsh web` is just
-`dsh --profile web`, and `--port`/`--no-open` are the Web app's flags
+shape: `dsh` is the sole supported Node application launcher, `dsh web` boots the
+`web` profile, and `--port`/`--no-open` are the Web app's flags
 ([CLI](../../vendor/dsh/apps/cli/README.md#entry-modes) ·
 [application launch](../../vendor/dsh/docs/architecture.md#application-launch) ·
 [`dsh web`](../../vendor/dsh/docs/cli-help.md#dsh-web)).
