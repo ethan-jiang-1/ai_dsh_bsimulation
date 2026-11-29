@@ -127,7 +127,7 @@
     },
     "tests/checks/quality/coverage-gate.test.mjs": {
       "lane": "checks",
-      "tests": 15
+      "tests": 16
     },
     "tests/checks/quality/mutants.test.mjs": {
       "lane": "checks",
@@ -411,7 +411,7 @@
     },
     "tests/contracts/defensive-coverage.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/contracts/distribution-contract.spec.mjs": {
       "lane": "spec",

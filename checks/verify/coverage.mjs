@@ -20,7 +20,17 @@ const flag = (name, fallback) => {
   const index = argv.indexOf(name);
   return index >= 0 && argv[index + 1] ? argv[index + 1] : fallback;
 };
-const lcovFile = path.resolve(root, flag('--lcov', path.join('runtime', 'reports', 'test', client ? 'lcov-client.info' : 'lcov.info')));
+function defaultLcov(rootDir, isClient) {
+  const combined = path.join(rootDir, 'runtime', 'reports', 'test', 'lcov.info');
+  if (!isClient) return combined;
+  const legacyClient = path.join(rootDir, 'runtime', 'reports', 'test', 'lcov-client.info');
+  if (fs.existsSync(legacyClient)) {
+    if (!fs.existsSync(combined)) return legacyClient;
+    if (fs.statSync(legacyClient).mtimeMs >= fs.statSync(combined).mtimeMs) return legacyClient;
+  }
+  return combined;
+}
+const lcovFile = path.resolve(root, flag('--lcov', defaultLcov(root, client)));
 const baselineFile = path.resolve(root, flag('--baseline', path.join('checks', 'quality', 'coverage-baseline.json')));
 const scope = client ? 'client' : 'files';
 const files = client ? clientModules(root) : productFiles(root);
@@ -39,7 +49,7 @@ if (argv.includes('--update')) {
   }
   const { parseLcov } = await import('../quality/coverage-gate.mjs');
   const records = parseLcov(fs.readFileSync(lcovFile, 'utf8'));
-  const baseline = baselineFrom(records, previous, { scope });
+  const baseline = baselineFrom(records, previous, { scope, productFiles: files });
   fs.writeFileSync(baselineFile, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
   process.stdout.write(`coverage: ${label} baseline updated with ${Object.keys(scope === 'client' ? baseline.client.files : baseline.files).length} file(s)\n`);
   process.exit(0);

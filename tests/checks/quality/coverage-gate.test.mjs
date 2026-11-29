@@ -147,3 +147,25 @@ test('a v2 baseline is refused with the update instruction', () => {
   const errors = coverageProblems([record], { format: 2, files: {}, branchFloor: 0 }, { productFiles: [FILE] });
   assert.match(errors.join('\n'), /not format 3/);
 });
+
+test('a combined lcov isolates host and client branch floors and baseline updates', () => {
+  const hostRec = { file: 'packages/bizsim-pack/src/lib/a.mjs', lf: 10, lh: 10, brf: 10, brh: 9, fnf: 1, fnh: 1, uncoveredLines: [] };
+  const clientRec = { file: 'packages/bizsim-pack/src/client/b.mjs', lf: 10, lh: 10, brf: 10, brh: 7, fnf: 1, fnh: 1, uncoveredLines: [] };
+  const base = {
+    format: 3,
+    branchFloor: 85.5,
+    clientBranchFloor: 66,
+    lineAllowance: 2,
+    clientLineAllowance: 5,
+    files: { [hostRec.file]: { maxUncovered: 2 } },
+    client: { files: { [clientRec.file]: { maxUncovered: 5 } } },
+    exempt: {},
+  };
+  // Combined branch would be 16/20 = 80% (< 85.5), yet host alone is 90% and client alone is 70%.
+  assert.deepEqual(coverageProblems([hostRec, clientRec], base, { productFiles: [hostRec.file], scope: 'files' }), []);
+  assert.deepEqual(coverageProblems([hostRec, clientRec], base, { productFiles: [clientRec.file], scope: 'client' }), []);
+  const nextHost = baselineFrom([hostRec, clientRec], base, { scope: 'files', productFiles: [hostRec.file] });
+  assert.deepEqual(Object.keys(nextHost.files), [hostRec.file]);
+  const nextClient = baselineFrom([hostRec, clientRec], base, { scope: 'client', productFiles: [clientRec.file] });
+  assert.deepEqual(Object.keys(nextClient.client.files), [clientRec.file]);
+});

@@ -330,7 +330,8 @@ test('a settings save updates the composer entry without a remount', async () =>
   }
 });
 
-test('a locale write that fails after unmount does not retry', async () => {
+test('a locale write that fails after unmount does not retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let rejectWrite;
@@ -351,14 +352,17 @@ test('a locale write that fails after unmount does not retry', async () => {
     // scheduled for the dead subscriber is the defect this guard prevents.
     b.runtime.dispose();
     rejectWrite(new Error('write failed after unmount'));
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    await flushSettings();
+    t.mock.timers.tick(650);
+    await flushSettings();
     assert.equal(posts.length, 1, 'an unmounted consumer must not retry the failed write');
   } finally {
     b.runtime.dispose();
   }
 });
 
-test('a failed settings read retries and recovers while mounted', async () => {
+test('a failed settings read retries and recovers while mounted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const b = boot({ locale: 'en' });
   let gets = 0;
   globalThis.fetch = async (url, options = {}) => {
@@ -377,7 +381,7 @@ test('a failed settings read retries and recovers while mounted', async () => {
     });
     await settle(b.runtime, element.type, element.props);
     assert.equal(gets, 1, 'the first read fails');
-    await new Promise((resolve) => setTimeout(resolve, 320));
+    t.mock.timers.tick(320);
     const tree = await settle(b.runtime, element.type, element.props);
     assert.equal(gets, 2, 'the bounded retry reads again');
     assert.match(textOf(expand(tree)), /Settings · Auto/, 'the recovered settings drive the entry');
@@ -386,7 +390,8 @@ test('a failed settings read retries and recovers while mounted', async () => {
   }
 });
 
-test('a failed locale write retries and records the interface locale', async () => {
+test('a failed locale write retries and records the interface locale', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let failures = 1;
@@ -408,7 +413,7 @@ test('a failed locale write retries and records the interface locale', async () 
     await settle(b.runtime, element.type, element.props);
     assert.ok(posts.length >= 1, 'the first locale write is attempted');
     assert.equal(posts[0].locale, 'en');
-    await new Promise((resolve) => setTimeout(resolve, 620));
+    t.mock.timers.tick(620);
     await settle(b.runtime, element.type, element.props);
     assert.ok(posts.length >= 2, 'the failed locale write is retried');
     assert.equal(posts[posts.length - 1].locale, 'en', 'the retry still records the interface locale');
@@ -417,7 +422,8 @@ test('a failed locale write retries and records the interface locale', async () 
   }
 });
 
-test('a stale locale retry does not overwrite a newer locale', async () => {
+test('a stale locale retry does not overwrite a newer locale', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let fail = true;
@@ -437,7 +443,7 @@ test('a stale locale retry does not overwrite a newer locale', async () => {
     b.setLocale('zh');
     await settle(b.runtime, element.type, element.props);
     fail = false;
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    t.mock.timers.tick(650);
     await settle(b.runtime, element.type, element.props);
     const last = posts[posts.length - 1];
     assert.equal(last.locale, 'zh', 'the stale en retry must not win after the locale switch');
@@ -579,7 +585,8 @@ test('clearing the session cwd clears the settings workspace', async () => {
   }
 });
 
-test('a failed locale write is visible until a retry records it', async () => {
+test('a failed locale write is visible until a retry records it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let fail = true;
@@ -614,7 +621,8 @@ test('a failed locale write is visible until a retry records it', async () => {
     );
 
     fail = false;
-    await new Promise((resolve) => setTimeout(resolve, 620));
+    t.mock.timers.tick(620);
+    await flushSettings();
     [entryTree, tabTree] = await settleAll(b.runtime, entries);
     assert.ok(posts.length >= 2, 'the retry records the locale');
     assert.equal(posts[posts.length - 1].locale, 'en');
@@ -678,7 +686,8 @@ test('the real DSH locale snapshot shape records en', async () => {
   }
 });
 
-test('a failed save still hands the pending locale off', async () => {
+test('a failed save still hands the pending locale off', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const requests = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
@@ -694,7 +703,8 @@ test('a failed save still hands the pending locale off', async () => {
     await flushSettings();
     requests[1].resolve({ ok: false, status: 500, json: async () => ({ error: 'boom' }) });
     await save;
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    t.mock.timers.tick(650);
+    await flushSettings();
     const localePosts = requests.filter((request) => request.method === 'POST'
       && request.body && request.body.settings && request.body.settings.locale === 'en');
     assert.ok(localePosts.length >= 1, 'the interface locale still reaches the file after a failed save');

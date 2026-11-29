@@ -33,22 +33,20 @@ const ROOT = process.env.BSIM_TEST_ROOT
   : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORTS = path.join(ROOT, 'runtime/reports/test');
 
-// The total host floor. The per-file ledger in checks/quality/coverage-baseline.json
-// is the binding gate; this flag makes node fail at the same 85.5 before the
-// ledger runs. Mixing the client half into this run would lower the global
-// branch number and hide the host's own debt.
+// Single-pass instrumentation of all shipped source modules (host + client
+// sources; excludes the generated `client/client.js` bundle and runtime data).
+// `checks/verify/coverage.mjs` enforces the exact host (85.5%) and client (66%)
+// branch floors and per-file ledgers independently from this one `lcov.info`.
 const COVERAGE = [
   '--experimental-test-coverage',
   '--test-coverage-lines=90',
-  '--test-coverage-branches=85.5',
+  '--test-coverage-branches=80',
   '--test-coverage-functions=90',
   '--test-coverage-include=packages/bizsim-pack/**',
   '--test-coverage-exclude=**/bsim-data-*/**',
-  '--test-coverage-exclude=**/src/client/**',
   '--test-coverage-exclude=packages/bizsim-pack/client/**',
 ];
-// The client half has its own scope and its own 66 branch floor, enforced by
-// `checks/verify/coverage.mjs --client`.
+// Standalone client-only instrumentation retained for explicit `test:coverage:client`.
 const CLIENT_COVERAGE = [
   '--experimental-test-coverage',
   '--test-coverage-include=packages/bizsim-pack/src/client/**',

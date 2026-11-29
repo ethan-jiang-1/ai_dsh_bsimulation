@@ -21,7 +21,7 @@ type: Task
 
 ## 当前情况
 
-- 依赖顺序：**顺位 2 / 4**（建议在顺位 1 卡 [test-coverage-single-pass-and-timer-hygiene](2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 修红覆盖率账本之后落地，确保新增测试持续拉高覆盖率并保持基线全绿）。
+- 依赖顺序：**顺位 2 / 4**（建议在顺位 1 卡 [test-coverage-single-pass-and-timer-hygiene](../_archive/issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 修红覆盖率账本之后落地，确保新增测试持续拉高覆盖率并保持基线全绿）。
 - Spike 2 已实证：纯 Node 22 下 `mountAgentLoopTestDependencies(ctx, { workingDirectory: true })` + `bizsimHost` + `runFixtureTurn` 仅 **197ms** 即可跑完完整 2 步真轮次并验证真实 `web_search` 拦截与 `bizsim-host.jsonl` 落盘。
 
 ## 未决问题

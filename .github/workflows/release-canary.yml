@@ -24,10 +24,9 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
-      # test:coverage runs the same suite and enforces the floor; one execution.
+      # Single-pass coverage collects both host + client source modules into lcov.info,
+      # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
       - run: pnpm test:coverage
-      # The client half has its own scope and gate; both run keyless.
-      - run: pnpm test:coverage:client
       - if: matrix.os == 'ubuntu-latest'
         run: pnpm test:mutants
 

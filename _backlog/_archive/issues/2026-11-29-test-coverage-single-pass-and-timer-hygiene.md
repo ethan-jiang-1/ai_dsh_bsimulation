@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 type: Task
+review: skipped
+reviewed: 2026-11-29
+reviewer: agent
+review_note: 0-change test/coverage/CI hygiene; AC1: checks/test/run.mjs; AC2: checks/quality/coverage-baseline.json; AC3: tests/contracts/cockpit-settings-client.spec.mjs; AC4: pnpm verify + pnpm test:coverage; AC5: _backlog/issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md
 ---
 
 # Issue: 单跑双算覆盖率门禁、修红覆盖率账本并清除测试裸 setTimeout
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 4 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 4 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前测试与 CI 流水线存在三处直接拖累可靠性与交付速度的硬伤：
 1. **CI 覆盖率门禁已红**：`checks/quality/coverage-baseline.json` 自 `d733fe82` 起滞后 75 个提交，当前 `pnpm test:coverage`（host 9 错）与 `pnpm test:coverage:client`（client 8 错）在 CI 必红（尽管主机分支覆盖 86.31% > 85.5%、客户端 78.51% > 66%）。
@@ -32,7 +36,7 @@ type: Task
 
 ## 下一步
 
-按 `## 方案与取舍` 顺序落地，跑绿全部验证命令并按 `AC1..AC5` 逐项核销后关闭本卡，随后推进顺位 2 卡 [dsh-agent-loop-host-harness-and-mutant-blindspots](2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)。
+按 `## 方案与取舍` 顺序落地，跑绿全部验证命令并按 `AC1..AC5` 逐项核销后关闭本卡，随后推进顺位 2 卡 [dsh-agent-loop-host-harness-and-mutant-blindspots](../../issues/2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)。
 
 ## 方案与取舍
 
@@ -70,3 +74,11 @@ type: Task
 - why_this_many: direct: pure test runner, coverage ledger, CI workflow, and test-timer hygiene with zero product requirement or spec behavior change
 - not_split_because: coverage runner, baseline refresh, and spec timer cleanup share the same test-green foundation and land cleanly as one small verified sequence
 - landing_order: 1 of 4 (prerequisite green foundation before Cards 2–4)
+
+## 落地关联
+- change: none (direct test runner, coverage ledger, CI workflow, and spec timer hygiene)
+- AC1: checks/test/run.mjs, checks/quality/coverage-gate.mjs, checks/verify/coverage.mjs, package.json, .github/workflows/release-canary.yml (`pnpm test:coverage` 72.2s single-pass PASS host 96 + client 31)
+- AC2: checks/quality/coverage-baseline.json, tests/contracts/defensive-coverage.spec.mjs, tests/checks/quality/coverage-gate.test.mjs (`branchFloor: 85.5`, `clientBranchFloor: 66` preserved)
+- AC3: tests/contracts/cockpit-settings-client.spec.mjs, tests/contracts/cockpit-cases-client.spec.mjs, tests/contracts/defensive-coverage.spec.mjs (`node --test tests/contracts/cockpit-settings-client.spec.mjs` 3x 107-135ms, 0 bare sleeps)
+- AC4: `pnpm verify` (21/21), `pnpm test:coverage` (0 fail / 0 skip), `pnpm openspec:check`, `pnpm typecheck`
+- AC5: _backlog/issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md (`pnpm backlog:move`, `git status --short` clean, `vendor/dsh` untouched)

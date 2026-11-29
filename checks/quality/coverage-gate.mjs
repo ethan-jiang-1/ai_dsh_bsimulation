@@ -149,9 +149,12 @@ export function coverageProblems(records, baseline, { productFiles = [], scope =
     if (entries[file]) errors.push(`${file}: cannot be exempt and measured at once`);
   }
 
+  const scoped = productFiles.length > 0
+    ? records.filter((record) => productFiles.includes(record.file))
+    : records;
   const branchFloor = scope === 'client' ? baseline.clientBranchFloor : baseline.branchFloor;
   if (Number.isFinite(branchFloor)) {
-    const total = totalBranch(records);
+    const total = totalBranch(scoped);
     if (total < branchFloor) errors.push(`total branch coverage ${total}% is below floor ${branchFloor}%`);
   }
   return errors.sort();
@@ -161,11 +164,14 @@ export function coverageProblems(records, baseline, { productFiles = [], scope =
  * Build the ledger from the current lcov. `maxUncovered` only ratchets down:
  * maxUncovered = min(previous, observed + allowance).
  */
-export function baselineFrom(records, previous = {}, { scope = 'files', allowance = null } = {}) {
+export function baselineFrom(records, previous = {}, { scope = 'files', allowance = null, productFiles = null } = {}) {
   const prior = scope === 'client' ? previous.client?.files ?? {} : previous.files ?? {};
   const allow = allowance ?? (scope === 'client' ? previous.clientLineAllowance ?? CLIENT_LINE_ALLOWANCE : previous.lineAllowance ?? LINE_ALLOWANCE);
+  const scoped = Array.isArray(productFiles) && productFiles.length > 0
+    ? records.filter((record) => productFiles.includes(record.file))
+    : records;
   const files = {};
-  for (const record of records) {
+  for (const record of scoped) {
     const old = prior[record.file] ?? {};
     const observed = record.uncoveredLines.length;
     files[record.file] = {
@@ -198,5 +204,8 @@ export function checkCoverage({ lcovFile, baselineFile = null, productFiles = []
   }
   const baseline = readBaseline(baselineFile);
   const errors = coverageProblems(records, baseline, { productFiles, scope });
-  return { ok: errors.length === 0, errors, files: records.length };
+  const scopedCount = productFiles.length > 0
+    ? records.filter((record) => productFiles.includes(record.file)).length
+    : records.length;
+  return { ok: errors.length === 0, errors, files: scopedCount };
 }

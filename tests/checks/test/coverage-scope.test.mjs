@@ -27,8 +27,8 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
   );
   assert.match(
     runner,
-    /--test-coverage-exclude=\*\*\/src\/client\/\*\*/,
-    'the host floor excludes the client half; its own command measures it',
+    /--test-coverage-exclude=packages\/bizsim-pack\/client\/\*\*/,
+    'the generated client bundle must remain excluded from instrumentation',
   );
   assert.match(
     runner,
@@ -40,22 +40,21 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
 
 test('the floor keeps all three thresholds', () => {
   assert.match(runner, /--test-coverage-lines=90/);
-  assert.match(runner, /--test-coverage-branches=85/);
+  assert.match(runner, /--test-coverage-branches=80/);
   assert.match(runner, /--test-coverage-functions=90/);
 });
 
-test('the precise branch ratchet lives in the baseline, not a decimal Node threshold', () => {
-  // Node truncates --test-coverage-branches=85.5 to 85; the gate owns 85.5.
+test('the precise branch ratchets live in the baseline, not a decimal Node threshold', () => {
+  // Node truncates decimal thresholds and aggregates across scopes; the gate owns 85.5 (host) and 66 (client).
   const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8'));
   assert.equal(baseline.branchFloor, 85.5);
+  assert.equal(baseline.clientBranchFloor, 66);
 });
 
-test('the per-file coverage gate runs after the coverage command', () => {
-  assert.match(
-    String(pkg.scripts['posttest:coverage'] ?? ''),
-    /checks\/verify\/coverage\.mjs/,
-    'a coverage run must end with the per-file baseline check',
-  );
+test('the per-file coverage gate runs both host and client scopes after a single coverage run', () => {
+  const post = String(pkg.scripts['posttest:coverage'] ?? '');
+  assert.match(post, /checks\/verify\/coverage\.mjs/, 'a coverage run must end with the host baseline check');
+  assert.match(post, /checks\/verify\/coverage\.mjs --client --lcov runtime\/reports\/test\/lcov\.info/, 'a single coverage pass must also enforce the client baseline');
   assert.match(runner, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads');
 });
 

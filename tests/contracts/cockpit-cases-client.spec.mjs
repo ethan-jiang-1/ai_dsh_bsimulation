@@ -313,7 +313,8 @@ test('Cases card supports keyboard activation and Escape dismisses preview witho
   }
 });
 
-test('pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails', async () => {
+test('pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   assert.equal(typeof ZH['cases.picking'], 'string');
   assert.ok(ZH['cases.picking'].length > 0 && ZH['cases.picking'] !== ZH['new.submitting'], 'zh has distinct cases.picking copy');
   assert.equal(typeof EN['cases.picking'], 'string');
@@ -370,7 +371,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
         assert.match(buttonText(busyBtn), /cases\.picking/, 'busy button displays cases.picking');
         assert.doesNotMatch(buttonText(busyBtn), /new\.submitting/, 'busy button must not reuse new.submitting');
 
-        await new Promise((resolve) => setTimeout(resolve, 80));
+        t.mock.timers.tick(80);
         const recoveredTree = expand(await settle(client.runtime, surface.type, props));
         const recoveredBtn = findPickBtn(recoveredTree);
         assert.equal(Boolean(recoveredBtn.props.disabled), false, 'stalled picker recovers button to enabled state');

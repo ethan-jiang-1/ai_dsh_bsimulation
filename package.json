@@ -31,7 +31,7 @@
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "node checks/test/run.mjs --all --coverage",
     "test:coverage:client": "node checks/test/run.mjs --all --coverage --client",
-    "posttest:coverage": "node checks/verify/coverage.mjs",
+    "posttest:coverage": "node checks/verify/coverage.mjs && node checks/verify/coverage.mjs --client --lcov runtime/reports/test/lcov.info",
     "posttest:coverage:client": "node checks/verify/coverage.mjs --client",
     "dev:gui": "bash tools/dev/gui.sh",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
