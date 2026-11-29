@@ -6,7 +6,7 @@ import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { readResults, readSources, validatePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
-import { advanceViaCli, bsim, initViaCli, seedReviewed } from '../../helpers/run.mjs';
+import { advanceViaCli, bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, seedReviewed } from '../../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';
 const HASH = 'a'.repeat(64);
@@ -27,11 +27,13 @@ function planFile() {
 }
 
 function plannedAtBasis() {
-  const runDir = initViaCli('quick_review', { seed: true });
-  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
-  assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0);
-  advanceViaCli(runDir, ['framed', 'basis']);
-  return runDir;
+  return cachedCliTemplate('research:plannedAtBasis', () => {
+    const runDir = initViaCli('quick_review', { seed: true });
+    assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
+    assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0);
+    advanceViaCli(runDir, ['framed', 'basis']);
+    return runDir;
+  });
 }
 
 test('plan, approve, record, and accept form one auditable batch', () => {
@@ -53,9 +55,9 @@ test('plan, approve, record, and accept form one auditable batch', () => {
   assert.equal(runGate(runDir, 'sources').ok, true);
 });
 
-test('captured research is reference-only until a human accepts it', () => {
+test('captured research is reference-only until a human accepts it', async () => {
   const runDir = plannedAtBasis();
-  const record = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
+  const record = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
   assert.equal(record.status, 0, record.stderr);
   const sources = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'));
   const captured = sources.sources.find((source) => source.locator === URL_A);
@@ -63,34 +65,33 @@ test('captured research is reference-only until a human accepts it', () => {
   assert.equal(runGate(runDir, 'sources').ok, true);
 });
 
-test('record rejects a missing hash and an unapproved URL', () => {
+test('record rejects a missing hash and an unapproved URL', async () => {
   const runDir = plannedAtBasis();
-  const noHash = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const noHash = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.equal(noHash.status, 2);
-  const other = bsim(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const other = await runCliInProcess(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.equal(other.status, 2);
   assert.match(other.stderr, /not in the approved plan/);
 });
 
-test('record is pre-simulation and approve needs a plan', () => {
+test('record is pre-simulation and approve needs a plan', async () => {
   const runDir = initViaCli('quick_review', { seed: true });
-  assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 2);
-  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
-  assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0);
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
-  const late = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).status, 2);
+  const simDir = plannedAtBasis();
+  advanceViaCli(simDir, ['simulated']);
+  const late = await runCliInProcess(['research', 'record', simDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.equal(late.status, 2);
   assert.match(late.stderr, /pre-simulation/);
 });
 
-test('accept needs reviewed and a real DEC reviewer', () => {
+test('accept needs reviewed and a real DEC reviewer', async () => {
   const runDir = plannedAtBasis();
-  assert.equal(bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']).status, 0);
-  const early = bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001']);
+  assert.equal((await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y'])).status, 0);
+  const early = await runCliInProcess(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-001']);
   assert.equal(early.status, 2);
   assert.match(early.stderr, /reviewed/);
   advanceViaCli(runDir, ['simulated', 'reviewed']);
-  assert.equal(bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-999']).status, 2);
+  assert.equal((await runCliInProcess(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-999'])).status, 2);
 });
 
 test('validatePlan names every malformed field instead of accepting a thin plan', () => {
@@ -131,54 +132,52 @@ test('research readers default to empty results and sources instead of throwing'
   assert.equal(readResults(runDir).results[0].source_id, 'SRC-1');
 });
 
-test('the research CLI names unknown subcommands and invalid plan/record inputs', () => {
+test('the research CLI names unknown subcommands and invalid plan/record inputs', async () => {
   const runDir = initViaCli('quick_review', { seed: true });
-  assert.equal(bsim(['research', 'bogus', runDir]).status, 2);
-  assert.match(bsim(['research', 'plan', runDir, '--file', path.join(path.dirname(runDir), 'missing.json')]).stderr, /ENOENT|no such file/);
+  assert.equal((await runCliInProcess(['research', 'bogus', runDir])).status, 2);
+  assert.match((await runCliInProcess(['research', 'plan', runDir, '--file', path.join(path.dirname(runDir), 'missing.json')])).stderr, /ENOENT|no such file/);
 
   const bad = path.join(path.dirname(runDir), 'bad-plan.json');
   fs.writeFileSync(bad, '{', 'utf8');
-  assert.equal(bsim(['research', 'plan', runDir, '--file', bad]).status, 2);
+  assert.equal((await runCliInProcess(['research', 'plan', runDir, '--file', bad])).status, 2);
 
-  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
-  const unapproved = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.equal((await runCliInProcess(['research', 'plan', runDir, '--file', planFile()])).status, 0);
+  const unapproved = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.equal(unapproved.status, 2);
   assert.match(unapproved.stderr, /not approved/);
-  assert.match(bsim(['research', 'approve', runDir, '--plan', 'RP-9']).stderr, /not RP-9/);
-  assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0);
-  assert.match(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).stderr, /already approved/);
+  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-9'])).stderr, /not RP-9/);
+  assert.equal((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).status, 0);
+  assert.match((await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1'])).stderr, /already approved/);
 
-  const badUrl = bsim(['research', 'record', runDir, '--url', 'http://example.test/a', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const badUrl = await runCliInProcess(['research', 'record', runDir, '--url', 'http://example.test/a', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.match(badUrl.stderr, /https/);
-  const badSha = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const badSha = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.match(badSha.stderr, /64 lowercase hex/);
-  const badDate = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', 'nope', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const badDate = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', 'nope', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.match(badDate.stderr, /ISO-8601/);
-  const notPlanned = bsim(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  const notPlanned = await runCliInProcess(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
   assert.match(notPlanned.stderr, /not in the approved plan/);
-  assert.match(bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'nope']).stderr, /DEC-\* id/);
+  assert.match((await runCliInProcess(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'nope'])).stderr, /DEC-\* id/);
 });
 
-test('research plan and approve succeed in basis phase before basis_authorize', () => {
+test('research plan and approve succeed in basis phase before basis_authorize', async () => {
   const runDir = initViaCli('quick_review', { seed: false });
   advanceViaCli(runDir, ['framed']);
-  assert.equal(bsim(['advance', runDir, '--to', 'basis']).status, 0);
+  assert.equal((await runCliInProcess(['advance', runDir, '--to', 'basis'])).status, 0);
   assert.equal(readState(runDir).phase, 'basis');
   seedReviewed(runDir);
 
-  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
-  const approveAtBasis = bsim(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'human']);
+  assert.equal((await runCliInProcess(['research', 'plan', runDir, '--file', planFile()])).status, 0);
+  const approveAtBasis = await runCliInProcess(['research', 'approve', runDir, '--plan', 'RP-1', '--owner', 'human']);
   assert.equal(approveAtBasis.status, 0, approveAtBasis.stderr);
   assert.equal(readState(runDir).phase, 'basis');
 
-  const record = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
+  const record = await runCliInProcess(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
   assert.equal(record.status, 0, record.stderr);
 
-  advanceViaCli(runDir, ['simulated']);
-  const lateRun = initViaCli('quick_review', { seed: true });
-  advanceViaCli(lateRun, ['framed', 'basis', 'simulated']);
-  assert.equal(bsim(['research', 'plan', lateRun, '--file', planFile()]).status, 0);
-  const approveAtSimulated = bsim(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'human']);
+  const lateRun = reviewedViaCli('quick_review', ['framed', 'basis', 'simulated']);
+  assert.equal((await runCliInProcess(['research', 'plan', lateRun, '--file', planFile()])).status, 0);
+  const approveAtSimulated = await runCliInProcess(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'human']);
   assert.equal(approveAtSimulated.status, 2);
   assert.match(approveAtSimulated.stderr, /intake, framed, or basis.*simulated|current: simulated/);
 });

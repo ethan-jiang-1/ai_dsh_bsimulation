@@ -4,30 +4,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import {
-  advanceViaCli,
   bsim,
+  cachedCliTemplate,
+  decisionReviewedViaCli,
   initViaCli,
   syncEvidenceHeaders,
   writeCandidate,
-  writePanel,
   writePevLane,
 } from '../../helpers/run.mjs';
 
 function atReviewed() {
-  const runDir = initViaCli('decision_review', { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
-  writePanel(runDir);
-  writePevLane(runDir, 'pev/a', 1, 'pass');
-  syncEvidenceHeaders(runDir);
-  advanceViaCli(runDir, ['reviewed']);
-  return runDir;
+  return decisionReviewedViaCli('decision_review');
 }
 
 function selectedCandidate() {
-  const runDir = atReviewed();
-  writeCandidate(runDir, 'C1');
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
-  return runDir;
+  return cachedCliTemplate('candidate-plan:selected-C1', () => {
+    const runDir = atReviewed();
+    writeCandidate(runDir, 'C1');
+    assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
+    return runDir;
+  });
 }
 
 function planFile(runDir) {

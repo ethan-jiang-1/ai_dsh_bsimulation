@@ -8,6 +8,47 @@ import { writeBasis } from './basis.mjs';
 import { writeAssessment, writeScenarios } from './assessment.mjs';
 import { confirmFrame } from './frame.mjs';
 import { syncEvidenceHeaders } from './final.mjs';
+import { writePanel, writePevLane } from './panel.mjs';
+import { main as cliMain } from '../../../packages/bizsim-pack/scripts/bsim/cli.mjs';
+import { advance as advanceCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
+import { decide as decideCmd } from '../../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
+
+/**
+ * In-process invocation of the real CLI `main(raw)` entry with isolated env and
+ * captured stdout/stderr, matching `isDirectEntry()` error handling (exit 2 +
+ * `bsim: ...`). Runs the exact command parser, flag schema, and handler in ~2ms
+ * without spawning a Node subprocess for every branch/error matrix cell.
+ */
+export async function runCliInProcess(argv, envOverrides = {}) {
+  const prevEnv = {};
+  for (const [k, v] of Object.entries(envOverrides)) {
+    prevEnv[k] = Object.hasOwn(process.env, k) ? process.env[k] : undefined;
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  const prevExitCode = process.exitCode;
+  const origOut = process.stdout.write;
+  const origErr = process.stderr.write;
+  let stdout = '';
+  let stderr = '';
+  process.stdout.write = (chunk) => { stdout += String(chunk); return true; };
+  process.stderr.write = (chunk) => { stderr += String(chunk); return true; };
+  try {
+    const code = await cliMain(argv);
+    return { status: typeof code === 'number' ? code : 0, stdout, stderr };
+  } catch (error) {
+    stderr += `bsim: ${error?.message ?? String(error)}\n`;
+    return { status: 2, stdout, stderr };
+  } finally {
+    process.stdout.write = origOut;
+    process.stderr.write = origErr;
+    process.exitCode = prevExitCode;
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
 
 const templateCache = new Map();
 let cleanupRegistered = false;
@@ -59,21 +100,93 @@ export function initViaCli(type = 'quick_review', { seed = false } = {}) {
 }
 
 /**
+ * Build one real-CLI run bundle once per `(key, env)` inside the current test
+ * process and return an isolated `fs.cpSync` clone on every call. Preserves
+ * 100% real CLI artifacts without repeating multi-subprocess fixture setup.
+ */
+export function cachedCliTemplate(key, buildRunDir) {
+  const cacheKey = `custom:${key}:${envCacheKey()}`;
+  let templateRoot = templateCache.get(cacheKey);
+  if (!templateRoot || !fs.existsSync(templateRoot)) {
+    const runDir = buildRunDir();
+    templateRoot = path.dirname(path.dirname(path.dirname(runDir)));
+    templateCache.set(cacheKey, templateRoot);
+    registerTemplateCleanup();
+  }
+  return cloneTemplate(templateRoot);
+}
+
+/**
+ * Synchronous in-process CLI advance using the real `decide.run` and
+ * `advance.run` command handlers. Used to build cached templates in ~50ms
+ * instead of spawning 6 Node subprocesses per test file.
+ */
+function advanceTemplateInProcess(runDir, phases) {
+  const origOut = process.stdout.write;
+  const origErr = process.stderr.write;
+  process.stdout.write = () => true;
+  process.stderr.write = () => true;
+  try {
+    for (const phase of phases) {
+      if (phase === 'framed') confirmFrame(runDir);
+      if (phase === 'simulated') {
+        decideCmd.run({
+          positional: ['decide', runDir],
+          flags: { type: 'basis_authorize', option: 'approve', digest: basisDigest(runDir), owner: 'operator' },
+        });
+      }
+      if (phase === 'candidates') {
+        decideCmd.run({
+          positional: ['decide', runDir],
+          flags: { type: 'review_route', option: 'candidates', owner: 'operator' },
+        });
+      }
+      if (phase === 'closed') {
+        const route = latestDecision(runDir, 'review_route', ['reviewed']);
+        const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+        const candidateClose = route?.option === 'candidates' && state.phase === 'validated' && state.run_type === 'decision_review';
+        if (!candidateClose) {
+          decideCmd.run({
+            positional: ['decide', runDir],
+            flags: { type: 'review_route', option: 'finalize', owner: 'operator' },
+          });
+        }
+      }
+      syncEvidenceHeaders(runDir);
+      advanceCmd.run({ positional: ['advance', runDir], flags: { to: phase } });
+    }
+    return runDir;
+  } finally {
+    process.stdout.write = origOut;
+    process.stderr.write = origErr;
+  }
+}
+
+/**
  * Isolated reviewed run cloned from a single real-CLI `init` + `advance`
  * template per process. Preserves 100% real CLI artifacts while avoiding
  * repeating 6 child-process spawns inside every single test case.
  */
 export function reviewedViaCli(type = 'quick_review', phases = ['framed', 'basis', 'simulated', 'reviewed']) {
-  const key = `reviewed:${type}:${phases.join(',')}:${envCacheKey()}`;
-  let templateRoot = templateCache.get(key);
-  if (!templateRoot || !fs.existsSync(templateRoot)) {
+  return cachedCliTemplate(`reviewed:${type}:${phases.join(',')}`, () => {
     const runDir = initViaCli(type, { seed: true });
-    advanceViaCli(runDir, phases);
-    templateRoot = path.dirname(path.dirname(path.dirname(runDir)));
-    templateCache.set(key, templateRoot);
-    registerTemplateCleanup();
-  }
-  return cloneTemplate(templateRoot);
+    return advanceTemplateInProcess(runDir, phases);
+  });
+}
+
+/**
+ * Isolated `decision_review` (or specified type) run advanced through real CLI
+ * `simulated` → panel + passing PEV-A lane → `reviewed`, cached once per process.
+ */
+export function decisionReviewedViaCli(type = 'decision_review') {
+  return cachedCliTemplate(`decision-reviewed:${type}`, () => {
+    const runDir = initViaCli(type, { seed: true });
+    advanceTemplateInProcess(runDir, ['framed', 'basis', 'simulated']);
+    writePanel(runDir);
+    writePevLane(runDir, 'pev/a', 1, 'pass');
+    syncEvidenceHeaders(runDir);
+    return advanceTemplateInProcess(runDir, ['reviewed']);
+  });
 }
 
 /** Advance through the CLI, seeding the human decisions a happy path needs. */

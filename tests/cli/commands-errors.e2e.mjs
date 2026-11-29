@@ -11,7 +11,7 @@ import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.mjs';
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
-import { bsim, CLI, freshRun, initViaCli } from '../helpers/run.mjs';
+import { bsim, CLI, freshRun, initViaCli, runCliInProcess } from '../helpers/run.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-'));
@@ -244,9 +244,9 @@ test('doctor reports an installed pack version that differs from the current pac
   assert.ok(code === 0 || code === 1);
 });
 
-test('trace --events reports an unlinked session', () => {
+test('trace --events reports an unlinked session', async () => {
   const runDir = freshRun();
-  const result = bsim(['trace', runDir, '--events']);
+  const result = await runCliInProcess(['trace', runDir, '--events']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /no session linked/);
 });
@@ -261,9 +261,9 @@ test('a boolean flag does not consume the next positional', () => {
   assert.ok(fs.existsSync(path.join(ws, 'runs', 'case-run', 'state.json')));
 });
 
-test('trace --events before the run directory keeps the positional', () => {
+test('trace --events before the run directory keeps the positional', async () => {
   const runDir = freshRun();
-  const result = bsim(['trace', '--events', runDir]);
+  const result = await runCliInProcess(['trace', '--events', runDir]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /no session linked/);
 });
@@ -315,12 +315,12 @@ test('every registered command declares and enforces its flag schema', async () 
         if (!spec.allowNumber) {
           assert.throws(() => args.validateFlags({ [flag]: 42 }, command.flags), /missing --|must be a TCP port/i);
         }
-        const valueless = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+        const valueless = await runCliInProcess([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
         assert.equal(valueless.status, 2, `${label} --${flag} without value must exit 2 (got ${valueless.status}: ${valueless.stderr})`);
         assert.match(valueless.stderr, /missing --|must be a TCP port/i, `${label} --${flag} stderr: ${valueless.stderr}`);
         if (spec.role === 'workspace') {
           checkedWorkspaceRoles += 1;
-          const badWs = bsim([...argvPrefix, `--${flag}`, runDir], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+          const badWs = await runCliInProcess([...argvPrefix, `--${flag}`, runDir], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
           assert.notEqual(badWs.status, 0, `${label} --${flag} <runDir> must refuse a run bundle as workspace`);
           assert.equal(fs.existsSync(path.join(runDir, 'runs')), false, `${label}: refused workspace must not create nested runs/`);
         }
@@ -331,14 +331,14 @@ test('every registered command declares and enforces its flag schema', async () 
           const link = path.join(linkDir, 'link.out');
           fs.writeFileSync(outside, 'untouched\n', 'utf8');
           fs.symlinkSync(outside, link);
-          const sym = bsim([...argvPrefix, runDir, `--${flag}`, link], { DSH_HOME: '' });
+          const sym = await runCliInProcess([...argvPrefix, runDir, `--${flag}`, link], { DSH_HOME: '' });
           assert.equal(sym.status, 2, `${label} --${flag} symlink must exit 2 (got ${sym.status}: ${sym.stderr})`);
           assert.match(sym.stderr, /symlink/i, `${label} --${flag} symlink stderr: ${sym.stderr}`);
           assert.equal(fs.readFileSync(outside, 'utf8'), 'untouched\n', `${label} --${flag} must not write through symlink`);
         }
       } else if (spec.type === 'removed') {
         checkedRemoved += 1;
-        const removed = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+        const removed = await runCliInProcess([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
         assert.equal(removed.status, 2, `${label} --${flag} removed flag must exit 2`);
         assert.ok(removed.stderr.includes(spec.message), `${label} --${flag} stderr missing migration message: ${removed.stderr}`);
       }
@@ -346,7 +346,7 @@ test('every registered command declares and enforces its flag schema', async () 
     for (const flag of usageFlags) {
       assert.ok(Object.hasOwn(command.flags, flag), `${label}: usage flag --${flag} missing from schema`);
     }
-    const unknown = bsim([...argvPrefix, '--no-such-flag-xyz'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+    const unknown = await runCliInProcess([...argvPrefix, '--no-such-flag-xyz'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
     assert.equal(unknown.status, 2, `${label}: unknown flag must exit 2`);
     assert.match(unknown.stderr, /unknown flag/i, `${label}: unknown flag stderr: ${unknown.stderr}`);
   }
@@ -358,7 +358,7 @@ test('every registered command declares and enforces its flag schema', async () 
 
   // Prototype-key commands must be rejected as unknown commands, never crash on Object.prototype.
   for (const proto of ['toString', 'constructor']) {
-    const res = bsim([proto], { DSH_HOME: '' });
+    const res = await runCliInProcess([proto], { DSH_HOME: '' });
     assert.equal(res.status, 2);
     assert.match(res.stderr, /unknown command/i);
   }
@@ -372,10 +372,10 @@ test('every registered command declares and enforces its flag schema', async () 
   });
   assert.equal(exp.status, 2);
   assert.equal(fs.existsSync(path.join(scratchCwd, 'true')), false);
-  const startPort = bsim(['start', '--port', '--dry-run'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+  const startPort = await runCliInProcess(['start', '--port', '--dry-run'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
   assert.equal(startPort.status, 2);
   assert.match(startPort.stderr, /missing --port|must be a TCP port/i);
-  const blankVal = bsim(['trace', runDir, '--tail', '   '], { DSH_HOME: '' });
+  const blankVal = await runCliInProcess(['trace', runDir, '--tail', '   '], { DSH_HOME: '' });
   assert.equal(blankVal.status, 2);
   assert.match(blankVal.stderr, /missing --tail/i);
 });
@@ -395,22 +395,24 @@ test('destructive commands declare destructive:true and never fall back to ambie
   const env = { DSH_HOME: ambientHome, BSIM_HOME: ambientHome, BSIM_WORKSPACE: ambientWs };
 
   for (const argv of [['clean', '--yes'], ['uninstall'], ['archive', '--yes'], ['restore'], ['purge', '--id', 'case-run', '--yes']]) {
-    const res = bsim(argv, env);
+    const res = await runCliInProcess(argv, env);
     assert.equal(res.status, 2, `${argv.join(' ')} without target must exit 2`);
   }
+  // Thin real-subprocess smoke verifying direct-entry exit 2 without ambient fallback.
+  assert.equal(bsim(['clean', '--yes'], env).status, 2);
   assert.equal(fs.readFileSync(setupFile, 'utf8'), '{"schema":2,"profiles":{"bizsim":{}}}\n');
   assert.ok(fs.existsSync(path.join(runDir, 'state.json')));
 });
 
 
-test('trace refuses a non-integer tail value', () => {
+test('trace refuses a non-integer tail value', async () => {
   const runDir = initViaCli('quick_review', { seed: true });
   for (const value of ['abc', '0', '-5']) {
-    const result = bsim(['trace', runDir, '--tail', value]);
+    const result = await runCliInProcess(['trace', runDir, '--tail', value]);
     assert.equal(result.status, 2, `${value} is refused`);
     assert.match(result.stderr, /--tail must be a positive integer/);
   }
-  assert.equal(bsim(['trace', runDir, '--tail', '5']).status, 0);
+  assert.equal((await runCliInProcess(['trace', runDir, '--tail', '5'])).status, 0);
 });
 
 test('status names an unreadable compass artifact instead of throwing EISDIR', () => {

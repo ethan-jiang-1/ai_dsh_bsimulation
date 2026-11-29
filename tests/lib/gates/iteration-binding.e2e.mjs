@@ -5,28 +5,21 @@ import path from 'node:path';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import {
-  advanceViaCli,
   bsim,
-  initViaCli,
+  decisionReviewedViaCli,
+  reviewedViaCli,
+  runCliInProcess,
   syncEvidenceHeaders,
   writeCandidate,
-  writePanel,
   writePevLane,
 } from '../../helpers/run.mjs';
 
 function atSimulated(type = 'stress_test') {
-  const runDir = initViaCli(type, { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
-  return runDir;
+  return reviewedViaCli(type, ['framed', 'basis', 'simulated']);
 }
 
 function atReviewed(type = 'decision_review') {
-  const runDir = atSimulated(type);
-  writePanel(runDir);
-  writePevLane(runDir, 'pev/a', 1, 'pass');
-  syncEvidenceHeaders(runDir);
-  advanceViaCli(runDir, ['reviewed']);
-  return runDir;
+  return decisionReviewedViaCli(type);
 }
 
 test('a stale assessment iteration or digest fails the assessment gate', () => {
@@ -59,10 +52,10 @@ test('a stale PEV-A basis digest fails', () => {
   assert.match(stale.errors.join('; '), /source_basis_digest/);
 });
 
-test('PEV follows the active candidate and binds its plan digest', () => {
+test('PEV follows the active candidate and binds its plan digest', async () => {
   const runDir = atReviewed('decision_review');
   writeCandidate(runDir, 'C1');
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0);
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass');
   syncEvidenceHeaders(runDir);
   assert.equal(runGate(runDir, 'pev').ok, true);
@@ -82,9 +75,9 @@ test('PEV follows the active candidate and binds its plan digest', () => {
   assert.match(stale.errors.join('; '), /plan_digest/);
 });
 
-test('candidates with no active candidate fail the PEV gate', () => {
+test('candidates with no active candidate fail the PEV gate', async () => {
   const runDir = atReviewed('decision_review');
-  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator'])).status, 0);
   syncEvidenceHeaders(runDir);
   assert.equal(bsim(['advance', runDir, '--to', 'candidates']).status, 0);
   const result = runGate(runDir, 'pev');
@@ -92,22 +85,22 @@ test('candidates with no active candidate fail the PEV gate', () => {
   assert.match(result.errors.join('; '), /select one first|active candidate/);
 });
 
-test('candidate decisions are finite and name a real active candidate', () => {
+test('candidate decisions are finite and name a real active candidate', async () => {
   const runDir = atReviewed('decision_review');
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'maybe']).status, 2);
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C9']).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'maybe'])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C9'])).status, 2);
 
   writeCandidate(runDir, 'C1');
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C2']).status, 2);
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C2'])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 0);
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1);
   assert.match(row, /\| C1 \|/);
 });
 
-test('a non-candidate run records a disposition with no candidate', () => {
+test('a non-candidate run records a disposition with no candidate', async () => {
   const runDir = atReviewed('quick_review');
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 0);
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1);
   assert.match(row, /\| none \|/);
 });

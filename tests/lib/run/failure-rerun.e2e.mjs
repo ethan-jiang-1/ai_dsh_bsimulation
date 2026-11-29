@@ -5,54 +5,52 @@ import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { advanceViaCli, bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
+import { bsim, initViaCli, reviewedViaCli, runCliInProcess, writeCandidate } from '../../helpers/run.mjs';
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
 
 function atSimulated() {
-  const runDir = initViaCli('quick_review', { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
-  return runDir;
+  return reviewedViaCli('quick_review', ['framed', 'basis', 'simulated']);
 }
 
-test('a block request is human-routed and does not set the status', () => {
+test('a block request is human-routed and does not set the status', async () => {
   const runDir = atSimulated();
-  const result = bsim(['block', runDir, '--reason', 'Basis source unreachable']);
+  const result = await runCliInProcess(['block', runDir, '--reason', 'Basis source unreachable']);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readState(runDir).status, 'draft_by_agent');
   const feedback = fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8');
   assert.match(feedback, /BLOCK REQUEST: Basis source unreachable/);
   assert.match(feedback, /\| pending \| human_decision \|/);
-  const status = bsim(['status', runDir]);
+  const status = await runCliInProcess(['status', runDir]);
   assert.match(status.stderr, /block requested/);
 });
 
-test('only a human block_disposition changes the blocked status', () => {
+test('only a human block_disposition changes the blocked status', async () => {
   const runDir = atSimulated();
-  assert.equal(bsim(['block', runDir, '--reason', 'needs a human']).status, 0);
-  assert.equal(bsim(['decide', runDir, '--type', 'block_disposition', '--option', 'block', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['block', runDir, '--reason', 'needs a human'])).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'block', '--owner', 'operator'])).status, 0);
   assert.equal(readState(runDir).status, 'blocked');
 
-  const blockedAdvance = bsim(['advance', runDir, '--to', 'reviewed']);
+  const blockedAdvance = await runCliInProcess(['advance', runDir, '--to', 'reviewed']);
   assert.equal(blockedAdvance.status, 2);
   assert.match(blockedAdvance.stderr, /blocked/);
-  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 2);
 
-  assert.equal(bsim(['decide', runDir, '--type', 'block_disposition', '--option', 'resume', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'resume', '--owner', 'operator'])).status, 0);
   assert.equal(readState(runDir).status, 'draft_by_agent');
 });
 
-test('supersede is a terminal human control state', () => {
+test('supersede is a terminal human control state', async () => {
   const runDir = atSimulated();
-  assert.equal(bsim(['decide', runDir, '--type', 'block_disposition', '--option', 'supersede', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'supersede', '--owner', 'operator'])).status, 0);
   assert.equal(readState(runDir).status, 'superseded');
-  assert.equal(bsim(['advance', runDir, '--to', 'reviewed']).status, 2);
-  assert.equal(bsim(['decide', runDir, '--type', 'block_disposition', '--option', 'resume']).status, 2);
+  assert.equal((await runCliInProcess(['advance', runDir, '--to', 'reviewed'])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'block_disposition', '--option', 'resume'])).status, 2);
 });
 
-test('feedback routes are finite', () => {
+test('feedback routes are finite', async () => {
   const runDir = atSimulated();
-  assert.equal(bsim(['feedback', runDir, '--text', 'route me', '--route', 'rerun']).status, 0);
-  assert.equal(bsim(['feedback', runDir, '--text', 'nope', '--route', 'banana']).status, 2);
+  assert.equal((await runCliInProcess(['feedback', runDir, '--text', 'route me', '--route', 'rerun'])).status, 0);
+  assert.equal((await runCliInProcess(['feedback', runDir, '--text', 'nope', '--route', 'banana'])).status, 2);
   const feedback = fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8');
   assert.match(feedback, /\| rerun \|/);
   assert.doesNotMatch(feedback, /banana/);
@@ -76,24 +74,24 @@ test('rerun archives evidence, increments the iteration, and returns to basis', 
   assert.equal(runGate(runDir, 'assessment').ok, false, 'the old settled assessment is not current');
 });
 
-test('rerun is refused on a legacy run and outside the material phases', () => {
+test('rerun is refused on a legacy run and outside the material phases', async () => {
   const legacy = atSimulated();
   const stateFile = path.join(legacy, 'state.json');
   const data = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   delete data.run_schema_version;
   delete data.created_with;
   fs.writeFileSync(stateFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-  const legacyResult = bsim(['rerun', legacy, '--reason', 'legacy']);
+  const legacyResult = await runCliInProcess(['rerun', legacy, '--reason', 'legacy']);
   assert.equal(legacyResult.status, 2);
   assert.match(legacyResult.stderr, /v4\+/);
 
   const intake = initViaCli('quick_review');
-  const early = bsim(['rerun', intake, '--reason', 'too early']);
+  const early = await runCliInProcess(['rerun', intake, '--reason', 'too early']);
   assert.equal(early.status, 2);
   assert.match(early.stderr, /simulated\|reviewed\|validated/);
 });
 
-test('a material rerun starts a fresh comparison round', () => {
+test('a material rerun starts a fresh comparison round', async () => {
   const runDir = initViaCli('decision_review', { seed: true });
   const stateFile = path.join(runDir, 'state.json');
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
@@ -101,10 +99,10 @@ test('a material rerun starts a fresh comparison round', () => {
   state.status = 'human_review_needed';
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`);
   for (const id of ['C1', 'C2']) writeCandidate(runDir, id);
-  const set = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2']);
+  const set = await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2']);
   assert.equal(set.status, 0, set.stderr);
   assert.equal(readState(runDir).comparison_round, 1);
-  const rerun = bsim(['rerun', runDir, '--reason', 'material assumption changed']);
+  const rerun = await runCliInProcess(['rerun', runDir, '--reason', 'material assumption changed']);
   assert.equal(rerun.status, 0, rerun.stderr);
   assert.equal(readState(runDir).comparison_round ?? 0, 0, 'a rerun starts a fresh comparison round');
   assert.equal(comparisonSet(runDir), null, 'the old set does not carry into the new iteration');
@@ -112,7 +110,7 @@ test('a material rerun starts a fresh comparison round', () => {
   assert.doesNotMatch(pev.errors.join('; '), /comparison round/, 'the archived round does not arm the PEV set flow');
 });
 
-test('rerun refuses a symlinked history directory without writing outside the case', () => {
+test('rerun refuses a symlinked history directory without writing outside the case', async () => {
   const runDir = atSimulated();
   const outside = path.join(path.dirname(runDir), 'outside-history');
   fs.mkdirSync(outside, { recursive: true });
@@ -127,13 +125,13 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   const deliv = path.join(dangling, 'deliverables');
   fs.rmSync(deliv, { recursive: true, force: true });
   fs.symlinkSync(path.join(path.dirname(dangling), 'missing-outside-deliverables'), deliv, 'dir');
-  const danglingRes = bsim(['rerun', dangling, '--reason', 'dangling symlink']);
+  const danglingRes = await runCliInProcess(['rerun', dangling, '--reason', 'dangling symlink']);
   assert.equal(danglingRes.status, 2);
   assert.match(danglingRes.stderr, /G18|symlink/i);
   assert.equal(fs.existsSync(path.join(path.dirname(dangling), 'missing-outside-deliverables')), false);
 });
 
-test('rerun leaves all iteration directories intact when history target already collides', () => {
+test('rerun leaves all iteration directories intact when history target already collides', async () => {
   const runDir = atSimulated();
   const collisionFile = path.join(runDir, 'history/iter-0/panel/keep.txt');
   fs.mkdirSync(path.dirname(collisionFile), { recursive: true });
@@ -141,7 +139,7 @@ test('rerun leaves all iteration directories intact when history target already 
   const assessmentBefore = fs.readdirSync(path.join(runDir, 'assessment'));
   const stateBefore = readState(runDir);
 
-  const result = bsim(['rerun', runDir, '--reason', 'collision check']);
+  const result = await runCliInProcess(['rerun', runDir, '--reason', 'collision check']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /G20|collision|exists|iter-0/i);
   assert.deepEqual(fs.readdirSync(path.join(runDir, 'assessment')), assessmentBefore);
@@ -153,7 +151,7 @@ test('rerun leaves all iteration directories intact when history target already 
 });
 
 
-test('rerun leaves iteration directories untouched and retryable when state/compass commit fails', () => {
+test('rerun leaves iteration directories untouched and retryable when state/compass commit fails', async () => {
   const runDir = atSimulated();
   const goal = path.join(runDir, 'frame/GOAL.md');
   const original = fs.readFileSync(goal, 'utf8');
@@ -163,7 +161,7 @@ test('rerun leaves iteration directories untouched and retryable when state/comp
   fs.symlinkSync(outside, goal);
 
   const before = readState(runDir);
-  const failed = bsim(['rerun', runDir, '--reason', 'reprice the offer']);
+  const failed = await runCliInProcess(['rerun', runDir, '--reason', 'reprice the offer']);
   assert.equal(failed.status, 2, failed.stderr);
   assert.match(failed.stderr, /G18|outside the case|symlink/i);
 
@@ -176,7 +174,7 @@ test('rerun leaves iteration directories untouched and retryable when state/comp
   // Restore the cause and retry: the same case must be able to rerun.
   fs.rmSync(goal);
   fs.writeFileSync(goal, original, 'utf8');
-  const retry = bsim(['rerun', runDir, '--reason', 'reprice the offer']);
+  const retry = await runCliInProcess(['rerun', runDir, '--reason', 'reprice the offer']);
   assert.equal(retry.status, 0, retry.stderr);
   assert.equal(readState(runDir).iteration, before.iteration + 1);
 });

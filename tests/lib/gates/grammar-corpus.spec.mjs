@@ -84,24 +84,49 @@ test('an unclosed span does not hide a comment close', () => {
   assert.equal(result.ok, true, 'the comment closes at the literal --> and the basis remains visible');
 });
 
-/** A minimal valid run for one gate; the fixture then replaces one file. */
+/**
+ * Build one valid baseline run per gate once per process and clone it into a
+ * fresh isolated temp directory for every corpus document.
+ */
+const baselineCache = new Map();
+let baselineCleanupRegistered = false;
+
+function registerBaselineCleanup() {
+  if (baselineCleanupRegistered) return;
+  baselineCleanupRegistered = true;
+  process.once('exit', () => {
+    for (const root of baselineCache.values()) {
+      try { fs.rmSync(root, { recursive: true, force: true }); } catch { /* best-effort tmp cleanup */ }
+    }
+    baselineCache.clear();
+  });
+}
+
 function baseline(gate) {
-  const run = freshRun();
-  if (gate === 'frame') confirmFrame(run);
-  if (gate === 'basis') writeBasis(run);
-  if (gate === 'assessment') {
-    writeBasis(run);
-    writeScenarios(run);
-    writeAssessment(run);
+  let templateRoot = baselineCache.get(gate);
+  if (!templateRoot || !fs.existsSync(templateRoot)) {
+    const run = freshRun();
+    if (gate === 'frame') confirmFrame(run);
+    if (gate === 'basis') writeBasis(run);
+    if (gate === 'assessment') {
+      writeBasis(run);
+      writeScenarios(run);
+      writeAssessment(run);
+    }
+    if (gate === 'panel') writePanel(run);
+    if (gate === 'final') {
+      mutateState(run, (state) => { state.phase = 'reviewed'; });
+      writeBasis(run);
+      appendDecision(run, { type: 'candidate_disposition', option: 'adopt' });
+      writeFinal(run);
+    }
+    templateRoot = path.dirname(path.dirname(path.dirname(run)));
+    baselineCache.set(gate, templateRoot);
+    registerBaselineCleanup();
   }
-  if (gate === 'panel') writePanel(run);
-  if (gate === 'final') {
-    mutateState(run, (state) => { state.phase = 'reviewed'; });
-    writeBasis(run);
-    appendDecision(run, { type: 'candidate_disposition', option: 'adopt' });
-    writeFinal(run);
-  }
-  return run;
+  const freshRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-'));
+  fs.cpSync(templateRoot, freshRoot, { recursive: true });
+  return path.join(freshRoot, 'project', 'runs', 'case-run');
 }
 
 function place(run, doc) {
@@ -114,42 +139,75 @@ function place(run, doc) {
 test('every valid document passes its real gate', () => {
   const valid = documents('valid');
   assert.ok(valid.length >= GATES.length, 'the corpus needs a valid baseline for every gate');
+  const gateRuns = new Map();
   for (const doc of valid) {
-    const run = baseline(doc.attrs.gate);
-    place(run, doc);
-    const result = runGate(run, doc.attrs.gate);
-    assert.equal(result.ok, true, `${doc.name}: ${result.errors.join('; ')}`);
+    let run = gateRuns.get(doc.attrs.gate);
+    if (!run) {
+      run = baseline(doc.attrs.gate);
+      gateRuns.set(doc.attrs.gate, run);
+    }
+    const target = path.join(run, doc.attrs.target);
+    const existed = fs.existsSync(target);
+    const original = existed ? fs.readFileSync(target, 'utf8') : null;
+    try {
+      place(run, doc);
+      const result = runGate(run, doc.attrs.gate);
+      assert.equal(result.ok, true, `${doc.name}: ${result.errors.join('; ')}`);
+    } finally {
+      if (existed) fs.writeFileSync(target, original, 'utf8');
+      else fs.rmSync(target, { force: true });
+    }
   }
 });
 
 test('every invalid document fails its real gate with the rule id it declares', () => {
   const problems = [];
+  const gateRuns = new Map();
   for (const doc of documents('invalid')) {
-    const run = baseline(doc.attrs.gate);
-    place(run, doc);
-    const result = runGate(run, doc.attrs.gate);
-    const errors = result.errors.join('; ');
-    // G9 is a non-structure rule: the fenced or prose construct never satisfies
-    // the read, so the gate names what is missing instead of throwing a G-id.
-    const expected = doc.attrs.expect === 'G9' ? new RegExp(doc.attrs.match ?? '.') : new RegExp(`\\b${doc.attrs.expect}\\b`);
-    if (result.ok) problems.push(`${doc.name}: the gate accepted an invalid document`);
-    else if (!expected.test(errors)) problems.push(`${doc.name}: expected ${expected}, got: ${errors}`);
+    let run = gateRuns.get(doc.attrs.gate);
+    if (!run) {
+      run = baseline(doc.attrs.gate);
+      gateRuns.set(doc.attrs.gate, run);
+    }
+    const target = path.join(run, doc.attrs.target);
+    const existed = fs.existsSync(target);
+    const original = existed ? fs.readFileSync(target, 'utf8') : null;
+    try {
+      place(run, doc);
+      const result = runGate(run, doc.attrs.gate);
+      const errors = result.errors.join('; ');
+      // G9 is a non-structure rule: the fenced or prose construct never satisfies
+      // the read, so the gate names what is missing instead of throwing a G-id.
+      const expected = doc.attrs.expect === 'G9' ? new RegExp(doc.attrs.match ?? '.') : new RegExp(`\\b${doc.attrs.expect}\\b`);
+      if (result.ok) problems.push(`${doc.name}: the gate accepted an invalid document`);
+      else if (!expected.test(errors)) problems.push(`${doc.name}: expected ${expected}, got: ${errors}`);
+    } finally {
+      if (existed) fs.writeFileSync(target, original, 'utf8');
+      else fs.rmSync(target, { force: true });
+    }
   }
   assert.deepEqual(problems, []);
 });
 
-/** A closed run linked to a session, as `publish` expects. */
+/** A closed run linked to a session, as `publish` expects (cloned from a single cached template). */
 function closedRun() {
+  let templateRoot = baselineCache.get('__closed__');
+  if (!templateRoot || !fs.existsSync(templateRoot)) {
+    templateRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-publish-tpl-'));
+    const runDir = path.join(templateRoot, 'run');
+    initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+    mutateState(runDir, (state) => {
+      state.phase = 'closed';
+      state.status = 'closed_unpublished';
+    });
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
+    withHome(undefined, () => attachSession(runDir, SESSION));
+    baselineCache.set('__closed__', templateRoot);
+    registerBaselineCleanup();
+  }
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-publish-'));
-  const runDir = path.join(root, 'run');
-  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
-  mutateState(runDir, (state) => {
-    state.phase = 'closed';
-    state.status = 'closed_unpublished';
-  });
-  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
-  withHome(undefined, () => attachSession(runDir, SESSION));
-  return { root, runDir, other: path.join(root, 'other-workspace'), missing: path.join(root, 'missing-outside') };
+  fs.cpSync(templateRoot, root, { recursive: true });
+  return { root, runDir: path.join(root, 'run'), other: path.join(root, 'other-workspace'), missing: path.join(root, 'missing-outside') };
 }
 
 function resolveRef(value, scope) {
@@ -202,17 +260,26 @@ function runCaseTarget(fixture) {
 }
 
 function runBriefWrite(fixture) {
-  const run = freshRun();
-  writeBasis(run);
-  writeScenarios(run);
-  writeAssessment(run);
-  writeFinal(run);
-  // Make the rendered block differ from the current document so a skipped
-  // rollback is observable (the G20 fixture injects a failed second rename).
-  const decisionFile = path.join(run, 'assessment/DECISION.json');
-  const brief = JSON.parse(fs.readFileSync(decisionFile, 'utf8'));
-  brief.call.owner = 'corpus-owner';
-  fs.writeFileSync(decisionFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+  let templateRoot = baselineCache.get('__brief_write__');
+  if (!templateRoot || !fs.existsSync(templateRoot)) {
+    const seeded = freshRun();
+    writeBasis(seeded);
+    writeScenarios(seeded);
+    writeAssessment(seeded);
+    writeFinal(seeded);
+    // Make the rendered block differ from the current document so a skipped
+    // rollback is observable (the G20 fixture injects a failed second rename).
+    const decisionFile = path.join(seeded, 'assessment/DECISION.json');
+    const brief = JSON.parse(fs.readFileSync(decisionFile, 'utf8'));
+    brief.call.owner = 'corpus-owner';
+    fs.writeFileSync(decisionFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+    templateRoot = path.dirname(path.dirname(path.dirname(seeded)));
+    baselineCache.set('__brief_write__', templateRoot);
+    registerBaselineCleanup();
+  }
+  const freshRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-brief-'));
+  fs.cpSync(templateRoot, freshRoot, { recursive: true });
+  const run = path.join(freshRoot, 'project', 'runs', 'case-run');
   const assessment = path.join(run, 'assessment/ASSESSMENT.md');
   const before = fs.readFileSync(assessment, 'utf8');
   let deps = {};

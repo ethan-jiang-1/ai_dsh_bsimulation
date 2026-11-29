@@ -7,47 +7,49 @@ import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.mjs';
-import { bsim, initViaCli, seedReviewed, syncEvidenceHeaders, writeBasis, writeFrame } from '../../helpers/run.mjs';
+import { bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, writeBasis, writeFrame } from '../../helpers/run.mjs';
 
 function decisions(runDir) {
   return fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
 }
 
 function atBasis(type = 'stress_test') {
-  const runDir = initViaCli(type);
-  writeFrame(runDir);
-  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
-  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
-  assert.equal(bsim(['advance', runDir, '--to', 'basis']).status, 0);
-  return runDir;
+  return cachedCliTemplate(`human-control:atBasis:${type}`, () => {
+    const runDir = initViaCli(type);
+    writeFrame(runDir);
+    assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+    assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
+    assert.equal(bsim(['advance', runDir, '--to', 'basis']).status, 0);
+    return runDir;
+  });
 }
 
-test('a filled frame and a confirm row pass the frame gate', () => {
+test('a filled frame and a confirm row pass the frame gate', async () => {
   const runDir = initViaCli();
   writeFrame(runDir);
-  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'])).status, 0);
   assert.equal(runGate(runDir, 'frame').ok, true);
   assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
 });
 
-test('a placeholder frame or a missing frame decision fails', () => {
+test('a placeholder frame or a missing frame decision fails', async () => {
   const runDir = initViaCli();
-  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 2);
+  assert.equal((await runCliInProcess(['advance', runDir, '--to', 'framed'])).status, 2);
 
   writeFrame(runDir);
   const file = path.join(runDir, 'frame/GOAL.md');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Decide whether the plan holds.', '<what decision>'), 'utf8');
-  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator'])).status, 0);
   const result = runGate(runDir, 'frame');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /placeholder/);
 });
 
-test('a stale Basis authorization fails and a matching one passes', () => {
+test('a stale Basis authorization fails and a matching one passes', async () => {
   const runDir = atBasis();
   writeBasis(runDir);
   const digest = basisDigest(runDir);
-  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', digest, '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', digest, '--owner', 'operator'])).status, 0);
   assert.equal(runGate(runDir, 'authorize').ok, true);
 
   const file = path.join(runDir, 'basis/sources.json');
@@ -82,67 +84,45 @@ test('authorize names missing state, legacy schema, no row, refusal, and unavail
   assert.match(runGate(runDir, 'authorize').errors.join('; '), /basis digest unavailable/);
 });
 
-test('a missing authorization fails the simulated advance', () => {
+test('a missing authorization fails the simulated advance', async () => {
   const runDir = atBasis();
   writeBasis(runDir);
-  const result = bsim(['advance', runDir, '--to', 'simulated']);
+  const result = await runCliInProcess(['advance', runDir, '--to', 'simulated']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /authorize/);
 });
 
-test('the review gate requires a non-stop route at reviewed', () => {
-  const runDir = initViaCli();
-  seedReviewed(runDir);
-  for (const phase of ['framed', 'basis', 'simulated']) {
-    if (phase === 'framed') writeFrame(runDir);
-    if (phase === 'framed') bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
-    if (phase === 'simulated') bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator']);
-    const result = bsim(['advance', runDir, '--to', phase]);
-    assert.equal(result.status, 0, `${phase}: ${result.stderr}`);
-  }
-  syncEvidenceHeaders(runDir);
-  assert.equal(bsim(['advance', runDir, '--to', 'reviewed']).status, 0);
+test('the review gate requires a non-stop route at reviewed', async () => {
+  const runDir = reviewedViaCli('quick_review');
   assert.equal(runGate(runDir, 'review').ok, false);
 
-  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator'])).status, 0);
   assert.equal(runGate(runDir, 'review').ok, true);
 
-  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'operator'])).status, 0);
   assert.equal(runGate(runDir, 'review').ok, false);
 });
 
-test('candidates is decision_review-only', () => {
-  const quick = initViaCli('quick_review');
-  seedReviewed(quick);
-  assert.equal(bsim(['decide', quick, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
-  writeFrame(quick);
-  assert.equal(bsim(['advance', quick, '--to', 'framed']).status, 0);
-  assert.equal(bsim(['advance', quick, '--to', 'basis']).status, 0);
-  assert.equal(bsim(['decide', quick, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(quick), '--owner', 'operator']).status, 0);
-  assert.equal(bsim(['advance', quick, '--to', 'simulated']).status, 0);
-  syncEvidenceHeaders(quick);
-  assert.equal(bsim(['advance', quick, '--to', 'reviewed']).status, 0);
-  assert.equal(bsim(['decide', quick, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
-  const blocked = bsim(['advance', quick, '--to', 'candidates']);
+test('candidates is decision_review-only', async () => {
+  const quick = reviewedViaCli('quick_review');
+  assert.equal((await runCliInProcess(['decide', quick, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator'])).status, 0);
+  const blocked = await runCliInProcess(['advance', quick, '--to', 'candidates']);
   assert.equal(blocked.status, 2);
   assert.match(blocked.stderr, /decision_review/);
 });
 
-test('unknown options and wrong phases append no row', () => {
+test('unknown options and wrong phases append no row', async () => {
   const runDir = initViaCli();
   const before = decisions(runDir);
-  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'maybe']).status, 2);
-  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', 'a'.repeat(64)]).status, 2);
-  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize']).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'maybe'])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', 'a'.repeat(64)])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize'])).status, 2);
   assert.equal(decisions(runDir), before);
 });
 
 
 test('a Basis mutation after authorization blocks the reviewed advance', () => {
-  const runDir = atBasis();
-  writeBasis(runDir);
-  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator']).status, 0);
-  assert.equal(bsim(['advance', runDir, '--to', 'simulated']).status, 0);
+  const runDir = reviewedViaCli('stress_test', ['framed', 'basis', 'simulated']);
   const file = path.join(runDir, 'basis/sources.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   data.sources[0].note = 'changed after authorization';
@@ -152,7 +132,7 @@ test('a Basis mutation after authorization blocks the reviewed advance', () => {
   assert.match(result.stderr, /authorize/);
 });
 
-test('the review gate reports a missing state, a legacy schema, and an unknown route', () => {
+test('the review gate reports a missing state, a legacy schema, and an unknown route', async () => {
   const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-review-')), 'missing');
   const noState = runGate(empty, 'review');
   assert.equal(noState.ok, false);
@@ -173,7 +153,7 @@ test('the review gate reports a missing state, a legacy schema, and an unknown r
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   state.phase = 'reviewed';
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator'])).status, 0);
   const file = path.join(runDir, 'decisions/DECISIONS.md');
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('| finalize |', '| bogus |'), 'utf8');
   const unknown = runGate(runDir, 'review');
@@ -181,11 +161,11 @@ test('the review gate reports a missing state, a legacy schema, and an unknown r
   assert.match(unknown.errors.join('; '), /unknown review_route option bogus/);
 });
 
-test('a note cannot shadow the recorded basis_digest', () => {
+test('a note cannot shadow the recorded basis_digest', async () => {
   const correctRun = atBasis('quick_review');
   writeBasis(correctRun);
   const correct = basisDigest(correctRun);
-  const shadowed = bsim([
+  const shadowed = await runCliInProcess([
     'decide', correctRun, '--type', 'basis_authorize', '--option', 'approve',
     '--digest', 'f'.repeat(64), '--note', `basis_digest=${correct}`, '--owner', 'operator',
   ]);
@@ -196,9 +176,9 @@ test('a note cannot shadow the recorded basis_digest', () => {
   const honestRun = atBasis('quick_review');
   writeBasis(honestRun);
   const honest = basisDigest(honestRun);
-  assert.equal(bsim([
+  assert.equal((await runCliInProcess([
     'decide', honestRun, '--type', 'basis_authorize', '--option', 'approve',
     '--digest', honest, '--note', `basis_digest=${'e'.repeat(64)}`, '--owner', 'operator',
-  ]).status, 0);
+  ])).status, 0);
   assert.equal(runGate(honestRun, 'authorize').ok, true, 'a shadow note does not invalidate the fact');
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
+import { COMMANDS, main as cliMain } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
 import { bsim } from '../helpers/run.mjs';
 
 /**
@@ -8,14 +8,22 @@ import { bsim } from '../helpers/run.mjs';
  * an error, never a silently dropped path that lets the command fall back to an
  * ambient target (a home, a workspace).
  */
-test('every command refuses a positional it does not take', () => {
+test('every command refuses a positional it does not take', async () => {
+  // Exercise every registered command in-process through the real CLI `main()`,
+  // plus thin real-subprocess smoke checks for the direct-entry exit-code path.
   for (const [name, command] of Object.entries(COMMANDS)) {
     const max = command.positionalMax ?? 0;
     const extra = Array.from({ length: max + 1 }, (_, index) => `extra-${index}`);
-    const result = bsim([name, ...extra]);
-    assert.notEqual(result.status, 0, `${name} accepted ${max + 1} positional arguments`);
-    // A command with subcommands refuses the unknown subcommand instead.
-    assert.match(result.stderr, /unexpected argument|unknown .*subcommand/, `${name} must name the unexpected argument`);
+    await assert.rejects(
+      () => cliMain([name, ...extra]),
+      /unexpected argument|unknown .*subcommand/,
+      `${name} accepted ${max + 1} positional arguments`,
+    );
+  }
+  for (const argv of [['doctor', 'extra-0'], ['status', 'extra-0', 'extra-1'], ['research', 'extra-0']]) {
+    const result = bsim(argv);
+    assert.equal(result.status, 2, `${argv.join(' ')} must exit 2 via direct entry`);
+    assert.match(result.stderr, /unexpected argument|unknown .*subcommand/);
   }
 });
 
