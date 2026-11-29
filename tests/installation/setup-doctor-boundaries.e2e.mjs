@@ -112,7 +112,7 @@ test('setup refuses a workspace inside the home before writing', () => {
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
 });
 
-test('doctor fails a copied home, a tampered pack, a file root, and port zero', () => {
+test('doctor fails a copied home, a tampered pack, an unselected pack, a file root, and port zero', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   assert.equal(runSetup(root, dsh).status, 0);
@@ -129,6 +129,14 @@ test('doctor fails a copied home, a tampered pack, a file root, and port zero', 
   const tampered = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', ws, '--dsh', dsh, '--no-port']);
   assert.equal(tampered.status, 1);
   assert.match(tampered.stdout, /FAIL setup-pack-digest/);
+
+  const profilePkg = path.join(home, 'profiles/bizsim/package.json');
+  const pkg = JSON.parse(fs.readFileSync(profilePkg, 'utf8'));
+  pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((name) => name !== 'dsh-bizsim-pack');
+  fs.writeFileSync(profilePkg, `${JSON.stringify(pkg, null, 2)}\n`);
+  const unselected = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', ws, '--dsh', dsh, '--no-port']);
+  assert.equal(unselected.status, 1);
+  assert.match(unselected.stdout, /FAIL pack-selected/);
 
   const fileWorkspace = path.join(root, 'workspace-file');
   fs.writeFileSync(fileWorkspace, 'not a directory\n');
