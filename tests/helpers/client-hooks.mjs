@@ -127,3 +127,85 @@ export function stubFetch({ settings, calls = [] }) {
     throw new Error(`unexpected fetch: ${method} ${url}`);
   };
 }
+
+/**
+ * Wrap a mock Cordis `ctx` in a strict inject Proxy matching Cordis's real
+ * `without inject` guard (`vendor/dsh/vendor/cordis/src/utils.ts:180-182`):
+ *
+ * - Direct property reads (`ctx[name]`) and associated `remote.<subservice>`
+ *   reads throw `Error: cannot get property "<name>" without inject` unless
+ *   `<name>` is in the current scope's `inject` list.
+ * - `ctx.get(name)` resolves registered services (including dotted sub-services
+ *   like `'remote.agentPresets'`) without throwing, matching Cordis
+ *   `reflect.get(name)`, while still returning traceable proxies for associated
+ *   parents (`remote`).
+ * - `ctx.inject(deps, fn)` invokes `fn(childScope)` only when every dependency
+ *   in `deps` is provided, granting `childScope` inject permission for `deps`.
+ */
+export function guardCordisCtx(baseCtx, {
+  declaredInject = [],
+  services = {},
+  associated = { remote: ['agentPresets', 'workspaceFiles'] },
+} = {}) {
+  const registry = new Map(Object.entries(services));
+  for (const key of Object.keys(baseCtx)) {
+    if (!['effect', 'on', 'get', 'inject'].includes(key) && !registry.has(key)) {
+      registry.set(key, baseCtx[key]);
+    }
+  }
+  const associatedSetByParent = new Map(
+    Object.entries(associated).map(([parent, subs]) => [parent, new Set(subs)]),
+  );
+
+  function wrapAssociated(parentName, value, allowed) {
+    const subSet = associatedSetByParent.get(parentName);
+    if (!subSet || !value || typeof value !== 'object') return value;
+    return new Proxy(value, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && subSet.has(prop)) {
+          const full = `${parentName}.${prop}`;
+          if (!allowed.has(full)) {
+            throw new Error(`cannot get property "${full}" without inject`);
+          }
+          return registry.has(full) ? registry.get(full) : Reflect.get(target, prop, receiver);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  }
+
+  function makeScope(allowed) {
+    const scopeTarget = {
+      effect: baseCtx.effect,
+      on: baseCtx.on,
+      get(name) {
+        if (!registry.has(name)) return undefined;
+        return wrapAssociated(name, registry.get(name), allowed);
+      },
+      inject(deps, cb) {
+        const list = Array.isArray(deps) ? deps : [];
+        if (!list.every((dep) => registry.has(dep) && registry.get(dep) !== undefined)) {
+          return () => {};
+        }
+        const nextAllowed = new Set([...allowed, ...list]);
+        return cb(makeScope(nextAllowed));
+      },
+    };
+    return new Proxy(scopeTarget, {
+      get(target, prop, receiver) {
+        if (typeof prop !== 'string' || prop in target) {
+          return Reflect.get(target, prop, receiver);
+        }
+        if (registry.has(prop)) {
+          if (!allowed.has(prop)) {
+            throw new Error(`cannot get property "${prop}" without inject`);
+          }
+          return wrapAssociated(prop, registry.get(prop), allowed);
+        }
+        return undefined;
+      },
+    });
+  }
+
+  return makeScope(new Set(declaredInject));
+}

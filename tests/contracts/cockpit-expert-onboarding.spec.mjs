@@ -22,7 +22,7 @@ import {
   CaseDocActions,
   matchCaseDocPath,
 } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { hooksRuntime } from '../helpers/client-hooks.mjs';
+import { guardCordisCtx, hooksRuntime } from '../helpers/client-hooks.mjs';
 import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -94,6 +94,116 @@ test('registration wires expert toolviews, quickstart dock, and case doc actions
   assert.ok(registered.some((r) => r.name === 'sidebar.right.tab.document.actions' && r.id === 'bizsim-doc-actions'));
 
   for (const cleanup of disposers) cleanup();
+});
+
+test('QuickstartDock and mountEnhancements respect Cordis inject proxy guards for remote.agentPresets and remote.workspaceFiles', async () => {
+  resetQuickstartState();
+  resetStore();
+  const registered = [];
+  const disposers = [];
+  const runtime = hooksRuntime();
+  const plugin = createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+  });
+
+  const agentPresetsSvc = {
+    list: async () => ({ ok: true, value: { presets: [{ id: 'lead', isDefault: true }] } }),
+  };
+  const workspaceFilesSvc = {
+    changes: () => ({}),
+  };
+  const guardedCtx = guardCordisCtx({
+    locale: { bind: () => t, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (opts, comp) => {
+        registered.push({ ...opts, comp });
+        return () => {};
+      },
+    },
+    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} } },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {}, openResource: () => {} },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+    effect: (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') disposers.push(cleanup);
+      return cleanup || (() => {});
+    },
+    on: () => () => {},
+  }, {
+    declaredInject: plugin.inject,
+    services: {
+      remote: { $stream: () => ({ async *[Symbol.asyncIterator]() {}, dispose: () => {} }) },
+      'remote.agentPresets': agentPresetsSvc,
+      'remote.workspaceFiles': workspaceFilesSvc,
+    },
+  });
+
+  // Must not throw without inject during mount or QuickstartDock render
+  plugin.apply(guardedCtx);
+  const qsSlot = registered.find((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart');
+  assert.ok(qsSlot, 'bizsim-quickstart slot registered');
+
+  const inputActions = { setDraft: () => {}, submit: () => {} };
+  const el1 = qsSlot.comp({
+    sessionId: 's-guarded',
+    session: { id: 's-guarded', blank: true, projectionValues: {} },
+    input: { draft: '' },
+    inputActions,
+  });
+  assert.doesNotThrow(() => renderFull(runtime.render(el1.type, el1.props)));
+  await flush();
+  const el2 = qsSlot.comp({
+    sessionId: 's-guarded',
+    session: { id: 's-guarded', blank: true, projectionValues: {} },
+    input: { draft: '' },
+    inputActions,
+  });
+  const rendered = renderFull(runtime.render(el2.type, el2.props));
+  assert.equal(findAll(rendered, (n) => n.type === 'button').length, 4, 'QuickstartDock renders 3 scenario pills + dismiss once host default Lead resolves');
+
+  // Boundary: minimal host without remote.agentPresets degrades cleanly to null without throwing
+  for (const cleanup of disposers.splice(0)) cleanup();
+  registered.length = 0;
+  resetQuickstartState();
+  const minimalCtx = guardCordisCtx({
+    locale: { bind: () => t, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (opts, comp) => {
+        registered.push({ ...opts, comp });
+        return () => {};
+      },
+    },
+    sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} } },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {}, openResource: () => {} },
+    workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+    effect: (fn) => {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') disposers.push(cleanup);
+      return cleanup || (() => {});
+    },
+    on: () => () => {},
+  }, {
+    declaredInject: plugin.inject,
+    services: {
+      remote: { $stream: () => ({ async *[Symbol.asyncIterator]() {}, dispose: () => {} }) },
+    },
+  });
+  plugin.apply(minimalCtx);
+  const qsMin = registered.find((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart');
+  const elMin = qsMin.comp({
+    sessionId: 's-min',
+    session: { id: 's-min', blank: true, projectionValues: {} },
+    input: { draft: '' },
+    inputActions,
+  });
+  assert.equal(renderFull(runtime.render(elMin.type, elMin.props)), null);
+  for (const cleanup of disposers) cleanup();
+  resetQuickstartState();
+  resetStore();
 });
 
 test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, child navigation, and cached panelist verdicts', () => {

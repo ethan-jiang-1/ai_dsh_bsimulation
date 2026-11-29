@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-29
 severity: P1
-fix: none
+fix: quickstart-remote-agent-presets-inject
 ---
 
 # BUG-321: QuickstartDock 读取 remote.agentPresets 触发 Cordis without inject 并崩溃进 SlotErrorBoundary
@@ -33,25 +33,112 @@ source tools/dev/env.sh && pnpm test:client:whole
 ## 修复编组
 
 - 编组: solo
+- 共同契约: none: one Cordis associated sub-service (`remote.*`) inject contract across `registration.mjs` and `enhancements.mjs`
+- 同组: none
 
 ## 修好判据
 
-- `<QuickstartDock>`（`registration.mjs` / `quickstart.mjs`）通过符合 Cordis `inject` 语义的方式安全读取可选 `remote.agentPresets`，在真实 66 插件宿主与最小无 `remote` 宿主下均不抛 `without inject`；
-- `pnpm test:client:whole` 挂载与重挂载全程零 `SlotErrorBoundary` 崩溃，且 `pnpm verify` 与 `pnpm test:coverage` 全绿。
-- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: mounts the composed 66-plugin roster, switches locale live, opens Cases, asserts zero unmatched RPCs, and disposes/remounts cleanly
+- `<QuickstartDock>`（`registration.mjs` / `quickstart.mjs`）与 `mountEnhancements`（`enhancements.mjs`）通过符合 Cordis `inject` 语义的方式安全读取可选 `remote.agentPresets` 与 `remote.workspaceFiles`，在真实 66 插件宿主与最小无 `remote` 宿主下均不抛 `without inject`；
+- `pnpm test:client:whole` 挂载与重挂载全程零 `SlotErrorBoundary` / 零 `without inject` 崩溃，且 `pnpm verify` 与 `pnpm test:coverage` 全绿。
+- 永久回归: tests/contracts/cockpit-expert-onboarding.spec.mjs :: QuickstartDock and mountEnhancements respect Cordis inject proxy guards for remote.agentPresets and remote.workspaceFiles
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="QuickstartDock and mountEnhancements respect Cordis inject proxy guards for remote.agentPresets and remote.workspaceFiles" tests/contracts/cockpit-expert-onboarding.spec.mjs` -> `Got unwanted exception. Actual message: "cannot get property "remote.agentPresets" without inject"`（同期 `pnpm test:client:whole` 失败于 `expect(slotCrashes).toEqual([])`，捕获 `slot entry crashed in 'conversation.input.dock': cannot get property "remote.agentPresets" without inject`）
+- 后绿: 同一命令 -> pass（`tests 1, pass 1, fail 0`；`pnpm test:client:whole` -> `1 passed` 且零 `SlotErrorBoundary` 崩溃）
+- 变异: `pnpm backlog:prove-red BUG-321-quickstart-remote-agent-presets-without-inject`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/client/enhancements.mjs b/packages/bizsim-pack/src/client/enhancements.mjs
+--- a/packages/bizsim-pack/src/client/enhancements.mjs
++++ b/packages/bizsim-pack/src/client/enhancements.mjs
+@@ -101,9 +101,8 @@ function registerCommands(ctx, commandUi, t) {
+   };
+ }
+ 
+-function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
+-  var wf = workspaceFiles || (remote && remote.workspaceFiles);
+-  if (!remote || typeof remote.$stream !== 'function' || !wf || typeof wf.changes !== 'function') {
++function watchWorkspaceFiles(ctx, scope, remote) {
++  if (!remote || typeof remote.$stream !== 'function' || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== 'function') {
+     return undefined;
+   }
+   var streamsByKey = {};
+@@ -118,7 +117,7 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
+     try {
+       var stream = remote.$stream({
+         name: 'bizsim:' + dir,
+-        open: function (lifetime) { return wf.changes(sid, dir, lifetime); },
++        open: function (lifetime) { return remote.workspaceFiles.changes(sid, dir, lifetime); },
+         ended: function () { return new Error('bizsim watch ended'); },
+       });
+       streamsByKey[key] = stream;
+@@ -220,39 +219,21 @@ export function mountEnhancements(ctx, t) {
+ 
+   try {
+     ctx.inject(['remote'], function (scope) {
++      var remote = getService(scope, 'remote');
+       if (typeof ctx.on !== 'function' && typeof scope.on === 'function') {
+         scope.effect(function () {
+           return scope.on('connection/reset', function () { refreshAllProjections(); });
+         }, 'bizsim: remote connection reset');
+       }
+-    });
+-  } catch (err) {
+-    warnOptional('remote', err);
+-  }
+-
+-  try {
+-    ctx.inject(['remote.agentPresets'], function (scope) {
+-      var agentPresets = getService(scope, 'remote.agentPresets');
+-      if (agentPresets && typeof agentPresets.list === 'function') {
++      if (remote) {
+         scope.effect(function () {
+-          setOptionalRemote({ agentPresets: agentPresets });
++          setOptionalRemote(remote);
+           return function () { setOptionalRemote(null); };
+         }, 'bizsim: quickstart remote');
++        scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote); }, 'bizsim: remote workspaceFiles');
+       }
+     });
+   } catch (err) {
+-    warnOptional('remote.agentPresets', err);
+-  }
+-
+-  try {
+-    ctx.inject(['remote', 'remote.workspaceFiles'], function (scope) {
+-      var remote = getService(scope, 'remote');
+-      var workspaceFiles = getService(scope, 'remote.workspaceFiles');
+-      if (remote) {
+-        scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote, workspaceFiles); }, 'bizsim: remote workspaceFiles');
+-      }
+-    });
+-  } catch (err) {
+-    warnOptional('remote.workspaceFiles', err);
++    warnOptional('remote', err);
+   }
+ }
+diff --git a/packages/bizsim-pack/src/client/registration.mjs b/packages/bizsim-pack/src/client/registration.mjs
+--- a/packages/bizsim-pack/src/client/registration.mjs
++++ b/packages/bizsim-pack/src/client/registration.mjs
+@@ -253,11 +253,7 @@ import { resetSettings } from './settings.mjs';
+       }, 'bizsim: input dock');
+       ctx.effect(function () {
+         var resolveRemote = function () {
+-          if (typeof ctx.get !== 'function') return undefined;
+-          var agentPresets = ctx.get('remote.agentPresets');
+-          return agentPresets && typeof agentPresets.list === 'function'
+-            ? { agentPresets: agentPresets }
+-            : undefined;
++          return typeof ctx.get === 'function' ? ctx.get('remote') : undefined;
+         };
+         return ctx.slots.inject('conversation.input.dock', function () {
+           return ctx.slots.register({
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix change: `openspec/changes/quickstart-remote-agent-presets-inject`
+- 落地文件: `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/client/client.js`, `tests/helpers/client-hooks.mjs`, `tests/contracts/cockpit-expert-onboarding.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `checks/test/suite-census.json`
+- 同类清扫: 已全量扫描 `packages/bizsim-pack/src/client/` 全部 `remote.*` 与 `ctx.get(...)` 调用点，将同源的 `enhancements.mjs` 中 `remote.workspaceFiles` 与 `remote.agentPresets` 一并收口至显式 Cordis 子服务 `ctx.inject`。

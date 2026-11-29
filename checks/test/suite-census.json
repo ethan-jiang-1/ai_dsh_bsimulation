@@ -419,7 +419,7 @@
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",

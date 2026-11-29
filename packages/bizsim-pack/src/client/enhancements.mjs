@@ -101,8 +101,9 @@ function registerCommands(ctx, commandUi, t) {
   };
 }
 
-function watchWorkspaceFiles(ctx, scope, remote) {
-  if (!remote || typeof remote.$stream !== 'function' || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== 'function') {
+function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
+  var wf = workspaceFiles || (remote && remote.workspaceFiles);
+  if (!remote || typeof remote.$stream !== 'function' || !wf || typeof wf.changes !== 'function') {
     return undefined;
   }
   var streamsByKey = {};
@@ -117,7 +118,7 @@ function watchWorkspaceFiles(ctx, scope, remote) {
     try {
       var stream = remote.$stream({
         name: 'bizsim:' + dir,
-        open: function (lifetime) { return remote.workspaceFiles.changes(sid, dir, lifetime); },
+        open: function (lifetime) { return wf.changes(sid, dir, lifetime); },
         ended: function () { return new Error('bizsim watch ended'); },
       });
       streamsByKey[key] = stream;
@@ -219,21 +220,39 @@ export function mountEnhancements(ctx, t) {
 
   try {
     ctx.inject(['remote'], function (scope) {
-      var remote = getService(scope, 'remote');
       if (typeof ctx.on !== 'function' && typeof scope.on === 'function') {
         scope.effect(function () {
           return scope.on('connection/reset', function () { refreshAllProjections(); });
         }, 'bizsim: remote connection reset');
       }
-      if (remote) {
-        scope.effect(function () {
-          setOptionalRemote(remote);
-          return function () { setOptionalRemote(null); };
-        }, 'bizsim: quickstart remote');
-        scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote); }, 'bizsim: remote workspaceFiles');
-      }
     });
   } catch (err) {
     warnOptional('remote', err);
+  }
+
+  try {
+    ctx.inject(['remote.agentPresets'], function (scope) {
+      var agentPresets = getService(scope, 'remote.agentPresets');
+      if (agentPresets && typeof agentPresets.list === 'function') {
+        scope.effect(function () {
+          setOptionalRemote({ agentPresets: agentPresets });
+          return function () { setOptionalRemote(null); };
+        }, 'bizsim: quickstart remote');
+      }
+    });
+  } catch (err) {
+    warnOptional('remote.agentPresets', err);
+  }
+
+  try {
+    ctx.inject(['remote', 'remote.workspaceFiles'], function (scope) {
+      var remote = getService(scope, 'remote');
+      var workspaceFiles = getService(scope, 'remote.workspaceFiles');
+      if (remote) {
+        scope.effect(function () { return watchWorkspaceFiles(ctx, scope, remote, workspaceFiles); }, 'bizsim: remote workspaceFiles');
+      }
+    });
+  } catch (err) {
+    warnOptional('remote.workspaceFiles', err);
   }
 }

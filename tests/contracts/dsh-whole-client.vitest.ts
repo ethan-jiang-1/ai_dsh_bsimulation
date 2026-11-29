@@ -198,6 +198,17 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     expect(roster.rows.length).toBeGreaterThanOrEqual(60);
 
     const prevFetch = globalThis.fetch;
+    const prevConsoleError = console.error;
+    const slotCrashes: string[] = [];
+    console.error = (...args: unknown[]) => {
+      const rendered = args
+        .map((item) => (item instanceof Error ? `${item.message}\n${item.stack ?? ''}` : String(item)))
+        .join(' ');
+      if (/slot entry crashed|without inject|SlotErrorBoundary/i.test(rendered)) {
+        slotCrashes.push(rendered);
+      }
+      prevConsoleError(...args);
+    };
     const fetchedUrls: string[] = [];
     globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
 
@@ -283,6 +294,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(document.body.textContent ?? '').toContain('case-alpha');
 
       mock.assertNoUnmatched();
+      expect(slotCrashes).toEqual([]);
     } finally {
       await client?.dispose();
       globalThis.fetch = prevFetch;
@@ -318,9 +330,11 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         'remount initial session + BizSim right-sidebar hub settle',
       );
       mock2.assertNoUnmatched();
+      expect(slotCrashes).toEqual([]);
     } finally {
       await client2?.dispose();
       globalThis.fetch = prevFetch;
+      console.error = prevConsoleError;
     }
 
     expect(hasBizSimStyle()).toBe(false);

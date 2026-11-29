@@ -253,7 +253,11 @@ import { resetSettings } from './settings.mjs';
       }, 'bizsim: input dock');
       ctx.effect(function () {
         var resolveRemote = function () {
-          return typeof ctx.get === 'function' ? ctx.get('remote') : undefined;
+          if (typeof ctx.get !== 'function') return undefined;
+          var agentPresets = ctx.get('remote.agentPresets');
+          return agentPresets && typeof agentPresets.list === 'function'
+            ? { agentPresets: agentPresets }
+            : undefined;
         };
         return ctx.slots.inject('conversation.input.dock', function () {
           return ctx.slots.register({

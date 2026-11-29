@@ -2259,8 +2259,9 @@ function registerCommands(ctx, commandUi, t) {
 		if (typeof regPace === "function") regPace();
 	};
 }
-function watchWorkspaceFiles(ctx, scope, remote) {
-	if (!remote || typeof remote.$stream !== "function" || !remote.workspaceFiles || typeof remote.workspaceFiles.changes !== "function") return;
+function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
+	var wf = workspaceFiles || remote && remote.workspaceFiles;
+	if (!remote || typeof remote.$stream !== "function" || !wf || typeof wf.changes !== "function") return;
 	var streamsByKey = {};
 	var attach = function(key) {
 		if (!key || !/^session:/.test(key) || streamsByKey[key]) return;
@@ -2274,7 +2275,7 @@ function watchWorkspaceFiles(ctx, scope, remote) {
 			var stream = remote.$stream({
 				name: "bizsim:" + dir,
 				open: function(lifetime) {
-					return remote.workspaceFiles.changes(sid, dir, lifetime);
+					return wf.changes(sid, dir, lifetime);
 				},
 				ended: function() {
 					return /* @__PURE__ */ new Error("bizsim watch ended");
@@ -2419,26 +2420,38 @@ function mountEnhancements(ctx, t) {
 	}
 	try {
 		ctx.inject(["remote"], function(scope) {
-			var remote = getService(scope, "remote");
 			if (typeof ctx.on !== "function" && typeof scope.on === "function") scope.effect(function() {
 				return scope.on("connection/reset", function() {
 					refreshAllProjections();
 				});
 			}, "bizsim: remote connection reset");
-			if (remote) {
-				scope.effect(function() {
-					setOptionalRemote(remote);
-					return function() {
-						setOptionalRemote(null);
-					};
-				}, "bizsim: quickstart remote");
-				scope.effect(function() {
-					return watchWorkspaceFiles(ctx, scope, remote);
-				}, "bizsim: remote workspaceFiles");
-			}
 		});
 	} catch (err) {
 		warnOptional("remote", err);
+	}
+	try {
+		ctx.inject(["remote.agentPresets"], function(scope) {
+			var agentPresets = getService(scope, "remote.agentPresets");
+			if (agentPresets && typeof agentPresets.list === "function") scope.effect(function() {
+				setOptionalRemote({ agentPresets });
+				return function() {
+					setOptionalRemote(null);
+				};
+			}, "bizsim: quickstart remote");
+		});
+	} catch (err) {
+		warnOptional("remote.agentPresets", err);
+	}
+	try {
+		ctx.inject(["remote", "remote.workspaceFiles"], function(scope) {
+			var remote = getService(scope, "remote");
+			var workspaceFiles = getService(scope, "remote.workspaceFiles");
+			if (remote) scope.effect(function() {
+				return watchWorkspaceFiles(ctx, scope, remote, workspaceFiles);
+			}, "bizsim: remote workspaceFiles");
+		});
+	} catch (err) {
+		warnOptional("remote.workspaceFiles", err);
 	}
 }
 
@@ -6490,7 +6503,9 @@ function apply(ctx) {
 	}, "bizsim: input dock");
 	ctx.effect(function() {
 		var resolveRemote = function() {
-			return typeof ctx.get === "function" ? ctx.get("remote") : void 0;
+			if (typeof ctx.get !== "function") return void 0;
+			var agentPresets = ctx.get("remote.agentPresets");
+			return agentPresets && typeof agentPresets.list === "function" ? { agentPresets } : void 0;
 		};
 		return ctx.slots.inject("conversation.input.dock", function() {
 			return ctx.slots.register({
