@@ -693,6 +693,10 @@
       "lane": "spec",
       "tests": 16
     },
+    "tests/lib/host/dsh-agent-loop-host.spec.mjs": {
+      "lane": "spec",
+      "tests": 6
+    },
     "tests/lib/host/host-apply.spec.mjs": {
       "lane": "spec",
       "tests": 2
