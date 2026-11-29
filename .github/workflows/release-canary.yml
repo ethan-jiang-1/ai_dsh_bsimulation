@@ -23,6 +23,20 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - name: Cache vendored DSH build artifacts
+        id: vendor-build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/apps/web/dist
+            vendor/dsh/native/system/prebuilds
+          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+      - name: Build vendored DSH artifacts
+        if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+        run: pnpm --dir vendor/dsh install --frozen-lockfile && bash tools/dev/vendor-build.sh
       - run: pnpm verify
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
@@ -68,6 +82,20 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir vendor/dsh install --frozen-lockfile
+      - name: Cache vendored DSH build artifacts
+        id: vendor-build-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/apps/web/dist
+            vendor/dsh/native/system/prebuilds
+          key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
+      - name: Build vendored DSH artifacts
+        if: steps.vendor-build-cache.outputs.cache-hit != 'true'
+        run: bash tools/dev/vendor-build.sh
       - run: pnpm test:client:whole
 
   dsh-page:

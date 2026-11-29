@@ -43,7 +43,7 @@
     },
     "tests/checks/dev/fresh-start.test.mjs": {
       "lane": "checks",
-      "tests": 9
+      "tests": 11
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",

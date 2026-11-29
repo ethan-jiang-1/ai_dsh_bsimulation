@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../../helpers/run.mjs';
+import { writeCensus } from '../../../checks/test/lanes.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const bash = (args, options = {}) => spawnSync('bash', args, { encoding: 'utf8', timeout: 60000, ...options });
@@ -325,5 +326,51 @@ test('the run-local bsim resolver selects the pack recorded in the case', () => 
   const legacy = which();
   assert.equal(legacy.status, 0, legacy.stderr);
   assert.match(legacy.stdout, /branch=INSTALLED_PACK/);
+});
+
+test('CI workflow builds cached vendored DSH artifacts for both keyless and whole-client jobs', () => {
+  const workflow = read('.github/workflows/release-canary.yml');
+  const keylessBlock = workflow.split(/\n  dom-smoke:/)[0];
+  const wholeClientBlock = workflow.split(/\n  whole-client:/)[1]?.split(/\n  dsh-page:/)[0] ?? '';
+  assert.match(keylessBlock, /bash tools\/dev\/vendor-build\.sh/);
+  assert.match(keylessBlock, /vendor\/MANIFEST\.json/);
+  assert.match(wholeClientBlock, /bash tools\/dev\/vendor-build\.sh/);
+  assert.match(wholeClientBlock, /vendor\/MANIFEST\.json/);
+});
+
+test('test runners fail fast with exact vendor-build recovery when vendored DSH libs are absent', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-missing-vendor-'));
+  try {
+    // 1. run-whole-client.mjs fails fast even when vitest binary exists but vendor/include/lib/index.js is absent
+    const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest';
+    const binDir = path.join(root, 'vendor/dsh/node_modules/.bin');
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(path.join(binDir, binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const whole = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run-whole-client.mjs')], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, BSIM_TEST_ROOT: root },
+    });
+    assert.equal(whole.status, 2);
+    assert.match(whole.stderr, /vendor[\\/]dsh[\\/]vendor[\\/]include[\\/]lib[\\/]index\.js/);
+    assert.match(whole.stderr, /bash tools\/dev\/vendor-build\.sh/);
+
+    // 2. checks/test/run.mjs --lane spec fails fast listing missing vendor libs and recovery command
+    fs.mkdirSync(path.join(root, 'checks/test'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'tests/contracts'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'tests/contracts/sample.spec.mjs'), "import test from 'node:test';\ntest('ok', () => {});\n");
+    writeCensus(root);
+    const runner = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run.mjs'), '--lane', 'spec'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, BSIM_TEST_ROOT: root },
+    });
+    assert.equal(runner.status, 2);
+    assert.match(runner.stderr, /vendor\/dsh\/vendor\/loader\/lib\/index\.js/);
+    assert.match(runner.stderr, /vendor\/dsh\/vendor\/include\/lib\/index\.js/);
+    assert.match(runner.stderr, /bash tools\/dev\/vendor-build\.sh/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 

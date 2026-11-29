@@ -29,10 +29,7 @@ Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:
 
 A fresh checkout with the pinned submodule and local pnpm store passes
 `pnpm install --frozen-lockfile` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
-`pnpm export-dist` without a vendored Web build. Running `pnpm test` additionally
-requires the vendor build (`pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`)
-because `tests/contracts/client-modules.spec.mjs` imports the built loader, or
-running with `DSH_BIN` for the entry lane.
+`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `recorded-turn*.mjs`, and `trajectory-interrupted.spec.mjs`) or `pnpm test:client:whole` requires the vendored DSH build first (`pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
 
 | Step | Command |
 |---|---|

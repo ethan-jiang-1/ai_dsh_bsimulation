@@ -225,9 +225,27 @@ function main() {
     return;
   }
 
-  const loaderBuild = path.join(ROOT, 'vendor/dsh/vendor/loader/lib/index.js');
-  if (selected.includes('spec') && !fs.existsSync(loaderBuild)) {
-    fail(`vendor build missing for client-modules.spec (${path.relative(ROOT, loaderBuild)}); run: pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`);
+  const requiredVendorBuilds = [
+    ...(selected.includes('spec')
+      ? [
+        'vendor/dsh/vendor/loader/lib/index.js',
+        'vendor/dsh/vendor/include/lib/index.js',
+        'vendor/dsh/packages/client/ui-slots/lib/index.js',
+        'vendor/dsh/packages/client/ui-renderer/lib/client.js',
+        'vendor/dsh/packages/test-support/session-snapshot/lib/index.js',
+        'vendor/dsh/packages/test-support/llm-mock-server/lib/index.js',
+      ]
+      : []),
+    ...(selected.includes('e2e')
+      ? ['vendor/dsh/packages/test-support/session-snapshot/lib/index.js']
+      : []),
+  ];
+  const missingVendor = [...new Set(requiredVendorBuilds)].filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+  if (missingVendor.length > 0) {
+    fail(
+      `vendor build missing (${missingVendor.join(', ')}); run:\n`
+      + '  pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh',
+    );
     return;
   }
 
