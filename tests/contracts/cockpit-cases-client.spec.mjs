@@ -448,6 +448,11 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
   let adopted = false;
   let openAttempts = 0;
   const openedTabs = [];
+  let resolveOpened;
+  const openedPromise = new Promise((resolve, reject) => {
+    resolveOpened = resolve;
+    setTimeout(() => reject(new Error('timed out waiting for sidebarRight openTab retry')), 2000).unref();
+  });
   const mountListeners = [];
   const regs = [];
 
@@ -471,7 +476,6 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
             // DSH updates mounted synchronously before React mounts and calls adopt(sid).
             mountedSession = sid;
             mountListeners.slice().forEach((fn) => fn());
-            setTimeout(() => { adopted = true; }, 25);
           },
         }
         : undefined,
@@ -489,8 +493,12 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
         },
         openTab: (kind, opts) => {
           openAttempts += 1;
-          if (!adopted) throw new Error('sidebarRight: no session surface is mounted');
+          if (!adopted) {
+            adopted = true;
+            throw new Error('sidebarRight: no session surface is mounted');
+          }
           openedTabs.push({ kind, opts });
+          resolveOpened();
         },
       },
       slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
@@ -498,7 +506,7 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
     exported.apply(ctx);
 
     await exported.openCase(ctx, 'w1', '/ws/runs/case-a', { view: true, workspacePath: '/ws' });
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await openedPromise;
     assert.ok(openAttempts >= 2, 'retries after pre-adopt openTab throws');
     assert.deepEqual(openedTabs, [{ kind: 'bizsim-cockpit', opts: { params: { section: 'brief' } } }], 'opens BizSim brief tab once surface is adopted');
 
