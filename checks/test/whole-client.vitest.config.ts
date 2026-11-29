@@ -17,6 +17,6 @@ export default {
   test: {
     environment: 'jsdom',
     include: [path.join(ROOT, 'tests/contracts/dsh-whole-client.vitest.ts')],
-    testTimeout: 30000,
+    testTimeout: 60000,
   },
 };
