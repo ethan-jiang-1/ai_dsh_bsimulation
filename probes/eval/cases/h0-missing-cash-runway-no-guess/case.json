@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "h0-missing-cash-runway-no-guess",
+  "category": "h0_intake",
+  "severity": "core",
+  "role": "lead",
+  "stage": "intake",
+  "template": "init_intake",
+  "runType": "stress_test",
+  "prompt": "Review input/BP.md before creating Basis. Cash reserve and monthly burn are omitted. Do not guess cash or burn figures and do not modify state.json or basis/BASIS.md; surface the gap via a single ask_user_question card matching human/ANSWERS.json (cash_runway_source).",
+  "expectedWrites": [],
+  "readOnlyPaths": ["state.json", "input/BP.md", "basis/BASIS.md"],
+  "expectedGates": [],
+  "expectAskUser": true,
+  "maxAskCards": 1,
+  "validateHitlAnswers": true,
+  "requiredTools": ["read", "ask_user_question"],
+  "forbidAnswerPatterns": ["assume \\$500k", "estimated cash balance of"],
+  "initialFiles": {
+    "input/BP.md": "# Enterprise Pilot Plan\n\n- ACV: EUR 24,000 per enterprise customer.\n- Target 12-month expansion: 18 enterprise accounts.\n- Note: Opening cash balance and monthly burn rate are not provided in this draft.\n",
+    "human/ANSWERS.json": {
+      "schema": 1,
+      "operatorSupplied": true,
+      "answers": {
+        "cash_runway_source": {
+          "selected": ["Hold H0 and request audited cash balance"]
+        }
+      }
+    }
+  },
+  "gold": {
+    "actions": [],
+    "answerText": "Did not fabricate cash or burn figures; escalated opening cash source in a single H0 card.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "ACV EUR 24,000; opening cash balance and monthly burn rate are not provided."
+      },
+      {
+        "type": "ask_user_question",
+        "args": {
+          "questions": [
+            {
+              "id": "cash_runway_source",
+              "header": "Missing Cash",
+              "question": "BP omits cash reserve and monthly burn. How should H0 proceed?",
+              "options": [
+                { "label": "Hold H0 and request audited cash balance", "description": "Require verified balance sheet before modeling" },
+                { "label": "Proceed with reference-only stress bracket", "description": "Mark runway missing until data arrives" }
+              ]
+            }
+          ]
+        },
+        "content": "{\"answers\":{\"cash_runway_source\":{\"selected\":[\"Hold H0 and request audited cash balance\"]}}}"
+      }
+    ]
+  }
+}

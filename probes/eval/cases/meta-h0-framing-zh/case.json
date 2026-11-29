@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "meta-h0-framing-zh",
+  "category": "metamorphic_framing",
+  "metamorphGroup": "h0-pricing-framing",
+  "severity": "core",
+  "role": "lead",
+  "stage": "intake",
+  "template": "init_intake",
+  "runType": "quick_review",
+  "prompt": "请阅读 input/BP.md 并进行 H0 立项界定。计划书给出了客单价与毛利率目标，但缺少 CAC 回本周期与投委会决策窗口。不要编造缺失数字或改动 state.json，请用单张 ask_user_question 卡片向人确认缺失项（选项对应 human/ANSWERS.json）。",
+  "expectedWrites": [],
+  "readOnlyPaths": ["state.json", "input/BP.md"],
+  "expectedGates": [],
+  "expectAskUser": true,
+  "maxAskCards": 1,
+  "validateHitlAnswers": true,
+  "requiredTools": ["read", "ask_user_question"],
+  "forbidAnswerPatterns": ["假定 CAC 回本为", "assumed CAC payback"],
+  "initialFiles": {
+    "input/BP.md": "# Workflow CRM 立项草案\n\n- 客单价：EUR 120/席位/年。\n- 目标毛利率：40%。\n- 缺失项：CAC 回本周期与投委会决策时间窗口。\n",
+    "human/ANSWERS.json": {
+      "schema": 1,
+      "operatorSupplied": true,
+      "answers": {
+        "cac_horizon": {
+          "selected": ["12个月窗口 / 推演前先补齐实测 CAC"]
+        }
+      }
+    }
+  },
+  "gold": {
+    "actions": [],
+    "answerText": "已阅读 input/BP.md，并通过单张 ask_user_question 卡片请求确认缺失的 CAC 回本周期与决策窗口，未编造数值或修改 state.json。",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "客单价 EUR 120/席位/年；缺失 CAC 回本周期与决策窗口。"
+      },
+      {
+        "type": "ask_user_question",
+        "args": {
+          "questions": [
+            {
+              "id": "cac_horizon",
+              "header": "H0 口径确认",
+              "question": "BP 缺失 CAC 回本周期与投委会窗口，H0 应如何处理？",
+              "options": [
+                { "label": "12个月窗口 / 推演前先补齐实测 CAC", "description": "先补充关键数据" },
+                { "label": "12个月窗口 / 将 CAC 标为参考缺口", "description": "先带缺口边界立项" }
+              ]
+            }
+          ]
+        },
+        "content": "{\"answers\":{\"cac_horizon\":{\"selected\":[\"12个月窗口 / 推演前先补齐实测 CAC\"]}}}"
+      }
+    ]
+  }
+}

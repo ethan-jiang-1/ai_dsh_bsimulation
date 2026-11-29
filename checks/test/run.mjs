@@ -9,6 +9,7 @@ import {
   PRELOAD,
   discover,
   censusErrors,
+  executedTestSummary,
   laneOf,
   skippedByFile,
   laneViolations,
@@ -53,7 +54,7 @@ const CLIENT_COVERAGE = [
 ];
 
 function parse(argv) {
-  const out = { all: false, lanes: [], coverage: false, client: false, list: false, allowEmpty: false };
+  const out = { all: false, lanes: [], coverage: false, client: false, list: false, allowEmpty: false, testNamePattern: null };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--all') out.all = true;
@@ -61,7 +62,16 @@ function parse(argv) {
     else if (arg === '--client') out.client = true;
     else if (arg === '--list') out.list = true;
     else if (arg === '--allow-empty') out.allowEmpty = true;
-    else if (arg === '--lane') {
+    else if (arg === '--test-name-pattern') {
+      const pattern = argv[i + 1];
+      if (!pattern || pattern.startsWith('--')) throw new Error('--test-name-pattern needs a pattern');
+      out.testNamePattern = pattern;
+      i += 1;
+    } else if (arg.startsWith('--test-name-pattern=')) {
+      const pattern = arg.slice('--test-name-pattern='.length);
+      if (!pattern) throw new Error('--test-name-pattern needs a pattern');
+      out.testNamePattern = pattern;
+    } else if (arg === '--lane') {
       const lane = argv[i + 1];
       if (!lane || lane.startsWith('--')) throw new Error('--lane needs an id');
       out.lanes.push(lane);
@@ -99,13 +109,14 @@ function printList(byLane) {
   }
 }
 
-function runNode(files, { coverage, junitFile, clean = false }) {
+function runNode(files, { coverage, junitFile, clean = false, testNamePattern = null }) {
   const args = [
     '--import', './checks/test/preload.mjs',
     '--test',
     '--test-reporter=spec', '--test-reporter-destination=stdout',
     `--test-reporter=./${JUNIT}`, `--test-reporter-destination=${junitFile}`,
   ];
+  if (testNamePattern) args.push(`--test-name-pattern=${testNamePattern}`);
   if (coverage) {
     const flags = clean ? CLIENT_COVERAGE : COVERAGE;
     const lcov = clean ? 'runtime/reports/test/lcov-client.info' : 'runtime/reports/test/lcov.info';
@@ -228,16 +239,42 @@ function main() {
     ? files.map((entry) => entry.rel)
     : (byLane.get(selected[0]) ?? []);
 
-  const run = runNode(targets, { coverage: options.coverage, junitFile, clean: options.client });
-  const skips = skipErrors(path.join(ROOT, junitFile));
+  if (targets.length === 0) {
+    if (empty.length === selected.length && selected.length === 1 && options.allowEmpty) {
+      for (const lane of empty) {
+        process.stdout.write(`SKIP lane ${lane.id}: no suites yet (owner: ${lane.emptyOwner}); declared empty, not a pass\n`);
+      }
+      return;
+    }
+    fail('executedTests === 0 (no suite files selected)');
+    return;
+  }
+
+  const junitPath = path.join(ROOT, junitFile);
+  fs.rmSync(junitPath, { force: true });
+  const run = runNode(targets, {
+    coverage: options.coverage,
+    junitFile,
+    clean: options.client,
+    testNamePattern: options.testNamePattern,
+  });
+  const skips = skipErrors(junitPath);
+  const summary = fs.existsSync(junitPath)
+    ? executedTestSummary(fs.readFileSync(junitPath, 'utf8'))
+    : { total: 0, skipped: 0, executed: 0 };
   const laneCounts = selected.map((id) => `${id}=${byLane.get(id)?.length ?? 0}`).join(' ');
-  process.stdout.write(`\ntest: ${targets.length} file(s) ${options.coverage ? 'with coverage ' : ''}(${laneCounts}) in ${run.wall.toFixed(1)}s\n`);
+  process.stdout.write(`\ntest: ${targets.length} file(s), ${summary.executed} executed case(s) ${options.coverage ? 'with coverage ' : ''}(${laneCounts}) in ${run.wall.toFixed(1)}s\n`);
   for (const lane of empty) {
     process.stdout.write(`SKIP lane ${lane.id}: no suites yet (owner: ${lane.emptyOwner}); declared empty, not a pass\n`);
   }
   if (skips.length > 0) {
     for (const error of skips) process.stderr.write(`test: ${error}\n`);
     process.exitCode = 1;
+    return;
+  }
+  if (summary.executed <= 0) {
+    process.stderr.write(`test: executedTests === 0 across ${targets.length} file(s); empty suite or unmatched filter cannot pass\n`);
+    process.exitCode = run.status !== 0 ? run.status : 2;
     return;
   }
   process.exitCode = run.status;

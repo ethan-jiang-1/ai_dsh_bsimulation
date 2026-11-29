@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { assertSessionFixtureVersion } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
 import { at } from '../helpers/paths.mjs';
 
 /**
@@ -58,6 +59,8 @@ export function inspect(rows) {
 const rows = load();
 
 test('the recorded turn keeps its header, projection, and answer', () => {
+  const raw = fs.readFileSync(FIXTURE, 'utf8');
+  assert.equal(assertSessionFixtureVersion('session.v4.jsonl', raw), 4);
   const result = inspect(rows);
   assert.deepEqual(result.errors, []);
   assert.equal(result.header.version, 4);

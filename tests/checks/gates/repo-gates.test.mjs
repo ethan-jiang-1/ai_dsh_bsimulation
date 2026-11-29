@@ -383,6 +383,14 @@ test('process gate accepts a capability registered by an active delta', () => {
   assert.deepEqual(checkProcess(root).errors, []);
 });
 
+test('process gate enforces slim 100-line budget on root AGENTS.md', () => {
+  const root = processRoot();
+  write(root, 'AGENTS.md', `${Array.from({ length: 100 }, (_, i) => `rule ${i + 1}`).join('\n')}\n`);
+  assert.deepEqual(checkProcess(root).errors, []);
+  write(root, 'AGENTS.md', `${Array.from({ length: 101 }, (_, i) => `rule ${i + 1}`).join('\n')}\n`);
+  expectError(checkProcess(root), /AGENTS\.md has 101 non-empty lines \(budget 100\)/, 'process AGENTS budget');
+});
+
 test('dev-isolation gate catches a global-home reference', () => {
   const root = tempRoot();
   write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');

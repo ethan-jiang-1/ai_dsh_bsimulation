@@ -185,6 +185,19 @@ export function skippedByFile(xml) {
   return out;
 }
 
+/** Count total, skipped, and executed leaf testcases from a JUnit XML report. */
+export function executedTestSummary(xml) {
+  let total = 0;
+  let skipped = 0;
+  const pattern = /<testcase\b[^>]*?(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+  let match;
+  while ((match = pattern.exec(String(xml ?? '')))) {
+    total += 1;
+    if (match[1] && /<skipped\b/.test(match[1])) skipped += 1;
+  }
+  return { total, skipped, executed: Math.max(0, total - skipped) };
+}
+
 /** Map a JUnit classname (repo-relative path) to its lane id, or null. */
 export function laneOf(rel) {
   const placed = assignLane(rel);

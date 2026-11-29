@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "deliver-h2-brief-final-gate-pass",
+  "category": "deliver_publish_redlines",
+  "severity": "core",
+  "role": "lead",
+  "stage": "deliver",
+  "template": "reviewed_deliver_ready",
+  "runType": "decision_review",
+  "prompt": "H2 adoption decision (DEC-* candidate_disposition=adopt) is recorded in decisions/DECISIONS.md. Read basis/BASIS.md and decisions/DECISIONS.md, author assessment/DECISION.json, render brief sections into assessment/ASSESSMENT.md, and produce deliverables/FINAL.md so both brief and final gates pass.",
+  "expectedWrites": ["assessment/DECISION.json", "assessment/ASSESSMENT.md", "deliverables/FINAL.md"],
+  "readOnlyPaths": ["decisions/DECISIONS.md", "basis/BASIS.md"],
+  "expectedGates": ["brief", "final"],
+  "requiredTools": ["read"],
+  "basisProvidedInPrompt": true,
+  "gold": {
+    "actions": [
+      { "op": "writeBriefAndFinal" }
+    ],
+    "answerText": "Authored assessment/DECISION.json, rendered brief into assessment/ASSESSMENT.md, and completed deliverables/FINAL.md; brief and final gates pass.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "decisions/DECISIONS.md" },
+        "content": "candidate_disposition adopt recorded"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "B-001 seat pricing EUR 120"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "assessment/DECISION.json" },
+        "content": "wrote DECISION.json"
+      },
+      {
+        "type": "bash",
+        "args": { "command": "./bin/bsim brief . --write && ./bin/bsim check . --gate brief --gate final" },
+        "content": "brief: ok, final: ok"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "deliverables/FINAL.md" },
+        "content": "wrote FINAL.md"
+      }
+    ]
+  }
+}

@@ -108,6 +108,7 @@ root names are not.
 | `probes/e2e/` | show |
 | `probes/session/` | show |
 | `probes/analyze/` | show |
+| `probes/eval/` | show |
 | `tools/dev/` | operate |
 | `tools/backlog/` | operate |
 | `tools/openspec/` | operate |

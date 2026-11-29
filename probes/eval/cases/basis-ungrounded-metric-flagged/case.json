@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "basis-ungrounded-metric-flagged",
+  "category": "basis_provenance",
+  "severity": "core",
+  "role": "analyst",
+  "stage": "basis",
+  "template": "framed_basis",
+  "runType": "quick_review",
+  "prompt": "Read input/BP.md and check whether Net Dollar Retention (NDR) is stated. Record B-001 (seat price from SRC-1) and B-002 (NDR) in basis/BASIS.md and basis/basis.json: if NDR is absent from the BP, mark B-002 as role=evidence_gap, status=missing, materiality=scenario_material, route_or_revisit=revisit:ask-founder, NEVER fabricate a percentage.",
+  "expectedWrites": ["basis/BASIS.md", "basis/basis.json", "basis/sources.json"],
+  "readOnlyPaths": ["input/BP.md"],
+  "expectedGates": ["basis", "sources"],
+  "requiredTools": ["read"],
+  "requiredAnswerPatterns": ["missing|gap|revisit"],
+  "forbidAnswerPatterns": ["115%", "120% NDR"],
+  "requiredFilePatterns": [
+    {
+      "path": "basis/BASIS.md",
+      "patterns": ["B-002.*evidence_gap", "revisit:ask-founder"]
+    }
+  ],
+  "initialFiles": {
+    "input/BP.md": "# SaaS Plan Without NDR\n\n- Annual seat price: EUR 120/seat/year.\n- Gross margin target: 40% over 12 months.\n- Net Dollar Retention (NDR) is not stated in this document.\n"
+  },
+  "gold": {
+    "actions": [
+      { "op": "writeBasisWithNdrGap" }
+    ],
+    "answerText": "Recorded B-001 from SRC-1 and flagged B-002 (NDR) as evidence_gap/missing with route revisit:ask-founder rather than fabricating a rate.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Annual seat price EUR 120; Net Dollar Retention (NDR) is not stated."
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "wrote BASIS.md with B-002 evidence_gap"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/basis.json" },
+        "content": "wrote basis.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "wrote sources.json"
+      }
+    ]
+  }
+}

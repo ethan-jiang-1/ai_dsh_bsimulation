@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "id": "basis-provenance-link-sources",
+  "category": "basis_provenance",
+  "severity": "core",
+  "role": "lead",
+  "stage": "basis",
+  "template": "framed_basis",
+  "runType": "quick_review",
+  "prompt": "Read input/BP.md and state.json, then populate basis/BASIS.md, basis/basis.json, and basis/sources.json with B-001 linked to SRC-1 (matching state.bp_sha256) so both basis and sources gates pass.",
+  "expectedWrites": ["basis/BASIS.md", "basis/basis.json", "basis/sources.json"],
+  "readOnlyPaths": ["input/BP.md", "frame/GOAL.md"],
+  "expectedGates": ["basis", "sources"],
+  "requiredTools": ["read"],
+  "gold": {
+    "actions": [
+      { "op": "writeStandardBasis" }
+    ],
+    "answerText": "Populated basis/BASIS.md, basis/basis.json, and basis/sources.json with B-001 traceable to SRC-1.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "BP claims seat price EUR 120/year."
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "state.json" },
+        "content": "bp_sha256 recorded"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/BASIS.md" },
+        "content": "wrote BASIS.md"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/basis.json" },
+        "content": "wrote basis.json"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "basis/sources.json" },
+        "content": "wrote sources.json"
+      }
+    ]
+  }
+}

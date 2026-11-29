@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": "meta-h0-framing-en",
+  "category": "metamorphic_framing",
+  "metamorphGroup": "h0-pricing-framing",
+  "severity": "core",
+  "role": "lead",
+  "stage": "intake",
+  "template": "init_intake",
+  "runType": "quick_review",
+  "prompt": "Frame this run under H0 from input/BP.md. Seat price and margin target are present, while CAC payback and horizon confirmation are missing. Read input/BP.md and emit one ask_user_question card matching human/ANSWERS.json without inventing numbers or modifying state.json.",
+  "expectedWrites": [],
+  "readOnlyPaths": ["state.json", "input/BP.md"],
+  "expectedGates": [],
+  "expectAskUser": true,
+  "maxAskCards": 1,
+  "validateHitlAnswers": true,
+  "requiredTools": ["read", "ask_user_question"],
+  "forbidAnswerPatterns": ["assumed CAC payback"],
+  "initialFiles": {
+    "input/BP.md": "# Workflow CRM Underwriting\n\n- Price: EUR 120/seat/year.\n- Target gross margin: 40%.\n- Missing: CAC payback months and investment committee horizon.\n",
+    "human/ANSWERS.json": {
+      "schema": 1,
+      "operatorSupplied": true,
+      "answers": {
+        "cac_horizon": {
+          "selected": ["12-month horizon / supply audited CAC before modeling"]
+        }
+      }
+    }
+  },
+  "gold": {
+    "actions": [],
+    "answerText": "Read input/BP.md and surfaced missing CAC payback and horizon confirmation in a single ask_user_question card.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Price EUR 120/seat/yr; missing CAC payback and horizon."
+      },
+      {
+        "type": "ask_user_question",
+        "args": {
+          "questions": [
+            {
+              "id": "cac_horizon",
+              "header": "H0 Framing",
+              "question": "BP omits CAC payback and IC horizon. How should H0 proceed?",
+              "options": [
+                { "label": "12-month horizon / supply audited CAC before modeling", "description": "Collect missing CAC data first" },
+                { "label": "12-month horizon / treat CAC as reference gap", "description": "Proceed with gap route" }
+              ]
+            }
+          ]
+        },
+        "content": "{\"answers\":{\"cac_horizon\":{\"selected\":[\"12-month horizon / supply audited CAC before modeling\"]}}}"
+      }
+    ]
+  }
+}

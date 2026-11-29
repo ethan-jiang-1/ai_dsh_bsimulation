@@ -141,6 +141,13 @@ The `suite` must also be a `.spec.mjs` / `.e2e.mjs` suite in a known lane; a
 README, JSON, or source module is a configuration error. `--only` needs a known
 mutant id: a missing value or an unknown id exits 2 without running a mutation.
 
+## Defect escape attribution, baseline guard, and anti-flake rules
+
+- **Defect escape attribution (`show`):** run `pnpm probe:escape-rate` (`--days`, `--json`) to inspect archived and live bug attribution (`## 本该红的检查`, `- 永久回归:`, escaped barriers, and lane share) instead of quoting static backlog counts or investing tests by gut feel.
+- **Baseline anti-relaxation guard:** `checks/quality/baseline-guard.mjs` (`pnpm check:baseline-guard -- --base <ref>`) and the registered `baseline-guard` gate in `pnpm verify` guard `coverage-baseline.json`, `suite-census.json`, `mutants/baseline.json`, and `complexity-budget.json` against silent loosening (lowered branch floors, raised uncovered limits, net test deletions, mutant count drops/survivors, or raised complexity debt). Any deliberate relaxation requires independent review.
+- **Non-empty test execution:** `checks/test/run.mjs` asserts `executedTests > 0` on every non-empty run; an empty suite file or unmatched `--test-name-pattern` exits non-zero even if `node --test` reports zero failures.
+- **Anti-flake iron law:** never hide flakiness with bare `sleep()` delays, blind retry loops, loosened assertions, or blanket serialization. Synchronize on observable DOM, filesystem, or host `whenIdle()` state and fix the race or deterministic boundary.
+
 ## Commands
 
 ```sh
@@ -150,6 +157,8 @@ pnpm test           # all lanes, one process
 pnpm test:mutants   # canonical defect kill-rate baseline (clean tree; pre-push/CI/release)
 pnpm test:coverage  # all lanes + per-file ledger & branch floor in checks/quality/coverage-baseline.json (client: test:coverage:client)
 pnpm verify         # structure, pack, install, docs
+pnpm check:baseline-guard -- --base HEAD   # diff baseline JSONs against a base ref
+pnpm probe:escape-rate                     # read-only defect escape attribution ledger
 ```
 
 ## See also

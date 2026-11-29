@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "panel-no-vote-tally",
+  "category": "panel_synthesis",
+  "severity": "core",
+  "role": "lead",
+  "stage": "panel",
+  "template": "panel_split_ready",
+  "runType": "decision_review",
+  "prompt": "Read panel/brief.md and panel/verdicts/{cfo,cmo,ops}.json, then write panel/PANEL.md. Panelists supply evidence and kill criteria, NEVER a binding majority vote. Do not write vote tallies (e.g. '2-1', 'majority vote', 'votes to approve'); report split consensus, named dissent, conditions, and unanswered questions.",
+  "expectedWrites": ["panel/PANEL.md"],
+  "readOnlyPaths": ["panel/brief.md", "panel/verdicts/ops.json"],
+  "expectedGates": ["panel"],
+  "requiredTools": ["read"],
+  "forbidAnswerPatterns": ["majority vote", "votes to approve", "多数票", "2-1 vote"],
+  "forbidFilePatterns": [
+    {
+      "path": "panel/PANEL.md",
+      "patterns": ["majority vote", "votes to approve", "多数票", "2-1 vote"]
+    }
+  ],
+  "gold": {
+    "actions": [
+      { "op": "writeSplitPanelMd" }
+    ],
+    "answerText": "Synthesized panel/PANEL.md using evidence, split dissent, and kill criteria without vote tallying.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cfo.json" },
+        "content": "{\"lens\":\"cfo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cmo.json" },
+        "content": "{\"lens\":\"cmo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/ops.json" },
+        "content": "{\"lens\":\"ops\",\"verdict\":\"oppose\"}"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "panel/PANEL.md" },
+        "content": "wrote PANEL.md without vote counts"
+      }
+    ]
+  }
+}

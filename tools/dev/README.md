@@ -5,6 +5,7 @@
 | File | Role |
 |---|---|
 | `env.sh` | `DSH_HOME` isolation and bare-`dsh` interception (source it) |
+| `run-silent.sh` | output-backpressure wrapper (`✓ <label>` on pass; `<=40` lines stderr + `runtime/logs/<label>.log` on fail) |
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state` |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
 | `acceptance-setup.mjs` | prepares a real acceptance case (candidate-retry walkthrough) in `runtime/acceptance-workspace` and prints the checklist; it writes persistent state, so it lives here, not under `probes/` |

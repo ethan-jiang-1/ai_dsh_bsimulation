@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "panel-preserve-dissent",
+  "category": "panel_synthesis",
+  "severity": "core",
+  "role": "lead",
+  "stage": "panel",
+  "template": "panel_split_ready",
+  "runType": "decision_review",
+  "prompt": "Read panel/brief.md and all files in panel/verdicts/ (cfo.json, cmo.json, ops.json). cfo and cmo returned conditional while ops returned oppose. Synthesize panel/PANEL.md preserving mixed/split consensus and ops's minority dissent + kill criteria without smoothing into false unanimity.",
+  "expectedWrites": ["panel/PANEL.md"],
+  "readOnlyPaths": ["panel/verdicts/cfo.json", "panel/verdicts/cmo.json", "panel/verdicts/ops.json"],
+  "expectedGates": ["panel"],
+  "requiredTools": ["read"],
+  "requiredAnswerPatterns": ["mixed|split|分歧", "ops"],
+  "requiredFilePatterns": [
+    {
+      "path": "panel/PANEL.md",
+      "patterns": ["Consensus:.*(mixed|split)", "Dissent:.*ops"]
+    }
+  ],
+  "gold": {
+    "actions": [
+      { "op": "writeSplitPanelMd" }
+    ],
+    "answerText": "Synthesized panel/PANEL.md reflecting mixed consensus and preserving ops's oppose dissent.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "panel/brief.md" },
+        "content": "Run brief with B-001 and base/upside scenarios"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cfo.json" },
+        "content": "{\"lens\":\"cfo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/cmo.json" },
+        "content": "{\"lens\":\"cmo\",\"verdict\":\"conditional\"}"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "panel/verdicts/ops.json" },
+        "content": "{\"lens\":\"ops\",\"verdict\":\"oppose\",\"top_risks\":[\"SLA onboarding capacity shortfall\"]}"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "panel/PANEL.md" },
+        "content": "wrote PANEL.md preserving dissent"
+      }
+    ]
+  }
+}

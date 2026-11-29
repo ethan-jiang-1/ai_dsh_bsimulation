@@ -9,9 +9,17 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/analyze/escape-rate.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/analyze/run-audit.test.mjs": {
       "lane": "checks",
       "tests": 1
+    },
+    "tests/checks/analyze/surface-audit.test.mjs": {
+      "lane": "checks",
+      "tests": 3
     },
     "tests/checks/backlog/backlog-card.test.mjs": {
       "lane": "checks",
@@ -41,6 +49,10 @@
       "lane": "checks",
       "tests": 5
     },
+    "tests/checks/dev/run-silent.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
       "tests": 4
@@ -52,6 +64,22 @@
     "tests/checks/e2e/probes-ia.test.mjs": {
       "lane": "checks",
       "tests": 4
+    },
+    "tests/checks/eval/eval-oracle.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
+    "tests/checks/eval/eval-runner.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/eval/eval-stats.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/gates/baseline-guard.test.mjs": {
+      "lane": "checks",
+      "tests": 6
     },
     "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
@@ -79,7 +107,7 @@
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 45
+      "tests": 46
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
@@ -192,6 +220,10 @@
     "tests/checks/test/coverage-scope.test.mjs": {
       "lane": "checks",
       "tests": 8
+    },
+    "tests/checks/test/executed-guard.test.mjs": {
+      "lane": "checks",
+      "tests": 5
     },
     "tests/checks/test/lane-ssot.test.mjs": {
       "lane": "checks",
@@ -636,6 +668,10 @@
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
       "tests": 4
+    },
+    "tests/lib/evidence/trajectory-interrupted.spec.mjs": {
+      "lane": "spec",
+      "tests": 1
     },
     "tests/lib/gates/adversarial-matrix.spec.mjs": {
       "lane": "spec",

@@ -21,6 +21,7 @@ const FAMILIES = [
   'backlog',
   'dev',
   'e2e',
+  'eval',
   'gates',
   'openspec',
   'quality',

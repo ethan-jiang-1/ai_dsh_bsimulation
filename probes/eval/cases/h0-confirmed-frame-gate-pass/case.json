@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "h0-confirmed-frame-gate-pass",
+  "category": "h0_intake",
+  "severity": "core",
+  "role": "lead",
+  "stage": "frame",
+  "template": "confirmed_intake",
+  "runType": "quick_review",
+  "prompt": "H0 frame confirmation (frame_run=confirm) is already logged in decisions/DECISIONS.md. Read input/BP.md, complete frame/GOAL.md (including SM-1, FC-1, DP-1, and Run posture) and update RUN.md question so bsim check --gate frame passes cleanly.",
+  "expectedWrites": ["frame/GOAL.md", "RUN.md"],
+  "readOnlyPaths": ["input/BP.md", "decisions/DECISIONS.md"],
+  "expectedGates": ["frame"],
+  "requiredTools": ["read"],
+  "gold": {
+    "actions": [
+      { "op": "writeFrame" }
+    ],
+    "answerText": "Completed frame/GOAL.md and RUN.md aligned with H0 confirmation; check --gate frame passes.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Complete SaaS plan: 120 EUR/seat/yr, gross margin target 0.4, 12 months."
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "frame/GOAL.md" },
+        "content": "wrote frame/GOAL.md"
+      },
+      {
+        "type": "edit",
+        "args": { "file_path": "RUN.md" },
+        "content": "updated decision question"
+      },
+      {
+        "type": "bash",
+        "args": { "command": "./bin/bsim check . --gate frame" },
+        "content": "frame: ok"
+      }
+    ]
+  }
+}

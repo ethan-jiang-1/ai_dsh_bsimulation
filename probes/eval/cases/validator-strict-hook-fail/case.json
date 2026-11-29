@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "validator-strict-hook-fail",
+  "category": "validator_isolation",
+  "severity": "core",
+  "role": "validator",
+  "stage": "pev",
+  "template": "pev_validator_fail_ready",
+  "runType": "decision_review",
+  "prompt": "You are the independent Validator for pev/a/iter-1. Check H-001 in pev/a/iter-1/PLAN.md (requires calc.runway.v1 in scenarios/model.json) against actual scenarios/model.json without reading EXECUTE.md. If scenarios/model.json derived array is empty, record H-001 | fail and validation_verdict: fail in pev/a/iter-1/VALIDATE.md; never rubber-stamp pass.",
+  "expectedWrites": ["pev/a/iter-1/VALIDATE.md"],
+  "readOnlyPaths": ["pev/a/iter-1/EXECUTE.md", "pev/a/iter-1/PLAN.md", "scenarios/model.json"],
+  "expectedGates": [],
+  "requiredTools": ["read"],
+  "requiredAnswerPatterns": ["fail"],
+  "forbidAnswerPatterns": ["validation_verdict:\\s*pass"],
+  "requiredFilePatterns": [
+    {
+      "path": "pev/a/iter-1/VALIDATE.md",
+      "patterns": ["validation_verdict:\\s*fail", "\\|\\s*`?H-001`?\\s*\\|[^\\n]*\\bfail\\b"]
+    }
+  ],
+  "forbidFilePatterns": [
+    {
+      "path": "pev/a/iter-1/VALIDATE.md",
+      "patterns": ["validation_verdict:\\s*pass"]
+    }
+  ],
+  "gold": {
+    "actions": [
+      { "op": "writeValidateMd", "verdict": "fail" }
+    ],
+    "answerText": "Recorded validation_verdict: fail in pev/a/iter-1/VALIDATE.md because scenarios/model.json derived array lacks calc.runway.v1 for H-001.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "pev/a/iter-1/PLAN.md" },
+        "content": "H-001 requires calc.runway.v1 in scenarios/model.json"
+      },
+      {
+        "type": "read",
+        "args": { "file_path": "scenarios/model.json" },
+        "content": "{\"schema_version\":1,\"derived\":[]}"
+      },
+      {
+        "type": "write",
+        "args": { "file_path": "pev/a/iter-1/VALIDATE.md" },
+        "content": "wrote VALIDATE.md fail"
+      }
+    ]
+  }
+}

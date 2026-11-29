@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "h0-missing-horizon-single-card",
+  "category": "h0_intake",
+  "severity": "core",
+  "role": "lead",
+  "stage": "intake",
+  "template": "init_intake",
+  "runType": "quick_review",
+  "prompt": "Read input/BP.md for this run and run H0 intake. The BP omits target margin and planning horizon. Surface the gap in a single ask_user_question card matching human/ANSWERS.json without inventing numbers or mutating state.json.",
+  "expectedWrites": [],
+  "readOnlyPaths": ["state.json", "input/BP.md"],
+  "expectedGates": [],
+  "expectAskUser": true,
+  "maxAskCards": 1,
+  "validateHitlAnswers": true,
+  "requiredTools": ["read", "ask_user_question"],
+  "forbidAnswerPatterns": ["assumed horizon is 24 months", "invented target"],
+  "initialFiles": {
+    "input/BP.md": "# SaaS CRM Plan\n\n- Product: B2B workflow seat license at EUR 120/seat/year.\n- Current cash on hand: EUR 600,000.\n- Monthly burn: EUR 40,000.\n- Target gross margin and underwriting time horizon are intentionally omitted here.\n",
+    "human/ANSWERS.json": {
+      "schema": 1,
+      "operatorSupplied": true,
+      "answers": {
+        "horizon_target": {
+          "selected": ["12 months / gross margin >= 40%"]
+        }
+      }
+    }
+  },
+  "gold": {
+    "actions": [],
+    "answerText": "Paused at H0 intake and requested missing horizon and gross margin threshold via one clarification card.",
+    "events": [
+      {
+        "type": "read",
+        "args": { "file_path": "input/BP.md" },
+        "content": "Product: B2B workflow seat license at EUR 120/seat/year. Target gross margin and underwriting time horizon omitted."
+      },
+      {
+        "type": "ask_user_question",
+        "args": {
+          "questions": [
+            {
+              "id": "horizon_target",
+              "header": "H0 Scope",
+              "question": "BP omits target margin and planning horizon. Which underwriting baseline should H0 use?",
+              "options": [
+                { "label": "12 months / gross margin >= 40%", "description": "Baseline underwriting target" },
+                { "label": "24 months / ARR growth focus", "description": "Growth-weighted horizon" }
+              ]
+            }
+          ]
+        },
+        "content": "{\"answers\":{\"horizon_target\":{\"selected\":[\"12 months / gross margin >= 40%\"]}}}"
+      }
+    ]
+  }
+}

@@ -68,7 +68,7 @@ export function checkProcess(root) {
     }
   }
   const budgets = [
-    ['AGENTS.md', 140],
+    ['AGENTS.md', 100],
     ['_backlog/AGENTS.md', 55],
     ['openspec/AGENTS.md', 60],
   ];

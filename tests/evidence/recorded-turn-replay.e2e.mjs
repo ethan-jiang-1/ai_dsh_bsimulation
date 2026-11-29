@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
+import {
+  assertPersistedSessionVersion,
+  captureWorkspaceSnapshot,
+  latestPersistedSessionPaths,
+} from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
 import { at, tempDir } from '../helpers/paths.mjs';
 
 /**
@@ -75,6 +80,7 @@ function waitForToken(child, output, timeoutMs = 60000) {
 /** One turn through the live pack + lead preset. `mountReplay: false` breaks the replay mount. */
 async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
   fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  const initialWorkspace = await captureWorkspaceSnapshot(workspace);
   const env = cleanEnv(home);
   // Bootstrap the profile from the web template before the pack layer is added;
   // the dump proves the base profile composes and gives the source CLI a warm boot.
@@ -140,14 +146,15 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
       request: { requestId: `rr-${Date.now()}`, sessionId, mode: 'queue', content: [{ type: 'text', text: 'Reply with exactly: BIZSIM-LEAD-RECORD-OK. Do not read files, call tools, or ask questions.' }] },
     });
 
-    const { findSessionDir, resolveSessionLog, readEvents } = await import('../../packages/bizsim-pack/src/lib/session-log.mjs');
+    const { findSessionDir, resolveSessionLog, readEvents, readSessionText } = await import('../../packages/bizsim-pack/src/lib/session-log.mjs');
     const sessionsRoot = path.join(home, 'sessions');
     const deadline = Date.now() + 90000;
     let events = [];
+    let logPath = null;
     let done = false;
     while (Date.now() < deadline && !done) {
       const dir = findSessionDir(sessionId, sessionsRoot);
-      const logPath = dir ? resolveSessionLog(dir) : null;
+      logPath = dir ? resolveSessionLog(dir) : null;
       if (logPath) {
         try {
           events = readEvents(logPath);
@@ -158,6 +165,12 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
     }
     if (!done) throw new Error('turn did not settle within 90s');
 
+    const compression = logPath.endsWith('.zstd') ? 'zstd' : 'raw';
+    const latestLogs = latestPersistedSessionPaths([logPath], compression);
+    const persistedVersion = assertPersistedSessionVersion(
+      path.basename(logPath).replace(/\.zstd$/, ''),
+      readSessionText(logPath),
+    );
     const header = events.find((event) => event.type === 'session');
     const requestHeader = events.find((event) => event.type === 'request/header');
     const system = events.find((event) => event.type === 'system/message');
@@ -167,7 +180,18 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
     const answer = (assistant?.data?.message?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text ?? '').join(' ').trim();
     const logText = events.map((event) => JSON.stringify(event)).join('\n');
 
-    return { tools, answer, agentPreset: header?.agentPreset, cwd: header?.cwd, version: header?.version, systemText, logText };
+    return {
+      tools,
+      answer,
+      agentPreset: header?.agentPreset,
+      cwd: header?.cwd,
+      version: header?.version,
+      persistedVersion,
+      latestLogs,
+      initialWorkspace,
+      systemText,
+      logText,
+    };
   } finally {
     child.kill('SIGTERM');
     await exited;
@@ -186,11 +210,15 @@ test('the recorded turn replays through the real host with today lead preset and
   const home = path.join(root, 'home');
   const workspace = path.join(root, 'workspace');
   const result = await bootAndReplay(home, workspace);
+  const finalWorkspace = await captureWorkspaceSnapshot(workspace);
 
   assert.equal(result.answer, 'BIZSIM-LEAD-RECORD-OK', 'the replay must serve the recorded answer');
   assert.equal(result.agentPreset, 'lead');
   assert.equal(fs.realpathSync(result.cwd), fs.realpathSync(workspace));
   assert.equal(result.version, 4);
+  assert.equal(result.persistedVersion, 4);
+  assert.equal(result.latestLogs.length, 1);
+  assert.deepEqual(finalWorkspace, result.initialWorkspace, 'replay turn must leave workspace untouched (Mb = 0)');
   assert.match(result.systemText, /推演主编/);
   assert.ok(result.systemText.includes('Lead'), 'the Lead persona must be regenerated');
   assertLeadSurface(result.tools);

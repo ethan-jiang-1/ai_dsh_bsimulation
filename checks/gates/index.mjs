@@ -1,4 +1,5 @@
 import { repoRoot } from './lib.mjs';
+import { checkBaselineGuard } from './baseline-guard.mjs';
 import { checkComplexity } from './complexity.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
 import { checkDevParity } from './dev-parity.mjs';
@@ -37,6 +38,7 @@ export {
   checkStaticShapes,
   checkSurface,
   checkComplexity,
+  checkBaselineGuard,
   checkDocsLinks,
   checkDocMaps,
   checkDocumentOnly,
@@ -65,6 +67,7 @@ export const GATE_LIST = [
     ['host-boundary', checkHostBoundary],
     ['static-shapes', checkStaticShapes],
     ['complexity', checkComplexity],
+    ['baseline-guard', checkBaselineGuard],
     ['docs-links', checkDocsLinks],
     ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],
     ['surface', checkSurface],

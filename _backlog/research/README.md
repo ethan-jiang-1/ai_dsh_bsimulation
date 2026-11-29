@@ -95,7 +95,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 因阶段 0–2 从未开始、前提已被后续改造作废，经用户决定强制归档。`2026-11-21-e2e-quality` 与
 `2026-11-23-preventive-coding-and-detection` 的产出卡全部已结/已修归档，两题于 2026-11-25 整目录迁入
 归档区。`2026-11-26-dsh-native-ux-ui` 与 `2026-11-25-dsh-sandbox-escalation` 也均已于 2026-11-26 定性迁入
-归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡全部已结归档，该题于 2026-11-29 整目录迁入归档区。引用归档材料不使研究「复活」。当前活跃研究题名见上表；归档题名见
+归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡与 `2026-11-29-test-strategy-harness-and-agent-eval` 产出的 3 张治理/评测/代谢卡全部已结归档，两题于 2026-11-29 整目录迁入归档区。引用归档材料不使研究「复活」。当前活跃研究题名见上表；归档题名见
 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护

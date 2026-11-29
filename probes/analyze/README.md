@@ -2,11 +2,11 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Four reports — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`. None
+Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `escape-rate.mjs`, `surface-audit.mjs`. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.mjs`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
-form is asked for a defect; `backlog.mjs` is a report either way.
+form is asked for a defect; `backlog.mjs`, `escape-rate.mjs`, and `surface-audit.mjs` are read-only reports.
 
 ## Multi-role trajectory diagnosis
 
@@ -71,3 +71,25 @@ node probes/analyze/archive.mjs --strict  # exit 1 on an incomplete record
 Record (`外部行为`, `影响面`, `实际跑了什么`, `未执行的检查`). This is an
 audit of history, not a re-grade: an archived change is never edited to make the
 report green.
+
+## Defect escape attribution
+
+```sh
+pnpm probe:escape-rate -- [--days 30] [--json]
+```
+
+Read-only (`show` surface). Scans `_backlog/_archive/bugs/` and live
+`_backlog/bugs/` to report total denominator, severity share, `本该红的检查`
+coverage, escaped barriers, and `- 永久回归:` lane distribution across all
+history and the recent window. Always exits 0 unless CLI arguments are invalid.
+
+## Model surface and KV-Cache hygiene
+
+```sh
+pnpm probe:surface-audit -- [--json] [--threshold-bytes 4096]
+```
+
+Read-only (`show` surface). Reads `snapshots/surface/assembled.json`, root
+`AGENTS.md`, `packages/bizsim-pack/{presets,scaffold}/`, and DSH base bundle
+config (`spill-policy` / `tool-result-pruner`) to flag `>4KB` hotspots and
+KV-Cache prefix invalidation risks. Always exits 0 unless CLI flags are invalid.

@@ -98,10 +98,11 @@
 |---|---|---|---|---|
 | [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) · Notes 纪律对照：借到骨架，缺三条维护纪律 | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | 1 份 | [research-thread-closed-depth](../issues/2026-11-14-research-thread-closed-depth.md) | 2026-11-14 |
 
-## 测试证据系统与完成标准（10）
+## 测试证据系统与完成标准（11）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-11-29-test-strategy-harness-and-agent-eval/](2026-11-29-test-strategy-harness-and-agent-eval/README.md) · 测试策略、Harness 抗熵与 DSH 原生 BizSim Agent 评测体系研究 | 对照 RE-01/RE-02/RE-04 与 vendor/dsh 原生能力，在首轮测试治理之后，本仓测试资产、防线闭环与 BizSim 多智能体本体评测还缺什么，如何以最薄的 DSH-native 方案分期落地？ | 2 份 | [escape-ledger-and-baseline-guard](../issues/2026-11-29-test-asset-portfolio-escape-ledger-and-baseline-guard.md)、[dsh-native-agent-eval-mvp](../issues/2026-11-29-dsh-native-bizsim-agent-eval-mvp.md)、[rule-metabolism-and-backpressure](../issues/2026-11-29-harness-rule-metabolism-and-output-backpressure.md)（均已结） | 2026-11-29 |
 | [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) · 测试资产合理性实证审计与 DSH 原生测试基础设施接入 | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | 3 份 | [test-coverage-single-pass-and-timer-hygiene](../issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md)、[dsh-agent-loop-host-harness-and-mutant-blindspots](../issues/2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)、[dsh-whole-client-test-harness](../issues/2026-11-29-dsh-whole-client-test-harness.md)、[e2e-demotion-and-fixture-cloning](../issues/2026-11-29-e2e-demotion-and-fixture-cloning.md)（均已结） | 2026-11-29 |
 | [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) · 端到端质量评估 — 四轮 E2E 观察：旅程、命令面与发现矩阵 | 预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 8 份 | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)（已结）；产出 BUG-184..225（均已修归档） | 2026-11-25 |
 | [2026-11-23-preventive-coding-and-detection/](2026-11-23-preventive-coding-and-detection/README.md) · 后单一拥有者时代的源头预防编程与非 E2E 找 Bug 手段 | 单一拥有者落地后仍连续暴露 42 个缺陷（BUG-184..225）：代码实践还能怎样源头预防，E2E 之外还有哪些可自动化的找 Bug 手段？ | 5 份 | [domain-linter-and-chaos-matrix](../issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）、[result-types-strict-null-and-reachability](../issues/2026-11-23-result-types-strict-null-and-reachability.md)（已结） | 2026-11-25 |

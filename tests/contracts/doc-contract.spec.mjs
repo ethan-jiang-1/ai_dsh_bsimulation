@@ -259,9 +259,9 @@ test('the README no-workspace row names only entrances that accept the flag', ()
 
 test('the entry chain keeps its disclosure budget', () => {
   const budgets = {
-    // The root bus grew by the Workflow section in backlog-lifecycle (D96);
-    // 140 matches the process gate. Compress before raising either again.
-    'AGENTS.md': 140,
+    // Root AGENTS.md stays slim (<=100 lines) for KV-cache and instruction hygiene;
+    // matches checks/gates/process.mjs. Compress before raising again.
+    'AGENTS.md': 100,
     'README.md': 130,
     // CHARTER grew by the test-lane invariant (§11, D133), compressed to five
     // lines; compress before raising again.

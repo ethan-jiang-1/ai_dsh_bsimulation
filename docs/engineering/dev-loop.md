@@ -144,6 +144,29 @@ Observe → record a card → red test → fix → link the session → derived 
 artifact names, writers, and which one is authority live in
 [traces-and-feedback](../architecture/traces-and-feedback.md).
 
+## Rule metabolism, Stress-test & Strip, and KV Cache
+
+Rules and prompt helpers decay as base models improve; every new instruction or
+tool guard must justify its token cost and carry a retirement trigger. See
+[agent-eval-and-harness](../../openspec/policies/agent-eval-and-harness.md).
+
+- **Warrant and refute every rule.** Any new `AGENTS.md`, preset, or skill clause
+  records the failure it prevents, its mechanical detector, and the condition under
+  which it can be deleted. Root `AGENTS.md` is capped at the disclosure budget
+  enforced by `checks/gates/process.mjs` and `doc-contract.spec.mjs`.
+- **Stress-test & Strip.** On base-model upgrades or major skill edits, ablate legacy
+  instruction crutches, verify with `pnpm probe:eval -- --self-check` and
+  over-refusal counter-examples (`sec-counterexample-*`), and delete any rule whose
+  removal causes zero regressions.
+- **Output backpressure (`run-silent.sh`).** Wrap verbose test/verify runs in
+  `bash tools/dev/run-silent.sh <label> <cmd...>`: exit `0` prints one short summary
+  line; non-zero exits write full logs to `runtime/logs/<label>.log`, emit at most
+  the trailing stderr tail with remediation context, and preserve exact exit codes.
+- **Model Experience & KV Cache.** Keep static system prefixes deterministic (never
+  inject runtime timestamps/UUIDs into static presets or `AGENTS.md`), inspect prompt
+  weights and `>4KB` hotspots with `pnpm probe:surface-audit`, and lean on DSH native
+  `spill-policy` + `compaction-tool-result-pruner` instead of duplicating truncation logic.
+
 ## See also
 
 - Where facts live: [README](../README.md)

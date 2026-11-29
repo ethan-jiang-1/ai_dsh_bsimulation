@@ -2,7 +2,7 @@
 
 > Read when: you are about to claim a face (L0-L4) is done.
 
-Five independent faces. **A green face never compensates for a red one. A keyless install smoke proves composition, not a model turn.**
+Independent evaluation faces (plus `L3.5` agent evaluation). **A green face never compensates for a red one. A keyless install smoke proves composition, not a model turn.**
 
 ## Two acceptance tiers
 
@@ -19,6 +19,7 @@ remains human-owned (CHARTER §6).
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.mjs` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs`; static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. |
 | L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
+| L3.5 agent eval | BizSim multi-agent stage slices hold across repeated isolated turns without process-redline (`Minefield`), `Mb > 0` collateral, retry-masking, or `ECG` failures | [probes/eval](../../probes/eval/README.md) | R&D green (keyless calibration); live model run is a controlled observation | controlled observation | Keyless oracle, fixture, and DSH replay smoke: `pnpm probe:eval -- --self-check`; credentialed `DeepSeekHarness` eval (`repeat >= 3`, skips cleanly when uncredentialed): `pnpm probe:eval`. Never substitutes for L4 / [T-023](../../openspec/triggers.md). |
 | L4 delivery | a real BP produces a reviewable brief | [T-023](../../openspec/triggers.md) | release gate; not collected | human review | Human walkthrough on the workspace-entry baseline (T-023); an agent/operator run never substitutes. |
 
 **Current status lives in [README#status](../../README.md#status); this page owns the acceptance faces and evidence classes, not a run log.**
@@ -80,6 +81,8 @@ pnpm verify
 pnpm test
 pnpm openspec:check
 pnpm openspec:index                    # after archive: regenerate archive/INDEX.md
+pnpm probe:eval -- --self-check        # keyless L3.5 oracle + replay smoke
+pnpm probe:eval                        # L3.5 DeepSeekHarness slices (skips if no key)
 node probes/e2e/session.mjs            # real page + real turn; not a keyless gate
 ```
 
