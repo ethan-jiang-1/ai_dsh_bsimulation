@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-29
 severity: P1
 fix: quickstart-remote-agent-presets-inject
+review: agent
+reviewed: 2026-11-29
+reviewer: agent
+review_note: backlog:prove-red BUG-321-quickstart-remote-agent-presets-without-inject RED then GREEN; pnpm test:client:whole zero SlotErrorBoundary
 ---
 
 # BUG-321: QuickstartDock 读取 remote.agentPresets 触发 Cordis without inject 并崩溃进 SlotErrorBoundary
