@@ -12,7 +12,7 @@ review_note: 0-change test/coverage/CI hygiene; AC1: checks/test/run.mjs; AC2: c
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 4 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 4 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前测试与 CI 流水线存在三处直接拖累可靠性与交付速度的硬伤：
 1. **CI 覆盖率门禁已红**：`checks/quality/coverage-baseline.json` 自 `d733fe82` 起滞后 75 个提交，当前 `pnpm test:coverage`（host 9 错）与 `pnpm test:coverage:client`（client 8 错）在 CI 必红（尽管主机分支覆盖 86.31% > 85.5%、客户端 78.51% > 66%）。

@@ -12,7 +12,7 @@ review_note: direct change_count=0: pnpm test:client:whole (6.36s, 66 plugins, R
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 1 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 1 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前客户端侧测试存在两个核心结构短板：
 1. **缺少零浏览器的 DSH 整机客户端集成层**：现有 12 个 `hooksRuntime` 假 React 套件（8,484 行）全靠手写假 `ctx`（假 `sidebarRight`、假 `uiWorkspace`、假 `locale`），无法捕获「上游 DSH 改动宿主服务生命周期导致 BizSim 侧栏/案件页断链」的真实跨插件回归；此前只能靠缓慢脆弱的真浏览器页面测试兜底。

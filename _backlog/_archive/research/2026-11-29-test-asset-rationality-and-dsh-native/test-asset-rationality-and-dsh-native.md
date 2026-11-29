@@ -5,7 +5,7 @@ intent: 主分析（活文档）：以 owner 视角逐项质疑全仓测试资�
 
 # 测试资产合理性审计与 DSH 原生测试工具复用研究
 
-> **基准**：`HEAD b3ade2c0`（`vendor/dsh` `0.2.1-rc.5`）· 上游历史研究：[2026-11-13-dsh-test-strategy](../../_archive/research/2026-11-13-dsh-test-strategy/README.md)、[2026-11-13-test-asset-fence](../../_archive/research/2026-11-13-test-asset-fence/README.md)、[2026-11-23-preventive-coding-and-detection](../../_archive/research/2026-11-23-preventive-coding-and-detection/README.md)。
+> **基准**：`HEAD b3ade2c0`（`vendor/dsh` `0.2.1-rc.5`）· 上游历史研究：[2026-11-13-dsh-test-strategy](../2026-11-13-dsh-test-strategy/README.md)、[2026-11-13-test-asset-fence](../2026-11-13-test-asset-fence/README.md)、[2026-11-23-preventive-coding-and-detection](../2026-11-23-preventive-coding-and-detection/README.md)。
 > **实证底座**：所有耗时、导入结果、报错栈与代码定位见同期时点记录 [2026-11-29-dsh-toolkit-and-asset-probes.md](2026-11-29-dsh-toolkit-and-asset-probes.md)。
 
 ---
@@ -35,18 +35,18 @@ intent: 主分析（活文档）：以 owner 视角逐项质疑全仓测试资�
 
 | 初版直觉判断 | 实证试探后的纠偏结论 | 证据锚点 |
 |---|---|---|
-| 「把 `test:coverage:client` 缩成 `--lane spec` 以省 75s」 | **原方案有坑，存在更优解**。`checks/test/run.mjs` 明确禁止 `--lane spec --coverage`（覆盖率必须评判全量语料）。真实根因是 `COVERAGE` 把 `--test-coverage-branches=85.5` 写死在 Node CLI 参数里才被迫把 206 套件跑两遍；改为**单次全量采集 `lcov.info` + `checks/verify/coverage.mjs` 分别验 host（85.5%）与 client（66%）**，零覆盖损失且同样省 ~97s！ | [run.mjs](../../../checks/test/run.mjs#L36-L55)、[coverage.mjs](../../../checks/verify/coverage.mjs#L23-L27) |
-| 「`commands-errors.e2e.mjs`（31.1s）和 `command-arity.e2e.mjs`（8.8s）不该测」 | **测的东西极有价值（含 `M15`、越权 symlink、destructive 隔离），错的是执行方式**。`cli.mjs` 早已导出 `export async function main(raw)`，只有 L74–80（`isDirectEntry()` 转 `exitCode=2` + `stderr`）需要真实子进程；110+ 个 flag/arity 矩阵格通过进程内 `await main(argv)` 跑只需 ~30ms，保留 2–3 条子进程冒烟即可保住全部真实入口信号。 | [cli.mjs](../../../packages/bizsim-pack/scripts/bsim/cli.mjs#L36-L81)、[commands-errors.e2e.mjs](../../../tests/cli/commands-errors.e2e.mjs#L310-L381) |
-| 「`recorded-turn-replay.e2e.mjs`（19.9s）太慢应该砍掉」 | **不能砍——这是全仓极少数跑通真实 DSH Web host + live pack + `dsh-llm-replay` + 负控（`mountReplay: false` 必红）的不可替代入口**。正确做法是保留这 1 条（可用 `dsh-loader-smoke` 替换 120 行手写进程管理），未来新增多轮/HITL/trace/preset 行为测试一律降级到进程内 `dsh-agent-loop-testkit` + `dsh-llm-replay`（~150ms）。 | [recorded-turn-replay.e2e.mjs](../../../tests/evidence/recorded-turn-replay.e2e.mjs#L76-L120) |
-| 「8,484 行 `hooksRuntime` 假 React 套件都该重写」 | **重写 ROI 极低**。它们目前全绿、跑得快、仍兜住大量数据流回归。应**冻结增量**（新 UI 测试一律走真实 React 18 + DSH 真运行时），仅拆分 3,160 行巨型单文件 `cockpit-client.spec.mjs`，并先拍板路线 A vs 路线 B。 | [client-hooks.mjs](../../../tests/helpers/client-hooks.mjs)、[cockpit-client.spec.mjs](../../../tests/contracts/cockpit-client.spec.mjs) |
+| 「把 `test:coverage:client` 缩成 `--lane spec` 以省 75s」 | **原方案有坑，存在更优解**。`checks/test/run.mjs` 明确禁止 `--lane spec --coverage`（覆盖率必须评判全量语料）。真实根因是 `COVERAGE` 把 `--test-coverage-branches=85.5` 写死在 Node CLI 参数里才被迫把 206 套件跑两遍；改为**单次全量采集 `lcov.info` + `checks/verify/coverage.mjs` 分别验 host（85.5%）与 client（66%）**，零覆盖损失且同样省 ~97s！ | [run.mjs](../../../../checks/test/run.mjs#L36-L55)、[coverage.mjs](../../../../checks/verify/coverage.mjs#L23-L27) |
+| 「`commands-errors.e2e.mjs`（31.1s）和 `command-arity.e2e.mjs`（8.8s）不该测」 | **测的东西极有价值（含 `M15`、越权 symlink、destructive 隔离），错的是执行方式**。`cli.mjs` 早已导出 `export async function main(raw)`，只有 L74–80（`isDirectEntry()` 转 `exitCode=2` + `stderr`）需要真实子进程；110+ 个 flag/arity 矩阵格通过进程内 `await main(argv)` 跑只需 ~30ms，保留 2–3 条子进程冒烟即可保住全部真实入口信号。 | [cli.mjs](../../../../packages/bizsim-pack/scripts/bsim/cli.mjs#L36-L81)、[commands-errors.e2e.mjs](../../../../tests/cli/commands-errors.e2e.mjs#L310-L381) |
+| 「`recorded-turn-replay.e2e.mjs`（19.9s）太慢应该砍掉」 | **不能砍——这是全仓极少数跑通真实 DSH Web host + live pack + `dsh-llm-replay` + 负控（`mountReplay: false` 必红）的不可替代入口**。正确做法是保留这 1 条（可用 `dsh-loader-smoke` 替换 120 行手写进程管理），未来新增多轮/HITL/trace/preset 行为测试一律降级到进程内 `dsh-agent-loop-testkit` + `dsh-llm-replay`（~150ms）。 | [recorded-turn-replay.e2e.mjs](../../../../tests/evidence/recorded-turn-replay.e2e.mjs#L76-L120) |
+| 「8,484 行 `hooksRuntime` 假 React 套件都该重写」 | **重写 ROI 极低**。它们目前全绿、跑得快、仍兜住大量数据流回归。应**冻结增量**（新 UI 测试一律走真实 React 18 + DSH 真运行时），仅拆分 3,160 行巨型单文件 `cockpit-client.spec.mjs`，并先拍板路线 A vs 路线 B。 | [client-hooks.mjs](../../../../tests/helpers/client-hooks.mjs)、[cockpit-client.spec.mjs](../../../../tests/contracts/cockpit-client.spec.mjs) |
 
 ### 1.3 确认站得住脚的 5 类真实不合理资产
 
-1. **覆盖率账本已断链（P0）**：[coverage-baseline.json](../../../checks/quality/coverage-baseline.json) 自 `d733fe82` 起滞后 75 个提交，当前 `pnpm test:coverage`（host 9 错）与 `pnpm test:coverage:client`（client 8 错）在 CI 必红（尽管主机分支覆盖 86.31% > 85.5%、客户端 78.51% > 66%）。
+1. **覆盖率账本已断链（P0）**：[coverage-baseline.json](../../../../checks/quality/coverage-baseline.json) 自 `d733fe82` 起滞后 75 个提交，当前 `pnpm test:coverage`（host 9 错）与 `pnpm test:coverage:client`（client 8 错）在 CI 必红（尽管主机分支覆盖 86.31% > 85.5%、客户端 78.51% > 66%）。
 2. **库级 `runGate` 套壳重复 6 次 spawn（P0）**：`candidate-plan.e2e.mjs`（13.05s）、`iteration-binding.e2e.mjs`（12.68s）、`failure-rerun.e2e.mjs`（10.94s）、`research.e2e.mjs`（10.84s）、`human-control.e2e.mjs`（8.72s）每条用例重复 `initViaCli` + `advanceViaCli` 6 个子进程，却只测进程内 `runGate()`；复用 `advance.mjs` 的模板克隆可直接省掉 ~60s CPU 时间。
-3. **14 处裸 `setTimeout` 竞态地雷（P1）**：尤其 [cockpit-settings-client.spec.mjs](../../../tests/contracts/cockpit-settings-client.spec.mjs#L354-L697) 含 6 处 `320–650ms` 裸 sleep（累计 3.51s 纯空等），同类代码已在并发全跑时实锤触发过 1869/1870 偶发失败（已在 `b3ade2c0` 修复 1 处）。应改用 Node 22 原生 `t.mock.timers.enable()` 或事件 Promise。
+3. **14 处裸 `setTimeout` 竞态地雷（P1）**：尤其 [cockpit-settings-client.spec.mjs](../../../../tests/contracts/cockpit-settings-client.spec.mjs#L354-L697) 含 6 处 `320–650ms` 裸 sleep（累计 3.51s 纯空等），同类代码已在并发全跑时实锤触发过 1869/1870 偶发失败（已在 `b3ade2c0` 修复 1 处）。应改用 Node 22 原生 `t.mock.timers.enable()` 或事件 Promise。
 4. **变异体分布严重偏科（P1）**：47 个变异体中 29 个（61.7%）扎堆 `src/lib/`，而 `src/hitl/`（0 个）、`src/host/`（1 个 / 1,391 行）、`scripts/bsim/`（1 个 / 2,959 行）、`src/cockpit/projection.mjs + studio.mjs`（0 个 / 711 行）、`src/lib/trajectory-diagnose.mjs`（0 个 / 758 行，分支覆盖仅 62.75%）几乎裸奔。
-5. **`probes/` 8 个 Chrome 探针重叠 + `dom-replay.mjs` 串行起 3 次 Chrome（P2）**：4/8 浏览器探针缺少 `pageerror`/SSE 绊线，3/8 含 800–4000ms 裸 sleep；CI 必跑的 [dom-replay.mjs](../../../probes/e2e/dom-replay.mjs) 串行拉 3 次 Chrome，在 macOS 已有一次 `Teardown watchdog expired` 偶发抖动记录。
+5. **`probes/` 8 个 Chrome 探针重叠 + `dom-replay.mjs` 串行起 3 次 Chrome（P2）**：4/8 浏览器探针缺少 `pageerror`/SSE 绊线，3/8 含 800–4000ms 裸 sleep；CI 必跑的 [dom-replay.mjs](../../../../probes/e2e/dom-replay.mjs) 串行拉 3 次 Chrome，在 macOS 已有一次 `Teardown watchdog expired` 偶发抖动记录。
 
 ---
 
@@ -65,7 +65,7 @@ intent: 主分析（活文档）：以 owner 视角逐项质疑全仓测试资�
 | 7 | **`@deepseek-ai/dsh-client-test-runtime`**（`SlotTestRuntime` / `TestClient`） | ⚠️ 需 Vite/Vitest（实测纯 Node+tsx 因混用预构建 `lib/client.js` 与未构建 `.tsx` 源码导致双 `SlotRendererContext` 单例，渲染出空 root） | `SlotTestRuntime` 局部槽位测试台；`TestClient.start` + `bundleRoster` + `webApp` 零浏览器跑完整 Web 客户端 roster | **高但有架构门槛** | **核心拍板项（路线 A vs 路线 B）**，见 §3 |
 
 > **附：已跑通的「第 8 件武器」——直接消费 DSH 预构建生产包**：
-> [dsh-plugin-lifecycle.spec.mjs](../../../tests/contracts/dsh-plugin-lifecycle.spec.mjs)（675ms 真 `SlotRegistry` + `SlotCore` 折叠恢复 + HMR `dispose()`）与 [dsh-bundle-composition.spec.mjs](../../../tests/contracts/dsh-bundle-composition.spec.mjs)（97ms 真 `cordis-plugin-include` + `entryListSchema`）已经证明：无需 Vitest 也能消费 DSH 核心生产运行时。
+> [dsh-plugin-lifecycle.spec.mjs](../../../../tests/contracts/dsh-plugin-lifecycle.spec.mjs)（675ms 真 `SlotRegistry` + `SlotCore` 折叠恢复 + HMR `dispose()`）与 [dsh-bundle-composition.spec.mjs](../../../../tests/contracts/dsh-bundle-composition.spec.mjs)（97ms 真 `cordis-plugin-include` + `entryListSchema`）已经证明：无需 Vitest 也能消费 DSH 核心生产运行时。
 
 ---
 

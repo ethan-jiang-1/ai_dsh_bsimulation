@@ -12,7 +12,7 @@ review_note: change_count=0 direct test fixture cloning and CLI matrix demotion;
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[第一轮盘点](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-toolkit-and-asset-probes.md) + [Spike 4 分拣表](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[第一轮盘点](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-toolkit-and-asset-probes.md) + [Spike 4 分拣表](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 尽管本轮已将 `did-settlement.e2e.mjs` 与 `cockpit.e2e.mjs` 瘦身提速 ~29×，全量测试中 `e2e` lane 仍占总 CPU 时间的 **75.2%**（408.88s / 543.96s），其中最明显的三块纯夹具/子进程浪费源已精确锁定：
 1. **CLI 参数/个数矩阵过度 spawn（39.86s CPU）**：`tests/cli/commands-errors.e2e.mjs`（31.11s，单条 `flag schema` 占 20.60s）与 `tests/cli/command-arity.e2e.mjs`（8.75s）对 31 个命令 × 110+ 个 flag/arity 组合逐一拉起 Node 子进程；但 `packages/bizsim-pack/scripts/bsim/cli.mjs` 早已导出 `export async function main(raw)`，只有末尾 7 行 `isDirectEntry()` 退出码包装才真正需要子进程。

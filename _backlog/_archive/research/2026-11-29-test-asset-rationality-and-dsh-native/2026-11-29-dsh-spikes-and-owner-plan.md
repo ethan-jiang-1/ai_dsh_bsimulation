@@ -47,7 +47,7 @@ intent: 时点实证记录（2026-11-29 第二轮）：记录 4 项隔离 Spike 
 
 ### 实测配置
 - 纯 Node 22 ESM（零 Vitest、零 TCP 服务器、零模型密钥）。
-- 通过 `mountAgentLoopTestDependencies(ctx, { workingDirectory: true })` 挂起 DSH 真实 `LlmRuntime` + `SessionStore` + `WorkingDirectory` + `ToolRuntime` + `AgentRegistry`；挂载 BizSim 真实 [src/index.js](../../../packages/bizsim-pack/src/index.js)（带真实 `installHostLogExporter`、`installRuntimeToolObserver`、`installPresentReceipts`、`installSessionLink`、`tools/pre-execute`、`user-questions/request`）；注册受测 `web_search` 工具与 2 步 `LlmAdapter`（第 1 步调用 `web_search`，第 2 步接收错误后收敛）；在临时 restricted run 上通过 `loaderSmoke.runFixtureTurn(ctx, { task })` 驱动完整轮次。
+- 通过 `mountAgentLoopTestDependencies(ctx, { workingDirectory: true })` 挂起 DSH 真实 `LlmRuntime` + `SessionStore` + `WorkingDirectory` + `ToolRuntime` + `AgentRegistry`；挂载 BizSim 真实 [src/index.js](../../../../packages/bizsim-pack/src/index.js)（带真实 `installHostLogExporter`、`installRuntimeToolObserver`、`installPresentReceipts`、`installSessionLink`、`tools/pre-execute`、`user-questions/request`）；注册受测 `web_search` 工具与 2 步 `LlmAdapter`（第 1 步调用 `web_search`，第 2 步接收错误后收敛）；在临时 restricted run 上通过 `loaderSmoke.runFixtureTurn(ctx, { task })` 驱动完整轮次。
 
 ### 实测输出（真实执行，exit 0）
 ```json
@@ -89,7 +89,7 @@ intent: 时点实证记录（2026-11-29 第二轮）：记录 4 项隔离 Spike 
 ## Spike 4：单跑双算覆盖率与剩余慢套件「可砍 vs 不可砍」精确分拣
 
 ### 4.1 覆盖率双跑改造可行性
-- 核查 [checks/test/run.mjs](../../../checks/test/run.mjs#L36-L55)、[checks/verify/coverage.mjs](../../../checks/verify/coverage.mjs#L16-L53)、[checks/quality/coverage-gate.mjs](../../../checks/quality/coverage-gate.mjs#L105-L140) 与 [tests/checks/test/coverage-scope.test.mjs](../../../tests/checks/test/coverage-scope.test.mjs)：
+- 核查 [checks/test/run.mjs](../../../../checks/test/run.mjs#L36-L55)、[checks/verify/coverage.mjs](../../../../checks/verify/coverage.mjs#L16-L53)、[checks/quality/coverage-gate.mjs](../../../../checks/quality/coverage-gate.mjs#L105-L140) 与 [tests/checks/test/coverage-scope.test.mjs](../../../../tests/checks/test/coverage-scope.test.mjs)：
   - `coverage.mjs` 早已按 `productFiles(root)`（host）与 `clientModules(root)`（client）各自从同一份 lcov 解析并分别强制 85.5% / 66% 分支底线与逐文件 `maxUncovered`。
   - 只需把 `run.mjs --all --coverage` 的 include 放宽到全部 `packages/bizsim-pack/**`（仍排除 `packages/bizsim-pack/client/**` 构建产物与 `bsim-data-*`），移除 Node CLI 侧会混算的 `--test-coverage-branches=85.5`（已由 `coverage-gate.mjs` 精确按 host/client 分别强制！），然后 `posttest:coverage` 连续跑两次 50ms 的 `coverage.mjs`（host + client）。
   - **收益**：CI 从跑两遍 206 套件（122s + 97s = **219s**）降为**单遍 ~122s**，单次 CI 直接省 **~97s**，且零覆盖损失、完全遵守 `--coverage` 必跑 `--all` 的铁律。

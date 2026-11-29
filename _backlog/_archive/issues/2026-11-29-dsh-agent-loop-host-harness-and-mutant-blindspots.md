@@ -12,7 +12,7 @@ review_note: direct change_count=0: tests/lib/host/dsh-agent-loop-host.spec.mjs 
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 2 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 2 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前测试资产在宿主运行时与变异体分布上存在两大断层：
 1. **宿主侧真实 `AgentLoop` 联调缺失**：BizSim 宿主入口 `packages/bizsim-pack/src/index.js` 挂载了 `tools/pre-execute`（shell/web 越权拦截）、`tools/post-execute`（受保护产物改写与源探测追踪）、`user-questions/request`（headless HITL）、`present` 收据、`session-link`、`bizsim-host.jsonl` 导出等 6 条真实 Cordis 钩子，但此前要么用手工伪造 `ctx.on` 回调单测，要么靠 19.9s 的 TCP 全栈回放，缺少毫秒级真实 `AgentLoop` 组合测试。

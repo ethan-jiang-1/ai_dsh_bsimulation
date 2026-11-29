@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | [test-coverage-single-pass-and-timer-hygiene](../_archive/issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 等 4 张 | 3 份 |
 | [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | [2026-11-28-bizsim-decision-studio-and-native-ux.md](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) | 3 份 + 交互原型 |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
@@ -96,7 +95,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 因阶段 0–2 从未开始、前提已被后续改造作废，经用户决定强制归档。`2026-11-21-e2e-quality` 与
 `2026-11-23-preventive-coding-and-detection` 的产出卡全部已结/已修归档，两题于 2026-11-25 整目录迁入
 归档区。`2026-11-26-dsh-native-ux-ui` 与 `2026-11-25-dsh-sandbox-escalation` 也均已于 2026-11-26 定性迁入
-归档区。引用归档材料不使研究「复活」。当前活跃研究题名见上表；归档题名见
+归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡全部已结归档，该题于 2026-11-29 整目录迁入归档区。引用归档材料不使研究「复活」。当前活跃研究题名见上表；归档题名见
 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护
