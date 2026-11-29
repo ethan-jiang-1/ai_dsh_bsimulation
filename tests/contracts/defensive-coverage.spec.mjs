@@ -62,12 +62,12 @@ import { CaseProgressDock, DeliverableTurnCard } from '../../packages/bizsim-pac
 
 const nonRoot = typeof process.getuid === 'function' ? process.getuid() !== 0 : true;
 
-function makeCase(root, slug = 'demo') {
+function makeCase(root, slug = 'demo', runType = 'quick_review') {
   const ws = path.join(root, `ws-${slug}`);
   const runDir = path.join(ws, 'runs', `case-${slug}`);
   fs.mkdirSync(path.join(ws, 'runs'), { recursive: true });
   writeRunSetMarker(path.join(ws, 'runs'));
-  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  initRun({ runDir, bpPath: BP, runType });
   return { ws, runDir };
 }
 
@@ -159,6 +159,27 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   const problems = [];
   assert.equal(pendingBlockRequest(feedbackDir, problems), null);
   assert.ok(problems.some((msg) => msg.includes('human/FEEDBACK.md is a directory')));
+
+  const { runDir: setDir } = makeCase(root, 'cmp-set', 'decision_review');
+  const setStateFile = path.join(setDir, 'state.json');
+  const setState = JSON.parse(fs.readFileSync(setStateFile, 'utf8'));
+  setState.phase = 'reviewed';
+  setState.active_candidate = null;
+  fs.writeFileSync(setStateFile, `${JSON.stringify(setState, null, 2)}\n`);
+  for (const id of ['C1', 'C2']) write(setDir, `candidates/${id}/PLAN.md`, `# ${id}\n`);
+  appendDecision(setDir, { type: 'candidate_selection', option: 'select', candidates: 'C1,C2', owner: 'human' });
+  const setState2 = JSON.parse(fs.readFileSync(setStateFile, 'utf8'));
+  setState2.phase = 'validated';
+  setState2.active_candidate = null;
+  fs.writeFileSync(setStateFile, `${JSON.stringify(setState2, null, 2)}\n`);
+  assert.throws(
+    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'none', owner: 'human' }),
+    /confirmed set requires --candidate/,
+  );
+  assert.throws(
+    () => appendDecision(setDir, { type: 'candidate_disposition', option: 'adopt', candidate: 'C9', owner: 'human' }),
+    /not in the confirmed set/,
+  );
 });
 
 test('env, doctor, case-create, present-receipt, publish, run-settings, session-log, and write guard filesystem boundaries', async () => {
