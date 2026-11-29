@@ -1051,4 +1051,18 @@ test('structure gate handles missing status line and malformed GOAL.md or RUN.md
   const res = runGate(runDir, 'structure');
   assert.equal(res.ok, false);
   assert.match(res.errors.join('; '), /status mismatch/);
+
+  // A pre-v8 versioned run does not list frame/GOAL.md in LEGACY_REQUIRED, so a
+  // directory at frame/GOAL.md reaches compassErrors and makes postureSummary
+  // throw EISDIR (deterministically exercising structure.mjs posture catch).
+  const statePath = path.join(runDir, 'state.json');
+  const st = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  st.run_schema_version = 7;
+  fs.writeFileSync(statePath, `${JSON.stringify(st, null, 2)}\n`, 'utf8');
+  const goalPath = path.join(runDir, 'frame/GOAL.md');
+  fs.rmSync(goalPath);
+  fs.mkdirSync(goalPath);
+  const res2 = runGate(runDir, 'structure');
+  assert.equal(res2.ok, false);
+  assert.match(res2.errors.join('; '), /status mismatch/);
 });
