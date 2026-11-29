@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 type: Task
+review: skipped
+reviewed: 2026-11-29
+reviewer: agent
+review_note: direct change_count=0: tests/lib/host/dsh-agent-loop-host.spec.mjs (5/5 in 1148ms), M48-M54 in checks/mutants/run.mjs (54/54 KILLED in checks/mutants/baseline.json), pnpm verify 21/21 + pnpm test:coverage host+client PASS
 ---
 
 # Issue: 接入 DSH agent-loop-testkit 宿主真轮次测试并补齐五大零变异盲区
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 2 实测](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[Spike 2 实测](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 当前测试资产在宿主运行时与变异体分布上存在两大断层：
 1. **宿主侧真实 `AgentLoop` 联调缺失**：BizSim 宿主入口 `packages/bizsim-pack/src/index.js` 挂载了 `tools/pre-execute`（shell/web 越权拦截）、`tools/post-execute`（受保护产物改写与源探测追踪）、`user-questions/request`（headless HITL）、`present` 收据、`session-link`、`bizsim-host.jsonl` 导出等 6 条真实 Cordis 钩子，但此前要么用手工伪造 `ctx.on` 回调单测，要么靠 19.9s 的 TCP 全栈回放，缺少毫秒级真实 `AgentLoop` 组合测试。
@@ -21,7 +25,7 @@ type: Task
 
 ## 当前情况
 
-- 依赖顺序：**顺位 2 / 4**（建议在顺位 1 卡 [test-coverage-single-pass-and-timer-hygiene](../_archive/issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 修红覆盖率账本之后落地，确保新增测试持续拉高覆盖率并保持基线全绿）。
+- 依赖顺序：**顺位 2 / 4**（建议在顺位 1 卡 [test-coverage-single-pass-and-timer-hygiene](2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 修红覆盖率账本之后落地，确保新增测试持续拉高覆盖率并保持基线全绿）。
 - Spike 2 已实证：纯 Node 22 下 `mountAgentLoopTestDependencies(ctx, { workingDirectory: true })` + `bizsimHost` + `runFixtureTurn` 仅 **197ms** 即可跑完完整 2 步真轮次并验证真实 `web_search` 拦截与 `bizsim-host.jsonl` 落盘。
 
 ## 未决问题
@@ -30,7 +34,7 @@ type: Task
 
 ## 下一步
 
-新建 `tests/lib/host/` 下的宿主真轮次 spec，补齐五大盲区变异体并跑通 `pnpm test:mutants --record-baseline` 与全量门禁，关闭本卡后推进顺位 3 卡 [dsh-whole-client-test-harness](2026-11-29-dsh-whole-client-test-harness.md)。
+新建 `tests/lib/host/` 下的宿主真轮次 spec，补齐五大盲区变异体并跑通 `pnpm test:mutants --record-baseline` 与全量门禁，关闭本卡后推进顺位 3 卡 [dsh-whole-client-test-harness](../../issues/2026-11-29-dsh-whole-client-test-harness.md)。
 
 ## 方案与取舍
 
@@ -76,3 +80,15 @@ type: Task
 - why_this_many: direct: adds host-seam integration specs and mutation-baseline corpus with zero product contract change
 - not_split_because: the DSH AgentLoop host harness directly kills the new src/hitl and src/host mutants and belongs in one verification slice
 - landing_order: 2 of 4 (after Card 1 green coverage baseline)
+
+## 落地关联
+
+- AC1: `tests/lib/host/dsh-agent-loop-host.spec.mjs`（5 个真实 DSH `AgentLoop` + `runFixtureTurn` 多步宿主联调用例，1,148ms < 1.5s，0 skip；已登记 `tests/lib/README.md` 与 `checks/test/suite-census.json` 207 suites，commit `560898aa`）
+- AC2: `checks/mutants/run.mjs` 新增 7 个定向变异体 `M48–M54` 覆盖 `src/hitl/egress.mjs`、`src/hitl/answers.mjs`、`src/host/trace-log.mjs`、`src/host/default-workspace.mjs`、`src/cockpit/studio.mjs`、`src/lib/trajectory-diagnose.mjs`、`scripts/bsim/commands/doctor.mjs`（配 `tests/installation/setup-doctor-boundaries.e2e.mjs` `pack-selected` 负例，commit `4c3769fa`），实跑 `pnpm test:mutants --record-baseline` 54/54 KILLED 并写入 `checks/mutants/baseline.json`（commit `b72c36de`）
+- AC3: `pnpm verify`（21/21 PASS，含 `host-boundary`、`doc-maps`、`vendor`）、`pnpm openspec:check` PASS、`pnpm typecheck` PASS
+- AC4: `pnpm test:coverage` 单遍 207 suites 0 fail / 0 skip，补齐 `tests/lib/gates/artifact-gates.spec.mjs` 与 `tests/contracts/defensive-coverage.spec.mjs` 确定性覆盖后 `coverage: PASS (host, 96 file(s))` + `coverage: PASS (client, 31 file(s))`（commits `81ddb51c`、`97790c24`）
+- AC5: 代码/测试提交与独立基线提交均在干净树完成，本卡经 `pnpm backlog:move 2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots --status 已结` 归档收口
+
+## 落地关联
+
+- change: none (direct: adds host-seam integration specs and mutation-baseline corpus with zero product contract change)

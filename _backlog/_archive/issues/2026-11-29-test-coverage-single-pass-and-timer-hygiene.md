@@ -36,7 +36,7 @@ review_note: 0-change test/coverage/CI hygiene; AC1: checks/test/run.mjs; AC2: c
 
 ## 下一步
 
-按 `## 方案与取舍` 顺序落地，跑绿全部验证命令并按 `AC1..AC5` 逐项核销后关闭本卡，随后推进顺位 2 卡 [dsh-agent-loop-host-harness-and-mutant-blindspots](../../issues/2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)。
+按 `## 方案与取舍` 顺序落地，跑绿全部验证命令并按 `AC1..AC5` 逐项核销后关闭本卡，随后推进顺位 2 卡 [dsh-agent-loop-host-harness-and-mutant-blindspots](2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots.md)。
 
 ## 方案与取舍
 
