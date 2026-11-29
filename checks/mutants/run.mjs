@@ -182,7 +182,7 @@ export const MUTANTS = [
     to: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      flags[key] = true;\n      continue;\n    }`,
     alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
     alsoTo: `    if (typeof value === 'boolean') continue;`,
-    suite: 'tests/cli/commands-errors.e2e.mjs',
+    suite: 'tests/cli/command-matrix.spec.mjs',
   },
   {
     id: 'M16',

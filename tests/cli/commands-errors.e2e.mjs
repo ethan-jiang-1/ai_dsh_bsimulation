@@ -277,6 +277,7 @@ test('direct entry rejects valueless export --out without creating a true file',
     env: { ...process.env, DSH_HOME: '' },
   });
   assert.equal(exp.status, 2);
+  assert.match(exp.stderr, /missing --out/);
   assert.equal(fs.existsSync(path.join(scratchCwd, 'true')), false);
 });
 
