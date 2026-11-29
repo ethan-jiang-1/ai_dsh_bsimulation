@@ -17,3 +17,4 @@ opened: 2026-11-29
 |---|---|---|
 | [test-asset-rationality-and-dsh-native.md](test-asset-rationality-and-dsh-native.md) | 主分析（活文档）：全仓测试资产合理性逐项质询、4 项自我纠偏、DSH 7 件原生测试工具取舍矩阵与路线 A/B 架构拍板 | 2026-11-29 |
 | [2026-11-29-dsh-toolkit-and-asset-probes.md](2026-11-29-dsh-toolkit-and-asset-probes.md) | 时点实证记录：206 套件耗时拆解、DSH 7 件工具箱纯 Node 22 导入/启动实测、假 React/裸 sleep/变异体/探针清单 | 2026-11-29 |
+| [2026-11-29-dsh-spikes-and-owner-plan.md](2026-11-29-dsh-spikes-and-owner-plan.md) | 第二轮隔离 Spike 实测：66 插件整机 TestClient.start（4.42s）、真 AgentLoop+BizSim（197ms）、单跑双算覆盖率与大户分拣 | 2026-11-29 |

@@ -14,9 +14,9 @@ intent: 主分析（活文档）：以 owner 视角逐项质疑全仓测试资�
 
 1. **不能拿「E2E 慢」一刀切**：经实证拆解，仓库里「重但完全合理、绝不该砍」的资产（如 `recorded-turn-replay.e2e.mjs` 19.9s 真 host 回放、`pack-install.entry.mjs` 3.6s 真 tarball 安装、`dom-replay.mjs` 6.2s 无模型真 DOM 几何）与「真不合理的算力浪费」（拿 110+ 次子进程跑纯 flag schema、每次测试拉 6 次子进程只为测进程内 `runGate`、CI 对全量 206 套件跑两遍 c8）必须严格区分。
 2. **DSH 原生测试工具箱远比我们此前以为的更易复用**：`vendor/dsh/packages/test-support/` 7 件套中，**6 件可在纯 Node 22（零 Vitest）下直接 `import` 并毫秒级运行**（其中 `dsh-agent-loop-testkit` 108ms 拉起真 `AgentLoop` + `Session` + `SystemPromptRegistry`，零外部依赖）；唯有 `dsh-client-test-runtime` 因同时混用预构建 `vendor/dsh/packages/client/ui-renderer/lib/client.js` 与源码 `vendor/dsh/packages/client/ui-renderer/src/client/scoped-slots.tsx` 造成双 `SlotRendererContext` 单例，需要 Vite/Vitest 的 `vite-tsconfig-paths` 统一解析。
-3. **客户端真运行时的真正岔路口（二选一待拍板）**：
-   - **路线 A（继续单 runner `node --test`）**：沿用已落地的 DSH 预构建 `SlotRegistry` + `SlotCore` + `cordis-plugin-include` + React 18 + `jsdom`（零 Vitest、零第二套 runner），冻结 12 个旧 `hooksRuntime` 假 React 套件增量。
-   - **路线 B（增设极薄的 Vitest `whole-client` 轨道）**：复用 `vendor/dsh` 现成的 `vitest` + `dsh-client-test-runtime` (`TestClient.start`) + `dsh-remote-mock`，直接把 `dsh-base` + `dsh-web-app` + `bizsim-pack/cordis.patch.yml` + `client/client.js` 整机在 jsdom 里秒级拉起，真测试 `ui-workspace` + `ui-sidebar-right` + `locale` + BizSim 跨插件协作，彻底替代手写假 `ctx`。
+3. **两项核心 Spike 全部实测跑通，架构路径已彻底明朗（详见 [2026-11-29-dsh-spikes-and-owner-plan.md](2026-11-29-dsh-spikes-and-owner-plan.md)）**：
+   - **客户端整机真运行时（Spike 1 已证真）**：直接复用 `vendor/dsh/node_modules/.bin/vitest` + `TestClient.start` + `RemoteMock`（零修改 `vendor/dsh`、零装新包），**4.42 秒**即可在 jsdom 中整机拉起 **66 个真实 DSH Web 插件 + BizSim 客户端**，真实渲染 `BizSim`/`Cases`、`mock.assertNoUnmatched()` 零未声明调用、`dispose()` 零泄漏。应作为**独立的极窄整机集成轨道**纳入工程闭环，不再靠手写假 `ctx` 硬撑。
+   - **宿主真实 `AgentLoop` 联调（Spike 2 已证真）**：纯 Node 22 下 `dsh-agent-loop-testkit` + `dsh-loader-smoke` (`runFixtureTurn`) + BizSim 真实 `src/index.js` 仅 **197 毫秒**跑通完整 2 步轮次（`web_search` 命中真实 `tools/pre-execute` → 被 `webEgressDecision` 拦截 → 拒绝消息回流第 2 步 → 真实 `bizsim-host.jsonl` 落盘 `egress.deny`，比 TCP 整机回放快 **100 倍**），直接放进现有 `spec` lane 即可补齐 `src/hitl/`、`src/host/` 零变异盲区。
 
 ---
 
@@ -69,34 +69,40 @@ intent: 主分析（活文档）：以 owner 视角逐项质疑全仓测试资�
 
 ---
 
-## 3. 核心架构抉择：客户端真运行时选「路线 A」还是「路线 B」？
+## 3. Owner 最终架构拍板：三层 DSH 原生证据金字塔
 
-| 维度 | 路线 A：单 Runner (`node --test`) + DSH 预构建运行时 | 路线 B：双 Runner（主干 `node --test` + 独立窄轨 Vitest `whole-client`） |
-|---|---|---|
-| **能覆盖的真实 DSH 接缝** | 真 `SlotRegistry`、真 `SlotCore` 折叠恢复、真 Cordis HMR `dispose()`、真 `cordis-plugin-include` 组合、真 React 18 + `jsdom` | 路线 A 全部能力 **+ 整机真 `ui-workspace` + 真 `ui-sidebar-right` + 真 `ui-session` + 真 `locale` + BizSim 联合装配**（用 `TestClient.start` + `RemoteMock` 彻底替代手写假 `ctx`） |
-| **工程复杂度与维护成本** | **极低**：零新配置文件，零 `devDependencies` 膨胀，沿用统一 `checks/test/run.mjs` 与 `coverage.mjs` | **中等**：需新增一份 `vitest.client.config.ts`（复刻 `vendor/dsh` 的 `vite-tsconfig-paths`），根 `devDependencies` 需加 `@deepseek-ai/dsh-client-test-runtime` / `dsh-web-app` / `dsh-base` / `vitest`，且需在 `lanes.mjs` 注册或独立门禁 |
-| **抓错增量** | 抓槽位契约、HMR 泄漏、bundle patch 漂移、图表/样式逻辑；但 `sidebarRight.openTab` / `uiWorkspace.openSession` / `locale` 协作仍靠轻量桩 | 能零浏览器秒级抓到「DSH 升级改动 `sidebarRight` 生命周期或 `uiWorkspace` 行为导致 BizSim 侧栏/案件页断链」的跨插件真回归（类似此前 `sidebarRight` adopt 竞态） |
-| **推荐时机** | **当下主干默认（保持简洁）** | **值得做一个有界 1 文件试点（spike）验证真实成本**：如果 1 份极简 `vitest.client.config.ts` + 1 个 `whole-client.client.spec.ts` 能在 ~3s 内跑通整机装配且不污染 `node --test` 覆盖率链，就非常值得保留为客户端集成层！ |
+经过 4 项实证 Spike 后，不再存在「要不要二选一」的模糊地带——最优解是**主干保持单 Runner（`node --test`），外加 1 条极窄的整机客户端集成轨（复用 `vendor/dsh` 现成 Vitest）**：
 
----
-
-## 4. 建议落地顺序（定性后拆成 3 张有界 Issue 卡）
-
-1. **Card 1（立即修红 + CI 提速）**：
-   - 将 `checks/test/run.mjs` 改为**单次全量覆盖率采集 + 双作用域（host/client）门禁**，省 ~97s CI 时间；
-   - 补齐本分支高风险未覆盖分支并刷新 `checks/quality/coverage-baseline.json`；
-   - 消灭 `cockpit-settings-client.spec.mjs` 等 6+ 处裸 `setTimeout`（改用 `t.mock.timers` / 事件 Promise）。
-2. **Card 2（E2E 降级瘦身 + 宿主 DSH 原生武装）**：
-   - `command-arity` / `commands-errors` 的 110+ 矩阵通过 `cli.mjs` 导出的 `main(raw)` 降级到 `.spec.mjs`（保留 2–3 条子进程入口冒烟）；
-   - `candidate-plan` / `iteration-binding` / `research` / `failure-rerun` / `human-control` 接入 `advance.mjs` 模板克隆，`grammar-corpus.spec.mjs` 缓存 `baseline(gate)`；
-   - 引入 **`dsh-agent-loop-testkit` + `dsh-llm-replay`** 进程内测试台与 **`dsh-session-snapshot`**，并补齐 `src/hitl/`、`src/host/`、`src/cockpit/projection+studio`、`scripts/bsim/`、`trajectory-diagnose` 的 6–8 个高价值变异体。
-3. **Card 3（客户端整机真运行时试点 + 探针收敛）**：
-   - 做一次有界 Spike：实测路线 B（1 份 `vitest.client.config.ts` + 1 个基于 `TestClient.start` + `RemoteMock` 的 BizSim 整机装配测试）的启动速度与维护代价，再决定留路线 A 还是纳入路线 B；
-   - 将 `dom-replay.mjs` 3 次 Chrome 合并为单次启动以消除 macOS teardown 抖动；给 `dsh-page.mjs` 补齐 `pageerror`/SSE 绊线并收敛重叠的 `probes/e2e/` 脚本。
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│ L3 极薄真浏览器几何 & 真入口（CI 2 条，共 ~6s）                            │
+│  • dom-replay.mjs（合并单次 Chrome ~2.5s：真实像素溢出 + pageerror 绊线）  │
+│  • pack-install.entry.mjs（3.6s：真实 tarball 安装）+ 1 条 full-host 回放 │
+├─────────────────────────────────────────────────────────────────────────┤
+│ L2 DSH 原生整机/宿主真运行时层（零浏览器、零后端、毫秒~4秒级）               │
+│  • 客户端整机：Vitest + TestClient.start + RemoteMock（4.4s 跑 66 真插件） │
+│  • 宿主 AgentLoop：node --test + agent-loop-testkit + runFixtureTurn     │
+│    （~200ms 跑真实 tools/pre-execute、HITL、receipts、bizsim-host.jsonl） │
+│  • 包组合/生命周期：dsh-bundle-composition + dsh-plugin-lifecycle (0.8s) │
+├─────────────────────────────────────────────────────────────────────────┤
+│ L1 极速确定性契约与变异基线（node --test spec + 精简 CLI e2e + 55+ 变异体） │
+│  • 纯逻辑/文法/路由对抗/cli main() 矩阵；旧 12 个 hooksRuntime 冻结增量    │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## 5. 待 Owner 拍板的开放问题
+## 4. Owner 分期落地路线图（4 张高内聚 Issue 卡，按 ROI 严格排序）
 
-1. **路线 A vs 路线 B（客户端整机测试）**：是否愿意给 `TestClient.start` + `dsh-remote-mock` 批一个有界 Spike（只加 1 个独立配置 + 1 个试点用例验证收益与 CI 成本），还是明确坚持全仓单 Runner（`node --test`）？
-2. **Card 1–3 的立项与优先级**：本研究是否现在定性（`已定性`）并直接派生上述 3 张（或合并为 2 张）`_backlog/issues/` 卡进入落地，还是先针对某一项继续深挖试探？
+| 顺位 | 建议立项卡（slug） | 范围与核心交付 | 实测预期收益 |
+|---|---|---|---|
+| **1** | `test-coverage-single-pass-and-timer-hygiene` | ① `checks/test/run.mjs` 改为**单次全量覆盖率采集 + 双作用域（host 85.5% / client 66%）门禁**；② 补齐本分支高风险未覆盖分支并刷新 `coverage-baseline.json` 让 CI 转绿；③ 清除 `cockpit-settings-client.spec.mjs` 等 6+ 处裸 `setTimeout` | **立即修红 CI**；单次 CI 省 **~97s**；消灭全部已知裸 sleep 抖动源 |
+| **2** | `dsh-agent-loop-host-harness-and-mutant-blindspots` | ① 用 `dsh-agent-loop-testkit` + `runFixtureTurn` 在 `tests/lib/host/` 建 `dsh-agent-loop-host.spec.mjs`（~200ms 覆盖真实 `src/index.js` 全钩子）；② 补齐 `src/hitl/`、`src/host/`、`src/cockpit/projection+studio`、`scripts/bsim/doctor`、`trajectory-diagnose` 的 6–8 个定向变异体 | **封堵全仓 5 大零变异盲区**；宿主层测试速度较全栈回放快 **100×** |
+| **3** | `dsh-whole-client-test-harness` | ① 在 `checks/test/` 落 1 份极简 `whole-client.vitest.mjs`（复用 `vendor/dsh` 现成 Vitest，零新依赖）+ 1 个整机测试套件（`TestClient.start` + `RemoteMock` 验证 66 插件挂载、`Cases` 交互、真实 `sidebarRight`/`uiWorkspace`/`locale` 联动、4 项禁用 Chrome 缺席、HMR `dispose()` 零泄漏）；② 接入 CI 与 `dom-replay.mjs` 单次 Chrome 合并 + `dsh-page.mjs` `pageerror` 绊线 | **4.4s 零浏览器真整机回归防线**；macOS Chrome 抖动面降为 1/3；客户端跨插件集成不再靠手写假 `ctx` |
+| **4** | `e2e-demotion-and-fixture-cloning` | ① `command-arity` + `commands-errors` 的 110+ 矩阵通过 `cli.mjs` `main(raw)` 降级到 `.spec.mjs`（留 2–3 条子进程入口冒烟）；② `candidate-plan` / `iteration-binding` / `research` / `failure-rerun` / `human-control` 接入 `advance.mjs` 模板克隆；③ `grammar-corpus.spec.mjs` 缓存 `baseline(gate)` | 全量 `pnpm test` CPU 再降 **~95s**（wall 从 67.5s 压至 **~40s**），`pnpm test:spec` 压至 **~10s** |
+
+---
+
+## 5. 定性状态与下一步
+
+所有技术假设已通过 4 项实证 Spike 闭环（零未验证猜测）。待你确认上述 4 张卡的排序与边界后，即可将本研究题标记为 `已定性`（`pnpm backlog:move 2026-11-29-test-asset-rationality-and-dsh-native --status 已定性`），并按 **Card 1 → Card 2 → Card 3 → Card 4** 逐卡立项推进落地。
