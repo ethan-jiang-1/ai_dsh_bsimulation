@@ -142,8 +142,46 @@ function makeBizSimFetchStub(fetchedUrls: string[]) {
   }) as typeof fetch;
 }
 
+function makeWholeClientMock() {
+  const mutatedSettings: unknown[][] = [];
+  const mock = RemoteMock.create()
+    .load(remoteDefaultResponses)
+    .load({
+      unary: {
+        'session/create': () => ok({ sessionId: 'sess-alpha-1' }),
+      },
+      stream: {
+        'session/follow': openStream([]),
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: {
+              items: [
+                {
+                  workspaceId: 'ws-alpha',
+                  path: '/ws',
+                  title: 'Alpha Project',
+                  sessionIds: [],
+                  createdAt: '2026-11-29T00:00:00.000Z',
+                  updatedAt: '2026-11-29T00:00:00.000Z',
+                },
+              ],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          },
+        ]),
+      },
+    })
+    .unary('settings/mutate', (...args: unknown[]) => {
+      mutatedSettings.push(args);
+      return ok({});
+    });
+  return { mock, mutatedSettings };
+}
+
 describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)', () => {
-  it('mounts the composed 66-plugin roster, switches locale live, opens Cases, asserts zero unmatched RPCs, and disposes cleanly', async () => {
+  it('mounts the composed 66-plugin roster, switches locale live, opens Cases, asserts zero unmatched RPCs, and disposes/remounts cleanly', async () => {
     const { roster, disabledNames } = await composeBizSimWebRoster();
 
     // 1. Dynamically derived disabled chrome rows match cordis.patch.yml and are absent from the assembled roster.
@@ -163,40 +201,9 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const fetchedUrls: string[] = [];
     globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
 
-    const mutatedSettings: unknown[][] = [];
-    const mock = RemoteMock.create()
-      .load(remoteDefaultResponses)
-      .load({
-        unary: {
-          'session/create': () => ok({ sessionId: 'sess-alpha-1' }),
-        },
-        stream: {
-          'session/follow': openStream([]),
-          'workspace/follow': openStream([
-            {
-              type: 'baseline',
-              value: {
-                items: [
-                  {
-                    workspaceId: 'ws-alpha',
-                    path: '/ws',
-                    title: 'Alpha Project',
-                    sessionIds: [],
-                    createdAt: '2026-11-29T00:00:00.000Z',
-                    updatedAt: '2026-11-29T00:00:00.000Z',
-                  },
-                ],
-                archivedSessionIds: [],
-                pinnedSessionIds: [],
-              },
-            },
-          ]),
-        },
-      })
-      .unary('settings/mutate', (...args: unknown[]) => {
-        mutatedSettings.push(args);
-        return ok({});
-      });
+    const { mock, mutatedSettings } = makeWholeClientMock();
+    const hasBizSimStyle = () =>
+      [...document.querySelectorAll('style')].some((style) => style.textContent?.includes('.bsim-'));
     let client: TestClient | undefined;
     try {
       client = await TestClient.start(
@@ -217,8 +224,6 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(Boolean(ctx.locale)).toBe(true);
 
       // BizSim cockpit styles and brand mount into the real DSH Web shell.
-      const hasBizSimStyle = () =>
-        [...document.querySelectorAll('style')].some((style) => style.textContent?.includes('.bsim-'));
       expect(hasBizSimStyle()).toBe(true);
 
       const initialText = document.body.textContent ?? '';
@@ -283,7 +288,41 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
     }
 
-    // 4. Clean dispose leaves zero leaked BizSim <style> tags.
-    expect([...document.querySelectorAll('style')].some((style) => style.textContent?.includes('.bsim-'))).toBe(false);
+    // 4. Clean dispose leaves zero leaked BizSim <style> tags, and a fresh remount succeeds cleanly.
+    expect(hasBizSimStyle()).toBe(false);
+
+    const remountFetchedUrls: string[] = [];
+    globalThis.fetch = makeBizSimFetchStub(remountFetchedUrls);
+    const { mock: mock2 } = makeWholeClientMock();
+    let client2: TestClient | undefined;
+    try {
+      client2 = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React) as unknown as Record<string, unknown>,
+          },
+        },
+        mock2,
+        { mount: true },
+      );
+
+      const ctx2 = client2.ctx as Record<string, any>;
+      expect(hasBizSimStyle()).toBe(true);
+      expect(document.body.textContent ?? '').toContain('BizSim');
+      expect(ctx2.locale.bind('bizsim')('brief.title')).toBe('Decision brief');
+
+      await waitForCondition(
+        () => remountFetchedUrls.some((u) => u.includes('/bizsim/projection')) && (document.body.textContent ?? '').includes('Brief'),
+        4000,
+        'remount initial session + BizSim right-sidebar hub settle',
+      );
+      mock2.assertNoUnmatched();
+    } finally {
+      await client2?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+
+    expect(hasBizSimStyle()).toBe(false);
   });
 });

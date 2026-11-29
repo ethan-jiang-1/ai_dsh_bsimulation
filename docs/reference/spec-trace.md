@@ -48,7 +48,7 @@ block instead of scanning the whole table.
 | cockpit | A read-only open retires prior blank viewers | `tests/lib/host/host-workspace.spec.mjs` :: enterSession view retires a prior blank viewer and leaves the owner session |
 | cockpit | A closed run with FINAL is summarized as delivered | `tests/lib/cockpit/cockpit-process.spec.mjs` :: a closed run with FINAL is summarized as delivered even after a gate exception |
 | cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
-| deployment | A command acts on the target it declares | `tests/cli/command-arity.e2e.mjs` :: every command refuses a positional it does not take |
+| deployment | A command acts on the target it declares | `tests/cli/command-matrix.spec.mjs` :: every command refuses a positional it does not take |
 | run-gates | The drift warning covers every shipped reference file | `tests/lib/run/run.spec.mjs` :: the drift check covers every reference file the pack ships |
 | deployment | The purge audit lands in the run set or the purge fails | `tests/lib/case/case-archive.spec.mjs` :: purge refuses a symlinked audit file and keeps the case |
 | host-boundary | A present event serves every readable case | `tests/lib/host/host-receipt.spec.mjs` :: a read-only case in a batch does not cost the other cases their receipt |
@@ -120,7 +120,7 @@ block instead of scanning the whole table.
 | decision-brief | The brief region marker is structure, never a mention | `tests/lib/gates/brief.e2e.mjs` :: writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief |
 | decision-brief | A brief scalar is a single line | `tests/lib/gates/brief.e2e.mjs` :: a multi-line brief scalar is either rejected or rendered as a readable document |
 | decision-brief | Brief rendering normalizes gap routes, omits empty verified-crux noise, and syncs confirmed decisions | `tests/lib/gates/brief.e2e.mjs` :: brief render avoids double route prefix, contradictory decisions recorded, and verified no-owner noise |
-| deployment | A command validates its flags and paths before acting | `tests/cli/commands-errors.e2e.mjs` :: every registered command declares and enforces its flag schema |
+| deployment | A command validates its flags and paths before acting | `tests/cli/command-matrix.spec.mjs` :: every registered command declares and enforces its flag schema |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.e2e.mjs` :: init and index refuse to write inside the pack |
@@ -132,7 +132,7 @@ block instead of scanning the whole table.
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.e2e.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
 | deployment | A fresh home inherits the user environment references | `tests/lib/host/host-credentials.spec.mjs` :: a fresh home inherits the default home model credential |
 | deployment | Credential inheritance respects its boundaries | `tests/lib/host/host-credentials.spec.mjs` :: an already configured reference is never overwritten |
-| deployment | Destructive CLI commands declare destructive mode and reject ambient defaults | `tests/cli/commands-errors.e2e.mjs` :: destructive commands declare destructive:true and never fall back to ambient DSH_HOME or BSIM_WORKSPACE |
+| deployment | Destructive CLI commands declare destructive mode and reject ambient defaults | `tests/cli/command-matrix.spec.mjs` :: destructive commands declare destructive:true and never fall back to ambient DSH_HOME or BSIM_WORKSPACE |
 | distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.mjs` :: 68 names the six axes with an owner each |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/gates/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/checks/release/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |

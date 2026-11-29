@@ -247,7 +247,11 @@
     },
     "tests/cli/command-arity.e2e.mjs": {
       "lane": "e2e",
-      "tests": 2
+      "tests": 1
+    },
+    "tests/cli/command-matrix.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",

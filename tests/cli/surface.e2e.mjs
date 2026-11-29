@@ -9,8 +9,12 @@ import {
   CLI,
   advanceViaCli,
   bsim,
+  cachedCliTemplate,
   initViaCli,
+  reviewedViaCli,
+  runCliInProcess,
   seedReviewed,
+  syncEvidenceHeaders,
   workspaceOf,
   writeAssessment,
   writeBasis,
@@ -26,6 +30,13 @@ function tempRun(type = 'quick_review') {
 
 function advance(runDir, phases) {
   return advanceViaCli(runDir, phases);
+}
+
+function simulatedStressRun() {
+  return cachedCliTemplate('surface:simulated-stress', () => {
+    const runDir = initViaCli('stress_test', { seed: true });
+    return advanceViaCli(runDir, ['framed', 'basis', 'simulated']);
+  });
 }
 
 test('help lists every command', () => {
@@ -110,19 +121,17 @@ test('advance blocks a blank Basis, then accepts a filled run', () => {
 // The no-FINAL close refusal lives in tests/cli/lifecycle.e2e.mjs
 // ("reviewed without FINAL stays reviewed"); this is the distinct case where
 // FINAL exists but the H2 disposition row does not.
-test('FINAL without a candidate_disposition row still cannot close', () => {
-  const runDir = tempRun();
-  seedReviewed(runDir);
-  advance(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
+test('FINAL without a candidate_disposition row still cannot close', async () => {
+  const runDir = reviewedViaCli('quick_review');
   writeFinal(runDir);
 
-  const withoutDisposition = bsim(['advance', runDir, '--to', 'closed']);
+  const withoutDisposition = await runCliInProcess(['advance', runDir, '--to', 'closed']);
   assert.equal(withoutDisposition.status, 2);
   assert.match(withoutDisposition.stderr, /candidate_disposition|H2/);
   assert.equal(readState(runDir).phase, 'reviewed');
 });
 
-test('a hand-edited state.json is caught by the structure gate', () => {
+test('a hand-edited state.json is caught by the structure gate', async () => {
   const runDir = tempRun();
   seedReviewed(runDir);
   const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
@@ -130,7 +139,7 @@ test('a hand-edited state.json is caught by the structure gate', () => {
   state.phase = 'simulated';
   fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 
-  const result = bsim(['check', runDir, '--gate', 'structure']);
+  const result = await runCliInProcess(['check', runDir, '--gate', 'structure']);
   assert.equal(result.status, 1);
   const text = result.stdout;
   assert.match(text, /CURRENT\.md is not derived from state\.json/);
@@ -140,22 +149,20 @@ test('a hand-edited state.json is caught by the structure gate', () => {
   assert.notEqual(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
 });
 
-test('advance refuses a phase jump and leaves state unchanged', () => {
+test('advance refuses a phase jump and leaves state unchanged', async () => {
   const runDir = tempRun();
   const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
-  const result = bsim(['advance', runDir, '--to', 'closed']);
+  const result = await runCliInProcess(['advance', runDir, '--to', 'closed']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /illegal transition/);
   assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
   assert.equal(readState(runDir).phase, 'intake');
 });
 
-test('stress_test cannot reach reviewed without panel and PEV', () => {
-  const runDir = tempRun('stress_test');
-  seedReviewed(runDir);
-  advance(runDir, ['framed', 'basis', 'simulated']);
+test('stress_test cannot reach reviewed without panel and PEV', async () => {
+  const runDir = simulatedStressRun();
 
-  const blocked = bsim(['advance', runDir, '--to', 'reviewed']);
+  const blocked = await runCliInProcess(['advance', runDir, '--to', 'reviewed']);
   assert.equal(blocked.status, 2);
   assert.match(blocked.stderr, /panel/);
   assert.match(blocked.stderr, /pev/);
@@ -163,59 +170,60 @@ test('stress_test cannot reach reviewed without panel and PEV', () => {
 
   writePanel(runDir);
   writePevLane(runDir, 'pev/a', 1, 'pass');
-  advance(runDir, ['reviewed']);
+  syncEvidenceHeaders(runDir);
+  assert.equal((await runCliInProcess(['advance', runDir, '--to', 'reviewed'])).status, 0);
 
   writePevLane(runDir, 'pev/a', 2, 'fail');
-  const regressed = bsim(['advance', runDir, '--to', 'closed']);
+  const regressed = await runCliInProcess(['advance', runDir, '--to', 'closed']);
   assert.equal(regressed.status, 2);
   assert.match(regressed.stderr, /pev/);
   assert.equal(readState(runDir).phase, 'reviewed');
 });
 
-test('decide records who supplied the decision', () => {
+test('decide records who supplied the decision', async () => {
   const runDir = tempRun();
   const file = path.join(runDir, 'decisions/DECISIONS.md');
 
-  const operator = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
+  const operator = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
   assert.equal(operator.status, 0);
   assert.match(fs.readFileSync(file, 'utf8'), /\| operator \|/);
 
   const before = fs.readFileSync(file, 'utf8');
-  const robot = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'robot']);
+  const robot = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'robot']);
   assert.equal(robot.status, 2, 'an unknown owner is a usage error');
   assert.match(robot.stderr, /unknown decision owner/);
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a rejected decision must not be recorded');
 
-  const human = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']);
+  const human = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']);
   assert.equal(human.status, 0);
   assert.match(fs.readFileSync(file, 'utf8'), /\| user \|/);
 });
 
-test('session link, feedback, trace, and the trace gate are wired', () => {
+test('session link, feedback, trace, and the trace gate are wired', async () => {
   const runDir = tempRun();
 
-  const session = bsim(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
+  const session = await runCliInProcess(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
   assert.equal(session.status, 0);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
 
-  const stolen = bsim(['session', runDir, '--id', 'session-other-5678'], { DSH_HOME: '' });
+  const stolen = await runCliInProcess(['session', runDir, '--id', 'session-other-5678'], { DSH_HOME: '' });
   assert.notEqual(stolen.status, 0, 'a different session must not replace the owner');
   assert.match(stolen.stderr, /already linked to session-test-1234/);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
 
   const linkedRevision = readState(runDir).revision;
-  const repeat = bsim(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
+  const repeat = await runCliInProcess(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
   assert.equal(repeat.status, 0, repeat.stderr);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
   assert.equal(readState(runDir).revision, linkedRevision, 'repeating the same id is a no-op');
 
-  const feedback = bsim(['feedback', runDir, '--text', 'The churn assumption needs a source.', '--source', 'human', '--disposition', 'deferred']);
+  const feedback = await runCliInProcess(['feedback', runDir, '--text', 'The churn assumption needs a source.', '--source', 'human', '--disposition', 'deferred']);
   assert.equal(feedback.status, 0);
   const ledger = fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8');
   assert.match(ledger, /churn assumption/);
   assert.match(ledger, /session-test-1234/);
 
-  const trace = bsim(['trace', runDir]);
+  const trace = await runCliInProcess(['trace', runDir]);
   assert.equal(trace.status, 0);
   assert.match(trace.stdout, /# TRACE/);
   assert.match(trace.stdout, /session-test-1234/);
@@ -247,30 +255,30 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
     fs.writeFileSync(path.join(childDir, 'session.v4.jsonl'), `${childEvents.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
   }
 
-  const checked = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  const checked = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
   assert.match(checked.stdout, /PASS trace/);
 
-  const facts = bsim(['trace', runDir, '--json'], { DSH_HOME: home });
+  const facts = await runCliInProcess(['trace', runDir, '--json'], { DSH_HOME: home });
   assert.equal(facts.status, 0, facts.stderr);
   const parsed = JSON.parse(facts.stdout);
   assert.equal(parsed.summary.counts.turns, 1);
   assert.equal(parsed.summary.agentPreset, 'lead');
 
-  const timeline = bsim(['trace', runDir, '--events'], { DSH_HOME: home });
+  const timeline = await runCliInProcess(['trace', runDir, '--events'], { DSH_HOME: home });
   assert.equal(timeline.status, 0, timeline.stderr);
   assert.match(timeline.stdout, /assistant\/message/);
   assert.match(timeline.stdout, /turn\/end/);
   assert.match(timeline.stdout, /^2026-10-22T10:00:00\.000Z assistant\/message/m, 'the timeline carries full ISO instants, not bare times');
 
-  const emptyHome = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: path.join(path.dirname(runDir), 'empty-home') });
+  const emptyHome = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: path.join(path.dirname(runDir), 'empty-home') });
   assert.equal(emptyHome.status, 1);
   assert.match(emptyHome.stdout, /FAIL trace/);
 });
 
-test('trace --orphans lists workspace sessions the run does not link', () => {
+test('trace --orphans lists workspace sessions the run does not link', async () => {
   const runDir = tempRun();
-  bsim(['session', runDir, '--id', 'session-orph-0001'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-orph-0001'], { DSH_HOME: '' });
   const home = path.join(path.dirname(runDir), 'orphans-home');
   for (const [id, cwd] of [
     ['session-orph-0001', runDir],
@@ -286,13 +294,13 @@ test('trace --orphans lists workspace sessions the run does not link', () => {
     fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
   }
 
-  const result = bsim(['trace', runDir, '--orphans'], { DSH_HOME: home });
+  const result = await runCliInProcess(['trace', runDir, '--orphans'], { DSH_HOME: home });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /^session-orph-0002  /m);
   assert.doesNotMatch(result.stdout, /session-orph-0003/);
   assert.match(result.stdout, /the run links session-orph-0001/, 'the summary names the linked session');
 
-  const json = bsim(['trace', runDir, '--orphans', '--json'], { DSH_HOME: home });
+  const json = await runCliInProcess(['trace', runDir, '--orphans', '--json'], { DSH_HOME: home });
   assert.equal(json.status, 0, json.stderr);
   const report = JSON.parse(json.stdout);
   assert.equal(report.linked_session_id, 'session-orph-0001');
@@ -300,14 +308,14 @@ test('trace --orphans lists workspace sessions the run does not link', () => {
   assert.deepEqual(report.orphans.map((row) => row.id), ['session-orph-0002']);
   assert.match(report.orphans[0].mtime, /^\d{4}-\d{2}-\d{2}T/);
 
-  const noHome = bsim(['trace', runDir, '--orphans'], { DSH_HOME: '' });
+  const noHome = await runCliInProcess(['trace', runDir, '--orphans'], { DSH_HOME: '' });
   assert.equal(noHome.status, 2);
   assert.match(noHome.stderr, /DSH_HOME/);
 });
 
-test('trace gate rejects a log without a completed assistant turn', () => {
+test('trace gate rejects a log without a completed assistant turn', async () => {
   const runDir = tempRun();
-  bsim(['session', runDir, '--id', 'session-test-9999'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-test-9999'], { DSH_HOME: '' });
   const home = path.join(path.dirname(runDir), 'home');
   const sessionDir = path.join(home, 'sessions', '--test-group--', 'session-test-9999');
   fs.mkdirSync(sessionDir, { recursive: true });
@@ -318,7 +326,7 @@ test('trace gate rejects a log without a completed assistant turn', () => {
   ];
   fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 
-  const result = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  const result = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /turn\/end/);
 });
@@ -347,20 +355,20 @@ test('two concurrent decide calls get distinct ids', async () => {
   assert.equal(fs.existsSync(path.join(runDir, '.bsim.lock')), false);
 });
 
-test('the CLI rejects a missing value and an unknown flag', () => {
+test('the CLI rejects a missing value and an unknown flag', async () => {
   const runDir = tempRun();
 
-  const missingOption = bsim(['decide', runDir, '--type', 'frame_run']);
+  const missingOption = await runCliInProcess(['decide', runDir, '--type', 'frame_run']);
   assert.equal(missingOption.status, 2);
   assert.match(missingOption.stderr, /missing --option/);
 
-  const unknownFlag = bsim(['status', runDir, '--bogus']);
+  const unknownFlag = await runCliInProcess(['status', runDir, '--bogus']);
   assert.equal(unknownFlag.status, 2);
   assert.match(unknownFlag.stderr, /unknown flag/);
 
   const sibling = path.join(path.dirname(runDir), 'second');
   fs.mkdirSync(sibling, { recursive: true });
-  const missingBp = bsim(['init', '--workspace', sibling, '--type', 'quick_review']);
+  const missingBp = await runCliInProcess(['init', '--workspace', sibling, '--type', 'quick_review']);
   assert.equal(missingBp.status, 2);
   assert.match(missingBp.stderr, /missing --bp/);
   assert.equal(fs.existsSync(path.join(sibling, 'runs')), false, 'a rejected init must not create the run set');
@@ -369,67 +377,67 @@ test('the CLI rejects a missing value and an unknown flag', () => {
   assert.equal(/undefined/.test(ledger), false, 'a rejected decide must not write a row');
 });
 
-test('decide and feedback reject values outside their enums', () => {
+test('decide and feedback reject values outside their enums', async () => {
   const runDir = tempRun();
   const decisions = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
 
-  const badType = bsim(['decide', runDir, '--type', 'robot_decision', '--option', 'x']);
+  const badType = await runCliInProcess(['decide', runDir, '--type', 'robot_decision', '--option', 'x']);
   assert.equal(badType.status, 2);
   assert.match(badType.stderr, /unknown decision type/);
   assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), decisions);
 
-  const badSource = bsim(['feedback', runDir, '--text', 'x', '--source', 'robot']);
+  const badSource = await runCliInProcess(['feedback', runDir, '--text', 'x', '--source', 'robot']);
   assert.equal(badSource.status, 2);
   assert.match(badSource.stderr, /unknown feedback source/);
 
-  const badDisposition = bsim(['feedback', runDir, '--text', 'x', '--disposition', 'banana']);
+  const badDisposition = await runCliInProcess(['feedback', runDir, '--text', 'x', '--disposition', 'banana']);
   assert.equal(badDisposition.status, 2);
   assert.match(badDisposition.stderr, /unknown feedback disposition/);
   assert.doesNotMatch(fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8'), /banana/);
 });
 
-test('a candidate_disposition at intake is rejected and seeds no H2 row', () => {
+test('a candidate_disposition at intake is rejected and seeds no H2 row', async () => {
   const runDir = tempRun();
   const before = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
-  const result = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']);
+  const result = await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /recorded at reviewed or validated/);
   assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), before);
 });
 
-test('a closed run rejects a new decision and keeps its status', () => {
+test('a closed run rejects a new decision and keeps its status', async () => {
   const runDir = tempRun();
   mutateState(runDir, (state) => {
     state.phase = 'closed';
     state.status = 'accepted_working_view';
   });
-  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']);
+  const result = await runCliInProcess(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /closed run/);
   assert.equal(readState(runDir).status, 'accepted_working_view');
 });
 
-test('status warns when the run manual drifts from the pack', () => {
+test('status warns when the run manual drifts from the pack', async () => {
   const runDir = tempRun();
   fs.appendFileSync(path.join(runDir, 'AGENTS.md'), '\nold rule\n');
-  const result = bsim(['status', runDir]);
+  const result = await runCliInProcess(['status', runDir]);
   assert.equal(result.status, 0);
   assert.match(result.stderr, /run manual does not match the pack/);
 });
 
-test('a failed check on a missing run leaves no directory', () => {
+test('a failed check on a missing run leaves no directory', async () => {
   const runDir = tempRun();
   const missing = path.join(path.dirname(runDir), 'typo-run');
-  const result = bsim(['check', missing, '--gate', 'structure']);
+  const result = await runCliInProcess(['check', missing, '--gate', 'structure']);
   assert.equal(result.status, 1);
   assert.equal(fs.existsSync(missing), false, 'a checker must not create a run-shaped path to audit a typo');
 });
 
-test('a gate that hits an fs error is a FAIL with an audit row', () => {
+test('a gate that hits an fs error is a FAIL with an audit row', async () => {
   const runDir = tempRun();
   const basis = path.join(runDir, 'basis/BASIS.md');
   fs.mkdirSync(basis);
-  const result = bsim(['check', runDir, '--gate', 'basis']);
+  const result = await runCliInProcess(['check', runDir, '--gate', 'basis']);
   assert.equal(result.status, 1);
   assert.match(result.stdout, /^FAIL basis/m);
   assert.match(result.stdout, /gate crashed|EISDIR/);
@@ -455,91 +463,91 @@ function writeSessionLog(home, id, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 }
 
-test('trace gate rejects a failed last turn and a missing cwd', () => {
+test('trace gate rejects a failed last turn and a missing cwd', async () => {
   const runDir = tempRun();
   const home = path.join(path.dirname(runDir), 'home-trace-fail');
-  bsim(['session', runDir, '--id', 'session-fail-0001'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-fail-0001'], { DSH_HOME: '' });
   writeSessionLog(home, 'session-fail-0001', sessionEvents('session-fail-0001', runDir, 'turn/failed'));
-  const failed = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  const failed = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /last turn ended as failed/);
 
   writeSessionLog(home, 'session-fail-0001', sessionEvents('session-fail-0001', undefined, 'turn/end'));
-  const noCwd = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  const noCwd = await runCliInProcess(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.equal(noCwd.status, 1);
   assert.match(noCwd.stdout, /has no session\.cwd/);
 });
 
-test('session refuses to link a log it cannot find when DSH_HOME is set', () => {
+test('session refuses to link a log it cannot find when DSH_HOME is set', async () => {
   const runDir = tempRun();
   const home = path.join(path.dirname(runDir), 'empty-home');
   fs.mkdirSync(path.join(home, 'sessions'), { recursive: true });
-  const result = bsim(['session', runDir, '--id', 'session-missing-0001'], { DSH_HOME: home });
+  const result = await runCliInProcess(['session', runDir, '--id', 'session-missing-0001'], { DSH_HOME: home });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /refusing to link an unverified session/);
   assert.equal(readState(runDir).session_id, null);
 });
 
-test('trace warns when its session belongs to another run', () => {
+test('trace warns when its session belongs to another run', async () => {
   const runDir = tempRun();
   const home = path.join(path.dirname(runDir), 'home-mismatch');
   const other = path.join(path.dirname(runDir), 'other-run');
   fs.mkdirSync(other, { recursive: true });
   writeSessionLog(home, 'session-other-0001', sessionEvents('session-other-0001', other));
-  bsim(['session', runDir, '--id', 'session-other-0001'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-other-0001'], { DSH_HOME: '' });
 
-  const text = bsim(['trace', runDir], { DSH_HOME: home });
+  const text = await runCliInProcess(['trace', runDir], { DSH_HOME: home });
   assert.equal(text.status, 0, text.stderr);
   assert.match(text.stdout, /WARNING: this session belongs to/);
   assert.match(text.stdout, /NOT this run's/);
 
-  const json = JSON.parse(bsim(['trace', runDir, '--json'], { DSH_HOME: home }).stdout);
+  const json = JSON.parse((await runCliInProcess(['trace', runDir, '--json'], { DSH_HOME: home })).stdout);
   assert.equal(json.cwdMismatch, true);
 
-  const events = bsim(['trace', runDir, '--events'], { DSH_HOME: home });
+  const events = await runCliInProcess(['trace', runDir, '--events'], { DSH_HOME: home });
   assert.equal(events.status, 0);
   assert.match(events.stderr, /NOT this run's/);
 });
 
-test('trace --events names a missing DSH_HOME instead of an empty replay', () => {
+test('trace --events names a missing DSH_HOME instead of an empty replay', async () => {
   const runDir = tempRun();
-  bsim(['session', runDir, '--id', 'session-unset-0001'], { DSH_HOME: '' });
-  const result = bsim(['trace', runDir, '--events'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-unset-0001'], { DSH_HOME: '' });
+  const result = await runCliInProcess(['trace', runDir, '--events'], { DSH_HOME: '' });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /DSH_HOME is unset/);
 });
 
-test('block refuses closed, blocked, and superseded runs', () => {
+test('block refuses closed, blocked, and superseded runs', async () => {
   const runDir = tempRun();
-  assert.equal(bsim(['block', runDir, '--reason', 'need a human']).status, 0);
+  assert.equal((await runCliInProcess(['block', runDir, '--reason', 'need a human'])).status, 0);
   mutateState(runDir, (state) => { state.status = 'blocked'; });
-  const again = bsim(['block', runDir, '--reason', 'again']);
+  const again = await runCliInProcess(['block', runDir, '--reason', 'again']);
   assert.equal(again.status, 2);
   assert.match(again.stderr, /already blocked/);
   mutateState(runDir, (state) => { state.phase = 'closed'; });
-  assert.match(bsim(['block', runDir, '--reason', 'x']).stderr, /closed run/);
+  assert.match((await runCliInProcess(['block', runDir, '--reason', 'x'])).stderr, /closed run/);
   mutateState(runDir, (state) => { state.phase = 'intake'; state.status = 'superseded'; });
-  assert.match(bsim(['block', runDir, '--reason', 'x']).stderr, /superseded/);
+  assert.match((await runCliInProcess(['block', runDir, '--reason', 'x'])).stderr, /superseded/);
 });
 
-test('trace --events names no link, unset home, missing log, and a bad tail', () => {
+test('trace --events names no link, unset home, missing log, and a bad tail', async () => {
   const runDir = tempRun();
   mutateState(runDir, (state) => { state.session_id = null; });
-  const none = bsim(['trace', runDir, '--events']);
+  const none = await runCliInProcess(['trace', runDir, '--events']);
   assert.equal(none.status, 0);
   assert.match(none.stdout, /no session linked/);
-  bsim(['session', runDir, '--id', 'session-events-0001'], { DSH_HOME: '' });
-  const unset = bsim(['trace', runDir, '--events'], { DSH_HOME: '' });
+  await runCliInProcess(['session', runDir, '--id', 'session-events-0001'], { DSH_HOME: '' });
+  const unset = await runCliInProcess(['trace', runDir, '--events'], { DSH_HOME: '' });
   assert.equal(unset.status, 2);
   assert.match(unset.stderr, /DSH_HOME is unset/);
-  const empty = bsim(['trace', runDir, '--events'], { DSH_HOME: path.join(path.dirname(runDir), 'no-home') });
+  const empty = await runCliInProcess(['trace', runDir, '--events'], { DSH_HOME: path.join(path.dirname(runDir), 'no-home') });
   assert.equal(empty.status, 2);
   assert.match(empty.stderr, /not found/);
   const home = path.join(path.dirname(runDir), 'events-home');
   const dir = path.join(home, 'sessions', '--group--', 'session-events-0001');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: 'session-events-0001', cwd: runDir })}\n`);
-  const tail = bsim(['trace', runDir, '--events', '--tail', '0'], { DSH_HOME: home });
+  const tail = await runCliInProcess(['trace', runDir, '--events', '--tail', '0'], { DSH_HOME: home });
   assert.equal(tail.status, 2);
   assert.match(tail.stderr, /positive integer/);
 });

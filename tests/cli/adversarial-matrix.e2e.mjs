@@ -7,9 +7,9 @@ import { sha256 } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
 import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.mjs';
 import { CORRUPT_JSON, createAdversarialWorld } from '../helpers/adversarial.mjs';
-import { bsim } from '../helpers/run.mjs';
+import { bsim, runCliInProcess } from '../helpers/run.mjs';
 
-test('auto-enumerated CLI COMMANDS reject hostile targets without touching outside or ambient canaries', () => {
+test('auto-enumerated CLI COMMANDS reject hostile targets without touching outside or ambient canaries', async () => {
   const world = createAdversarialWorld();
   const snap = world.snapshot();
 
@@ -73,7 +73,7 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
 
   for (const [name, invocations] of Object.entries(HOSTILE_VECTORS)) {
     for (const argv of invocations) {
-      const res = bsim(argv, env);
+      const res = await runCliInProcess(argv, env);
       assert.notEqual(res.status, 0, `${name} (${argv.join(' ')}) must fail closed on hostile input`);
       world.assertIntact(snap, `CLI ${name} (${argv.join(' ')})`);
     }
@@ -81,17 +81,17 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
   assert.equal(fs.existsSync(path.join(freshWs, 'runs')), false, 'refused migrate-case must not create target runs/');
 });
 
-test('sibling command families enforce symmetric refusal matrices and leave canaries intact', () => {
+test('sibling command families enforce symmetric refusal matrices and leave canaries intact', async () => {
   const world = createAdversarialWorld();
   const snap = world.snapshot();
 
   const validTar = path.join(world.root, 'sibling-seed.tar');
-  assert.equal(bsim(['export', world.runDir, '--out', validTar]).status, 0);
+  assert.equal((await runCliInProcess(['export', world.runDir, '--out', validTar])).status, 0);
 
   // 1. archive vs restore vs purge on symlinked/non-dir/.archive symlink
-  const archRes = bsim(['archive', world.linkCase, '--yes']);
-  const restRes = bsim(['restore', world.linkCase]);
-  const purgeRes = bsim(['purge', world.linkCase, '--id', 'case-run', '--yes']);
+  const archRes = await runCliInProcess(['archive', world.linkCase, '--yes']);
+  const restRes = await runCliInProcess(['restore', world.linkCase]);
+  const purgeRes = await runCliInProcess(['purge', world.linkCase, '--id', 'case-run', '--yes']);
   assert.notEqual(archRes.status, 0);
   assert.notEqual(restRes.status, 0);
   assert.notEqual(purgeRes.status, 0);
@@ -101,8 +101,8 @@ test('sibling command families enforce symmetric refusal matrices and leave cana
   fs.mkdirSync(path.join(archLinkWs, 'runs'), { recursive: true });
   const linkArchive = path.join(archLinkWs, 'runs', '.archive');
   fs.symlinkSync(world.outsideDir, linkArchive, 'dir');
-  assert.notEqual(bsim(['restore', path.join(linkArchive, 'case-run')]).status, 0);
-  assert.notEqual(bsim(['purge', path.join(linkArchive, 'case-run'), '--id', 'case-run', '--yes']).status, 0);
+  assert.notEqual((await runCliInProcess(['restore', path.join(linkArchive, 'case-run')])).status, 0);
+  assert.notEqual((await runCliInProcess(['purge', path.join(linkArchive, 'case-run'), '--id', 'case-run', '--yes'])).status, 0);
 
   // 2. adopt vs migrate-case vs import on symlinked workspace/parent and protected home/pack
   const protectedTarget = path.join(world.ambientHome, 'bizsim', 'case-illegal');
@@ -117,7 +117,7 @@ test('sibling command families enforce symmetric refusal matrices and leave cana
     ['migrate-case protected root', ['migrate-case', world.runDir, protectedTarget]],
     ['import protected root', ['import', validTar, protectedTarget]],
   ]) {
-    const r = bsim(argv, { DSH_HOME: world.ambientHome, BSIM_HOME: world.ambientHome });
+    const r = await runCliInProcess(argv, { DSH_HOME: world.ambientHome, BSIM_HOME: world.ambientHome });
     assert.notEqual(r.status, 0, `${label} must refuse`);
   }
   assert.equal(fs.existsSync(path.join(freshWs, 'runs')), false);
@@ -131,23 +131,23 @@ test('sibling command families enforce symmetric refusal matrices and leave cana
     ['export symlink parent', ['export', world.runDir, '--out', path.join(world.linkParent, 'out.tar')]],
     ['pack symlink parent', ['pack', world.runDir, '--out', path.join(world.linkParent, 'out.md')]],
   ]) {
-    const r = bsim(argv);
+    const r = await runCliInProcess(argv);
     assert.notEqual(r.status, 0, `${label} must refuse`);
   }
 
-  // 4. clean vs uninstall refuse ambient env fallback symmetrically
+  // 4. clean vs uninstall refuse ambient env fallback symmetrically (direct subprocess smoke)
   const env = {
     DSH_HOME: world.ambientHome,
     BSIM_HOME: world.ambientHome,
     BSIM_WORKSPACE: world.ambientWs,
   };
   assert.equal(bsim(['clean', '--yes'], env).status, 2);
-  assert.equal(bsim(['uninstall'], env).status, 2);
+  assert.equal((await runCliInProcess(['uninstall'], env)).status, 2);
 
   world.assertIntact(snap, 'sibling differential matrix');
 });
 
-test('corrupted state.json variants fail closed across state-reading commands', () => {
+test('corrupted state.json variants fail closed across state-reading commands', async () => {
   const world = createAdversarialWorld();
   const snap = world.snapshot();
 
@@ -163,7 +163,7 @@ test('corrupted state.json variants fail closed across state-reading commands', 
       ['export', ws, '--out', path.join(world.outsideDir, 'never.tar')],
       ['archive', ws, '--yes'],
     ]) {
-      const r = bsim(argv);
+      const r = await runCliInProcess(argv);
       assert.notEqual(r.status, 0, `${kind} state.json must make ${argv[0]} fail closed`);
     }
   }
@@ -171,7 +171,7 @@ test('corrupted state.json variants fail closed across state-reading commands', 
   world.assertIntact(snap, 'corrupted state.json matrix');
 });
 
-test('calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError', () => {
+test('calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError', async () => {
   const world = createAdversarialWorld();
   const snap = world.snapshot();
 
@@ -182,7 +182,7 @@ test('calc, research, and import fail with explicit object-JSON errors on null J
   fs.writeFileSync(path.join(calcRun, 'scenarios/model.json'), 'null\n', 'utf8');
   fs.mkdirSync(path.join(calcRun, 'basis'), { recursive: true });
   fs.writeFileSync(path.join(calcRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
-  const calcRes = bsim(['calc', calcRun]);
+  const calcRes = await runCliInProcess(['calc', calcRun]);
   assert.equal(calcRes.status, 2);
   assert.match(calcRes.stderr, /must be a JSON object/);
   assert.doesNotMatch(calcRes.stderr, /Cannot read properties of null/);
@@ -200,7 +200,7 @@ test('calc, research, and import fail with explicit object-JSON errors on null J
   fs.mkdirSync(path.join(resRun, 'basis'), { recursive: true });
   fs.writeFileSync(path.join(resRun, 'basis/sources.json'), JSON.stringify({ schema: 1, sources: [] }), 'utf8');
   fs.writeFileSync(path.join(resRun, 'research/results.json'), 'null\n', 'utf8');
-  const recRes = bsim([
+  const recRes = await runCliInProcess([
     'research', 'record', resRun,
     '--url', 'https://example.com',
     '--sha256', 'a'.repeat(64),
@@ -239,7 +239,7 @@ test('calc, research, and import fail with explicit object-JSON errors on null J
   world.assertIntact(snap, 'calc/research/import null JSON');
 });
 
-test('bsim digest refuses corrupt state.json and non-object sources.json', () => {
+test('bsim digest refuses corrupt state.json and non-object sources.json', async () => {
   const world = createAdversarialWorld();
   const snap = world.snapshot();
 
@@ -249,7 +249,7 @@ test('bsim digest refuses corrupt state.json and non-object sources.json', () =>
   fs.writeFileSync(path.join(corruptStateRun, 'basis/BASIS.md'), '# Basis\n', 'utf8');
   fs.writeFileSync(path.join(corruptStateRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
   fs.writeFileSync(path.join(corruptStateRun, 'state.json'), '{bad json', 'utf8');
-  const stateFail = bsim(['digest', corruptStateRun]);
+  const stateFail = await runCliInProcess(['digest', corruptStateRun]);
   assert.notEqual(stateFail.status, 0);
 
   const nullSourcesRun = path.join(world.root, 'digest-null-sources', 'runs', 'case-digest-sources');
@@ -258,7 +258,7 @@ test('bsim digest refuses corrupt state.json and non-object sources.json', () =>
   fs.writeFileSync(path.join(nullSourcesRun, 'basis/BASIS.md'), '# Basis\n', 'utf8');
   fs.writeFileSync(path.join(nullSourcesRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
   fs.writeFileSync(path.join(nullSourcesRun, 'basis/sources.json'), 'null\n', 'utf8');
-  const sourcesFail = bsim(['digest', nullSourcesRun]);
+  const sourcesFail = await runCliInProcess(['digest', nullSourcesRun]);
   assert.notEqual(sourcesFail.status, 0);
   assert.match(sourcesFail.stderr, /must be a JSON object/);
 
