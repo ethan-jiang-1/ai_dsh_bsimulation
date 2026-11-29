@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | — | 3 份 |
+| [2026-11-29-test-asset-rationality-and-dsh-native/](2026-11-29-test-asset-rationality-and-dsh-native/README.md) | 逐项质疑并实证试探本仓现有测试资产的合理性：哪些看似慢/重的测试其实不可替代、哪些真正该降级或重构，以及 vendor/dsh 全部 7 件原生测试工具箱中哪些值得直接复用、如何低成本接入？ | [test-coverage-single-pass-and-timer-hygiene](../issues/2026-11-29-test-coverage-single-pass-and-timer-hygiene.md) 等 4 张 | 3 份 |
 | [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | [2026-11-28-bizsim-decision-studio-and-native-ux.md](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) | 3 份 + 交互原型 |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
