@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 type: Task
+review: skipped
+reviewed: 2026-11-29
+reviewer: agent
+review_note: change_count=0 direct test fixture cloning and CLI matrix demotion; AC1..AC5 verified with 54/54 mutants KILLED and dual-scope coverage PASS
 ---
 
 # Issue: 降级 CLI 矩阵与重复 spawn E2E，并缓存文法语料基线
 
 ## 问题与期望结果
 
-上游实证研究：[test-asset-rationality-and-dsh-native](../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[第一轮盘点](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-toolkit-and-asset-probes.md) + [Spike 4 分拣表](../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
+上游实证研究：[test-asset-rationality-and-dsh-native](../../research/2026-11-29-test-asset-rationality-and-dsh-native/README.md)（[第一轮盘点](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-toolkit-and-asset-probes.md) + [Spike 4 分拣表](../../research/2026-11-29-test-asset-rationality-and-dsh-native/2026-11-29-dsh-spikes-and-owner-plan.md)）。
 
 尽管本轮已将 `did-settlement.e2e.mjs` 与 `cockpit.e2e.mjs` 瘦身提速 ~29×，全量测试中 `e2e` lane 仍占总 CPU 时间的 **75.2%**（408.88s / 543.96s），其中最明显的三块纯夹具/子进程浪费源已精确锁定：
 1. **CLI 参数/个数矩阵过度 spawn（39.86s CPU）**：`tests/cli/commands-errors.e2e.mjs`（31.11s，单条 `flag schema` 占 20.60s）与 `tests/cli/command-arity.e2e.mjs`（8.75s）对 31 个命令 × 110+ 个 flag/arity 组合逐一拉起 Node 子进程；但 `packages/bizsim-pack/scripts/bsim/cli.mjs` 早已导出 `export async function main(raw)`，只有末尾 7 行 `isDirectEntry()` 退出码包装才真正需要子进程。
@@ -73,3 +77,15 @@ type: Task
 - why_this_many: direct: test fixture cloning and in-process CLI-matrix demotion with zero product contract change
 - not_split_because: all three refactors target the same test-runtime-waste root cause without altering any product capability
 - landing_order: 4 of 4 (final speed optimization pass after Cards 1–3)
+
+## 落地关联
+
+- AC1: `tests/helpers/run.mjs` 新增 `runCliInProcess` + `cachedCliTemplate`；`tests/cli/commands-errors.e2e.mjs` 与 `tests/cli/command-arity.e2e.mjs` 将 110+ flag/arity 组合矩阵降级为进程内 `main(raw)`，保留真实子进程 `bsim()` direct-entry 退出码 2 冒烟（含 `--out` 无值不创建 `true` 文件、destructive 不回退环境 `DSH_HOME`），总耗时由 **39.86s → 5.92s（6.7× 提速，< 8s）**，`M15` 实测 KILLED（commit `ceae10b2`）
+- AC2: `tests/helpers/bundle/advance.mjs` 新增 `decisionReviewedViaCli` 与进程内 `advanceTemplateInProcess` 模板克隆基础设施；改造 `candidate-plan.e2e.mjs`（13.05s → **1.48s**）、`iteration-binding.e2e.mjs`（12.68s → **1.20s**）、`failure-rerun.e2e.mjs`（10.94s → **1.09s**）、`research.e2e.mjs`（10.84s → **2.33s**）、`human-control.e2e.mjs`（8.72s → **1.70s**），5 文件总耗时由 **56.23s → 7.80s（7.2× 提速，< 20s）**，`M23` 实测 KILLED（commit `ceae10b2`）；并顺带优化高耗时关键路径 `tests/cli/lifecycle.e2e.mjs` 与 `tests/cli/setup.e2e.mjs`（commit `d95a645e`），补齐 `tests/contracts/defensive-coverage.spec.mjs` 进程内确定性覆盖 `ledger.mjs` 已确认候选集拒绝分支（commit `341fc4e1`）
+- AC3: `tests/lib/gates/grammar-corpus.spec.mjs` 缓存 `baseline(gate)` / `closedRun()` / `runBriefWrite()` 模板目录并在 `finally` 还原单文件覆写，耗时由 **10.26s → 0.81s（12.7× 提速，< 3s）**，全部文法变异体（`M2, M5, M6, M7, M11, M12, M13, M14`）实测 KILLED（commit `ceae10b2`）
+- AC4: 目标 8 个套件合计耗时由 **106.35s → 14.53s（-91.82s，7.3× 提速）**；全量 `pnpm test` 207 suites / 1,878 cases 0 fail / 0 skip（在宿主机高负载 load avg 32–44 环境下 `pnpm test:coverage` 仍由 186.6s 降至 92–114s）；`pnpm test:mutants` 54/54 100% KILLED；`pnpm test:coverage`（host 96 + client 31）双绿；`pnpm verify`（21/21）、`pnpm openspec:check`、`pnpm typecheck` 全部通过
+- AC5: 工作树干净提交，本卡经 `pnpm backlog:move 2026-11-29-e2e-demotion-and-fixture-cloning --status 已结` 归档收口
+
+## 落地关联
+
+- change: none (direct: test fixture cloning and in-process CLI-matrix demotion with zero product contract change)
