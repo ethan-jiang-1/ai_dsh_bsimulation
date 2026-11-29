@@ -54,6 +54,22 @@ jobs:
           name: dom-replay
           path: runtime/e2e/dom/
 
+  whole-client:
+    name: whole-client assembly (no browser, no model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir vendor/dsh install --frozen-lockfile
+      - run: pnpm test:client:whole
+
   dsh-page:
     name: real DSH page (manual, no model)
     if: github.event_name == 'workflow_dispatch'

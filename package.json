@@ -52,6 +52,7 @@
     "test:page": "node probes/e2e/dom-replay.mjs",
     "test:page:dsh": "node probes/e2e/dsh-page.mjs",
     "test:page:decision": "node probes/e2e/decision-signedin.mjs",
+    "test:client:whole": "node checks/test/run-whole-client.mjs",
     "test:spec": "node checks/test/run.mjs --lane spec",
     "test:e2e": "node checks/test/run.mjs --lane e2e",
     "backlog:prove-red": "node tools/backlog/prove-red.mjs",

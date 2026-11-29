@@ -12,15 +12,17 @@
  * dictionaries, so a missing key or a copy regression fails here.
  */
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { decisionDocument as studioDecisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { CockpitShell, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import WebSocket from 'ws';
 import { writeProbeReport } from './report.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -197,6 +199,142 @@ function umdSource(prefix, file) {
   return fs.readFileSync(target, 'utf8');
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function allocatePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      server.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
+
+async function stopChrome(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  try { child.kill('SIGTERM'); } catch { /* gone */ }
+  const timer = setTimeout(() => {
+    try { child.kill('SIGKILL'); } catch { /* gone */ }
+  }, 2000);
+  timer.unref?.();
+  await exited;
+  clearTimeout(timer);
+}
+
+/**
+ * Launch ONE headless Chrome CDP instance and reuse it across all three DOM
+ * checks (`doc`, `settings`, `studioNarrow`), cutting process spawns from 3 to 1
+ * while capturing real `Runtime.exceptionThrown` page errors per view.
+ */
+async function withChromeSession(fn) {
+  const port = await allocatePort();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'));
+  const stderrChunks = [];
+  const child = spawn(chromeBin, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profile}`,
+    'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => stderrChunks.push(chunk));
+  let spawnError = null;
+  child.on('error', (err) => { spawnError = err; });
+
+  let ws = null;
+  try {
+    const deadline = Date.now() + Math.min(timeoutMs, 30000);
+    let page = null;
+    while (Date.now() < deadline && !page) {
+      if (spawnError) throw spawnError;
+      if (child.exitCode !== null) {
+        throw new Error(`Chrome exited early (${child.exitCode}): ${stderrChunks.join('').slice(-400)}`);
+      }
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/json/list`);
+        if (res.ok) {
+          const targets = await res.json();
+          page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl) ?? null;
+        }
+      } catch { /* starting */ }
+      if (!page) await sleep(50);
+    }
+    if (!page) throw new Error(`Chrome CDP did not answer on port ${port}`);
+
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    const pending = new Map();
+    const loadWaiters = [];
+    let viewExceptions = [];
+    let nextId = 0;
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(String(raw));
+      if (msg.id && pending.has(msg.id)) {
+        const entry = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) entry.reject(new Error(msg.error.message));
+        else entry.resolve(msg.result);
+      } else if (msg.method === 'Page.loadEventFired') {
+        while (loadWaiters.length > 0) loadWaiters.shift()();
+      } else if (msg.method === 'Runtime.exceptionThrown') {
+        viewExceptions.push(msg.params?.exceptionDetails?.exception?.description ?? msg.params?.exceptionDetails?.text ?? 'exception');
+      }
+    });
+    await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async (expression) =>
+      (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+
+    await send('Page.enable');
+    await send('Runtime.enable');
+
+    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000 }) => {
+      viewExceptions = [];
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      const loaded = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Timed out loading ${path.basename(htmlFile)}`)), Math.min(timeoutMs, 15000));
+        loadWaiters.push(() => { clearTimeout(timer); resolve(); });
+      });
+      await send('Page.navigate', { url: pathToFileURL(htmlFile).href });
+      await loaded;
+      if (waitUntil) {
+        const untilDeadline = Date.now() + waitTimeoutMs;
+        while (Date.now() < untilDeadline) {
+          if (await evaluate(waitUntil)) break;
+          await sleep(20);
+        }
+      }
+      const dom = String(await evaluate('document.documentElement.outerHTML') ?? '');
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(pngFile, Buffer.from(shot.data, 'base64'));
+      return {
+        ok: true,
+        dom,
+        exceptions: viewExceptions.slice(),
+        stderr: stderrChunks.join('').split('\n').slice(-3).join('\n'),
+      };
+    };
+
+    return await fn({ renderView });
+  } finally {
+    try {
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ id: 999999, method: 'Browser.close', params: {} }));
+        ws.close();
+      }
+    } catch { /* ignore */ }
+    await stopChrome(child);
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 });
+  }
+}
+
 /**
  * Mount the registered composer entry in real Chrome: real React, real effects,
  * the real `apply(ctx)` registration, and only `fetch` stubbed. A static render
@@ -205,7 +343,7 @@ function umdSource(prefix, file) {
  * button a constant label and the entry keeps saying "settings" while the file
  * says `fast`.
  */
-function settingsReplay({ css, dictionary, expected }) {
+async function settingsReplay({ css, expected, renderView }) {
   const dir = path.dirname(out);
   const htmlFile = path.join(dir, `replay-settings-${active}.html`);
   const png = out.replace(/\.png$/, `-settings-${active}.png`);
@@ -280,14 +418,15 @@ function settingsReplay({ css, dictionary, expected }) {
 </script></body></html>`;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(htmlFile, html);
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-entry-'));
-  const chrome = spawnSync(chromeBin, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`,
-    '--window-size=640,200', '--virtual-time-budget=2000', '--dump-dom', `--screenshot=${png}`,
-    `file://${htmlFile}`,
-  ], { encoding: 'utf8', timeout: timeoutMs });
-  fs.rmSync(profile, { recursive: true, force: true });
-  const dom = String(chrome.stdout ?? '');
+  const view = await renderView({
+    htmlFile,
+    pngFile: png,
+    width: 640,
+    height: 200,
+    waitUntil: `Boolean(document.body && document.body.innerText.includes(${JSON.stringify(expected)}))`,
+    waitTimeoutMs: 3000,
+  });
+  const dom = view.dom;
   const visible = dom
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -295,10 +434,11 @@ function settingsReplay({ css, dictionary, expected }) {
     .replace(/&[a-z]+;/gi, ' ')
     .replace(/\s+/g, ' ');
   const checks = {
-    exit: chrome.status === 0,
+    exit: view.ok,
     screenshot: fs.existsSync(png),
     mounted: dom.includes('bsim-button'),
     showsRecordedPace: visible.includes(expected),
+    noPageErrors: view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]/.test(visible),
   };
   const report = {
@@ -308,7 +448,8 @@ function settingsReplay({ css, dictionary, expected }) {
     html: path.relative(ROOT, htmlFile),
     screenshot: path.relative(ROOT, png),
     checks,
-    stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
+    exceptions: view.exceptions,
+    stderr: view.stderr,
   };
   return { report, png };
 }
@@ -319,7 +460,7 @@ function settingsReplay({ css, dictionary, expected }) {
  * horizontal overflow on `.bsim-studio` / `.bsim-sens-row` and no fabricated
  * SVG tornado bar for multi-number prose).
  */
-function studioNarrowReplay({ css, renderToStaticMarkup, t, projection }) {
+async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, renderView }) {
   const proseBrief = {
     ...projection.brief,
     change: [
@@ -396,24 +537,25 @@ function studioNarrowReplay({ css, renderToStaticMarkup, t, projection }) {
   const png = out.replace(/\.png$/, `-studio-narrow-${active}.png`);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(htmlFile, html);
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-studio-'));
-  const chrome = spawnSync(chromeBin, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`,
-    '--window-size=505,1200', '--virtual-time-budget=1500', '--dump-dom', `--screenshot=${png}`,
-    `file://${htmlFile}`,
-  ], { encoding: 'utf8', timeout: timeoutMs });
-  fs.rmSync(profile, { recursive: true, force: true });
-  const dom = String(chrome.stdout ?? '');
+  const view = await renderView({
+    htmlFile,
+    pngFile: png,
+    width: 505,
+    height: 1200,
+    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-studio-overflows'))",
+    waitTimeoutMs: 2000,
+  });
+  const dom = view.dom;
   const overflowAttr = /data-studio-overflows="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
   const svgCountAttr = /data-studio-sens-svgs="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
   const pageErrorsAttr = /data-page-errors="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
   const checks = {
-    exit: chrome.status === 0,
+    exit: view.ok,
     screenshot: fs.existsSync(png),
     studioMounted: dom.includes('bsim-studio'),
     zeroHorizontalOverflow: overflowAttr === '',
     onlyScalarSensSvg: svgCountAttr === '1',
-    noPageErrors: pageErrorsAttr === '',
+    noPageErrors: pageErrorsAttr === '' && view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]|NaN/.test(dom),
   };
   return {
@@ -425,13 +567,14 @@ function studioNarrowReplay({ css, renderToStaticMarkup, t, projection }) {
       html: path.relative(ROOT, htmlFile),
       screenshot: path.relative(ROOT, png),
       checks,
-      stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
+      exceptions: view.exceptions,
+      stderr: view.stderr,
     },
     png,
   };
 }
 
-function run() {
+async function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
   const client = clientModule(React);
@@ -468,14 +611,19 @@ function run() {
   fs.mkdirSync(dir, { recursive: true });
   const htmlFile = path.join(dir, `replay-${active}.html`);
   fs.writeFileSync(htmlFile, html);
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'));
-  const chrome = spawnSync(chromeBin, [
-    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`,
-    '--window-size=900,1800', '--virtual-time-budget=1000', '--dump-dom', `--screenshot=${out}`,
-    `file://${htmlFile}`,
-  ], { encoding: 'utf8', timeout: timeoutMs });
-  fs.rmSync(profile, { recursive: true, force: true });
-  const dom = String(chrome.stdout ?? '');
+
+  const expected = String(dictionary['settings.entryWith'] ?? '{entry} · {pace}')
+    .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
+    .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
+
+  const { docView, settings, studioNarrow } = await withChromeSession(async ({ renderView }) => {
+    const docView = await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 });
+    const settings = await settingsReplay({ css, expected, renderView });
+    const studioNarrow = await studioNarrowReplay({ css, renderToStaticMarkup, t, projection, renderView });
+    return { docView, settings, studioNarrow };
+  });
+
+  const dom = docView.dom;
   const visible = dom
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -486,7 +634,7 @@ function run() {
   // keys that actually exist in the registered dictionary count as leaks.
   const leaked = Object.keys(dictionary).filter((key) => key.includes('.') && visible.includes(key));
   const checks = {
-    exit: chrome.status === 0,
+    exit: docView.ok,
     screenshot: fs.existsSync(out),
     doc: dom.includes('bsim-doc'),
     run: dom.includes('case-fixture'),
@@ -495,19 +643,13 @@ function run() {
       : visible.includes('No-go') && visible.includes('Decision'),
     noLeakedKey: leaked.length === 0,
     relativeTime: !visible.includes('2026-10-28T00:00:00.000Z'),
+    noPageErrors: docView.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]/.test(dom),
   };
-  // The composer entry names the pace the next H0 will read. It is derived after
-  // the settings read settles, so it needs a mount, not a static render: the
-  // same page boots `apply(ctx)` and lets the real effect re-render the button.
-  const expected = String(dictionary['settings.entryWith'] ?? '{entry} · {pace}')
-    .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
-    .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
-  const settings = settingsReplay({ css, dictionary, expected });
-  const studioNarrow = studioNarrowReplay({ css, renderToStaticMarkup, t, projection });
   const report = {
     ok: Object.values(checks).every(Boolean) && settings.report.ok && studioNarrow.report.ok,
     mode: 'dom-replay',
+    chromeSpawns: 1,
     locale: active,
     dictionaryKeys: Object.keys(dictionary).length,
     startedAt: new Date(startedAt).toISOString(),
@@ -521,7 +663,8 @@ function run() {
     settings: settings.report,
     studioNarrow: studioNarrow.report,
     leaked,
-    stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
+    exceptions: docView.exceptions,
+    stderr: docView.stderr,
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
@@ -530,4 +673,4 @@ function run() {
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }
 
-run();
+await run();

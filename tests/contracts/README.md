@@ -41,6 +41,7 @@ policy suites stay under `tests/checks/`.
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
 | `dsh-bundle-composition.spec.mjs` | `cordis.patch.yml` composes over real upstream DSH bundles via `applyEntryPatches` with zero unmatched ids |
 | `dsh-plugin-lifecycle.spec.mjs` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
+| `dsh-whole-client.vitest.ts` | whole-client DSH `webApp` + BizSim assembly (`pnpm test:client:whole`, Vitest + `jsdom` + `RemoteMock`): 66-plugin mount, disabled chrome rows, live `locale` switch, `Cases` nav, zero unmatched RPCs, clean dispose |
 | `engine-range-authority.spec.mjs` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.mjs` | the five presets carry the case-language rule |
 | `install-surface.spec.mjs` | the README opens its install section with the three host commands |

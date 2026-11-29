@@ -1,5 +1,24 @@
 # End-to-end page probe
 
+## Probe tiers & entry points
+
+Not every script in `probes/e2e/` is a gate. Only `dom-replay.mjs` blocks CI; every other file here is either a manual real-page gate or an on-demand diagnostic / exploration driver:
+
+| Script | Tier | Command | Needs | Role |
+|---|---|---|---|---|
+| `dom-replay.mjs` | **CI blocking gate** (`judge` exception) | `pnpm test:page` | Chrome only (no DSH, no model) | Single headless Chrome CDP session verifying Decision DOM/copy, Settings composer React mount, and 505px narrow-pane Studio layout geometry |
+| `dsh-page.mjs` | **Manual real-page gate** | `pnpm test:page:dsh` | npm `dsh` + Chrome (no model) | Isolated profile + synthetic case over real DSH Web page, with `noPageErrors` and `noSseWarnings` tripwires |
+| `page-replay.mjs` | **On-demand exploration probe** | `node probes/e2e/page-replay.mjs …` | Built Web client + Chrome (no model) | Replays an existing session's Decision/Cases view and captures `exceptions` + `sseWarnings` |
+| `journey.mjs` | **On-demand exploration probe** | `node probes/e2e/journey.mjs …` | Running dev GUI + Chrome CDP | Walks named multi-case UI journeys for discovery radar |
+| `decision-signedin.mjs` | **Controlled observation** | `pnpm test:page:decision` | Signed-in dev home + Chrome | Opens the real Decision view against a signed-in provider home |
+| `cockpit-shot.mjs` | **On-demand screenshot probe** | `node probes/e2e/cockpit-shot.mjs …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
+| `session.mjs` | **On-demand live-turn probe** | `node probes/e2e/session.mjs …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
+| `preflight.mjs`, `report.mjs` | Shared helpers | imported by probes | — | Prerequisite checks and dated JSON report writer |
+
+> For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client.vitest.ts`) instead of launching Chrome.
+
+---
+
 One command drives a real turn through the real Web page and records what a
 human would see. This is a **dev probe, not a gate**: it needs a built Web
 client, Chrome, and a model provider, so it never runs in `pnpm test`. For a

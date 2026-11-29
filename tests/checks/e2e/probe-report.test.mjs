@@ -67,4 +67,10 @@ test('page-replay supports the live-session path the gate needs', () => {
   assert.match(source, /const newSession = has\('--new-session'\)/, 'page-replay must accept --new-session');
   assert.match(source, /New session\|新建会话/, 'it must find the page button in either locale');
   assert.match(source, /needs no tab click/, 'a directly rendered document must not be reported as a missing tab');
+  assert.match(source, /sseWarnings/, 'page-replay must capture SSE disconnect/resync console warnings');
+  const dshPage = fs.readFileSync(new URL('../../../probes/e2e/dsh-page.mjs', import.meta.url), 'utf8');
+  assert.match(dshPage, /noPageErrors:/, 'dsh-page must enforce zero page exceptions');
+  assert.match(dshPage, /noSseWarnings:/, 'dsh-page must enforce zero SSE disconnect/resync warnings');
+  const domReplay = fs.readFileSync(new URL('../../../probes/e2e/dom-replay.mjs', import.meta.url), 'utf8');
+  assert.match(domReplay, /chromeSpawns:\s*1/, 'dom-replay must reuse a single Chrome process across all views');
 });

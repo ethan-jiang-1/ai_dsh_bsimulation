@@ -120,6 +120,8 @@ async function waitForCdp() {
   throw new Error(`Chrome CDP did not answer on ${cdpPort}; install Chrome or pass --chrome`);
 }
 
+const SSE_WARNING_RE = /\b(sse|eventsource)\b.*(disconnect|reconnect|resync|gap|closed|error|retry)|\b(gap[- ]?repair|stream resync|sse disconnect)\b/i;
+
 async function connect() {
   const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
   const page = targets.find((target) => target.type === 'page');
@@ -127,6 +129,7 @@ async function connect() {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   const pending = new Map();
   const exceptions = [];
+  const sseWarnings = [];
   let nextId = 0;
   ws.on('message', (raw) => {
     const message = JSON.parse(String(raw));
@@ -137,6 +140,12 @@ async function connect() {
       else entry.resolve(message.result);
     } else if (message.method === 'Runtime.exceptionThrown') {
       exceptions.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
+    } else if (message.method === 'Runtime.consoleAPICalled' && (message.params?.type === 'warning' || message.params?.type === 'error')) {
+      const text = (message.params.args ?? [])
+        .map((arg) => (typeof arg?.value === 'string' ? arg.value : arg?.description ?? ''))
+        .filter(Boolean)
+        .join(' ');
+      if (SSE_WARNING_RE.test(text)) sseWarnings.push(text);
     }
   });
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
@@ -146,7 +155,7 @@ async function connect() {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
-  return { ws, send, evaluate, exceptions };
+  return { ws, send, evaluate, exceptions, sseWarnings };
 }
 
 /** Recent session directories in the DSH home; the live page session is among them. */
@@ -176,7 +185,7 @@ const report = {
   ports: { port, cdpPort }, dshHome,
   workspaceArg: workspace, sessionTitle, expected: expect, url: null,
   workspace: null, workspaceSelection: null, sessionClicked: false, decisionClicked: false,
-  found: false, screenshot: null, error: null, exceptions: [],
+  found: false, screenshot: null, error: null, exceptions: [], sseWarnings: [],
 };
 let server = null;
 let chrome = null;
@@ -605,6 +614,12 @@ try {
     throw new Error('the Cases main hub rendered no case card, detail pane, or new-run entry hint; the Cases entry did not render');
   }
 
+  if (conn.exceptions.length > 0) {
+    throw new Error(`page threw uncaught exception(s): ${conn.exceptions.join(' | ')}`);
+  }
+  if (conn.sseWarnings.length > 0) {
+    throw new Error(`page emitted SSE disconnect/resync warning(s): ${conn.sseWarnings.join(' | ')}`);
+  }
   report.ok = true;
   ws.close();
 } catch (error) {
@@ -625,6 +640,7 @@ try {
 
 report.finishedAt = new Date().toISOString();
 report.exceptions = conn?.exceptions ?? [];
+report.sseWarnings = conn?.sseWarnings ?? [];
 const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`replay: ${report.error}\n`);

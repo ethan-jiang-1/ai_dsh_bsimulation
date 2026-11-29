@@ -181,6 +181,8 @@ function main() {
       // a best-effort dialog dismissal, so this records the state at capture
       // time — a shot taken while the document was gone is not page evidence.
       && report?.briefVisibleBeforeDismiss !== false,
+    noPageErrors: Array.isArray(report?.exceptions) && report.exceptions.length === 0,
+    noSseWarnings: Array.isArray(report?.sseWarnings) && report.sseWarnings.length === 0,
   };
   const summary = {
     ok: Object.values(checks).every(Boolean),
