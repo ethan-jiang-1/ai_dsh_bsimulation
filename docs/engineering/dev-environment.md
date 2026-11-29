@@ -66,10 +66,27 @@ Do not "fix" this by exporting the key or writing `~/.dsh`.
 
 ## Start the isolated dev GUI
 
+### Launch protocol (agents)
+
+1. `bash tools/dev/gui.sh --json` — reuse the healthy server recorded in
+   `runtime/gui.state`, else start one on the first free port from 3132. It
+   prints one object: `status`, `url`, `port`, `pid`, `workspace`, `mode`
+   (`built`/`source`/`external`), `permission`.
+2. Reply with the `url` and stop. Add `--verify` only when the launch claim
+   needs a check.
+3. A screenshot is evidence on request, not part of "start".
+4. Never start a second host on the dev home and never touch port 3080; the
+   recorded server is reused as-is, so the URL stays stable.
+
 The dev wrapper is not a second launch order. The supported order is still
 profile → install → `dsh --profile bizsim`
 ([distribution/contract](../distribution/contract.md#the-supported-path)); the wrapper adds the isolated
-home, reuse/state, and port/URL handling around it.
+home, reuse/state, and port/URL handling around it. That is DSH's own entry
+shape: `dsh` is the sole supported Node application launcher, `dsh web` is just
+`dsh --profile web`, and `--port`/`--no-open` are the Web app's flags
+([CLI](../../vendor/dsh/apps/cli/README.md#entry-modes) ·
+[application launch](../../vendor/dsh/docs/architecture.md#application-launch) ·
+[`dsh web`](../../vendor/dsh/docs/cli-help.md#dsh-web)).
 
 The wrapper performs exactly those three steps, in order:
 
@@ -172,12 +189,6 @@ time bash tools/dev/gui.sh --restart --json --verify # stop + cold start + verif
 
 The page is not the bottleneck: first contentful paint is ~0.4s on a cold
 browser cache and ~0.2s warm.
-
-### Launch protocol (agents)
-
-1. `bash tools/dev/gui.sh --json` — reuse first; never start a second host on the home.
-2. Use the printed `url`; add `--verify` only when the launch claim needs a check.
-3. A screenshot is evidence on request, not part of "start".
 
 The manual form stays for debugging and for a one-off overlay:
 

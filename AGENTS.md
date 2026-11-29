@@ -7,6 +7,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 | When | Read |
 |---|---|
 | every task | this file — layout, commands, rules |
+| start / open / show the plugin (wants a URL) | [dev-environment — Launch protocol (agents)](docs/engineering/dev-environment.md#launch-protocol-agents) |
 | about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
 | about to claim a face done or close | [evaluation.md](docs/engineering/evaluation.md) — evaluation faces, minimum checks, evidence classes |
 | publishing or changing delivery / package form | [distribution/contract.md](docs/distribution/contract.md) + [pack-conformance.md](docs/distribution/pack-conformance.md) |
