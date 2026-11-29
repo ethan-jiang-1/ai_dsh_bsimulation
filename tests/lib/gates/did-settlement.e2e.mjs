@@ -4,12 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { advanceViaCli, bsim, initViaCli, writeFinal } from '../../helpers/run.mjs';
+import { bsim, reviewedViaCli, writeFinal } from '../../helpers/run.mjs';
 
 function atReviewed() {
-  const runDir = initViaCli('quick_review', { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
-  return runDir;
+  return reviewedViaCli('quick_review');
 }
 
 function assessment(runDir) {

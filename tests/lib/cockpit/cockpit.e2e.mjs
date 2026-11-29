@@ -11,14 +11,12 @@ import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
+import { freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 
 function reviewedRun() {
-  const runDir = initViaCli('quick_review', { seed: true });
-  advanceViaCli(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
-  return runDir;
+  return reviewedViaCli('quick_review');
 }
 
 test('the projection returns the v2 run, readiness, brief, ask, and FINAL', () => {

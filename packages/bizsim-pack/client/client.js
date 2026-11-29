@@ -334,6 +334,7 @@ var POLL_MS = 2e3;
 var STUDIO_CSS = [
 	".bsim-view--wide { max-width: 1120px; padding-bottom: 132px; }",
 	".bsim-studio { container-type: inline-size; max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }",
+	".bsim-studio > *, .bsim-studio-grid-2 > *, .bsim-sens-list { min-width: 0; }",
 	".bsim-studio-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
 	".bsim-studio-titlewrap { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }",
 	".bsim-studio-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }",
@@ -367,11 +368,12 @@ var STUDIO_CSS = [
 	".bsim-hc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }",
 	".bsim-hc-val { font-size: 14px; font-weight: 600; }",
 	".bsim-hc-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); display: grid; gap: 2px; }",
-	".bsim-sens-row { display: grid; grid-template-columns: minmax(110px, 1.1fr) minmax(80px, 1fr) auto; align-items: center; gap: 8px; padding: 7px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); font-size: 12px; }",
+	".bsim-sens-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(72px, 0.85fr) minmax(0, 0.95fr); align-items: center; gap: 8px; padding: 7px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); font-size: 12px; }",
+	".bsim-sens-row > * { min-width: 0; }",
 	".bsim-sens-row:first-child { border-top: 0; }",
-	".bsim-sens-name { font-weight: 500; color: var(--dsw-alias-label-primary); }",
-	".bsim-sens-sub { font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
-	".bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }",
+	".bsim-sens-name { font-weight: 500; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }",
+	".bsim-sens-sub { font-size: 11px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }",
+	".bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }",
 	".bsim-sens-val--pos { color: var(--dsw-alias-state-success-primary); }",
 	".bsim-sens-val--neg { color: var(--dsw-alias-state-error-primary); }",
 	".bsim-sens-uncomputed { border: 0.5px dashed var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-xs); padding: 2px 6px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }",
@@ -407,6 +409,7 @@ var STUDIO_CSS = [
 	".bsim-doc-actions-bar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }",
 	".bsim-doc-actions-bar button { white-space: nowrap; flex-shrink: 0; padding: 2px 6px; }",
 	"@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }",
+	"@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }",
 	"@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }"
 ].join("\n");
 
@@ -3132,9 +3135,13 @@ function BasisRefChip(props) {
 	});
 }
 function parseEffect(raw) {
-	var cleaned = String(raw ?? "").replace(/[^0-9.+-]/g, "");
-	if (!cleaned) return null;
-	var num = Number(cleaned);
+	if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+	if (typeof raw !== "string") return null;
+	var trimmed = raw.trim();
+	if (!trimmed) return null;
+	var match = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, "$1").match(/^([+-]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:%|pp|bp|x|×|k|m|b|\u4e07|\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+	if (!match) return null;
+	var num = Number((match[1] || "") + match[2]);
 	return Number.isFinite(num) ? num : null;
 }
 function SensitivityTornado(props) {

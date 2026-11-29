@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { decisionDocument as studioDecisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { CockpitShell, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { fileURLToPath } from 'node:url';
 import { writeProbeReport } from './report.mjs';
@@ -312,6 +313,124 @@ function settingsReplay({ css, dictionary, expected }) {
   return { report, png };
 }
 
+/**
+ * Render the Decision Studio surface in a narrow 505px split-pane viewport with
+ * long Chinese sensitivity prose and verify real Chrome layout geometry (zero
+ * horizontal overflow on `.bsim-studio` / `.bsim-sens-row` and no fabricated
+ * SVG tornado bar for multi-number prose).
+ */
+function studioNarrowReplay({ css, renderToStaticMarkup, t, projection }) {
+  const proseBrief = {
+    ...projection.brief,
+    change: [
+      {
+        variable: '境外定金比例',
+        current: '—',
+        threshold: '定金 <20% 的境外结构不进入候选',
+        effect: '30% → 0–10% 使单台垫资峰值从 0 升到 80 万元（P0=150 万）',
+        unit: '%',
+        period: '2027 首年',
+        source: 'B-3',
+      },
+      {
+        variable: 'Monthly burn',
+        current: '45k',
+        threshold: '<50k',
+        effect: '-148000',
+        unit: 'EUR',
+        period: '12m',
+        source: 'B-2',
+      },
+    ],
+  };
+  const studio = {
+    schema: 'bizsim-studio/1',
+    basis: {
+      counts: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 },
+      items: [
+        { id: 'B-2', label: 'Monthly burn', value: '45000', unit: 'EUR', status: 'usable', materiality: 'decision_critical' },
+        { id: 'B-3', label: '境外定金比例', value: '30', unit: '%', status: 'conditional', materiality: 'decision_critical' },
+      ],
+    },
+    sources: [],
+    model: {
+      numericBasis: { 'B-1': 600000, 'B-2': 45000 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, output: 13.33, unit: 'months' }],
+    },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  };
+  const node = studioDecisionDocument({
+    t,
+    p: { ...projection, brief: proseBrief },
+    studio,
+    cwd: '/fixture/case-fixture',
+    locale: active,
+  });
+  const surface = CockpitShell({ kind: 'decision', wide: true, children: node });
+  const markup = renderToStaticMarkup(surface);
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body><div id="pane" style="width:505px;box-sizing:border-box;">${markup}</div><script>
+(function () {
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var pane = document.getElementById('pane');
+  var nodes = pane ? pane.querySelectorAll('.bsim-view, .bsim-studio, .bsim-card, .bsim-sens-list, .bsim-sens-row') : [];
+  var overflows = [];
+  for (var i = 0; i < nodes.length; i += 1) {
+    var el = nodes[i];
+    if (el.clientWidth > 10 && el.scrollWidth > el.clientWidth + 4) {
+      overflows.push(el.className + ':' + el.clientWidth + '/' + el.scrollWidth);
+    }
+  }
+  var svgs = pane ? pane.querySelectorAll('.bsim-sens-row svg').length : -1;
+  document.body.setAttribute('data-studio-overflows', overflows.join('|'));
+  document.body.setAttribute('data-studio-sens-svgs', String(svgs));
+  document.body.setAttribute('data-page-errors', pageErrors.join('|'));
+})();
+</script></body></html>`;
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-studio-narrow-${active}.html`);
+  const png = out.replace(/\.png$/, `-studio-narrow-${active}.png`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-studio-'));
+  const chrome = spawnSync(chromeBin, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`,
+    '--window-size=505,1200', '--virtual-time-budget=1500', '--dump-dom', `--screenshot=${png}`,
+    `file://${htmlFile}`,
+  ], { encoding: 'utf8', timeout: timeoutMs });
+  fs.rmSync(profile, { recursive: true, force: true });
+  const dom = String(chrome.stdout ?? '');
+  const overflowAttr = /data-studio-overflows="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
+  const svgCountAttr = /data-studio-sens-svgs="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
+  const pageErrorsAttr = /data-page-errors="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
+  const checks = {
+    exit: chrome.status === 0,
+    screenshot: fs.existsSync(png),
+    studioMounted: dom.includes('bsim-studio'),
+    zeroHorizontalOverflow: overflowAttr === '',
+    onlyScalarSensSvg: svgCountAttr === '1',
+    noPageErrors: pageErrorsAttr === '',
+    noUndefined: !/undefined|\[object Object\]|NaN/.test(dom),
+  };
+  return {
+    report: {
+      ok: Object.values(checks).every(Boolean),
+      locale: active,
+      overflows: overflowAttr,
+      sensSvgs: svgCountAttr,
+      html: path.relative(ROOT, htmlFile),
+      screenshot: path.relative(ROOT, png),
+      checks,
+      stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
+    },
+    png,
+  };
+}
+
 function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
@@ -385,8 +504,9 @@ function run() {
     .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
     .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
   const settings = settingsReplay({ css, dictionary, expected });
+  const studioNarrow = studioNarrowReplay({ css, renderToStaticMarkup, t, projection });
   const report = {
-    ok: Object.values(checks).every(Boolean) && settings.report.ok,
+    ok: Object.values(checks).every(Boolean) && settings.report.ok && studioNarrow.report.ok,
     mode: 'dom-replay',
     locale: active,
     dictionaryKeys: Object.keys(dictionary).length,
@@ -399,12 +519,13 @@ function run() {
     screenshot: path.relative(ROOT, out),
     checks,
     settings: settings.report,
+    studioNarrow: studioNarrow.report,
     leaked,
     stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify(checks)} settings=${JSON.stringify(settings.report.checks)} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
+    throw new Error(`real DOM replay failed: ${JSON.stringify(checks)} settings=${JSON.stringify(settings.report.checks)} studioNarrow=${JSON.stringify(studioNarrow.report.checks)} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }

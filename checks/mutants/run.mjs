@@ -418,6 +418,56 @@ export const MUTANTS = [
     to: `  if (false && stateRes.status !== 'absent') {`,
     suite: 'tests/cli/adversarial-matrix.e2e.mjs',
   },
+  {
+    id: 'M43',
+    name: 'charts parseEffect concatenates unrelated digits in prose',
+    file: 'packages/bizsim-pack/src/client/surfaces/charts.mjs',
+    from: `  var match = normalized.match(/^([+-]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:%|pp|bp|x|×|k|m|b|\\u4e07|\\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+  if (!match) return null;
+  var num = Number((match[1] || '') + match[2]);`,
+    to: `  var digits = normalized.replace(/[^0-9.+-]/g, '');
+  if (!digits) return null;
+  var num = Number(digits);`,
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+  },
+  {
+    id: 'M44',
+    name: 'studio-styles reintroduces nowrap overflow on sensitivity value',
+    file: 'packages/bizsim-pack/src/client/studio-styles.mjs',
+    from: `  '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }',`,
+    to: `  '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }',`,
+    suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
+  },
+  {
+    id: 'M45',
+    name: 'client registration leaks injected styles on HMR dispose',
+    file: 'packages/bizsim-pack/src/client/registration.mjs',
+    from: `          if (typeof disposeStyles === 'function') disposeStyles();`,
+    to: `          /* leaked style on dispose */`,
+    suite: 'tests/contracts/dsh-plugin-lifecycle.spec.mjs',
+  },
+  {
+    id: 'M46',
+    name: 'cockpit projection route skips run-set-as-workspace refusal',
+    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
+    from: `function projectionRoute(req, res) {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const onRunSet = runSetRefusal(req);
+  if (onRunSet) {`,
+    to: `function projectionRoute(req, res) {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const onRunSet = runSetRefusal(req);
+  if (false && onRunSet) {`,
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+  },
+  {
+    id: 'M47',
+    name: 'host enterSession allows cross-workspace run binding',
+    file: 'packages/bizsim-pack/src/host/workspace.mjs',
+    from: `  if (!runInsideWorkspace(run, workspace)) return { error: \`run \${run} is outside \${workspace}/runs\` };`,
+    to: `  if (false && !runInsideWorkspace(run, workspace)) return { error: \`run \${run} is outside \${workspace}/runs\` };`,
+    suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
+  },
 ];
 
 function git(args) {

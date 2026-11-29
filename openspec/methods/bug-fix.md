@@ -270,8 +270,10 @@ Write the test first, on the tree that still has the defect:
   the failure and say so in `先红`;
 - it asserts observable behavior, not the implementation that happens to fix it;
 - it lives in the lane the evidence requires; one test per observable contract,
-  plus the boundary case when the cause has a boundary. In a cluster, each
-  symptom gets its own case.
+  plus the boundary case when the cause has a boundary. Even when reproduced
+  end-to-end, demote the permanent regression to the lowest deterministic seam
+  ([testing.md](../../docs/engineering/testing.md#explore-at-the-top-demote-the-defense)).
+  In a cluster, each symptom gets its own case.
 
 Then fix, re-run, and commit the touched paths. `pnpm backlog:prove-red <card>`
 is the experiment: it applies the card's reverse patch in a throwaway worktree,

@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Thirty-six `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Thirty-nine `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -28,6 +28,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-expert-onboarding.spec.mjs` | `tool.call.toolview`, 4-guard `QuickstartDock`, path-scoped `CaseDocActions`, and H1/H2 Brief highlight |
 | `cockpit-cases-client.spec.mjs` | the Cases home refetches on a list revision and keeps its rows on a failed refresh |
 | `cockpit-async-interleaving.spec.mjs` | the four client async surfaces share one latest-wins/generation controller |
+| `cockpit-charts-whatif.spec.mjs` | strict scalar `parseEffect`, narrow-pane sensitivity CSS containment, and `what-if-calc` parity/zero-divisor bounds |
 | `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
@@ -38,6 +39,8 @@ policy suites stay under `tests/checks/`.
 | `distribution-contract.spec.mjs` | guide 68 names the six distribution axes with an owner each |
 | `doc-contract.spec.mjs` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
+| `dsh-bundle-composition.spec.mjs` | `cordis.patch.yml` composes over real upstream DSH bundles via `applyEntryPatches` with zero unmatched ids |
+| `dsh-plugin-lifecycle.spec.mjs` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
 | `engine-range-authority.spec.mjs` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.mjs` | the five presets carry the case-language rule |
 | `install-surface.spec.mjs` | the README opens its install section with the three host commands |

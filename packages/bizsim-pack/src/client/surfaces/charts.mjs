@@ -90,10 +90,15 @@ export function BasisRefChip(props) {
   });
 }
 
-function parseEffect(raw) {
-  var cleaned = String(raw ?? '').replace(/[^0-9.+-]/g, '');
-  if (!cleaned) return null;
-  var num = Number(cleaned);
+export function parseEffect(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  var trimmed = raw.trim();
+  if (!trimmed) return null;
+  var normalized = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, '$1');
+  var match = normalized.match(/^([+-]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:%|pp|bp|x|×|k|m|b|\u4e07|\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+  if (!match) return null;
+  var num = Number((match[1] || '') + match[2]);
   return Number.isFinite(num) ? num : null;
 }
 

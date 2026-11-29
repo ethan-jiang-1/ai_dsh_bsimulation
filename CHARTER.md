@@ -103,12 +103,12 @@ the policy owns the admission rule.
 - **Detector:** `tests/contracts/cockpit-client.spec.mjs`.
 - **Anti-pattern:** a literal `Cases`/`案件`, a single-locale key, or an unresolved `tr` key.
 
-## 11. A test file's name is its evidence lane
+## 11. Lane grammar — explore at the top, demote the defense
 
-- **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry,
-  `tests/checks/**/*.test.mjs` policy tests; no overlap; the name alone selects the lane.
-- **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md) + `checks/test/lanes.mjs`; **detector:** `tests/checks/test/suite-discovery.test.mjs` + the runner.
-- **Anti-pattern:** `*.proc.test.mjs`; a `.test.mjs` outside `tests/checks/`; a suffix absent from the lane table.
+- **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry, `tests/checks/**/*.test.mjs` policy tests (no overlap). Use live E2E to discover cross-layer risks, never as the default regression home; demote every finding to the cheapest deterministic seam using `vendor/dsh` production runtimes (`SlotRegistry`, `cordis-plugin-include`, Cordis HMR `dispose()`, `dsh-llm-replay`) instead of fake runtimes or repeated-spawn E2E.
+- **Owner:** [docs/engineering/testing.md](docs/engineering/testing.md#explore-at-the-top-demote-the-defense) + `checks/test/lanes.mjs`.
+- **Detector:** `suite-discovery.test.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `pnpm test:mutants`, `dom-replay.mjs`.
+- **Anti-pattern:** `*.proc.test.mjs`; blocking CI on exploratory browser/LLM scripts; fake React/fake `ctx` where DSH's real runtime runs in-process; repeating multi-process CLI fixture setup per test.
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
 

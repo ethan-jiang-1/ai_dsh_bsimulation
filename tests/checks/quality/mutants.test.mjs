@@ -89,7 +89,7 @@ test('the tracked mutation baseline names every defect and its run', () => {
 
 test('a baseline that lags the mutant list is an error, not a silent count', () => {
   const { errors } = baselineProblems({ baseline: { ...goodBaseline, total: MUTANTS.length - 1, killed: MUTANTS.length - 1 }, mutants: MUTANTS });
-  assert.match(errors.join('; '), /records 41 mutants, run\.mjs defines 42/);
+  assert.match(errors.join('; '), new RegExp(`records ${MUTANTS.length - 1} mutants, run\\.mjs defines ${MUTANTS.length}`));
 });
 
 test('a recorded survivor is an error: a baseline is all-killed', () => {

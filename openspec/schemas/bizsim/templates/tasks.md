@@ -2,7 +2,7 @@
 
 ## 1. <group>
 
-- [ ] 1.1 <red test first, named with its lane suffix (.spec / .e2e / .entry; tests/checks/**/*.test)>
+- [ ] 1.1 <red test first at the lowest real seam (DSH real runtime / in-process over slow E2E), named with its lane suffix (.spec / .e2e / .entry; tests/checks/**/*.test)>
 - [ ] 1.2 <implementation>
 - [ ] 1.3 <docs + decision entry>
 

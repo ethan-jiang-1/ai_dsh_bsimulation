@@ -7,4 +7,4 @@ export { FINAL_SECTIONS, writeFinal, syncEvidenceHeaders } from './bundle/final.
 export { writePanel, writePevLane } from './bundle/panel.mjs';
 export { writeCandidate } from './bundle/candidate.mjs';
 export { writeFrame, confirmFrame } from './bundle/frame.mjs';
-export { seedReviewed, initViaCli, advanceViaCli } from './bundle/advance.mjs';
+export { seedReviewed, initViaCli, advanceViaCli, reviewedViaCli } from './bundle/advance.mjs';

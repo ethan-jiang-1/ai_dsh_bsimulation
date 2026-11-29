@@ -72,7 +72,7 @@ cross rows; give each row its own evidence.
 | pure logic / state machine | spec: boundaries, malformed input, exact limits | none | spawn `bsim` to test a function |
 | a gate's predicate | spec + one negative case per rejection path | `bsim check` on a real run bundle | testing only the accepting input; an empty input passes |
 | CLI command surface | e2e: exit code, stderr, file effects in a temp workspace | one real command through the tarball or entry lane | importing the handler and skipping the exit code |
-| client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: unified `BizSim` segmented hub, `Cases` Master-Detail hub, `Decision` view, settings label, one error state | asserting effects through a fake React runtime |
+| client UI (`src/client/**`) | spec + real DSH runtime (`SlotRegistry` + Cordis HMR `dispose()` in `dsh-plugin-lifecycle.spec.mjs`, bundle patch in `dsh-bundle-composition.spec.mjs`); fake-React suites stay labeled `accepted-contract consistency` | model-free real-DOM geometry (`dom-replay.mjs`: narrow-pane zero overflow + settings effect) + real browser entry (`dsh-page.mjs` on demand) | asserting slots/effects only through fake React/fake `ctx`, or piling branch logic into full-stack browser E2E |
 | preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot (`snapshots/surface/`) + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
 | a document grammar rule | a corpus document under `tests/fixtures/grammar/` (spec lane) | the rule id it must produce | a regex over raw gate text |
@@ -92,6 +92,22 @@ cross rows; give each row its own evidence.
    is decoration, not evidence.
 4. **Visible skip.** A skipped case is a hole, not a pass. The runner fails a
    required lane when a case is skipped; an empty lane names its owner.
+
+## Explore at the top, demote the defense
+
+**Finding a defect end-to-end does not mean the regression test belongs end-to-end.**
+Live E2E exploration (isolated dev GUI + real Chrome + real cases) is a discovery radar for cross-layer failures that unit tests miss (CSS blowout, UI-vs-disk drift, DSH slot/chrome conflicts, async races). Once a real defect or blindspot is confirmed, demote the defense down the cheapest-real-seam ladder:
+
+1. **Demote in strict order:** `*.spec.mjs` (millisecond in-process logic, adversarial routes, read-only fixtures, targeted mutant) → model-free real-DOM geometry (`probes/e2e/dom-replay.mjs`, only when the browser layout engine itself is the seam) → thin `*.e2e.mjs` / `*.entry.mjs` (CLI exit code, stderr, tarball install). Never leave exploratory browser or live-model scripts in blocking PR gates.
+2. **Reuse `vendor/dsh` production runtimes instead of hand-rolling fakes:**
+   - **Client slots, collapse & HMR lifecycle:** mount `client/client.js` and `createClient` into real DSH `SlotRegistry` (`ui-renderer/lib/client.js`), `SlotCore` (`ui-slots`), and `@deepseek-ai/cordis` `Context` (`tests/contracts/dsh-plugin-lifecycle.spec.mjs`); every host/client plugin registration must prove zero leaks on `fiber.dispose()`, clean withdrawal on host slot collapse, and automatic re-registration on redeclaration. Assert user-visible behavior (ARIA role, visible copy, state effects) rather than CSS class names or internal hook counts.
+   - **Bundle / chrome-hiding composition:** compose `packages/bizsim-pack/cordis.patch.yml` over upstream DSH `base` + `web-app` bundles through real `cordis-plugin-include` (`applyEntryPatches` + `entryListSchema`, `tests/contracts/dsh-bundle-composition.spec.mjs`) so upstream row renames fail in milliseconds.
+   - **Whole-client / Remote escalation:** when client code grows multi-namespace `ctx.remote.*` interactions beyond HTTP routes, adopt `vendor/dsh` `@deepseek-ai/dsh-client-test-runtime` (`SlotTestRuntime` / `TestClient.start`) + `@deepseek-ai/dsh-remote-mock` (which fail loud on undeclared/unmatched calls at `dispose()`) instead of hand-rolling fake `ctx.remote` stubs.
+   - **Host / model / hook / trace / recovery seams:** mock only the expensive outer boundary (LLM stream/network via `vendor/dsh` `dsh-llm-replay` with `assertConsumed()`, `dsh-llm-mock-server`, or `dsh-agent-loop-testkit`) and keep AgentLoop, tool hooks, and filesystem persistence real.
+   - **Boundary stays intact:** `vendor/dsh` remains strictly read-only, and shipped `packages/bizsim-pack/` code never imports `vendor/dsh` (`host-boundary` gate).
+3. **Browser determinism tripwires (DSH Web E2E discipline):** the thin real-browser checks that remain (`dom-replay.mjs`, `dsh-page.mjs`, exploratory probes) MUST fail on any uncaught `pageerror` or client SSE disconnect/gap-repair console warning (so auto-reconnect never masks a broken wire); forbid `networkidle` (SSE streams stay open) and bare `sleep()` waits — synchronize on observable DOM/network state or host `whenIdle()`; anchor interactions on ARIA roles, `data-*`, and visible text paired with authoritative host/disk state.
+4. **Verify the world and kill a mutant:** UI toast/screenshot text never proves a write succeeded — assert the real file (`state.json`, `_run-settings.json`, session log). Every new high-value defense proves red→green via `prove-red` or a mutant in `checks/mutants/run.mjs`.
+5. **Eliminate repeated-spawn fixture tax:** `.e2e.mjs` tests CLI entry contracts only. When multiple cases need the same CLI-prepared phase, clone one real-CLI template per process (`reviewedViaCli`) instead of spawning 6 child processes per test case.
 
 ## Class graduation and the exploratory exit
 
