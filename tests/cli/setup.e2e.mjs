@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { bsim, ROOT } from '../helpers/run.mjs';
+import { bsim, ROOT, runCliInProcess } from '../helpers/run.mjs';
 import { resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
@@ -131,79 +131,79 @@ test('CLI setup refuses before writing when the pack is not a profile layer', ()
   assert.equal(fs.readFileSync(patchFile(home), 'utf8'), patch, 'a failed setup edited the profile');
 });
 
-test('setup refuses a pack layer without scripts/bsim/cli.mjs', () => {
+test('setup refuses a pack layer without scripts/bsim/cli.mjs', async () => {
   for (const cli of ['missing', 'dir']) {
     const { home, workspace, dsh } = temp({ cli });
-    const result = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]);
+    const result = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]);
     assert.equal(result.status, 2, `${cli}: ${result.stdout}${result.stderr}`);
     assert.match(result.stderr, /scripts\/bsim\/cli\.mjs/);
     assert.equal(fs.existsSync(setupFile(home)), false, `${cli}: a failed setup wrote a record`);
   }
 
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs'));
-  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /FAIL pack-cli/);
 });
 
-test('setup refuses a pack layer with no preset skills', () => {
+test('setup refuses a pack layer with no preset skills', async () => {
   for (const presets of ['missing', 'empty-role']) {
     const { home, workspace, dsh } = temp({ presets });
-    const result = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]);
+    const result = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]);
     assert.equal(result.status, 2, `${presets}: ${result.stdout}${result.stderr}`);
     assert.match(result.stderr, /presets/);
     assert.equal(fs.existsSync(setupFile(home)), false, `${presets}: a failed setup wrote a record`);
   }
 
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
-  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /FAIL skill-root/);
 });
 
-test('setup refuses a pack that is not a profile dependency', () => {
+test('setup refuses a pack that is not a profile dependency', async () => {
   const broken = temp({ dependency: false });
-  const refused = bsim(['setup', '--home', broken.home, '--workspace', broken.workspace, '--dsh', broken.dsh]);
+  const refused = await runCliInProcess(['setup', '--home', broken.home, '--workspace', broken.workspace, '--dsh', broken.dsh]);
   assert.equal(refused.status, 2, refused.stdout + refused.stderr);
   assert.match(refused.stderr, /dependencies|profile dependency/);
   assert.equal(fs.existsSync(setupFile(broken.home)), false, 'a failed setup wrote a record');
 
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const manifestFile = path.join(home, 'profiles/bizsim/package.json');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   delete manifest.dependencies['dsh-bizsim-pack'];
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
-  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /FAIL pack-dependency/);
 });
 
-test('setup refuses the global home and a workspace inside the pack', () => {
+test('setup refuses the global home and a workspace inside the pack', async () => {
   const { root, home, dsh } = temp();
-  const global = bsim(['setup', '--home', path.join(os.homedir(), '.dsh'), '--dsh', dsh]);
+  const global = await runCliInProcess(['setup', '--home', path.join(os.homedir(), '.dsh'), '--dsh', dsh]);
   assert.equal(global.status, 2);
   assert.match(global.stderr, /global DSH home/);
-  const inside = bsim(['setup', '--home', home, '--workspace', PACK, '--dsh', dsh]);
+  const inside = await runCliInProcess(['setup', '--home', home, '--workspace', PACK, '--dsh', dsh]);
   assert.equal(inside.status, 2);
   assert.match(inside.stderr, /inside the pack/);
   const link = path.join(root, 'pack-link');
   fs.symlinkSync(PACK, link, LINK_TYPE);
-  const viaLink = bsim(['setup', '--home', path.join(link, 'inside'), '--dsh', dsh]);
+  const viaLink = await runCliInProcess(['setup', '--home', path.join(link, 'inside'), '--dsh', dsh]);
   assert.equal(viaLink.status, 2);
   assert.match(viaLink.stderr, /inside the pack/);
 });
 
-test('setup refuses the default global DSH home as a workspace', () => {
+test('setup refuses the default global DSH home as a workspace', async () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-global-home-'));
   const global = path.join(fakeHome, '.dsh');
   fs.mkdirSync(global, { recursive: true });
   const { home, dsh } = temp();
-  const result = bsim(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
+  const result = await runCliInProcess(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
     HOME: fakeHome,
     DSH_HOME: '',
     BSIM_HOME: '',
@@ -214,12 +214,12 @@ test('setup refuses the default global DSH home as a workspace', () => {
   assert.equal(fs.existsSync(setupFile(home)), false, 'a refused setup wrote a record');
 });
 
-test('setup refuses the default global home when another DSH_HOME is configured', () => {
+test('setup refuses the default global home when another DSH_HOME is configured', async () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-global-configured-'));
   const global = path.join(fakeHome, '.dsh');
   fs.mkdirSync(global, { recursive: true });
   const { home, dsh } = temp();
-  const result = bsim(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
+  const result = await runCliInProcess(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
     HOME: fakeHome,
     DSH_HOME: home,
     BSIM_HOME: '',
@@ -230,13 +230,13 @@ test('setup refuses the default global home when another DSH_HOME is configured'
   assert.equal(fs.existsSync(setupFile(home)), false, 'a refused setup wrote a record');
 });
 
-test('setup refuses a home nested inside the global DSH home', () => {
+test('setup refuses a home nested inside the global DSH home', async () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-nested-global-'));
   const nested = path.join(fakeHome, '.dsh', 'nested');
   fs.mkdirSync(nested, { recursive: true });
   makeProfile(nested, 'bizsim', { pack: true });
   const { dsh } = temp();
-  const result = bsim(['setup', '--home', nested, '--dsh', dsh], {
+  const result = await runCliInProcess(['setup', '--home', nested, '--dsh', dsh], {
     HOME: fakeHome,
     DSH_HOME: '',
     BSIM_HOME: '',
@@ -248,7 +248,7 @@ test('setup refuses a home nested inside the global DSH home', () => {
 
   const link = path.join(fakeHome, 'global-link');
   fs.symlinkSync(path.join(fakeHome, '.dsh'), link, process.platform === 'win32' ? 'junction' : 'dir');
-  const symlinked = bsim(['setup', '--home', link, '--dsh', dsh], {
+  const symlinked = await runCliInProcess(['setup', '--home', link, '--dsh', dsh], {
     HOME: fakeHome,
     DSH_HOME: '',
     BSIM_HOME: '',
@@ -257,13 +257,13 @@ test('setup refuses a home nested inside the global DSH home', () => {
   assert.match(symlinked.stderr, /global DSH home/);
 });
 
-test('setup allows the exact global home with --allow-global', () => {
+test('setup allows the exact global home with --allow-global', async () => {
   const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-exact-global-'));
   const global = path.join(fakeHome, '.dsh');
   fs.mkdirSync(global, { recursive: true });
   makeProfile(global, 'bizsim', { pack: true });
   const { dsh } = temp();
-  const result = bsim(['setup', '--home', global, '--allow-global', '--dsh', dsh], {
+  const result = await runCliInProcess(['setup', '--home', global, '--allow-global', '--dsh', dsh], {
     HOME: fakeHome,
     DSH_HOME: '',
     BSIM_HOME: '',
@@ -272,71 +272,71 @@ test('setup allows the exact global home with --allow-global', () => {
   assert.equal(fs.existsSync(setupFile(global)), true);
 });
 
-test('setup refuses the removed install and mode flags without writing', () => {
+test('setup refuses the removed install and mode flags without writing', async () => {
   const { home, workspace, dsh } = temp();
   for (const flag of ['--install', '--link', '--profile-mode', '--confine-workspace']) {
-    const result = bsim(['setup', flag, '--home', home, '--workspace', workspace, '--dsh', dsh]);
+    const result = await runCliInProcess(['setup', flag, '--home', home, '--workspace', workspace, '--dsh', dsh]);
     assert.equal(result.status, 2, `${flag} was accepted`);
     assert.match(result.stderr, /no longer|removed/i, `${flag} did not name the replacement`);
     assert.equal(fs.existsSync(setupFile(home)), false, `${flag} wrote a record`);
   }
 });
 
-test('setup supports a custom profile name', () => {
+test('setup supports a custom profile name', async () => {
   const { home, workspace, dsh } = temp();
   makeProfile(home, 'acme', { pack: true });
-  const result = bsim(['setup', '--profile', 'acme', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
+  const result = await runCliInProcess(['setup', '--profile', 'acme', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readRecord(home, 'acme').profile, 'acme');
 });
 
-test('setup records no case root and refuses a missing dsh', () => {
+test('setup records no case root and refuses a missing dsh', async () => {
   const { home, workspace } = temp();
-  const missing = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', path.join(home, 'nope')]);
+  const missing = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', path.join(home, 'nope')]);
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /dsh not found/);
   assert.equal(fs.existsSync(setupFile(home)), false);
 });
 
-test('setup --create makes a missing workspace and refuses without it', () => {
+test('setup --create makes a missing workspace and refuses without it', async () => {
   const { root, home, dsh } = temp();
   const missing = path.join(root, 'new-project');
-  const refused = bsim(['setup', '--home', home, '--workspace', missing, '--dsh', dsh]);
+  const refused = await runCliInProcess(['setup', '--home', home, '--workspace', missing, '--dsh', dsh]);
   assert.equal(refused.status, 2);
-  const made = bsim(['setup', '--create', '--home', home, '--workspace', missing, '--dsh', dsh, '--json']);
+  const made = await runCliInProcess(['setup', '--create', '--home', home, '--workspace', missing, '--dsh', dsh, '--json']);
   assert.equal(made.status, 0, made.stderr);
   assert.equal(fs.existsSync(missing), true);
 });
 
-test('setup rejects an invalid profile name and a file home or workspace', () => {
+test('setup rejects an invalid profile name and a file home or workspace', async () => {
   assert.throws(() => resolveHome({ home: true }), /missing --home <dir>/);
   const { root, home, dsh } = temp();
-  const bad = bsim(['setup', '--profile', '../escape', '--home', home, '--dsh', dsh]);
+  const bad = await runCliInProcess(['setup', '--profile', '../escape', '--home', home, '--dsh', dsh]);
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /profile/);
   const file = path.join(root, 'a-file');
   fs.writeFileSync(file, 'x');
-  const fileHome = bsim(['setup', '--home', file, '--dsh', dsh]);
+  const fileHome = await runCliInProcess(['setup', '--home', file, '--dsh', dsh]);
   assert.equal(fileHome.status, 2);
   assert.match(fileHome.stderr, /not a directory/);
-  const fileWorkspace = bsim(['setup', '--home', home, '--workspace', file, '--dsh', dsh]);
+  const fileWorkspace = await runCliInProcess(['setup', '--home', home, '--workspace', file, '--dsh', dsh]);
   assert.equal(fileWorkspace.status, 2);
 });
 
-test('setup keeps another profile record on a rerun', () => {
+test('setup keeps another profile record on a rerun', async () => {
   const { home, workspace, dsh } = temp();
   makeProfile(home, 'acme', { pack: true });
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
-  assert.equal(bsim(['setup', '--profile', 'acme', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--profile', 'acme', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const registry = JSON.parse(fs.readFileSync(setupFile(home), 'utf8'));
   assert.equal(registry.schema, 2);
   assert.deepEqual(Object.keys(registry.profiles).sort(), ['acme', 'bizsim']);
 });
 
-test('doctor passes a clean setup and fails a missing pack or a one-of-two conflict', () => {
+test('doctor passes a clean setup and fails a missing pack or a one-of-two conflict', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
-  const clean = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
+  const clean = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(clean.status, 0, clean.stderr);
   assert.match(clean.stdout, /PASS pack-cli/);
   assert.doesNotMatch(clean.stdout, /profile-defaults|workspace-documents/);
@@ -345,54 +345,54 @@ test('doctor passes a clean setup and fails a missing pack or a one-of-two confl
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   manifest.dsh.profile.bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'];
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
-  const missing = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const missing = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(missing.status, 0);
   assert.match(missing.stdout, /FAIL pack-selected/);
 
   manifest.dsh.profile.bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-bizsim-pack', '@deepseek-ai/dsh-experimental-agent-team-profile'];
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
-  const both = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const both = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(both.status, 0);
   assert.match(both.stdout, /FAIL one-of-two/);
 });
 
-test('setup records a prototype-key profile and doctor reads it', () => {
+test('setup records a prototype-key profile and doctor reads it', async () => {
   const { home, workspace, dsh } = temp();
   makeProfile(home, '__proto__', { pack: true });
-  const result = bsim(['setup', '--profile', '__proto__', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
+  const result = await runCliInProcess(['setup', '--profile', '__proto__', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
   const registry = JSON.parse(fs.readFileSync(setupFile(home), 'utf8'));
   assert.ok(Object.hasOwn(registry.profiles, '__proto__'), 'the setup record was not written as an own key');
-  const doctor = bsim(['doctor', '--home', home, '--profile', '__proto__', '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--profile', '__proto__', '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /PASS setup-profile: __proto__/);
 });
 
-test('doctor fails an empty setup registry instead of passing', () => {
+test('doctor fails an empty setup registry instead of passing', async () => {
   const { home, workspace, dsh } = temp();
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
   fs.writeFileSync(setupFile(home), `${JSON.stringify({ schema: 2, profiles: {} }, null, 2)}\n`);
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /FAIL setup-record/);
 });
 
-test('doctor warns when setup.json records a different pack version', () => {
+test('doctor warns when setup.json records a different pack version', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const record = readRecord(home);
   record.pack = { ...record.pack, version: '0.0.1' };
   const registry = JSON.parse(fs.readFileSync(setupFile(home), 'utf8'));
   registry.profiles.bizsim = record;
   fs.writeFileSync(setupFile(home), `${JSON.stringify(registry, null, 2)}\n`);
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.match(result.stdout, /WARN setup-pack/);
 });
 
-test('doctor --data prints the inventory with owner and deletion', () => {
+test('doctor --data prints the inventory with owner and deletion', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port', '--data', '--json']);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port', '--data', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);
   const ids = payload.data.map((row) => row.id);
@@ -405,121 +405,121 @@ test('doctor --data prints the inventory with owner and deletion', () => {
   }
 });
 
-test('doctor rejects corrupt setup.json and an invalid port', () => {
+test('doctor rejects corrupt setup.json and an invalid port', async () => {
   const { home, workspace, dsh } = temp();
   fs.mkdirSync(path.dirname(setupFile(home)), { recursive: true });
   fs.writeFileSync(setupFile(home), '{nope}\n');
-  const corrupt = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const corrupt = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(corrupt.status, 0);
   assert.match(corrupt.stderr, /invalid setup\.json/);
 
   const clean = temp();
-  const port = bsim(['doctor', '--home', clean.home, '--workspace', clean.workspace, '--dsh', clean.dsh, '--port', 'nope']);
+  const port = await runCliInProcess(['doctor', '--home', clean.home, '--workspace', clean.workspace, '--dsh', clean.dsh, '--port', 'nope']);
   assert.notEqual(port.status, 0);
   assert.match(port.stdout, /FAIL port/);
 });
 
-test('doctor fails a profile that carries the pack but no Web surface', () => {
+test('doctor fails a profile that carries the pack but no Web surface', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const manifestFile = path.join(home, 'profiles/bizsim/package.json');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   manifest.dsh.profile.bundles = ['@deepseek-ai/dsh-base', 'dsh-bizsim-pack'];
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /FAIL web-surface/);
   assert.match(result.stdout, /cannot open the Web surface/);
 });
 
-test('setup refuses to replace a directory that is not a profile', () => {
+test('setup refuses to replace a directory that is not a profile', async () => {
   const { home, dsh } = temp();
   const dir = path.join(home, 'profiles/owned');
   fs.mkdirSync(dir, { recursive: true });
   const keep = path.join(dir, 'notes.txt');
   fs.writeFileSync(keep, 'keep-me\n');
 
-  const refused = bsim(['setup', '--profile', 'owned', '--home', home, '--dsh', dsh]);
+  const refused = await runCliInProcess(['setup', '--profile', 'owned', '--home', home, '--dsh', dsh]);
   assert.equal(refused.status, 2);
   assert.match(refused.stderr, /already exists and is not a DSH profile/);
   assert.equal(fs.readFileSync(keep, 'utf8'), 'keep-me\n', 'the refusal must leave the directory alone');
 });
 
-test('doctor fails when the installed pack has no skill files', () => {
+test('doctor fails when the installed pack has no skill files', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
-  const clean = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
+  const clean = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.match(clean.stdout, /PASS skill-root/);
 
   fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
   fs.mkdirSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets/lead/skills'), { recursive: true });
 
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /FAIL skill-root/);
   assert.match(result.stdout, /presets\/lead\/skills/);
 });
 
-test('doctor and list refuse a run set passed as the workspace', () => {
+test('doctor and list refuse a run set passed as the workspace', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const runSet = path.join(workspace, 'runs');
   fs.mkdirSync(path.join(runSet, 'case-a'), { recursive: true });
   fs.writeFileSync(path.join(runSet, '.bizsim.json'), '{}');
 
-  const listed = bsim(['list', '--workspace', runSet]);
+  const listed = await runCliInProcess(['list', '--workspace', runSet]);
   assert.equal(listed.status, 2);
   assert.match(listed.stderr, /is a run set, not a project directory/);
   assert.ok(listed.stderr.includes(workspace), 'the refusal names the parent directory');
 
-  const doctor = bsim(['doctor', '--home', home, '--workspace', runSet, '--dsh', dsh, '--no-port']);
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--workspace', runSet, '--dsh', dsh, '--no-port']);
   assert.notEqual(doctor.status, 0);
   assert.match(doctor.stdout, /FAIL workspace/);
   assert.doesNotMatch(doctor.stdout, /runs\/runs/);
 });
 
-test('doctor fails when the installed pack has no presets tree at all', () => {
+test('doctor fails when the installed pack has no presets tree at all', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
 
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(result.status, 0, 'an install with no preset tree must not pass doctor');
   assert.match(result.stdout, /FAIL skill-root/);
   assert.match(result.stdout, /no preset role/);
   assert.match(result.stdout, /dsh-bizsim-pack\/presets/);
 });
 
-test('doctor fails when a preset role keeps no skills directory', () => {
+test('doctor fails when a preset role keeps no skills directory', async () => {
   const { home, workspace, dsh } = temp();
-  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  assert.equal((await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh])).status, 0);
   const presets = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets');
   fs.rmSync(path.join(presets, 'lead/skills'), { recursive: true, force: true });
   fs.writeFileSync(path.join(presets, 'lead/preset.patch.yml'), '# patch without skills\n');
 
-  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  const result = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(result.status, 0, 'a role without its skills directory must not pass doctor');
   assert.match(result.stdout, /FAIL skill-root/);
   assert.match(result.stdout, /presets\/lead/);
 });
 
-test('a valueless --port is a usage error, not port 1', () => {
+test('a valueless --port is a usage error, not port 1', async () => {
   const { home, workspace, dsh } = temp();
-  const result = bsim(['setup', '--home', home, '--workspace', workspace, '--port', '--dsh', dsh, '--json'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+  const result = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--port', '--dsh', dsh, '--json'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /--port must be a TCP port/);
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false, 'a usage error must not write a record');
 });
 
-test('a version-changing upgrade is a doctor warning, not a failure', () => {
+test('a version-changing upgrade is a doctor warning, not a failure', async () => {
   const { home, workspace, dsh } = temp();
-  const installed = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'], { DSH_HOME: '' });
+  const installed = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'], { DSH_HOME: '' });
   assert.equal(installed.status, 0, installed.stderr);
   const packManifest = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/package.json');
   const manifest = JSON.parse(fs.readFileSync(packManifest, 'utf8'));
   fs.writeFileSync(packManifest, `${JSON.stringify({ ...manifest, version: '0.5.7' }, null, 2)}\n`);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--dsh', dsh, '--no-port', '--json'], { DSH_HOME: '' });
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--dsh', dsh, '--no-port', '--json'], { DSH_HOME: '' });
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   const payload = JSON.parse(doctor.stdout);
   assert.equal(payload.ok, true, 'a normal version upgrade is not a doctor failure');
@@ -532,7 +532,7 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
   // bizsim-lint-allow no-hardcoded-dev-port-in-tests: tests default port 3132 busy tolerance
   await withPortBusy(3132, async () => {
     const { home, dsh } = temp();
-    const setup = bsim(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
+    const setup = await runCliInProcess(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
     assert.equal(setup.status, 0, setup.stderr);
     const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
     assert.ok(printed, 'setup prints the verification command');
@@ -540,7 +540,7 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
     // This test owns the busy port above; the printed command's port check is
     // covered by the explicit boundary case below, so run it with that check skipped.
     doctorArgs.push('--no-port');
-    const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
+    const doctor = await runCliInProcess(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
     assert.doesNotMatch(printed, /--no-port/, 'the printed command must keep its own port check');
   });
@@ -550,7 +550,7 @@ test('doctor fails its explicit port check when 3132 is in use', async () => {
   // bizsim-lint-allow no-hardcoded-dev-port-in-tests: tests doctor default 3132 busy-port detection
   await withPortBusy(3132, async () => {
     const { home, workspace, dsh } = temp();
-    const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+    const setup = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
     assert.equal(setup.status, 0, setup.stderr);
     const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'], { DSH_HOME: '' });
     assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
@@ -561,23 +561,23 @@ test('doctor fails its explicit port check when 3132 is in use', async () => {
   });
 });
 
-test('doctor uses the recorded dsh when no --dsh is given', () => {
+test('doctor uses the recorded dsh when no --dsh is given', async () => {
   const { home, workspace, dsh } = temp();
-  const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  const setup = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
   assert.equal(setup.status, 0, setup.stderr);
   const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
   assert.match(printed, /--dsh /, 'the printed doctor command carries the dsh it was set up with');
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   const payload = JSON.parse(doctor.stdout);
   assert.equal(payload.checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2', 'the recorded fake host is the one probed');
 });
 
-test('a node-script host is printed and probed as the script', () => {
+test('a node-script host is printed and probed as the script', async () => {
   const { root, home, workspace } = temp();
   const script = path.join(root, 'host.mjs');
   fs.writeFileSync(script, "if (process.argv[2] === '--version') console.log('0.2.1-rc.2');\n", 'utf8');
-  const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', script], { DSH_HOME: '' });
+  const setup = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', script], { DSH_HOME: '' });
   assert.equal(setup.status, 0, setup.stderr);
   const record = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
   const doc = record.schema === 2 ? record.profiles.bizsim : record;
@@ -585,20 +585,20 @@ test('a node-script host is printed and probed as the script', () => {
   assert.deepEqual(doc.dshArgs, [script]);
   const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
   assert.match(printed, new RegExp(`--dsh '${script.replaceAll('/', '\\/')}'`), 'the printed command names the script, not node');
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
+  const doctor = await runCliInProcess(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.equal(JSON.parse(doctor.stdout).checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2');
 });
 
-test('setup refuses a mismatched installed package name and bootstraps a missing shipped web profile', () => {
+test('setup refuses a mismatched installed package name and bootstraps a missing shipped web profile', async () => {
   const { home, workspace, dsh } = temp();
   const installedManifest = path.join(home, 'profiles', 'bizsim', 'node_modules', 'dsh-bizsim-pack', 'package.json');
   fs.writeFileSync(installedManifest, `${JSON.stringify({ name: 'other-pack', version })}\n`, 'utf8');
-  const mismatched = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  const mismatched = await runCliInProcess(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
   assert.notEqual(mismatched.status, 0);
   assert.match(mismatched.stderr, /installed package is other-pack, not dsh-bizsim-pack/);
 
-  const missingWeb = bsim(['setup', '--home', home, '--profile', 'web', '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  const missingWeb = await runCliInProcess(['setup', '--home', home, '--profile', 'web', '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
   assert.notEqual(missingWeb.status, 0);
   assert.match(missingWeb.stderr, /profile web was not created by DSH/);
 });
