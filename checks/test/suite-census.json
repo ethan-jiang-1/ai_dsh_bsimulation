@@ -95,7 +95,7 @@
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
-      "tests": 11
+      "tests": 12
     },
     "tests/checks/gates/ledger-routing.test.mjs": {
       "lane": "checks",

@@ -72,8 +72,41 @@ export async function buildClient({ entryFile = ENTRY } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const text = await buildClient();
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, text);
-  process.stdout.write(`client: wrote ${path.relative(ROOT, OUT)} via rolldown (${text.split('\n').length - 1} lines)\n`);
+  const argv = process.argv.slice(2);
+  const checkOnly = argv.includes('--check');
+  const rootFlagIndex = argv.indexOf('--root');
+  let targetRoot = ROOT;
+  if (rootFlagIndex >= 0) {
+    const rawRoot = argv[rootFlagIndex + 1];
+    if (!rawRoot || rawRoot.startsWith('--')) {
+      process.stderr.write('client: --root requires a directory path\n');
+      process.exit(1);
+    }
+    targetRoot = path.resolve(rawRoot);
+  }
+  const targetEntry = path.join(targetRoot, 'packages/bizsim-pack/src/client/index.mjs');
+  const targetOut = path.join(targetRoot, 'packages/bizsim-pack/client/client.js');
+  const text = await buildClient({ entryFile: targetEntry });
+  if (checkOnly) {
+    let isFile = false;
+    try {
+      isFile = fs.statSync(targetOut).isFile();
+    } catch {
+      isFile = false;
+    }
+    if (!isFile) {
+      process.stderr.write(`client: missing regular file ${path.relative(targetRoot, targetOut)}; run pnpm build:client\n`);
+      process.exit(1);
+    }
+    const disk = fs.readFileSync(targetOut, 'utf8');
+    if (disk !== text) {
+      process.stderr.write(`client: ${path.relative(targetRoot, targetOut)} is stale against src/client/**; run pnpm build:client\n`);
+      process.exit(1);
+    }
+    process.stdout.write(`client: fresh (${path.relative(targetRoot, targetOut)})\n`);
+    process.exit(0);
+  }
+  fs.mkdirSync(path.dirname(targetOut), { recursive: true });
+  fs.writeFileSync(targetOut, text);
+  process.stdout.write(`client: wrote ${path.relative(targetRoot, targetOut)} via rolldown (${text.split('\n').length - 1} lines)\n`);
 }

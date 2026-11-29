@@ -1,6 +1,37 @@
+// Judge-mode dependency: delegates client/client.js freshness verification to
+// `tools/build/client.mjs --check` (read-only mode; see docs/engineering/surfaces.md).
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { exists } from './lib.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const BUILD_CLIENT_SCRIPT = path.join(REPO_ROOT, 'tools/build/client.mjs');
+const FALLBACK_PLATFORM_MODULES = [
+  'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
+  'zod', '@tanstack/react-virtual',
+  '@deepseek-ai/dsh-client-store',
+  '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-dockkit',
+];
+
+function readPlatformModules(root) {
+  const candidates = [
+    path.join(root, 'vendor/dsh/packages/client/web/src/platform.ts'),
+    path.join(REPO_ROOT, 'vendor/dsh/packages/client/web/src/platform.ts'),
+  ];
+  for (const file of candidates) {
+    if (!isRegularFile(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const block = /export const PLATFORM_MODULES\s*=\s*\[([\s\S]*?)\]/m.exec(text)?.[1];
+    if (!block) continue;
+    const parsed = [...block.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    if (parsed.length > 0) return new Set(parsed);
+  }
+  return new Set(FALLBACK_PLATFORM_MODULES);
+}
 
 function isPlainObject(val) {
   return Boolean(val && typeof val === 'object' && !Array.isArray(val));
@@ -156,6 +187,50 @@ export function checkPack(root) {
   }
   const clientInject = validInject ? rawInject.map(toRootPkg) : [];
 
+  const rawExternal = manifest?.dsh?.client?.external;
+  let clientExternal = [];
+  if (rawExternal !== undefined) {
+    const validExternal = Array.isArray(rawExternal)
+      && rawExternal.every((entry) => typeof entry === 'string' && entry.trim() !== '');
+    if (!validExternal) {
+      errors.push('dsh.client.external must be an array of non-empty strings');
+    } else {
+      const seenExternal = new Set();
+      const platformModules = readPlatformModules(root);
+      for (const spec of rawExternal) {
+        if (seenExternal.has(spec)) {
+          errors.push(`dsh.client.external duplicates ${spec}`);
+        }
+        seenExternal.add(spec);
+        if (platformModules.has(spec)) {
+          errors.push(`dsh.client.external repeats baseline PLATFORM_MODULES entry ${spec}; remove the explicit declaration`);
+        }
+      }
+      clientExternal = rawExternal.map(toRootPkg);
+    }
+  }
+
+  const clientEntry = path.join(pack, 'src/client/index.mjs');
+  const clientBundle = path.join(pack, 'client/client.js');
+  if (!isRegularFile(clientEntry)) {
+    errors.push('src/client/index.mjs missing');
+  }
+  if (!isRegularFile(clientBundle)) {
+    errors.push('client/client.js missing; run pnpm build:client');
+  }
+  if (isRegularFile(clientEntry) && isRegularFile(clientBundle)) {
+    try {
+      execFileSync(process.execPath, [BUILD_CLIENT_SCRIPT, '--check', '--root', root], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (error) {
+      const detail = String(error?.stderr ?? '').trim() || error?.message || 'client/client.js freshness check failed';
+      errors.push(detail);
+    }
+  }
+
   const rootManifestPath = path.join(root, 'package.json');
   const rootPkg = readJsonObject(rootManifestPath, 'package.json', errors);
   if (rootPkg) {
@@ -171,7 +246,12 @@ export function checkPack(root) {
         }
       }
     }
-    const mirrored = new Set([...Object.keys(peers), ...clientInject]);
+    const mirrored = new Set([
+      ...Object.keys(peers),
+      ...clientInject,
+      ...clientExternal.filter((pkg) => pkg.startsWith('@deepseek-ai/')),
+      '@deepseek-ai/dsh-client-ui-primitives',
+    ]);
     for (const pkg of [...mirrored].sort()) {
       if (rootDevDeps[pkg] !== 'workspace:*') {
         errors.push(`root devDependencies missing workspace mirror for ${pkg}`);

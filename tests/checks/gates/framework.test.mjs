@@ -81,6 +81,78 @@ test('checkPack enforces exact peerDependencies and root devDependencies mirrori
   }
 });
 
+test('checkPack rejects missing/stale client bundle and baseline, malformed, or unmirrored dsh.client.external', async () => {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-client-fresh-'));
+  try {
+    fs.cpSync(path.join(root, 'packages/bizsim-pack'), path.join(tmp, 'packages/bizsim-pack'), {
+      recursive: true,
+      filter: (src) => !src.includes('node_modules'),
+    });
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(tmp, 'package.json'));
+    fs.mkdirSync(path.join(tmp, 'vendor'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'vendor/MANIFEST.json'), path.join(tmp, 'vendor/MANIFEST.json'));
+
+    assert.equal(checkPack(tmp).ok, true);
+
+    // 1. Mutate an active constant in src/client/constants.mjs without rebuilding client/client.js -> RED
+    const constantsPath = path.join(tmp, 'packages/bizsim-pack/src/client/constants.mjs');
+    const origConstants = fs.readFileSync(constantsPath, 'utf8');
+    fs.writeFileSync(constantsPath, origConstants.replace('bizsim-decision', 'bizsim-decision-stale'));
+    const stale = checkPack(tmp);
+    assert.equal(stale.ok, false, 'stale client/client.js must fail checkPack');
+    assert.match(stale.errors.join('; '), /client\/client\.js is stale.*pnpm build:client/);
+    fs.writeFileSync(constantsPath, origConstants);
+
+    // 2. Missing client/client.js -> RED
+    const bundlePath = path.join(tmp, 'packages/bizsim-pack/client/client.js');
+    const origBundle = fs.readFileSync(bundlePath, 'utf8');
+    fs.unlinkSync(bundlePath);
+    const missingBundle = checkPack(tmp);
+    assert.equal(missingBundle.ok, false, 'missing client/client.js must fail checkPack');
+    assert.match(missingBundle.errors.join('; '), /client\/client\.js missing/);
+
+    // 3. Missing both src/client/index.mjs and client/client.js -> fail closed (RED)
+    const entryPath = path.join(tmp, 'packages/bizsim-pack/src/client/index.mjs');
+    const origEntry = fs.readFileSync(entryPath, 'utf8');
+    fs.unlinkSync(entryPath);
+    const missingBoth = checkPack(tmp);
+    assert.equal(missingBoth.ok, false, 'missing src/client/index.mjs must fail closed');
+    assert.match(missingBoth.errors.join('; '), /src\/client\/index\.mjs missing/);
+    assert.match(missingBoth.errors.join('; '), /client\/client\.js missing/);
+    fs.writeFileSync(entryPath, origEntry);
+    fs.writeFileSync(bundlePath, origBundle);
+
+    // 4. Repeating PLATFORM_MODULES baseline entry in dsh.client.external -> RED
+    const packPkgPath = path.join(tmp, 'packages/bizsim-pack/package.json');
+    const packPkg = JSON.parse(fs.readFileSync(packPkgPath, 'utf8'));
+    packPkg.dsh.client.external = ['@deepseek-ai/dsh-client-ui-primitives'];
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
+    const baselineRepeat = checkPack(tmp);
+    assert.equal(baselineRepeat.ok, false, 'repeating PLATFORM_MODULES in dsh.client.external must fail checkPack');
+    assert.match(baselineRepeat.errors.join('; '), /repeats baseline PLATFORM_MODULES entry @deepseek-ai\/dsh-client-ui-primitives/);
+
+    // 5. Malformed / non-array / empty / duplicate dsh.client.external -> RED
+    packPkg.dsh.client.external = 'not-an-array';
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
+    assert.match(checkPack(tmp).errors.join('; '), /dsh\.client\.external must be an array of non-empty strings/);
+
+    packPkg.dsh.client.external = [123, ''];
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
+    assert.match(checkPack(tmp).errors.join('; '), /dsh\.client\.external must be an array of non-empty strings/);
+
+    // 6. Unmirrored non-baseline @deepseek-ai/* external + duplicate -> RED
+    packPkg.dsh.client.external = ['@deepseek-ai/dsh-client-ui-extra', '@deepseek-ai/dsh-client-ui-extra'];
+    fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
+    const unmirrored = checkPack(tmp);
+    assert.equal(unmirrored.ok, false);
+    assert.match(unmirrored.errors.join('; '), /dsh\.client\.external duplicates @deepseek-ai\/dsh-client-ui-extra/);
+    assert.match(unmirrored.errors.join('; '), /root devDependencies missing workspace mirror for @deepseek-ai\/dsh-client-ui-extra/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('workspace templates are present and contain no FINAL.md', () => {
   const result = checkWorkspace(root);
   assert.equal(result.ok, true, result.errors.join('; '));
