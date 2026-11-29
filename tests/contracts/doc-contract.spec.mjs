@@ -275,14 +275,13 @@ test('the entry chain keeps its disclosure budget', () => {
   }
 });
 
-test('CLAUDE.md is the AGENTS.md entry, not a second copy', () => {
-  const link = path.join(root, 'CLAUDE.md');
-  if (fs.lstatSync(link).isSymbolicLink()) {
-    assert.equal(fs.realpathSync(link), path.join(root, 'AGENTS.md'));
-  } else {
-    // Filesystems without symlinks materialize the link as a plain copy.
-    assert.equal(read('CLAUDE.md'), read('AGENTS.md'), 'CLAUDE.md and AGENTS.md diverged');
-  }
+test('AGENTS.md is the single root instruction entry without a CLAUDE.md alias', () => {
+  const alias = path.join(root, 'CLAUDE.md');
+  assert.throws(
+    () => fs.lstatSync(alias),
+    { code: 'ENOENT' },
+    'CLAUDE.md should not exist at repo root (even as a symlink); AGENTS.md is the single root entry',
+  );
 });
 
 test('the conformance proof table names tests that exist', () => {

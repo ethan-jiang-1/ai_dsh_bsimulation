@@ -55,7 +55,6 @@ const LIVE_FILES = [
   'AGENTS.md',
   'CHARTER.md',
   'CONTEXT-MAP.md',
-  'CLAUDE.md',
   'packages/bizsim-pack/README.md',
   'packages/bizsim-pack/CHANGELOG.md',
 ];
