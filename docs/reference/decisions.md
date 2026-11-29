@@ -77,10 +77,10 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d77"></a>D77 | User methods: case snapshot or profile skill row | [h](decision-homes.md#d77) |
 | <a id="d78"></a>D78 | `behaviorDigest` pack-level; composition T-020 | [h](decision-homes.md#d78) |
 | <a id="d79"></a>D79 | Default zh output, en IDs; D118 per-run language | [h](decision-homes.md#d79) |
-| <a id="d81"></a>D81 | Land `case-entry-integrity` → `bizsim-question-checkpoints` → `bizsim-candidate-pev` | [h](decision-homes.md#d81) |
-| <a id="d82"></a>D82 | Readiness requires confirmed intent + acceptance | [h](decision-homes.md#d82) |
+| <a id="d81"></a>D81 | Land entry → checkpoints → candidate PEV | [h](decision-homes.md#d81) |
+| <a id="d82"></a>D82 | Readiness needs confirmed intent + acceptance | [h](decision-homes.md#d82) |
 | <a id="d83"></a>D83 | Entry hardening only; no parallel create route | [h](decision-homes.md#d83) |
-| <a id="d84"></a>D84 | `bizsim-question-checkpoints`: persist question, H0, Basis | [h](decision-homes.md#d84) |
+| <a id="d84"></a>D84 | Checkpoints: persist question, H0, Basis | [h](decision-homes.md#d84) |
 | <a id="d85"></a>D85 | Candidate PEV: per-plan history, retries, block | [h](decision-homes.md#d85) |
 | <a id="d86"></a>D86 | `STATUS.md` hand-written; `openspec:check` audits | [h](decision-homes.md#d86) |
 | <a id="d87"></a>D87 | Research shelf shape checked live and archived | [h](decision-homes.md#d87) |
@@ -91,24 +91,24 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d94"></a>D94 | User owns profile; setup records it (D97) | [h](decision-homes.md#d94) |
 | <a id="d95"></a>D95 | Data card: one fact per row; single authority | [h](decision-homes.md#d95) |
 | <a id="d96"></a>D96 | Five gates, three tracks; frontmatter state | [h](decision-homes.md#d96) |
-| <a id="d97"></a>D97 | Setup may create bare web profile, requires pack | [h](decision-homes.md#d97) |
+| <a id="d97"></a>D97 | Setup may create bare web profile, needs pack | [h](decision-homes.md#d97) |
 | <a id="d98"></a>D98 | Bounded tested `engines.dsh` range | [h](decision-homes.md#d98) |
 | <a id="d99"></a>D99 | Host owns patch; only `uninstall --legacy-rows` | [h](decision-homes.md#d99) |
-| <a id="d100"></a>D100 | Official Agent Teams bundle refused; no AT rows | [h](decision-homes.md#d100) |
+| <a id="d100"></a>D100 | Official Agent Teams refused; no AT rows | [h](decision-homes.md#d100) |
 | <a id="d101"></a>D101 | Closed run freezes trace; fallback without log | [h](decision-homes.md#d101) |
 | <a id="d102"></a>D102 | Single home for case-input rules; validate first | [h](decision-homes.md#d102) |
 | <a id="d103"></a>D103 | `checkJs` + strict subset; runtime validators win | [h](decision-homes.md#d103) |
 | <a id="d104"></a>D104 | Function complexity ≤40; allowlist shrinks only | [h](decision-homes.md#d104) |
-| <a id="d107"></a>D107 | Commit runs `verify:fast`; push and CI run full | [h](decision-homes.md#d107) |
-| <a id="d108"></a>D108 | Per-file coverage floors + new-file/branch floors | [h](decision-homes.md#d108) |
-| <a id="d109"></a>D109 | `pack-install` proves install; trace accepts `gate:` | [h](decision-homes.md#d109) |
+| <a id="d107"></a>D107 | Commit runs `verify:fast`; push/CI run full | [h](decision-homes.md#d107) |
+| <a id="d108"></a>D108 | Per-file, new-file, and branch coverage floors | [h](decision-homes.md#d108) |
+| <a id="d109"></a>D109 | `pack-install` proves install; trace takes `gate:` | [h](decision-homes.md#d109) |
 | <a id="d110"></a>D110 | No unused locals/params; prefix `_name` | [h](decision-homes.md#d110) |
 | <a id="d111"></a>D111 | Host pin rc.5; `engines.dsh` follows | [h](decision-homes.md#d111) |
 | <a id="d112"></a>D112 | Native launch order; `gui.sh` adds no 4th path | [h](decision-homes.md#d112) |
 | <a id="d113"></a>D113 | Root README = product entry; manual = complete | [h](decision-homes.md#d113) |
 | <a id="d114"></a>D114 | R&D = L0–L3; L4 human walkthrough = release | [h](decision-homes.md#d114) |
-| <a id="d115"></a>D115 | Fixed subagent role tools (depth 1); no AT rows | [h](decision-homes.md#d115) |
-| <a id="d116"></a>D116 | One run goal at first turn; publish/H0-stop ends | [h](decision-homes.md#d116) |
+| <a id="d115"></a>D115 | Fixed subagent tools (depth 1); no AT rows | [h](decision-homes.md#d115) |
+| <a id="d116"></a>D116 | One run goal on first turn; publish/H0-stop ends | [h](decision-homes.md#d116) |
 | <a id="d117"></a>D117 | Bundle sets `locale.preference: zh`; user wins | [h](decision-homes.md#d117) |
 | <a id="d118"></a>D118 | Run records `zh`/`en`; headings stay English | [h](decision-homes.md#d118) |
 | <a id="d119"></a>D119 | `state.session_id` records creating session | [h](decision-homes.md#d119) |
@@ -132,35 +132,35 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d137"></a>D137 | Every bug = fix change + `prove-red` | [h](decision-homes.md#d137) |
 | <a id="d138"></a>D138 | One artifact channel; seam proofs; itemized ACs | [h](decision-homes.md#d138) |
 | <a id="d139"></a>D139 | Fail-closed grammar + contained writes G17–G20 | [h](decision-homes.md#d139) |
-| <a id="d141"></a>D141 | Faces: `checks`=judge, `probes`=show, `tools`=operate | [h](decision-homes.md#d141) |
+| <a id="d141"></a>D141 | Faces: `checks`=judge, `probes`=show, `tools`=act | [h](decision-homes.md#d141) |
 | <a id="d142"></a>D142 | Surface positioning + redirect ledger gated | [h](decision-homes.md#d142) |
 | <a id="d143"></a>D143 | Entries have shebangs; one writer per artifact | [h](decision-homes.md#d143) |
-| <a id="d144"></a>D144 | Fresh home inherits missing credential refs once | [h](decision-homes.md#d144) |
+| <a id="d144"></a>D144 | Fresh home inherits missing creds once | [h](decision-homes.md#d144) |
 | <a id="d145"></a>D145 | One UI entry: new session + pasted BP | [h](decision-homes.md#d145) |
-| <a id="d146"></a>D146 | Four-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
-| <a id="d147"></a>D147 | Profile Cordis config sets default workspace leaf | [h](decision-homes.md#d147) |
-| <a id="d148"></a>D148 | Explore E2E at the top; demote permanent defense to cheapest real DSH seam | [h](decision-homes.md#d148) |
+| <a id="d146"></a>D146 | 4-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
+| <a id="d147"></a>D147 | Profile Cordis config sets default workspace | [h](decision-homes.md#d147) |
+| <a id="d148"></a>D148 | Explore E2E top; demote defense to real DSH seam | [h](decision-homes.md#d148) |
 
 ## Superseded / Void
 
 | ID | Retired decision | Superseded by / Home |
 |---|---|---|
-| <a id="d4"></a>D4 | Agent Teams full-run channel | [h](decision-homes.md#d4) [#d115](#d115) |
+| <a id="d4"></a>D4 | Agent Teams full-run | [h](decision-homes.md#d4) [#d115](#d115) |
 | <a id="d20"></a>D20 | Flat single-dir runs | [h](decision-homes.md#d20) [#d89](#d89) [#d90](#d90) |
-| <a id="d31"></a>D31 | Combined H1/H2 human ask | [h](decision-homes.md#d31) [#d84](#d84) |
-| <a id="d36"></a>D36 | Workspace view labels `case` | [h](decision-homes.md#d36) [#d90](#d90) |
-| <a id="d42"></a>D42 | Bundle forced GUI locale zh | [h](decision-homes.md#d42) [#d65](#d65) [#d117](#d117) |
-| <a id="d43"></a>D43 | Cases home without run binding | [h](decision-homes.md#d43) [#d90](#d90) |
-| <a id="d63"></a>D63 | `setup --from-tarball` installer | [h](decision-homes.md#d63) void: |
-| <a id="d66"></a>D66 | Pre-0.4.0 legacy profile setup | [h](decision-homes.md#d66) void: |
-| <a id="d67"></a>D67 | Default case root outside home | [h](decision-homes.md#d67) [#d89](#d89) [#d90](#d90) |
-| <a id="d71"></a>D71 | `BSIM_CASES` root resolution | [h](decision-homes.md#d71) [#d89](#d89) [#d90](#d90) |
-| <a id="d80"></a>D80 | `新建推演` form creates case | [h](decision-homes.md#d80) void: D145 |
-| <a id="d88"></a>D88 | First screen states evaluate/need/deliver/decide | [h](decision-homes.md#d88) [#d145](#d145) |
-| <a id="d91"></a>D91 | `--profile-mode` ownership | [h](decision-homes.md#d91) void: |
-| <a id="d105"></a>D105 | Advisory per-file coverage | [h](decision-homes.md#d105) [#d108](#d108) |
-| <a id="d106"></a>D106 | Cached install smoke report | [h](decision-homes.md#d106) [#d107](#d107) |
-| <a id="d140"></a>D140 | Mixed `checks/` surface tree | [h](decision-homes.md#d140) [#d141](#d141) |
+| <a id="d31"></a>D31 | Combined H1/H2 ask | [h](decision-homes.md#d31) [#d84](#d84) |
+| <a id="d36"></a>D36 | Workspace labels `case` | [h](decision-homes.md#d36) [#d90](#d90) |
+| <a id="d42"></a>D42 | Forced GUI locale zh | [h](decision-homes.md#d42) [#d65](#d65) [#d117](#d117) |
+| <a id="d43"></a>D43 | Cases home unbound | [h](decision-homes.md#d43) [#d90](#d90) |
+| <a id="d63"></a>D63 | `setup --from-tarball` | [h](decision-homes.md#d63) void: |
+| <a id="d66"></a>D66 | Pre-0.4.0 profile setup | [h](decision-homes.md#d66) void: |
+| <a id="d67"></a>D67 | Default case root | [h](decision-homes.md#d67) [#d89](#d89) [#d90](#d90) |
+| <a id="d71"></a>D71 | `BSIM_CASES` resolution | [h](decision-homes.md#d71) [#d89](#d89) [#d90](#d90) |
+| <a id="d80"></a>D80 | `新建推演` form | [h](decision-homes.md#d80) void: D145 |
+| <a id="d88"></a>D88 | First screen 4-verb copy | [h](decision-homes.md#d88) [#d145](#d145) |
+| <a id="d91"></a>D91 | `--profile-mode` | [h](decision-homes.md#d91) void: |
+| <a id="d105"></a>D105 | Advisory per-file cov | [h](decision-homes.md#d105) [#d108](#d108) |
+| <a id="d106"></a>D106 | Cached smoke report | [h](decision-homes.md#d106) [#d107](#d107) |
+| <a id="d140"></a>D140 | Mixed `checks/` tree | [h](decision-homes.md#d140) [#d141](#d141) |
 
 ## See also
 

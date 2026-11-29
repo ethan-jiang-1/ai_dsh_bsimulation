@@ -9,13 +9,10 @@ below are frozen historical labels, not current launch instructions.
 
 - date: 2026-10-22 (Asia/Shanghai)
 - profile: `bizsim`, dev home `runtime/harness-home`, port 3110
-- capture: `node probes/cdp/page-probe.mjs --expect 'BizSim Lead'`
+- capture: retired CDP page probe (see [surface-redirects](../../docs/reference/surface-redirects.md); current page probes: `probes/e2e/dsh-page.mjs` and `probes/e2e/dom-replay.mjs`)
 - observed: title `DSH Local Build`; workspace `sample-5`; preset
   `BizSim Lead`; composer visible; zero console errors
-- limits: the vendor Web dist was already built in this dev environment; the
-  probe did not rebuild it. A fresh client build is a known blocker
-  (`tools/dev/README.md`). This screenshot proves rendering, not a model turn or a
-  fresh build.
+- limits: historical snapshot recorded before `tools/dev/vendor-build.sh` existed; proves rendering on that date, not a model turn.
 
 Refresh a visual snapshot only when the page contract changes, not to make a
 test pass.
@@ -32,6 +29,6 @@ a result here only when freezing new page evidence.
 - capture: `node probes/e2e/session.mjs --out runtime/e2e/turn.png` (then copied)
 - observed: prompt bubble, `Completed in 1s`, answer `BIZSIM-E2E-OK`, a usage
   line, zero page exceptions
-- limits: the vendor Web dist was already built; the turn answers one trivial
+- limits: historical snapshot recorded before `tools/dev/vendor-build.sh` existed; the turn answers one trivial
   prompt and proves the page path, not that the agent reasons well or that a run
-  bundle is valid. A fresh client build is still a known blocker (`tools/dev/README.md`).
+  bundle is valid.

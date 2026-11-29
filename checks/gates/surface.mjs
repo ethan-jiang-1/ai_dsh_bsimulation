@@ -33,6 +33,8 @@ export const RETIRED_PREFIXES = [
   'checks/release/export-dist.mjs',
   'checks/release/market-index.mjs',
   'checks/release/manual-facts.mjs',
+  'probes/cdp/',
+  'probes/session/preset-mount-probe.mjs',
 ];
 
 /**

@@ -214,8 +214,8 @@ dsh --profile ${facts.profile} --from-default-profile web --dump-config
 dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
 \`\`\`
 
-也可以在 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径）。装完
-**重启 profile**：bundle 成员变化只在启动时生效。
+也可以在首次装包前于 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径）。装完
+**重启 profile**：bundle 成员变化只在启动时生效；重启后本包默认隐藏侧栏 **Plugins** 等非推演入口（见 §六）。
 
 \`dsh plugin add\` 可能打印 \`Issues with peer dependencies found\`；这些包由 DSH
 宿主内置，\`engines.dsh\` 才是安装门，警告不代表安装失败。\`bsim doctor\` 是判据。
@@ -289,14 +289,13 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
 
 装好的标志（先看界面，再看配置）：
 
-1. **Plugins 页**出现 \`${facts.name}\`，且是启用状态。
-2. Start 页/右侧栏出现 **BizSim Cockpit**（含 \`简报\` / \`过程\` / \`推演设置\` 分段），左侧栏出现 **案件** 入口，会话内提供 **决策** 视图；
-   创建推演后的会话显示 **BizSim Lead** preset。
-3. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
+1. Start 页/右侧栏出现 **BizSim Cockpit**（含 \`简报\` / \`过程\` / \`推演设置\` 分段），左侧栏出现 **案件** 入口，会话内提供 **决策** 视图；
+   创建推演后的会话显示 **BizSim Lead** preset。（注：\`cordis.patch.yml\` 默认以 \`ui-plugin-manager: disabled: true\` 隐藏侧栏 Plugins 页；如需恢复，在 \`<profile>/cordis.patch.yml\` 添加 \`- id: ui-plugin-manager\` + \`disabled: false\`。）
+2. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
 
 再看机器状态：
 
-4. 检查合成配置：
+3. 检查合成配置：
 
    \`\`\`sh
    dsh --profile ${facts.profile} --dump-config
@@ -304,7 +303,7 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
 
    输出里能看到 \`bizsim-hitl-answerer\` 与 \`preset-lead\` 等 preset 行，且没有
    \`agent-team\`/\`tool-agent-team\`；dump 只合成补丁栈，**不证明 row 激活**。
-5. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port\`
+4. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port\`
    输出 PASS；profile 正在运行时必须加 \`--no-port\`，否则端口检查会把运行中的
    端口判为占用。官方 Agent Teams profile 冲突会被点名。
 

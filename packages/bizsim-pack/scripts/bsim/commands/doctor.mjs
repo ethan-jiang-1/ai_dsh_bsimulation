@@ -63,23 +63,23 @@ function lstatOf(file) {
  * and the run-set check is what should report that.
  */
 function resolveDoctorWorkspace(requestedWorkspace) {
-  if (!requestedWorkspace) return { workspace: null, casesRoot: null, error: null };
+  if (!requestedWorkspace) return { workspace: null, runSet: null, error: null };
   try {
     const resolved = workspaceOfInput(requestedWorkspace, 'argument');
-    return { workspace: resolved.workspace, casesRoot: resolved.runSet, error: null };
+    return { workspace: resolved.workspace, runSet: resolved.runSet, error: null };
   } catch (error) {
     if (error.code !== 'runs-not-directory' && error.code !== 'symlink-runs') {
-      return { workspace: null, casesRoot: null, error: error.message };
+      return { workspace: null, runSet: null, error: error.message };
     }
     try {
       const root = path.resolve(requestedWorkspace);
       if (fs.statSync(root).isDirectory()) {
-        return { workspace: root, casesRoot: path.join(root, 'runs'), error: null };
+        return { workspace: root, runSet: path.join(root, 'runs'), error: null };
       }
     } catch {
       /* fall through to the refusal */
     }
-    return { workspace: null, casesRoot: null, error: error.message };
+    return { workspace: null, runSet: null, error: error.message };
   }
 }
 
@@ -289,7 +289,7 @@ export const doctor = {
     // to read as `<input>/runs` and pass as a directory that does not exist.
     const resolvedWorkspace = resolveDoctorWorkspace(requestedWorkspace);
     const workspace = resolvedWorkspace.workspace;
-    const casesRoot = resolvedWorkspace.casesRoot;
+    const runSet = resolvedWorkspace.runSet;
     const workspaceError = resolvedWorkspace.error;
     if ((process.env.BSIM_CASES || '').trim() !== '') {
       add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
@@ -306,13 +306,13 @@ export const doctor = {
       }
     } else {
       add('workspace', isDirectory(workspace), workspace);
-      const runsStat = lstatOf(casesRoot);
+      const runsStat = lstatOf(runSet);
       if (runsStat && !runsStat.isDirectory()) {
         add('run-set', false, runsStat.isSymbolicLink()
-          ? `${casesRoot} is a symlink; the run set must be a real directory inside the workspace`
-          : `${casesRoot} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
+          ? `${runSet} is a symlink; the run set must be a real directory inside the workspace`
+          : `${runSet} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
       } else {
-        add('run-set', isDirectory(casesRoot) || writableParent(casesRoot), casesRoot);
+        add('run-set', isDirectory(runSet) || writableParent(runSet), runSet);
       }
       const forbidden = [
         ['pack', currentPack().root],
@@ -342,7 +342,7 @@ export const doctor = {
       dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
       ...(workspace ? [
         dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
-        dataRow('run-set', casesRoot, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
+        dataRow('run-set', runSet, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
       ] : []),
       dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
       dataRow('profile', dir, 'DSH profile', 'dsh plugin remove dsh-bizsim-pack; the profile stays'),
@@ -369,7 +369,7 @@ export const doctor = {
     const errors = checks.filter((check) => !check.ok && check.level === 'error');
     const warnings = checks.filter((check) => !check.ok && check.level === 'warning');
     if (flags.json === true) {
-      const payload = { home, profile, pack: installedVersion, casesRoot, port: checkedPort, checks, ok: errors.length === 0 };
+      const payload = { home, profile, pack: installedVersion, runSet, port: checkedPort, checks, ok: errors.length === 0 };
       if (dataRows) payload.data = dataRows;
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     } else {

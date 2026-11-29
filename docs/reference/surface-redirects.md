@@ -30,6 +30,8 @@ source paths, which the link gate already exempts.
 | `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
+| `probes/cdp/` | `probes/e2e/` |
+| `probes/session/preset-mount-probe.mjs` | `probes/e2e/dsh-page.mjs` (replaced; run `pnpm test:page:dsh`) |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
 `tools/openspec/new-change.mjs`, and `dev/hooks/pre-commit` is

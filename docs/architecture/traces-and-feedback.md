@@ -108,7 +108,7 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, assert the page's
   session matches the log's workspace `cwd`, screenshot the completed answer),
   `probes/session/` (headless turn + raw trace), and
-  `probes/cdp/page-probe.mjs` (static page render + screenshot).
+  `probes/e2e/dsh-page.mjs` / `probes/e2e/dom-replay.mjs` (keyless page/DOM render + screenshot).
 - Page replay is a dev probe, not a gate: `probes/e2e/page-replay.mjs` opens an
   existing sidebar session and its Decision view, then screenshots the rendered
   projection with no prompt and no model. It refuses a legacy, error, not-ready,

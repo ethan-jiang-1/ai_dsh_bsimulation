@@ -36,16 +36,16 @@ dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh def
 ```
 
 The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.5.6` is the untagged cut that follows `0.5.5`.
-The manual pins its name and SHA-256; the **Plugins** page takes the same path.
+The manual pins its name and SHA-256; the **Plugins** page (before BizSim hides it on restart) takes the same path.
 In a source checkout, `pnpm handoff` prints the four values a receiver must match
 (commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new DSH home inherits missing credential references from `~/.dsh` (or `$BSIM_CREDENTIALS_HOME`) once into `$DSH_HOME/.credentials.yaml` (`0600`); `BSIM_INHERIT_CREDENTIALS=0` turns it off, a launch env key prevents initial copy into an empty store, and once stored in `.credentials.yaml` the file entry outranks `process.env` until cleared in Settings. Start a **new session** in your project workspace and paste the BP; the Lead creates the run.
 
-Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar has
+Installed signs: Start page/right sidebar has
 **BizSim Cockpit** (`Brief`/`简报`, `Process`/`过程`, and `Run settings`/`推演设置` segments), left sidebar has **Cases** (`案件`), and a session has the **Decision** (`决策`) view; a
-run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. Check:
+run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. (BizSim hides the **Plugins** sidebar item by default via `ui-plugin-manager: disabled: true` in `cordis.patch.yml`; set `disabled: false` in `<profile>/cordis.patch.yml` to restore it.) Check:
 
 ```sh
 dsh --profile bizsim --dump-config

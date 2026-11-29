@@ -57,10 +57,16 @@ const declaration = (face) => `> 面：${face}。**装**：things。**不装**�
 /** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 /** The one real row that changes its name: its product is the gate, not a moved module. */
 const RENAMED_TARGET = 'checks/gates/archive-status.mjs';
+const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs';
+const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.mjs';
 const targetOf = (prefix) => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]
-    ?? (prefix === 'tools/openspec/status-audit.mjs' ? RENAMED_TARGET : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
+    ?? (prefix === 'tools/openspec/status-audit.mjs'
+      ? RENAMED_TARGET
+      : prefix === PRESET_MOUNT_PREFIX
+        ? PRESET_MOUNT_TARGET
+        : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
@@ -72,7 +78,11 @@ function validRoot({ withRenamed = false } = {}) {
   const prefixes = withRenamed ? TEST_PREFIXES : RETIRED_PREFIXES;
   const root = tempRoot();
   write(root, 'docs/engineering/surfaces.md', `# contract\n\n${POSITIONING}\n${GROUPS}\n${EXCEPTIONS}`);
-  const note = (p) => (p === RENAMED_PREFIX ? ' — retired CLI; run `pnpm openspec:check`' : '');
+  const note = (p) => (p === RENAMED_PREFIX
+    ? ' — retired CLI; run `pnpm openspec:check`'
+    : p === PRESET_MOUNT_PREFIX
+      ? ' (replaced; run `pnpm test:page:dsh`)'
+      : '');
   const rows = prefixes.map((p) => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n');
   write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
   for (const prefix of prefixes) {
@@ -88,6 +98,7 @@ function validRoot({ withRenamed = false } = {}) {
   // The renamed row's successor command: its entry statically imports the target.
   write(root, 'package.json', JSON.stringify({ scripts: {
     'openspec:check': 'node checks/test/successor.mjs',
+    'test:page:dsh': 'node probes/e2e/dsh-page.mjs',
     test: 'node checks/test/entry.mjs',
   } }, null, 2));
   write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.mjs';\n");

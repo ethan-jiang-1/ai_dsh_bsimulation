@@ -322,7 +322,7 @@ test('canonical docs state no repository inventory as a number', () => {
     ...fs.readdirSync(path.join(root, 'docs/distribution')).map((name) => `docs/distribution/${name}`),
     ...fs.readdirSync(path.join(root, 'docs/engineering')).map((name) => `docs/engineering/${name}`),
     'tests/README.md', 'checks/README.md', 'probes/README.md',
-    'probes/e2e/README.md', 'probes/cdp/README.md', 'probes/session/README.md',
+    'probes/e2e/README.md', 'probes/session/README.md',
     'packages/bizsim-pack/README.md', 'openspec/AGENTS.md',
   ].filter((rel) => rel.endsWith('.md'));
   const hits = [];
