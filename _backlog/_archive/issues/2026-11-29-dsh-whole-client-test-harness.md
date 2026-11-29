@@ -76,12 +76,9 @@ review_note: direct change_count=0: pnpm test:client:whole (6.36s, 66 plugins, R
 
 ## 落地关联
 
+- change: none (direct: adds whole-client Vitest harness and hardens browser probes with zero product runtime contract change)
 - AC1: 新增 `checks/test/whole-client.vitest.config.ts`、`checks/test/run-whole-client.mjs`、`tests/contracts/dsh-whole-client.vitest.ts` 与 `package.json` 脚本 `pnpm test:client:whole`（复用 `vendor/dsh/node_modules/.bin/vitest`，零改动 `vendor/dsh/`、零新增根依赖），实测 6.36s（< 10s）零浏览器跑通 66 插件动态装配（从 `packages/bizsim-pack/cordis.patch.yml` 推导 4 项禁用 Chrome）、`ctx.locale` `en`/`zh` 实时切换、侧栏 `Cases` 点击渲染 `.bsim-case`、`RemoteMock.assertNoUnmatched()` 及 `dispose()` 零样式泄漏（并登记 `tests/contracts/README.md` 与 `docs/engineering/testing.md`，commit `837d5c2a`）
 - AC2: `.github/workflows/release-canary.yml` 已接入独立 `whole-client` CI job 运行 `pnpm test:client:whole`
 - AC3: `probes/e2e/dom-replay.mjs` 合并 3 次串行 Chrome 启动为单次 CDP 会话（`chromeSpawns: 1`，warm `pnpm test:page` 从 6.17s 降至 1.43s），保留 `doc`/`settings`/`studioNarrow` 全量检查并补齐 `noPageErrors`；`probes/e2e/page-replay.mjs` 与 `probes/e2e/dsh-page.mjs` 补齐 `noPageErrors` / `noSseWarnings` 绊线（配 `tests/checks/e2e/probe-report.test.mjs`）；`probes/e2e/README.md` 新增探针分层表
 - AC4: `pnpm verify`（21/21 PASS）、`pnpm test:coverage`（207 suites 0 fail / 0 skip，host 96 + client 31 双绿）、`pnpm openspec:check` PASS、`pnpm typecheck` PASS
 - AC5: 工作树干净提交，本卡经 `pnpm backlog:move 2026-11-29-dsh-whole-client-test-harness --status 已结` 归档收口
-
-## 落地关联
-
-- change: none (direct: adds whole-client Vitest harness and hardens browser probes with zero product runtime contract change)

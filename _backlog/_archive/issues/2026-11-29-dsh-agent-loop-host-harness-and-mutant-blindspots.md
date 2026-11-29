@@ -83,12 +83,9 @@ review_note: direct change_count=0: tests/lib/host/dsh-agent-loop-host.spec.mjs 
 
 ## 落地关联
 
+- change: none (direct: adds host-seam integration specs and mutation-baseline corpus with zero product contract change)
 - AC1: `tests/lib/host/dsh-agent-loop-host.spec.mjs`（5 个真实 DSH `AgentLoop` + `runFixtureTurn` 多步宿主联调用例，1,148ms < 1.5s，0 skip；已登记 `tests/lib/README.md` 与 `checks/test/suite-census.json` 207 suites，commit `560898aa`）
 - AC2: `checks/mutants/run.mjs` 新增 7 个定向变异体 `M48–M54` 覆盖 `src/hitl/egress.mjs`、`src/hitl/answers.mjs`、`src/host/trace-log.mjs`、`src/host/default-workspace.mjs`、`src/cockpit/studio.mjs`、`src/lib/trajectory-diagnose.mjs`、`scripts/bsim/commands/doctor.mjs`（配 `tests/installation/setup-doctor-boundaries.e2e.mjs` `pack-selected` 负例，commit `4c3769fa`），实跑 `pnpm test:mutants --record-baseline` 54/54 KILLED 并写入 `checks/mutants/baseline.json`（commit `b72c36de`）
 - AC3: `pnpm verify`（21/21 PASS，含 `host-boundary`、`doc-maps`、`vendor`）、`pnpm openspec:check` PASS、`pnpm typecheck` PASS
 - AC4: `pnpm test:coverage` 单遍 207 suites 0 fail / 0 skip，补齐 `tests/lib/gates/artifact-gates.spec.mjs` 与 `tests/contracts/defensive-coverage.spec.mjs` 确定性覆盖后 `coverage: PASS (host, 96 file(s))` + `coverage: PASS (client, 31 file(s))`（commits `81ddb51c`、`97790c24`）
 - AC5: 代码/测试提交与独立基线提交均在干净树完成，本卡经 `pnpm backlog:move 2026-11-29-dsh-agent-loop-host-harness-and-mutant-blindspots --status 已结` 归档收口
-
-## 落地关联
-
-- change: none (direct: adds host-seam integration specs and mutation-baseline corpus with zero product contract change)
