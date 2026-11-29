@@ -20,6 +20,7 @@ import {
   retirePriorViewers,
   sessionOwnerOf,
 } from '../../packages/bizsim-pack/src/host/workspace.mjs';
+import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/brief-core.mjs';
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
@@ -108,6 +109,31 @@ test('calc, digest, document, brief, final, ledger, and read defensive branches 
   const finalLegacy = checkFinal(legacyDir);
   assert.equal(finalLegacy.ok, false);
   assert.ok(finalLegacy.errors.some((err) => err.includes('Evidence map')));
+
+  write(legacyDir, 'deliverables/FINAL.md', '# Final\n\n## Evidence map\n\nno citation tokens here\n\n## Open gaps\n\n- Gap 1\n');
+  const finalEmptyMap = checkFinal(legacyDir);
+  assert.equal(finalEmptyMap.ok, false);
+  assert.ok(finalEmptyMap.errors.some((err) => err.includes('FINAL Evidence map is empty')));
+
+  const { runDir: v9MissingBrief } = makeCase(root, 'v9-missing-brief');
+  fs.rmSync(path.join(v9MissingBrief, 'assessment/DECISION.json'), { force: true });
+  write(v9MissingBrief, 'deliverables/FINAL.md', [
+    '# Final',
+    '',
+    REGION_START,
+    '## Decision brief',
+    '',
+    'Summary.',
+    REGION_END,
+    '',
+    '## Open gaps',
+    '',
+    '- Gap 1',
+    '',
+  ].join('\n'));
+  const finalNoBrief = checkFinal(v9MissingBrief);
+  assert.equal(finalNoBrief.ok, false);
+  assert.ok(finalNoBrief.errors.some((err) => err.includes('FINAL brief digest cannot be checked')));
 
   fs.writeFileSync(path.join(legacyDir, 'state.json'), '{corrupt-state');
   const finalCorruptState = checkFinal(legacyDir);
