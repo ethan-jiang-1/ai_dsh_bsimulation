@@ -993,6 +993,7 @@ function projectionState(view) {
 		kind: "run-set",
 		workspace: failure.workspace || null
 	};
+	if (view.data && view.data.code === "no-run") return { kind: "no-case" };
 	if (view.data) return {
 		kind: "ready",
 		data: view.data
@@ -1296,7 +1297,11 @@ function load(key) {
 		current.loading = false;
 		if (/^session:/.test(key)) {
 			var hitSid = key.slice(8);
-			passiveBySession[hitSid] = {
+			var miss = data && data.code === "no-run";
+			passiveBySession[hitSid] = miss ? {
+				data: null,
+				noCase: true
+			} : {
 				data,
 				noCase: false
 			};
@@ -3891,9 +3896,10 @@ function Brief(props) {
 	}) : void 0;
 	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
+	var noCase = projectionState(view).kind === "no-case";
 	React.useEffect(function() {
 		if (!props.sessionId || !cwd) return void 0;
-		if (!view.failure || view.failure.code !== "no-run") return void 0;
+		if (!noCase) return void 0;
 		var alive = true;
 		fetch("/bizsim/cases", {
 			method: "POST",
@@ -3942,7 +3948,9 @@ function Brief(props) {
 	}, [
 		props.sessionId,
 		cwd,
-		view.failure
+		noCase,
+		view.failure,
+		view.data
 	]);
 	var p = view.data;
 	var level = null;

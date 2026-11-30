@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-11-30
+skip_specs: true
+x-conforms-to: "cockpit/projection::Single host projection store stays read-only and race-safe"
+x-schema-rev: 3

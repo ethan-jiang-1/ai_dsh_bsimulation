@@ -79,9 +79,12 @@ function objectRows(value) {
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
       var bindRef = React.useRef(null);
+      // An unbound session reads as no-case either way: the new host answers a
+      // 200 empty projection (BUG-329) and an old host a 404 no-run refusal.
+      var noCase = projectionState(view).kind === 'no-case';
       React.useEffect(function () {
         if (!props.sessionId || !cwd) return undefined;
-        if (!view.failure || view.failure.code !== 'no-run') return undefined;
+        if (!noCase) return undefined;
         var alive = true;
         fetch('/bizsim/cases', {
           method: 'POST',
@@ -122,7 +125,7 @@ function objectRows(value) {
           })
           .catch(function () {});
         return function () { alive = false; };
-      }, [props.sessionId, cwd, view.failure]);
+      }, [props.sessionId, cwd, noCase, view.failure, view.data]);
       var p = view.data;
       var level = null;
       var readiness = null;

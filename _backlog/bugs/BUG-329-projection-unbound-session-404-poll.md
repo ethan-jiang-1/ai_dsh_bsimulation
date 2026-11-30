@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P2
-fix: none
+fix: unbound-projection-reads-empty
 ---
 
 # BUG-329: an unbound session gets a 404 projection error every 2 seconds
@@ -44,11 +44,24 @@ runtime/harness-home/logs/bizsim-host.jsonl
 
 ## 根因
 
-暂定：`packages/bizsim-pack/src/cockpit/routes.mjs` 在解析不到绑定的 run 时直接
-`send(res, 404, { error: 'no run bound to this session', code: 'no-run' })`，
-把"这个会话还没有案子"当成资源不存在；同一文件的 `runSetRefusal` 注释还记录过这类误读
-（"it resolved `<runSet>/runs`, found nothing, and answered `no-run`"）。客户端的 2s 轮询不知道
-"404 是稳态"，于是每个未建案的会话都以每 2 秒一条 warn 的速度写日志。
+已定性（源码机制 + 真实入口双确认）。`packages/bizsim-pack/src/cockpit/routes.mjs` 的
+`projectionRoute` 在解析不到绑定的 run 时（`if (!run)` 分支）直接
+`send(res, 404, { error: 'no run bound to this session', code: 'no-run' })`，把"这个会话
+还没有案子"的稳态当成资源不存在；而同文件 `observeRouteErrors` 对**每一个 ≥400** 的路由响应
+都调用 `emitHostTrace(ctx, 'bizsim:cockpit', 'warn', …)`。客户端
+`packages/bizsim-pack/src/client/constants.mjs` 的 `POLL_MS = 2000` 驱动右栏每 2 秒拉一次
+投影，于是每个未建案的会话以每 2 秒一条 warn 的速度写宿主日志。契约
+`openspec/specs/cockpit/projection/spec.md` 明文要求 "Unbound sessions SHALL read as empty
+(never an error and never projecting an unrelated single run)"——服务端从未按契约回答过：
+空态目前由客户端 `helpers.mjs` 把 404 `no-run` 反推成 `{kind:'no-case'}` 补出来的。
+
+- **触发**：会话没有任何绑定 run（尚未建案），Cockpit 右栏挂载并按 2s 轮询 `/bizsim/projection`。
+- **机制**：路由把稳态空读当 4xx + 日志观察层把一切 4xx 记 warn ⇒ 稳态噪声；两处都在 pack 侧。
+- **boundary**：已绑定会话的投影字节/字段不变；`not-a-run`（run 参数存在但不是 run bundle）与
+  `run-set-as-workspace` 拒绝路径仍是 4xx；`/bizsim/final` 的 no-run 是 on-demand、不在轮询路径上，保持不变；
+  客户端对旧宿主 404 `no-run` 的兜底保留。
+- **证伪**：把 `if (!run)` 改回 404（反向补丁），永久回归"an unbound session reads a 200 empty
+  projection and writes no warn"必须红。
 
 boundary：已绑定会话的投影必须原样返回（内容、字段、刷新事件都不变）；`no-run` 这个 code 仍需保留，
 供旧客户端识别（`helpers.mjs` 的兜底不能删）；run-set-as-workspace 的拒绝路径不受影响；
@@ -64,6 +77,9 @@ Cockpit 在没有任何案子时仍要渲染空态而不是崩溃。
 3. 直接打路由：`curl -s "http://127.0.0.1:3132/bizsim/projection?token=…" -i` → `HTTP/1.1 404`
    + `{"error":"no run bound to this session","code":"no-run"}`。
 4. 计数：`grep -c '"code":"no-run"' runtime/harness-home/logs/bizsim-host.jsonl`。
+5. 复核（2026-11-30 20:39 Asia/Shanghai，宿主仍在运行）：无 query 直接打路由 →
+   `HTTP/1.1 404` + `{"error":"no run bound to this session","code":"no-run"}`——
+   稳态即错，与契约"read as empty"相悖。
 
 ## 本该红的检查
 
@@ -80,8 +96,8 @@ Cockpit 在没有任何案子时仍要渲染空态而不是崩溃。
 
 ## 修好判据
 
-- 永久回归: `tests/…/cockpit-projection` 用例 :: an unbound session reads `200` with an empty projection and writes no `warn`
-- boundary: 已绑定会话的投影字节/字段不变；客户端 `no-run` 兜底保留；run-set-as-workspace 拒绝路径不变；空态渲染不崩。
+- 永久回归: `tests/lib/cockpit/routes-adversarial.spec.mjs` :: an unbound session reads a 200 empty projection and writes no warn
+- boundary: 已绑定会话的投影字节/字段不变；`not-a-run` 与 `run-set-as-workspace` 仍是 4xx；`/bizsim/final` 不变；客户端 `no-run` 兜底保留（`helpers.mjs`，供旧宿主）；200 空体经 `projectionState` 归为 `no-case`，Brief 空态照常渲染、auto-bind 对 200 空体同样生效。
 
 ## 红绿证据
 

@@ -75,6 +75,9 @@ import { text, tr } from './style.mjs';
       if (code === 'run-set-as-workspace') {
         return { kind: 'run-set', workspace: failure.workspace || null };
       }
+      // The host answers an unbound session with a 200 empty projection
+      // (BUG-329); an old host still answers 404. Both shapes are no-case.
+      if (view.data && view.data.code === 'no-run') return { kind: 'no-case' };
       if (view.data) return { kind: 'ready', data: view.data };
       if (view.loading) return { kind: 'loading' };
       return { kind: 'error' };

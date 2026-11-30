@@ -665,7 +665,7 @@ test('projection does not render a symlinked brief outside the case', () => {
   assert.ok(after.errors.some((error) => /G18/.test(error)), after.errors.join('; '));
 });
 
-test('session-scoped projection returns 404 no-run for an unbound session in a single-run workspace', () => {
+test('session-scoped projection reads an empty 200 no-run projection for an unbound session in a single-run workspace', () => {
   const runDir = reviewedRun();
   mutateState(runDir, (state) => { state.session_id = 'session-old-0001'; });
   const workspace = workspaceOf(runDir);
@@ -688,8 +688,9 @@ test('session-scoped projection returns 404 no-run for an unbound session in a s
     return out;
   };
   const unbound = call('/bizsim/projection?session=session-fresh-0002');
-  assert.equal(unbound.status, 404);
+  assert.equal(unbound.status, 200);
   assert.equal(JSON.parse(unbound.body).code, 'no-run');
+  assert.equal(JSON.parse(unbound.body).run, null, 'an unbound session must not project the unrelated single run');
 
   const owner = call('/bizsim/projection?session=session-old-0001');
   assert.equal(owner.status, 200);

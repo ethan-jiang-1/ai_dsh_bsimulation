@@ -76,9 +76,10 @@ function projectionRoute(req, res) {
   const run = runFrom(req);
   const detail = url.searchParams.get('detail');
   if (!run) {
-    // The session has no case yet. That is an empty state, not a failure, and the
-    // client can only tell the difference if the refusal says so.
-    send(res, 404, { error: 'no run bound to this session', code: 'no-run' });
+    // The session has no case yet. That is an empty read, not a failure: a
+    // steady state answers 200 empty (BUG-329) so the poll logs no warn.
+    // `no-run` stays the shared token; an old host still says it as a 404.
+    send(res, 200, { code: 'no-run', run: null });
     return;
   }
   if (!isRunDir(run)) {

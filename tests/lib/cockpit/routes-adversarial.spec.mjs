@@ -163,6 +163,43 @@ test('/bizsim/projection?detail=studio degrades cleanly on corrupt basis/model/D
   assert.ok(proto.json?.run?.id === 'case-alpha');
 });
 
+test('an unbound session reads a 200 empty projection and writes no warn', async () => {
+  const { runDir } = makeProject();
+  const { routes, traceRecords } = makeRouter();
+
+  // No run bound: the steady state the Cockpit 2s poll hits. Empty, not an error.
+  const noQuery = await callRoute(routes, '/bizsim/projection');
+  assert.equal(noQuery.status, 200, 'an unbound session must read as empty, not 404');
+  assert.equal(noQuery.json?.code, 'no-run');
+  assert.equal(noQuery.json?.run, null);
+  assert.ok(!('readiness' in (noQuery.json ?? {})), 'the empty read must not carry case fields');
+
+  // The live poll shape: a session the host cannot resolve to a run.
+  const unknownSession = await callRoute(routes, '/bizsim/projection', { query: 'session=session-nobody' });
+  assert.equal(unknownSession.status, 200);
+  assert.equal(unknownSession.json?.code, 'no-run');
+  assert.equal(unknownSession.json?.run, null);
+
+  // A steady state is not a failure: the observer must not log a single cockpit row.
+  assert.ok(!traceRecords.some((r) => r.name === 'bizsim:cockpit'), 'an unbound read must not write cockpit rows');
+
+  // Boundary: a bound run still answers the full projection, fields intact.
+  const bound = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent(runDir)}`,
+  });
+  assert.equal(bound.status, 200);
+  assert.equal(bound.json?.run?.id, 'case-alpha');
+  assert.ok(bound.json?.readiness, 'a bound read still carries the full projection');
+
+  // Boundary: a real refusal (the param names something that is not a run) stays 4xx and still logs.
+  const notARun = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent(tempDir('bsim-not-a-run-'))}`,
+  });
+  assert.equal(notARun.status, 404);
+  assert.equal(notARun.json?.code, 'not-a-run');
+  assert.ok(traceRecords.some((r) => r.name === 'bizsim:cockpit' && r.level === 'warn' && r.args[0]?.code === 'not-a-run'));
+});
+
 test('/bizsim/session/enter enforces POST, valid JSON, sessionId, and workspace containment', async () => {
   const { project, runDir } = makeProject();
   const other = makeProject();

@@ -371,20 +371,21 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
     frozenResult,
   ));
 
-  // 4. Trigger Cockpit 404 refusal
+  // 4. Trigger Cockpit 404 refusal (a real error, not the unbound steady state)
   const projectionHandler = routes.get('/bizsim/projection');
   assert.ok(projectionHandler, '/bizsim/projection route must be registered');
+  const notRunDir = makeTempDir('bizsim-not-a-run-');
   let statusCode = 0;
   let bodyText = '';
   projectionHandler(
-    { method: 'GET', url: '/bizsim/projection' },
+    { method: 'GET', url: `/bizsim/projection?run=${encodeURIComponent(notRunDir)}` },
     {
       writeHead: (status) => { statusCode = status; },
       end: (payload) => { bodyText = String(payload ?? ''); },
     },
   );
   assert.equal(statusCode, 404);
-  assert.match(bodyText, /no-run/);
+  assert.match(bodyText, /not-a-run/);
 
   // 5. Trigger receipt skip (corrupt state.json in a second case) & session.link refusal (foreign owner)
   const ownedRun = path.join(workspace, 'runs', 'case-owned');
@@ -428,7 +429,7 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
   assert.ok(rows.some((row) => row.name === 'bizsim:egress' && row.data?.kind === 'egress.deny'), 'expected bizsim:egress row');
   assert.ok(rows.some((row) => row.name === 'bizsim:hitl' && row.data?.kind === 'hitl.headless'), 'expected bizsim:hitl row');
   assert.ok(rows.some((row) => row.name === 'bizsim:runtime' && row.data?.smell === 'protected-artifact-write'), 'expected bizsim:runtime row');
-  assert.ok(rows.some((row) => row.name === 'bizsim:cockpit' && row.data?.status === 404 && row.data?.code === 'no-run'), 'expected bizsim:cockpit row');
+  assert.ok(rows.some((row) => row.name === 'bizsim:cockpit' && row.data?.status === 404 && row.data?.code === 'not-a-run'), 'expected bizsim:cockpit row');
   assert.ok(rows.some((row) => row.name === 'bizsim:host' && row.data?.kind === 'session.link.refused'), 'expected bizsim:host session.link.refused row');
   assert.ok(rows.some((row) => row.name === 'bizsim:host' && row.data?.kind === 'receipt.skip'), 'expected bizsim:host receipt.skip row');
   assert.doesNotMatch(fs.readFileSync(logPath, 'utf8'), /leak999/, 'secret token must be redacted in persisted host log');

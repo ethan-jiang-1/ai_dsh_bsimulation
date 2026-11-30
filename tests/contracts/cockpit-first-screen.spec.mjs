@@ -38,7 +38,7 @@ test('a refused bind resets and remains retryable', () => {
     return /response\.ok/.test(tail) && /bindRef\.current = null/.test(tail);
   });
   assert.ok(retryable, 'a non-2xx bind must be recognized and clear bindRef.current');
-  assert.match(source, /\[\s*props\.sessionId,\s*cwd,\s*view\.failure,?\s*\]/, 'the poll must be able to retry the bind');
+  assert.match(source, /\[\s*props\.sessionId,\s*cwd,\s*noCase,\s*view\.failure,\s*view\.data,?\s*\]/, 'the poll must be able to retry the bind on both the 404 and the 200-empty host answers');
 });
 
 test('a no-run response clears the previous projection data', () => {

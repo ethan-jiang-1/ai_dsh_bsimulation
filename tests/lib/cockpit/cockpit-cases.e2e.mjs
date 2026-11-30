@@ -290,10 +290,11 @@ test('a read route distinguishes no case from a path that is not a run', async (
     return { status: sink.out.status, body: JSON.parse(sink.out.body) };
   };
 
-  // Nothing bound to the session: the client shows an empty state, so the body says why.
+  // Nothing bound to the session: the client shows an empty state, so the read is a 200 empty projection.
   const empty = await read('/bizsim/projection?session=no-such-session');
-  assert.equal(empty.status, 404);
+  assert.equal(empty.status, 200);
   assert.equal(empty.body.code, 'no-run');
+  assert.equal(empty.body.run, null);
 
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-not-a-run-'));
   const notARun = await read(`/bizsim/projection?run=${encodeURIComponent(project)}`);

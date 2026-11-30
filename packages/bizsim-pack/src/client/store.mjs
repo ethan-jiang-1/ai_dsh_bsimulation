@@ -168,7 +168,9 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           current.loading = false;
           if (/^session:/.test(key)) {
             var hitSid = key.slice('session:'.length);
-            passiveBySession[hitSid] = { data: data, noCase: false };
+            // A 200 empty projection is the host's no-run answer (BUG-329): a passive miss like the old 404.
+            var miss = data && data.code === 'no-run';
+            passiveBySession[hitSid] = miss ? { data: null, noCase: true } : { data: data, noCase: false };
             notifyPassive(hitSid);
           }
           notify(current);

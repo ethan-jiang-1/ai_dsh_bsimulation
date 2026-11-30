@@ -529,6 +529,40 @@ test('a failed projection read becomes an empty state, never a status code', () 
   assert.equal(projectionState({ data: { run: { id: 'x' } }, loading: false }).kind, 'ready');
 });
 
+test('a 200 empty projection reads as no-case and the session stays a passive miss', async () => {
+  const { projectionState } = loadBundle();
+  // New host: unbound sessions read as 200 with an empty projection body.
+  assert.deepEqual(projectionState({ data: { code: 'no-run', run: null }, loading: false, failure: null }), { kind: 'no-case' });
+  // Old host: the 404 refusal fallback must classify the same way.
+  assert.deepEqual(projectionState({ data: null, loading: false, failure: { code: 'no-run', status: 404 } }), { kind: 'no-case' });
+
+  // The store must treat the 200 empty body exactly like the old 404 miss.
+  const queue = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => queue.shift();
+  resetStore();
+  const seen = [];
+  const key = 'session:empty-200';
+  queue.push({ ok: false, status: 404, json: async () => ({ code: 'no-run' }) });
+  const unsubscribe = subscribe(key, (snapshot) => seen.push(snapshot));
+  try {
+    await flushMicro();
+    assert.equal(seen[seen.length - 1].failure?.code, 'no-run', 'the old-host fallback still fires');
+
+    queue.push({ ok: true, status: 200, json: async () => ({ code: 'no-run', run: null }) });
+    load(key);
+    await flushMicro();
+    const last = seen[seen.length - 1];
+    assert.equal(last.failure, null, 'a 200 empty read is not a failure');
+    assert.deepEqual(projectionState(last), { kind: 'no-case' }, 'the 200 empty body renders the no-case empty state');
+    assert.deepEqual(getCachedProjection('empty-200'), { data: null, noCase: true }, 'the passive session cache stays a miss');
+  } finally {
+    unsubscribe();
+    globalThis.fetch = previousFetch;
+    resetStore();
+  }
+});
+
 test('the cockpit panels never print an HTTP status or a raw error body', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.doesNotMatch(source, /projection HTTP/, 'the client still builds a status string');
