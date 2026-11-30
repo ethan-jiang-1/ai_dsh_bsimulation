@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 type: Task
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:a0bf41df-20ec-4c71-a541-afe2b4b60bc4
+review_note: RED (pre-impl): capability-guide.spec.mjs not ok x5 (openspec/CAPABILITIES.md ENOENT). GREEN (post-impl): 5/5, repo-gates 48/48 (incl. missing-guide fixture), process gate PASS on the real tree, verify gates green. APPROVE by subagent:a0bf41df; 3 nits fixed pre-archive (D152 row order, missing-guide fixture, D152 home link re-pointed to the archive path in the closeout commit).
 ---
 
 # Issue: openspec capability 选择与新建指引：一个醒目的入口
@@ -116,7 +120,7 @@ catalog 原地保留（拒：最高频导航物要两跳）；复制进 config.c
 
 ## 落地关联
 
-- change: `capability-guide` (proposed)
+- change: `capability-guide` (archived 2026-12-01)
 - AC1: `tests/contracts/capability-guide.spec.mjs :: the guide is reachable within two hops from the root entry chain`（根 entry chain 一跳）+ `openspec/CAPABILITIES.md` 位于 openspec/ 顶层（`ls openspec/` 可见，六块结构由同套件 :: the capability guide exists with its six blocks 断言）
 - AC2: `tests/contracts/capability-guide.spec.mjs :: the catalog table in the guide lists exactly the live spec capabilities`（catalog 唯一家 + 1:1）+ `checks/gates/process.mjs` 新锚点（真实树 `checkProcess` 实跑 PASS）+ `tests/checks/gates/repo-gates.test.mjs` 改写后 fixtures 48/48 绿
 - AC3: `tests/contracts/capability-guide.spec.mjs :: the new-capability procedure is complete: four signals, naming, domains, Purpose, same-change catalog row`（四信号/kebab-case+垃圾桶名禁令/domain 放置/Purpose/同 change 目录行逐条落文）
