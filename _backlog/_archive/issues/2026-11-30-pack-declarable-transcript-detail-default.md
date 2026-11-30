@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 type: 未定
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:6dbe92b3-5095-4066-bf6d-24df6827f576
+review_note: RED (pre-impl): not ok x2 — bundle ui-chat row missing; composed ui-chat expected 'compact'. GREEN (post-impl): transcript-detail-default 3/3, dsh-bundle-composition 4/4, verify 21 gates PASS, profile/shared/standalone smoke PASS. APPROVE by subagent:6dbe92b3; 3 nits fixed pre-archive (影响面 adds source card + lockfile; unrelated capability-guide card committed separately; D151 home link re-pointed to the archive path in the closeout commit).
 ---
 
 # Issue: No pack-declarable default transcript detail level for business readers (reasoning/process-detail visibility is a host user preference)
@@ -58,4 +62,9 @@ type: 未定
 
 ## 落地关联
 
-- change: `pack-compact-transcript-detail-default` (proposed)
+- change: `pack-compact-transcript-detail-default` (archived 2026-12-01)
+- AC1: `tests/contracts/dsh-bundle-composition.spec.mjs :: the composed BizSim profile defaults the ui-chat work-details mode to compact and a user patch overrides it`（真实 cordis-plugin-include 组合，`ui-chat.config.transcriptView === 'compact'`，行保持启用）
+- AC2: 同用例的 standard/detailed/verbose 用户 patch 必胜断言 + `checks/release/profile-smoke.mjs` shared smoke（profile patch 预置 `transcriptView: detailed`，装包后行逐字不变）；`tests/contracts/transcript-detail-default.spec.mjs :: the pack client never writes the work-details preference` 断言客户端不写设置
+- AC3: `tests/contracts/transcript-detail-default.spec.mjs :: upstream ui-chat Config keeps the wholesale row override safe`（键集恰四字段、后三者默认 completion/detailed/sidebar、四字段全 volatile、transcriptView 无 schema 默认）
+- AC4: `packages/bizsim-pack/README.md` bundle rows 段、`packages/bizsim-pack/CHANGELOG.md` Unreleased、`_dist/安装手册.md` §七（`tools/release/export-dist.mjs` 生成）、`docs/reference/decisions.md` D151
+- triggers: 未触发——T-027 不涉工具结果编排（纯组合配置行）；T-028 未到审计点（host-boundary 9 条 requirement、无发布切版）；T-020 不涉 run 行为（展示默认档，不改 case 行为）；其余 active 触发器条件均未出现
