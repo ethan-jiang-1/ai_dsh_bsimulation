@@ -12,13 +12,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-327 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-327-communication-reference-before-case` 红→绿。
-- [ ] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
+- [x] 3.1 BUG-327 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-327-communication-reference-before-case` 红→绿。
+- [x] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 卡内 `## 症状`/`## 复现` 已记录 2026-11-30 真实 H0 的三次空搜索与"我自己造一张卡"自述；修复后 persona 文本由冻结 sidecar 逐字钉住（`recorded-turn-replay` 证明模型收到的就是这句）。
-- [ ] 4.2 Falsifier: 反向补丁把该句改回裸 `reference/COMMUNICATION.md` → 契约用例红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
+- [x] 4.2 Falsifier: 反向补丁把该句改回裸 `reference/COMMUNICATION.md` → 契约用例红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
 
 ## Delivery Record
 

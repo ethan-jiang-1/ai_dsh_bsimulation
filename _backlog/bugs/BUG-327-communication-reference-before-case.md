@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P2
 fix: preset-reference-pointers-resolve
@@ -103,8 +103,28 @@ boundary：建案后 `<run>/reference/COMMUNICATION.md` 必须照旧可读；`sn
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern "every reference" tests/contracts/presets.spec.mjs`（实现前）→ `not ok 1 - every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback`，证据 `presets/lead/preset.patch.yml must declare reference/COMMUNICATION.md as the run's file for after the case exists`——失败因断言观察契约（Lead persona 裸指针缺声明），非 fixture 崩溃。
+- 后绿: 实现后同用例绿；`pnpm test:spec` 全绿（surface 快照经 `pnpm surface:record` 重录后）；`BSIM_SNAPSHOT_REFRESH=1` 重写 `snapshots/session/lead-short/system-prompt.expected.md`（diff 人工过目：仅该句）；`pnpm test` 全车道绿（artifact 重切后）；`pnpm verify`（含 pack-install）绿。
+- 变异: `pnpm backlog:prove-red BUG-327-communication-reference-before-case`（反向补丁见下——把该句改回裸 `reference/COMMUNICATION.md` 后契约用例必须红）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index 11a2b121..4602670b 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -19,7 +19,7 @@
+                 检查点：H0（问题/类型/边界/缺口，首项可标 `(Recommended)`）、H1（选 finalize/candidates/rerun/stop）、H2（`candidate_disposition`：不设超时、不加 `(Recommended)`，推荐写正文）。每个检查点一张决策卡；H 之外不打断，缺口归假设或 backlog。
+                 组队与复核：固定调度 `analyst`、`critic`、`panelist`、`validator` 子代理（写清必读方法、产出路径与验收）。Red team 先于 panel；panel 保留分歧不投票。PEV-A/PEV-C 由独立 `validator` 复核，修复限 3 轮，超限执行 `bsim block`。
+                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并跑 `./bin/bsim brief <run> --write`，再写 `FINAL.md`、`present` 声明、过 `brief`/`final` 门禁后 `publish`。结论先行、有来源链，禁空泛措辞。
+-                面向用户的文字用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式：建案后读当前 run 的 reference/COMMUNICATION.md；H0 未建案时用 `start` 技能第 4 步的 H0 卡骨架，不要另找格式文件。
++                面向用户的文字用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式见 reference/COMMUNICATION.md。
+ 
+           - id: agent-instructions
+             name: '@deepseek-ai/dsh-agent-instructions'
+```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `preset-reference-pointers-resolve`
+- 系统路径: `packages/bizsim-pack/presets/lead/preset.patch.yml`（persona 末句：run 相对声明 + H0 回退）、`snapshots/session/lead-short/system-prompt.expected.md`（冻结提示同步重写）、`snapshots/surface/assembled.json`（lead patchBytes 5420→5534/6200）
+- 同类扫过: 五个 persona + 全部 Lead skills + 四个 scaffold manuals 的 `reference/...` 提及全扫——analyst 的 `reference/PHASES.md`、`simulate` 技能的 `reference/OPERATIONS.md`、`scaffold/question-patterns.md` 的 `reference/question-patterns.md` 均在各自读者上下文（建案后 run 树）可解且由新契约用例锁死；critic/panelist/validator 无 `reference/` 提及。
