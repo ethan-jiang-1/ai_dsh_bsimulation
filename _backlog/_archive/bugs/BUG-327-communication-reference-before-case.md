@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P2
 fix: preset-reference-pointers-resolve
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:e365cd7f-fbea-4b18-8b71-9bb22b75ef5e
+review_note: backlog:prove-red: RED (not ok 1 - every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback) then GREEN (same case passes). APPROVE by subagent:e365cd7f; 4 nits — 2 landed (skill sweep widened, scenario title), 2 pre-existing heuristics noted.
 ---
 
 # BUG-327: the Lead prompt names reference/COMMUNICATION.md before any case exists
