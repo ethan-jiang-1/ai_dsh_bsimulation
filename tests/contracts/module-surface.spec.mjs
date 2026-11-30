@@ -12,7 +12,7 @@ import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 // reader must rule out. These lists are the public API; adding one is a
 // deliberate edit, not an accident.
 const SURFACES = [
-  ['state', state, ['DEFAULT_LANGUAGE', 'LANGUAGES', 'PHASES', 'RUN_SCHEMA_VERSION', 'RUN_TYPES', 'STATUSES', 'TRANSITIONS', 'assertLanguage', 'deriveCurrent', 'isTransitionAllowed', 'languageOf', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
+  ['state', state, ['DEFAULT_LANGUAGE', 'LANGUAGES', 'PHASES', 'RUN_SCHEMA_VERSION', 'RUN_TYPES', 'STATUSES', 'TRANSITIONS', 'assertLanguage', 'deriveCurrent', 'isTransitionAllowed', 'languageOf', 'lockWaitMs', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
   ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'describeSessionLookup', 'findSessionDir', 'findSessionEvent', 'forEachSessionEvent', 'hasSessionLog', 'isSessionId', 'isSessionLogName', 'listChildSubagents', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
   ['init', init, ['initRun', 'writeRunMd', 'writeRunRecord']],
   ['ledger', ledger, ['DECISION_OPTIONS', 'DECISION_PHASES', 'DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'decisionNoteValue', 'decisionRows', 'hasDecisionTypeAt', 'latestDecision', 'pendingBlockRequest']],

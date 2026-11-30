@@ -26,7 +26,7 @@
 - 选层理由: 必须跨进程真实竞争锁，spec 车道无法表达进程间时序；但比 tarball/浏览器便宜，且是既有用例的家
 - 台阶: 2（行为 spec 的进程外形态：真实 CLI 子进程 + 锁文件）
 - 外部行为: `BSIM_LOCK_WAIT_MS` 为 1–9999999 的十进制整数时写者按该预算等待；缺省仍 2000ms（fail-fast 不变）；非法值在等待前退出并点名变量；持锁方死掉仍立即回收
-- 影响面: `packages/bizsim-pack/src/lib/state.mjs`, `tests/cli/concurrency.e2e.mjs`, `_backlog/bugs/BUG-322-concurrent-bind-writers-flake-under-load.md`, `checks/release/artifact-manifest.json`, `checks/mutants/baseline.json`
+- 影响面: `packages/bizsim-pack/src/lib/state.mjs`, `tests/cli/concurrency.e2e.mjs`, `_backlog/bugs/BUG-322-concurrent-bind-writers-flake-under-load.md`, `tests/contracts/module-surface.spec.mjs`, `checks/release/artifact-manifest.json`, `checks/mutants/baseline.json`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --import ./checks/test/preload.mjs --test tests/cli/concurrency.e2e.mjs`（实现前 2/4，实现后 4/4）、`pnpm backlog:prove-red BUG-322-…`、`pnpm verify`、`pnpm test`
