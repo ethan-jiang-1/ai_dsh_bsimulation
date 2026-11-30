@@ -141,8 +141,8 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d148"></a>D148 | [testing](../engineering/testing.md#explore-at-the-top-demote-the-defense) |
 | <a id="d149"></a>D149 | [testing](../engineering/testing.md#evidence-ladder-for-the-pack) |
 | <a id="d150"></a>D150 | [catalog](../../openspec/CAPABILITIES.md) |
-| <a id="d152"></a>D152 | [c](../../openspec/changes/capability-guide/design.md) |
 | <a id="d151"></a>D151 | [c](../../openspec/changes/archive/2026-12-01-pack-compact-transcript-detail-default/design.md) |
+| <a id="d152"></a>D152 | [c](../../openspec/changes/capability-guide/design.md) |
 | <a id="d4"></a>D4 | superseded by [#d115](decisions.md#d115); [research](../../_backlog/_archive/research/2026-10-22-g8-agent-team-partial/2026-10-22-g8-agent-team-partial.md) |
 | <a id="d20"></a>D20 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](../architecture/data-and-storage.md) |
 | <a id="d31"></a>D31 | superseded by [#d84](decisions.md#d84); [change](../../openspec/changes/archive/2026-10-30-bizsim-question-checkpoints/proposal.md) |

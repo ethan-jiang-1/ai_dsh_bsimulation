@@ -32,7 +32,7 @@
 - 失败类: 治理文档漂移（catalog 两份/死链/新工程入口不可达）＋ 闸门锚点断（`process` 门读错文件 → 1:1 失效或永远绿）
 - 选层理由: 全部影响面是仓库内文档与闸门，in-process 可确定性验证；spec 车道覆盖结构/可达性/无旧引用，checks 车道覆盖闸门 fail-closed 语义；真实 `dsh` 运行时与浏览器对本变更无可见性
 - 台阶: 1（结构/一致性检查——无行为面）
-- 实际跑了什么: 实现前红——`node --import ./checks/test/preload.mjs --test tests/contracts/capability-guide.spec.mjs` → `not ok` ×5（文件不存在）；实现后 5/5 绿；repo-gates 48/48 绿（fixtures 改写后）；真实树 `checkProcess` 实跑 PASS；`pnpm test:census`（224 suites）；`tests/contracts/doc-structure.spec.mjs` words map 补 `forty-three` 后该用例绿；spec 车道 915 用例全绿（103 文件）；`pnpm openspec:check`、`pnpm verify:fast` 绿；`pnpm verify` + `pnpm test` 收口前再跑
+- 实际跑了什么: 实现前红——`node --import ./checks/test/preload.mjs --test tests/contracts/capability-guide.spec.mjs` → `not ok` ×5（文件不存在）；实现后 5/5 绿；repo-gates 48/48 绿（fixtures 改写后，含新增 missing-guide 断言）；真实树 `checkProcess` 实跑 PASS；`pnpm test:census`（224 suites）；`tests/contracts/doc-structure.spec.mjs` words map 补 `forty-three` 后该用例绿；spec 车道 915 用例全绿（103 文件）；`pnpm openspec:check`、`pnpm verify:fast` 绿；独立审查（subagent:a0bf41df）APPROVE，3 nits 修于归档前（D152 行序、missing-guide fixture、D152 home 链接归档时改指 archive 路径）；`pnpm verify` + `pnpm test` 收口前再跑
 - 证据坐标: `tests/contracts/capability-guide.spec.mjs`（5 用例）；`tests/checks/gates/repo-gates.test.mjs :: process gate checks the capability table in both directions` 等改写后 fixtures；`checks/gates/process.mjs :: parseCapabilityCatalog` 新锚点
 - 先红检查: 实现前 `not ok 1..5`（`openspec/CAPABILITIES.md` ENOENT——六块/程序/1:1/可达/无旧引用全红）
 - 未执行的检查: 真实浏览器/DSH 运行时入口未跑——本变更不触达它们（无产品行为面）；`openspec` CLI 的上游行为未验——`CAPABILITIES.md` 不是 CLI 输入

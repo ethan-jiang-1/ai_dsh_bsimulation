@@ -374,6 +374,12 @@ test('process gate checks the capability table in both directions', () => {
   const root = processRoot();
   assert.deepEqual(checkProcess(root).errors, []);
 
+  // The guide file itself is an input: its absence is a missing-file failure,
+  // never a silent skip of the 1:1 check.
+  const noGuide = processRoot();
+  fs.rmSync(path.join(noGuide, 'openspec/CAPABILITIES.md'), { force: true });
+  expectError(checkProcess(noGuide), /missing openspec\/CAPABILITIES\.md/, 'process missing guide');
+
   fs.rmSync(path.join(root, 'openspec/specs/run-protocol'), { recursive: true, force: true });
   expectError(checkProcess(root), /capability map names run-protocol but no openspec\/specs\/run-protocol\/spec\.md or active delta exists/, 'process missing spec');
 
