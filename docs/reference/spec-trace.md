@@ -168,4 +168,4 @@ the honest limit recorded in [CHARTER §2](../../CHARTER.md); do not read the ro
 
 - What the faces mean: [evaluation](../engineering/evaluation.md)
 - Where the contracts live: [openspec specs](../../openspec/specs/run/protocol/spec.md)
-- Capability discovery catalog: [issues-to-openspec](../../openspec/methods/issues-to-openspec.md#step-2-decide-the-capability-capability-catalog)
+- Capability discovery catalog: [CAPABILITIES](../../openspec/CAPABILITIES.md)

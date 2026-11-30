@@ -385,6 +385,10 @@
       "lane": "spec",
       "tests": 5
     },
+    "tests/contracts/capability-guide.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
+    },
     "tests/contracts/carrier-consistency.spec.mjs": {
       "lane": "spec",
       "tests": 11

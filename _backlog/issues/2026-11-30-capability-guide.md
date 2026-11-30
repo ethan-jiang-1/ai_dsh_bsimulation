@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-11-30
 type: Task
 ---
@@ -50,8 +50,9 @@ catalog 是 agent 按需选上下文的唯一导航——材料齐全，只差�
 2. **已决（2026-11-30，用户拍板）**：17 行 catalog 随迁进新指引；
    `process.mjs` 闸门锚点（现锚 issues-to-ops `## Step 2`，见当前情况 #7）
    与 repo-gates fixtures 同 change 更新。
-3. 未决小项：`docs/glossary.md` 是否补登记 capability（OpenSpec 语义）
-   词条，落地时顺手裁决。
+3. **已裁决（2026-12-01，落地时顺手）**：`docs/glossary.md` 不登记 capability
+   词条——它是上游 OpenSpec 术语，不是本仓库造词；glossary 的 governance
+   指针补 `openspec/CAPABILITIES.md`，并在该行注明"capability 是上游术语"。
 
 ## 下一步
 
@@ -112,3 +113,13 @@ catalog 原地保留（拒：最高频导航物要两跳）；复制进 config.c
 - why_this_many: 落点与 catalog 随迁已用户拍板（未决问题 1/2）；1 个 docs/tooling change（skip_specs: true）承载新指引 + 全部引用点布线 + 闸门锚点迁移，是同一文档/工具事务
 - not_split_because: 单一交付物——新指引文件与它的引用点、`process.mjs` 锚点、repo-gates fixtures 是同一事务的最小 diff，无独立落地边界
 - landing_order: 1/1
+
+## 落地关联
+
+- change: `capability-guide` (proposed)
+- AC1: `tests/contracts/capability-guide.spec.mjs :: the guide is reachable within two hops from the root entry chain`（根 entry chain 一跳）+ `openspec/CAPABILITIES.md` 位于 openspec/ 顶层（`ls openspec/` 可见，六块结构由同套件 :: the capability guide exists with its six blocks 断言）
+- AC2: `tests/contracts/capability-guide.spec.mjs :: the catalog table in the guide lists exactly the live spec capabilities`（catalog 唯一家 + 1:1）+ `checks/gates/process.mjs` 新锚点（真实树 `checkProcess` 实跑 PASS）+ `tests/checks/gates/repo-gates.test.mjs` 改写后 fixtures 48/48 绿
+- AC3: `tests/contracts/capability-guide.spec.mjs :: the new-capability procedure is complete: four signals, naming, domains, Purpose, same-change catalog row`（四信号/kebab-case+垃圾桶名禁令/domain 放置/Purpose/同 change 目录行逐条落文）
+- AC4: `tests/contracts/capability-guide.spec.mjs :: no wired file still locates the Capability Catalog in issues-to-openspec.md` + docs-links 门绿（AGENTS.md、openspec/AGENTS.md、config.yaml×3、schema.yaml、new-change.mjs、issues-to-ops、methods/README 全部指向新家且链接可解析）
+- AC5: `pnpm verify` + `pnpm test` 绿（含改写后的 repo-gates fixtures）——见 change Delivery Record
+- triggers: 未触发——纯治理文档与闸门锚点，不涉 run/模型面/交付面；T-028 未到审计点（无发布切版、无 capability 增删，17 行 1:1 保持）；其余 active 触发器条件均未出现

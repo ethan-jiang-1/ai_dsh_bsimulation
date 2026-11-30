@@ -38,7 +38,7 @@ artifacts:
       6 total A+M+R blocks (`checks/gates/openspec.mjs` rejects larger deltas).
 
       IMPORTANT — Two-step narrow capability discovery (do not guess paths):
-      1. Read the Capability Catalog in `openspec/methods/issues-to-openspec.md`
+      1. Read the Capability Catalog in `openspec/CAPABILITIES.md`
          or run `openspec list --specs --json` to inspect current capabilities.
       2. For each candidate, run `openspec show "<spec-id>" --type spec --json
          --no-scenarios` to check its Purpose and requirement titles without

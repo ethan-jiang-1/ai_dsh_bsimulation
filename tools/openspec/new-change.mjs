@@ -187,4 +187,4 @@ console.log(conformsTo.length > 0
   ? `next: run \`openspec instructions proposal --change ${changeId} --json\`, fill proposal/design/tasks (x-conforms-to recorded; no spec delta); record regression test evidence and archive with --skip-specs`
   : skipSpecs
     ? `next: run \`openspec instructions proposal --change ${changeId} --json\`, fill proposal/design/tasks; archive with --skip-specs`
-    : `next: run \`openspec list --specs --json\` and \`openspec show <cap> --type spec --json --no-scenarios\`, then \`openspec instructions specs --change ${changeId} --json\`; add specs/<capability>/spec.md and run \`pnpm verify:fast\``);
+    : `next: read \`openspec/CAPABILITIES.md\` (or \`openspec list --specs --json\` + \`openspec show <cap> --type spec --json --no-scenarios\`), then \`openspec instructions specs --change ${changeId} --json\`; add specs/<capability>/spec.md and run \`pnpm verify:fast\``);

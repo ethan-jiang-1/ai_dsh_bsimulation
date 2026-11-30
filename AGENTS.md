@@ -12,7 +12,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 | about to claim a face done or close | [evaluation.md](docs/engineering/evaluation.md) — evaluation faces, minimum checks, evidence classes |
 | publishing or changing delivery / package form | [distribution/contract.md](docs/distribution/contract.md) + [pack-conformance.md](docs/distribution/pack-conformance.md) |
 | ambiguous product term or locating a fact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/glossary.md](docs/glossary.md) + [docs/README.md](docs/README.md) |
-| backlog / OpenSpec / change set / bug-fix | [_backlog/AGENTS.md](_backlog/AGENTS.md) · [openspec/AGENTS.md](openspec/AGENTS.md) · [issues-to-openspec](openspec/methods/issues-to-openspec.md) · [bug-fix](openspec/methods/bug-fix.md) |
+| backlog / OpenSpec / change set / bug-fix | [_backlog/AGENTS.md](_backlog/AGENTS.md) · [openspec/AGENTS.md](openspec/AGENTS.md) · [CAPABILITIES](openspec/CAPABILITIES.md) · [issues-to-openspec](openspec/methods/issues-to-openspec.md) · [bug-fix](openspec/methods/bug-fix.md) |
 | editing code, choosing tests, or dev GUI | [dev-loop](docs/engineering/dev-loop.md) · [testing](docs/engineering/testing.md) · [dev-environment](docs/engineering/dev-environment.md#start-the-isolated-dev-gui) |
 | running or installing the product | [run-playbook](docs/distribution/run-playbook.md) · [README#install](README.md#install-in-five-minutes) · [standalone](docs/distribution/standalone.md) (inside one case: `scaffold/AGENTS.md`) |
 

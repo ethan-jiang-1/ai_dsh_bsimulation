@@ -355,15 +355,17 @@ function processRoot() {
   write(root, 'docs/engineering/evaluation.md', '# evaluation\n');
   write(root, 'openspec/methods/issues-to-openspec.md', `# Method
 
-## Step 2 — decide the capability
+## Step 2.5 — decide the change set
+
+Change cardinality. Change map.
+`);
+  write(root, 'openspec/CAPABILITIES.md', `# Capabilities
+
+## Capability Catalog
 
 | Behavior | Capability |
 |---|---|
 | phases, state, transitions, HITL | \`run-protocol\` |
-
-## Step 2.5 — decide the change set
-
-Change cardinality. Change map.
 `);
   return root;
 }
@@ -376,9 +378,9 @@ test('process gate checks the capability table in both directions', () => {
   expectError(checkProcess(root), /capability map names run-protocol but no openspec\/specs\/run-protocol\/spec\.md or active delta exists/, 'process missing spec');
 
   const rowRoot = processRoot();
-  const method = path.join(rowRoot, 'openspec/methods/issues-to-openspec.md');
-  fs.writeFileSync(method, fs.readFileSync(method, 'utf8').replace(/^\| phases, state, transitions, HITL \| `run-protocol` \|\n/m, ''));
-  expectError(checkProcess(rowRoot), /issues-to-openspec capability map missing: run-protocol/, 'process missing row');
+  const guide = path.join(rowRoot, 'openspec/CAPABILITIES.md');
+  fs.writeFileSync(guide, fs.readFileSync(guide, 'utf8').replace(/^\| phases, state, transitions, HITL \| `run-protocol` \|\n/m, ''));
+  expectError(checkProcess(rowRoot), /CAPABILITIES\.md capability map missing: run-protocol/, 'process missing row');
 });
 
 
@@ -387,10 +389,10 @@ test('process gate accepts a capability registered by an active delta', () => {
   write(root, 'openspec/changes/new-change/specs/new-cap/spec.md', '## ADDED Requirements\n\n### Requirement: x\n\nText.\n\n#### Scenario: y\n\n- **WHEN** a\n- **THEN** b\n');
   expectError(checkProcess(root), /capability map missing: new-cap/, 'process active delta missing row');
 
-  const method = path.join(root, 'openspec/methods/issues-to-openspec.md');
+  const guide = path.join(root, 'openspec/CAPABILITIES.md');
   fs.writeFileSync(
-    method,
-    fs.readFileSync(method, 'utf8').replace(
+    guide,
+    fs.readFileSync(guide, 'utf8').replace(
       '| phases, state, transitions, HITL | `run-protocol` |',
       '| phases, state, transitions, HITL | `run-protocol` |\n| new capability | `new-cap` |',
     ),
@@ -403,29 +405,25 @@ test('process gate parses 5-column thin Capability Catalog including nested doma
   fs.rmSync(path.join(root, 'openspec/specs/run-protocol'), { recursive: true, force: true });
   write(root, 'openspec/specs/agent/orchestration/spec.md', '# orchestration\n');
   write(root, 'openspec/specs/run/protocol/spec.md', '# protocol\n');
-  write(root, 'openspec/methods/issues-to-openspec.md', `# Method
+  write(root, 'openspec/CAPABILITIES.md', `# Capabilities
 
-## Step 2 — decide the capability (Capability Catalog)
+## Capability Catalog
 
 | Capability | Domain | Purpose | Keywords | Not in scope |
 |---|---|---|---|---|
 | \`agent/orchestration\` | agent | Model-visible presets and skills | presets, skills | state writes |
 | \`run/protocol\` | run | Phase state machine | state, advance | export |
-
-## Step 2.5 — decide the change set
-
-Change cardinality. Change map.
 `);
   assert.deepEqual(checkProcess(root).errors, []);
 
   write(root, 'openspec/specs/cockpit/ui/spec.md', '# ui\n');
-  expectError(checkProcess(root), /issues-to-openspec capability map missing: cockpit\/ui/, 'process nested missing row');
+  expectError(checkProcess(root), /CAPABILITIES\.md capability map missing: cockpit\/ui/, 'process nested missing row');
 
   // Truncated / empty / duplicate / malformed rows in 5-column catalog must fail closed.
   const bad5 = processRoot();
-  write(bad5, 'openspec/methods/issues-to-openspec.md', `# Method
+  write(bad5, 'openspec/CAPABILITIES.md', `# Capabilities
 
-## Step 2 — decide the capability (Capability Catalog)
+## Capability Catalog
 
 | Capability | Domain | Purpose | Keywords | Not in scope |
 |---|---|---|---|---|
@@ -444,10 +442,6 @@ Change cardinality. Change map.
 \`\`\`
 
 | \`ignored-subtable\` | run |
-
-## Step 2.5 — decide the change set
-
-Change cardinality. Change map.
 `);
   const badErrors = checkProcess(bad5).errors.join('\n');
   assert.match(badErrors, /empty cell/);
@@ -460,17 +454,13 @@ Change cardinality. Change map.
   const legacyBacktick = processRoot();
   fs.rmSync(path.join(legacyBacktick, 'openspec/specs/run-protocol'), { recursive: true, force: true });
   write(legacyBacktick, 'openspec/specs/deployment/spec.md', '# deployment\n');
-  write(legacyBacktick, 'openspec/methods/issues-to-openspec.md', `# Method
+  write(legacyBacktick, 'openspec/CAPABILITIES.md', `# Capabilities
 
-## Step 2 — decide the capability
+## Capability Catalog
 
 | Behavior | Capability |
 |---|---|
 | \`bsim\` | \`deployment\` |
-
-## Step 2.5 — decide the change set
-
-Change cardinality. Change map.
 `);
   assert.deepEqual(checkProcess(legacyBacktick).errors, []);
 });

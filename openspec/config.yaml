@@ -29,7 +29,7 @@ context: |-
     schema versions (`< SUPPORTED_SCHEMA_MIN`) into main specs.
   - Capability paths (`<domain>/<capability>` or existing flat paths prior to
     rebaseline) are stable identities. The Capability Catalog in
-    `openspec/methods/issues-to-openspec.md` is navigation only; main specs win.
+    `openspec/CAPABILITIES.md` is navigation only; main specs win.
   - Structural taxonomy changes (splitting, merging, or moving capability paths)
     are explicit controlled rebaselines, never side effects of a feature delta.
 
@@ -60,7 +60,7 @@ context: |-
 rules:
   proposal:
     - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
-    - "Before filling `Capabilities`, run two-step discovery: read the Capability Catalog (`openspec/methods/issues-to-openspec.md`) or `openspec list --specs --json`, then inspect candidates with `openspec show <id> --type spec --json --no-scenarios`; reuse an existing capability path rather than inventing a near-duplicate."
+    - "Before filling `Capabilities`, run two-step discovery: read the Capability Catalog (`openspec/CAPABILITIES.md`) or `openspec list --specs --json`, then inspect candidates with `openspec show <id> --type spec --json --no-scenarios`; reuse an existing capability path rather than inventing a near-duplicate."
     - "`What Changes` ends with concrete non-scope (`- 明确不做：...`), never `none`."
     - "Use `skip_specs: true` only when externally observable behavior does not change (pure tooling/docs, or a contract-conforming bugfix/refactor anchored to an existing requirement)."
     - 'A new durable `D-*` is one `docs/reference/decisions.md` row (`<a id="dN"></a>DN`, <=160-char present-tense conclusion, one resolvable home link); rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'

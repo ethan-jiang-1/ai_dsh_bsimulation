@@ -5,18 +5,19 @@ import { discoverSpecFiles, exists, has } from './lib.mjs';
 const CAPABILITY_ID = /^`([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*)`$/;
 
 /**
- * Parse the first Markdown table under `## Step 2` (before any `### ` heading
- * or fenced code block). Detects table mode from the header row:
+ * Parse the first Markdown table under `## Capability Catalog` in
+ * `openspec/CAPABILITIES.md` (before any `### ` heading or fenced code block).
+ * Detects table mode from the header row:
  * - 5-column Capability Catalog (`| Capability | Domain | Purpose | Keywords | Not in scope |`):
  *   requires 5 non-empty cells and a valid backticked capability path in col 0.
  * - Legacy 2-column form (`| Behavior | Capability |`):
  *   requires 2 non-empty cells and a valid backticked capability path in col 1.
  * Rejects malformed/truncated/blank/duplicate rows instead of silently skipping them.
  */
-function parseCapabilityCatalog(method) {
-  const start = method.search(/^##\s+Step 2\b/m);
+function parseCapabilityCatalog(guide) {
+  const start = guide.search(/^##\s+Capability Catalog\b/m);
   if (start < 0) return { found: false, rows: [], errors: [] };
-  const after = method.slice(start).replace(/^##\s+Step 2[^\n]*\n?/, '');
+  const after = guide.slice(start).replace(/^##\s+Capability Catalog[^\n]*\n?/, '');
   const end = after.search(/^#{2,3}\s+/m);
   const block = end >= 0 ? after.slice(0, end) : after;
 
@@ -47,7 +48,7 @@ function parseCapabilityCatalog(method) {
   const header = splitRow(tableLines[0]);
   const delim = splitRow(tableLines[1]);
   if (delim.length !== header.length || !delim.every((cell) => /^:?-{3,}:?$/.test(cell))) {
-    return { found: true, rows: [], errors: ['issues-to-openspec Step 2 capability table has a malformed delimiter row'] };
+    return { found: true, rows: [], errors: ['CAPABILITIES.md capability table has a malformed delimiter row'] };
   }
 
   let mode = null;
@@ -57,7 +58,7 @@ function parseCapabilityCatalog(method) {
     return {
       found: true,
       rows: [],
-      errors: [`issues-to-openspec Step 2 capability table has unsupported header shape (${header.length} columns)`],
+      errors: [`CAPABILITIES.md capability table has unsupported header shape (${header.length} columns)`],
     };
   }
 
@@ -67,22 +68,22 @@ function parseCapabilityCatalog(method) {
   for (const line of tableLines.slice(2)) {
     const cells = splitRow(line);
     if (cells.length !== header.length) {
-      errors.push(`issues-to-openspec capability table row has ${cells.length} column(s), expected ${header.length}: ${line}`);
+      errors.push(`CAPABILITIES.md capability table row has ${cells.length} column(s), expected ${header.length}: ${line}`);
       continue;
     }
     if (cells.some((cell) => cell === '')) {
-      errors.push(`issues-to-openspec capability table row has an empty cell: ${line}`);
+      errors.push(`CAPABILITIES.md capability table row has an empty cell: ${line}`);
       continue;
     }
     const capCell = mode === 'catalog5' ? cells[0] : cells[1];
     const match = capCell.match(CAPABILITY_ID);
     if (!match) {
-      errors.push(`issues-to-openspec capability table row has invalid capability path "${capCell}": ${line}`);
+      errors.push(`CAPABILITIES.md capability table row has invalid capability path "${capCell}": ${line}`);
       continue;
     }
     const capability = match[1];
     if (seen.has(capability)) {
-      errors.push(`issues-to-openspec capability table repeats capability: ${capability}`);
+      errors.push(`CAPABILITIES.md capability table repeats capability: ${capability}`);
       continue;
     }
     seen.add(capability);
@@ -155,18 +156,23 @@ export function checkProcess(root) {
     if (!exists(specsDir)) {
       errors.push('missing openspec/specs');
     } else {
-      const catalog = parseCapabilityCatalog(method);
-      if (!catalog.found) {
-        errors.push('issues-to-openspec Step 2 capability table not found');
+      const guideFile = path.join(root, 'openspec/CAPABILITIES.md');
+      if (!exists(guideFile)) {
+        errors.push('missing openspec/CAPABILITIES.md');
       } else {
-        for (const err of catalog.errors) errors.push(err);
-        const rowSet = new Set(catalog.rows);
-        const specSet = new Set(capabilitySpecs(root, specsDir));
-        for (const capability of rowSet) {
-          if (!specSet.has(capability)) errors.push(`capability map names ${capability} but no openspec/specs/${capability}/spec.md or active delta exists`);
-        }
-        for (const capability of specSet) {
-          if (!rowSet.has(capability)) errors.push(`issues-to-openspec capability map missing: ${capability}`);
+        const catalog = parseCapabilityCatalog(fs.readFileSync(guideFile, 'utf8'));
+        if (!catalog.found) {
+          errors.push('CAPABILITIES.md capability table not found');
+        } else {
+          for (const err of catalog.errors) errors.push(err);
+          const rowSet = new Set(catalog.rows);
+          const specSet = new Set(capabilitySpecs(root, specsDir));
+          for (const capability of rowSet) {
+            if (!specSet.has(capability)) errors.push(`capability map names ${capability} but no openspec/specs/${capability}/spec.md or active delta exists`);
+          }
+          for (const capability of specSet) {
+            if (!rowSet.has(capability)) errors.push(`CAPABILITIES.md capability map missing: ${capability}`);
+          }
         }
       }
     }

@@ -143,6 +143,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d149"></a>D149 | Five-rung evidence ladder; each change records failure class, lane reason, rung | [h](decision-homes.md#d149) |
 | <a id="d150"></a>D150 | 5-domain 17-cap nested specs (`platform`/`agent`/`run`/`artifacts`/`cockpit`), 0-ratchet | [h](decision-homes.md#d150) |
 | <a id="d151"></a>D151 | Bundle sets `ui-chat.transcriptView: compact` like the locale base; the Settings row (profile patch) wins | [h](decision-homes.md#d151) |
+| <a id="d152"></a>D152 | Capability catalog + choose/create procedure live at `openspec/CAPABILITIES.md`; entry chain points there | [h](decision-homes.md#d152) |
 
 ## Superseded / Void
 

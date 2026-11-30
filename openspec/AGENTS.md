@@ -13,6 +13,7 @@ plus the `skillsScope` record, not the manual.
 | `changes/<id>/` | pending: proposal, design, tasks, delta, `.openspec.yaml` |
 | `changes/archive/` | history: read `STATUS.md` first; `INDEX.md` is generated |
 | `schemas/bizsim/` | project schema and templates |
+| `CAPABILITIES.md` | the capability catalog and the choose/create procedure; navigation only |
 | `config.yaml`, `policies/` | CLI prompt rules, the `skillsScope` setting, and cross-cutting policies |
 
 ## Change lifecycle
@@ -61,6 +62,7 @@ pnpm openspec:audit
 ## Pointers
 
 Upstream card: [`_backlog/AGENTS.md`](../_backlog/AGENTS.md). Bridge:
-[`issues-to-openspec`](methods/issues-to-openspec.md). Shape:
+[`issues-to-openspec`](methods/issues-to-openspec.md). Capabilities:
+[`CAPABILITIES.md`](CAPABILITIES.md). Shape:
 [`schemas/bizsim/templates/`](schemas/bizsim/templates/) + `pnpm openspec:check`.
 History: [`changes/archive/STATUS.md`](changes/archive/STATUS.md).
