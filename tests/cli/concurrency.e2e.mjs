@@ -79,3 +79,36 @@ test('concurrent bind writers leave exactly one owner', async () => {
   assert.match(lost[0].stderr, /already linked to session-race-/);
   assert.match(readState(runDir).session_id, /^session-race-[ab]$/);
 });
+
+/**
+ * The lock's wait budget must be deployable, because a healthy peer can hold the
+ * lock longer than any fixed default. Before this existed the budget was the
+ * constant 2000ms, so a 2500ms hold made BOTH writers fail — zero owners where
+ * the contract requires exactly one. BUG-322.
+ */
+test('a lock-wait budget wider than the hold still yields exactly one owner', async () => {
+  const runDir = initViaCli();
+  const holder = hold(runDir, 2500);
+  await holder.held;
+  const writer = (id) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, 'session', runDir, '--id', id], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, DSH_HOME: '', BSIM_LOCK_WAIT_MS: '8000' },
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (status) => resolve({ status, stderr }));
+  });
+  const results = await Promise.all([writer('session-race-a'), writer('session-race-b')]);
+  await holder.exited;
+  const won = results.filter((result) => result.status === 0);
+  assert.equal(won.length, 1, `exactly one writer must own the run: ${JSON.stringify(results)}`);
+  assert.match(readState(runDir).session_id, /^session-race-[ab]$/);
+});
+
+test('an invalid lock-wait budget fails closed instead of waiting forever', () => {
+  const runDir = initViaCli();
+  const result = bsim(['session', runDir, '--id', 'session-budget-01'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: 'soon' });
+  assert.notEqual(result.status, 0, 'a non-numeric budget must be refused');
+  assert.match(result.stderr, /BSIM_LOCK_WAIT_MS/);
+});

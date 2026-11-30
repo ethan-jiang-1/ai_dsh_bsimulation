@@ -323,6 +323,26 @@ function reclaimStaleLock(lock) {
 }
 
 /**
+ * How long a writer waits for a healthy peer before failing closed.
+ *
+ * A fixed budget makes availability depend on machine load: a peer that holds
+ * the lock longer than the constant leaves every waiter rejected, so a run ends
+ * with zero owners where the contract wants exactly one (BUG-322). The value is
+ * deployment-varying — a busy host or a slow filesystem wants a wider margin —
+ * so `BSIM_LOCK_WAIT_MS` overrides the 2000ms default. A malformed value fails
+ * closed instead of silently waiting forever.
+ * @returns {number} the wait budget in milliseconds
+ */
+export function lockWaitMs() {
+  const raw = String(process.env.BSIM_LOCK_WAIT_MS ?? '').trim();
+  if (raw === '') return 2000;
+  if (!/^[1-9][0-9]{0,6}$/.test(raw)) {
+    throw new Error(`BSIM_LOCK_WAIT_MS must be a positive integer of milliseconds (got ${JSON.stringify(raw)})`);
+  }
+  return Number(raw);
+}
+
+/**
  * Serialize writers of one run bundle. Re-entrant inside one process, so a
  * command can take the lock and still call mutateState; cross-process callers
  * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
@@ -334,7 +354,7 @@ export function withLock(runDir, fn) {
   const lock = path.join(dir, '.bsim.lock');
   const claim = `${lock}.reclaim`;
   const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`;
-  const deadline = Date.now() + 2000;
+  const deadline = Date.now() + lockWaitMs();
   for (;;) {
     if (fs.existsSync(claim)) {
       clearStaleClaim(claim);
