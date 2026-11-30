@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P2
 fix: comparison-set-budget
+review: skipped
+reviewed: 2026-11-30
+reviewer: skipped
+review_note: backlog:prove-red: RED (not ok 1 - a decide writer with a lock-wait budget wider than the hold still lands exactly one row) then GREEN (same case passes). skip_specs test-infra change, skipped review per the matrix row; never presented as verified.
 ---
 
 # BUG-330: concurrent set answers double-fail under full-suite load (comparison-set never adopted the deployable lock budget)
