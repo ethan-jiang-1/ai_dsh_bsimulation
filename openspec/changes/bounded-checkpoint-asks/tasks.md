@@ -28,7 +28,7 @@
 - 选层理由: deny 发生在工具执行前的钩子面，必须真实 AgentLoop + 真实 pack host half in-process（dsh-agent-loop-host 的既有 deny 先例）；preset 配置与提示规则是结构契约（presets.spec 既有车道）
 - 台阶: 2（行为 spec：AgentLoop in-process 契约 + preset 结构契约）
 - 外部行为: `ask_user_question` 带 `timeout: -1` 的调用被拒绝执行，模型收到指明补救的 deny 结果，回合保步界；preset 行保持 timed+600；persona/H0 技能禁止传 timeout
-- 影响面: `packages/bizsim-pack/src/hitl/egress.mjs`, `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/presets/lead/preset.patch.yml`, `packages/bizsim-pack/presets/lead/skills/start/SKILL.md`, `snapshots/session/lead-short/system-prompt.expected.md`, `snapshots/surface/assembled.json`, `tests/lib/host/dsh-agent-loop-host.spec.mjs`, `tests/contracts/presets.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`, `_backlog/bugs/BUG-325-pending-ask-strands-user-message.md`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.mjs`, `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/presets/lead/preset.patch.yml`, `packages/bizsim-pack/presets/lead/skills/start/SKILL.md`, `snapshots/session/lead-short/system-prompt.expected.md`, `snapshots/surface/assembled.json`, `tests/lib/host/dsh-agent-loop-host.spec.mjs`, `tests/contracts/presets.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `checks/mutants/baseline.json`, `_dist/安装手册.md`, `_backlog/bugs/BUG-325-pending-ask-strands-user-message.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: deny 接线缺失时 AgentLoop 用例红（`askTimeoutDecision is not defined` 的 deny 结果，实测）；接线后绿；presets 契约用例绿；`pnpm test:spec` 全绿；`BSIM_SNAPSHOT_REFRESH=1` + `pnpm surface:record`（预算内）+ `pnpm test:census`；`pnpm backlog:prove-red BUG-325-…` RED→GREEN
