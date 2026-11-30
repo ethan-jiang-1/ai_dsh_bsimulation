@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P1
 fix: lead-tool-containment
+review: agent
+reviewed: 2026-11-30
+reviewer: agent
+review_note: backlog:prove-red: RED (not ok 1 - a recorded Lead turn that searches the host home tree is flagged and an attachment and workspace only turn is clean) then GREEN (same case passes). Self-review per matrix (seam: skill, non-guarded): reverse patch is the two predicate bodies only, named test fails on the assertion; existing vendor/dsh + pack-src fishing cases stay green; both deltas validate strict; verify (incl. pack gates) + full test green on the landed tree; snapshots reviewed (one sentence, 5645/6200).
 ---
 
 # BUG-326: a missing BP sends the Lead fishing through the host home tree
