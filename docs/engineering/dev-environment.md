@@ -284,7 +284,7 @@ probe for cross-subagent smells and projection checks:
 
 | Symptom | Step 1 — DSH native tool | Step 2 — BizSim tool |
 |---|---|---|
-| Single turn slow, tool error, TTFT/args inspection | Open the Web session's **Trajectory** tab (`ui-trajectory`) for the turn/step timeline and record inspector | In dev, mount DSH's `inspector-profile` for the **Session Log** raw virtual table |
+| Single turn slow, tool error, TTFT/args inspection | Open the Web session's **Trajectory** tab (`ui-trajectory`) for the turn/step timeline and record inspector — the composed BizSim profile hides it by default, so engineers re-enable it with a `- id: ui-trajectory` + `disabled: false` row in the profile patch | In dev, mount DSH's `inspector-profile` for the **Session Log** raw virtual table |
 | Hand off a broken run for offline forensics | Type **`/export`** in the Web chat to download `dsh-session-<id>.zip` (Lead + all descendants + attachments) | Run `pnpm probe:trajectory -- --zip <export.zip> [--json]` (no `$DSH_HOME` needed) |
 | Suspected role-boundary edit, `sleep` polling, gate thrashing, or Cockpit panel drift | Inspect `bsim trace <run>` and native `sessionStats` | Run `DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir>` to check the full subagent tree, smells, `logs/checks.md`, and raw ↔ summary ↔ Cockpit consistency |
 | Web boot or plugin-load failure | Read DSH's `$DSH_HOME/logs/startup-*.log` | Run `bsim doctor` to verify profile, pack, and workspace setup |

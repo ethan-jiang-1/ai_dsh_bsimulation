@@ -2,13 +2,13 @@
 
 ## 1. 红测试先行（spec 车道）
 
-- [ ] 1.1 `tests/contracts/dsh-bundle-composition.spec.mjs`：新增 "the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it"（五个 chrome 行断隐藏、业务面断启用、用户 patch 复启 `ui-trajectory`）——实现前必红（`ui-trajectory` 未被禁用）。
+- [x] 1.1 `tests/contracts/dsh-bundle-composition.spec.mjs`：新增 "the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it"（五个 chrome 行断隐藏、业务面断启用、用户 patch 复启 `ui-trajectory`）——实现前必红（`ui-trajectory` 未被禁用）。
 
 ## 2. 实现
 
-- [ ] 2.1 `packages/bizsim-pack/cordis.patch.yml`：chrome 隐藏块新增 `- id: ui-trajectory` + `disabled: true`；注释补全类枚举。
-- [ ] 2.2 delta：`specs/platform/deployment/spec.md` ADDED requirement "The pack bundle patch hides host-only tab chrome" + 两场景。
-- [ ] 2.3 `pnpm surface:record` 从干净 tarball 重录 assembled 快照；`pnpm test:census` 记录新用例。
+- [x] 2.1 `packages/bizsim-pack/cordis.patch.yml`：chrome 隐藏块新增 `- id: ui-trajectory` + `disabled: true`；注释补全类枚举。
+- [x] 2.2 delta：`specs/platform/deployment/spec.md` ADDED requirement "The pack bundle patch hides host-only tab chrome" + 两场景。
+- [x] 2.3 `pnpm surface:record` 从干净 tarball 重录 assembled 快照（实跑证实 bundle 行不在该快照记账范围，无 diff）；`pnpm test:census` 记录新用例。
 
 ## 3. 卡与本变更过门
 

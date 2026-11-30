@@ -14,7 +14,7 @@
 ## Decisions
 
 - 修复落点 = 包层一行 `- id: ui-trajectory / disabled: true`，并把注释里的类枚举补全（Trajectory 是同一类：host-only tab chrome）。
-- 条款恢复为 `platform/deployment` 的 ADDED requirement，主语改为包层 patch（0.3.x 版本的主语 `bsim setup` 已被 0.4.0 契约废止）；`uninstall --legacy-rows` 的幂等删除作为附注保留在条款里。
+- 条款恢复为 `platform/deployment` 的 ADDED requirement，主语改为包层 patch（0.3.x 版本的主语 `bsim setup` 已被 0.4.0 契约废止）；0.3.x 遗留行的幂等清理仍由既有的 "Clean and uninstall remove only deployment metadata" requirement 与 `--legacy-rows` 测试拥有，不并入新条款。
 - 永久回归为**类级**用例：断言五个 chrome 行全隐藏 + 业务面保持 + 用户 patch 复启 `ui-trajectory`；既有的抄清单断言保留（仍然真），新用例不依赖它。
 - `snapshots/surface/assembled.json` 随 patch 字节由 `pnpm surface:record` 从干净 tarball 重录，diff 人工过目。
 
