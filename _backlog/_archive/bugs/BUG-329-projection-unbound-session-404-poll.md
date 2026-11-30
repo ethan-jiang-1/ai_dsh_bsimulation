@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P2
 fix: unbound-projection-reads-empty
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:d3395ae0-c9d1-4fbc-af43-1bb8fdbe1d55
+review_note: backlog:prove-red: RED (not ok 1 - an unbound session reads a 200 empty projection and writes no warn) then GREEN (same case passes). APPROVE by subagent:d3395ae0; 5 nits reviewed as non-blocking, none required a change.
 ---
 
 # BUG-329: an unbound session gets a 404 projection error every 2 seconds
