@@ -493,7 +493,7 @@ intent: 提供目标 Capability Taxonomy 方案比选（方案 A 推荐 vs 方�
 |---|---|---|
 | 能力映射表 / Catalog | `openspec/methods/issues-to-openspec.md`、`checks/gates/process.mjs` | 新增 `agent-orchestration`、`case-lifecycle`、`run-evidence` 行，保持 1:1 校验 |
 | 需求→证明追溯表 | `docs/reference/spec-trace.md`、`tests/contracts/spec-trace.spec.mjs` | 按新 ~142 条重写 1:1 映射；删除 `run-protocol-map` 专属断言 |
-| 退休补丁索引 | `docs/reference/run-protocol-map.md` | 删除并清理 `docs/README.md`、`docs/reference/spec-trace.md`、`openspec/triggers.md`（关闭 `T-017`）等链接 |
+| 退休补丁索引 | `run-protocol-map.md`（原 `docs/reference/`） | 删除并清理 `docs/README.md`、`docs/reference/spec-trace.md`、`openspec/triggers.md`（关闭 `T-017`）等链接 |
 | 归档状态与债务 | `openspec/changes/archive/STATUS.md` | 修正 `v10`→`v11` / `v7..v11`，结清 `Current-spec debt` |
 | 决策登记 | `docs/reference/decisions.md`、`docs/reference/decision-homes.md` | 新增重基线 `D<n>`；核对 `decision-homes.md` 中指向 `run-protocol` 的 9 条，若有迁至 `case-lifecycle`/`run-evidence` 的同步更新 |
 | 合约测试 | `tests/contracts/{authority,engine-range-authority,doc-contract}.spec.mjs`、`tests/lib/cockpit/retired-entry-carrier.e2e.mjs` | 方案 A 下 12 个旧路径不变，仅确认文字锚点（如 `current run_schema_version (v11)`、`engines.dsh`、submodule 声明）保持命中 |

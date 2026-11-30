@@ -114,6 +114,6 @@ down.
 
 ## See also
 
-- Basis contract: [simulation-basis spec](../../openspec/specs/simulation-basis/spec.md)
-- Scenario contract: [scenario-model spec](../../openspec/specs/scenario-model/spec.md)
-- Brief contract: [decision-brief spec](../../openspec/specs/decision-brief/spec.md)
+- Basis contract: [artifacts/basis spec](../../openspec/specs/artifacts/basis/spec.md)
+- Scenario contract: [artifacts/scenarios spec](../../openspec/specs/artifacts/scenarios/spec.md)
+- Brief contract: [artifacts/decision-brief spec](../../openspec/specs/artifacts/decision-brief/spec.md)

@@ -1,0 +1,88 @@
+# run/lifecycle Specification
+
+## Purpose
+
+Define case lifecycle operations outside the core phase state machine: write-once identity records, atomic material reruns, run-set listing and derived indexes, agent-pack acceptance and copy-forward migration, relocatable case discovery, verifiable export/import, real-directory archive/restore/purge, contained case I/O, and named CLI error reporting. Excludes phase transitions and human decision ledgers (`run/protocol`).
+
+## Requirements
+
+### Requirement: Run-set listing and derived index use case language without selecting a latest
+
+`bsim list` and `bsim index` SHALL use case language in human output (preserving `run_id` in JSON), list every active case in `<workspace>/runs/` without selecting a "latest" default, and treat `INDEX.md` strictly as manual derived data (byte-identical when unchanged, never mutating `state.json`).
+
+#### Scenario: List and manual derived index show all cases without mutating state
+
+- **WHEN** `bsim list` and `bsim index` run on a workspace holding multiple cases
+- **THEN** all active cases are listed in case language with no "latest" selection, `INDEX.md` is byte-identical when nothing changed, and `state.json` is never modified
+
+### Requirement: A run's identity record is write-once
+
+`bsim init` SHALL write a `RUN_RECORD.md` matching `state.json`'s immutable identity (`run_id`, `run_type`, `bp_sha256`, `created_at`, schema version) once at creation; subsequent mutations to identity fields SHALL fail the `record` / `structure` gate.
+
+#### Scenario: Init writes matching identity record and post-creation tamper fails
+
+- **WHEN** `bsim init` creates a case and later `RUN_RECORD.md` disagrees with `state.json`
+- **THEN** initial verification passes and any identity drift fails the `record` gate
+
+### Requirement: Rerun executes an atomic material iteration with collision rollback
+
+For a current run at `simulated`, `reviewed`, or `validated`, `bsim rerun` SHALL archive the current iteration's evidence under `history/`, increment `iteration`, return the phase to `basis`, and commit state and compass as one transaction. Target collisions in `history/` or state/compass commit failures SHALL roll back all partial moves, leaving iteration directories intact and retryable.
+
+#### Scenario: Atomic rerun rotates evidence and rolls back on collision or commit failure
+
+- **WHEN** `bsim rerun` succeeds at `simulated`, collides with an existing history target, or fails during state/compass commit
+- **THEN** successful reruns archive evidence and return to `basis`, while collisions or commit failures leave all iteration directories intact
+
+### Requirement: A case records its agent pack and migrates or accepts compat explicitly
+
+`bsim init` SHALL record `agent_pack` in `state.json`. When a case opens under a different same-schema pack identity, writes SHALL be refused until `bsim accept-pack` explicitly records acceptance of the current identity; schema upgrades SHALL occur only via `bsim migrate-case`, which copies forward to a new target case and never rewrites the source case in place.
+
+#### Scenario: Explicit pack acceptance and copy-forward migration preserve source cases
+
+- **WHEN** a case encounters a drifted same-schema pack or runs `bsim migrate-case <src> <dst>`
+- **THEN** drift stays blocked until `bsim accept-pack`, and `migrate-case` creates a migrated copy leaving `<src>` byte-identical
+
+### Requirement: Case entry and discovery are relocatable outside DSH-owned roots
+
+A moved case directory SHALL continue running via `BSIM_PACK` (reporting invalid `BSIM_PACK` explicitly), and `bsim init` / `bsim index` SHALL refuse to create or index cases inside any DSH-owned root (`$DSH_HOME`, `~/.dsh`, or their subroots).
+
+#### Scenario: Moved case runs via BSIM_PACK and DSH-owned roots are refused
+
+- **WHEN** a case is moved to a new path and invoked with `BSIM_PACK`, or `bsim init`/`index` targets a DSH-owned root
+- **THEN** the moved case runs cleanly (naming bad `BSIM_PACK` values) and DSH-owned targets are refused before writing
+
+### Requirement: Export and import transfer verifiable cases without DSH session logs or pointers
+
+`bsim export` SHALL write a manifest-first tar archive with per-file hashes and SHALL exclude any DSH session logs even if present inside the case. `bsim import` SHALL verify the manifest and hashes, create a new case leaving the source untouched, and clear any foreign `session_id` pointer from the imported case.
+
+#### Scenario: Export/import round-trips verifiable cases while stripping session logs and foreign pointers
+
+- **WHEN** a case containing a session log and `session_id` is exported and imported into a new case
+- **THEN** the archive verifies hashes and excludes session logs, the imported case clears the foreign `session_id`, and the source remains untouched
+
+### Requirement: Archive, restore, and purge are explicit real-directory operations
+
+`bsim archive`, `bsim restore`, and `bsim purge` SHALL require `--yes` where destructive, operate only on real directories (refusing symlinked `.archive` destinations or symlinked targets), hide archived cases from `bsim list`, and leave session logs untouched.
+
+#### Scenario: Explicit archive moves real directories and refuses symlinked .archive
+
+- **WHEN** `bsim archive <case> --yes` runs on a real workspace versus a symlinked `.archive` destination
+- **THEN** valid archives move under `.archive` and disappear from `bsim list`, while symlinked destinations fail without moving files
+
+### Requirement: Case operations use contained I/O channels and reject invalid paths
+
+Case-domain commands, lifecycle moves, and identity transfers SHALL read and write strictly through contained I/O channels (refusing symlinked leaves via `O_NOFOLLOW` and symlinked target parents) and SHALL reject non-string or NUL-bearing path targets before touching the filesystem.
+
+#### Scenario: Symlinked leaves, symlinked parents, and NUL paths fail before touching disk
+
+- **WHEN** `appendContained`, `bsim adopt`, or `assertContainedPath` receives a symlinked leaf/parent, a non-string, or a NUL-bearing path
+- **THEN** the operation fails closed and leaves outside targets intact
+
+### Requirement: CLI commands report missing, unreadable, malformed, or non-object artifacts by name
+
+`bsim calc`, `bsim research`, `bsim import`, `bsim digest`, `bsim index`, and other case CLI commands SHALL report missing artifacts, unreadable/directory artifacts (`INDEX.md` as directory, etc.), malformed flags, and non-object JSON (`null`, arrays, scalars) with explicit named diagnostics rather than raw `ENOENT` or `TypeError` crashes.
+
+#### Scenario: Non-object JSON, wrong-kind artifacts, and missing files report explicit diagnostics
+
+- **WHEN** `calc`, `research`, `import`, `digest`, or `index` encounters `null` JSON, a directory where a file is expected, or a missing artifact
+- **THEN** the command exits non-zero naming the artifact or JSON-object error instead of throwing raw `TypeError`/`ENOENT`

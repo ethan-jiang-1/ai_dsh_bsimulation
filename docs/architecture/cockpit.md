@@ -233,6 +233,7 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
 ## See also
 
 - [run-state](run-state.md)
-- [cockpit spec](../../openspec/specs/cockpit/spec.md)
+- [cockpit/projection spec](../../openspec/specs/cockpit/projection/spec.md)
+- [cockpit/ui spec](../../openspec/specs/cockpit/ui/spec.md)
 - [cockpit-copy](cockpit-copy.md)
 - [client module map](../../packages/bizsim-pack/src/client/README.md)

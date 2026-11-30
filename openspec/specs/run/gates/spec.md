@@ -1,0 +1,124 @@
+# run/gates Specification
+
+## Purpose
+
+Own the product-side `bsim check` and phase-advance gate contracts: PEV verdict/hook/anti-tamper rules, phase acceptance matrices, standalone failure auditing, trace provenance and child-session/goal gates, publish evidence, pack identity gating, fail-closed artifact grammar (`G1`–`G21`), contained reads, manual drift, and derived compass verification. Excludes repository-internal AST linters and TypeScript strictness gates (`CHARTER §12`).
+
+## Requirements
+
+### Requirement: PEV gate requires a passing verdict with hook coverage
+
+`bsim check --gate pev` SHALL fail unless every applicable lane's newest numeric iteration records `validation_verdict: pass`, defines unique `hook_id` rows in `PLAN ## Hooks`, and pairs every hook with a passing `VALIDATE ## Hook results` row with evidence (no missing/extra/failing hooks or `CRITICAL` findings under `pass`). On candidate routes, every confirmed member SHALL pass for its current PLAN digest and round; failures and unsatisfied critical guards SHALL block advance/H2/FINAL.
+
+#### Scenario: Missing candidate pass, stale digest, missing hook coverage, or failing hook fails PEV
+
+- **WHEN** any confirmed candidate lacks a current-round pass, `PLAN ## Hooks` is empty, a hook lacks a passing evidence row, or a newer numeric iteration (`iter-10` after `iter-2`) fails
+- **THEN** `bsim check --gate pev` fails naming the candidate, round, iteration, or hook and blocks advancement
+
+### Requirement: Advance enforces phase acceptance gates and adoption guards
+
+`bsim advance` SHALL evaluate every gate for the target phase and leave `state.json` unchanged on failure (`structure`/`assessment`/`scenario` before `reviewed`, `panel`/`pev` on `stress_test`/`decision_review`, `plan` per candidate before `validated`, `structure`/`final` before `closed`). H2 `adopt` SHALL check `conditional_go` critical guards in `DECISION.json` and fail closed without mutating state or decisions on corrupt, escaped, unreadable, or non-object `DECISION.json`.
+
+#### Scenario: Missing phase gates or corrupt DECISION.json on adoption fail closed
+
+- **WHEN** `bsim advance` runs with failing `panel`, `pev`, `plan`, or `final`, or H2 `adopt` runs with an unsatisfied critical guard or corrupt/non-object `DECISION.json`
+- **THEN** the command exits non-zero naming the gate or guard and leaves `state.json` unchanged
+
+### Requirement: bsim check evaluates one named gate and audits failures
+
+`bsim check` SHALL require an explicit `--gate` (`all` and `full` evaluate every gate; missing `--gate` exits non-zero naming accepted gates) and SHALL print `PASS` only when every evaluated gate passes. A failing standalone `bsim check <run> --gate <gate>` SHALL append one `check:<gate> | FAIL` row to `logs/checks.md` naming its errors without modifying `state.json` or `CURRENT.md`; a passing check SHALL append nothing.
+
+#### Scenario: Failing standalone check appends audit row while passing check stays silent
+
+- **WHEN** `bsim check <run> --gate panel` fails versus `bsim check <run> --gate structure` passing
+- **THEN** the failure appends one `check:panel` FAIL row leaving `state.json` untouched, while the passing check writes nothing
+
+### Requirement: Trace gate requires provable turn provenance and goal completion
+
+`bsim check --gate trace` SHALL require a `lead` session whose log binds header `cwd` to the project workspace and `working-directory/change` `cwd` to the run (rejecting legacy cwd-is-run), plus the Lead tool face, visible non-reasoning assistant output, and `turn/end`. For terminal phases (`closed`, `closed_unpublished`, `accepted_working_view`), it SHALL require a `goal/change` goal with non-empty objective and phase `complete` (`complete` or `blocked` for `blocked`/`superseded`).
+
+#### Scenario: Failed turn, reasoning-only output, foreign cwd, or incomplete goal fails trace
+
+- **WHEN** the linked Lead session ends in `turn/failed`, emits only reasoning blocks, mismatches workspace/run cwd, or closes without a `complete` run goal
+- **THEN** `bsim check --gate trace` fails naming the provenance or goal violation
+
+### Requirement: Publishing requires a contained present record and audits failures
+
+`bsim publish` SHALL set `accepted_working_view` only when `FINAL.md` exists and present evidence (session log or contained `logs/present.jsonl` receipt, reconciled when both are readable) resolves to `FINAL.md`. Receipt containment (`G17`/`G18`) and read errors (`EISDIR`, escaping symlinks) SHALL be checked before reading receipts, and any publish refusal SHALL append a `publish | FAIL` row to `logs/checks.md` without changing status.
+
+#### Scenario: Valid present evidence publishes while missing, mismatched, or escaping receipts audit FAIL
+
+- **WHEN** `bsim publish` runs with a valid log/receipt for `FINAL.md` versus missing evidence, log-receipt mismatch, or a symlinked/directory `logs/present.jsonl`
+- **THEN** valid evidence sets `accepted_working_view`, while any refusal names the violation, preserves status, and appends `publish | FAIL` to `logs/checks.md`
+
+### Requirement: The pack gate fails a mismatched agent pack
+
+`bsim check --gate pack` (included in `--gate all`/`--gate full`) SHALL pass when the running pack identity matches the run's recorded `agent_pack` or a matching `pack_accept`, fail closed when the case schema is outside the supported range, fail naming both identities on an unaccepted mismatch, report `unpinned` with a warning on a pre-v10 run without `agent_pack`, and never write state.
+
+#### Scenario: Matching or accepted pack passes while unaccepted mismatch fails
+
+- **WHEN** `bsim check --gate pack` runs on a matching pack, an accepted pack, or a drifted pack identity
+- **THEN** matching and accepted cases pass, while unaccepted mismatches fail naming both digests and block `bsim advance`
+
+### Requirement: A current-schema case requires the decision brief
+
+A case at the current schema SHALL require `assessment/DECISION.json` at `simulated` and later phases, and the final gate SHALL require `## Decision brief`. New runs SHALL use the current `run_schema_version` (v11). An existing brief that fails to parse or does not parse to a JSON object SHALL fail as unreadable, never as missing.
+
+#### Scenario: Current-schema brief presence and unreadable-vs-missing distinction
+
+- **WHEN** a `v11` (or supported `v10`) run reaches `simulated`/`reviewed` without `assessment/DECISION.json`, or carries `null`/malformed JSON in `DECISION.json`
+- **THEN** absence fails `structure` naming the missing brief, and corrupt/non-object JSON fails `brief` as unreadable
+
+### Requirement: The trace gate reports child session evidence
+
+`bsim check --gate trace` SHALL report each child session of the linked Lead with its `agentPreset`, depth, and label, enforce the required role set (`analyst` + `critic` for `quick_review`, plus `panelist` and `validator` for `stress_test`/`decision_review`), and reject `lead`-preset role-clone children, unknown presets, or unreadable child logs.
+
+#### Scenario: Required worker roles pass while role-clone Lead child or missing validator fails
+
+- **WHEN** a full run has a `lead`-preset child, omits `validator`, or has an unreadable child session
+- **THEN** `bsim check --gate trace` fails naming the role-clone, missing role, or unavailable child
+
+### Requirement: PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper
+
+A PEV lane SHALL allow at most three numeric iterations (rejecting duplicate numeric directories like `iter-1`/`iter-01`), require `DISPOSITION.md` rows plus non-empty `## Next`, require `validated_by` matching a `validator` child session (including bare RFC-4122 UUIDs; unavailable homes report unavailable), keep `PLAN.template.md` headers unquoted, and fail if a readable Lead log shows Lead mutating `VALIDATE.md`.
+
+#### Scenario: Attempt cap, duplicate iter directories, bare-UUID validator, and Lead tampering checks
+
+- **WHEN** a lane reaches `iter-4`, contains `iter-1` and `iter-01`, omits `## Next`, sets `validated_by` to an `analyst` UUID, or shows Lead mutating `VALIDATE.md`
+- **THEN** `bsim check --gate pev` fails naming the violation while a clean `validator` bare-UUID session passes
+
+### Requirement: Artifact grammar parses document structure fail-closed
+
+All case Markdown documents SHALL be parsed through one fail-closed channel governed by `G1`–`G21` (`docs/architecture/artifact-grammar.md`): required sections, tables, and header keys SHALL match only real structure (never fences, HTML comments, or scaffolds), exact `N`-backtick spans SHALL hide `|`, `<!--`, and `-->`, multiline comment reopens SHALL keep stripping, sibling headings/IDs SHALL be unique (`G8`), table widths SHALL match (`G11`), and violations SHALL surface via `GrammarError`.
+
+#### Scenario: Fenced headings, malformed tables, inline-code pipes, and comment reopens follow G1-G21
+
+- **WHEN** a case document hides headings in fences/comments, reopens `<!--` on a comment closing line, mismatches delimiter width, places header keys in a body section (`G15`/`G16`), or embeds `|` inside inline code
+- **THEN** inline-code pipes stay cell content, while fenced/commented structure stays invisible and malformed documents fail naming their exact rule ID (`G4`–`G21`)
+
+### Requirement: Case artifact reads stay contained and fail closed on wrong file kinds
+
+Every case document read SHALL resolve via realpath below the canonical case root (`G17` on relative escape, `G18` on escaping symlink; internal symlinks allowed; absent files report missing). Required structure paths SHALL exist strictly as regular files (except `panel/verdicts` and `candidates/<id>/pev/c` directories), failing cleanly on directory swaps, and `checkBasis` SHALL fail closed with `state:` errors on corrupt, missing, or escaped `state.json`.
+
+#### Scenario: Escaping symlinks, directory-for-file swaps, and corrupt state.json fail closed
+
+- **WHEN** a gate reads a symlink escaping the case, encounters a directory at `RUN.md`/`CURRENT.md`, or runs `checkBasis` with corrupt/escaped `state.json`
+- **THEN** the gate fails naming `G17`/`G18`, the wrong file kind, or the `state:` error without crashing
+
+### Requirement: Manual drift covers every shipped reference file and distinguishes unreadable files
+
+The run-manual drift check SHALL derive its expected file set dynamically from `scaffold/templates/run/reference/` (skipping runs predating `reference/`), flag stale or missing files by name, and report existing manual files that fail with `EACCES`, `EISDIR`, or containment escapes under `unreadable` rather than `missing` without skipping remaining `reference/*` files.
+
+#### Scenario: Stale, missing, and unreadable manual files are classified accurately
+
+- **WHEN** a shipped reference file drifts, `AGENTS.md` is mode `0000` (`EACCES`), or `reference/PHASES.md` is a directory (`EISDIR`)
+- **THEN** drift reports stale files, classifies unreadable manuals under `unreadable` (not `missing`), and continues inspecting sibling reference files
+
+### Requirement: Derived CURRENT.md compass is singular, complete, and gate-aligned
+
+`CURRENT.md` SHALL carry each derived field line at most once, SHALL match the case's derived `## Question` and `posture`, and its `- Gate:` line SHALL match the exact gate set returned by `phaseGates(run_type, target)` with no duplicate gate list in navigation.
+
+#### Scenario: Repeated field, forged posture/question, or drifted Gate line fails structure
+
+- **WHEN** `CURRENT.md` duplicates `- phase:`, alters `posture` or `## Question`, or disagrees with `phaseGates`
+- **THEN** `bsim check --gate structure` fails naming the drift

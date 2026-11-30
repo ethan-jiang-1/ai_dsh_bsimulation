@@ -3,7 +3,7 @@
 > Read when: you publish the pack, change where it installs, starts, stores data,
 > or is uninstalled. This page is the distribution contract. [pack-conformance](pack-conformance.md)
 > is the narrower plugin-publish contract; when they disagree, this page owns the
-> delivery decision and [openspec/specs/distribution](../../openspec/specs/distribution/spec.md)
+> delivery decision and [openspec/specs/platform/distribution](../../openspec/specs/platform/distribution/spec.md)
 > owns the behavior.
 
 A **distribution** (发行版) is a Harness composition delivered to another person:

@@ -10,14 +10,14 @@ the policy owns the admission rule.
 ## 1. The host is the skeleton
 
 - **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, strictly read-only submodule — zero edits, patches, untracked files, or unauthorized gitlink bumps.
-- **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/distribution/spec.md) + [host-boundary spec](openspec/specs/host-boundary/spec.md).
+- **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/platform/distribution/spec.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md).
 - **Detector:** `pnpm verify` (`vendor` enforces pin, staged gitlink SHA, and clean `vendor/dsh` worktree; `host-boundary` forbids `vendor/dsh` imports; `pack` rejects a package `bin`; `terms` rejects retired vocabulary) and `tools/dev/hooks/pre-commit`.
 - **Anti-pattern:** editing, patching, or leaving dirty/untracked files inside `vendor/dsh/`, a parallel runtime, a copied client bundle, or a second executable entry.
 
 ## 2. One state writer — with an honest limit
 
 - **Invariant:** `<workspace>/runs/case-<slug>/state.json` is written by `bsim` only. The Lead session is created on the project workspace; the run is its bound working directory.
-- **Owner:** [run-protocol spec](openspec/specs/run-protocol/spec.md).
+- **Owner:** [run/protocol spec](openspec/specs/run/protocol/spec.md).
 - **Detector:** structure gate + the CLI tamper test.
 - **Limit:** a coherent hand edit that also repairs `CURRENT.md` and the digests is not distinguishable from a legitimate write without a trusted external log. Do not claim more.
 - **Anti-pattern:** a second state file, or a checker that writes state.
@@ -56,7 +56,7 @@ the policy owns the admission rule.
 ## 6. Humans own the decisions; operator is not human
 
 - **Invariant:** H0/H1/H2 are recorded as decision rows; an operator-prepared answer is `operator`.
-- **Owner:** [run-protocol spec](openspec/specs/run-protocol/spec.md) +
+- **Owner:** [run/protocol spec](openspec/specs/run/protocol/spec.md) +
   [human decision boundaries](openspec/policies/human-decision-boundaries.md).
 - **Detector:** the decisions ledger and human review.
 - **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is never a human decision.
@@ -106,7 +106,7 @@ the policy owns the admission rule.
 ## 12. One artifact channel — fail-closed grammar and contained writes
 
 - **Invariant:** run Markdown artifacts are parsed only through `src/lib/document.mjs` + `src/lib/md.mjs` (fail-closed `G1`–`G16`, `G21`) and path-contained/written through `src/lib/paths.mjs` + `src/lib/write.mjs` (`G17`–`G20`); AST checks also forbid raw case fs I/O, silent error collapse, and unchecked JSON derefs.
-- **Owner:** [artifact-grammar](docs/architecture/artifact-grammar.md) + [run-gates spec](openspec/specs/run-gates/spec.md).
+- **Owner:** [artifact-grammar](docs/architecture/artifact-grammar.md) + [run/gates spec](openspec/specs/run/gates/spec.md).
 - **Detector:** `pnpm verify` (`document-only`) + `pnpm test:mutants` + the real-gate grammar corpus.
 - **Anti-pattern:** `.split('|')` or `/^## /m` in `src/lib/`, silent partial rows on malformed tables, or uncontained case writes.
 

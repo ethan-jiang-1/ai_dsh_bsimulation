@@ -3,8 +3,8 @@
  * The archive's doc-map guard (L2 诊断 D5).
  *
  * `openspec:archive` renames a change into `openspec/changes/archive/` and
- * closes its card. The doc maps — `packages/bizsim-pack/src/README.md`,
- * `docs/reference/spec-trace.md`, `docs/reference/run-protocol-map.md` — are the index
+ * closes its card. The doc maps — `packages/bizsim-pack/src/README.md` and
+ * `docs/reference/spec-trace.md` — are the index
  * that makes a new module or requirement findable, and a closeout that adds one
  * without the other leaves the tree red **after** the change is already
  * archived (observed at 7b21e394: four spec failures for three minutes).

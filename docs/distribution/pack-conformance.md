@@ -4,7 +4,7 @@
 > package contains. This page is the **plugin-publish** contract (DSH FAQ 24).
 > The delivery promise around it — profile, runtime, app surface, home, lifecycle —
 > is [distribution/contract](contract.md); when they disagree, it owns the
-> delivery decision and `openspec/specs/distribution` owns the behavior.
+> delivery decision and `openspec/specs/platform/distribution` owns the behavior.
 
 ## 1. One publishable form
 

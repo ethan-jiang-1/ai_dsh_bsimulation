@@ -33,7 +33,7 @@ intent: 沉淀对 DSH 插件双面架构、OpenSpec 2.1.1 源码机制与当前 
 
 | Capability | 行数 | Reqs | Scenarios | 历史 Delta（次 / A / M / R / RN） | 主要病灶 |
 |---|---:|---:|---:|---|---|
-| `run-protocol` | 1,866 | 82 | 256 | 90 / 97 / 36 / 18 / 1 | 超级垃圾桶（含状态机/人工决策/rerun×3/calc/export/trace/提示词纪律/TS内部类型规范）；被迫维护补丁索引 `docs/reference/run-protocol-map.md`；`T-017` 长期未执行 |
+| `run-protocol` | 1,866 | 82 | 256 | 90 / 97 / 36 / 18 / 1 | 超级垃圾桶（含状态机/人工决策/rerun×3/calc/export/trace/提示词纪律/TS内部类型规范）；被迫维护补丁索引 `run-protocol-map.md`（已随受控重基线退役）；`T-017` 长期未执行 |
 | `cockpit` | 1,554 | 77 | 217 | 92 / 80 / 57 / 3 / 1 | 尾部 #32–#77 堆积 40+ 条单场景 bugfix 流水账，直接暴露 `DeliverableTurnCard`、`useEffect`、`SURFACE_CSS`、`bsim-button`、`aria-expanded`、`Object.keys(...)` 等内部实现 |
 | `deployment` | 1,137 | 38 | 147 | 50 / 46 / 32 / 7 / 4 | 高度碎片化（`bsim setup` 8 条、`doctor` 4 条、路径保护 8 条）；混入 `0.3.x`/`0.4.0` 过渡叙事；含 2 条本属 `host-boundary` 的凭据继承钩子 |
 | `run-gates` | 903 | 37 | 129 | 46 / 38 / 23 / 1 / 0 | **混入 5 条仓库内部工程门禁**（#20/#21/#22/#28/#29：`checks/gates/document-only.mjs` AST linter、`static-shapes.mjs` `strictNullChecks`，甚至直接点名 `Bug-227..247`） |

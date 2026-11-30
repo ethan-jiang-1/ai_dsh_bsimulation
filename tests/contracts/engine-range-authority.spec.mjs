@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../helpers/run.mjs';
 
-const SPEC = path.join(ROOT, 'openspec/specs/distribution/spec.md');
+const SPEC = path.join(ROOT, 'openspec/specs/platform/distribution/spec.md');
 const MANIFEST = path.join(ROOT, 'packages/bizsim-pack/package.json');
 
 /** The requirement block, from its heading to the next H3 requirement. */
@@ -18,7 +18,7 @@ function requirementBlock(text, title) {
 
 test('the distribution spec and the shipped manifest name the same engine range', () => {
   const text = fs.readFileSync(SPEC, 'utf8');
-  const block = requirementBlock(text, 'The pack manifest is publishable and its engine range is a bounded tested range');
+  const block = requirementBlock(text, 'The pack manifest declares publishable metadata and bounded host compatibility');
   assert.ok(block, 'the bounded-range requirement is missing from the live spec; archive the change that writes it');
 
   const named = /`(>=?[^`]*<\d[^`]*)`/.exec(block);
@@ -34,7 +34,7 @@ test('the distribution spec and the shipped manifest name the same engine range'
 
 test('the distribution spec forbids a floor-only range', () => {
   const text = fs.readFileSync(SPEC, 'utf8');
-  const block = requirementBlock(text, 'The pack manifest is publishable and its engine range is a bounded tested range');
+  const block = requirementBlock(text, 'The pack manifest declares publishable metadata and bounded host compatibility');
   assert.ok(block, 'the bounded-range requirement is missing from the live spec');
   assert.doesNotMatch(
     block,

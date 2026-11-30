@@ -114,23 +114,8 @@ export const SUPPORTED_SCHEMA_MIN = supportedSchemaMin();
 export const MAX_SPEC_REQUIREMENTS = 25;
 export const MAX_SPEC_NONEMPTY_LINES = 500;
 
-/**
- * Temporary pre-rebaseline ratchet for legacy flat main specs.
- * Counts may stay <= baseline (never grow); Issue 3 Controlled Rebaseline
- * removes this table once all specs move into the clean nested taxonomy.
- */
-export const LEGACY_SPEC_RATCHET = {
-  assessment: { deadSchemaVersions: 2 },
-  cockpit: { reqs: 77, nonEmpty: 962 },
-  'decision-brief': { deadSchemaVersions: 2 },
-  deployment: { reqs: 38, nonEmpty: 764 },
-  distribution: { repoPaths: 4 },
-  'legacy-runs': { deadSchemaVersions: 3 },
-  'run-gates': { reqs: 37, nonEmpty: 567, ticketIds: 3, repoPaths: 9 },
-  'run-protocol': { reqs: 82, nonEmpty: 1187, deadSchemaVersions: 11 },
-  'scenario-model': { deadSchemaVersions: 2 },
-  'simulation-basis': { deadSchemaVersions: 7 },
-};
+/** No legacy main-spec exemptions remain after the 2026-11-30 Controlled Rebaseline (D150). */
+export const LEGACY_SPEC_RATCHET = {};
 
 const PACK_PREFIX = 'packages/bizsim-pack/';
 const PACK_NON_BEHAVIOR_DOCS = new Set(['LICENSE', 'README.md', 'CHANGELOG.md']);

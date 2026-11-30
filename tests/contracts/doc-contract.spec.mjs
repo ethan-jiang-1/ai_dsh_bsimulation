@@ -433,7 +433,7 @@ test('every requirement row in artifact-grammar §9 resolves to a live OpenSpec 
   }
   assert.ok(rows.length > 1, 'artifact-grammar.md §9 table has no rows');
   for (const [first] of rows.slice(1)) {
-    const match = /^(.+?)\s+\(([a-z0-9-]+)\)$/.exec(first);
+    const match = /^(.+?)\s+\(([a-z0-9-]+(?:\/[a-z0-9-]+)*)\)$/.exec(first);
     assert.ok(match, `malformed requirement row in artifact-grammar §9: ${first}`);
     const [, req, capability] = match;
     const specRel = `openspec/specs/${capability}/spec.md`;

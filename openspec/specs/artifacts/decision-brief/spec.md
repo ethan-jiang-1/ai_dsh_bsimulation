@@ -1,0 +1,115 @@
+# artifacts/decision-brief Specification
+
+## Purpose
+
+Define the sole terminal deliverable (`deliverables/FINAL.md`), its single authored source (`assessment/DECISION.json`), derived readiness, deterministic grammar-safe rendering and region digest, atomic multi-document writes, and the standalone single-page `bsim pack` output. Excludes Cockpit UI presentation (`cockpit/ui`) and historical pre-brief `v8` FINAL rules (`run/legacy`).
+
+## Requirements
+
+### Requirement: FINAL is the sole terminal deliverable
+
+A `closed` run SHALL contain exactly one `deliverables/FINAL.md` carrying `## Decision brief`. `FINAL.md` SHALL NOT exist before the H2 `candidate_disposition` row is recorded, and SHALL be allowed at `reviewed`, `validated`, and `closed`.
+
+#### Scenario: FINAL lifecycle boundary and complete closure
+
+- **WHEN** `FINAL.md` exists before `reviewed` or without H2 `candidate_disposition` versus after H2 with all required sections and no `TBD`/`TODO`
+- **THEN** premature `FINAL.md` fails the structure gate, while a complete post-H2 `FINAL.md` passes `bsim check --gate final`
+
+### Requirement: FINAL cites evidence and a human decision
+
+Every material claim in `FINAL.md` SHALL cite a `B-*`, `D-*`, or named file. `FINAL.md` SHALL record the actual H2 `candidate_disposition` `DEC-*` in `## Human decision record`, disclose open gaps in a non-empty `## Open gaps`, and carry a non-empty `## Evidence map`.
+
+#### Scenario: Missing evidence map, wrong DEC reference, or empty open gaps fails
+
+- **WHEN** `FINAL.md` omits `## Evidence map` rows, cites a non-H2 or unknown `DEC-*` in `## Human decision record`, or leaves `## Open gaps` empty
+- **THEN** `bsim check --gate final` fails naming the offending section or decision
+
+### Requirement: FINAL outcome matches the disposition
+
+`FINAL.md` SHALL carry `- outcome_kind: adopted | revised | alternative | rejected` derived from the latest `candidate_disposition` (`adopt|revise|alternative|reject`) in the top identity block before the first `##` section (a section-body line SHALL NOT satisfy it). A missing or mismatched outcome (such as `reject` producing `adopted`) SHALL fail the final gate.
+
+#### Scenario: Top-block outcome matches disposition while mismatch or section-body placement fails
+
+- **WHEN** `candidate_disposition` is `reject` and `FINAL.md` claims `adopted` or moves `outcome_kind` inside a body section
+- **THEN** `bsim check --gate final` fails naming the outcome mismatch or missing header
+
+### Requirement: FINAL carries a source map and settled judgments
+
+`## Evidence map` SHALL be a `claim | basis | judgment | decision | evidence` table with at least one row and non-empty claim. Every `D-*` in the source map and `## Key judgments` SHALL exist and be `accepted`/`revised`; every `DEC-*` SHALL exist; every `B-*` SHALL resolve in `basis/basis.json`; every `SRC-*` in `basis/sources.json`; and every named evidence file SHALL exist inside the case.
+
+#### Scenario: Unknown or rejected D-ID or unresolved reference fails the final gate
+
+- **WHEN** `FINAL.md` cites an unknown `D-999`, a `rejected` `D-*`, an unknown `B-*`, or a nonexistent evidence file
+- **THEN** `bsim check --gate final` fails naming the row and reference
+
+### Requirement: Current cases author DECISION.json as the sole brief source
+
+Current runs (`run_schema_version >= 9`) SHALL author `assessment/DECISION.json` as the sole brief source. Every `against.dissent[]` and `against.red_team[]` item SHALL be a JSON object. Absent, `null`, or empty `ask.recommended` SHALL be legal (with >=2 options); non-empty values SHALL name an existing option. `bsim brief --write` SHALL render only the marked `## Decision brief` region and refuse `run_schema_version < 9` or missing markers.
+
+#### Scenario: Valid DECISION.json renders idempotently while malformed against rows or legacy runs fail
+
+- **WHEN** `bsim brief --write` runs on a valid brief (including empty `ask.recommended`) versus `against.dissent: [null]`, an invalid `ask.recommended`, a missing region marker, or a `v8` run
+- **THEN** valid briefs replace only the marked region idempotently, while invalid rows, missing markers, or legacy runs fail without modifying files
+
+### Requirement: The brief carries the required depth by run type
+
+`DECISION.json` SHALL carry `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`, and `provenance` with depth enforced by run type: `quick_review` MAY use `not_declared` where allowed; `stress_test` SHALL carry a falsifier or named verification step; `decision_review` SHALL carry refs or owner+route for every crux, per-lens dissent or red-team kill criteria, and a review date.
+
+#### Scenario: Run-type depth validates quick_review through decision_review
+
+- **WHEN** a `decision_review` brief omits the review date or leaves a crux without refs or owner+route
+- **THEN** `bsim check --gate brief` fails naming the missing field
+
+### Requirement: Readiness is derived, never authored
+
+Brief readiness SHALL be derived by one shared function (used by both the brief gate and cockpit projection) into `not_ready`, `ready_with_gaps`, `ready`, or `legacy` (`run_schema_version < 9` or absent). A current run without `assessment/DECISION.json` SHALL derive `not_ready` with `missing: ["brief"]`, never `legacy`.
+
+#### Scenario: Missing brief on current schema derives not_ready rather than legacy
+
+- **WHEN** readiness is computed for a current-schema run lacking `assessment/DECISION.json` versus a `v8` run
+- **THEN** the current run reports `not_ready` (`missing: ["brief"]`) and the `v8` run reports `legacy`
+
+### Requirement: The brief gate rejects placeholders and structural escapes
+
+The `brief` gate SHALL reject placeholders (`TBD`, `TODO`, `...`, `<...>`, `Cited <ID>.`-only bodies, duplicate rows, column-name cells), unrouted `not_verified` cruxes, unexplained `not_computed` rows, and any multi-line string scalar (containing CR/LF) in `DECISION.json`. The rendered region marker SHALL be recognized only as standalone structure (never inside fences, HTML comments, or inline code), and grammar failures SHALL return `{ ok: false, errors }`.
+
+#### Scenario: Placeholders, multi-line scalars, inline-code marker mentions, and unclosed fences fail cleanly
+
+- **WHEN** `DECISION.json` carries `TBD`, a newline in `call.confidence_reason`, an inline-code mention of the region marker, or an unclosed fence
+- **THEN** placeholders and newlines fail naming the field, inline-code mentions stay untouched outside the real region, and unclosed fences report `G4` without throwing
+
+### Requirement: The region digest covers the rendered inputs
+
+The rendered `## Decision brief` region SHALL carry a digest over `DECISION.json` (excluding `brief_digest`) and the latest `candidate_disposition` row. Recomputing a different digest (for example after a new H2 decision without re-rendering) SHALL fail the `brief` or `final` gate naming the digest.
+
+#### Scenario: Post-H2 decision without re-render fails on stale digest
+
+- **WHEN** `candidate_disposition` changes after the last `bsim brief --write`
+- **THEN** the `brief` and `final` gates fail naming the stale digest
+
+### Requirement: Brief rendering is deterministic, grammar-safe, and normalized
+
+`bsim brief --write` SHALL render every row field without `undefined` or `[object Object]` (using `(not stated)` for absent optional fields), escape `|` as `\|` and fold CR/LF in table cells so rendered tables round-trip through `checkBrief`, strip duplicate `${route_kind}:` prefixes in `gaps[].route`, omit empty `verified`-crux owner/route noise, and sync confirmed `DEC-*` IDs into `provenance.decisions_recorded` (with `checkBrief` failing on missing confirmed IDs).
+
+#### Scenario: Grammar-safe cells, normalized gap routes, and confirmed-decision sync round-trip cleanly
+
+- **WHEN** `DECISION.json` carries a pipe `A | B` in a cell, `route_kind: 'evidence'` with `route: 'evidence:interviews'`, a `verified` crux without owner/route, and newly confirmed `DEC-*` rows
+- **THEN** `bsim brief --write` escapes cells, avoids double prefixes and verified no-owner noise, syncs `provenance.decisions_recorded` once under Provenance, and passes `checkBrief`
+
+### Requirement: The decision pack renders one page and degrades explicitly
+
+`bsim pack <runDir>` SHALL render one Markdown page in the case language (`zh` or `en`) with the seven first-page blocks, four appendix blocks, and provenance footer, writing only `--out` (or stdout) and refusing any `--out` path or symlink resolving inside the case. Incomplete, legacy, or gate-rejected briefs SHALL degrade explicitly without inventing values, and rendered case scalars SHALL fold line breaks and strip leading block markers so scalars never inject Markdown structure.
+
+#### Scenario: Ready pack renders one page while invalid briefs, newlines, or in-case --out degrade or refuse
+
+- **WHEN** `bsim pack` renders a valid brief, a legacy/not-ready/multi-line-scalar brief, or receives `--out` pointing inside the case (directly or via symlink)
+- **THEN** valid briefs render cleanly in the case language, defective briefs degrade explicitly without injected headings, and in-case `--out` targets fail without writing
+
+### Requirement: The brief writer commits all documents or none
+
+`bsim brief --write` SHALL preflight `assessment/ASSESSMENT.md`, `deliverables/FINAL.md` (when present), and `assessment/DECISION.json` as existing writable regular files with no symlinked path component inside the case, and commit all updated documents together through staged temporary files. Any preflight or commit failure SHALL leave all three documents byte-identical with no temporary file left behind.
+
+#### Scenario: Read-only FINAL or symlinked target leaves all three brief files unchanged
+
+- **WHEN** `deliverables/FINAL.md` is read-only or any target/parent inside the case is a symlink during `bsim brief --write`
+- **THEN** `--write` exits non-zero and `ASSESSMENT.md`, `FINAL.md`, and `DECISION.json` remain byte-identical

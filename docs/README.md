@@ -48,7 +48,6 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 - **`reference/`** — Lookup ledgers (not narrative reading):
   - [decisions](reference/decisions.md) & [decision-homes](reference/decision-homes.md) — `D1..Dn` one-line index and rationale links
   - [spec-trace](reference/spec-trace.md) — requirement → proof table (1:1 with `openspec/specs/`)
-  - [run-protocol-map](reference/run-protocol-map.md) — `run-protocol` requirements grouped by concern
   - [surface-redirects](reference/surface-redirects.md) — retired maintenance paths → current paths
 
 ## Quick routing

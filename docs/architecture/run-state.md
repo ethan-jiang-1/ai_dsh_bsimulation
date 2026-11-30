@@ -285,8 +285,8 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
 
 ## See also
 
-- The normative protocol: [run-protocol spec](../../openspec/specs/run-protocol/spec.md)
-- A concern-grouped reading map: [run-protocol-map](../reference/run-protocol-map.md)
+- The normative protocol: [run/protocol spec](../../openspec/specs/run/protocol/spec.md)
+- Case lifecycle and evidence contracts: [run/lifecycle](../../openspec/specs/run/lifecycle/spec.md), [run/evidence](../../openspec/specs/run/evidence/spec.md)
 - The CLI verb map: [scripts/bsim/README](../../packages/bizsim-pack/scripts/bsim/README.md)
 - The run-facing contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `scaffold/`)
 - The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `scaffold/`)

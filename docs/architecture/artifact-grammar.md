@@ -2,7 +2,7 @@
 
 > Read when: you read or write a case artifact, or you change a gate that
 > inspects one. The normative requirement is in
-> [run-gates](../../openspec/specs/run-gates/spec.md); this page is the detail it
+> [run/gates](../../openspec/specs/run/gates/spec.md); this page is the detail it
 > points at.
 
 ## 1. Why one grammar
@@ -98,21 +98,18 @@ law. Each one either follows from a rule here, or stays as an exception.
 
 | Requirement (capability) | Status |
 |---|---|
-| A gate reads document structure, not fenced text (run-gates) | Derived: G9; generalised by the delta |
-| Publish accepts a portable present receipt (run-protocol) | Derived: G17, G18 |
-| Persisted case evidence carries portable paths (run-protocol) | Derived: G17 |
-| A case target is not a run-set directory (deployment) | Derived: G17, G16 |
-| A workspace write refuses a run set (deployment) | Derived: G17 |
-| One resolver decides what a workspace input is (deployment) | Derived: G17 |
-| The brief writer commits all documents or none (decision-brief) | Derived: G19, G20 |
-| Evidence names the iteration and digest it used (run-protocol) | Case law: semantic, not lexical |
-| A run's identity record is write-once (run-protocol) | Case law: semantic |
-| A case entry and discovery are relocatable (run-protocol) | Case law: semantic |
-| The rendered brief names every row field (decision-brief) | Case law: semantic |
-| The v8 structure gate follows the current phase (legacy-runs) | Case law: legacy |
-| A v7 case keeps the 19-file structure gate (legacy-runs) | Case law: legacy |
-| A v8 case keeps its pre-v9 structure set (legacy-runs) | Case law: legacy |
-| Pack identity records behavior and assets separately (distribution) | Case law: not a document rule |
+| Artifact grammar parses document structure fail-closed (run/gates) | Derived: G1–G16, G21; unified fail-closed channel |
+| Closed runs publish only after present via log or portable receipt (run/evidence) | Derived: G17, G18 |
+| Trace projection identifies Lead preset and child sessions with portable paths (run/evidence) | Derived: G17 |
+| One workspace resolver separates workspace roots from run sets (platform/deployment) | Derived: G16, G17 |
+| The brief writer commits all documents or none (artifacts/decision-brief) | Derived: G19, G20 |
+| Evidence and PEV bind the active iteration and Basis digest (run/evidence) | Case law: semantic, not lexical |
+| A run's identity record is write-once (run/lifecycle) | Case law: semantic |
+| Case entry and discovery are relocatable outside DSH-owned roots (run/lifecycle) | Case law: semantic |
+| Brief rendering is deterministic, grammar-safe, and normalized (artifacts/decision-brief) | Case law: semantic |
+| v8 runs keep phase-aware structure without brief artifacts (run/legacy) | Case law: legacy |
+| v7 runs keep their 19-file structure gate and root shims (run/legacy) | Case law: legacy |
+| Pack identity records behavior and assets separately as one tuple (platform/distribution) | Case law: not a document rule |
 
 Review question for a new requirement: **is it a rule here, or is it case law?**
 A rule is added here and implemented once; case law must say why it cannot be.

@@ -1,0 +1,61 @@
+# cockpit/projection Specification
+
+## Purpose
+
+Define the host-side read-only HTTP projection surface for BizSim Cockpit: unified projection store (`/bizsim/projection`), bounded process detail (`detail=process`), bounded Studio visuals (`detail=studio`), workspace run-settings read/write persistence (`_run-settings.json`), contained `FINAL.md` delivery route, and default BizSim workspace settings handling. Excludes browser UI rendering and client state management (`cockpit/ui`).
+
+## Requirements
+
+### Requirement: Single host projection store stays read-only and race-safe
+
+The host SHALL serve one read-only projection route (`/bizsim/projection`) returning run state, readiness, brief, ask, and `FINAL` availability without mutating case files. Unbound sessions SHALL read as empty (never an error and never projecting an unrelated single run). The store SHALL stop polling once unsubscribed, invalidate on workspace file events, and degrade cleanly on minimal hosts.
+
+#### Scenario: Empty session, unrelated single run, unsubscribe, and file-change invalidation
+
+- **WHEN** a session has no bound case (even in a single-run workspace), subscribers unsubscribe, or workspace files change
+- **THEN** unbound sessions project empty (not an error or unrelated run), late responses do not rearm polling after unsubscribe, and workspace file events invalidate cached projections cleanly
+
+### Requirement: Process projection narrates phases, gate state, and child subagents read-only
+
+`detail=process` SHALL return a bounded, read-only process document narrating all eight phases, folding gate detail, summarizing closed runs with `FINAL.md` as delivered (clearing superseded earlier check failures after a covering advance passes), attaching blocked exceptions only to the active phase, deriving step state from artifact kind without throwing on unreadable artifacts, and discovering bare-UUID child subagents while marking unavailable ones disabled.
+
+#### Scenario: Process detail degrades unreadable artifacts, clears superseded failures, and discovers bare-UUID children
+
+- **WHEN** `detail=process` inspects a closed run with earlier superseded `check:brief FAIL`, an unreadable/directory artifact, a blocked active phase, or bare-UUID child subagents
+- **THEN** closed delivered runs do not render blocked, blocked exceptions bind only to the active phase, unreadable artifacts degrade without throwing, and bare-UUID subagent sessions are discovered
+
+### Requirement: Run settings validate, serialize, persist per workspace, and resolve to posture
+
+Workspace run settings SHALL persist in one `_run-settings.json` file per workspace, validate POST payloads before normalizing (refusing unknown enums without mutating disk), reject symlinks or non-object JSON as `settings-unreadable`, serialize concurrent writes so delayed locale writes cannot overwrite later user saves, preserve locale, and resolve every option to one canonical posture vocabulary surfaced in the Composer pace entry.
+
+#### Scenario: Strict POST validation, symlink/non-object refusal, and serialized saves
+
+- **WHEN** a settings POST carries an unknown enum, `_run-settings.json` is a symlink/`null`/array, or a delayed locale write races a later user save
+- **THEN** invalid POSTs and symlinks/non-objects fail closed leaving disk unchanged, and serialized writes preserve the later user save
+
+### Requirement: FINAL route and native document previews stay contained and consistent
+
+The `FINAL` read route SHALL serve only a regular file contained inside the case (refusing escaping symlinks and non-GET methods), every `FINAL` consumer (`FINAL` route, process projection, brief projection, and native document preview) SHALL agree on availability, and missing or symlink-blocked `FINAL` deliverables SHALL be omitted from DSH native document preview (`openResource`) rather than handed to the host previewer.
+
+#### Scenario: Symlinked or missing FINAL is refused consistently across route, projections, and preview
+
+- **WHEN** `deliverables/FINAL.md` is a symlink escaping the case or missing, or a non-GET request hits the `FINAL` route
+- **THEN** the route refuses, process/brief projections agree with the route, and native preview does not open the blocked deliverable
+
+### Requirement: Default BizSim workspace supports settings while generic default workspace offers one-click switch
+
+The configured default BizSim workspace (`default-bsim-workspace` or profile-configured `directoryName`) SHALL support full run-settings and locale synchronization, while DSH's generic internal `default-workspace` (and directories carrying `.desk/state.json`) SHALL NOT surface a spurious run-settings read failure and SHALL offer a one-click switch button reflecting the profile-configured `defaultWorkspaceName`.
+
+#### Scenario: Default workspace settings and configured switch button copy
+
+- **WHEN** the user opens `default-bsim-workspace` (or configured custom leaf) versus DSH's generic `default-workspace`
+- **THEN** the BizSim workspace persists run settings cleanly, while `default-workspace` shows no read error and renders a one-click switch naming `defaultWorkspaceName`
+
+### Requirement: Studio projection serves bounded read-only visuals with readable labels
+
+`detail=studio` SHALL return bounded read-only decision visuals without altering the default `/bizsim/projection` payload, derive readable human Basis labels when explicit labels are absent, and strip raw Markdown syntax from scenario labels.
+
+#### Scenario: Studio projection bounds payload and cleans basis/scenario labels
+
+- **WHEN** `detail=studio` builds visuals for a case whose Basis items lack explicit labels or whose scenario names contain Markdown formatting
+- **THEN** bounded visuals are returned alongside readable fallback labels with Markdown syntax stripped, leaving default projection unchanged

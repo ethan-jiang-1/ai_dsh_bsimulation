@@ -1,0 +1,102 @@
+# platform/host-boundary Specification
+
+## Purpose
+
+Keep the BizSim plugin strictly on DSH's pinned public surface (`vendor/dsh` read-only submodule, Cordis plugin contract, locale base, session/workspace bindings, portable present receipts, credential inheritance, and redacted host traces). Excludes CLI deployment management (`platform/deployment`) and release packaging (`platform/distribution`).
+
+## Requirements
+
+### Requirement: The pack imports only public DSH packages
+
+The pack SHALL import only packages listed in its `peerDependencies` and SHALL NOT import internal paths under `vendor/dsh`.
+
+#### Scenario: Internal host path is imported
+
+- **WHEN** a pack source file imports a path containing `vendor/dsh`
+- **THEN** the host-boundary gate fails
+
+### Requirement: DSH source is a pinned submodule
+
+The repository SHALL track `vendor/dsh` as a git submodule (mode `160000` gitlink) whose commit equals `vendor/MANIFEST.json#commit`, recording the tag, URL, and init command in that manifest. `vendor/dsh` SHALL stay strictly read-only with no tracked source files or local edits.
+
+#### Scenario: Fresh clone resolves the host after init
+
+- **WHEN** a developer clones the repository and runs `git submodule update --init --recursive`
+- **THEN** `vendor/dsh` resolves to the manifest commit and `pnpm verify` passes
+
+#### Scenario: Pin drift, missing init, or replaced gitlink
+
+- **WHEN** `vendor/dsh` is empty, differs from `vendor/MANIFEST.json#commit`, or is tracked as ordinary files instead of a `160000` gitlink
+- **THEN** the vendor gate fails
+
+### Requirement: The host half reads the effective session directory from the public service
+
+The host half SHALL resolve a session's run from its binding first, then from `ctx.workingDirectory.get(session)` when that directory is itself a run (legacy), and SHALL fall back to `session.header.cwd` only when the service is absent or throws. It SHALL NOT use `process.cwd()`.
+
+#### Scenario: Public working-directory service wins or falls back cleanly
+
+- **WHEN** `ctx.workingDirectory.get(session)` returns a directory different from `session.header.cwd`, or is absent/throws
+- **THEN** the HITL answerer and web-egress guard use the service directory when available and fall back to `session.header.cwd` without throwing
+
+### Requirement: The host half records a portable present receipt
+
+When mounted, the host half SHALL observe `session/event` and, for every `deliverables/presented` file belonging to a readable BizSim case (`state.json` + `RUN_RECORD.md` owned by `dsh-bizsim-pack`), append one schema-1 row to `logs/present.jsonl` (session id, seq, call id, turn, case-relative POSIX path, timestamp, pack identity). Read-only refusals SHALL be logged without blocking other cases or throwing, and the host SHALL NOT write `state.json` or emit custom session event types.
+
+#### Scenario: Present event records writable cases and isolates read-only refusals
+
+- **WHEN** a `deliverables/presented` event names files in a writable BizSim case, a read-only case, and a non-BizSim directory
+- **THEN** the writable case gains one relative receipt row, the read-only refusal is logged without throwing, and the non-BizSim directory receives no receipt
+
+### Requirement: The bundle defaults the GUI to Chinese
+
+The BizSim bundle SHALL set `locale.preference: zh` as the composition base through DSH's public `locale` config entry, matching `@deepseek-ai/dsh-client-locale`'s `Config` schema (`['preference']`). Any profile patch, user Settings preference, or CLI patch SHALL win over that base; the pack SHALL NOT call `setLocale` or write user/profile files, and English SHALL remain selectable.
+
+#### Scenario: Fresh profile defaults to zh while user and profile overrides win
+
+- **WHEN** a profile with no preference loads the pack versus a profile or user setting `en`
+- **THEN** the fresh profile opens with `lang=zh-CN` without calling `setLocale`, while an explicit `en` preference persists unchanged
+
+### Requirement: The host half binds a session to its run bundle
+
+The host half SHALL bind a session to a contained run (`state.json` + `RUN_RECORD.md` under `<ws>/runs/`) via `POST /bizsim/session/enter` and expose read-only `GET /bizsim/workspace` (`env` → setup → `null`). Binding refusals (escaping, unknown session, missing `RUN_RECORD.md`, or cwd-is-run legacy sessions) SHALL leave the session usable. Sessions initially lacking a case SHALL stay retryable and link lazily without overwriting foreign owners.
+
+#### Scenario: Bound session, refusal, and delayed case creation
+
+- **WHEN** `POST /bizsim/session/enter` binds `<ws>/runs/case-x`, refuses an escaping or state-only directory, or observes a case created after the first session event
+- **THEN** valid bindings update working directory and link `state.session_id`, refusals leave the session unchanged, and delayed cases link on the next session event without hijacking foreign owners
+
+### Requirement: The host half bootstraps a configurable default workspace
+
+On a fresh home with empty `workspaceRegistry` and no sessions (unless `BSIM_AUTO_DEFAULT_WORKSPACE=0`), the host SHALL bootstrap a workspace outside protected roots (`BSIM_WORKSPACE` → `setup.json` → `<Documents>/deepseek-harness/<leaf>`). Leaf names SHALL resolve from `config.defaultWorkspace.directoryName` → `BSIM_DEFAULT_WORKSPACE_DIR` → `default-bsim-workspace` (rejecting `.`/`..`/separators/NUL/`default-workspace`), and `POST /bizsim/workspace/default` SHALL ensure it idempotently.
+
+#### Scenario: Fresh home bootstrap and configured leaf name override
+
+- **WHEN** `bizsim-hitl-answerer` activates on an empty fresh home with `config.defaultWorkspace.directoryName: 'acme-bsim-workspace'` or receives `POST /bizsim/workspace/default` (`405` on `GET`, `503` if `workspaceRegistry` is absent, `400` on invalid names)
+- **THEN** `<Documents>/deepseek-harness/acme-bsim-workspace` is ensured and registered, `GET /bizsim/workspace` returns `defaultWorkspaceName: 'acme-bsim-workspace'`, and reserved names such as `default-workspace` or `../escape` fail closed
+
+### Requirement: The host half emits and persists redacted bounded traces via ctx.logger
+
+The host half SHALL emit structured `bizsim:*` records (`bizsim:egress`, `bizsim:hitl`, `bizsim:cockpit`, `bizsim:runtime`) via `ctx.logger` without appending custom session events or mutating tool results. When `ctx.logger.exporter` and a home log dir exist, it SHALL register a rotating exporter (`bizsim-host.jsonl` → `bizsim-host.1.jsonl`) persisting `bizsim:*` and host `warn`/`error` with secrets redacted as `[REDACTED]`, failing soft on unwritable paths and never writing `~/.dsh` when unset.
+
+#### Scenario: Structured traces redact secrets, rotate at maxBytes, and fail soft
+
+- **WHEN** runtime host hooks fire and persisted log bytes exceed `maxBytes` or the log directory is unwritable
+- **THEN** secrets are redacted as `[REDACTED]`, the JSONL log rotates cleanly without adding custom session events, and unwritable/unset homes do not throw or write `~/.dsh`
+
+### Requirement: The host entry satisfies Cordis Loader contract and config validation
+
+`packages/bizsim-pack/src/index.js` SHALL export named `name` (`bizsim-host`), `Config`, and `apply` with NO default export (so `Loader.prototype.unwrapExports` preserves `Config`/`inject`). Invalid config types or unknown keys SHALL fail at Loader time before `apply` runs, and valid `defaultWorkspace.directoryName`, `hostLog.logDir`, and `credentials.enabled` values SHALL reach their runtime consumers under the real Loader.
+
+#### Scenario: Real Loader rejects misconfiguration and delivers valid config
+
+- **WHEN** the Cordis Loader boots `dsh-bizsim-pack` with an unknown key or wrong-typed `credentials.enabled`, versus valid `defaultWorkspace.directoryName` and `hostLog.logDir`
+- **THEN** invalid config fails before `apply`, `unwrapExports` preserves the module namespace, and valid config reaches workspace bootstrap and host log persistence
+
+### Requirement: Fresh homes inherit model credentials within strict boundaries
+
+At profile boot on a fresh home, the pack SHALL one-way copy unresolved credential `refs:` (bare or quoted YAML keys) from `$BSIM_CREDENTIALS_HOME` (default `~/.dsh`) into the current home's managed store without modifying the source, overwriting resolved references, copying sign-in/OAuth `records`, or logging secrets. It SHALL validate host `Context`/`Provider` seams first and let disabled switches, absent/over-readable sources, or refused writes continue boot untouched.
+
+#### Scenario: Unresolved references inherit one-way while resolved refs and sign-in records stay untouched
+
+- **WHEN** a fresh home boots alongside a source credentials file holding `DEEPSEEK_API_KEY` and sign-in `records`, or when a reference is already resolved by environment/`.env`
+- **THEN** unresolved references become available in the fresh home's managed store, sign-in records are never copied, existing references are never overwritten, and boundary failures never block boot

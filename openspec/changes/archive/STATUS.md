@@ -8,7 +8,7 @@
 ## How to read an archived change
 
 - “New runs are vN” is an era fact, not a current rule. The current run schema is
-  v10; the pack supports v7..v10.
+  v11; the pack supports v7..v11.
 - A change with `Removed: 0` can still have been superseded by a later change.
 - Do not copy an archived requirement into a new proposal. Cite the current spec.
 - Do not edit an archived conclusion. Add a row here or a banner on the affected
@@ -28,8 +28,9 @@
 | v8 | 2026-10-23 | `2026-10-23-on-demand-artifacts` | phase-aware init and structure |
 | v9 | 2026-10-23 | `2026-10-23-decision-brief-minimum` | authored `DECISION.json` and rendered brief |
 | v10 | 2026-10-25 | `2026-10-25-case-portability` | pack identity, relocatable entry, `closed_unpublished` |
+| v11 | 2026-11-12 | `2026-11-12-bilingual-run-language` | delivery language and closed-enum run posture (`frame/GOAL.md`) |
 
-`v1..v6` are historical contracts; `v7..v10` remain in the support range. The
+`v1..v6` are historical contracts; `v7..v11` remain in the support range. The
 era table is a reading aid, not a second compatibility table.
 
 ## Superseded or amended
@@ -157,6 +158,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-30-snapshots-fixed-point` — process-only snapshot-tree hygiene: project `lead-short/session.v4.jsonl` to DSH's normalization fixed point with `tools/evidence/project-session.mjs`, add the idempotence guard, move the reader fixture to `tests/fixtures/session/`, and retire two stale `snapshots/visual/` PNGs. No spec delta.
 - `2026-11-30-authored-tool-call-scenario` — process-only first tool-calling scenario: authored `lead-bsim-init` (one `bash` → real `bsim init`, typed-token whole-tree oracle), a shared keyless replay driver in `tests/helpers/`, and an iterating `snapshot-scenarios` e2e with two negative controls. No spec delta.
 - `2026-11-30-lane-grammar-helper-door` — process-only lane-grammar repair (`BUG-323`): register the extracted keyless replay driver (`bootAndReplay`) as an e2e spawn door and pin both sides of the door in `tests/checks/test/suite-discovery.test.mjs`. No spec delta.
+- `2026-11-30-openspec-specs-controlled-rebaseline` — Controlled Rebaseline (D150, `skip_specs: true`): zero runtime changes; rebuilt `openspec/specs/` from 13 flat capabilities / 327 requirements into 5 domains / 17 nested capabilities / 138 requirements, evicted 7 non-product rules + dead `v0..v6` clauses, cleared `LEGACY_SPEC_RATCHET`, closed `T-017`, retired `run-protocol-map.md`, and synced all repo anchors.
 
 ## Load-bearing history — do not move
 
@@ -174,15 +176,32 @@ future cleanup may relabel them, but must keep them discoverable.
 - `2026-10-22-host-boundary-vendor-mode` — why the old “no submodule” rule was removed.
 - `2026-10-26-pack-conformance` — the DSH FAQ 24 conformance lines.
 
-## Current-spec debt
+## Current-spec debt (resolved 2026-11-30, D150)
 
-The archive is not the only layer with drift. Current `openspec/specs/` has known
-merge debt: case-root default and resolver order, v9-as-current, the trace
-persona, the pack gate’s accepted identity, cockpit tab count, the locale title,
-Basis-on-init, and I5 leftovers. It is tracked in
-[`_backlog/_archive/issues/2026-10-30-openspec-authority-reconciliation.md`](../../../_backlog/_archive/issues/2026-10-30-openspec-authority-reconciliation.md)
-and must be fixed in capability-scoped changes after the current landing, not by
-editing this archive.
+The historical merge debt previously listed here was settled in full by the
+2026-11-30 Controlled Rebaseline (D150), which rebaselined `openspec/specs/` from
+13 flat directories (327 requirements) to 5 domains / 17 nested capabilities
+(138 requirements, zero legacy ratchets, `v0..v6` dead clauses and 7 non-product
+requirements removed):
+
+| Historical flat path | Current nested path(s) |
+|---|---|
+| `host-boundary` | `platform/host-boundary` |
+| `distribution` | `platform/distribution` (+ model-visible rules → `agent/orchestration`) |
+| `deployment` | `platform/deployment` (+ credential inheritance → `platform/host-boundary`) |
+| `run-protocol` | `run/protocol`, `run/lifecycle`, `run/evidence`, `agent/orchestration`, `artifacts/scenarios` |
+| `run-gates` | `run/gates` (+ panel lenses → `artifacts/expert-panel`; 5 repo lint/tsc rules evicted to `CHARTER.md`) |
+| `legacy-runs` | `run/legacy` |
+| `simulation-basis` | `artifacts/basis` |
+| `scenario-model` | `artifacts/scenarios` |
+| `assessment` | `artifacts/assessment` |
+| `candidate-plan` | `artifacts/candidate-plan` |
+| `expert-panel` | `artifacts/expert-panel` |
+| `decision-brief` | `artifacts/decision-brief` |
+| `cockpit` | `cockpit/projection`, `cockpit/ui` |
+
+Historical archive directories remain frozen under their original flat paths;
+`removedRequirementErrors` safely skips paths retired or moved by D150.
 
 If this file and a current spec disagree, the spec wins. If a decision line and a
 spec disagree, the decision is amended or the spec is wrong; open a reconciliation

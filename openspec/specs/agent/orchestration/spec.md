@@ -1,0 +1,79 @@
+# agent/orchestration Specification
+
+## Purpose
+
+Define BizSim's shipped model-visible agent plane: the five role presets (`lead`, `analyst`, `critic`, `panelist`, `validator`), their tool isolation, ordering, localized framing, and resident byte budgets, plus the Lead skill procedures for H0 case creation, phase/checkpoint cards, delivery language, durable goal yielding, and alignment between shipped carriers and machine gates. Excludes deterministic `bsim` state persistence (`run/protocol`) and gate algorithms (`run/gates`).
+
+## Requirements
+
+### Requirement: Shipped carriers stay aligned with phase and gate contracts
+
+Every non-terminal phase transition in the machine `TRANSITIONS` table SHALL be reachable through an `advance --to <phase>` instruction in the shipped Lead skills, and every shipped gate template (`FINAL`, candidate plan, frame, panel) SHALL match the exact required section headings enforced by the corresponding gate so a scaffolded document never starts failing its gate.
+
+#### Scenario: Every phase is reachable from a shipped Lead skill and templates match gate headings
+
+- **WHEN** shipped Lead skills and scaffold templates are compared against `TRANSITIONS` and gate required-section constants
+- **THEN** every transition target (including `basis`) appears in a shipped skill and every required template heading matches its gate constant verbatim
+
+### Requirement: Role presets declare isolated tool faces, ordering, and localized framing
+
+The five `presets/*/preset.patch.yml` manifests SHALL assign `lead` `order: 0` and contiguous trailing orders `91..94` to `analyst`, `critic`, `panelist`, and `validator`, SHALL carry bilingual English and Chinese `description` copy without internal workflow jargon, and SHALL label the four worker presets as internal subagents in both languages.
+
+#### Scenario: Preset picker renders clean bilingual descriptions and internal worker framing
+
+- **WHEN** `presets/*/preset.patch.yml` are validated and assembled
+- **THEN** `lead` has `order: 0`, workers have contiguous `order` `91..94`, all five descriptions are bilingual without banned internal jargon, and all four workers declare internal-subagent framing
+
+### Requirement: Resident prompt and skill catalog surface stays within byte ceilings
+
+The assembled resident model surface measured over shipped `presets/` patches and skill catalogs SHALL stay within hard context budgets: `sizes.presets.lead.patchBytes <= 6200`, `sizes.totals.patchBytes <= 16500`, and `sizes.totals.skillCatalogBytes <= 2200`.
+
+#### Scenario: Assembled resident prompt and skill surface stays under ceiling
+
+- **WHEN** the resident model surface of shipped `presets/` patches and skill catalogs is measured
+- **THEN** Lead patch bytes are at most `6200`, total patch bytes are at most `16500`, and skill catalog bytes are at most `2200`
+
+### Requirement: User-facing run output follows the case delivery language
+
+Every shipped role preset (`lead`, `analyst`, `critic`, `panelist`, `validator`) SHALL carry the rule that user-facing run outputs, executive summaries, decision cards, and deliverables follow the case's recorded delivery language (`zh` or `en`), preserving English machine identifiers and enum tokens.
+
+#### Scenario: Five presets enforce the recorded case delivery language
+
+- **WHEN** the five shipped preset prompts are inspected
+- **THEN** every preset instructs the model to write user-facing output in the case's recorded delivery language while keeping machine identifiers intact
+
+### Requirement: Phase summaries and human checkpoints follow structured interaction cards
+
+Each completed phase SHALL conclude with a concise five-line executive brief, and each human checkpoint (H0 frame confirmation, Basis authorization, H1/H2 review/disposition) SHALL be presented as one clear decision card with explicit options, pausing for the human's answer rather than auto-advancing.
+
+#### Scenario: Phase completion brief and single-card human checkpoint
+
+- **WHEN** the Lead completes a phase or reaches an H0, Basis, H1, or H2 checkpoint
+- **THEN** it emits the five-line executive summary and presents one decision card per checkpoint awaiting the human's explicit choice
+
+### Requirement: Full runs delegate through fixed subagent roles with isolated tool faces
+
+Full runs (`stress_test` and `decision_review`) SHALL mount four fixed subagent role tools (`analyst`, `critic`, `panelist`, `validator`) on the Lead preset and SHALL NOT mount retired `agent-team` or `tool-agent-team` rows.
+
+#### Scenario: Lead mounts four fixed worker tools and zero team rows
+
+- **WHEN** the Lead preset patch is composed
+- **THEN** it mounts the four fixed subagent roles (`analyst`, `critic`, `panelist`, `validator`) and zero `agent-team` rows
+
+### Requirement: Lead maintains one durable run goal that yields at human checkpoints
+
+A simulation run SHALL create one durable run goal on the first turn tracking the case through completion, and SHALL yield without advancing phases or writing human-owned decisions whenever a human checkpoint (`ask_user_question`) is pending.
+
+#### Scenario: Durable goal tracks the run and yields at pending human checkpoints
+
+- **WHEN** a Lead session starts a case and later hits a human checkpoint
+- **THEN** one durable goal is active for the run, and the turn yields on pending human answers without advancing or fabricating human decisions
+
+### Requirement: Start skill binds cwd and creates the case from the read BP at H0
+
+The Lead `start` skill procedure SHALL read the submitted BP, set the session working directory to the initialized case directory before binding, and create the case from the read BP at H0 with the exact question and resolved run posture.
+
+#### Scenario: Start skill orders working-directory switch before case bind
+
+- **WHEN** the `start` skill creates a new case from a user-provided BP
+- **THEN** the case is initialized from the read BP and the working directory is switched to the case before session binding

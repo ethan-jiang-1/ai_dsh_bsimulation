@@ -13,16 +13,16 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 // fails. These exact claims must not come back; negativity is cheap and a
 // missed stale claim is expensive.
 const STALE = [
-  ['openspec/specs/host-boundary/spec.md', /SHALL NOT use a git submodule/i],
-  ['openspec/specs/host-boundary/spec.md', /regular tracked copy/i],
+  ['openspec/specs/platform/host-boundary/spec.md', /SHALL NOT use a git submodule/i],
+  ['openspec/specs/platform/host-boundary/spec.md', /regular tracked copy/i],
   ['openspec/config.yaml', /not a submodule|regular tracked copy/i],
   ['package.json', /copied in-tree|no submodule/i],
 ];
 
 const REQUIRED = [
-  ['openspec/specs/host-boundary/spec.md', /git submodule/i],
-  ['openspec/specs/host-boundary/spec.md', /gitlink|160000/i],
-  ['openspec/specs/host-boundary/spec.md', /vendor\/MANIFEST\.json/],
+  ['openspec/specs/platform/host-boundary/spec.md', /git submodule/i],
+  ['openspec/specs/platform/host-boundary/spec.md', /gitlink|160000/i],
+  ['openspec/specs/platform/host-boundary/spec.md', /vendor\/MANIFEST\.json/],
   ['openspec/config.yaml', /submodule/i],
   ['package.json', /submodule/i],
 ];
@@ -44,5 +44,5 @@ test('authority carriers state the pin and the gitlink', () => {
 });
 
 test('the scenario spec does not name a phantom calculator module', () => {
-  assert.doesNotMatch(read('openspec/specs/scenario-model/spec.md'), /src\/lib\/calc/);
+  assert.doesNotMatch(read('openspec/specs/artifacts/scenarios/spec.md'), /src\/lib\/calc/);
 });

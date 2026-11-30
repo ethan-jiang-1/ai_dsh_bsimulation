@@ -71,18 +71,6 @@ test('every proof names an existing test, a registered gate, or a human review r
   }
 });
 
-test('the run-protocol map names every requirement exactly once', () => {
-  const map = read('docs/reference/run-protocol-map.md');
-  const names = requirements()
-    .filter((row) => row.capability === 'run-protocol')
-    .map((row) => row.requirement);
-  const missing = names.filter((name) => !map.includes(`\`${name}\``));
-  const duplicated = names.filter((name) => map.split(`\`${name}\``).length - 1 !== 1);
-  assert.deepEqual(missing, [], `run-protocol map is missing: ${missing.join('; ')}`);
-  assert.deepEqual(duplicated, [], `run-protocol map repeats: ${duplicated.join('; ')}`);
-});
-
-
 test('gate proofs use a registered gate name', () => {
   assert.equal(gateName('gate: pack-install'), 'pack-install');
   assert.equal(gateName('`pack-install`'), null);
@@ -200,5 +188,21 @@ test('spec discovery walks nested domain/capability paths recursively', () => {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('every live spec lives under a nested 5-domain capability and run-protocol-map stays retired', () => {
+  const DOMAINS = new Set(['platform', 'agent', 'run', 'artifacts', 'cockpit']);
+  const specs = discoverSpecFiles(path.join(root, 'openspec/specs'));
+  assert.ok(specs.length >= 17, `expected at least 17 nested specs, found ${specs.length}`);
+  for (const { capability } of specs) {
+    const parts = capability.split('/');
+    assert.equal(parts.length, 2, `spec capability must be <domain>/<capability>: ${capability}`);
+    assert.ok(DOMAINS.has(parts[0]), `spec domain ${parts[0]} must be one of ${[...DOMAINS].join(', ')}`);
+  }
+  assert.equal(
+    fs.existsSync(path.join(root, 'docs/reference/run-protocol-map.md')),
+    false,
+    'docs/reference/run-protocol-map.md was retired when run-protocol decomposed into nested specs (D150)',
+  );
 });
 

@@ -1,0 +1,84 @@
+# platform/distribution Specification
+
+## Purpose
+
+Define BizSim's single publishable package manifest, bounded host compatibility range, reproducible data-free tarball, DSH-native install surface, handoff manual, pack identity digest, and market index. Excludes local CLI deployment workflows (`platform/deployment`) and model-visible preset/skill orchestration (`agent/orchestration`).
+
+## Requirements
+
+### Requirement: The pack manifest declares publishable metadata and bounded host compatibility
+
+`packages/bizsim-pack/package.json` SHALL declare publishable metadata (no `private`, no `bin`, no `dsh.compatibility.dshReleases`). `engines.dsh` SHALL be the bounded tested range `>=0.2.1-rc.5 <0.3.0` (with an upper bound below the next untested host minor, matching `docs/distribution/pack-conformance.md`). `peerDependencies` and root `devDependencies` SHALL mirror mounted `@deepseek-ai/*` patches and `dsh.client.inject` while excluding `experimental-*agent-team*`.
+
+#### Scenario: Publishable manifest, bounded range, and exact dependency mirroring
+
+- **WHEN** the pack manifest is checked for publishability, engine range, and host package mirroring
+- **THEN** `npm publish --dry-run` needs no auto-corrections, `engines.dsh` equals `>=0.2.1-rc.5 <0.3.0` with an upper bound, no `bin` or `dsh.compatibility.dshReleases` is declared, and `peerDependencies` / root `devDependencies` match declared host patches and client injections
+
+#### Scenario: Missing upper bound, package bin, or dependency drift fails verification
+
+- **WHEN** `engines.dsh` omits the upper bound or drifts from this spec, `bin` is declared, or a mounted `@deepseek-ai/*` package is missing from `peerDependencies`
+- **THEN** verification fails naming the offending field or package
+
+### Requirement: The release artifact is reproducible, data-free, and single-owned
+
+`pnpm pack` SHALL produce one tarball matching the single `shippedFiles` owner (`packages/bizsim-pack/src/lib/pack-id.mjs`, honoring bare dirs, `./`, dotfiles, and `!` exclusions). It SHALL carry `client/client.js`, host/CLI modules, preset skills, run templates, and `CHANGELOG.md`, and SHALL exclude case data (`runs/`, `runtime/`, `node_modules`, `.tgz`), `src/client/**` build inputs, and checkout-relative repo paths in shipped docs.
+
+#### Scenario: Clean artifact matches single shipped-file owner and rejects residue
+
+- **WHEN** the pack is packed and audited against `shippedFiles` and `pnpm pack --dry-run --json`
+- **THEN** both file lists match exactly, required runtime/agent assets are present, and any `runs/` residue, `src/client/**` module, or repo-checkout path in a shipped doc fails the release check
+
+### Requirement: Profiles install and activate the release artifact cleanly
+
+Installing the tarball into a clean or existing DSH `web` profile via `dsh plugin --profile <p> add file:<tarball>` SHALL activate the BizSim preset rows and `bizsim-hitl-answerer` in `--dump-config`, SHALL NOT contain retired `agent-team` or `tool-agent-team` rows, and SHALL NOT write the global `~/.dsh` home or delete existing cases on uninstall.
+
+#### Scenario: Fresh and existing profile install smoke
+
+- **WHEN** the tarball is installed into an isolated temporary home and profile (clean or with other bundles)
+- **THEN** `--dump-config` contains BizSim rows without `agent-team`, `~/.dsh` is untouched, and removing the plugin preserves existing case directories
+
+### Requirement: Release handoff manual and carriers derive volatile facts from one source
+
+`_dist/` SHALL track only `安装手册.md` (tarball gitignored). `pnpm export-dist` SHALL generate `_dist/安装手册.md` from `tools/release/manual-facts.mjs` (version, tarball, `engines.dsh`, baseline, SHA-256, profile, port) with zero hardcoded volatile facts. Hand-edited release carriers (`README.md`, `CHANGELOG.md`, `docs/distribution/release.md`) SHALL match the pack version, and README troubleshooting rows SHALL name only valid CLI commands and flags.
+
+#### Scenario: Generated manual, hand-edited carriers, and troubleshooting stay aligned
+
+- **WHEN** `pnpm export-dist` and release verification run after a version change
+- **THEN** `_dist/安装手册.md` matches the tarball SHA-256 and manifest facts, hand-edited carriers match the pack version, and any stale digest, version lag, or invalid CLI flag fails verification
+
+### Requirement: Pack identity records behavior and assets separately as one tuple
+
+`packIdentity` SHALL compute deterministic `digest`, `behaviorDigest` (`package.json`, `cordis.patch.yml`, `client/`, `presets/`, `src/`, `scripts/`), and `assetsDigest` (`scaffold/`) strictly over `shippedFiles` (including dotfiles, excluding `src/client/**`). A case SHALL match the running pack only when the full tuple (`name`, `version`, selected digest, and `assetsDigest`) matches, unless explicitly accepted via `bsim accept-pack`.
+
+#### Scenario: Behavior vs asset digests move independently and full tuple guards mismatch
+
+- **WHEN** `scaffold/` changes versus `presets/`/`src/` changes, or a case records a different `agent_pack.name` or `assetsDigest`
+- **THEN** `scaffold/` moves only `assetsDigest`/`digest`, `presets/` moves `behaviorDigest`/`digest`, excluded build inputs move nothing, and any tuple mismatch fails the pack gate until accepted
+
+### Requirement: Market index validates against the pinned host and matches the manifest
+
+`node tools/release/market-index.mjs --published-at <seconds>` SHALL generate a format-1 index from the manifest and bilingual `locale/{en,zh}.json` metadata copying `engines.dsh` unchanged and resolving install target `name@version` under the host's `parseMarketIndex`. When `market-index.json` exists in the repository, verification SHALL require it to match the current manifest version and `engines.dsh`; when absent before first publish, verification SHALL accept it.
+
+#### Scenario: Generated index parses under pinned host and stale index fails
+
+- **WHEN** the market index is generated with an integer publish time, or when a committed `market-index.json` lags the manifest version or `engines.dsh`
+- **THEN** the generated index parses cleanly in both locales, while a missing `engines.dsh` or stale committed index fails verification
+
+### Requirement: The install surface is the host's own
+
+The pack README and generated manual SHALL open their install instructions with the three native DSH commands (`web` profile init, `dsh plugin --profile <p> add <spec>`, `dsh --profile <p>`), present `bsim setup` as optional and record-only, invoke the data CLI via its pack script or run-local resolver (never as an installed bin), and accurately describe market-index availability.
+
+#### Scenario: Install docs open with native host triplet
+
+- **WHEN** a reader opens the pack README or generated manual install section
+- **THEN** the first code block is the three host commands with no `bsim` bin invocation and `bsim setup` marked optional
+
+### Requirement: The repository states the distribution contract
+
+The repository SHALL maintain one distribution contract page (`docs/distribution/contract.md`) naming all six Harness distribution axes (runtime, profile, patch layer, app surface, Harness home and data, lifecycle) with each axis's owner, DSH mechanism, read-back, and missing-axis symptom, distinguishing distributor, release artifact, and profile composition.
+
+#### Scenario: Six distribution axes stay complete
+
+- **WHEN** the distribution contract page is verified
+- **THEN** all six axes have non-empty owners, mechanisms, read-backs, and missing-axis symptoms

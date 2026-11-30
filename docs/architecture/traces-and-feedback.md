@@ -89,7 +89,7 @@ workspace, a missing or foreign `working-directory/change`, a failed last turn,
 or an unsupported log generation fails. One session belongs to one run.
 The gate does not depend on system-prompt prose; the prose remains a `bsim
 trace` output, not a gate input. The normative requirement is
-[run-protocol §trace gate](../../openspec/specs/run-protocol/spec.md); this page
+[run/evidence](../../openspec/specs/run/evidence/spec.md) and [run/gates](../../openspec/specs/run/gates/spec.md); this page
 explains it. It does not prove answer quality or that the feedback is true.
 
 `bsim trace` prints a derived summary and an **execution-symptoms** block read

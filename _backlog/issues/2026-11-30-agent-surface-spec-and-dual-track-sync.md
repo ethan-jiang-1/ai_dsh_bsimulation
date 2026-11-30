@@ -17,7 +17,7 @@ DSH 插件真正上线运行的智能体由“确定性软件面”与“模型�
 
 ## 当前情况
 
-- 依赖 Issue 3（[`2026-11-30-openspec-specs-controlled-rebaseline.md`](2026-11-30-openspec-specs-controlled-rebaseline.md)）完成 `agent/orchestration` 建域后紧接推进。
+- 依赖 Issue 3（[`2026-11-30-openspec-specs-controlled-rebaseline.md`](../_archive/issues/2026-11-30-openspec-specs-controlled-rebaseline.md)，已结）完成 `agent/orchestration` 建域后紧接推进。
 
 ## 未决问题
 

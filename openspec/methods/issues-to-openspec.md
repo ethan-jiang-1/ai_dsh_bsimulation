@@ -68,19 +68,23 @@ owns the behavior; create a new capability only when no current owner exists.
 
 | Capability | Domain | Purpose (what it owns) | Keywords | Not in scope (boundary) |
 |---|---|---|---|---|
-| `host-boundary` | platform | DSH pin, public packages, Cordis plugin contract, session link, receipts, traces | cordis, vendor, receipt, logger, default-workspace | CLI ops, release tarball |
-| `distribution` | platform | Pack manifest, host engine range, reproducible tarball, install surface, market index | tarball, manifest, engines, market-index, handoff | Local profile/workspace CLI ops |
-| `deployment` | platform | Isolated DSH home, workspace/run-set resolver, setup/doctor/start/clean/uninstall | home, workspace, setup, doctor, start, uninstall | Release packaging, Cordis host hooks |
-| `run-protocol` | run | Phase state machine, single state writer, BP/Basis freeze, human decisions, research, compass, posture | state.json, advance, decide, H0/H1/H2, rerun, trace | Gate verification internals, cockpit UI |
-| `run-gates` | run | Product `bsim check` gates, failure audit ledger, PEV/trace/pack/brief/structure gates, G1–G21 grammar | bsim check, pev, grammar, manual drift | Repo-side dev linters (`CHARTER.md`) |
-| `legacy-runs` | run | Compatibility contract for supported older run schemas (`v7..v10`) and unversioned read-only runs | v7, v8, legacy skip, root shims | Dead schemas `< SUPPORTED_SCHEMA_MIN` |
-| `simulation-basis` | artifacts | Declared-use Basis ledger, `SRC-*` source ledger, sensitivity, shell fence, Basis digest | BASIS, SRC-*, frame_ref, restricted | Research batch approval workflow |
-| `scenario-model` | artifacts | Base/alternative scenario matrix, closed deterministic formula registry | scenarios, formula_ref, calc | Basis rows themselves |
-| `assessment` | artifacts | `D-*` judgment register and settlement rules | D-ID, settled, reviewer | Final brief rendering |
-| `candidate-plan` | artifacts | Candidate `PLAN.md` level matrix and required sections | plan_level, candidates | Candidate confirmation/retry decisions |
-| `expert-panel` | artifacts | Independent expert panel rubric, structured verdicts, dissent preservation | rubric, lens, verdict, dissent | Subagent spawning mechanics |
-| `decision-brief` | artifacts | Sole terminal `FINAL.md`, `DECISION.json` single source, readiness, rendering, decision pack | FINAL, DECISION.json, brief, pack | Cockpit UI rendering |
-| `cockpit` | cockpit | Read-only host projections, unified right-sidebar tab, Cases hub, Decision Studio, Expert Room, Settings, i18n | projection, studio, cases, settings, bilingual | Case file writes, React/CSS internals |
+| `platform/host-boundary` | platform | DSH pin, public packages, Cordis plugin contract, session link, receipts, credentials, host traces | cordis, vendor, receipt, logger, credentials, default-workspace | CLI ops, release tarball |
+| `platform/distribution` | platform | Pack manifest, bounded host engine range, reproducible tarball, install surface, handoff, market index | tarball, manifest, engines, market-index, handoff, packIdentity | Local profile/workspace CLI ops, preset orchestration |
+| `platform/deployment` | platform | Isolated DSH home, workspace/run-set resolver, setup/doctor/start/clean/uninstall, CLI guards | home, workspace, setup, doctor, start, clean, uninstall, archive | Release packaging, Cordis host hooks |
+| `agent/orchestration` | agent | DSH model-visible plane: 5 role presets, tool faces, ordering, byte budgets, Lead skills, H0–H2 cards, durable goal | presets, skills, scaffold, byte-ceiling, goal, subagent, language | Deterministic `state.json` writer, gate algorithms |
+| `run/protocol` | run | Phase state machine, sole atomic `state.json` writer, BP/Basis freeze, H0/Basis/H1/H2 decisions, research batch, compass, posture | state.json, advance, decide, H0/H1/H2, block, feedback, research, posture | Export/archive/rerun lifecycle, session logs, gate internals |
+| `run/lifecycle` | run | Write-once `RUN_RECORD.md`, atomic rerun, run-set list/index, pack accept/migrate, relocatable entry, export/import, archive/restore/purge, contained I/O | rerun, list, index, migrate-case, export, import, archive, purge | Phase transitions, human decision ledgers |
+| `run/evidence` | run | Iteration/digest binding, PEV confirmed set, `closed_unpublished` → present → publish, session-log adapter, trace projection, frozen summary, trajectory diagnosis | publish, present, session-log, trace, trajectory, iteration | Gate pass/fail checks (`run/gates`) |
+| `run/gates` | run | Product `bsim check` gates, failure audit ledger, PEV/trace/pack/brief/structure gates, G1–G21 grammar, contained reads, manual drift | bsim check, pev, grammar, G1-G21, drift, CURRENT.md | Repo-side AST linters / typecheck (`CHARTER.md`) |
+| `run/legacy` | run | Explicit no-migration compatibility for supported older schemas (`v7`/`v8`) and unversioned legacy runs (retire via `retire_capabilities: true` as floor rises) | v7, v8, legacy skip, root shims, pre-brief FINAL | Dead schemas `< SUPPORTED_SCHEMA_MIN` |
+| `artifacts/basis` | artifacts | Declared-use Basis ledger, `SRC-*` source ledger, sensitivity, restricted shell fence, H0 frame refs, Basis digest | BASIS, SRC-*, frame_ref, restricted, digest | Public research approval workflow |
+| `artifacts/scenarios` | artifacts | Base/alternative scenario matrix, closed deterministic formula registry, `bsim calc` numeric validation | scenarios, formula_ref, calc, derived-metrics | Basis rows themselves |
+| `artifacts/assessment` | artifacts | `D-*` judgment register and settled-evidence rules | D-ID, settled, reviewer, assessment | Final brief rendering |
+| `artifacts/candidate-plan` | artifacts | Candidate `PLAN.md` level matrix (`draft`/`candidate`) and required minimum sections | plan_level, candidates, PLAN.md | Candidate confirmation/retry decisions |
+| `artifacts/expert-panel` | artifacts | Independent expert panel rubric, distinct structured verdicts, chair dissent preservation | rubric, lens, verdict, dissent, PANEL.md | Subagent spawning mechanics |
+| `artifacts/decision-brief` | artifacts | Sole terminal `FINAL.md`, `DECISION.json` single source, derived readiness, grammar-safe rendering, atomic brief commit, `bsim pack` | FINAL, DECISION.json, brief, readiness, pack | Cockpit UI rendering |
+| `cockpit/projection` | cockpit | Host read-only HTTP projections (`/bizsim/projection`, `detail=process`/`studio`, `FINAL` route, workspace run-settings, default-workspace switch) | projection, process, studio, run-settings, default-workspace | Browser UI components and client state |
+| `cockpit/ui` | cockpit | Browser Web UI: unified right-sidebar tab, Cases hub, Decision Studio/What-If, Expert Room, Quickstart, ambient slots, bilingual copy, responsive layout, Cordis client | sidebar, cases, studio, expert-room, quickstart, i18n, responsive | Case file writes, React/CSS internals |
 
 `pnpm verify` (`process` gate) checks 1:1 parity between this table and
 `openspec/specs/` (plus active deltas): adding or retiring a capability without
@@ -95,8 +99,8 @@ updating this table fails verification.
 - **Structural migration (controlled rebaseline)**: splitting, merging, or
   moving capability paths (e.g., adopting nested `<domain>/<capability>` paths)
   is **never** a side effect of a feature delta because OpenSpec has no
-  capability-level `RENAMED`. Execute it as one dedicated `protected` change
-  following this 9-step checklist:
+  capability-level `RENAMED`. Execute it as one dedicated change (with
+  independent review and a `D<n>` ledger row) following this 9-step checklist:
   1. map every old capability path and requirement to its target (`KEEP`/`FOLD`/`MOVE`/`EVICT`);
   2. confirm zero active changes touch old or target paths (archive, cancel, or freeze them first);
   3. audit current main specs against shipped code and `presets/` (incl. `presets/*/skills/`) + `scaffold/` rather than historical deltas;

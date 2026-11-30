@@ -175,7 +175,7 @@ the pack digest.
 
 ## See also
 
-- The behavior contracts: [run-protocol](../../openspec/specs/run-protocol/spec.md), [deployment](../../openspec/specs/deployment/spec.md)
+- The behavior contracts: [run/protocol](../../openspec/specs/run/protocol/spec.md), [run/lifecycle](../../openspec/specs/run/lifecycle/spec.md), [platform/deployment](../../openspec/specs/platform/deployment/spec.md)
 - The delivery contract: [distribution/contract](../distribution/contract.md)
 - Phases and state: [run-state](run-state.md)
 - The runtime inventory: `bsim doctor --data [--json]`

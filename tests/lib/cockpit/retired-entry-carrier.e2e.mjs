@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { at } from '../../helpers/paths.mjs';
+import { discoverSpecFiles } from '../../../checks/gates/lib.mjs';
 import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 
 /**
@@ -30,7 +31,7 @@ const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel === 'probes/e2e/journey.mjs';
 
 test('the retired entry has no live carrier', () => {
-  const specText = fs.readFileSync(at('openspec/specs/cockpit/spec.md'), 'utf8');
+  const specText = fs.readFileSync(at('openspec/specs/cockpit/ui/spec.md'), 'utf8');
   const clientReadme = fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8');
   const design = fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8');
 
@@ -55,11 +56,12 @@ test('the retired entry has no live carrier', () => {
 
   // Specs are scanned too; only the one-entry requirement may quote the retired
   // entry (a negative rule). Any other spec carrier is a live-carrier defect.
-  const oneEntry = '### Requirement: The client offers one entry: a new session plus a pasted BP';
-  for (const rel of trackedFiles.filter((file) => file.startsWith('openspec/specs/'))) {
-    const text = fs.readFileSync(at(rel), 'utf8');
+  const oneEntry = '### Requirement: Case session binding, viewer retirement, and new-case entry stay isolated';
+  for (const { capability, file } of discoverSpecFiles(at('openspec/specs'))) {
+    const rel = `openspec/specs/${capability}/spec.md`;
+    const text = fs.readFileSync(file, 'utf8');
     if (!RETIRED.test(text)) continue;
-    assert.equal(rel, 'openspec/specs/cockpit/spec.md', `${rel} names the retired entry`);
+    assert.equal(rel, 'openspec/specs/cockpit/ui/spec.md', `${rel} names the retired entry`);
     const start = text.indexOf(oneEntry);
     const next = text.indexOf('\n### Requirement:', start + oneEntry.length);
     const rest = text.slice(0, start) + (next < 0 ? '' : text.slice(next));

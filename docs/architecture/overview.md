@@ -114,4 +114,4 @@ our own, no second state authority.
 - Phases and the state writer: [run-state](run-state.md)
 - The data card: [data-and-storage](data-and-storage.md)
 - Roles and the roster rule: [roles-and-pev](roles-and-pev.md)
-- The host contract: [host-boundary spec](../../openspec/specs/host-boundary/spec.md)
+- The host contract: [platform/host-boundary spec](../../openspec/specs/platform/host-boundary/spec.md)

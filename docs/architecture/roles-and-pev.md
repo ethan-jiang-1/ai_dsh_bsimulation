@@ -77,4 +77,5 @@ human disposition). No `main_agent_roles` self-validation mode.
 
 - The method the roles execute: [simulation-method](simulation-method.md)
 - Gate sets per phase: [run-state](run-state.md)
-- Panel contract: [expert-panel spec](../../openspec/specs/expert-panel/spec.md)
+- Panel contract: [artifacts/expert-panel spec](../../openspec/specs/artifacts/expert-panel/spec.md)
+- Orchestration contract: [agent/orchestration spec](../../openspec/specs/agent/orchestration/spec.md)

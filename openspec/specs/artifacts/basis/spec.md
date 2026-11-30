@@ -1,0 +1,88 @@
+# artifacts/basis Specification
+
+## Purpose
+
+Define the declared-use Basis ledger (`basis/BASIS.md`, `basis/basis.json`), source provenance ledger (`basis/sources.json`), sensitivity and restricted-shell fencing, H0 frame-reference binding, and Basis digest coverage. Excludes public research approval orchestration (`run/protocol`).
+
+## Requirements
+
+### Requirement: Every run owns one Basis ledger
+
+Every run at or past the `basis` phase SHALL contain `basis/BASIS.md` and `basis/basis.json` with a `## Basis Items` table and at least one `B-*` row.
+
+#### Scenario: Entering basis provides the required ledger pair
+
+- **WHEN** a run enters the `basis` phase
+- **THEN** `basis/BASIS.md` and `basis/basis.json` exist with `## Basis Items` and can be checked by `bsim check --gate basis`
+
+### Requirement: Basis rows declare role, use, and readiness
+
+Every `B-*` row SHALL appear in both `basis/BASIS.md` and `basis/basis.json` with unique IDs and exact field agreement across both views (`role`, `source_ref`, `value_kind`, `materiality`, `use_mode`, `status`, `route_or_revisit`, `frame_ref`). Closed enums SHALL be enforced strictly, `decision_critical` `missing`/`conflicting` rows SHALL route `human_now` or `hard_stop`, and frame/coverage tables SHALL reject duplicate IDs.
+
+#### Scenario: Consistent closed-enum Basis rows pass while blanks, duplicates, enum typos, or view drift fail
+
+- **WHEN** both Basis views agree on valid closed-enum fields (`status` in `usable|conditional|missing|conflicting|stale|excluded`), conflict-register JSON items, and decision-critical routing versus containing a blank field, unknown materiality (`Decision_Critical`), duplicated ID, or diverged `role` between Markdown and JSON
+- **THEN** consistent rows pass `bsim check --gate basis`, while any defect fails naming the row, field, and conflicting values
+
+### Requirement: Every Basis source has an id and a ledger
+
+Every versioned run SHALL contain `basis/sources.json` and a `BASIS.md ## Sources` table naming identical unique `SRC-*` IDs with `kind`, `locator`, `owner`, `sha256` (or `not_available`), `readiness`, and `sensitivity`. `bsim init` SHALL NOT write `sources.json`; the first ledger write SHALL seed `SRC-1` with `kind: bp` and `sha256` equal to `state.bp_sha256`. A missing `SRC-1`, non-`bp` kind, or drifted fingerprint SHALL fail the `sources` gate naming `SRC-1` and `bp_sha256`.
+
+#### Scenario: Seeded SRC-1 matches frozen BP while missing or drifted SRC-1 fails
+
+- **WHEN** `sources.json` and `## Sources` name `SRC-1` (`kind: bp`, `sha256 === state.bp_sha256`) versus renumbering the BP to `SRC-2` or altering `sha256`
+- **THEN** matching ledgers pass `bsim check --gate sources`, while missing, duplicate, or drifted `SRC-1` fails naming the binding
+
+### Requirement: Source readiness and sensitivity are declared
+
+Both `## Sources` Markdown and `basis/sources.json` SHALL validate `kind`, `readiness` (`evidence_ready`, `reference_only`, `missing`, `stale`), `sensitivity` (`public`, `internal`, `restricted`, `secret`), and `sha256` shape with one shared predicate. A `secret` source in either view SHALL fail the `sources` gate. `## Coverage` SHALL use `required|useful` and `available|partial|missing`, and every `required` + `missing` row SHALL declare a route.
+
+#### Scenario: Secret source or unknown enum in either view fails the sources gate
+
+- **WHEN** `sources.json` or `BASIS.md ## Sources` declares `sensitivity: secret` or an unknown `kind`, or a `required` + `missing` coverage row lacks a route
+- **THEN** `bsim check --gate sources` fails naming the offending row and value
+
+### Requirement: Basis rows resolve source ids
+
+Every `source_ref` token in a Basis row and every `SRC-*` token in a `D-*` evidence cell SHALL resolve to a known `SRC-*` in `basis/sources.json`. Free-text evidence without an `SRC-*` token SHALL remain allowed at the `sources` gate (readiness belongs to `artifacts/assessment`).
+
+#### Scenario: Unknown SRC-* fails resolution while free-text evidence is left to assessment
+
+- **WHEN** a Basis row or D-ID cites `SRC-9` absent from `basis/sources.json` versus free-text `BP §3`
+- **THEN** `SRC-9` fails the `sources` gate naming the row or D-ID, while free-text passes source resolution
+
+### Requirement: The Basis digest covers the source ledger
+
+When `basis/sources.json` exists, `basis_digest` SHALL cover `BASIS.md`, `basis.json`, and `basis/sources.json`. Under `basis_digest_version: 2`, the `readiness` column SHALL be canonicalized by case-insensitive header name so readiness-only flips leave the digest unchanged while content changes after freeze fail the structure gate. Runs with `basis_digest_version: 1` or without `sources.json` SHALL retain their respective digest rules.
+
+#### Scenario: Readiness-only flip keeps version-2 digest stable while content changes fail freeze
+
+- **WHEN** a `basis_digest_version: 2` run flips `SRC-1` readiness (even with mixed-case `Readiness` header) versus changing a source locator or Basis value after freeze
+- **THEN** the readiness flip keeps `bsim digest` byte-identical, while any post-freeze content change fails the structure gate
+
+### Requirement: Basis constraints cite the H0 frame
+
+Every Basis row with `role: constraint` or `role: decision_preference` SHALL carry a `frame_ref` resolving to an existing `FC-*` or `DP-*` in `frame/GOAL.md`. Rows with any other role SHALL leave `frame_ref` empty — even a resolvable `FC-*` on a non-frame role (such as `bp_number`) SHALL fail the basis gate naming the role and surplus reference.
+
+#### Scenario: Frame roles bind to GOAL.md while non-frame roles reject surplus frame_ref
+
+- **WHEN** a `constraint` row cites valid `FC-1` versus missing/unknown `frame_ref` or a `bp_number` row carrying `frame_ref: FC-1`
+- **THEN** valid frame bindings pass `bsim check --gate basis`, while missing, unknown, or misplaced `frame_ref` values fail naming the row
+
+### Requirement: Captured research is a reference-only source until accepted
+
+`bsim research record` SHALL add each captured URL to `basis/sources.json` as a `SRC-*` with `kind: url`, `readiness: reference_only`, `sensitivity: public`, and response hash. It SHALL transition to `evidence_ready` only via human-reviewed `bsim research accept` citing a `DEC-*` reviewer.
+
+#### Scenario: Captured research stays reference-only until human acceptance
+
+- **WHEN** `bsim research record` captures a URL and later `bsim research accept` records a `DEC-*` reviewer
+- **THEN** the source enters as `reference_only` (unable to settle a `D-*`) and becomes `evidence_ready` only after human acceptance
+
+### Requirement: A restricted run fences the shell
+
+When a run contains any `restricted` or `secret` source, the host guard SHALL deny `bash` except for single case-CLI invocations (`./bin/bsim …`, `bsim …`, `node bin/bsim.mjs …`, or `node …/scripts/bsim/cli.mjs …`), denying shell chaining or substitution (`;`, `&&`, `||`, `|`, backticks, `$(`) even when prefixed by the CLI. Public runs SHALL NOT be shell-fenced.
+
+#### Scenario: Restricted runs deny arbitrary shell commands and chaining while allowing case CLI
+
+- **WHEN** a restricted run invokes `curl` or `./bin/bsim status .; curl ...` versus `./bin/bsim status .`
+- **THEN** arbitrary commands and chained invocations are denied naming the restricted source, while bare case CLI commands and public-run commands are allowed
