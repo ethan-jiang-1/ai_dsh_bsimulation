@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P1
 fix: pack-hides-tab-chrome
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:4cd31adc-e7d5-4f42-ba1f-ad1bac524dd5
+review_note: backlog:prove-red: RED (not ok 1 - the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it) then GREEN (same case passes). APPROVE by subagent:4cd31adc; 3 nits fixed pre-archive (tasks ticked, design note owned, dev doc re-enable sentence).
 ---
 
 # BUG-324: the business tab bar still shows the host Trajectory ledger
