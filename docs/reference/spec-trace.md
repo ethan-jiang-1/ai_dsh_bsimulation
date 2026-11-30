@@ -83,6 +83,7 @@ block instead of scanning the whole table.
 | platform/deployment | Case adopt and move validate paths and leave no partial state | `tests/cli/adopt.e2e.mjs` :: adopt refuses when target workspace is inside source case |
 | platform/deployment | CLI commands enforce flag/target schemas and destructive guards | `tests/cli/command-matrix.spec.mjs` :: destructive commands declare destructive:true and never fall back to ambient DSH_HOME or BSIM_WORKSPACE |
 | platform/deployment | Run-set bootstrap files are created without following symlinks | `tests/cli/init-workspace.e2e.mjs` :: a dangling run-set bootstrap symlink is not followed |
+| platform/deployment | The pack bundle patch hides host-only tab chrome | `tests/contracts/dsh-bundle-composition.spec.mjs` :: the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it |
 | platform/distribution | The pack manifest declares publishable metadata and bounded host compatibility | `tests/contracts/engine-range-authority.spec.mjs` :: the distribution spec and the shipped manifest name the same engine range |
 | platform/distribution | The release artifact is reproducible, data-free, and single-owned | `tests/lib/case/shipped-surface.e2e.mjs` :: shippedFiles matches pnpm pack --dry-run --json for the live manifest |
 | platform/distribution | Profiles install and activate the release artifact cleanly | gate: pack-install |
