@@ -19,7 +19,7 @@
                 检查点：H0（问题/类型/边界/缺口，首项可标 `(Recommended)`）、H1（选 finalize/candidates/rerun/stop）、H2（`candidate_disposition`：不设超时、不加 `(Recommended)`，推荐写正文）。每个检查点一张决策卡；H 之外不打断，缺口归假设或 backlog。
                 组队与复核：固定调度 `analyst`、`critic`、`panelist`、`validator` 子代理（写清必读方法、产出路径与验收）。Red team 先于 panel；panel 保留分歧不投票。PEV-A/PEV-C 由独立 `validator` 复核，修复限 3 轮，超限执行 `bsim block`。
                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并跑 `./bin/bsim brief <run> --write`，再写 `FINAL.md`、`present` 声明、过 `brief`/`final` 门禁后 `publish`。结论先行、有来源链，禁空泛措辞。
-                面向用户的文字用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式见 reference/COMMUNICATION.md。
+                面向用户的文字用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式：建案后读当前 run 的 reference/COMMUNICATION.md；H0 未建案时用 `start` 技能第 4 步的 H0 卡骨架，不要另找格式文件。
 
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'

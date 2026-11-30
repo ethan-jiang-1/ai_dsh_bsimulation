@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P2
-fix: none
+fix: preset-reference-pointers-resolve
 ---
 
 # BUG-327: the Lead prompt names reference/COMMUNICATION.md before any case exists
@@ -56,16 +56,23 @@ find "$P" -name COMMUNICATION.md; find "$P" -type d -name reference → 空
 
 ## 根因
 
-暂定：`presets/lead/preset.patch.yml` 的 persona 把一个 **run 相对路径**写成无条件可解析，
-而 H0 恰好是唯一还没有 run 的阶段；并且 dev 安装是 `link:`，`find <pack root>` 不下降，
-连"退一步找模板"也失败。
+已定性（源码 + 实跑日志双确认）。`presets/lead/preset.patch.yml` 的 persona 末句
+"阶段简报与决策卡格式见 reference/COMMUNICATION.md" 把一个 **run 相对路径**写成无条件可解析：
+该文件由 `bsim init` 从 `scaffold/templates/run/reference/COMMUNICATION.md` 复制成
+`<run>/reference/COMMUNICATION.md`——建案之后才存在，而 Lead 是唯一在 H0（尚无 run）阶段
+运行的 preset。两个放大器：(1) dev 安装是 `link:`，`find <pack root>` 从符号链接起步不下降，
+连包内模板都搜不到（卡内 `## 症状` 的三次空搜索）；(2) 无任何检查面验证 prompt 点名的
+`reference/...` 指针可解析（snapshot 只断言逐字不漂移）。Lead 于是自述"文件可能不存在，
+我自己造一张卡"，H0 长文现编。`scaffold/question-patterns.md` 的 "moved to `reference/question-patterns.md`"
+在建案后的 run 树内可解，属同族但非本卡断点。subagent 预设（analyst 的 `reference/PHASES.md`）
+与 `simulate` 技能的 `reference/OPERATIONS.md` 都只在建案后被读，可解。
 
 boundary：建案后 `<run>/reference/COMMUNICATION.md` 必须照旧可读；`snapshots/session/lead-short/`
 的冻结提示与 `recorded-turn-replay.e2e.mjs` 必须随修复同步更新（它们断言逐字相等）；
-`start` 技能"不在本回合做 Basis"的约束不变。
+`start` 技能"不在本回合做 Basis"的约束不变；persona 字节预算（lead patchBytes ≤ 6200）不被击穿。
 
-证伪：若在 H0 用同样的提示重跑，Lead 每次都写出了与 `COMMUNICATION.md` 一致的卡片，则
-"指针悬空导致现编"不成立。
+证伪：把 persona 该句改回裸 `reference/COMMUNICATION.md`（反向补丁），新契约用例必须红；
+若在 H0 用修复后的提示实跑，Lead 仍去 `find` 格式文件或现编卡片，则本机制不成立。
 
 ## 复现
 
@@ -91,7 +98,7 @@ boundary：建案后 `<run>/reference/COMMUNICATION.md` 必须照旧可读；`sn
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/presets.spec.mjs` :: every `reference/...` path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback
+- 永久回归: `tests/contracts/presets.spec.mjs` :: every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback
 - boundary: 建案后 run 内 `reference/` 照旧可读；`snapshots/session/lead-short/system-prompt.expected.md` 与 `recorded-turn-replay.e2e.mjs` 同步更新并保持绿；H0 不因修复开始做 Basis 工作。
 
 ## 红绿证据

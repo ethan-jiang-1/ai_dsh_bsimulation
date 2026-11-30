@@ -25,6 +25,41 @@ test('the Basis authorization is an independent root-Lead Ask', () => {
   assert.doesNotMatch(skill, /H0 card|与 H0 合并|merge.*H0/i);
 });
 
+test('every reference/... path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback', () => {
+  const templatesRun = path.join(root, 'packages/bizsim-pack/scaffold/templates/run');
+  const shipped = (rel) => fs.existsSync(path.join(templatesRun, rel));
+  const REFERENCE = /reference\/[A-Za-z0-9_./-]+/g;
+
+  // Every shipped model-visible surface that names a `reference/...` file.
+  const surfaces = [];
+  for (const role of ['lead', 'analyst', 'critic', 'panelist', 'validator']) {
+    surfaces.push({ where: `presets/${role}/preset.patch.yml`, text: preset(role), preCase: role === 'lead' });
+  }
+  const skillsDir = path.join(root, 'packages/bizsim-pack/presets/lead/skills');
+  for (const skill of fs.readdirSync(skillsDir)) {
+    const file = path.join(skillsDir, skill, 'SKILL.md');
+    if (fs.existsSync(file)) surfaces.push({ where: `presets/lead/skills/${skill}/SKILL.md`, text: fs.readFileSync(file, 'utf8'), preCase: false });
+  }
+  for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
+    surfaces.push({ where: `scaffold/${name}`, text: fs.readFileSync(path.join(root, 'packages/bizsim-pack/scaffold', name), 'utf8'), preCase: false });
+  }
+
+  for (const surface of surfaces) {
+    for (const line of surface.text.split('\n')) {
+      for (const ref of line.match(REFERENCE) ?? []) {
+        // The file must ship in the run templates `bsim init` copies into every case.
+        assert.ok(shipped(ref), `${surface.where} names ${ref}, which is not shipped under scaffold/templates/run`);
+        if (surface.preCase) {
+          // H0 runs before any case exists: the same line must declare the
+          // pointer as the run's file and name the pre-case fallback.
+          assert.match(line, /建案后/, `${surface.where} must declare ${ref} as the run's file for after the case exists`);
+          assert.match(line, /H0|start/, `${surface.where} must name the pre-case fallback for ${ref}`);
+        }
+      }
+    }
+  }
+});
+
 test('the Lead injects the case compass and keeps the custom skill root', () => {
   const lead = preset('lead');
   assert.match(lead, /instructionFileCandidates:/);
