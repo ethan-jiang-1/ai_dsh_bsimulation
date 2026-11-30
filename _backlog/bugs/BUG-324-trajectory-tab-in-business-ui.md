@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P1
-fix: none
+fix: pack-hides-tab-chrome
 ---
 
 # BUG-324: the business tab bar still shows the host Trajectory ledger
@@ -44,11 +44,19 @@ dev profile `runtime/harness-home/profiles/bizsim/cordis.patch.yml` 也不带该
 
 ## 根因
 
-暂定（调查中）：隐藏行的 owner 从"每个 profile 的 setup 行"（0.3.x）迁到
-"包层 `cordis.patch.yml`"（0.4.0+）时，`ui-trajectory` 没有被带过去。包层注释枚举的是
-同一类 chrome 行，Trajectory 属同一类却不在枚举里；而
-`packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs` 的 `legacyRows` 仍在删除该行
-—— 残留的旧契约正好证明这行曾经由产品写入。
+已定性（三处独立佐证）。隐藏行的 owner 从"每个 profile 的 setup 行"（0.3.x）迁到
+"包层 `cordis.patch.yml`"（0.4.0+，`c3896ef0` 把 setup 的 profile 写入整体撤掉）时，
+`ui-trajectory` 没有被带过去：包层只隐藏了四个同类 chrome 行（`ui-plugin-manager`、
+`ui-schedule`、`entry-customization`、`ui-sidebar-terminal`），注释 "Hide non-BizSim Web UI
+chrome rows" 枚举的正是这一类，Trajectory 属同一类却不在枚举里。佐证：
+(1) `packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs` 的 `legacyRows` 仍在按
+0.3.x 原文删除 `ui-trajectory` 行——残留的旧契约证明这行曾由产品写入；
+(2) 归档契约 `openspec/changes/archive/2026-11-02-pack-hide-trajectory/specs/deployment/spec.md`
+明文 "A dedicated profile hides the host Trajectory tab"，设计理由 "The host's Trajectory
+tab is a debugging ledger; the product's own profile does not show it"；
+(3) 当前 `openspec/specs/platform/deployment/spec.md`（5 域 rebaseline 后）不再含该条款，
+`tests/contracts/dsh-bundle-composition.spec.mjs` 的断言又是从 patch 抄的清单——缺一行不会红。
+契约在 rebaseline 中丢失且无第二条防线，标签页因此默认可见。
 
 boundary：宿主标签本身必须仍然可装（用户 profile patch 写 `- id: ui-trajectory` +
 `disabled: false` 能重新打开；`profile: web` 的录制回合不受影响）；`ui-conversation`、
@@ -84,7 +92,7 @@ boundary：宿主标签本身必须仍然可装（用户 profile patch 写 `- id
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/dsh-bundle-composition.spec.mjs` :: the composed BizSim profile hides every non-business chrome row, `ui-trajectory` included, and a user patch re-enables it
+- 永久回归: `tests/contracts/dsh-bundle-composition.spec.mjs` :: the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it
 - boundary: `ui-conversation`、`决策`、`ui-sidebar-right`、`ui-workspace` 保持启用；`profile: web` 的录制回合快照不受影响；用户 profile patch 写 `- id: ui-trajectory` + `disabled: false` 能恢复标签；`bsim uninstall --legacy-rows` 仍幂等删除 0.3.x 遗留行。
 
 ## 红绿证据

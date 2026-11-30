@@ -467,7 +467,7 @@
     },
     "tests/contracts/dsh-bundle-composition.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 3
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",

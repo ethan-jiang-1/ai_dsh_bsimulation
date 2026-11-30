@@ -93,3 +93,42 @@ test('a user profile patch can selectively re-enable any hidden chrome row over 
   assert.equal(byId.get('ui-plugin-manager')?.disabled, true);
   assert.equal(byId.get('locale')?.config?.preference, 'en');
 });
+
+test('the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it', async () => {
+  const { entries, warnings } = await composeWebBundleWithPack();
+  assert.deepEqual(warnings, []);
+  const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
+
+  // The tab-bar chrome class: host nav surfaces a business reader would see and
+  // cannot use — Plugins, Automations, More/More tools, New Terminal, and the
+  // host Trajectory ledger (a debugging view, not a business surface).
+  const hiddenChrome = [
+    'ui-plugin-manager',
+    'ui-schedule',
+    'entry-customization',
+    'ui-sidebar-terminal',
+    'ui-trajectory',
+  ];
+  for (const id of hiddenChrome) {
+    const row = byId.get(id);
+    assert.ok(row, `expected upstream DSH chrome row "${id}" to exist`);
+    assert.equal(row.disabled, true, `chrome row "${id}" must be disabled by bizsim-pack`);
+  }
+
+  // The business surfaces stay on: conversation, both sidebars, the workspace.
+  for (const id of ['ui-conversation', 'ui-sidebar', 'ui-sidebar-right', 'ui-workspace']) {
+    const row = byId.get(id);
+    assert.ok(row, `upstream row "${id}" must exist`);
+    assert.notEqual(row.disabled, true, `business surface "${id}" must stay enabled`);
+  }
+
+  // Boundary: a user profile patch re-enables the hidden tab — the pack hides
+  // the row, it never removes the host's ability to install it.
+  const userPatched = await composeWebBundleWithPack([
+    { id: 'ui-trajectory', disabled: false },
+  ]);
+  assert.deepEqual(userPatched.warnings, []);
+  const userById = new Map(flattenEntries(userPatched.entries).filter((e) => e.id).map((e) => [e.id, e]));
+  assert.equal(userById.get('ui-trajectory')?.disabled, false, 'a user patch must be able to re-enable the tab');
+  assert.equal(userById.get('ui-plugin-manager')?.disabled, true, 'the other hidden rows stay hidden');
+});

@@ -24,9 +24,10 @@
     preference: zh
 
 # Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
-# New Terminal) on startup without touching any host agent tool or CLI path.
-# A user profile patch (`<profile>/cordis.patch.yml`) can set `disabled: false`
-# on any row to re-enable it.
+# New Terminal, and the host Trajectory ledger — a debugging view, not a
+# business surface) on startup without touching any host agent tool or CLI
+# path. A user profile patch (`<profile>/cordis.patch.yml`) can set
+# `disabled: false` on any row to re-enable it.
 - id: ui-plugin-manager
   disabled: true
 - id: ui-schedule
@@ -34,4 +35,6 @@
 - id: entry-customization
   disabled: true
 - id: ui-sidebar-terminal
+  disabled: true
+- id: ui-trajectory
   disabled: true
