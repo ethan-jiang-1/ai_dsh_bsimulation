@@ -46,6 +46,12 @@ exercises install *logic* against a fake host (`tests/installation/`), not the
 real tarball; see [tests/README](../../tests/README.md). A fast verify records the
 skipped gates and is not the full gate; do not report it as one.
 
+DSH's rule is the opposite shape — pre-push runs only a typecheck, CI owns the
+full matrix — because a large monorepo cannot afford a repeat per push. This repo
+is small enough that a full local proof costs minutes, so pre-push keeps the whole
+suite. Both readings share one principle: **do not re-run a check that already
+passed for the same tree, and never present a subset as the full gate.**
+
 ## Intent carriers
 
 | Intent | Carrier | Lifecycle | Not |

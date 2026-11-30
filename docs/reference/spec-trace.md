@@ -18,6 +18,9 @@ block instead of scanning the whole table.
 | host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.spec.mjs` :: enterSession binds a contained run and reports every refusal |
 | host-boundary | The host session link retries a case created later | `tests/lib/host/host-session-link.spec.mjs` :: a session with no case at the first event links after the case is created |
 | host-boundary | The host half bootstraps and exposes a dedicated default-bsim-workspace | `tests/lib/host/host-default-workspace.spec.mjs` :: fresh home bootstraps default-bsim-workspace and POST /bizsim/workspace/default is idempotent |
+| host-boundary | The host half declares its Cordis plugin contract so misconfiguration fails at load | `tests/contracts/host-exports.spec.mjs` :: the Config predicate rejects a wrong-typed value and an unknown key |
+| host-boundary | The host half's configuration reaches its consumer under the real Loader | `tests/contracts/dsh-loader-composition.spec.mjs` :: the real Loader boots the package row and its config reaches the workspace consumer |
+| host-boundary | The host entry survives the Loader's export unwrap | `tests/contracts/host-exports.spec.mjs` :: the host namespace round-trips through the real Loader unwrap |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.e2e.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
 | cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one unified BizSim tab, left-sidebar Cases hub, and chips |

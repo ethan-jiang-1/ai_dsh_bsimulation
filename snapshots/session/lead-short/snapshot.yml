@@ -1,0 +1,11 @@
+# One recorded Lead turn, replayed keylessly through the real profile.
+# Parsed by @deepseek-ai/dsh-session-snapshot's closed manifest schema; an
+# unknown key fails the parse, so this file is the scenario's whole declaration.
+version: 1
+scenario: lead-short
+profile: web
+recording: live
+header:
+  # The pin owner for this header class: it commits the request sidecars.
+  class: lead
+  pin: true

@@ -59,6 +59,24 @@ const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture laye
 const DELIVERY_FIELDS = ['外部行为', '影响面', '验收面', '证据等级', '实际跑了什么', '未执行的检查'];
 const OBSERVABLE_FIELDS = ['入口', '看到', '反例'];
 const PROOF_FIELDS = ['证据坐标', '先红检查'];
+
+/**
+ * The evidence ladder is DSH's five-step doctrine, restated by
+ * docs/engineering/testing.md for this repository. A revision-3 change records
+ * which rung it aimed at, which failure class it can break, and why the chosen
+ * lane is the lowest one that sees that class — the two questions the earlier
+ * record could not ask. `tests/checks/test/lane-ssot.test.mjs` keeps the policy,
+ * the template, and this list in one place.
+ */
+export const LADDER_FIELDS = ['失败类', '选层理由', '台阶'];
+export const LADDER_RUNGS = [
+  '导出形态守卫',
+  '行为 spec',
+  '注册生命周期',
+  'REAL composition',
+  '组装转录',
+];
+
 const UNCOLLECTED = /^(not collected|not run|planned|未采集|未跑|无)/i;
 const ACCEPTANCE_FACES = /^(none|L[0-4](\s*[+,、]\s*L[0-4])*)$/;
 const EVIDENCE_CLASSES = ['deterministic test', 'accepted-contract consistency', 'controlled observation', 'human review'];
@@ -697,6 +715,18 @@ export function checkChangeShape(root, changeDir, options = {}) {
           const value = field(stripComments(delivery), label);
           if (!value) errors.push(`Delivery Record.${label} is empty — where you saw it, or which check goes red`);
           else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`);
+        }
+      }
+      if (revision >= 3) {
+        for (const label of LADDER_FIELDS) {
+          const value = field(stripComments(delivery), label);
+          if (!value) errors.push(`Delivery Record.${label} is empty — name the failure class, the lane reason, and the rung`);
+          // `台阶: n/a` is a real answer for a change that aims at no rung; the
+          // generic placeholder predicate would reject it, so this one label
+          // accepts it before the shared check runs.
+          else if (!(label === '台阶' && /^n\/a\b/i.test(value.trim())) && isPlaceholderValue(value)) {
+            errors.push(`Delivery Record.${label} is a placeholder`);
+          }
         }
       }
       const face = field(stripComments(delivery), '验收面');

@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Loader from '@deepseek-ai/cordis-plugin-loader';
+import * as host from '../../packages/bizsim-pack/src/index.js';
+
+/**
+ * The Loader resolves a plugin package through `unwrapExports`, which prefers a
+ * `default` export and collapses the module to it. A stray `export default
+ * apply` therefore discards the named `Config`/`inject` bindings and the row
+ * silently loses its declared configuration — DSH postmortem 0001. A Loader
+ * smoke stays green through that regression, so the guard has to be explicit.
+ *
+ * The same check on the client half lives in `client-modules.spec.mjs`; this
+ * file owns the host half.
+ */
+
+test('the host module has no default export and keeps its named contract', () => {
+  assert.equal('default' in host, false, 'a default export makes Loader.unwrapExports discard Config/name');
+  assert.equal(typeof host.apply, 'function');
+  assert.equal(host.name, 'bizsim-host');
+  assert.equal(typeof host.Config, 'object');
+  assert.equal(typeof host.Config?.['~standard']?.validate, 'function', 'Config must use the standard-schema seam cordis reads');
+});
+
+test('the host namespace round-trips through the real Loader unwrap', () => {
+  const loader = Object.create(Loader.prototype);
+  assert.equal(loader.unwrapExports(host), host, 'unwrapExports must return the module namespace itself');
+});
+
+test('the Config predicate rejects a wrong-typed value and an unknown key', () => {
+  const validate = host.Config['~standard'].validate;
+  assert.deepEqual(validate({}), { value: {} }, 'an empty row config is valid');
+  assert.deepEqual(
+    validate({ credentials: { enabled: false }, hostLog: { logDir: '/tmp/x' }, defaultWorkspace: { directoryName: 'a-b' } }),
+    { value: { credentials: { enabled: false }, hostLog: { logDir: '/tmp/x' }, defaultWorkspace: { directoryName: 'a-b' } } },
+  );
+
+  const wrongType = validate({ credentials: { enabled: 'no' } });
+  assert.ok(wrongType.issues?.some((issue) => /credentials\.enabled.*expected boolean/.test(issue.message)),
+    `expected a boolean type error, got ${JSON.stringify(wrongType)}`);
+
+  const unknown = validate({ defaultWorkspac: { directoryName: 'x' } });
+  assert.ok(unknown.issues?.some((issue) => /defaultWorkspac/.test(issue.message)),
+    `an unknown key must fail loud, got ${JSON.stringify(unknown)}`);
+
+  const badLeaf = validate({ defaultWorkspace: { directoryName: '../escape' } });
+  assert.ok(badLeaf.issues?.length > 0, 'a path-separator leaf name must be refused');
+
+  const badLogDir = validate({ hostLog: { logDir: 42 } });
+  assert.ok(badLogDir.issues?.length > 0, 'a non-string logDir must be refused');
+});

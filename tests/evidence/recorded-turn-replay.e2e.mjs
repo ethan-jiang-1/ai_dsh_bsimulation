@@ -27,6 +27,8 @@ import { at, tempDir } from '../helpers/paths.mjs';
 const ROOT = at('');
 const SOURCE_CLI = at('vendor/dsh/apps/cli/src/bin.ts');
 const FIXTURE = at('snapshots/session/lead-short/session.v4.jsonl');
+/** Where DSH's environment-bound runtime context begins in the assembled prompt. */
+const VOLATILE_PROMPT_MARKER = 'The runtime context names the DeepSeek Harness implementation checkout.';
 const PACK = at('packages/bizsim-pack');
 
 function run(command, args, options = {}) {
@@ -86,7 +88,14 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
   // the dump proves the base profile composes and gives the source CLI a warm boot.
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `link:${PACK}`], env);
-  const rows = ['- id: llm-deepseek', '  disabled: true'];
+  const rows = [
+    '- id: llm-deepseek',
+    '  disabled: true',
+    // The title call is fire-and-forget and would race the loop for this
+    // session's replay cursor. DSH disables it in every replay composition.
+    '- id: session-title-llm',
+    '  disabled: true',
+  ];
   if (mountReplay) {
     rows.push(
       '- insert:',
@@ -175,13 +184,23 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
     const requestHeader = events.find((event) => event.type === 'request/header');
     const system = events.find((event) => event.type === 'system/message');
     const assistant = events.find((event) => event.type === 'assistant/message' || event.type === 'assistant/attempt');
-    const tools = (requestHeader?.data?.header?.tools ?? []).map((tool) => tool.name);
+    // The skill catalog travels as a user message (`<system-reminder>` +
+    // `<available_skills>`), not in the system prompt; `data.content` is the
+    // user-message shape, while the system message nests under `data.message`.
+    const messageText = (event) => (event?.data?.content ?? event?.data?.message?.content ?? [])
+      .filter((block) => block.type === 'text').map((block) => block.text ?? '').join('\n');
+    const catalog = events.find((event) => event.type === 'user/message' && messageText(event).includes('<available_skills>'));
+    const catalogText = catalog ? messageText(catalog) : '';
+    const toolSchemas = requestHeader?.data?.header?.tools ?? [];
+    const tools = toolSchemas.map((tool) => tool.name);
     const systemText = (system?.data?.message?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text ?? '').join('\n');
     const answer = (assistant?.data?.message?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text ?? '').join(' ').trim();
     const logText = events.map((event) => JSON.stringify(event)).join('\n');
 
     return {
+      catalogText,
       tools,
+      toolSchemas,
       answer,
       agentPreset: header?.agentPreset,
       cwd: header?.cwd,
@@ -222,6 +241,40 @@ test('the recorded turn replays through the real host with today lead preset and
   assert.match(result.systemText, /推演主编/);
   assert.ok(result.systemText.includes('Lead'), 'the Lead persona must be regenerated');
   assertLeadSurface(result.tools);
+
+  // The pinned request, not a substring. The sidecar holds the stable prompt —
+  // harness preamble, persona, workspace instructions, tool-use policy. Skills
+  // arrive in their own user message and are pinned separately below. The tail is DSH's
+  // runtime context (checkout path, GUI URL, browser facts), which is
+  // environment-bound; DSH's own normalizer tokenizes exactly that class of text,
+  // so pinning it here would fail on every machine for no behavioral reason.
+  // Assert the boundary before slicing: `indexOf` returning -1 would otherwise
+  // compare "everything but the last character" and look like a real diff.
+  assert.ok(result.systemText.includes(VOLATILE_PROMPT_MARKER), 'the runtime-context block is missing from the assembled prompt');
+  const stablePrompt = result.systemText.slice(0, result.systemText.indexOf(VOLATILE_PROMPT_MARKER)).trimEnd();
+  const promptSidecar = at('snapshots/session/lead-short/system-prompt.expected.md');
+  const schemaSidecar = at('snapshots/session/lead-short/tool-schemas.expected.json');
+  const catalogSidecar = at('snapshots/session/lead-short/skill-catalog.expected.md');
+  if (process.env.BSIM_SNAPSHOT_REFRESH === '1') {
+    // Explicit write mode, DSH's `refresh`: the recorded stream is still valid,
+    // so the assembled prompt/schema sidecars are regenerated from today's run
+    // and the resulting diff is reviewed before commit. Never set in CI.
+    fs.writeFileSync(promptSidecar, `${stablePrompt}\n`, 'utf8');
+    fs.writeFileSync(schemaSidecar, `${JSON.stringify({ initial: result.toolSchemas, changes: [] }, null, 2)}\n`, 'utf8');
+    assert.ok(result.catalogText.length > 0, 'refresh cannot write an empty skill-catalog sidecar');
+    fs.writeFileSync(catalogSidecar, `${result.catalogText.trimEnd()}\n`, 'utf8');
+    process.stdout.write(`snapshot refresh: wrote ${[promptSidecar, schemaSidecar, catalogSidecar].join(', ')} — review the diff\n`);
+    return;
+  }
+  const expectedPrompt = fs.readFileSync(promptSidecar, 'utf8');
+  assert.equal(stablePrompt, expectedPrompt.trimEnd(), 'the assembled system prompt drifted from the pinned sidecar');
+  // The skill catalog is a user message, so the system prompt alone would miss
+  // every skill description the model was handed.
+  assert.ok(result.catalogText.length > 0, 'the skill-catalog message is missing from the live request');
+  assert.equal(result.catalogText.trimEnd(), fs.readFileSync(catalogSidecar, 'utf8').trimEnd(),
+    'the assembled skill catalog drifted from the pinned sidecar');
+  const expectedSchemas = JSON.parse(fs.readFileSync(schemaSidecar, 'utf8'));
+  assert.deepEqual(result.toolSchemas, expectedSchemas.initial, 'the assembled tool schemas drifted from the pinned sidecar');
   assert.doesNotMatch(result.logText, /sk-[A-Za-z0-9]{20,}/, 'the live log must carry no credential-shaped string');
 });
 

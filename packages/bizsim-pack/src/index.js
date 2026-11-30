@@ -50,6 +50,98 @@ export function sessionDirectoryOf(ctx, agent) {
   return null;
 }
 
+/**
+ * The plugin name the Loader and `--dump-config` report.
+ * @type {string}
+ */
+export const name = 'bizsim-host';
+
+/**
+ * Standard-schema predicate for the `bizsim-hitl-answerer` row.
+ *
+ * `resolveConfig` in cordis validates a row only when the plugin declares a
+ * `Config` and otherwise accepts the object verbatim, so a typo in
+ * `cordis.patch.yml` would reach a consumer that silently ignores it. This
+ * object closes that hole without adding a dependency: it implements the
+ * standard-schema `~standard.validate` seam cordis already calls.
+ *
+ * Unknown keys fail rather than pass through: a misspelled `defaultWorkspac`
+ * is the exact failure this exists to catch. Leaves are validated where the
+ * consumer would otherwise throw or silently fall back.
+ */
+export const Config = {
+  '~standard': {
+    version: 1,
+    vendor: 'bizsim-pack',
+    /**
+     * Validate one row config.
+     * @param {unknown} value - the parsed YAML `config:` block
+     * @returns {{ value: object } | { issues: Array<{ message: string, path?: string[] }> }}
+     */
+    validate(value) {
+      /** @type {Array<{ message: string, path?: string[] }>} */
+      const issues = [];
+      const isPlainObject = (input) => typeof input === 'object' && input !== null && !Array.isArray(input);
+      if (value === undefined || value === null) return { value: {} };
+      if (!isPlainObject(value)) return { issues: [{ message: '$ expected an object' }] };
+
+      const known = new Set(['hostLog', 'credentials', 'defaultWorkspace']);
+      for (const key of Object.keys(value)) {
+        if (!known.has(key)) issues.push({ message: `${key} is not a known option`, path: [key] });
+      }
+
+      const checkLeaf = (group, expected) => {
+        const block = value[group];
+        if (block === undefined) return;
+        if (!isPlainObject(block)) {
+          issues.push({ message: `$.${group} expected object`, path: [group] });
+          return;
+        }
+        const allowed = new Set(Object.keys(expected));
+        for (const name of Object.keys(block)) {
+          if (!allowed.has(name)) issues.push({ message: `${group}.${name} is not a known option`, path: [group, name] });
+        }
+        for (const [leaf, type] of Object.entries(expected)) {
+          const candidate = block[leaf];
+          if (candidate === undefined) continue;
+          if (type === 'string' && typeof candidate !== 'string') {
+            issues.push({ message: `$.${group}.${leaf} expected string`, path: [group, leaf] });
+          }
+          if (type === 'boolean' && typeof candidate !== 'boolean') {
+            issues.push({ message: `$.${group}.${leaf} expected boolean`, path: [group, leaf] });
+          }
+        }
+      };
+
+      checkLeaf('hostLog', { logDir: 'string', home: 'string', enabled: 'boolean', maxBytes: 'number' });
+      checkLeaf('credentials', { enabled: 'boolean', home: 'string' });
+      checkLeaf('defaultWorkspace', {
+        enabled: 'boolean',
+        home: 'string',
+        env: 'string',
+        documentsDir: 'string',
+        directoryName: 'string',
+      });
+
+      /** @type {{ defaultWorkspace?: { directoryName?: string }, hostLog?: { maxBytes?: number } }} */
+      const blocks = value;
+      const leaf = blocks.defaultWorkspace?.directoryName;
+      if (typeof leaf === 'string' && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(leaf)) {
+        issues.push({
+          message: '$.defaultWorkspace.directoryName must be a plain single-segment directory name',
+          path: ['defaultWorkspace', 'directoryName'],
+        });
+      }
+      const maxBytes = blocks.hostLog?.maxBytes;
+      if (maxBytes !== undefined && (!Number.isInteger(maxBytes) || maxBytes <= 0)) {
+        issues.push({ message: '$.hostLog.maxBytes expected positive integer', path: ['hostLog', 'maxBytes'] });
+      }
+
+      return issues.length > 0 ? { issues } : { value };
+    },
+  },
+};
+
 export function apply(ctx, config = {}) {
   // Persist redacted bizsim:* traces and host warn/error records through
   // Cordis's native ctx.logger.exporter() seam before later boot hooks run.

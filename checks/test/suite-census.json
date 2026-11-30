@@ -103,11 +103,15 @@
     },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
-      "tests": 64
+      "tests": 69
+    },
+    "tests/checks/gates/readme-limitations.test.mjs": {
+      "lane": "checks",
+      "tests": 10
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 46
+      "tests": 47
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
@@ -227,7 +231,7 @@
     },
     "tests/checks/test/lane-ssot.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 8
     },
     "tests/checks/test/portable-paths.test.mjs": {
       "lane": "checks",
@@ -465,6 +469,10 @@
       "lane": "spec",
       "tests": 2
     },
+    "tests/contracts/dsh-loader-composition.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
+    },
     "tests/contracts/dsh-plugin-lifecycle.spec.mjs": {
       "lane": "spec",
       "tests": 4
@@ -476,6 +484,10 @@
     "tests/contracts/executive-language.spec.mjs": {
       "lane": "spec",
       "tests": 3
+    },
+    "tests/contracts/host-exports.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
     },
     "tests/contracts/install-surface.spec.mjs": {
       "lane": "spec",
@@ -540,6 +552,10 @@
     "tests/evidence/recorded-turn.spec.mjs": {
       "lane": "spec",
       "tests": 5
+    },
+    "tests/evidence/snapshot-manifests.spec.mjs": {
+      "lane": "spec",
+      "tests": 8
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",

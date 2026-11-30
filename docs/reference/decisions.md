@@ -140,6 +140,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d146"></a>D146 | 4-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
 | <a id="d147"></a>D147 | Profile Cordis config sets default workspace | [h](decision-homes.md#d147) |
 | <a id="d148"></a>D148 | Explore E2E top; demote defense to real DSH seam | [h](decision-homes.md#d148) |
+| <a id="d149"></a>D149 | Five-rung evidence ladder; each change records failure class, lane reason, rung | [h](decision-homes.md#d149) |
 
 ## Superseded / Void
 

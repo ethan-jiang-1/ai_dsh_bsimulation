@@ -157,7 +157,7 @@ fs.writeFileSync(path.join(dir, 'design.md'), template('design.md'), 'utf8');
 fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks.md'), 'utf8');
 if (has('--no-spec')) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
 // v2 shape: the observable claim and its proof are required by checkChangeShape.
-fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'x-schema-rev: 2\n');
+fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'x-schema-rev: 3\n');
 
 if (issue) {
   linkCard(root, { id: issue, change: changeId });

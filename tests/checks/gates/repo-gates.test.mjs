@@ -33,6 +33,21 @@ test('root gate catches a removed notes layer', () => {
   expectError(checkRoot(root), /notes\/ exists/, 'notes');
 });
 
+test('docs-links ignores expected output and every dependency tree, at any depth', () => {
+  // A dependency's README is not this repository's carrier, and a pinned
+  // `*.expected.md` is data: a prompt legitimately quotes paths that resolve
+  // nowhere here. Both rules must hold below the repository root, not only at it.
+  const root = tempRoot();
+  write(root, 'docs/ok.md', '# fine\n');
+  write(root, 'packages/bizsim-pack/node_modules/dep/README.md', '[dep page](missing-dep-page.md)\n');
+  write(root, 'snapshots/session/x/system-prompt.expected.md', '![d](<path/to/image.png>)\n');
+  write(root, 'packages/bizsim-pack/README.md', '# pack\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+  // The same broken link outside an excluded tree is still red.
+  write(root, 'docs/bad.md', '[gone](missing-doc.md)\n');
+  expectError(checkDocsLinks(root), /missing missing-doc\.md/, 'docs-links');
+});
+
 test('docs-links gate catches a broken Markdown link', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', '[missing](missing.md)\n');

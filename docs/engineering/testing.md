@@ -91,7 +91,48 @@ cross rows; give each row its own evidence.
    pass. A past red run is not reproducible, and a green test that was never red
    is decoration, not evidence.
 4. **Visible skip.** A skipped case is a hole, not a pass. The runner fails a
-   required lane when a case is skipped; an empty lane names its owner.
+   required lane when a case is skipped; an empty lane names its owner. The
+   predicate that skips or exempts a case must be the *same* predicate the suite
+   uses: a probe wider than the test exempts a file whose suite would have run,
+   which is a silent hole dressed as green.
+
+## Evidence ladder for the pack
+
+The pack is a plugin: its production behavior is assembly plus a model turn, not
+a function call. Five rungs name what each kind of asset can see, cheapest first.
+A rung with no asset is allowed only when this table says so with `缺口:` — the
+omission is then a reviewed decision instead of a silent gap.
+
+| # | Rung | Sees | This repository's asset |
+|---|---|---|---|
+| 1 | 导出形态守卫 | the Loader drops the namespace, `inject` disappears, a default export shadows named ones | `tests/contracts/client-modules.spec.mjs` (client), `tests/contracts/host-exports.spec.mjs` (host) |
+| 2 | 行为 spec | local rules, boundaries, error paths, exact limits | `tests/lib/run/phase-graph.spec.mjs`, `tests/contracts/spec-trace.spec.mjs`, `tests/hitl/hitl.spec.mjs` |
+| 3 | 注册生命周期 | a contribution outlives its fiber, a built-in is removed by dispose | `tests/contracts/dsh-plugin-lifecycle.spec.mjs`, `tests/lib/host/dsh-agent-loop-host.spec.mjs` |
+| 4 | REAL composition | the plugin fails under the real Loader, a config flag never reaches its consumer, the published artifact cannot boot | `tests/contracts/dsh-loader-composition.spec.mjs` (in-process real Loader), `tests/entry/pack-install.entry.mjs`, the `pack-install` gate (tarball → profile → `--dump-config` → boot) |
+| 5 | 组装转录 | the model never received the prompt/tool face, or the persisted transcript drifted | `snapshots/session/` via `tests/evidence/recorded-turn-replay.e2e.mjs`; 缺口: no recorded tool-calling turn yet |
+
+Rungs 1–3 live in the `spec` lane. Rung 4 splits into the in-process Loader boot
+and the tarball entry; rung 5 is keyless replay of a committed session log. An
+asset that cannot be named at its rung is `accepted-contract consistency`, not a
+deterministic proof — label it that way.
+
+## Pick the lane by failure class
+
+Start from what the change can break, not from which file moved: a `.md` preset,
+a YAML row, and a test hook all change what ships. Read the table above as the
+per-change answer, and apply three questions to the row you land in:
+
+1. **What failure class is this?** Name the class, not the file — a schema, a
+   prompt, a Loader row, a persisted log, a browser layout, a CLI exit code.
+2. **What is the lowest lane that sees it?** One rung lower than that lane is
+   blind by construction, and saying which rung is blind is the answer. A test
+   that could have been a spec but sits in e2e pays seconds and buys nothing.
+3. **What goes red when the class returns?** If nothing names a red-capable
+   check, the lane was not chosen — it was guessed.
+
+Every OpenSpec change records the answer in its Delivery Record: `失败类`,
+`选层理由` (why not one rung lower), and `台阶` (1–5 from the ladder above, or
+`n/a` for a change that aims at no rung). Write the negative control beside it.
 
 ## Explore at the top, demote the defense
 
@@ -140,6 +181,16 @@ report or `KILLED` row.
 The `suite` must also be a `.spec.mjs` / `.e2e.mjs` suite in a known lane; a
 README, JSON, or source module is a configuration error. `--only` needs a known
 mutant id: a missing value or an unknown id exits 2 without running a mutation.
+
+## Distribution check
+
+`pnpm test` prints test time per lane at the end of a run. Read it as a question,
+not a gate: a lane that dominates the run is where each added case costs the most
+review time and flake surface. For every new `*.e2e.mjs` suite, its header states
+one line — `unit-blind-spot: <why the spec lane cannot see this>` — the same
+sentence the OpenSpec `选层理由` asks for. Distribution is checked by review, not
+by a threshold: a repo whose product is a CLI correctly carries a large e2e share,
+and a ratio gate would invite splitting tests to fit a number.
 
 ## Defect escape attribution, baseline guard, and anti-flake rules
 

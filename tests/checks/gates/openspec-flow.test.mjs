@@ -7,6 +7,7 @@ import {
   checkCardShape,
   checkChangeShape,
   impactReconciliationErrors,
+  LADDER_FIELDS,
   removedRequirementErrors,
   resolveChangeModifiedFiles,
   resolveCli,
@@ -797,6 +798,52 @@ test('Delivery Record rejects a bad acceptance face or evidence class', () => {
   assert.match(errors, /证据等级 must use/);
 });
 
+/**
+ * x-schema-rev 3 asks the author two questions the earlier record could not:
+ * which failure class the change can break, and why the chosen lane is the
+ * lowest one that sees it. The fields are gated by revision so an archived or
+ * older live change is not retroactively red.
+ */
+test('a revision-3 change must name its failure class, lane reason, and rung', () => {
+  const root = tempRoot();
+  const errors = checkChangeShape(root, v2Change(root, { revision: 3 })).join('; ');
+  for (const label of LADDER_FIELDS) {
+    assert.match(errors, new RegExp(`Delivery Record\\.${label} is empty`), `rev 3 must require ${label}`);
+  }
+});
+
+test('a revision-2 change keeps passing without the ladder fields', () => {
+  const root = tempRoot();
+  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 2 })), []);
+});
+
+test('a revision-3 change may answer `n/a` for the rung, but not a placeholder', () => {
+  const nA = LADDER_RECORD.replace(/^- 台阶: .*$/m, '- 台阶: n/a (documentation-only)');
+  const root = tempRoot();
+  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 3, ladder: nA })), []);
+
+  const root2 = tempRoot();
+  const rewritten = LADDER_RECORD.replace(/^- 台阶: .*$/m, '- 台阶: TBD');
+  assert.notEqual(rewritten, LADDER_RECORD, 'the rung label must still be the one the record writes');
+  const placeholder = checkChangeShape(root2, v2Change(root2, {
+    revision: 3,
+    ladder: rewritten,
+  })).join('; ');
+  assert.match(placeholder, /Delivery Record\.台阶 is a placeholder/);
+});
+
+test('a revision-3 change with the ladder fields passes, and a placeholder fails', () => {
+  const root = tempRoot();
+  assert.deepEqual(checkChangeShape(root, v2Change(root, { revision: 3, ladder: LADDER_RECORD })), []);
+
+  const root2 = tempRoot();
+  const placeholder = checkChangeShape(root2, v2Change(root2, {
+    revision: 3,
+    ladder: LADDER_RECORD.replace(/^- 失败类: .*$/m, '- 失败类: TBD'),
+  })).join('; ');
+  assert.match(placeholder, /Delivery Record\.失败类 is a placeholder/);
+});
+
 function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none', impact = '`checks/gates/openspec.mjs`', delivery = '' } = {}) {
   return `# Tasks
 
@@ -883,13 +930,19 @@ test('the same record passes with an explicit delivery: docs line', () => {
 });
 
 
-function v2Change(root, { claim = true, boxes = '- [ ] 1.1 a test', coordinate = '\u0060runtime/e2e/cases.png\u0060' } = {}) {
+const LADDER_RECORD = [
+  '- 失败类: 规则漂移（SSOT 与投影不一致）',
+  '- 选层理由: in-process text predicate; a child process adds only cost',
+  '- 台阶: 2 (行为 spec)',
+].join('\n') + '\n';
+
+function v2Change(root, { claim = true, boxes = '- [ ] 1.1 a test', coordinate = `runtime/e2e/cases.png`, ladder = '', revision = 2 } = {}) {
   makeCard(root, 'card-1');
   const base = proposal().replace('- \u0060run-protocol\u0060: one requirement.', '- none: tooling change');
   const observable = '\n## 可观察断言\n\n- 入口: the Cases chip in the right sidebar\n- 看到: 案件 · 1\n- 反例: drop the closed filter; the count test goes red\n';
   const proposalText = claim ? base.replace('## What Changes', observable + '\n## What Changes') : base;
-  const tasks = '# Tasks\n\n## 1. Work\n\n' + boxes + '\n\n## Delivery Record\n\n- 外部行为: a test\n- 影响面: \u0060checks/gates/openspec.mjs\u0060\n- 验收面: L0\n- 证据等级: deterministic test\n- 实际跑了什么: node --test\n- 证据坐标: ' + coordinate + '\n- 先红检查: drop the filter; the count test goes red\n- 未执行的检查: none\n\n## Deviation Register\n\n- none: x\n';
-  return makeChange(root, 'check', { proposalText, tasks, delta: null, metadata: 'schema: bizsim\nskip_specs: true\nx-schema-rev: 2\n' });
+  const tasks = '# Tasks\n\n## 1. Work\n\n' + boxes + '\n\n## Delivery Record\n\n- 外部行为: a test\n- 影响面: \u0060checks/gates/openspec.mjs\u0060\n- 验收面: L0\n- 证据等级: deterministic test\n- 实际跑了什么: node --test\n- 证据坐标: ' + coordinate + '\n- 先红检查: drop the filter; the count test goes red\n' + ladder + '- 未执行的检查: none\n\n## Deviation Register\n\n- none: x\n';
+  return makeChange(root, 'check', { proposalText, tasks, delta: null, metadata: 'schema: bizsim\nskip_specs: true\nx-schema-rev: ' + revision + '\n' });
 }
 
 test('a v2 change without the observable claim is reported', () => {
@@ -1333,6 +1386,38 @@ y
     }),
   );
   assert.deepEqual(good, []);
+});
+
+/**
+ * A reopened change re-adds `.openspec.yaml` when its directory comes back from
+ * the archive. The baseline must stay the commit that introduced the change;
+ * taking the latest add makes baseline HEAD, the diff empty, and every declared
+ * impact a phantom — the archive then refuses with "names untouched file".
+ */
+test('a reopened change keeps its original baseline, not the reopen commit', () => {
+  const root = tempRoot();
+  execFileSync('git', ['init'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: root, stdio: 'ignore' });
+  const meta = 'openspec/changes/ch1/.openspec.yaml';
+  write(root, meta, 'schema: bizsim\n');
+  write(root, 'docs/first.md', 'one\n');
+  execFileSync('git', ['add', '.'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'open'], { cwd: root, stdio: 'ignore' });
+  write(root, 'docs/second.md', 'two\n');
+  execFileSync('git', ['add', '.'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'land'], { cwd: root, stdio: 'ignore' });
+
+  // Archive (move away), then reopen (move back) — the reopen re-adds the metadata.
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive'), { recursive: true });
+  execFileSync('git', ['mv', 'openspec/changes/ch1', 'openspec/changes/archive/ch1'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'archive'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['mv', 'openspec/changes/archive/ch1', 'openspec/changes/ch1'], { cwd: root, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'reopen'], { cwd: root, stdio: 'ignore' });
+
+  const files = resolveChangeModifiedFiles(root, path.join(root, 'openspec/changes/ch1'));
+  assert.ok(files.includes('docs/first.md') && files.includes('docs/second.md'),
+    `a reopened change must still see its own diff, got ${JSON.stringify(files)}`);
 });
 
 test('resolveChangeModifiedFiles handles root commits and non-ASCII paths without quotePath distortion', () => {

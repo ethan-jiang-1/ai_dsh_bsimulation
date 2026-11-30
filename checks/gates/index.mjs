@@ -14,6 +14,7 @@ import { checkPack } from './pack.mjs';
 import { checkPackArtifact } from '../release/artifact.mjs';
 import { checkPackInstall } from '../release/install.mjs';
 import { checkProcess } from './process.mjs';
+import { checkReadmeLimitations } from './readme-limitations.mjs';
 import { checkRelease, distManualProblems, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
 import { checkStaticShapes } from './static-shapes.mjs';
@@ -45,6 +46,7 @@ export {
   checkHygiene,
   checkLedgerRouting,
   checkOpenSpec,
+  checkReadmeLimitations,
   checkRelease,
   hygieneViolations,
   localMarkdownLinks,
@@ -69,6 +71,7 @@ export const GATE_LIST = [
     ['complexity', checkComplexity],
     ['baseline-guard', checkBaselineGuard],
     ['docs-links', checkDocsLinks],
+    ['readme-limitations', checkReadmeLimitations],
     ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],
     ['surface', checkSurface],
     ['ledger-routing', checkLedgerRouting],

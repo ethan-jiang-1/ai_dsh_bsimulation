@@ -1,5 +1,10 @@
 # snapshots — evidence, not prose
 
+Tree rules for the recorded-session half live in [AGENTS](AGENTS.md): one
+scenario per directory, a closed `snapshot.yml`, a request sidecar owned by the
+header-class pin, and a final-workspace expectation that record and refresh never
+rewrite.
+
 Three buckets:
 
 - `session/` — redacted session-log fixtures for the keyless trace reader ([session/README](session/README.md));

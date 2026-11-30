@@ -238,11 +238,17 @@ export function resolveChangeModifiedFiles(root, changeDir) {
     }
   };
   try {
-    const openSha = execFileSync(
+    // The *earliest* add is where the change was introduced. A change that was
+    // archived and then reopened re-adds `.openspec.yaml`; taking the latest add
+    // would make the baseline HEAD, the diff empty, and every declared impact a
+    // phantom. One add is the normal case, so the two agree there.
+    const openAdds = execFileSync(
       'git',
-      ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--format=%H', '-n', '1', '--', openMetaRel],
+      ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--reverse', '--format=%H', '--', openMetaRel],
       { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     ).trim();
+    // `--reverse` orders oldest first; `-n` would slice before reversing.
+    const openSha = openAdds ? openAdds.split('\n')[0].trim() : '';
     if (openSha) {
       addLines(execFileSync(
         'git',

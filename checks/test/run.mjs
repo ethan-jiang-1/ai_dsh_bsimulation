@@ -13,6 +13,7 @@ import {
   laneOf,
   skippedByFile,
   laneViolations,
+  suiteTimeByLane,
 } from './lanes.mjs';
 
 /**
@@ -282,6 +283,20 @@ function main() {
     : { total: 0, skipped: 0, executed: 0 };
   const laneCounts = selected.map((id) => `${id}=${byLane.get(id)?.length ?? 0}`).join(' ');
   process.stdout.write(`\ntest: ${targets.length} file(s), ${summary.executed} executed case(s) ${options.coverage ? 'with coverage ' : ''}(${laneCounts}) in ${run.wall.toFixed(1)}s\n`);
+  // Where case time goes, by lane (summed case durations, not process wall
+  // time). Not a gate: a CLI product's e2e share is
+  // expected to dominate, and the policy asks why each expensive suite cannot be
+  // cheaper, not whether the ratio crosses a line.
+  if (fs.existsSync(junitPath)) {
+    const byLane = suiteTimeByLane(fs.readFileSync(junitPath, 'utf8'));
+    const total = [...byLane.values()].reduce((sum, value) => sum + value, 0);
+    if (total > 0) {
+      const parts = [...byLane.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(([lane, seconds]) => `${lane} ${seconds.toFixed(1)}s (${((100 * seconds) / total).toFixed(1)}%)`);
+      process.stdout.write(`test: test time by lane — ${parts.join(', ')}\n`);
+    }
+  }
   for (const lane of empty) {
     process.stdout.write(`SKIP lane ${lane.id}: no suites yet (owner: ${lane.emptyOwner}); declared empty, not a pass\n`);
   }

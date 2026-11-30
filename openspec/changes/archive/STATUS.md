@@ -131,6 +131,8 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-14-bug-red-green-evidence` — D137 red→green bug evidence, `backlog:prove-red`, carried bugs, and `fix: direct` retirement.
 - `2026-11-13-test-hermetic-home` — hermetic test home preload, guard, and `BSIM_TEST_HOME` marker.
 - `2026-11-13-test-lane-grammar` — D127 lanes, one runner, skip-is-red, and `docs/testing.md` policy.
+- `2026-11-30-dsh-test-doctrine-internalization` — D149 five-rung evidence ladder in `docs/engineering/testing.md`; Delivery Record `失败类`/`选层理由`/`台阶` at `x-schema-rev: 3`; the `readme-limitations` gate; `snapshots/AGENTS.md` tree rules; lane test-time summary; a reopened change keeps its original git baseline. No spec delta.
+- `2026-11-30-recorded-tool-call-scenario` — `lead-short` gains the closed manifest and three request sidecars (stable prompt, tool schemas, `<available_skills>` user message), compared verbatim; `session-title-llm` disabled in the replay patch; the tree guard and the nested `docs-links` exclusions. No spec delta.
 - `2026-11-13-client-module-graph` — D128 client ES module graph, ordered build, export guard, client coverage split.
 - `2026-11-13-test-asset-naming` — D129 spec/e2e/entry/test suffixes, non-overlapping; the lane table now agrees with a plain glob.
 - `2026-11-13-model-visible-evidence` — D130 assembled surface snapshot (clean install) + part-level diff; the recorded turn is carried by `recorded-turn-baseline`.

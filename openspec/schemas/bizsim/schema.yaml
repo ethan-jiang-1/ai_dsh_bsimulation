@@ -267,6 +267,16 @@ artifacts:
         carries neither. A final group is for integration checks only, not for
         the tests and docs an earlier group owed.
 
+      **The Delivery Record asks which failure class, which lane, which rung.**
+      A revision-3 change fills `失败类`, `选层理由`, and `台阶` beside the
+      evidence coordinates: what the change can break, why the chosen lane is
+      the lowest one that sees it (name the cheaper rung and why it is blind),
+      and which rung of `docs/engineering/testing.md` "Evidence ladder for the
+      pack" it aimed at. `checks/gates/openspec.mjs` rejects an empty or
+      placeholder value at `x-schema-rev: 3`; older revisions are not
+      retroactively red. The reasoning behind the rung lives in the policy, not
+      here.
+
       **Test assets name their lane by suffix.** The naming SSOT is
       `docs/engineering/testing.md`; the runner (`checks/test/run.mjs`) enforces it. Use
       `*.spec.mjs` for an in-process suite, `*.e2e.mjs` for a suite that spawns

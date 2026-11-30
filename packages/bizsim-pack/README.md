@@ -220,7 +220,9 @@ version if you do not want the new code to touch the case at all. To remove
 the deployment record without touching a case:
 `bsim clean --home <home> --yes`.
 
-## Known limits
+## Known Limitations and Deferred Work
+
+Deferred work:
 
 - Source-mode: no `lib/` build and no npm publish yet.
 - Web-only: the `desktop` profile belongs to the Electron application, so both
@@ -233,6 +235,25 @@ the deployment record without touching a case:
   `accepted_working_view`.
 - Gates are structural and fail-closed; they do not replace human H1/H2
   judgment. Face-by-face limits: [evaluation](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/engineering/evaluation.md).
+
+What the test assets cannot prove:
+
+- The host-seam suite registers scripted `bash` and `web_search` tools; it proves
+  the pre-execute guard hook, not that the shipped `bsim` CLI works from an agent
+  turn. That path needs a recorded tool-call scenario.
+- The recorded replay proves today's assembly reaches the model and that the
+  recorded stream still completes; it does not prove the current model would
+  choose the same tools or wording.
+- The clean-profile install gate proves the rows compose and the tree boots; it
+  runs no model turn and observes no host-plugin durable state.
+- The model-free DOM replay proves the pack's client renders; it does not prove
+  DSH chrome, slots owned upstream, or layout under a real session.
+- The lifecycle suite hand-mounts the slot tree; its host slot declarations live
+  in this repository, so an upstream slot rename is caught only when that table
+  is refreshed.
+- Skill and preset edits are pinned by the assembled-surface snapshot, not by a
+  model: a wording change that photographs the surface can still fail to reach a
+  live turn's request until the recorded scenario is refreshed.
 
 ## Data
 

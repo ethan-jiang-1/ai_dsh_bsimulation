@@ -231,13 +231,31 @@ function tokenCandidates(root, file, token) {
  */
 const NON_CARRIER_ROOTS = new Set(['node_modules', 'vendor', 'runtime', 'runs']);
 
+/**
+ * Walk one directory for Markdown carriers, skipping expected-output files.
+ * @param {string} dir - directory to walk
+ * @param {string[]} files - accumulator
+ */
+function walkCarriers(dir, files) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    // Same depth-aware exclusions as lib.mjs `walk`: a dependency's README is
+    // not a carrier of this repository's links.
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'runs' || entry.name === 'runtime') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkCarriers(full, files);
+    else if (entry.name.endsWith('.md') && !entry.name.endsWith('.expected.md')) files.push(full);
+  }
+}
+
 export function carrierFiles(root) {
   const files = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || NON_CARRIER_ROOTS.has(entry.name)) continue;
     const full = path.join(root, entry.name);
-    if (entry.isDirectory()) walk(full, files);
-    else if (entry.name.endsWith('.md')) files.push(full);
+    if (entry.isDirectory()) walkCarriers(full, files);
+    // `*.expected.md` is expected output, not a document: a pinned prompt or
+    // transcript legitimately quotes paths and links that resolve nowhere here.
+    else if (entry.name.endsWith('.md') && !entry.name.endsWith('.expected.md')) files.push(full);
   }
   return files;
 }

@@ -198,6 +198,27 @@ export function executedTestSummary(xml) {
   return { total, skipped, executed: Math.max(0, total - skipped) };
 }
 
+/**
+ * Sum a JUnit report's per-suite times into lane totals. The report names each
+ * suite by its repo-relative path, so the lane of a suite is the lane of that
+ * path — no second map to drift from `discover()`.
+ * @param {string} xml - a JUnit XML report
+ * @returns {Map<string, number>} lane id -> seconds
+ */
+export function suiteTimeByLane(xml) {
+  const out = new Map();
+  for (const match of String(xml ?? '').matchAll(/<testsuite\b([^>]*)>/g)) {
+    const attrs = match[1];
+    const name = /\bname="([^"]+)"/.exec(attrs)?.[1];
+    const time = Number(/\btime="([0-9.]+)"/.exec(attrs)?.[1] ?? 0);
+    if (!name || !Number.isFinite(time)) continue;
+    const lane = laneOf(name.replace(/^\.\//, ''));
+    if (!lane) continue;
+    out.set(lane, (out.get(lane) ?? 0) + time);
+  }
+  return out;
+}
+
 /** Map a JUnit classname (repo-relative path) to its lane id, or null. */
 export function laneOf(rel) {
   const placed = assignLane(rel);
