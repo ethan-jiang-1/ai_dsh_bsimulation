@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P2
 fix: model-copy-follows-delivery-language
@@ -101,8 +101,28 @@ boundary：工程读者仍要能在 `轨迹`/`技术明细` 里看到原样命�
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: 实现前 `node --import ./checks/test/preload.mjs --test --test-name-pattern "model-produced surfaces" tests/contracts/executive-language.spec.mjs` → `not ok 1`（`lead language rule must name tool-call descriptions`）。
+- 后绿: 实现后 executive-language 4/4；`pnpm test:spec` 全绿；`BSIM_SNAPSHOT_REFRESH=1` 重写 sidecar；`pnpm surface:record`（预算内）；`pnpm test:census`。
+- 变异: `pnpm backlog:prove-red BUG-328-harness-actions-in-business-chat`（反向补丁见下——persona 枚举句回退后契约用例必须红）
 
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index 7ab8fe54..635936c1 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -19,7 +19,7 @@
+                 检查点：H0（问题/类型/边界/缺口，首项可标 `(Recommended)`）、H1（选 finalize/candidates/rerun/stop）、H2（`candidate_disposition`：不设超时、不加 `(Recommended)`，推荐写正文）。每个检查点一张决策卡；H 之外不打断，缺口归假设或 backlog。
+                 组队与复核：固定调度 `analyst`、`critic`、`panelist`、`validator` 子代理（写清必读方法、产出路径与验收）。Red team 先于 panel；panel 保留分歧不投票。PEV-A/PEV-C 由独立 `validator` 复核，修复限 3 轮，超限执行 `bsim block`。
+                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并跑 `./bin/bsim brief <run> --write`，再写 `FINAL.md`、`present` 声明、过 `brief`/`final` 门禁后 `publish`。结论先行、有来源链，禁空泛措辞。
+-                面向用户的文字（含工具调用 description、思考与步骤间叙述）用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；建案前读 `runs/_run-settings.json` 的 locale；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式：建案后读当前 run 的 reference/COMMUNICATION.md；H0 未建案时用 `start` 技能第 4 步的 H0 卡骨架，不要另找格式文件。
++                面向用户的文字用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。阶段简报与决策卡格式：建案后读当前 run 的 reference/COMMUNICATION.md；H0 未建案时用 `start` 技能第 4 步的 H0 卡骨架，不要另找格式文件。
+ 
+           - id: agent-instructions
+             name: '@deepseek-ai/dsh-agent-instructions'
+```
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `model-copy-follows-delivery-language`
+- 系统路径: 五个 `packages/bizsim-pack/presets/*/preset.patch.yml`（语言句枚举模型产出面；Lead 加前案 locale 源）、`packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md`（§1 新增 2b 形状规则）、`packages/bizsim-pack/presets/lead/skills/start/SKILL.md`（自第一条命令起生效）、`snapshots/session/lead-short/system-prompt.expected.md` + `snapshots/surface/assembled.json`（同步刷新）
+- 同类扫过: 三个 worker 预设的语言句同型扩展（它们也会产出工具描述）；`轨迹`/技术明细的原样呈现依赖宿主逐字渲染，保持不动；附件文件名形态与 transcript 默认档转 vendor-gap issue。
