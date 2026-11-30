@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P2
 fix: 2026-11-30-lock-wait-budget
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:570411ad-d4c6-4430-8865-8a91e6557585
+review_note: backlog:prove-red: RED (not ok 1 - a lock-wait budget wider than the hold still yields exactly one owner) then GREEN (same case passes). APPROVE by subagent:570411ad; nits fixed in 728252e4.
 ---
 
 # BUG-322: 并发 bind 写者在全量测试下偶发双输（单跑稳定通过）
