@@ -5,7 +5,7 @@ type: Task
 review: agent
 reviewed: 2026-11-30
 reviewer: subagent:d20b9f50-e353-44b6-8072-8bd44ab26c81
-review_note: approved by subagent:d20b9f50 after 22ebe179 REJECT and cf375315 REJECT-on-docs; blockers fixed in 0d460d68/30ac6e25, nits in 4c08df70
+review_note: approved by subagent:d20b9f50 after 22ebe179 REJECT and cf375315 REJECT-on-docs; blockers fixed before approval; the per-change history was squashed into dd3351dd for review
 ---
 
 # Issue: 内化 DSH 测试教义：五级证据台阶、失败类决策流与组装转录（补 G1–G7）
@@ -107,4 +107,4 @@ review_note: approved by subagent:d20b9f50 after 22ebe179 REJECT and cf375315 RE
 - AC2: `packages/bizsim-pack/src/index.js` 导出 `name`/`Config`；`tests/contracts/host-exports.spec.mjs`（3 条）、`tests/contracts/dsh-loader-composition.spec.mjs`（5 条，含两类错配置在加载期 reject）；`openspec/specs/host-boundary/spec.md` 增 3 条需求 + `docs/reference/spec-trace.md` 3 行；`pnpm verify` 23 门、`pnpm test` 220 files / 1946 cases、`pnpm test:mutants` 54/54
 - AC3: `snapshots/session/lead-short/snapshot.yml`（DSH `parseSnapshotManifest` 通过）+ 三个 sidecar（`system-prompt.expected.md` / `tool-schemas.expected.json` / `skill-catalog.expected.md`）+ 逐字比对；`tests/evidence/snapshot-manifests.spec.mjs` 8 条、`tests/evidence/recorded-turn-replay.e2e.mjs` 2 条；`session-title-llm` 禁行有守卫；三个负控（prompt 一字、schema 删工具、catalog 改 skill 名）实跑红
 - AC4: `pnpm verify` 23 gates PASS、`pnpm test` 221 files / 1958 cases 0 fail / 0 skip、`pnpm test:coverage` 既有门保持、`pnpm openspec:check` PASS
-- AC5: 三个变更按 A→B→C 归档（`d6b3b61f`、`e940c55f`、`4c08df70` 后归档）；独立审查 7 轮（A: 694a209b/bf1bee1e/664999a4/5de3b76e；C: 22ebe179/cf375315/d20b9f50）；`docs/reference/decisions.md` 记 D149
+- AC5: 三个变更按 A→B→C 归档（逐变更历史在 `dd3351dd` 中压成一个提交，归档目录与 INDEX/STATUS 均已更新）；独立审查 7 轮（A: 694a209b/bf1bee1e/664999a4/5de3b76e；C: 22ebe179/cf375315/d20b9f50）；`docs/reference/decisions.md` 记 D149
