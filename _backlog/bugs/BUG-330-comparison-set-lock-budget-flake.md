@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-11-30
 severity: P2
-fix: none
+fix: comparison-set-budget
 ---
 
 # BUG-330: concurrent set answers double-fail under full-suite load (comparison-set never adopted the deployable lock budget)
@@ -60,9 +60,23 @@ BUG-322 的先例：**"单跑才绿"是缺陷，不是环境不稳**。
 - 变异: `pnpm backlog:prove-red BUG-330-comparison-set-lock-budget-flake`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/tests/lib/run/comparison-set.e2e.mjs b/tests/lib/run/comparison-set.e2e.mjs
+index abb8201d..7308117e 100644
+--- a/tests/lib/run/comparison-set.e2e.mjs
++++ b/tests/lib/run/comparison-set.e2e.mjs
+@@ -189,7 +189,7 @@ test('a decide writer with a lock-wait budget wider than the hold still lands ex
+     holder.stdout.on('data', (chunk) => { out += chunk; if (out.includes('held')) resolve(); });
+     holder.on('error', reject);
+   });
+-  const result = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2'], { BSIM_LOCK_WAIT_MS: '20000' });
++  const result = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2']);
+   assert.equal(result.status, 0, `the wide-budget writer must survive the hold: ${result.stderr ?? ''}`);
+   await new Promise((resolve, reject) => holder.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`holder exited ${code}`)))));
+   assert.deepEqual(comparisonSet(runDir), ['C1', 'C2']);
 ```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `comparison-set-budget`
+- 系统路径: `tests/lib/run/comparison-set.e2e.mjs`（并发对传 `BSIM_LOCK_WAIT_MS: '20000'`；新增确定性用例 lock-holder 2500ms + 宽预算写者恰一行）
+- 同类扫过: 全部并发 CLI 写者用例扫过——`tests/cli/concurrency.e2e.mjs` 已由 BUG-322 加固（宽预算 + 非法预算两用例），无第三处并发写者套件；真实部署的默认 2000ms fail-fast 契约不变。
