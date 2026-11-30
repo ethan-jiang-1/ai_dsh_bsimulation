@@ -1,8 +1,11 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P1
 fix: lane-grammar-helper-door
+review: skipped
+reviewed: 2026-11-30
+review_note: pnpm backlog:prove-red BUG-323 -> RED (not ok 1 - every suite file lands in a lane, and no spec suite spawns), then GREEN (the same test passes on the clean tree). P1 regression found by the post-landing review of 2026-11-30-authored-tool-call-scenario: the extracted replay driver broke the e2e lane grammar so the runner refused to start; the fix is a one-token door registration plus two boundary assertions. verify:fast 21 PASS, e2e lane exit 0, spec+checks lanes exit 0.
 ---
 
 # BUG-323: e2e lane grammar misses the shared replay driver's spawn door

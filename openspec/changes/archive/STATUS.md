@@ -154,6 +154,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-27-e2e-probes-unified-ia-sync` — process-only probe alignment (`BUG-290` + `BUG-291`): sync `journey.mjs`, `cockpit-shot.mjs`, `dom-replay.mjs`, and `probes/e2e/README.md` with unified Cases + SegmentedTabs IA, EN `No-go` copy, and dark/radius theme tokens.
 - `2026-11-30-snapshots-fixed-point` — process-only snapshot-tree hygiene: project `lead-short/session.v4.jsonl` to DSH's normalization fixed point with `tools/evidence/project-session.mjs`, add the idempotence guard, move the reader fixture to `tests/fixtures/session/`, and retire two stale `snapshots/visual/` PNGs. No spec delta.
 - `2026-11-30-authored-tool-call-scenario` — process-only first tool-calling scenario: authored `lead-bsim-init` (one `bash` → real `bsim init`, typed-token whole-tree oracle), a shared keyless replay driver in `tests/helpers/`, and an iterating `snapshot-scenarios` e2e with two negative controls. No spec delta.
+- `2026-11-30-lane-grammar-helper-door` — process-only lane-grammar repair (`BUG-323`): register the extracted keyless replay driver (`bootAndReplay`) as an e2e spawn door and pin both sides of the door in `tests/checks/test/suite-discovery.test.mjs`. No spec delta.
 
 ## Load-bearing history — do not move
 
