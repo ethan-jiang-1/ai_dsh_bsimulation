@@ -53,8 +53,13 @@ export const JUNIT = 'checks/report/junit.mjs';
 export const SUFFIXES = LANES.map((lane) => lane.suffix).filter(Boolean)
   .sort((a, b) => b.length - a.length);
 
-/** Calls that pull a child process in through a test helper. */
-const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed)\s*\(/;
+/**
+ * Calls that pull a child process in through a test helper. A helper that boots
+ * the real host belongs here even when its callers never mention `spawn`: the
+ * lane a suite belongs to follows the product it drives, not the file that
+ * happens to own the `spawn` call.
+ */
+const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed|bootAndReplay)\s*\(/;
 /** Direct child-process use, static import or dynamic import. */
 const CHILD_PROCESS = /from\s+['"](?:node:)?child_process['"]|import\(\s*['"](?:node:)?child_process['"]\s*\)/;
 

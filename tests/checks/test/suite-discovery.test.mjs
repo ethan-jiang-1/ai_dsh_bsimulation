@@ -53,6 +53,9 @@ test('a spec that spawns is a misdeclaration, in code or through a helper', () =
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process');
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'const r = bsim(["--help"])'), 'calls bsim()');
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()');
+  // A shared driver that boots the real host is a spawn door too, even though
+  // the suite body never mentions `spawn`: the lane follows the product.
+  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'await bootAndReplay(home, workspace)'), 'calls bootAndReplay()');
   // Comments are stripped: quoting the pattern is not spawning.
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', '// spawnSync("node")'), null);
   // The e2e lane exists precisely for this; the same body is legal there.
@@ -79,6 +82,10 @@ test('an e2e suite that never spawns is a misdeclaration', () => {
   );
   assert.equal(
     misdeclaration('tests/lib/method/md.e2e.mjs', "import { spawnSync } from 'node:child_process'"),
+    null,
+  );
+  assert.equal(
+    misdeclaration('tests/evidence/x.e2e.mjs', "import { bootAndReplay } from '../helpers/snapshot-replay.mjs'\nawait bootAndReplay(home, workspace, { fixture });"),
     null,
   );
 });
