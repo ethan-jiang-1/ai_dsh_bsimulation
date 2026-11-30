@@ -9,7 +9,7 @@ Every `reference/...` file named by a shipped preset prompt, Lead skill, or scaf
 - **WHEN** the Lead persona names a run-relative reference file such as `reference/COMMUNICATION.md`
 - **THEN** the same sentence declares it as the run's file for after the case exists and names the pre-case fallback (the `start` skill's H0 card skeleton), and the named file exists in the shipped run templates
 
-#### Scenario: Worker prompts, skills, and manuals name only run-shipped reference files
+#### Scenario: Worker personas, Lead skills, and scaffold manuals name only run-shipped reference files
 
 - **WHEN** the four worker personas, the Lead skills, and the scaffold manuals name a `reference/...` file
 - **THEN** each named file exists in the shipped run templates the init command copies into every case

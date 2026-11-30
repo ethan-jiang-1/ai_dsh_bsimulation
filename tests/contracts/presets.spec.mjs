@@ -35,10 +35,14 @@ test('every reference/... path named by a preset prompt resolves in the installe
   for (const role of ['lead', 'analyst', 'critic', 'panelist', 'validator']) {
     surfaces.push({ where: `presets/${role}/preset.patch.yml`, text: preset(role), preCase: role === 'lead' });
   }
-  const skillsDir = path.join(root, 'packages/bizsim-pack/presets/lead/skills');
-  for (const skill of fs.readdirSync(skillsDir)) {
-    const file = path.join(skillsDir, skill, 'SKILL.md');
-    if (fs.existsSync(file)) surfaces.push({ where: `presets/lead/skills/${skill}/SKILL.md`, text: fs.readFileSync(file, 'utf8'), preCase: false });
+  const presetsDir = path.join(root, 'packages/bizsim-pack/presets');
+  for (const role of fs.readdirSync(presetsDir)) {
+    const skillsDir = path.join(presetsDir, role, 'skills');
+    if (!fs.existsSync(skillsDir)) continue;
+    for (const skill of fs.readdirSync(skillsDir)) {
+      const file = path.join(skillsDir, skill, 'SKILL.md');
+      if (fs.existsSync(file)) surfaces.push({ where: `presets/${role}/skills/${skill}/SKILL.md`, text: fs.readFileSync(file, 'utf8'), preCase: false });
+    }
   }
   for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
     surfaces.push({ where: `scaffold/${name}`, text: fs.readFileSync(path.join(root, 'packages/bizsim-pack/scaffold', name), 'utf8'), preCase: false });
