@@ -7,7 +7,6 @@ type: 未定
 # Issue: No pack-declarable default transcript detail level for business readers (reasoning/process-detail visibility is a host user preference)
 
 ## 问题与期望结果
-## 问题与期望结果
 
 2026-11-30 实证（BUG-328 症状 b 半）：zh 业务会话的 `对话` 页直接显示英文 reasoning/过程明细；其可见性是宿主用户偏好（`ui-chat/src/client/presentation-policy.ts:23-52`：compact 隐藏 `liveProcessDetail`/`settledReasoningPreview`，standard/detailed 显示），pack 无法为业务 profile 声明默认档。
 

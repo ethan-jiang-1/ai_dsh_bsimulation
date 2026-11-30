@@ -7,7 +7,6 @@ type: 未定
 # Issue: No preset-level knob to forbid or clamp a per-call ask timeout override (the timed schema still invites -1)
 
 ## 问题与期望结果
-## 问题与期望结果
 
 `tool-ask-user` 的 preset Config 只有 `mode`/`timeout` 两个旋钮（`src/index.ts:16-26`）；timed 模式允许每次调用覆盖 timeout（`timed.ts:192`：`args.timeout ?? defaultTimeout`），`-1` = 无限阻塞（`timed.ts:203`），且 schema 文案引导 "Use -1 only when an answer is required"（`timed.ts:147`）。Loader patch 不能改工具 input schema，`PreToolDecision` 不能改参（`docs/subsystems/tools.md:398-428`）。
 

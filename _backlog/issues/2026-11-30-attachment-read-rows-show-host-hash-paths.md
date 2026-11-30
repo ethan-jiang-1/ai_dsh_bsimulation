@@ -7,7 +7,6 @@ type: 未定
 # Issue: Conversation read rows show content-addressed attachment paths to business readers; display the leaf filename form
 
 ## 问题与期望结果
-## 问题与期望结果
 
 2026-11-30 实证（BUG-328 症状 b 半）：`对话` 页的 `读取` 行显示 `~/…/attachments/v1/files/<sha前2>/<sha>/<原文件名>` —— 业务读者看到的是宿主内容寻址哈希目录，不是自己那份文件名形态。机制（vendor 源）：`ui-tool/src/client/tool/models/tool-call-model.ts:257-261` 的 `argumentSummary` 用 `abbreviateHomePath(relativizeToCwd(...))`；附件的存储路径本身含真实文件名（`attachment-local/src/file-store.ts:68-77`）。
 

@@ -115,6 +115,7 @@ CLI 回合与系统提示，都不经过 Web composer。这是**空间**缺口�
 ## 修好判据
 
 - 永久回归: `tests/contracts/presets.spec.mjs` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout
+  （落地时从 AgentLoop 用例改指本用例：prove-red 的一次性 worktree 不物化 vendor 子模块、跑不了 agent-loop 套件；deny 半的红证据保留为接线缺失时的实测先红 + `tests/lib/host/dsh-agent-loop-host.spec.mjs` 的常驻用例，评审子代理已在 worktree 中实证其回退必红）
 - boundary: 提问卡回答路径不变；无挂起提问时的 steering 不变；定时提问在 deadline 返回 `pending`；附件不丢（inbox 持久）；`tests/contracts/presets.spec.mjs :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout` 锁住 preset 行（timed + 有限预算）与提示规则；composer 绑定与附件入卡 = vendor gap → `_backlog/issues/`。
 
 ## 红绿证据

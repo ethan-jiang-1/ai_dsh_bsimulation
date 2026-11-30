@@ -67,7 +67,8 @@ export function askTimeoutDecision(toolName, args = {}) {
   };
 }
 
-export function webEgressDecision(runDir, toolName, args = {}) {  if (!WEB_TOOLS.has(toolName)) return null;
+export function webEgressDecision(runDir, toolName, args = {}) {
+  if (!WEB_TOOLS.has(toolName)) return null;
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
 
   const stateRes = readJsonObject(runDir, 'state.json');
