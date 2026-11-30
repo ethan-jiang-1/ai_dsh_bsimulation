@@ -1,7 +1,11 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-11-30
 type: Feature
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:f05d6ca0-2e85-4db7-824e-85b2c8102bb2
+review_note: AC1: merged 2 ADDED requirements into openspec/specs/agent/orchestration/spec.md (8->10, repo 138->140) via standard OpenSpec delta+archive; AC2: extended tests/contracts/carrier-consistency.spec.mjs (7->11) importing live COMMANDS/GATES across all 5 presets, 11 skills, 40 scaffold docs with negative falsifiers; AC3: updated docs/reference/spec-trace.md replacing remaining human: rows with L1+L2 deterministic proofs (0 human: rows repo-wide, 140/140 post-archive); AC4: verified npx openspec validate --all --strict, pnpm verify:fast, pnpm test:checks, and pnpm test:spec all green
 ---
 
 # Issue: 补齐 DSH 模型可见面 agent/orchestration 契约与代码/提示词双轨同步验证
@@ -17,7 +21,7 @@ DSH 插件真正上线运行的智能体由“确定性软件面”与“模型�
 
 ## 当前情况
 
-- 依赖 Issue 3（[`2026-11-30-openspec-specs-controlled-rebaseline.md`](../_archive/issues/2026-11-30-openspec-specs-controlled-rebaseline.md)，已结）完成 `agent/orchestration` 建域后紧接推进。
+- 依赖 Issue 3（[`2026-11-30-openspec-specs-controlled-rebaseline.md`](2026-11-30-openspec-specs-controlled-rebaseline.md)，已结）完成 `agent/orchestration` 建域后紧接推进。
 
 ## 未决问题
 
@@ -45,3 +49,7 @@ DSH 插件真正上线运行的智能体由“确定性软件面”与“模型�
 - why_this_many: 单一能力域 `agent/orchestration` 的 2 条新增契约及对应 L1/L2 双轨验证测试，完全落入健康变更包络内（1 域、2 需求）。
 - not_split_because: 契约补齐与双轨同步测试共同证明同一模型可见面能力，拆开会造成无测试证明的空契约。
 - landing_order: 1/1（Phase 2 第 2 步，收官实战验收）
+
+## 落地关联
+
+- change: `agent-surface-spec-and-dual-track-sync` (archived 2026-11-30)

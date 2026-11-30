@@ -12,7 +12,7 @@ review_note: AC1: checks/gates/openspec.mjs#isShippedPackPath + tests/checks/gat
 
 ## 问题与期望结果
 
-`openspec/config.yaml` 仅是 prompt-time guidance，不能替代 CI 确定性拦截。当前仓库硬门禁存在 4 处结构缺口（详见研究题 [`diagnosis-and-guardrails.md`](../../research/2026-11-30-openspec-specs-truth-and-governance/diagnosis-and-guardrails.md)）：
+`openspec/config.yaml` 仅是 prompt-time guidance，不能替代 CI 确定性拦截。当前仓库硬门禁存在 4 处结构缺口（详见研究题 [`diagnosis-and-guardrails.md`](../research/2026-11-30-openspec-specs-truth-and-governance/diagnosis-and-guardrails.md)）：
 
 1. [`checks/gates/openspec.mjs`](../../checks/gates/openspec.mjs) 中 `skipSpecsRuntimeErrors` 与 `isCoreImpactFile` 只拦 `packages/bizsim-pack/src/`，**彻底放行 `presets/`、`skills/`、`scaffold/`、`scripts/bsim/`、`cordis.patch.yml`**，导致改提示词/技能可悄悄跳过 OpenSpec；
 2. 禁止 `src/` 用 `skip_specs: true` 与 `openspec/methods/bug-fix.md` “修 bug 不得改契约”正面打架，倒逼修 bug 的 Coding Agent 往主 Spec 塞大量微 `ADDED Requirement`；

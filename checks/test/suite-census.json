@@ -387,7 +387,7 @@
     },
     "tests/contracts/carrier-consistency.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 11
     },
     "tests/contracts/checks-layout.spec.mjs": {
       "lane": "spec",

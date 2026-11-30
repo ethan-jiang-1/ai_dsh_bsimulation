@@ -12,7 +12,7 @@ review_note: AC1: rebuilt openspec/specs into 5 domains / 17 nested caps / 138 r
 
 ## 问题与期望结果
 
-当前 `openspec/specs/` 经 381 次归档迭代后膨胀至 13 域、327 条 Requirement、7,451 行，出现四类严重病灶（详见证据 [`rebaseline-mapping.md`](../../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md)）：
+当前 `openspec/specs/` 经 381 次归档迭代后膨胀至 13 域、327 条 Requirement、7,451 行，出现四类严重病灶（详见证据 [`rebaseline-mapping.md`](../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md)）：
 
 1. 4 个巨兽（`run-protocol` 82 条、`cockpit` 77 条、`deployment` 38 条、`run-gates` 37 条）占 73% 篇幅，`T-017` 长期未执行；
 2. 混入 7 条非产品需求（`run-gates` 5 条仓库 AST lint/`strictNullChecks`/`Bug-227..247` + `run-protocol` 2 条内部 TS 类型约定）与大量 React/CSS 内部实现符号；
@@ -23,7 +23,7 @@ review_note: AC1: rebuilt openspec/specs into 5 domains / 17 nested caps / 138 r
 
 ## 当前情况
 
-- 327/327 条逐条处置台账已完成程序化零遗漏核验，详见 [`rebaseline-mapping.md`](../../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md)；
+- 327/327 条逐条处置台账已完成程序化零遗漏核验，详见 [`rebaseline-mapping.md`](../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md)；
 - 依赖 Phase 1（Issue 1 + Issue 2）先落地（提供递归扫描、反污染与容量门禁底座）。
 
 ## 未决问题

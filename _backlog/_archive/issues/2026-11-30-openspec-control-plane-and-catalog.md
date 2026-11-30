@@ -12,7 +12,7 @@ review_note: AC1: openspec/config.yaml rules.specs+context+ops verified via open
 
 ## 问题与期望结果
 
-结合研究题 [`2026-11-30-openspec-specs-truth-and-governance`](../../research/2026-11-30-openspec-specs-truth-and-governance/README.md) 对 DSH 插件双面架构与 `@fission-ai/openspec@2.1.1` 源码的核验，当前 `openspec/` 控制面存在 4 处结构性断点：
+结合研究题 [`2026-11-30-openspec-specs-truth-and-governance`](../research/2026-11-30-openspec-specs-truth-and-governance/README.md) 对 DSH 插件双面架构与 `@fission-ai/openspec@2.1.1` 源码的核验，当前 `openspec/` 控制面存在 4 处结构性断点：
 
 1. [`openspec/config.yaml`](../../openspec/config.yaml) 写了 `rules.proposal`/`design`/`tasks`，唯独**空白 `rules.specs`**（导致 delta 编写与 inline sync 合并失去最重要的契约约束），且 `context` 塞入 6.3KB 流程细则却未写清 DSH 插件“确定性软件面 + 模型可见面”双面本质与主 Spec 红线；
 2. [`openspec/schemas/bizsim/schema.yaml`](../../openspec/schemas/bizsim/schema.yaml) 的 DAG 仍是 `design.requires: [proposal]`（`specs` 与 `design` 并行，未把契约置于设计之前），`specs` 指令仍沿用通用 CSV 样板，且 [`templates/spec.md`](../../openspec/schemas/bizsim/templates/spec.md) 只给 `## ADDED Requirements`，心理诱导 Coding Agent 不断追加而非 `MODIFIED`/`REMOVED`；
@@ -24,11 +24,11 @@ review_note: AC1: openspec/config.yaml rules.specs+context+ops verified via open
 ## 当前情况
 
 - 活卡 0，active change 0；`openspec validate --all --strict` 与 `pnpm verify:fast` 绿；
-- 详尽诊断见 [`diagnosis-and-guardrails.md`](../../research/2026-11-30-openspec-specs-truth-and-governance/diagnosis-and-guardrails.md)。
+- 详尽诊断见 [`diagnosis-and-guardrails.md`](../research/2026-11-30-openspec-specs-truth-and-governance/diagnosis-and-guardrails.md)。
 
 ## 未决问题
 
-- 无未决问题；目标架构已在 [`rebaseline-mapping.md`](../../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md) 定性。
+- 无未决问题；目标架构已在 [`rebaseline-mapping.md`](../research/2026-11-30-openspec-specs-truth-and-governance/rebaseline-mapping.md) 定性。
 
 ## 下一步
 
