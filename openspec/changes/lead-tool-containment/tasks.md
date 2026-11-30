@@ -16,13 +16,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-326 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-326-lead-fishes-host-home-for-missing-bp` 红→绿。
-- [ ] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
+- [x] 3.1 BUG-326 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-326-lead-fishes-host-home-for-missing-bp` 红→绿。
+- [x] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 卡内 `## 症状` 已记录 2026-11-30 实测的三条命令与 76 秒时间线；修复后行为面由冻结 sidecar + presets.spec 结构断言承载，检测面由 trajectory-diagnose 的录制回合用例承载。
-- [ ] 4.2 Falsifier: 反向补丁（谓词回退 + 技能/persona 句删除）→ 1.1/1.2/1.3 全红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
+- [x] 4.2 Falsifier: 反向补丁（谓词回退 + 技能/persona 句删除）→ 1.1/1.2/1.3 全红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
 
 ## Delivery Record
 

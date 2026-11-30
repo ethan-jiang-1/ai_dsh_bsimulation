@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P1
 fix: lead-tool-containment
@@ -108,8 +108,53 @@ boundary：人类明确给出的绝对路径必须仍可读（`start` 技能第 
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: 实现前三用例各红 1 条——`node --import ./checks/test/preload.mjs --test --test-name-pattern "searches the host home tree" tests/lib/evidence/trajectory-diagnose.spec.mjs` → `not ok 1`（`expected three host-home-fishing smells, got: []`）；同批 `tests/lib/host/host-trace-log.spec.mjs :: detectRuntimeToolSmells flags host-home searches and spares the pack's own shipped files` → `not ok 1`；`tests/contracts/presets.spec.mjs :: the start skill asks for missing BP material instead of scanning the filesystem` → `not ok 1`（`the branch must name the missing items`）。
+- 后绿: 实现后三用例全绿；`pnpm test:spec` 全绿；`BSIM_SNAPSHOT_REFRESH=1` 重写 lead-short sidecar（diff 仅启动路由一句）；`pnpm surface:record`（lead patchBytes 5534→5645/6200）；`pnpm test` 222 files / 1982 cases（仅 release 镜像用例待 artifact 重切）；`pnpm verify`（typecheck JSDoc 修正后）全绿。
+- 变异: `pnpm backlog:prove-red BUG-326-lead-fishes-host-home-for-missing-bp`（反向补丁见下——两个谓词体回退后：home 扫描重新盲、包内读取重新误报，永久回归必须红）
+
+```diff
+diff --git a/packages/bizsim-pack/src/host/trace-log.mjs b/packages/bizsim-pack/src/host/trace-log.mjs
+index 843fc434..a340d9a6 100644
+--- a/packages/bizsim-pack/src/host/trace-log.mjs
++++ b/packages/bizsim-pack/src/host/trace-log.mjs
+@@ -37,7 +37,7 @@ const PACK_ASSET_PREFIX_RE = /node_modules[/\\](?!dsh-bizsim-pack[/\\]src[/\\])d
+ /** True when a path or command fishes in the vendor or dependency source trees. */
+ export function isSourceTreeFishing(text) {
+   if (typeof text !== 'string' || text === '') return false;
+-  return SOURCE_FISHING_RE.test(text.replace(PACK_ASSET_PREFIX_RE, '<bizsim-pack>'));
++  return SOURCE_FISHING_RE.test(text);
+ }
+ 
+ const HOME_SEARCH_RE = /\b(?:find|grep|rg|fd|fdfind|ag)\b/;
+@@ -52,23 +52,7 @@ const ABS_PATH_TOKEN_RE = /(?<![\w.~-])(\/[^\s"'`;&|)<>]+)/g;
+  * @param {{ homeRoot?: string | null, allowedRoots?: string[] }} [options]
+  */
+ export function isHomeFishingBash(command, { homeRoot, allowedRoots = [] } = {}) {
+-  if (typeof command !== 'string' || command === '') return false;
+-  if (typeof homeRoot !== 'string' || homeRoot === '') return false;
+-  if (!HOME_SEARCH_RE.test(command)) return false;
+-  const home = homeRoot.replace(/[/\\]+$/, '');
+-  const normalized = command
+-    .replaceAll('${HOME}', home)
+-    .replaceAll('$HOME', home)
+-    .replaceAll('~', home);
+-  const allowed = allowedRoots
+-    .filter((item) => typeof item === 'string' && item !== '')
+-    .map((item) => item.replace(/[/\\]+$/, ''));
+-  for (const match of normalized.matchAll(ABS_PATH_TOKEN_RE)) {
+-    const candidate = match[1];
+-    if (!candidate.startsWith(home)) continue;
+-    if (allowed.some((root) => candidate === root || candidate.startsWith(`${root}/`) || candidate.startsWith(`${root}\\`))) continue;
+-    return true;
+-  }
++  // pre-fix behavior: host-home searches were invisible to the smell set
+   return false;
+ }
+ export const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
+```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `lead-tool-containment`
+- 系统路径: `packages/bizsim-pack/src/host/trace-log.mjs`（谓词唯一 owner：`isSourceTreeFishing` 掩包资产 + `isHomeFishingBash` home 扫描检测；观察器贯穿 homeRoot/allowedRoots）、`packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`（`detectSessionSmells` 改用共享谓词、session 捕获 `cwd`、两个入口贯穿 allowedRoots）、`packages/bizsim-pack/presets/lead/preset.patch.yml`（启动路由边界句）、`packages/bizsim-pack/presets/lead/skills/start/SKILL.md`（1b 缺材料分支）、`snapshots/session/lead-short/system-prompt.expected.md` + `snapshots/surface/assembled.json`（同步刷新）
+- 同类扫过: 全仓 `SOURCE_FISHING_RE` 引用面扫过——运行时观察（trace-log）与事后诊断（trajectory-diagnose）两处调用点都改经共享谓词，无第三份拷贝；`vendor/dsh` 与其他 `node_modules`、包内 `src/` 的既有入账用例保持不变（`tests/lib/host/host-trace-log.spec.mjs` 既有 fishing 用例、`tests/lib/evidence/trajectory-diagnose.spec.mjs` 既有 smell 断言均绿）；read 工具的越界绝对路径读取不入账（人类显式路径无法机械区分，boundary 保留给行为层）。
