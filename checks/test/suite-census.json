@@ -483,7 +483,7 @@
     },
     "tests/contracts/executive-language.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/contracts/host-exports.spec.mjs": {
       "lane": "spec",

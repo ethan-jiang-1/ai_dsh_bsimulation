@@ -23,7 +23,9 @@ There is no case yet. Do not create one before the human confirms.
    echoed. `evidence` and `output` feed the posture; `auto` lets you derive.
    The same file carries `locale` (`zh` or `en`), the interface language the
    client last observed. The delivery language follows the interface: `en`
-   locale → English prose, `zh` → Chinese. `bsim init` resolves it itself in
+   locale → English prose, `zh` → Chinese. It also governs tool-call
+   descriptions and inter-step narration from the very first command: write
+   those in the resolved delivery language, keeping commands and paths as-is. `bsim init` resolves it itself in
    this order — explicit `--language` > recorded `locale` > `zh` — so never
    guess it from the BP or the UI copy you happen to see. If the file has no
    `locale`, the H0 card must say the delivery language falls back to `zh`.

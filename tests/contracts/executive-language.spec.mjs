@@ -60,3 +60,31 @@ test('the Lead names the communication reference', () => {
   const manual = read(WORKSPACE_MANUAL);
   assert.match(manual, /COMMUNICATION\.md/u, 'the case manual detail index does not name the communication reference');
 });
+
+test('model-produced surfaces follow the case delivery language in every persona prompt', () => {
+  for (const preset of PRESETS) {
+    const text = read(path.join(PRESET_DIR, preset, 'preset.patch.yml'));
+    assert.match(
+      text,
+      /含工具调用 description/u,
+      `${preset} language rule must name tool-call descriptions (the host renders them verbatim)`,
+    );
+    assert.match(
+      text,
+      /步骤间叙述/u,
+      `${preset} language rule must name inter-step narration`,
+    );
+  }
+  const lead = read(path.join(PRESET_DIR, 'lead', 'preset.patch.yml'));
+  assert.match(
+    lead,
+    /建案前读 `runs\/_run-settings\.json` 的 locale/u,
+    'the Lead must resolve the pre-case delivery language from the workspace locale',
+  );
+  const reference = read(REFERENCE);
+  assert.match(
+    reference,
+    /工具调用 description/u,
+    'the shipped communication reference must carry the tool-description shape rule',
+  );
+});

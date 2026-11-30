@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P2
-fix: none
+fix: model-copy-follows-delivery-language
 ---
 
 # BUG-328: the conversation renders raw harness actions and host paths to the business reader
@@ -51,18 +51,27 @@ Inspect runs and raw materials dirs
 
 ## 根因
 
-暂定（调查中）：三层都没管这条缝——
+已定性（差分定位，2026-11-30 深查 vendor 渲染层 + 我方 persona/skill/契约面）。症状按 owner 切成两半：
 
-1. **模型**：bash/read 的 `description` 用英文写，reasoning 也是英文；persona 只有一句泛泛的
-   "面向用户的文字"，没有点名"工具描述与阶段简报必须用交付语言"。
-2. **客户端**：`对话` 直接渲染宿主的工具卡（工具名 + 描述 + 参数），没有把附件换成文件名、
-   没有把内部路径折叠，也没有给业务读者一个替代的进度面（`决策` 只管 brief）。
-3. **文案契约**：`cockpit-copy` 管的是客户端字典，没有一条覆盖"模型产出的工具描述 / reasoning"。
+**(a) 模型产出文案（我方可修）**：宿主把工具 `description` 参数与 reasoning **逐字**渲染进 `对话`
+（`tool-call-model.ts` 的 `SUMMARY_KEYS`/`argumentSummary`；`terminal-card-model.ts` "preserving
+Tool-authored shell commands and descriptions verbatim"；`packages/client/AGENTS.md:121` "Keep
+user/model/wire data … verbatim"）——这是宿主设计规则，不是缺陷，宿主永远不会翻译模型文本；
+所以中文的工具描述只能来自模型。而我方 persona 只有"面向用户的文字用案件的交付语言"一句，
+没有点名**工具调用 description、思考/reasoning、步骤间叙述**这三个面；`start` 技能只在第 3/4 步
+把语言解析结果用于 H0 卡；宿主 bash 工具 schema 自身用英文描述参数
+（`tool-bash/src/index.ts:375`），进一步把模型推向英文。
 
-boundary：工程读者仍要能在 `轨迹`（或 `技术明细`）里看到原样命令与路径；`决策` 与右栏不受影响；
-错误仍要可诊断（不能只留一句"出错了"）。
+**(b) 宿主渲染（vendor gap → issue）**：附件读取行显示缩略的宿主内容寻址路径
+（`abbreviateHomePath(relativizeToCwd(...))`，哈希目录包着真实文件名）——提示层无法改变 read 工具
+需要的真实路径；reasoning/过程明细的可见性是宿主用户偏好（`presentation-policy.ts`），
+pack 无法声明默认档。两者都需宿主改动，vendor 只读 → 开 issue 卡。
 
-证伪：若同一条中文 persona 下，工具描述与 reasoning 稳定输出中文，则第 1 条不成立。
+boundary：工程读者仍要能在 `轨迹`/`技术明细` 里看到原样命令与路径（宿主逐字渲染恰好保证这一点）；
+`决策` 与右栏不受影响；错误仍要可诊断；附件文件名本身已在路径尾部（宿主设计），缺的是"只显示文件名"的形态。
+
+证伪：反向补丁删掉 persona 的枚举句 → executive-language 契约用例红；若修复后同场景 live 会话
+工具描述仍稳定英文，则 (a) 的机制不成立（live 面属 `已落修` 后的真实使用回归，不在确定性证据内）。
 
 ## 复现
 
@@ -87,8 +96,8 @@ boundary：工程读者仍要能在 `轨迹`（或 `技术明细`）里看到原
 
 ## 修好判据
 
-- 永久回归: 待建 —— 一条回放/契约用例：zh 会话渲染出的工具描述与阶段简报为中文，附件显示为文件名而非宿主路径；最迟在 `已落修` 时存在
-- boundary: `轨迹` / `技术明细` 仍保留原样命令与路径；`决策`、右栏、brief 排版不变；错误仍可诊断。
+- 永久回归: `tests/contracts/executive-language.spec.mjs` :: model-produced surfaces follow the case delivery language in every persona prompt
+- boundary: `轨迹` / `技术明细` 仍保留原样命令与路径（宿主逐字渲染保证）；`决策`、右栏、brief 排版不变；错误仍可诊断；(b) 半（附件文件名形态、transcript 默认档）转 vendor-gap issue，不在本卡内修。
 
 ## 红绿证据
 
