@@ -49,8 +49,25 @@ export function shellEgressDecision(runDir, toolName, args = {}) {
   return { kind: 'deny', reason: `shell access denied: ${label}; only the case CLI (./bin/bsim) may run` };
 }
 
-export function webEgressDecision(runDir, toolName, args = {}) {
-  if (!WEB_TOOLS.has(toolName)) return null;
+/**
+ * The unbounded-ask guard (BUG-325): a blocking `-1` ask parks the turn
+ * forever — the composer answer splices to next-step and no step boundary
+ * ever arrives. The preset's timed mode returns `pending` at the 600s
+ * deadline, so an indefinite override is denied with the remedy; the model
+ * re-calls without `timeout` and the row-level budget applies. Run-
+ * independent: the incident's asks ran at H0, before any case existed.
+ */
+export function askTimeoutDecision(toolName, args = {}) {
+  if (toolName !== 'ask_user_question') return null;
+  const timeout = args?.timeout;
+  if (timeout !== -1 && timeout !== '-1') return null;
+  return {
+    kind: 'deny',
+    reason: "ask_user_question timeout -1 is refused: an unbounded ask parks the turn and strands the queued answer; call it without timeout so the preset's 600s timed budget returns pending",
+  };
+}
+
+export function webEgressDecision(runDir, toolName, args = {}) {  if (!WEB_TOOLS.has(toolName)) return null;
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
 
   const stateRes = readJsonObject(runDir, 'state.json');

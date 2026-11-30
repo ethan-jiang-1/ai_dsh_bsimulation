@@ -266,3 +266,15 @@ test('lead skills clarify one-way send_message, forbid bash sleep polling, and a
   }
   assert.match(simulateSkill, /route[\s\S]*VALIDATE|validator.*fix|ask.*validator/i);
 });
+
+test('the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout', () => {
+  const lead = preset('lead');
+  const row = lead.match(/- id: tool-ask-user\n[\s\S]*?timeout: ([^\n]+)/);
+  assert.ok(row, 'the Lead must configure tool-ask-user with a timeout row');
+  const timeout = Number(row[1].trim());
+  assert.ok(Number.isInteger(timeout) && timeout > 0, `the ask budget must be a finite positive budget, got ${row[1].trim()}`);
+  assert.match(lead, /mode: timed/, 'the ask tool must run in timed mode');
+  assert.match(lead, /Ask 一律不传 `timeout`/, 'the persona must forbid per-call timeouts on asks');
+  const start = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
+  assert.match(start, /Never pass `timeout` to `ask_user_question`/, 'the H0 skill must forbid per-call timeouts on asks');
+});

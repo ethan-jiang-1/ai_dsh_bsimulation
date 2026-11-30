@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P1
-fix: none
+fix: bounded-checkpoint-asks
 ---
 
 # BUG-325: a pending blocking ask strands the user's next message and attachment
@@ -66,7 +66,13 @@ Lead 这一侧又按自身规则 `pending Ask 不推进、不写 state`（`packa
 
 ## 根因
 
-暂定（调查中，三条候选都在同一条缝上，需差分定位）：
+已定性（差分定位 2026-11-30：三个候选**全部属实**，角色不同）。挂起 = 候选1∘候选3（composer 无绑定 ∘ next-step 只在步界消费）把消息钉死在 inbox，候选2（模型对两次 Ask 都传了 `timeout: -1`）把"钉死"变成"永久"：
+
+1. **客户端（vendor）**：Web composer 在挂起提问期间照常收文字与附件，提交后不绑定到提问——`submission-policy.ts` 只看 `running`/`steeringAvailable`，从不看 `pendingInteraction`；提问卡收选项+自由文本但不收附件；`kind: answer_to_pending_question` 只在宿主 `answer` Remote 里铸造，且它**拒绝 open 调用**。所以输入框的 BP 答案只能走 steering（seq 160 实证 `target=next-step`）。
+2. **调用方式（模型可用 `-1` 覆盖）**：preset 配 `mode: timed`+`timeout: 600`，但 timed schema 允许每次调用传 `timeout`（`args.timeout ?? defaultTimeout`），`-1` = 无限阻塞等待（`timed.ts:203`），schema 甚至引导 "Use -1 only when an answer is required"。600s 到点会返回 `{"pending":true}` 让回合继续并消费排队消息——`-1` 把它变成永不。无任何 preset 层旋钮可以禁止（Config 只有 mode/timeout；Loader 不能改工具 schema；PreToolDecision 不能改参但**可以 deny**）。
+3. **宿主 inbox（vendor by-design）**：`steer → next-step`，只在步界消费；阻塞的工具调用让步界永不到来（README："An active tool wait must finish before the agent can read them"）。
+
+boundary：经提问卡提交的回答照旧生效（waterfall/answer Remote）；无挂起提问时的 steering 照旧；定时 Ask 在 deadline 返回 pending；附件不丢（inbox 持久、步界消费）。
 
 1. **客户端**：挂起提问期间输入框仍然接收文字与附件，提交后没有绑定到提问（本应是
    `kind: answer_to_pending_question`，或直接拒绝并给出"等待你回答"的状态）。
@@ -108,8 +114,8 @@ CLI 回合与系统提示，都不经过 Web composer。这是**空间**缺口�
 
 ## 修好判据
 
-- 永久回归: 待建 —— 一条客户端/回放用例："挂起提问期间从输入框提交的消息要么成为该提问的回答，要么被明确拒绝并显示'等待你回答'"；最迟在 `已落修` 时存在
-- boundary: 提问卡回答路径不变；无挂起提问时的 steering 不变；定时提问在 deadline 返回 `pending`；附件不丢。
+- 永久回归: `tests/lib/host/dsh-agent-loop-host.spec.mjs` :: an unbounded ask_user_question timeout is denied and the turn keeps a step boundary
+- boundary: 提问卡回答路径不变；无挂起提问时的 steering 不变；定时提问在 deadline 返回 `pending`；附件不丢（inbox 持久）；`tests/contracts/presets.spec.mjs :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout` 锁住 preset 行（timed + 有限预算）与提示规则；composer 绑定与附件入卡 = vendor gap → `_backlog/issues/`。
 
 ## 红绿证据
 

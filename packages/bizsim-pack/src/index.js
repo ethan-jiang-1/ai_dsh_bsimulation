@@ -6,7 +6,7 @@
  * `bizsim-hitl-answerer` row in cordis.patch.yml.
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
-import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
+import { askTimeoutDecision, shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 import { installCredentialInheritance } from './host/credentials.mjs';
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs';
@@ -196,6 +196,21 @@ export function apply(ctx, config = {}) {
   // A v2+ run with a restricted/secret source denies web tools for every role;
   // the analyst/critic also lose the tool face, so this is the second half.
   ctx.on('tools/pre-execute', async (exec, next) => {
+    // The unbounded-ask guard runs before the run gate: the incident's `-1`
+    // asks (BUG-325) fired at H0, before any case existed.
+    const askDecision = askTimeoutDecision(typeof exec?.name === 'string' ? exec.name : '', exec?.arguments);
+    if (askDecision) {
+      const askSessionId = typeof exec?.agent?.session?.header?.id === 'string'
+        ? exec.agent.session.header.id
+        : null;
+      emitHostTrace(ctx, 'bizsim:hitl', 'warn', {
+        kind: 'ask.unbounded.deny',
+        sessionId: askSessionId,
+        tool: 'ask_user_question',
+        reason: askDecision.reason,
+      });
+      return askDecision;
+    }
     const runDir = sessionDirectoryOf(ctx, exec?.agent);
     if (typeof runDir !== 'string') return next();
     const decision = shellEgressDecision(runDir, exec.name, exec.arguments)

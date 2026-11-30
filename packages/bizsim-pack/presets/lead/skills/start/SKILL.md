@@ -51,7 +51,9 @@ There is no case yet. Do not create one before the human confirms.
    (`evidence`, `output`, and any custom requirement in its `note`), the
    research preview (if a decision-critical fact is missing, an approved URL
    batch), the BP summary + top gaps, and a stop option. Recommended option
-   first.
+   first. Never pass `timeout` to `ask_user_question` — the preset's 600s
+   timed budget returns pending at the deadline; an unbounded ask strands the
+   queued answer.
 5. On stop: say what is missing, call `update_goal complete` with note "H0 stopped; no case", and stop. Create nothing; do not leave the run goal active.
 6. On confirm, create the case once, from the BP you read. **Create before
    reading any Basis, evidence, or method reference — those belong to the next

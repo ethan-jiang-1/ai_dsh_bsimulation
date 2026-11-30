@@ -137,6 +137,54 @@ test('real DSH AgentLoop: restricted run blocks web_search via tools/pre-execute
   }
 });
 
+test('an unbounded ask_user_question timeout is denied and the turn keeps a step boundary', async () => {
+  const { tmp, logDir, runDir } = makeRun({});
+  const ctx = new Context();
+  let askExecuted = false;
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true });
+    registerSimpleTool(ctx, 'ask_user_question', async () => {
+      askExecuted = true;
+      return { status: 'answered', answers: [] };
+    });
+    const { adapter, seenRequests } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-ask-1', name: 'ask_user_question', args: { question: 'Which material?', options: ['A', 'B'], timeout: -1 } } },
+      { text: 'Ask denied as expected; retrying without a timeout.' },
+    ]);
+    ctx.llm.registerAdapter(['mock'], adapter);
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    });
+    await fiber.await();
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx);
+    await harness.create(
+      sessionMod.SessionId('sess-loop-ask'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    );
+
+    const result = await loaderSmoke.runFixtureTurn(ctx, { task: 'Ask which material' });
+    assert.equal(askExecuted, false, 'an unbounded ask must be denied before execution');
+    assert.equal(result.output, 'Ask denied as expected; retrying without a timeout.');
+    assert.equal(seenRequests.length, 2, 'model receives the deny result and finishes on step 2');
+    const lastToolMsg = JSON.stringify(seenRequests[1].messages.at(-1));
+    assert.match(lastToolMsg, /ask_user_question timeout -1 is refused/);
+    assert.match(lastToolMsg, /without timeout/);
+
+    const logs = readHostLogs(logDir);
+    const deny = logs.find((entry) => entry.name === 'bizsim:hitl' && entry.data?.kind === 'ask.unbounded.deny');
+    assert.ok(deny, 'bizsim-host.jsonl must persist the ask.unbounded.deny record');
+    assert.equal(deny.data.tool, 'ask_user_question');
+  } finally {
+    await ctx.fiber.dispose();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('real DSH AgentLoop: restricted run blocks chained bash while allowing safe ./bin/bsim', async () => {
   const { tmp, logDir, runDir } = makeRun({ restricted: true });
   const ctx = new Context();
