@@ -26,7 +26,7 @@
 - 选层理由: preset 行的最低证据就是结构契约（testing.md "preset / skill / scaffold" 行）——spec 车道断言指针存在性与 Lead 前案回退标记即可红绿；"模型真的收到这句话"由既有 rung-5 冻结面（recorded-turn-replay 逐字断言 sidecar）承载，无需新造更高车道
 - 台阶: 2（行为 spec：preset 结构契约；rung-5 replay 同步刷新为旁证）
 - 外部行为: persona 末句显式声明"建案后读当前 run 的 reference/COMMUNICATION.md；H0 未建案时用 `start` 技能第 4 步的 H0 卡骨架"；注入提示随 sidecar 逐字变化；建案后 run 内 `reference/` 语义不变
-- 影响面: `packages/bizsim-pack/presets/lead/preset.patch.yml`, `tests/contracts/presets.spec.mjs`, `snapshots/session/lead-short/system-prompt.expected.md`, `snapshots/surface/assembled.json`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-327-communication-reference-before-case.md`
+- 影响面: `packages/bizsim-pack/presets/lead/preset.patch.yml`, `tests/contracts/presets.spec.mjs`, `snapshots/session/lead-short/system-prompt.expected.md`, `snapshots/surface/assembled.json`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`, `_backlog/bugs/BUG-327-communication-reference-before-case.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 实现前红——`node --import ./checks/test/preload.mjs --test --test-name-pattern "every reference" tests/contracts/presets.spec.mjs` → not ok（"presets/lead/preset.patch.yml must declare reference/COMMUNICATION.md as the run's file for after the case exists"）；实现后同用例绿；`pnpm test:spec`（surface 快照红 → `pnpm surface:record` 后全绿）；`BSIM_SNAPSHOT_REFRESH=1` 重写 lead-short sidecar；`pnpm test:census`；`pnpm test` 全车道；`pnpm backlog:prove-red BUG-327-…` RED→GREEN
