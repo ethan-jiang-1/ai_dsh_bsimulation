@@ -23,6 +23,17 @@
   config:
     preference: zh
 
+# Business readers open the conversation in compact work details: completed
+# Turns fold, group titles show no command/path detail, and reasoning rows do
+# not preview their first line (D151). This is the ui-chat row's own Config, the
+# same layer as the locale base: the Settings row writes a user's choice to the
+# profile patch, which wins. Only the mode is set; the row's other preferences
+# keep their host schema defaults.
+- id: ui-chat
+  name: '@deepseek-ai/dsh-client-ui-chat'
+  config:
+    transcriptView: compact
+
 # Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
 # New Terminal, and the host Trajectory ledger — a debugging view, not a
 # business surface) on startup without touching any host agent tool or CLI

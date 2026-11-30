@@ -6,6 +6,14 @@ and the tarball name.
 
 ## Unreleased
 
+- **The conversation opens in compact work details.** The bundle sets the
+  `ui-chat` row's `transcriptView: compact` as a base, the same layer as the
+  Chinese locale base: completed Turns fold, step titles show no command or path
+  detail, and reasoning rows do not preview their first line, so a business
+  reader no longer meets English process detail by default. A choice made in
+  Settings → General → work details is written to the profile patch and wins;
+  nothing is removed and the Trajectory ledger is unchanged. Card:
+  `2026-11-30-pack-declarable-transcript-detail-default`.
 - **A new DSH home inherits the user environment's credentials.** Before the Web
   client can ask for a model key, the pack's host half copies the references the
   current home does not resolve from the user's default home

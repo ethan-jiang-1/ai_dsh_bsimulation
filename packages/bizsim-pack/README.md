@@ -22,9 +22,10 @@ the Electron application.
 
 The only publish unit. It contains:
 
-- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer plus the Chinese
-  locale base (`preference: zh`; a profile/user setting wins). It sets no
-  preset default and inserts no `tool-present`;
+- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer, the Chinese
+  locale base (`preference: zh`; a profile/user setting wins), and the compact
+  work-details base (`ui-chat` `transcriptView: compact`; the Settings row wins).
+  It sets no preset default and inserts no `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);

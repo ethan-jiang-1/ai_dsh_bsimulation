@@ -240,6 +240,10 @@ process.exit(result.status ?? 1);
   if (!/preference:\s*'?zh'?\b/.test(config)) {
     throw new Error('standalone profile did not get the Chinese locale base');
   }
+  // D151: a profile with no work-details choice gets the compact bundle base.
+  if (!/transcriptView:\s*'?compact'?\b/.test(config)) {
+    throw new Error('standalone profile did not get the compact work-details base');
+  }
 
   run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
   const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');
@@ -267,7 +271,10 @@ function sharedSmoke(tarball) {
   const env = { DSH_HOME: sharedHome };
   dsh(['--profile', 'shared', '--from-default-profile', 'web', '--dump-config'], env);
   const profile = path.join(sharedHome, 'profiles/shared');
-  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
+  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), [
+    "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n",
+    "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: detailed\n",
+  ].join(''));
   const rowBlock = (text, id) => {
     const lines = text.split('\n');
     const start = lines.findIndex((line) => line === `- id: ${id}`);
@@ -289,6 +296,10 @@ function sharedSmoke(tarball) {
   }
   if (rowBlock(config, 'locale') !== rowBlock(before, 'locale')) {
     throw new Error('shared install changed the locale row');
+  }
+  // D151: a user's work-details choice (profile patch) survives the pack's compact base.
+  if (rowBlock(config, 'ui-chat') !== rowBlock(before, 'ui-chat') || !rowBlock(config, 'ui-chat').includes('transcriptView: detailed')) {
+    throw new Error('shared install overrode the user work-details choice');
   }
   if (/disabled:\s*true/.test(rowBlock(config, 'tool-subagent'))
     !== /disabled:\s*true/.test(rowBlock(before, 'tool-subagent'))) {

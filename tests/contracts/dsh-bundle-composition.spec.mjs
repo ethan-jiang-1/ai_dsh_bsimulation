@@ -132,3 +132,33 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
   assert.equal(userById.get('ui-trajectory')?.disabled, false, 'a user patch must be able to re-enable the tab');
   assert.equal(userById.get('ui-plugin-manager')?.disabled, true, 'the other hidden rows stay hidden');
 });
+
+test('the composed BizSim profile defaults the ui-chat work-details mode to compact and a user patch overrides it', async () => {
+  const { entries, warnings } = await composeWebBundleWithPack();
+  assert.deepEqual(warnings, []);
+  const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
+
+  // D151: like the locale base, the bundle declares the business-reader default
+  // through the ui-chat row Config; the row itself stays enabled.
+  const chat = byId.get('ui-chat');
+  assert.ok(chat, 'upstream ui-chat row must exist');
+  assert.equal(chat.name, '@deepseek-ai/dsh-client-ui-chat');
+  assert.equal(chat.config?.transcriptView, 'compact', 'ui-chat work-details base must be compact');
+  assert.notEqual(chat.disabled, true, 'ui-chat must stay enabled');
+  assert.deepEqual(
+    Object.keys(chat.config ?? {}),
+    ['transcriptView'],
+    'the bundle sets only the work-details mode; the other preferences keep their schema defaults',
+  );
+
+  // Boundary: a user profile patch (where the Settings row writes) wins over
+  // the bundle base for any of the four modes.
+  for (const mode of ['standard', 'detailed', 'verbose']) {
+    const userPatched = await composeWebBundleWithPack([
+      { id: 'ui-chat', name: '@deepseek-ai/dsh-client-ui-chat', config: { transcriptView: mode } },
+    ]);
+    assert.deepEqual(userPatched.warnings, []);
+    const userById = new Map(flattenEntries(userPatched.entries).filter((e) => e.id).map((e) => [e.id, e]));
+    assert.equal(userById.get('ui-chat')?.config?.transcriptView, mode, `a user patch choosing ${mode} must win over the bundle base`);
+  }
+});

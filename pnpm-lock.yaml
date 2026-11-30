@@ -34,6 +34,9 @@ importers:
       '@deepseek-ai/dsh-client-locale':
         specifier: workspace:*
         version: link:vendor/dsh/packages/client/locale
+      '@deepseek-ai/dsh-client-ui-chat':
+        specifier: workspace:*
+        version: link:vendor/dsh/packages/client/ui-chat
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:*
         version: link:vendor/dsh/packages/client/ui-conversation
@@ -127,6 +130,9 @@ importers:
       '@deepseek-ai/dsh-client-locale':
         specifier: '>=0.2.1-rc.5'
         version: link:../../vendor/dsh/packages/client/locale
+      '@deepseek-ai/dsh-client-ui-chat':
+        specifier: '>=0.2.1-rc.5'
+        version: link:../../vendor/dsh/packages/client/ui-chat
       '@deepseek-ai/dsh-persona':
         specifier: '>=0.2.1-rc.5'
         version: link:../../vendor/dsh/packages/preset/persona
