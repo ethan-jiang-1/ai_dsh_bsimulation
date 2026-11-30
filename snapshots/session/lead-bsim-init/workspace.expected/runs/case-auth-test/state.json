@@ -1,0 +1,28 @@
+{
+  "run_id": "case-auth-test",
+  "run_type": "quick_review",
+  "language": "zh",
+  "run_schema_version": 11,
+  "basis_digest_version": 2,
+  "created_with": "dsh-bizsim-pack@0.5.6",
+  "agent_pack": {
+    "name": "dsh-bizsim-pack",
+    "version": "0.5.6",
+    "digest": "{{digest}}",
+    "behaviorDigest": "{{digest}}",
+    "assetsDigest": "{{digest}}"
+  },
+  "pack_accept": null,
+  "migrated_from": null,
+  "phase": "intake",
+  "status": "draft_by_agent",
+  "iteration": 0,
+  "bp_sha256": "{{digest}}",
+  "basis_digest": null,
+  "active_decision": null,
+  "active_candidate": null,
+  "session_id": null,
+  "created_at": "{{time}}",
+  "updated_at": "{{time}}",
+  "revision": 0
+}

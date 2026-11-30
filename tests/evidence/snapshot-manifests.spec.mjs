@@ -159,8 +159,9 @@ test('the replay composition disables the title LLM before it can race the curso
   // `session-title-llm` fires a title request outside the turn loop. With a
   // recorded script it can claim the session's replay cursor and shift every
   // later chunk, so DSH disables it in every replay composition. The guard reads
-  // the replay driver's own patch rows instead of a prose claim.
-  const driver = fs.readFileSync(at('tests/evidence/recorded-turn-replay.e2e.mjs'), 'utf8');
+  // the replay driver's own patch rows instead of a prose claim; the driver is
+  // the shared helper every snapshot suite boots through.
+  const driver = fs.readFileSync(at('tests/helpers/snapshot-replay.mjs'), 'utf8');
   assert.match(driver, /- id: session-title-llm[\s\S]{0,80}disabled: true/, 'the replay patch must disable session-title-llm');
 });
 

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "name": "sample.md",
+  "sha256": "{{digest}}",
+  "captured_at": "{{time}}"
+}

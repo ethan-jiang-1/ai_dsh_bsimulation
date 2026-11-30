@@ -1,0 +1,27 @@
+# EVIDENCE — citation, settlement, sensitivity
+
+- Every material claim cites `B-*`, `D-*`, or a named evidence file.
+- Every `B-*` `source_ref` is a `SRC-*` from `basis/sources.json`; fill the
+  `## Sources` and `## Coverage` tables. A `restricted` source blocks web for the
+  whole run; a `secret` source must not enter the case.
+- No default numbers; a missing input is a visible gap.
+- ASSESSMENT and the active candidate `PLAN.md` name `source_iteration` and
+  `source_basis_digest`; PEV-A names the same, PEV-C names `plan_digest`. The
+  PEV gate checks only `active_candidate`; a non-active lane is superseded.
+- A D-* row has status (`draft|accepted|revised|rejected`), reviewer, and plan
+  effect; accepted/revised cite a `DEC-*`/`human:<name>` reviewer and at least
+  one `evidence_ready` `SRC-*`. Only settled D-IDs support a conclusion.
+- FINAL carries `outcome_kind` matching H2 and a source-map table; key judgments
+  and the source map cite only settled D-IDs. FINAL may be written from
+  `reviewed` once H2 exists.
+- Derived Metrics name a closed `formula_ref` and mirror `scenarios/model.json`
+  inputs as `B-*`; run `bsim calc` and never hand-write the output. The scenario
+  gate recomputes and compares.
+- Public research is opt-in and exact-URL: a human-approved `research/plan.json`
+  bounds `web_fetch`; `web_search` is denied; a result enters the source ledger
+  as `reference_only` and `research accept` (with a `DEC-*`) makes it
+  `evidence_ready`.
+- Panel verdicts are evidence, not a vote. Preserve dissent.
+- A read-only `BizSim Cockpit` tab may be open; it reads the host projection of
+  this case. Do not use it as a write surface or a second answer path.
+- Validator does not read `EXECUTE.md` reasoning.

@@ -66,7 +66,11 @@ about what the model received.
 A scenario that changes the workspace sets `workspace.final: true` and commits
 the complete result under `workspace.expected/` (use the ignored `.empty` marker
 for a genuinely empty tree). Compare the whole tree, not the files you expected
-to be added. **Record and refresh never rewrite `workspace.expected/`**: model
+to be added. Two exceptions are allowed and must be named in the scenario README:
+values that move on every run or every pack edit are typed-token normalized on
+both sides (`{{time}}`, `{{digest}}`, `{{cwd}}` — the same trade DSH makes for
+its session fixtures), and a gitignore that would make git ignore its own
+siblings is asserted inline instead of committed. **Record and refresh never rewrite `workspace.expected/`**: model
 prose and a successful tool result do not prove the external effect, so the
 expectation is edited only by a maintainer reviewing a behavior change.
 

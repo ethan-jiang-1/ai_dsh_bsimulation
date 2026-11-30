@@ -9,6 +9,14 @@ committed `workspace.expected` oracle tree. The rules live in
 Synthetic fixtures that only exercise the trace **reader** are not replay
 input and live under `tests/fixtures/session/` (`lead-l1.v4.jsonl`).
 
+## lead-bsim-init — the first tool-calling scenario
+
+[`lead-bsim-init/`](lead-bsim-init/README.md) is `recording: authored`: one Lead
+turn that calls `bash` to run the real `bsim init`, with the whole landed tree
+committed as `workspace.expected/`. It borrows `lead-short`'s request sidecars
+(same preset) and is replayed by `tests/evidence/snapshot-scenarios.e2e.mjs`,
+which iterates every scenario directory that carries a `snapshot.yml`.
+
 ## lead-short — the recorded-turn baseline
 
 [`lead-short/`](lead-short/README.md) holds one real Lead turn, recorded

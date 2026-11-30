@@ -13,7 +13,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
 | `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
-| `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)) |
+| `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.mjs` boots the real host and replays one committed session fixture keylessly |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |

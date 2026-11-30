@@ -14,6 +14,7 @@ seam can be read independently.
 | `fake-dsh.mjs` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.mjs` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `legacy.mjs` | `makeLegacy(runDir)` — fill a run, then strip the v8 record fields |
+| `snapshot-replay.mjs` | `bootAndReplay()` — boot the real vendored DSH host, mount `llm-replay` on one committed fixture, seed the workspace, drive one turn, return the live log; `normalizeWorkspaceText()` for a workspace oracle; no tests of its own |
 | `paths.mjs` | `ROOT`, `BP`, `at()`; **`tempRoot(prefix)`**, **`tempDir(prefix)`**, **`readText(file)`**, **`writeFile(file, text)`**, and **`write(root, rel, text)`** — the one place a suite gets a throwaway directory or reads/writes a fixture file |
 | `bundle/env.mjs` | `ROOT`, `BP`, CLI path, temp workspace + `runs/case-*` run, `workspaceOf`, `bsim`, `withHome` |
 | `bundle/basis.mjs` | Basis markdown/json/sources, default B row |

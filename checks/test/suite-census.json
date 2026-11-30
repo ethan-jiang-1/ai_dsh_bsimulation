@@ -557,6 +557,10 @@
       "lane": "spec",
       "tests": 10
     },
+    "tests/evidence/snapshot-scenarios.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 3
+    },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",
       "tests": 9

@@ -1,0 +1,18 @@
+# An authored Lead turn that calls bash once to run the real bsim init, replayed
+# keylessly through the real profile; the landed workspace is the oracle.
+# Parsed by @deepseek-ai/dsh-session-snapshot's closed manifest schema; an
+# unknown key fails the parse, so this file is the scenario's whole declaration.
+version: 1
+scenario: lead-bsim-init
+profile: web
+recording: authored
+header:
+  # Same preset as lead-short, so the assembled prompt and tool schemas are
+  # byte-identical: borrow that pin owner's sidecars instead of committing a copy.
+  class: lead
+  systemPromptSource: lead-short
+  toolSchemasSource: lead-short
+workspace:
+  # The scenario writes runs/case-auth-test/; the whole final tree is compared
+  # (typed-token normalized) against workspace.expected/.
+  final: true

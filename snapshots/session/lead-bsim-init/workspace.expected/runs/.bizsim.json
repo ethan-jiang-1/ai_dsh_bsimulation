@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "created_at": "{{time}}",
+  "pack": {
+    "name": "dsh-bizsim-pack",
+    "version": "0.5.6"
+  }
+}
