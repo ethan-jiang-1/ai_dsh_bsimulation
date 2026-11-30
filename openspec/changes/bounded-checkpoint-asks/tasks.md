@@ -14,13 +14,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-325 卡 `## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-325-pending-ask-strands-user-message` 红→绿。
-- [ ] 3.2 Delivery Record 对账；`pnpm openspec:check` 绿。
+- [x] 3.1 BUG-325 卡 `## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-325-pending-ask-strands-user-message` 红→绿。
+- [x] 3.2 Delivery Record 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 卡内 `## 症状` 有 2026-11-30 会话日志的 seq 158–166 解码实录（`timeout: -1` 后无 `tool/result`、消息 splice 进 `next-step`）；修复后 AgentLoop 用例在真实 AgentLoop + pack host half 上钉住 deny 行为。
-- [ ] 4.2 Falsifier: 反向补丁（谓词回退 + 提示句删除）→ 1.1/1.2 红（prove-red RED）；恢复 → 绿。
+- [x] 4.2 Falsifier: 反向补丁（谓词回退 + 提示句删除）→ 1.1/1.2 红（prove-red RED）；恢复 → 绿。
 
 ## Delivery Record
 
@@ -32,10 +32,10 @@
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: deny 接线缺失时 AgentLoop 用例红（`askTimeoutDecision is not defined` 的 deny 结果，实测）；接线后绿；presets 契约用例绿；`pnpm test:spec` 全绿；`BSIM_SNAPSHOT_REFRESH=1` + `pnpm surface:record`（预算内）+ `pnpm test:census`；`pnpm backlog:prove-red BUG-325-…` RED→GREEN
-- 证据坐标: `tests/lib/host/dsh-agent-loop-host.spec.mjs :: an unbounded ask_user_question timeout is denied and the turn keeps a step boundary`；`tests/contracts/presets.spec.mjs :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout`
+- 证据坐标: `tests/contracts/presets.spec.mjs :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout`（prove-red 命名回归）；`tests/lib/host/dsh-agent-loop-host.spec.mjs :: an unbounded ask_user_question timeout is denied and the turn keeps a step boundary`（deny 行为锁）
 - 先红检查: AgentLoop 用例在 deny 未接线时红（实测：`-1` 调用被执行、无 deny 结果与 trace，用例断言 `askExecuted === false` 失败形态同 import-missing 变体）
 - 未执行的检查: composer × pending-ask 绑定的实跑——宿主缺口，pack 侧无法测（卡内 `## 本该红的检查` 已记为空间缺口，转 issue 卡）
 
 ## Deviation Register
 
-- none: 范围与卡一致；vendor 半（composer 绑定/附件入卡/schema 钳制）按差分定位转 issue 卡
+- prove-red 的一次性 worktree 只物化 node_modules、不含 vendor 子模块，agent-loop 套件在其内不可运行：命名回归改为 presets 契约用例（反向补丁=提示句 hunks），deny 半的红证据保留为接线缺失时的实测先红 + 常驻 AgentLoop 用例；vendor 半（composer 绑定/附件入卡/schema 钳制）按差分定位转 issue 卡

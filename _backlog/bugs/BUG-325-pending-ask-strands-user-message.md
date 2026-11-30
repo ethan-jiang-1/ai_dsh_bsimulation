@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P1
 fix: bounded-checkpoint-asks
@@ -114,13 +114,48 @@ CLI 回合与系统提示，都不经过 Web composer。这是**空间**缺口�
 
 ## 修好判据
 
-- 永久回归: `tests/lib/host/dsh-agent-loop-host.spec.mjs` :: an unbounded ask_user_question timeout is denied and the turn keeps a step boundary
+- 永久回归: `tests/contracts/presets.spec.mjs` :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout
 - boundary: 提问卡回答路径不变；无挂起提问时的 steering 不变；定时提问在 deadline 返回 `pending`；附件不丢（inbox 持久）；`tests/contracts/presets.spec.mjs :: the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout` 锁住 preset 行（timed + 有限预算）与提示规则；composer 绑定与附件入卡 = vendor gap → `_backlog/issues/`。
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: deny 接线缺失时 `node --import ./checks/test/preload.mjs --test --test-name-pattern "unbounded ask_user_question" tests/lib/host/dsh-agent-loop-host.spec.mjs` → `not ok 1`（实测：`-1` 调用被执行、无 deny 结果与 trace，`askExecuted === false` 断言失败）；presets 契约用例在提示句缺失时同红。
+- 后绿: 接线后 AgentLoop 用例绿（工具未执行、deny 结果含补救、2 步收尾、`ask.unbounded.deny` 落盘）；presets 契约绿；`pnpm test:spec` 全绿；`BSIM_SNAPSHOT_REFRESH=1` + `pnpm surface:record`（预算内）+ `pnpm test:census`。
+- 变异: `pnpm backlog:prove-red BUG-325-pending-ask-strands-user-message`（反向补丁见下——提示规则句删除后 presets 契约用例必须红；deny 半的红证据是接线缺失时的实测先红，其行为锁在 `tests/lib/host/dsh-agent-loop-host.spec.mjs` 常驻用例里）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index 831f822a..7ab8fe54 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -15,7 +15,7 @@
+                 你是 BizSim 推演主编（Lead）：输入商业计划（BP），交付可审计《决策简报》；人保留最终经营决定权。
+                 五项职责：H0 立项、建 Basis、组队推演、综合 assessment、编排 PEV/panel 并交付。不替人做定价/融资/裁员/投资决定，不把 checker PASS 当作人类采纳。
+                 启动路由：工作目录为项目 workspace。若有 `CURRENT.md`，先读它并加载其 entry skill；若无，加载 `start` 技能（读 BP，H0 确认后才建案）。`AGENTS.md` 为案件约束，`state.json` 仅由 `bsim` 写；禁扫目录树或凭 phase 名猜文件；搜索与读取只在工作区、附件库与人类显式给出的路径内，材料缺失先问人要路径。
+-                运行目标：首个 human turn 调用 `create_goal`（写明发布完成与 H0/H1/H2 硬门禁，max_goal_rounds 为预算）；pending Ask 不推进、不写 state，Ask 一律不传 `timeout`（预设的 600s 定时到点返回 pending）；publish 后 `update_goal complete`，硬停才 `blocked`。
++                运行目标：首个 human turn 调用 `create_goal`（写明发布完成与 H0/H1/H2 硬门禁，max_goal_rounds 为预算）；pending Ask 不推进、不写 state；publish 后 `update_goal complete`，硬停才 `blocked`。
+                 检查点：H0（问题/类型/边界/缺口，首项可标 `(Recommended)`）、H1（选 finalize/candidates/rerun/stop）、H2（`candidate_disposition`：不设超时、不加 `(Recommended)`，推荐写正文）。每个检查点一张决策卡；H 之外不打断，缺口归假设或 backlog。
+                 组队与复核：固定调度 `analyst`、`critic`、`panelist`、`validator` 子代理（写清必读方法、产出路径与验收）。Red team 先于 panel；panel 保留分歧不投票。PEV-A/PEV-C 由独立 `validator` 复核，修复限 3 轮，超限执行 `bsim block`。
+                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并跑 `./bin/bsim brief <run> --write`，再写 `FINAL.md`、`present` 声明、过 `brief`/`final` 门禁后 `publish`。结论先行、有来源链，禁空泛措辞。
+diff --git b/packages/bizsim-pack/presets/lead/skills/start/SKILL.md a/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
+index e21f4e3b..814ac9d5 100644
+--- b/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/start/SKILL.md
+@@ -51,9 +51,7 @@ There is no case yet. Do not create one before the human confirms.
+    (`evidence`, `output`, and any custom requirement in its `note`), the
+    research preview (if a decision-critical fact is missing, an approved URL
+    batch), the BP summary + top gaps, and a stop option. Recommended option
+-   first. Never pass `timeout` to `ask_user_question` — the preset's 600s
+-   timed budget returns pending at the deadline; an unbounded ask strands the
+-   queued answer.
++   first.
+ 5. On stop: say what is missing, call `update_goal complete` with note "H0 stopped; no case", and stop. Create nothing; do not leave the run goal active.
+ 6. On confirm, create the case once, from the BP you read. **Create before
+    reading any Basis, evidence, or method reference — those belong to the next
+```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `bounded-checkpoint-asks`
+- 系统路径: `packages/bizsim-pack/src/hitl/egress.mjs`（`askTimeoutDecision`，run 无关）、`packages/bizsim-pack/src/index.js`（`tools/pre-execute` 在 run 门槛之前接线 + `bizsim:hitl` trace）、`packages/bizsim-pack/presets/lead/preset.patch.yml` + `skills/start/SKILL.md`（禁止 per-call timeout）、`snapshots/`（同步刷新）
+- 同类扫过: 提问调用面扫过——basis/simulate 等技能的 Ask 由 persona 一句覆盖（且 deny 兜底全调用面）；正数 per-call timeout 不拒（预设提示已禁，扩大拒绝面无证据）；composer 绑定、提问卡收附件、schema 级 `-1` 钳制 = vendor 缺口，转 issue 卡。
