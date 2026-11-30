@@ -11,6 +11,10 @@ packages:
 
 linkWorkspacePackages: true
 
+# pnpm 11 ignores .npmrc; port the repo's "do not auto-run install before
+# scripts" decision here so the vendored tree keeps its own install lifecycle.
+verifyDepsBeforeRun: false
+
 overrides:
   '@deepseek-ai/cordis': 'link:vendor/dsh/vendor/cordis'
   '@deepseek-ai/cosmokit': 'link:vendor/dsh/vendor/cosmokit'
