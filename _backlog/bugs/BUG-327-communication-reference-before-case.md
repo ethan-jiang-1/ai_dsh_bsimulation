@@ -1,0 +1,103 @@
+---
+status: 调查中
+opened: 2026-11-30
+severity: P2
+fix: none
+---
+
+# BUG-327: the Lead prompt names reference/COMMUNICATION.md before any case exists
+
+## 症状
+
+### 现场
+
+同一场评估（会话 `session-196d17c9-…`，workspace `~/Documents/deepseek-harness/default-bsim-workspace`）。
+这是 H0——按 `start` 技能，**此时还没有案子**（"There is no case yet. Do not create one before the human
+confirms."）。Lead 的系统提示最后一句是：
+
+> 面向用户的文字用案件的交付语言……标识符、枚举、文件名、代码保持英文。**阶段简报与决策卡格式见
+> `reference/COMMUNICATION.md`。**
+
+这句话被冻结在 `snapshots/session/lead-short/system-prompt.expected.md` 里，逐字回放。
+
+可这个文件在 H0 阶段没有落点：它随案子发牌，pack 里只有模板
+`packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md`，由 `bsim init`
+复制成 `<run>/reference/COMMUNICATION.md`——建案之后才有。
+
+Lead 于是找了三步（19:50:31–19:50:37），三步都空：
+
+```text
+find "$P" -name COMMUNICATION.md -not -path "*/node_modules/*"   → 空
+ls   "$P/presets/lead/reference"                                  → exit 1
+find "$P" -name COMMUNICATION.md; find "$P" -type d -name reference → 空
+```
+
+（`$P` 是 `…/profiles/bizsim/node_modules/dsh-bizsim-pack`，dev 下是 `link:` 符号链接；
+`find "$P"` 从符号链接起步不会向下走，所以连模板都搜不到。）
+
+然后 Lead 自己下的结论（日志原文）：
+
+> "No COMMUNICATION.md found … My system prompt mentions it but the file may not exist in this
+> version. I'll build a reasonable decision card myself."
+
+结果：H0 检查点没有卡片格式，模型**现编了一张**——把约 2000 字的 Markdown（决策问题 / 边界 /
+运行口径表 / 研究预览 / Top 3 未知 / BP 摘要 / 停止选项）整段灌进对话流。同样的死路还有
+`scaffold/question-patterns.md`：它只有一句 "moved to `reference/question-patterns.md`"，
+指针在建案前也解不开。
+
+用户看到的就是一堵墙：一次 2000 字、没有卡片边界、没有"下一页/下一步"的长文。
+
+### 契约 vs 实际
+
+期望：persona 指名的格式在 H0 这一步可解——要么指向 pack 内的模板绝对路径，要么明说
+"建案后用 `<run>/reference/COMMUNICATION.md`，H0 用 `start` 里的卡片骨架"。
+
+实际：指针悬空；模型自行发明格式；检查点产物形状随模型每次不同。
+
+## 根因
+
+暂定：`presets/lead/preset.patch.yml` 的 persona 把一个 **run 相对路径**写成无条件可解析，
+而 H0 恰好是唯一还没有 run 的阶段；并且 dev 安装是 `link:`，`find <pack root>` 不下降，
+连"退一步找模板"也失败。
+
+boundary：建案后 `<run>/reference/COMMUNICATION.md` 必须照旧可读；`snapshots/session/lead-short/`
+的冻结提示与 `recorded-turn-replay.e2e.mjs` 必须随修复同步更新（它们断言逐字相等）；
+`start` 技能"不在本回合做 Basis"的约束不变。
+
+证伪：若在 H0 用同样的提示重跑，Lead 每次都写出了与 `COMMUNICATION.md` 一致的卡片，则
+"指针悬空导致现编"不成立。
+
+## 复现
+
+1. `grep -n "reference/COMMUNICATION.md" packages/bizsim-pack/presets/lead/preset.patch.yml` → 命中。
+2. `find packages/bizsim-pack -type d -name reference` → 只有 `scaffold/templates/run/reference`。
+3. 在空 workspace 开一个 Lead 会话，发任意会让它进 H0 的输入，观察它 `find`/`ls` 该文件并失败，
+   然后自述"文件可能不存在，我自己造一张卡"。
+4. 对照 `git grep -n "reference/" packages/bizsim-pack/presets` 可见同一写法在多处出现。
+
+## 本该红的检查
+
+`tests/evidence/snapshot-manifests.spec.mjs` 会逐字比对 `system-prompt.expected.md`
+——它保证提示**不漂移**，但不保证提示里点名的路径**可解析**（断言类型只覆盖文本相等）。
+`tests/contracts/presets.spec.mjs` 检查了 skill 的 frontmatter 与 `bundledSkillDir` 是否真实存在，
+却没有检查 prompt 里出现的 `reference/...` 指针。这是**类型**缺口：检查存在，断言错了对象。
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: —
+- 同组: —
+- 不并组: BUG-326 也在"缺材料"这条线上，但契约不同（一条是路径指针，一条是宿主越界）。
+
+## 修好判据
+
+- 永久回归: `tests/contracts/presets.spec.mjs` :: every `reference/...` path named by a preset prompt resolves in the installed pack, or is explicitly declared run-relative with its pre-case fallback
+- boundary: 建案后 run 内 `reference/` 照旧可读；`snapshots/session/lead-short/system-prompt.expected.md` 与 `recorded-turn-replay.e2e.mjs` 同步更新并保持绿；H0 不因修复开始做 Basis 工作。
+
+## 红绿证据
+
+（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+
+## 修复关联
+
+（待 `已落修` 时填：fix change + 系统路径。）
