@@ -26,7 +26,7 @@
 - 选层理由: 包层行与组合结果是 in-process 可确定性验证的纯配置面（真实 `cordis-plugin-include` 组合 base + web-app + pack patch），spec 车道即可红绿；真实 tarball→profile 安装面的行状态由 `pnpm verify` 的 `pack-install` 门与 `surface:record` 的 profile/shared/standalone smoke 覆盖，无需更高车道
 - 台阶: 2（行为 spec：真实 Loader 的组合契约）
 - 外部行为: 组合出的 BizSim profile 中 `ui-trajectory` 与其余四个 chrome 行同为 `disabled: true`；`ui-conversation`/`ui-sidebar`/`ui-sidebar-right`/`ui-workspace` 照常启用；用户 profile patch 写 `- id: ui-trajectory` + `disabled: false` 可复启标签；`bsim uninstall --legacy-rows` 不变
-- 影响面: `packages/bizsim-pack/cordis.patch.yml`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-324-trajectory-tab-in-business-ui.md`
+- 影响面: `packages/bizsim-pack/cordis.patch.yml`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`, `_backlog/bugs/BUG-324-trajectory-tab-in-business-ui.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 实现前红——`node --import ./checks/test/preload.mjs --test --test-name-pattern "the composed BizSim profile hides every non-business chrome row" tests/contracts/dsh-bundle-composition.spec.mjs` → not ok（`ui-trajectory` 的 `disabled` 期望 true）；实现后同套件 3/3 绿；`pnpm test:census`；`pnpm surface:record`（profile smoke PASS 6 rows identity stable / shared smoke PASS / standalone smoke PASS，`assembled.json` 无 diff——bundle 行不在 preset 上下文成本内）；`pnpm test:spec`、`pnpm verify`、`pnpm test` 全绿；`pnpm backlog:prove-red BUG-324-trajectory-tab-in-business-ui` RED→GREEN
