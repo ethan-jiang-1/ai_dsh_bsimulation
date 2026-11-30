@@ -13,13 +13,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-328 卡 `## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-328-harness-actions-in-business-chat` 红→绿。
-- [ ] 3.2 Delivery Record 对账；`pnpm openspec:check` 绿。
+- [x] 3.1 BUG-328 卡 `## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-328-harness-actions-in-business-chat` 红→绿。
+- [x] 3.2 Delivery Record 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 卡内 `## 症状` 抄录 2026-11-30 zh 会话 `对话` 页实况；修复后规则由冻结 sidecar 逐字钉住（replay 证明模型收到）。
-- [ ] 4.2 Falsifier: 反向补丁删 persona 枚举 → 契约用例红（prove-red RED）；恢复 → 绿。
+- [x] 4.2 Falsifier: 反向补丁删 persona 枚举 → 契约用例红（prove-red RED）；恢复 → 绿。
 
 ## Delivery Record
 

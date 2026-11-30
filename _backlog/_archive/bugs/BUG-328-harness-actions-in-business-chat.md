@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P2
 fix: model-copy-follows-delivery-language
+review: agent
+reviewed: 2026-11-30
+reviewer: agent
+review_note: backlog:prove-red: RED (not ok 1 - model-produced surfaces follow the case delivery language in every persona prompt) then GREEN (same case passes). Self-review per matrix (seam: skill, non-guarded): reverse patch is the lead persona hunk only, named test reds on the enumeration assertion; pre-fix red observed live; spec lane + snapshot replay green; byte ceilings hold (surface:record); vendor rendering halves recorded as host-gap issues.
 ---
 
 # BUG-328: the conversation renders raw harness actions and host paths to the business reader
