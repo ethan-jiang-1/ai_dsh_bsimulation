@@ -18,7 +18,7 @@ vendor/dsh/native/system/.release/
 packages/bizsim-pack/lib/
 packages/bizsim-pack/**/*.tsbuildinfo
 
-# Dev home and run data (tracked directories keep .gitkeep only)
+# Dev home and product run data (never tracked; the repo root is not a workspace)
 runtime/*
 !runtime/README.md
 !runtime/harness-home/
@@ -27,8 +27,8 @@ runtime/harness-home/*
 !runtime/harness-home/.gitkeep
 runtime/smoke-workspace/*
 !runtime/smoke-workspace/.gitkeep
+# A workspace's run set is product data; the dev run set lives under runtime/.
 runs/*
-!runs/.gitkeep
 
 # Local env and credentials
 .env

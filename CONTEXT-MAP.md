@@ -45,8 +45,9 @@ a noun for one object in this repo.
 - "Mounts" ≠ "behaves" ≠ "installs" ≠ "approved".
 - A plugin is not a distribution, and a profile is not a release artifact.
 - `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
-- `<workspace>/runs/` is product data, not repo documentation; this repo's own
-  `runs/` is its dev run set.
+- `<workspace>/runs/` is product data, not repo documentation; the dev run set
+  lives under the gitignored `runtime/default-bsim-workspace/`, so the repo root
+  is not a workspace.
 - A run is not a workspace: the Lead session is created on the project
   workspace and the run is its bound effective working directory.
 - `_backlog` is not a queue and not an authority; the archive is history, not a

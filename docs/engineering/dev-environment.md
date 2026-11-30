@@ -33,7 +33,7 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
 4. **Do not install globally.** No `pnpm add -g`, `npm install -g`, global
    `dsh plugin add`, or edits to the global `@deepseek-ai/dsh` installation.
    The plugin is loaded by the dev profile from `vendor/dsh` + the repo pack.
-5. **Keep data local.** `runtime/` and `runs/` are gitignored. Dev session logs,
+5. **Keep data local.** `runtime/` and product `runs/` are never tracked. Dev session logs,
    credentials, profiles, and tarballs stay under the repo.
 6. **A global change needs explicit authorization.** If a task truly requires
    touching `~/.dsh` or 3080, stop and ask the user; do not do it

@@ -18,7 +18,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 
 ## Layout & workflow
 
-`vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` & `runs/` (gitignored).
+`vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` (gitignored dev home and run set; the repo root is not a workspace).
 No `notes/` or `_backlog/plans/`. Design reasoning lives in `openspec/changes/<id>/design.md` + one-line [decisions.md](docs/reference/decisions.md); surfaces are declared in [surfaces](docs/engineering/surfaces.md).
 
 ```text
@@ -44,7 +44,7 @@ pnpm dev:gui / tools/dev/gui.sh --dsh-bin dsh / export-dist / handoff / bsim --h
 - **Vendor is strictly read-only (iron law).** Never edit, patch, stage gitlink drift, or leave dirty files in `vendor/dsh/` (record host gaps in `_backlog/issues/`; enforced by `checks/gates/vendor.mjs` + pre-commit hook).
 - **DSH-first & native launch order.** Use preset/bundle/session/tools/client slots (`vendor/dsh` owns install/profile/launch: profile → install → launch, wrapped by `tools/dev/gui.sh`); see [distribution/contract](docs/distribution/contract.md).
 - **Isolated dev home.** Run with `source tools/dev/env.sh` (`DSH_HOME=runtime/harness-home`). Never write `~/.dsh`, run global `dsh plugin` installs, or bind port `3080` without explicit user authorization ([dev-environment](docs/engineering/dev-environment.md)).
-- **Portable by default.** Track only fresh-clone build/test/review needs; keep `runtime/`, `runs/`, `.dsh/`, `.agents/`, `.pi/`, logs, and evidence local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
+- **Portable by default.** Track only fresh-clone build/test/review needs; keep `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, logs, and evidence local; never hardcode one OS/shell/Chrome path ([repo-hygiene](docs/engineering/repo-hygiene.md)).
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).

@@ -16,8 +16,8 @@
  *   node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
  *     --workspace runtime/e2e-operator/project --out runtime/e2e/journey
  *
- * The fixtures are created by `--fixtures` from the local run set under
- * `runtime/` (see `--help`); they are not tracked evidence.
+ * The fixtures are created by `--fixtures` from the local
+ * `runtime/e2e-fixtures/` set (see `--help`); they are not tracked evidence.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ if (has('--help')) {
   --only <J1,J3>           run a subset
   --strict                 fail on a known defect too
   --fixtures               create the fixture runs under <workspace>/runs from
-                           runtime/final-page-workspace and runs/
+                           runtime/e2e-fixtures/ (gitignored; create locally)
   --timeout-ms <n>         per-wait timeout (default 20000)
   --help                   this text`);
   process.exit(0);
@@ -75,8 +75,10 @@ if (!url) {
 
 // ---------------------------------------------------------------------------
 // Fixtures: copy real runs and mutate only the input state each journey needs.
-// The source run set is local and gitignored; a fresh clone must create its own.
+// The source run set is local and gitignored under runtime/e2e-fixtures/; a
+// fresh clone must create its own.
 // ---------------------------------------------------------------------------
+const FIXTURE_ROOT = path.join(ROOT, 'runtime/e2e-fixtures');
 function copyDir(from, to) {
   fs.rmSync(to, { recursive: true, force: true });
   fs.cpSync(from, to, { recursive: true });
@@ -90,12 +92,18 @@ function setState(runDir, patch) {
 
 function makeFixtures() {
   const runs = path.join(workspace, 'runs');
+  const rich = path.join(FIXTURE_ROOT, 'l4-lead-20261028');
+  const reviewed = path.join(FIXTURE_ROOT, 'case-c2-e2e');
+  const blocked = path.join(FIXTURE_ROOT, 'case-pev-live');
+  const legacy = path.join(FIXTURE_ROOT, 'cockpit-smoke');
+  const intake = path.join(FIXTURE_ROOT, 'final-page-workspace/runs/case-fixture');
+  const missing = [rich, reviewed, blocked, legacy, intake].filter((dir) => !fs.existsSync(dir));
+  if (missing.length > 0) {
+    console.error(`journey: fixture sources missing under ${path.relative(ROOT, FIXTURE_ROOT)}/ (gitignored; create locally):`);
+    for (const dir of missing) console.error(`  ${path.relative(ROOT, dir)}`);
+    process.exit(2);
+  }
   fs.mkdirSync(runs, { recursive: true });
-  const rich = path.join(ROOT, 'runs/l4-lead-20261028');
-  const reviewed = path.join(ROOT, 'runs/case-c2-e2e');
-  const blocked = path.join(ROOT, 'runs/case-pev-live');
-  const legacy = path.join(ROOT, 'runs/cockpit-smoke');
-  const intake = path.join(ROOT, 'runtime/final-page-workspace/runs/case-fixture');
   for (const [source, name] of [[rich, 'case-rich'], [reviewed, 'case-reviewed'], [blocked, 'case-blocked'], [legacy, 'case-legacy'], [intake, 'case-intake']]) {
     copyDir(source, path.join(runs, name));
   }

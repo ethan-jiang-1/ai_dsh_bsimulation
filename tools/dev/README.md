@@ -18,8 +18,8 @@
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
 
-Run data lives in `runtime/` (gitignored); product runs live in `runs/`
-(gitignored). Never put run output in `tools/dev/`.
+Run data lives in `runtime/` (gitignored); product runs live in a workspace's
+`runs/`. Never put run output in `tools/dev/`.
 
 ## Start
 

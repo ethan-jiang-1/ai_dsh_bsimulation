@@ -121,8 +121,9 @@ node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
 ```
 
 `--fixtures` builds the local fixture runs under `<workspace>/runs` from the
-untracked `runtime/` and `runs/` sets. This is a controlled observation, not a
-keyless gate: it sends no model turn and writes no run file.
+untracked `runtime/e2e-fixtures/` source set (create it locally; the error names
+the expected directories). This is a controlled observation, not a keyless gate:
+it sends no model turn and writes no run file.
 
 ## Model-free page replay
 

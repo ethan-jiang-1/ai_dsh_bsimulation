@@ -17,7 +17,7 @@ to be open-sourced: everything tracked — including history — is published.
 | Source and contract | `packages/`, `openspec/`, `docs/`, `checks/`, `tests/`, `probes/`, `tools/dev/`, `_backlog/` prose | yes |
 | Synthetic fixtures | `snapshots/session/lead-l1.v1.jsonl`, `snapshots/visual/*.png`, `tests/fixtures/` | yes — small, redacted, reproducible |
 | Research figures | `_backlog/**/*.svg`, `_backlog/**/*.png`, `docs/assets/**` | yes — a figure is part of the argument |
-| Local runtime | `runtime/`, `runs/`, `.dsh/`, `.agents/`, `.pi/`, `node_modules/`, build output, logs, tarballs | never |
+| Local runtime | `runtime/`, a workspace's `runs/`, `.dsh/`, `.agents/`, `.pi/`, `node_modules/`, build output, logs, tarballs | never |
 | Run residue | `_backlog/**/evidence/**` logs, `state.json`, session ids, `*.snapshot.md` | never — keep the Markdown measurements |
 
 The dividing line is **reproducibility**, not importance. A measurement table
@@ -122,8 +122,9 @@ the feedback arrives before the remote — not in a later cleanup pass.
 `runtime/e2e/` holds probe screenshots and logs; `runtime/reports/verify/` keeps
 every failed report and the latest ten successful ones (the writer prunes the
 rest). Both are local and gitignored: delete e2e output when no note cites it.
-Never delete `runs/` (product data) or tracked `_backlog` evidence; a run or a
-session log is not dev residue.
+The repo's own dev run set is `runtime/default-bsim-workspace/runs/` (gitignored,
+not tracked). Never delete a workspace's `runs/` (product data) or tracked
+`_backlog` evidence; a run or a session log is not dev residue.
 
 ## Recovering a local file
 

@@ -53,7 +53,6 @@ const LOCAL_ALLOWED = new Set([
   'runtime/README.md',
   'runtime/harness-home/.gitkeep',
   'runtime/smoke-workspace/.gitkeep',
-  'runs/.gitkeep',
 ]);
 
 const TEXT = /\.(md|mjs|js|ts|json|jsonl|ya?ml|sh|txt)$/;
