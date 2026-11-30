@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-30
 severity: P1
 fix: bounded-checkpoint-asks
+review: agent
+reviewed: 2026-11-30
+reviewer: subagent:d1886c48-4008-4ca9-afde-af8c81cf136a
+review_note: backlog:prove-red: RED (not ok 1 - the Lead ask tool stays on a finite timed budget and the prompts never pass a per-call timeout) then GREEN (same case passes). APPROVE by subagent:d1886c48; 4 nits — formatting restored (806ed86a), 4.2 wording softened, in-card regression-switch annotation added, issue-card headings deduped; the reviewer empirically verified the deny-half red in a vendor-materialized worktree.
 ---
 
 # BUG-325: a pending blocking ask strands the user's next message and attachment
