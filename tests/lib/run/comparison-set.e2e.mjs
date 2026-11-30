@@ -164,7 +164,7 @@ test('concurrent set answers on one run stay serialized to exactly one row', asy
     const { spawnSync } = await import('node:child_process');
     const done = (r) => console.log(JSON.stringify({ code: r.status }));
     await new Promise((r) => setTimeout(r, 120));
-    done(spawnSync(process.execPath, [${JSON.stringify(cliPath)}, 'decide', ${JSON.stringify(runDir)}, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2'], { encoding: 'utf8' }));
+    done(spawnSync(process.execPath, [${JSON.stringify(cliPath)}, 'decide', ${JSON.stringify(runDir)}, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2'], { encoding: 'utf8', env: { ...process.env, BSIM_LOCK_WAIT_MS: '20000' } }));
   })()`;
   const children = [0, 1].map(() => spawn(process.execPath, ['--input-type=module', '-e', script]));
   const outputs = await Promise.all(children.map((child) => new Promise((resolve, reject) => {
@@ -174,6 +174,24 @@ test('concurrent set answers on one run stay serialized to exactly one row', asy
   })));
   const codes = outputs.map((line) => JSON.parse(line.split('\n').at(-1)).code);
   assert.equal(codes.filter((code) => code === 0).length, 1, `exactly one set answer lands: ${JSON.stringify(outputs)}`);
+  assert.deepEqual(comparisonSet(runDir), ['C1', 'C2']);
+  const rows = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').match(/candidate_selection \| reviewed \| select/g) ?? [];
+  assert.equal(rows.length, 1);
+});
+
+test('a decide writer with a lock-wait budget wider than the hold still lands exactly one row', async () => {
+  const runDir = reviewedCandidatesRun('run', ['C1', 'C2']);
+  const { spawn } = await import('node:child_process');
+  const holderPath = fileURLToPath(new URL('../../fixtures/lock-holder.mjs', import.meta.url));
+  const holder = spawn(process.execPath, [holderPath, runDir, '2500'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((resolve, reject) => {
+    let out = '';
+    holder.stdout.on('data', (chunk) => { out += chunk; if (out.includes('held')) resolve(); });
+    holder.on('error', reject);
+  });
+  const result = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2'], { BSIM_LOCK_WAIT_MS: '20000' });
+  assert.equal(result.status, 0, `the wide-budget writer must survive the hold: ${result.stderr ?? ''}`);
+  await new Promise((resolve, reject) => holder.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`holder exited ${code}`)))));
   assert.deepEqual(comparisonSet(runDir), ['C1', 'C2']);
   const rows = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').match(/candidate_selection \| reviewed \| select/g) ?? [];
   assert.equal(rows.length, 1);

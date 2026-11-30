@@ -823,7 +823,7 @@
     },
     "tests/lib/run/comparison-set.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/run/failure-rerun.e2e.mjs": {
       "lane": "e2e",
