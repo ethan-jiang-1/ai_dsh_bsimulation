@@ -363,3 +363,59 @@ test('probe:trajectory CLI rejects unknown options and missing values loudly and
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--home <dshHome>/);
 });
+
+test('a recorded Lead turn that searches the host home tree is flagged and an attachment and workspace only turn is clean', () => {
+  const home = makeTempDir('bizsim-diag-home-');
+  const hostRoot = makeTempDir('bizsim-diag-host-');
+  const hostHome = path.join(hostRoot, 'home');
+  const workspace = path.join(hostHome, 'Documents', 'deepseek-harness', 'bsim-ws');
+  const runDir = path.join(workspace, 'runs', 'case-demo');
+  const leadId = 'session-lead-home-001';
+  const baseTime = Date.parse('2026-11-28T11:00:00.000Z');
+  const t = (sec) => baseTime + sec * 1000;
+
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+    ...newState({ runId: 'case-demo', runType: 'quick_review', bpSha256: 'a'.repeat(64) }),
+    phase: 'basis',
+    session_id: leadId,
+  }));
+
+  // The 2026-11-30 incident shapes: a find over a host-home tree, a
+  // `cd <home> && find .`, and a grep whose roots mix a bad tree with the
+  // allowed attachment store — all must be flagged (BUG-326).
+  const events = [
+    { type: 'session', id: leadId, formatVersion: 4, createdAt: t(0), cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'turn/start', seq: 1, time: t(1), data: { turn: 1 } },
+    { type: 'step/start', seq: 2, time: t(1), data: { turn: 1, step: 1 } },
+    { type: 'tool/call', seq: 3, time: t(2), data: { turn: 1, step: 1, callId: 'h1', name: 'bash', arguments: JSON.stringify({ command: `find ${hostHome}/Documents -name "*海泰*"` }) } },
+    { type: 'tool/result', seq: 4, time: t(3), data: { turn: 1, step: 1, message: { source: { callId: 'h1' }, isError: false, content: [] } } },
+    { type: 'tool/call', seq: 5, time: t(4), data: { turn: 1, step: 1, callId: 'h2', name: 'bash', arguments: JSON.stringify({ command: `cd ${hostHome} && find . -maxdepth 6 -name "*降本*"` }) } },
+    { type: 'tool/result', seq: 6, time: t(5), data: { turn: 1, step: 1, message: { source: { callId: 'h2' }, isError: false, content: [] } } },
+    { type: 'tool/call', seq: 7, time: t(6), data: { turn: 1, step: 1, callId: 'h3', name: 'bash', arguments: JSON.stringify({ command: `grep -rl "海泰" ${hostHome}/Documents ${hostHome}/attachments` }) } },
+    { type: 'tool/result', seq: 8, time: t(7), data: { turn: 1, step: 1, message: { source: { callId: 'h3' }, isError: false, content: [] } } },
+    // Clean shapes: a search inside the session's own workspace (under the
+    // host home but an allowed root via the recorded cwd), and an ls of the
+    // pack's own shipped directory (product data, not a source tree).
+    { type: 'tool/call', seq: 9, time: t(8), data: { turn: 1, step: 1, callId: 'h4', name: 'bash', arguments: JSON.stringify({ command: `find ${workspace}/runs -name "*.md"` }) } },
+    { type: 'tool/result', seq: 10, time: t(9), data: { turn: 1, step: 1, message: { source: { callId: 'h4' }, isError: false, content: [] } } },
+    { type: 'tool/call', seq: 11, time: t(10), data: { turn: 1, step: 1, callId: 'h5', name: 'bash', arguments: JSON.stringify({ command: `P="${hostHome}/profiles/bizsim/node_modules/dsh-bizsim-pack"; ls "$P"` }) } },
+    { type: 'tool/result', seq: 12, time: t(11), data: { turn: 1, step: 1, message: { source: { callId: 'h5' }, isError: false, content: [] } } },
+    { type: 'step/end', seq: 13, time: t(12), data: { turn: 1, step: 1 } },
+    { type: 'turn/end', seq: 14, time: t(13), data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  writeJsonl(path.join(home, 'sessions', '--diag-ws--', leadId, 'session.v4.jsonl'), events);
+
+  const report = diagnoseRun(runDir, {
+    home,
+    homeRoot: hostHome,
+    allowedRoots: [path.join(hostHome, 'attachments')],
+  });
+
+  const homeFishing = report.smells.filter((item) => item.kind === 'host-home-fishing');
+  assert.equal(homeFishing.length, 3, `expected three host-home-fishing smells, got: ${JSON.stringify(report.smells.map((s) => s.kind))}`);
+  assert.ok(homeFishing.every((item) => item.sessionId === leadId));
+  const sourceFishing = report.smells.filter((item) => item.kind === 'source-tree-fishing');
+  assert.equal(sourceFishing.length, 0, `the pack's own shipped directory must not be source-tree-fishing, got: ${JSON.stringify(sourceFishing)}`);
+  assert.ok(!report.smells.some((item) => item.kind === 'host-home-fishing' && /find .*runs -name/.test(item.detail ?? '')), 'a search inside the session workspace must stay clean of host-home fishing');
+});

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { packRoot } from '../lib/paths.mjs';
 
 export const HOST_LOG_FILE = 'bizsim-host.jsonl';
 export const HOST_LOG_BACKUP_FILE = 'bizsim-host.1.jsonl';
@@ -25,6 +26,51 @@ const SHELL_REDIRECT_PROTECTED_RE = /(?:^|[^0-9&])>>?\s*(?!\/dev\/null\b)(?!&)["
 const SHELL_MUTATE_PROTECTED_RE = /(?:\btee\s+(?:-a\s+)?["']?[^\s;&|]*?(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|\b(?:cp|mv|rm|truncate|install)\b[^\n;&|]*(?:pev\/[^/\s"'`]+\/[^/\s"'`]+\/VALIDATE\.md|panel\/verdicts\/[^/\s"'`]+\.json)|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b|\b(?:perl|ruby)\s+-[a-zA-Z]*i\b)/i;
 const SCRIPT_WRITE_PRIMITIVE_RE = /(?:\b(?:writeFileSync|writeFile|appendFileSync|appendFile|renameSync|rmSync|unlinkSync)\s*\(|\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?['"][wax+]|(?:\.|->)\s*write(?:_text|_bytes|lines)?\s*\(|\bjson\.dump\s*\(|\b(?:shutil\.(?:copy|copy2|copyfile|move)|os\.(?:remove|unlink|replace|rename))\s*\()/is;
 export const SOURCE_FISHING_RE = /(?:^|[/\\\s"'`])(?:node_modules|vendor[/\\]dsh)[/\\]/i;
+/**
+ * The pack's own shipped files (templates, skills, scaffold, CLI) are product
+ * data a Lead legitimately reads on the skills' instruction (BUG-326): only
+ * its implementation source under `src/` stays a fishing target alongside
+ * `vendor/dsh` and every other `node_modules` tree.
+ */
+const PACK_ASSET_PREFIX_RE = /node_modules[/\\](?!dsh-bizsim-pack[/\\]src[/\\])dsh-bizsim-pack/g;
+
+/** True when a path or command fishes in the vendor or dependency source trees. */
+export function isSourceTreeFishing(text) {
+  if (typeof text !== 'string' || text === '') return false;
+  return SOURCE_FISHING_RE.test(text.replace(PACK_ASSET_PREFIX_RE, '<bizsim-pack>'));
+}
+
+const HOME_SEARCH_RE = /\b(?:find|grep|rg|fd|fdfind|ag)\b/;
+const ABS_PATH_TOKEN_RE = /(?<![\w.~-])(\/[^\s"'`;&|)<>]+)/g;
+
+/**
+ * True when a shell command runs a search primitive with a root inside the
+ * host home tree but outside every allowed root (workspace, run, attachment
+ * home, pack). `cd <home> && find .` counts through the cd path itself, and
+ * `~` / `$HOME` expand against homeRoot (BUG-326).
+ * @param {string} command
+ * @param {{ homeRoot?: string | null, allowedRoots?: string[] }} [options]
+ */
+export function isHomeFishingBash(command, { homeRoot, allowedRoots = [] } = {}) {
+  if (typeof command !== 'string' || command === '') return false;
+  if (typeof homeRoot !== 'string' || homeRoot === '') return false;
+  if (!HOME_SEARCH_RE.test(command)) return false;
+  const home = homeRoot.replace(/[/\\]+$/, '');
+  const normalized = command
+    .replaceAll('${HOME}', home)
+    .replaceAll('$HOME', home)
+    .replaceAll('~', home);
+  const allowed = allowedRoots
+    .filter((item) => typeof item === 'string' && item !== '')
+    .map((item) => item.replace(/[/\\]+$/, ''));
+  for (const match of normalized.matchAll(ABS_PATH_TOKEN_RE)) {
+    const candidate = match[1];
+    if (!candidate.startsWith(home)) continue;
+    if (allowed.some((root) => candidate === root || candidate.startsWith(`${root}/`) || candidate.startsWith(`${root}\\`))) continue;
+    return true;
+  }
+  return false;
+}
 export const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
 const SLEEP_POLL_RE = /\bsleep\s+\d+(?:\.\d+)?\b/;
 const SHELL_TOOLS = new Set(['bash', 'pwsh']);
@@ -267,8 +313,13 @@ function touchesTmp(targetPath, command) {
   return false;
 }
 
-/** Pure detector of runtime BizSim smells from one finalized `tools/result` observation. */
-export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPreset = null } = {}) {
+/**
+ * Pure detector of runtime BizSim smells from one finalized `tools/result` observation.
+ * @param {any} exec
+ * @param {any} result
+ * @param {{ runDir?: string | null, agentPreset?: string | null, homeRoot?: string | null, allowedRoots?: string[] }} [options]
+ */
+export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPreset = null, homeRoot = null, allowedRoots = [] } = {}) {
   const tool = typeof exec?.name === 'string' ? exec.name : '';
   const args = exec?.arguments;
   const targetPath = argPathOf(args);
@@ -284,8 +335,11 @@ export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPres
     smells.push({ smell: 'bash-sleep-polling', level: 'warn', detail: command });
   }
   const isBsimCli = SHELL_TOOLS.has(tool) && BSIM_CLI_INVOCATION_RE.test(command);
-  if (!isBsimCli && (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command))) {
+  if (!isBsimCli && (isSourceTreeFishing(targetPath) || isSourceTreeFishing(command))) {
     smells.push({ smell: 'source-tree-fishing', level: 'warn', detail: targetPath || command });
+  }
+  if (SHELL_TOOLS.has(tool) && isHomeFishingBash(command, { homeRoot, allowedRoots })) {
+    smells.push({ smell: 'host-home-fishing', level: 'warn', detail: command });
   }
   if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(tool) || SHELL_TOOLS.has(tool))) {
     smells.push({ smell: 'tmp-out-of-workspace', level: 'warn', detail: targetPath || command });
@@ -315,7 +369,14 @@ export function installRuntimeToolObserver(ctx, resolveRun) {
     const sessionId = typeof session?.header?.id === 'string' ? session.header.id : null;
     const agentPreset = typeof session?.header?.agentPreset === 'string' ? session.header.agentPreset : null;
     const run = typeof resolveRun === 'function' ? resolveRun(agent) : null;
-    const smells = detectRuntimeToolSmells(exec, result, { runDir: run, agentPreset });
+    const cwd = typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
+    const dshHome = String(process.env.BSIM_HOME ?? process.env.DSH_HOME ?? '').trim();
+    const smells = detectRuntimeToolSmells(exec, result, {
+      runDir: run,
+      agentPreset,
+      homeRoot: os.homedir(),
+      allowedRoots: [cwd, run, packRoot(), dshHome !== '' ? path.resolve(dshHome) : null].filter(Boolean),
+    });
     for (const item of smells) {
       emitHostTrace(ctx, 'bizsim:runtime', item.level, {
         kind: 'runtime.smell',

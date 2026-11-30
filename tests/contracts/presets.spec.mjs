@@ -64,6 +64,17 @@ test('every reference/... path named by a preset prompt resolves in the installe
   }
 });
 
+test('the start skill asks for missing BP material instead of scanning the filesystem', () => {
+  const skill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
+  // The missing-material branch (BUG-326): a manifest BP whose body files are
+  // absent must name what is missing, ask the human for the files or explicit
+  // paths (free-text input), and forbid scanning the host tree.
+  assert.match(skill, /manifest/i, 'the start skill needs the missing-manifest trigger');
+  assert.match(skill, /list (exactly )?what\s+is\s+missing|lists?\s+what\s+is\s+missing/i, 'the branch must name the missing items');
+  assert.match(skill, /ask the human to attach the files or paste explicit paths|ask the human for the files or (explicit )?paths/i);
+  assert.match(skill, /never scan the host tree|do not (search|scan) the (filesystem|host tree)/i);
+});
+
 test('the Lead injects the case compass and keeps the custom skill root', () => {
   const lead = preset('lead');
   assert.match(lead, /instructionFileCandidates:/);

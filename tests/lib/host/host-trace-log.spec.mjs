@@ -434,3 +434,57 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
   assert.ok(rows.some((row) => row.name === 'bizsim:host' && row.data?.kind === 'receipt.skip'), 'expected bizsim:host receipt.skip row');
   assert.doesNotMatch(fs.readFileSync(logPath, 'utf8'), /leak999/, 'secret token must be redacted in persisted host log');
 });
+
+test('detectRuntimeToolSmells flags host-home searches and spares the pack\'s own shipped files', () => {
+  const runDir = '/work/proj/runs/case-demo';
+  const homeRoot = '/fake-host-home';
+  const allowedRoots = ['/work/proj', '/fake-host-home/attachments'];
+
+  // The 2026-11-30 incident shapes: a home-rooted grep mixing a bad tree with
+  // the allowed attachment store, and a `cd <home> && find .` (BUG-326).
+  const homeGrep = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: `grep -rl "海泰" /fake-host-home/Documents /fake-host-home/attachments` } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead', homeRoot, allowedRoots },
+  );
+  assert.ok(homeGrep.some((item) => item.smell === 'host-home-fishing'), `expected host-home-fishing, got: ${JSON.stringify(homeGrep)}`);
+
+  const cdHome = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'cd /fake-host-home && find . -maxdepth 6 -name "*降本*"' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead', homeRoot, allowedRoots },
+  );
+  assert.ok(cdHome.some((item) => item.smell === 'host-home-fishing'));
+
+  // Boundary: a workspace-scoped search and an attachment-rooted search stay clean.
+  const workspaceSearch = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'find /work/proj/runs -name "*.md"' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead', homeRoot, allowedRoots },
+  );
+  assert.ok(!workspaceSearch.some((item) => item.smell === 'host-home-fishing'), `workspace search must stay clean, got: ${JSON.stringify(workspaceSearch)}`);
+
+  const attachmentSearch = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'find /fake-host-home/attachments -name "INPUTS.md"' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead', homeRoot, allowedRoots },
+  );
+  assert.ok(!attachmentSearch.some((item) => item.smell === 'host-home-fishing'), `attachment search must stay clean, got: ${JSON.stringify(attachmentSearch)}`);
+
+  // The pack's own shipped directory (templates, skills, scaffold, CLI) is
+  // product data, not a source tree; only its implementation source under
+  // src/ stays a fishing target.
+  const packLs = detectRuntimeToolSmells(
+    { name: 'bash', arguments: { command: 'P="/fake-host-home/profiles/bizsim/node_modules/dsh-bizsim-pack"; ls "$P"' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(!packLs.some((item) => item.smell === 'source-tree-fishing'), `the pack's own shipped directory must be clean, got: ${JSON.stringify(packLs)}`);
+
+  const packImplRead = detectRuntimeToolSmells(
+    { name: 'read', arguments: { path: '/work/proj/node_modules/dsh-bizsim-pack/src/lib/gates/panel.mjs' } },
+    { isError: false, content: [] },
+    { runDir, agentPreset: 'lead' },
+  );
+  assert.ok(packImplRead.some((item) => item.smell === 'source-tree-fishing'), 'reading the pack implementation source stays fishing');
+});

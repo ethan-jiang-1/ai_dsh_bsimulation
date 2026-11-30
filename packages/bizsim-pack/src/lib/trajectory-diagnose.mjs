@@ -8,13 +8,14 @@ import {
   BSIM_CLI_INVOCATION_RE,
   HOST_LOG_BACKUP_FILE,
   HOST_LOG_FILE,
+  isHomeFishingBash,
   isProtectedBashWrite,
+  isSourceTreeFishing,
   PROTECTED_ARTIFACT_RE,
-  SOURCE_FISHING_RE,
   WRITE_TOOLS,
 } from '../host/trace-log.mjs';
 import { GrammarError, parseDocument, tableRows } from './document.mjs';
-import { insidePath } from './paths.mjs';
+import { insidePath, packRoot } from './paths.mjs';
 import { caseFiles } from './read.mjs';
 import {
   findSessionDir,
@@ -199,6 +200,7 @@ function applySessionMetaEvent(meta, catalogChildren, type, event, data) {
     if (typeof event.parentSession === 'string') meta.parentSession = event.parentSession;
     if (typeof event.origin === 'string') meta.origin = event.origin;
     if (Number.isInteger(event.delegationDepth)) meta.delegationDepth = event.delegationDepth;
+    if (typeof event.cwd === 'string' && event.cwd) meta.cwd = event.cwd;
     return;
   }
   if (type === 'agent-preset/selected' && typeof data.agentPreset === 'string' && data.agentPreset) {
@@ -266,6 +268,7 @@ function analyzeSession(events, fallbackId = 'unknown') {
     parentSession: null,
     origin: null,
     delegationDepth: 0,
+    cwd: null,
   };
   const catalogChildren = [];
   const toolsExposed = new Set();
@@ -356,11 +359,15 @@ function sumTotals(sessions) {
   return totals;
 }
 
-function detectSessionSmells(session, smells) {
+function detectSessionSmells(session, smells, fishing = {}) {
   const isLead = session.role === 'lead' || session.delegationDepth === 0;
   let sleepCount = 0;
   let sleepSeconds = 0;
   const fsNotObservedPaths = new Set();
+  const homeOptions = {
+    homeRoot: fishing.homeRoot ?? null,
+    allowedRoots: [...(fishing.allowedRoots ?? []), session.cwd].filter(Boolean),
+  };
 
   for (const call of session.calls) {
     const targetPath = argPathOf(call.args);
@@ -376,8 +383,11 @@ function detectSessionSmells(session, smells) {
       }
     }
     const isBsimCli = call.name === 'bash' && BSIM_CLI_INVOCATION_RE.test(command);
-    if (!isBsimCli && (SOURCE_FISHING_RE.test(targetPath) || SOURCE_FISHING_RE.test(command))) {
+    if (!isBsimCli && (isSourceTreeFishing(targetPath) || isSourceTreeFishing(command))) {
       smells.push({ kind: 'source-tree-fishing', sessionId: session.sessionId, role: session.role, detail: (targetPath || command).slice(0, 220) });
+    }
+    if ((call.name === 'bash' || call.name === 'pwsh') && isHomeFishingBash(command, homeOptions)) {
+      smells.push({ kind: 'host-home-fishing', sessionId: session.sessionId, role: session.role, detail: String(command ?? '').slice(0, 220) });
     }
     if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
       smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: targetPath || command });
@@ -623,12 +633,13 @@ function summarizeSession(session) {
  *   checkRows?: any[],
  *   consistency?: any[],
  *   hostEvents?: any[],
+ *   fishing?: { homeRoot?: string | null, allowedRoots?: string[] },
  * }} params
  */
-function buildReport({ source, runId = null, lead, children, scannedBuckets, checkRows = [], consistency = [], hostEvents = [] }) {
+function buildReport({ source, runId = null, lead, children, scannedBuckets, checkRows = [], consistency = [], hostEvents = [], fishing = {} }) {
   const all = [lead, ...children].filter(Boolean);
   const smells = [];
-  for (const s of all) detectSessionSmells(s, smells);
+  for (const s of all) detectSessionSmells(s, smells, fishing);
   detectToolContractMismatches(lead, children, smells);
   return {
     schema: 'bizsim-trajectory-diagnosis/1',
@@ -666,6 +677,18 @@ export function diagnoseRun(runDir, options = {}) {
     leadId: state.session_id ?? null,
     runDir: resolvedRun,
   });
+  // Host-home fishing (BUG-326): the run, its project workspace, the DSH home
+  // and the pack are the legitimate roots; a session's recorded cwd counts too.
+  const fishing = {
+    homeRoot: options.homeRoot ?? os.homedir(),
+    allowedRoots: [
+      ...(options.allowedRoots ?? []),
+      resolvedRun,
+      path.dirname(path.dirname(resolvedRun)),
+      home ? path.resolve(home) : null,
+      packRoot(),
+    ].filter(Boolean),
+  };
   const report = buildReport({
     source: { kind: 'run', runDir: resolvedRun, sessionId: state.session_id ?? null },
     runId: state.run_id ?? path.basename(resolvedRun),
@@ -675,6 +698,7 @@ export function diagnoseRun(runDir, options = {}) {
     checkRows,
     consistency,
     hostEvents,
+    fishing,
   });
   report.smells.push(...smells);
   return report;
@@ -705,6 +729,16 @@ export function diagnoseExportZip(zipPath, options = {}) {
       runDir: null,
     })
     : [];
+  const fishing = {
+    homeRoot: options.homeRoot ?? os.homedir(),
+    allowedRoots: [
+      ...(options.allowedRoots ?? []),
+      lead?.cwd ?? null,
+      ...children.map((child) => child.cwd).filter(Boolean),
+      options.home ? path.resolve(options.home) : null,
+      packRoot(),
+    ].filter(Boolean),
+  };
   return buildReport({
     source: { kind: 'zip', zipPath: resolvedZip, sessionId: lead?.sessionId ?? null },
     runId: lead?.sessionId ?? path.basename(resolvedZip),
@@ -712,6 +746,7 @@ export function diagnoseExportZip(zipPath, options = {}) {
     children,
     scannedBuckets: 0,
     hostEvents,
+    fishing,
   });
 }
 

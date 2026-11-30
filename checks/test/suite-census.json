@@ -511,7 +511,7 @@
     },
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
-      "tests": 15
+      "tests": 16
     },
     "tests/contracts/profile-patch-writer.spec.mjs": {
       "lane": "spec",
@@ -687,7 +687,7 @@
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/lib/evidence/trajectory-interrupted.spec.mjs": {
       "lane": "spec",
@@ -787,7 +787,7 @@
     },
     "tests/lib/host/host-trace-log.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",

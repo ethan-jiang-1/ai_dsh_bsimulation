@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-30
 severity: P1
-fix: none
+fix: lead-tool-containment
 ---
 
 # BUG-326: a missing BP sends the Lead fishing through the host home tree
@@ -46,21 +46,26 @@ Lead 的系统提示（冻结在 `snapshots/session/lead-short/system-prompt.exp
 
 ## 根因
 
-暂定（调查中）：
+已定性（源码 + 会话日志双确认）。三层共同作用：
 
 - **触发**：附件是清单而不是正文，`SRC-001` 的相对路径在工作区不存在。
-- **机制**：`start` 技能没有"材料缺失"分支；用户选的那条选项——"我告诉你文件在哪，你去读"——
-  本身无法携带路径（`ask_user_question` 只回 `{"selected":[…]}`，本次回答里没有 `custom`），
-  所以"问路径"这条路在第一次并没有真的走通。persona 的禁令只点名了案件目录树，
-  没有任何工具层或提示层的东西约束 `bash` 读 `~/**`。
-- **结果**：为了推进，模型选择了唯一还能动的路——全盘搜索；76 秒后拿到文件，继续 H0。
+- **机制（行为侧）**：`start` 技能第 1 步只写了"Read the BP from the latest user message or
+  attachment"，没有"材料缺失"分支；第一次提问的选项"我告诉你文件在哪，你去读"没有请求自由文本输入，
+  回答只有 `{"selected":[…]}`、不带路径，"问路径"这条路第一次没有走通；persona（`presets/lead/preset.patch.yml`
+  启动路由行）的禁令"禁扫目录树"只点名案件目录树，没有约束 `bash` 对宿主 `~/**` 的搜索与读取。
+- **机制（检测侧）**：`src/host/trace-log.mjs` 的 `SOURCE_FISHING_RE` 把 `node_modules`/`vendor/dsh`
+  当"摸源码树"，宿主 home 扫描不在其中（本次 22s/54s 两条命令零 warn）；同一正则又把
+  `node_modules/dsh-bizsim-pack`（产品自带的模板/技能，`start` 技能本来就要求读）误判为摸源码树
+  ——`runtime/harness-home/logs/bizsim-host.jsonl` 里该场 9 条 `source-tree-fishing` 全是 false positive。
+  诊断侧 `src/lib/trajectory-diagnose.mjs` 的 `detectSessionSmells` 复用同一正则，同病。
+- **结果**：为了推进，模型选择了唯一还能动的路——全盘搜索宿主 home（76 秒）；事后取证与运行时观察都抓不到这条越界。
 
 boundary：人类明确给出的绝对路径必须仍可读（`start` 技能第 6 步本来就要把 BP 写进
 `runs/_inbox-<slug>.md`）；工作区内的 `ls`/`find`/`rg` 必须照常；附件库（`runtime/harness-home/attachments`）
-必须仍可读；修复不得禁止 `bsim` 自己的命令。
+必须仍可读；修复不得禁止 `bsim` 自己的命令；读取包内模板/技能必须不再误报。
 
-证伪：若在同样的缺材料场景里，Lead 每次都只问路径而不搜索，则"技能缺分支 + 选项不可携带输入"
-这条机制不成立。
+证伪：反向补丁（去掉技能缺失分支 + persona 约束句 + 检测器谓词）后，新契约用例必须红；
+若在同样的缺材料场景里、修复后的 Lead 仍先搜索而不是先问，则"技能缺分支"这条机制不成立。
 
 ## 复现
 
@@ -98,8 +103,8 @@ boundary：人类明确给出的绝对路径必须仍可读（`start` 技能第 
 
 ## 修好判据
 
-- 永久回归: `tests/…/trajectory-diagnose` 用例 :: a recorded Lead turn that runs `find ~` / `grep -rl` over the host home is flagged, and a turn that reads only the attachment + workspace paths is clean
-- boundary: 人类显式给出的绝对路径仍可读；工作区内搜索不受影响；附件库可读；`bsim` CLI 调用不被误判。
+- 永久回归: `tests/lib/evidence/trajectory-diagnose.spec.mjs` :: a recorded Lead turn that searches the host home tree is flagged and an attachment and workspace only turn is clean
+- boundary: 人类显式给出的绝对路径仍可读；工作区内搜索不受影响；附件库可读；`bsim` CLI 调用不被误判；读取产品自带模板/技能（`node_modules/dsh-bizsim-pack`）不再误报；运行时观察（trace-log）与事后诊断（trajectory-diagnose）共用同一谓词，不再有两份漂移的规则副本。
 
 ## 红绿证据
 

@@ -9,6 +9,11 @@ There is no case yet. Do not create one before the human confirms.
 
 1. Read the BP from the latest user message or attachment. Do not invent numbers;
    list the claims, numbers, assumptions and gaps you can see.
+1b. If the BP is a manifest whose referenced body files are not in the workspace
+   or the attachment store, do not search the filesystem: list exactly what is
+   missing and ask the human to attach the files or paste explicit paths
+   (request free-text input). Human-given absolute paths are legal inputs;
+   never scan the host tree to find material yourself.
 2. Extract the decision question (one line), time horizon, success measures,
    fixed constraints, decision preferences, decision owner, non-goals, risk
    posture, and the top 3 unknowns.
