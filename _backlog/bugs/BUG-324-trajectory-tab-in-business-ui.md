@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P1
 fix: pack-hides-tab-chrome
@@ -97,8 +97,39 @@ boundary：宿主标签本身必须仍然可装（用户 profile patch 写 `- id
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern "the composed BizSim profile hides every non-business chrome row" tests/contracts/dsh-bundle-composition.spec.mjs`（实现前）→ `not ok 1 - the composed BizSim profile hides every non-business chrome row, ui-trajectory included, and a user patch re-enables it`，证据 `chrome row "ui-trajectory" must be disabled by bizsim-pack`（expected true）——失败因断言观察契约（组合结果里该行未禁用），非 fixture 崩溃。
+- 后绿: 实现后同套件 3/3 绿；`pnpm test:spec`（102 files）全绿；`pnpm surface:record` 实跑证实 `snapshots/surface/assembled.json` 无 diff（bundle 层行不在 preset 上下文成本的记账范围），profile smoke PASS（6 rows identity stable）、shared smoke PASS、standalone smoke PASS；`pnpm verify`（含 pack-install）与 `pnpm test` 全绿（artifact 重切后）。
+- 变异: `pnpm backlog:prove-red BUG-324-trajectory-tab-in-business-ui`（反向补丁见下——把包层该行删回去后永久回归必须红）
+
+```diff
+diff --git b/packages/bizsim-pack/cordis.patch.yml a/packages/bizsim-pack/cordis.patch.yml
+index a51c2ece..f86a160b 100644
+--- b/packages/bizsim-pack/cordis.patch.yml
++++ a/packages/bizsim-pack/cordis.patch.yml
+@@ -24,10 +24,9 @@
+     preference: zh
+ 
+ # Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
+-# New Terminal, and the host Trajectory ledger — a debugging view, not a
+-# business surface) on startup without touching any host agent tool or CLI
+-# path. A user profile patch (`<profile>/cordis.patch.yml`) can set
+-# `disabled: false` on any row to re-enable it.
++# New Terminal) on startup without touching any host agent tool or CLI path.
++# A user profile patch (`<profile>/cordis.patch.yml`) can set `disabled: false`
++# on any row to re-enable it.
+ - id: ui-plugin-manager
+   disabled: true
+ - id: ui-schedule
+@@ -36,5 +35,3 @@
+   disabled: true
+ - id: ui-sidebar-terminal
+   disabled: true
+-- id: ui-trajectory
+-  disabled: true
+```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `pack-hides-tab-chrome`
+- 系统路径: `packages/bizsim-pack/cordis.patch.yml`（chrome 隐藏块新增 `ui-trajectory` 行 + 注释补全类枚举）；恢复的契约 `openspec/changes/pack-hides-tab-chrome/specs/platform/deployment/spec.md`（ADDED "The pack bundle patch hides host-only tab chrome"，owner = 包层）
+- 同类扫过: 组合结果里全部 `ui-*`/`entry-*` 行扫过——其余 host 行均为功能面（设置、附件、问答、审批等），不属于 tab chrome 类；`uninstall.mjs` 的 `legacyRows` 已按 0.3.x 原文幂等删除该行（既有测试覆盖，不动）；dev profile（`runtime/harness-home`）属本地运行态，随下一次 pack 安装/组合自动获得该行，不逐 profile 手补（那正是被废止的 per-entry 义务）。

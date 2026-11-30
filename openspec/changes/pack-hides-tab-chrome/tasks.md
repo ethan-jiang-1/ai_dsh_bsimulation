@@ -12,13 +12,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-324 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-324-trajectory-tab-in-business-ui` 红→绿。
+- [x] 3.1 BUG-324 卡：`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-324-trajectory-tab-in-business-ui` 红→绿。
 - [x] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 卡内 `## 复现` 已记录 2026-11-30 真实会话页三标签实拍与"轨迹"账本内容；修复后组合结果由真实 Loader 的 in-process 断言覆盖（宿主进程重启 + pack 重装后 GUI 生效）。
-- [ ] 4.2 Falsifier: 反向补丁删掉包层该行 → 永久回归红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
+- [x] 4.2 Falsifier: 反向补丁删掉包层该行 → 永久回归红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
 
 ## Delivery Record
 
