@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P2
 fix: unbound-projection-reads-empty
@@ -63,13 +63,6 @@ runtime/harness-home/logs/bizsim-host.jsonl
 - **证伪**：把 `if (!run)` 改回 404（反向补丁），永久回归"an unbound session reads a 200 empty
   projection and writes no warn"必须红。
 
-boundary：已绑定会话的投影必须原样返回（内容、字段、刷新事件都不变）；`no-run` 这个 code 仍需保留，
-供旧客户端识别（`helpers.mjs` 的兜底不能删）；run-set-as-workspace 的拒绝路径不受影响；
-Cockpit 在没有任何案子时仍要渲染空态而不是崩溃。
-
-证伪：若同一个未绑定会话在服务端改成返回 200 空投影后，客户端仍每 2 秒触发一次 404 或仍记 warn，
-则"路由把稳态当错误"这条机制不成立。
-
 ## 复现
 
 1. `bash tools/dev/gui.sh --json`，开一个还没有 run 的会话（空 workspace，发一句话即可，不必建案）。
@@ -101,8 +94,33 @@ Cockpit 在没有任何案子时仍要渲染空态而不是崩溃。
 
 ## 红绿证据
 
-（待 `已落修` 时填：先红、后绿、变异 + 反向补丁。）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern "an unbound session reads a 200 empty projection and writes no warn" tests/lib/cockpit/routes-adversarial.spec.mjs`（实现前）→ `not ok 1 - an unbound session reads a 200 empty projection and writes no warn`，证据 `expected: 200 / actual: 404`；同批实现前红的还有 `tests/contracts/cockpit-client.spec.mjs :: a 200 empty projection reads as no-case and the session stays a passive miss`、`tests/lib/cockpit/cockpit.e2e.mjs :: session-scoped projection reads an empty 200 no-run projection for an unbound session in a single-run workspace`、`tests/lib/cockpit/cockpit-cases.e2e.mjs :: a read route distinguishes no case from a path that is not a run`。
+- 后绿: 实现后同 4 套件全绿；`pnpm test:spec`（101 files）与 `pnpm test:e2e`（56 files）全绿；`pnpm test` 222 files / 1977 cases，仅 `tests/checks/release/` 两条 release 镜像用例因 artifact 未重切红（`pnpm export-dist` 重切后绿）。
+- 变异: `pnpm backlog:prove-red BUG-329-projection-unbound-session-404-poll`（反向补丁见下——重引入 404 后永久回归必须红）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/routes.mjs a/packages/bizsim-pack/src/cockpit/routes.mjs
+index 1e8edb1a..7cd046e4 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.mjs
++++ a/packages/bizsim-pack/src/cockpit/routes.mjs
+@@ -76,10 +76,9 @@ function projectionRoute(req, res) {
+   const run = runFrom(req);
+   const detail = url.searchParams.get('detail');
+   if (!run) {
+-    // The session has no case yet. That is an empty read, not a failure: a
+-    // steady state answers 200 empty (BUG-329) so the poll logs no warn.
+-    // `no-run` stays the shared token; an old host still says it as a 404.
+-    send(res, 200, { code: 'no-run', run: null });
++    // The session has no case yet. That is an empty state, not a failure, and the
++    // client can only tell the difference if the refusal says so.
++    send(res, 404, { error: 'no run bound to this session', code: 'no-run' });
+     return;
+   }
+   if (!isRunDir(run)) {
+```
 
 ## 修复关联
 
-（待 `已落修` 时填：fix change + 系统路径。）
+- fix: `unbound-projection-reads-empty`
+- 系统路径: `packages/bizsim-pack/src/cockpit/routes.mjs`（`projectionRoute` 的 `!run` 分支回 200 空体）、`packages/bizsim-pack/src/client/helpers.mjs`（`projectionState` 在 ready 前识别空体）、`packages/bizsim-pack/src/client/store.mjs`（passive 会话缓存 miss）、`packages/bizsim-pack/src/client/surfaces/brief.mjs`（auto-bind 判据改 no-case 且保每轮重试）、`packages/bizsim-pack/client/client.js`（重建）
+- 同类扫过: 全仓 `no-run` 引用面扫过——`/bizsim/final` 的 no-run 是 on-demand 读取、不在轮询噪声机制上（保持 404，boundary 已声明）；`session/enter` 与 `enterSession` 的 `no run bound` 是 POST/CLI 拒绝语义（错误路径，理应 4xx）；观察层 `observeRouteErrors` 不动——真错误（not-a-run、run-set、5xx）仍逐条记 warn，`tests/lib/host/host-trace-log.spec.mjs` 改用 not-a-run 触发继续钉住该面。

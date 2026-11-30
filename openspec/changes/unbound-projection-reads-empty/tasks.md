@@ -14,13 +14,13 @@
 
 ## 3. 卡与本变更过门
 
-- [ ] 3.1 BUG-329 卡：根因定稿（去"暂定"）、修好判据落真实 test、`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-329-projection-unbound-session-404-poll` 红→绿。
-- [ ] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
+- [x] 3.1 BUG-329 卡：根因定稿（去"暂定"）、修好判据落真实 test、`## 红绿证据` + 反向补丁、`## 修复关联`；`pnpm backlog:prove-red BUG-329-projection-unbound-session-404-poll` 红→绿。
+- [x] 3.2 本 `tasks.md` Delivery Record 三字段 + 影响面与 git diff 对账；`pnpm openspec:check` 绿。
 
 ## Sighting
 
 - [x] 4.1 Real entry: 修复前实打 `http://127.0.0.1:3132/bizsim/projection`（无 query）→ `HTTP/1.1 404` + `{"error":"no run bound to this session","code":"no-run"}`（记录在卡 `## 复现` 第 5 条）；修复后同一路由以 in-process 注册直调断言 200 空体（运行中的宿主进程仍加载旧代码，重启后生效）。
-- [ ] 4.2 Falsifier: 反向补丁把 `if (!run)` 改回 404 → 永久回归红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
+- [x] 4.2 Falsifier: 反向补丁把 `if (!run)` 改回 404 → 永久回归红（`pnpm backlog:prove-red` RED）；恢复 → 绿（GREEN）。
 
 ## Delivery Record
 
