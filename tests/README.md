@@ -17,6 +17,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
+| `fixtures/session/` | synthetic session-log fixtures that exercise the keyless trace **reader** only (`lead-l1.v4.jsonl`); recorded-session replay input lives in `snapshots/session/`, not here |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
 | `fixtures/legacy-homes/` | portable legacy v7 run, schema-1 `setup.json`, stale dead-PID lock residue, and pre-upgrade viewer session fixtures ([legacy-homes/README](fixtures/legacy-homes/README.md)) |
 
@@ -155,7 +156,8 @@ is restated here — `pnpm test:coverage` prints both.
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
 Which test proves which requirement: [docs/reference/spec-trace.md](../docs/reference/spec-trace.md)
-(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.mjs`). A real
-session-log fixture also lives at [snapshots/session](../snapshots/session/).
+(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.mjs`). Recorded-session
+replay input lives at [snapshots/session](../snapshots/session/); the synthetic
+reader fixture under `fixtures/session/` is not replay input.
 
 Coverage excludes generated `bsim-data-*` temporary fixture trees; they are copies, not source.

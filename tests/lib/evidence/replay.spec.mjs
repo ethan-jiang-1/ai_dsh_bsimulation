@@ -6,7 +6,7 @@ import path from 'node:path';
 import { readEvents, readSessionHeader, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { ROOT } from '../../helpers/paths.mjs';
 
-const FIXTURE = path.join(ROOT, 'snapshots/session/lead-l1.v1.jsonl');
+const FIXTURE = path.join(ROOT, 'tests/fixtures/session/lead-l1.v4.jsonl');
 
 test('the session header rebuilds the preset and cwd', () => {
   const header = readSessionHeader(FIXTURE);

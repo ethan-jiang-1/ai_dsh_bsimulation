@@ -1,10 +1,14 @@
 # AGENTS.md — recorded-session snapshots
 
-This tree holds tests whose committed session JSONL is replay input and expected
-persisted output. Anything else stays with its owner: the assembled model-visible
-surface is [surface/README](surface/README.md), screenshots are
-[visual/README](visual/README.md), and an expectation that a recorded session
-does not drive belongs under `tests/`, not here.
+`session/` holds tests whose committed session JSONL is replay input and
+expected persisted output, under DSH's rules
+(`vendor/dsh/snapshots/AGENTS.md`). DSH keeps every other expected output beside
+its owning package; this repository deliberately folds two more kinds under the
+same "evidence, not prose" umbrella — the assembled model-visible surface
+([surface/README](surface/README.md)) and page-contract freezes
+([visual/README](visual/README.md)) — and each of those READMEs states its own
+tier. An expectation that a recorded session does not drive, and a synthetic
+fixture that only exercises the trace reader, belong under `tests/`, not here.
 
 ## One scenario, one directory
 
@@ -34,16 +38,28 @@ Parent fixtures are `session[.vN].jsonl`; child roles are
 keep several generations, and replay selects the numerically highest per role.
 A write never renames or deletes a committed generation.
 
+## The fixture is a fixed point
+
+A committed `session[.vN].jsonl` is what DSH's `scrubSessionSnapshot` and
+`redactSessionSnapshotIds` leave behind, unchanged by a second pass. The body
+`seq`/`time` envelopes are gone, the system prompt is `{{system}}`, the request
+tools are `{{tools}}`, the cwd is `{{cwd}}`, and identities are typed tokens
+(`{{session:N}}`, `{{rpc:N}}`, `{{message:N}}`). A reasoning signature inside
+`replayState` is replay script, not an identity, and is left as recorded.
+Project with `node tools/evidence/project-session.mjs` — never by hand — and
+let `tests/evidence/snapshot-manifests.spec.mjs` assert the idempotence on
+every fixture; that guard has an inline-prompt negative control.
+
 ## The request sidecar
 
-A recorded JSONL does not carry the assembled prompt or tool schemas inline: the
-`system/message` body is `{{system}}` and `request/header` carries `{{tools}}`.
-Exactly one scenario per `header.class` is the pin owner and commits
-`system-prompt.expected.md`, `tool-schemas.expected.json`, and
-`skill-catalog.expected.md`; another scenario may borrow them by naming its class.
-The skill catalog is a **user** message (`<system-reminder>` + `<available_skills>`),
-so pinning the system prompt alone would miss every skill description. A comparison that has re-normalized the prompt
-away proves nothing about what the model received.
+A recorded JSONL does not carry the assembled prompt or tool schemas: their text
+lives once, in the sidecars. Exactly one scenario per `header.class` is the pin
+owner and commits `system-prompt.expected.md`, `tool-schemas.expected.json`, and
+`skill-catalog.expected.md`; another scenario may borrow them by naming its
+class. The skill catalog is a **user** message (`<system-reminder>` +
+`<available_skills>`), so pinning the system prompt alone would miss every skill
+description. A comparison that has re-normalized the prompt away proves nothing
+about what the model received.
 
 ## The workspace is an independent oracle
 

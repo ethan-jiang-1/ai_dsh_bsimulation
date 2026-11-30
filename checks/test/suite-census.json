@@ -555,7 +555,7 @@
     },
     "tests/evidence/snapshot-manifests.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 10
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",

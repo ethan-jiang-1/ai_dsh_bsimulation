@@ -449,8 +449,8 @@ test('hygiene gate rejects tracked local data and run residue', () => {
     'packages/bizsim-pack/lib/client.js',
     'packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz',
     'packages/bizsim-pack/debug.log',
-    'snapshots/session/lead-l1.v1.jsonl',
-    'snapshots/visual/dev-gui-3110.png',
+    'tests/fixtures/session/lead-l1.v4.jsonl',
+    'snapshots/visual/page-contract.png',
     'packages/bizsim-pack/icon.svg',
     'docs/engineering/repo-hygiene.md',
     // Research figures track wherever a tracked note cites them.
@@ -466,8 +466,8 @@ test('hygiene gate rejects tracked local data and run residue', () => {
   assert.match(joined, /packages\/bizsim-pack\/lib\/client\.js/);
   assert.match(joined, /\.tgz/);
   assert.match(joined, /debug\.log/);
-  assert.doesNotMatch(joined, /lead-l1\.v1\.jsonl/);
-  assert.doesNotMatch(joined, /dev-gui-3110\.png/);
+  assert.doesNotMatch(joined, /lead-l1\.v4\.jsonl/);
+  assert.doesNotMatch(joined, /page-contract\.png/);
   assert.doesNotMatch(joined, /packages\/bizsim-pack\/icon\.svg/);
   assert.doesNotMatch(joined, /repo-hygiene\.md/);
   assert.doesNotMatch(joined, /journey-map\.svg/);

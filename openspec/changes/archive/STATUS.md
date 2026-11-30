@@ -152,6 +152,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-14-closeout-proof-ratchet` — D138 closeout diff/AC reconciliation, runtime skip_specs ban, and seam-matched proof guard.
 - `2026-11-27-e2e-probes-head-live-alignment` — process-only probe alignment (`BUG-300`): support auto-opened `BizSim`/`Start` right tabs in `page-replay.mjs` and `journey.mjs`, target `[data-sidebar-right-guide-entry="bizsim-cockpit"]` and native `.bsim-segmented [role="tab"]` alongside `.bsim-seg-tab`, and query `.bsim-cases-page` in `shellText('cases')`. No spec delta.
 - `2026-11-27-e2e-probes-unified-ia-sync` — process-only probe alignment (`BUG-290` + `BUG-291`): sync `journey.mjs`, `cockpit-shot.mjs`, `dom-replay.mjs`, and `probes/e2e/README.md` with unified Cases + SegmentedTabs IA, EN `No-go` copy, and dark/radius theme tokens.
+- `2026-11-30-snapshots-fixed-point` — process-only snapshot-tree hygiene: project `lead-short/session.v4.jsonl` to DSH's normalization fixed point with `tools/evidence/project-session.mjs`, add the idempotence guard, move the reader fixture to `tests/fixtures/session/`, and retire two stale `snapshots/visual/` PNGs. No spec delta.
 
 ## Load-bearing history — do not move
 

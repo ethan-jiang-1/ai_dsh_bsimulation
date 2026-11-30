@@ -17,9 +17,38 @@ import { at } from '../helpers/paths.mjs';
  */
 
 const SESSION_DIR = at('snapshots/session');
-const { parseSnapshotManifest, sessionFixtureFiles, assertSessionFixtureVersion } = await import(
-  at('vendor/dsh/packages/test-support/session-snapshot/lib/index.js')
-);
+const {
+  parseSnapshotManifest,
+  sessionFixtureFiles,
+  assertSessionFixtureVersion,
+  scrubSessionSnapshot,
+  redactSessionSnapshotIds,
+} = await import(at('vendor/dsh/packages/test-support/session-snapshot/lib/index.js'));
+
+/** Every `session[.vN].jsonl` under every scenario, as `[scenario, file, raw]`. */
+function committedFixtures() {
+  const out = [];
+  for (const dir of scenarios()) {
+    for (const file of sessionFixtureFiles(fs.readdirSync(dir))) {
+      out.push([path.basename(dir), file.name, fs.readFileSync(path.join(dir, file.name), 'utf8')]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The DSH fixed-point rule: a committed fixture is what `scrubSessionSnapshot`
+ * and `redactSessionSnapshotIds` leave behind, so running them again changes
+ * nothing. Those two idempotence checks are the whole rule — a reasoning
+ * signature inside `replayState` is replay script, not an identity, and a tool
+ * result may legitimately quote a path, so neither is pattern-matched here.
+ * Returns the first violated rule or `null`.
+ */
+function fixedPointViolation(raw) {
+  if (scrubSessionSnapshot(raw) !== raw) return 'scrubSessionSnapshot is not idempotent (inline prompt/schema text or a seq/time envelope)';
+  if (redactSessionSnapshotIds([raw])[0] !== raw) return 'redactSessionSnapshotIds is not idempotent (an untokenized identity)';
+  return null;
+}
 
 function scenarios() {
   return fs.readdirSync(SESSION_DIR, { withFileTypes: true })
@@ -49,6 +78,28 @@ test('every scenario has a manifest DSH accepts, and a session fixture it names'
       );
     }
   }
+});
+
+test('every committed fixture is a normalization fixed point', () => {
+  // DSH's own guard is `redactSessionSnapshotIds(fixtures) toEqual(fixtures)`
+  // (session-snapshot suite.ts). The prompt and tool schemas live once, in the
+  // pin owner's sidecars; the fixture carries `{{system}}`/`{{tools}}` and typed
+  // identity tokens, so a DSH tool-schema format change cannot break replay for
+  // a reason unrelated to this pack.
+  const fixtures = committedFixtures();
+  assert.ok(fixtures.length > 0);
+  for (const [scenario, file, raw] of fixtures) {
+    const violation = fixedPointViolation(raw);
+    assert.equal(violation, null, `${scenario}/${file}: ${violation}`);
+  }
+});
+
+test('the fixed-point guard goes red on an inline prompt (negative control)', () => {
+  const [[scenario, file, raw]] = committedFixtures();
+  assert.ok(raw.includes('"{{system}}"'), `${scenario}/${file} carries the {{system}} token`);
+  const polluted = raw.replace('"{{system}}"', JSON.stringify('You are an AI agent powered by DeepSeek Harness. 推演主编'));
+  assert.match(fixedPointViolation(polluted), /not idempotent/, 'an inline prompt must fail the guard');
+  assert.equal(fixedPointViolation(raw), null, 'the committed fixture itself passes');
 });
 
 test('exactly one scenario pins each header class, and it commits the sidecars', () => {

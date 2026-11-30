@@ -153,7 +153,9 @@ Never move:
   assembled model-visible surface; that is a release change, not a move;
 - the recorded evidence — `snapshots/`, the OpenSpec change archive, and the
   archived intent cards under `_backlog` — is history; a stale path there stays
-  as recorded, it is not a carrier;
+  as recorded, it is not a carrier. A synthetic fixture that only exercises a
+  reader (not a recording) is not evidence and moves with its `tests/` owner
+  under the ordinary rename rule;
 - `runs/**` or `runtime/**` — local state.
 
 After the move, run `pnpm verify:fast` and the moved file's lane. `git diff -M`

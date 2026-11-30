@@ -51,11 +51,26 @@ model provider. `recorded-turn.spec.mjs` remains the static fixture-shape guard.
 
 ## Fixture shape
 
-The recorded raw log is projected for `llm-replay`: the session header and every
-event payload, with body `seq`/`time` envelopes removed and `surfaceOp: append`
-on message events. `tests/evidence/recorded-turn.spec.mjs` pins the projection
-rules, the Lead persona, the tool faces, the exact answer, and the absence of a
-credential-shaped string.
+The recorded raw log is projected to DSH's normalization fixed point with
+`node tools/evidence/project-session.mjs` (DSH's own `scrubSessionSnapshot →
+tokenizeSessionFixtureCwd → redactSessionSnapshotIds`): the session header and
+every event payload keep their shape, body `seq`/`time` envelopes are removed,
+`surfaceOp: append` marks message events, the system prompt and tool schemas are
+the `{{system}}`/`{{tools}}` tokens — their text lives once, in the three
+sidecars above — and identities are typed tokens (`{{session:1}}`, `{{rpc:1}}`,
+`{{message:N}}`). Three telemetry events from the recording day
+(`session/title-llm-request`, `session-log-deepseek/delivery-accepted` ×2) are
+dropped: they are side effects of plugins the replay composition disables, and
+`llm-replay` reads only Assistant settlements. The replay script — each
+`assistant/message`'s `data` with only `message.id` removed, so the `stream`
+that `llm-replay` expands and the reasoning signature in
+`message.source.replayState` are byte-identical to the recording — is never
+rewritten; the projection tool refuses to write otherwise.
+
+`tests/evidence/recorded-turn.spec.mjs` pins this shape;
+`tests/evidence/snapshot-manifests.spec.mjs` asserts the fixture is a fixed
+point (`scrub(x) === x` and `redact([x])[0] === x`) with an inline-prompt
+negative control.
 
 ## Refresh discipline
 
