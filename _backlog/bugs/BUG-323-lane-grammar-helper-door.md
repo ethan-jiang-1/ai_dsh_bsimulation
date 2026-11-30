@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-30
 severity: P1
 fix: lane-grammar-helper-door
@@ -56,16 +56,60 @@ node --test --test-name-pattern="every suite file lands in a lane" tests/checks/
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="every suite file lands in a lane" tests/checks/test/suite-discovery.test.mjs` -> `not ok 1 - every suite file lands in a lane, and no spec suite spawns`（断言差异含两条 `reason: 'does not spawn the product'`）；同一状态 `node checks/test/run.mjs --lane e2e` -> exit 2
+- 后绿: 同一命令 -> `ok 1`；`node checks/test/run.mjs --lane e2e` -> 56 文件 / 542 例，exit 0
+- 变异: `pnpm backlog:prove-red BUG-323`（反向补丁见下；worktree 里套件必须红，主树必须绿）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/checks/test/lanes.mjs a/checks/test/lanes.mjs
+index 3ca42b0e..ad691553 100644
+--- b/checks/test/lanes.mjs
++++ a/checks/test/lanes.mjs
+@@ -53,13 +53,8 @@ export const JUNIT = 'checks/report/junit.mjs';
+ export const SUFFIXES = LANES.map((lane) => lane.suffix).filter(Boolean)
+   .sort((a, b) => b.length - a.length);
+ 
+-/**
+- * Calls that pull a child process in through a test helper. A helper that boots
+- * the real host belongs here even when its callers never mention `spawn`: the
+- * lane a suite belongs to follows the product it drives, not the file that
+- * happens to own the `spawn` call.
+- */
+-const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed|bootAndReplay)\s*\(/;
++/** Calls that pull a child process in through a test helper. */
++const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed)\s*\(/;
+ /** Direct child-process use, static import or dynamic import. */
+ const CHILD_PROCESS = /from\s+['"](?:node:)?child_process['"]|import\(\s*['"](?:node:)?child_process['"]\s*\)/;
+ 
+diff --git b/tests/checks/test/suite-discovery.test.mjs a/tests/checks/test/suite-discovery.test.mjs
+index 59ccb033..4f44be46 100644
+--- b/tests/checks/test/suite-discovery.test.mjs
++++ a/tests/checks/test/suite-discovery.test.mjs
+@@ -53,9 +53,6 @@ test('a spec that spawns is a misdeclaration, in code or through a helper', () =
+   assert.equal(misdeclaration('tests/lib/a.spec.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process');
+   assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'const r = bsim(["--help"])'), 'calls bsim()');
+   assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()');
+-  // A shared driver that boots the real host is a spawn door too, even though
+-  // the suite body never mentions `spawn`: the lane follows the product.
+-  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'await bootAndReplay(home, workspace)'), 'calls bootAndReplay()');
+   // Comments are stripped: quoting the pattern is not spawning.
+   assert.equal(misdeclaration('tests/lib/a.spec.mjs', '// spawnSync("node")'), null);
+   // The e2e lane exists precisely for this; the same body is legal there.
+@@ -84,10 +81,6 @@ test('an e2e suite that never spawns is a misdeclaration', () => {
+     misdeclaration('tests/lib/method/md.e2e.mjs', "import { spawnSync } from 'node:child_process'"),
+     null,
+   );
+-  assert.equal(
+-    misdeclaration('tests/evidence/x.e2e.mjs', "import { bootAndReplay } from '../helpers/snapshot-replay.mjs'\nawait bootAndReplay(home, workspace, { fixture });"),
+-    null,
+-  );
+ });
+ 
+ test('every suite file lands in a lane, and no spec suite spawns', () => {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix: `lane-grammar-helper-door`（`skip_specs` 变更，归档时一并关闭）
+- 系统路径: `checks/test/lanes.mjs`（`SPAWN_DOOR`，车道分类的唯一 owner）、`tests/checks/test/suite-discovery.test.mjs`（永久回归，同时钉住门的两侧）
+- 同类位置扫过: `laneViolations(ROOT)` 覆盖全部 56 个 `.e2e.mjs` 与 101 个 `.spec.mjs`；修后为空，说明没有第二个未注册的 spawn 门。直接 spawn 的 CLI 套件与经 `bsim()`/`initViaCli()` 的套件继续按原规则分类，未改语义。
