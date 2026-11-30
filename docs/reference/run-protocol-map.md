@@ -15,6 +15,8 @@ Read with [run-state](../architecture/run-state.md).
 
 - `Phases advance only through bsim`
 - `state.json has exactly one writer`
+- `A writer's lock wait is a deployable budget`
+- `A malformed wait budget is refused before the writer waits`
 - `BP and Basis are frozen`
 - `State mutation commits state.json and derived CURRENT.md atomically`
 - `A frozen BP copy names its source`

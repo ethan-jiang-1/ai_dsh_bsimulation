@@ -240,6 +240,8 @@ block instead of scanning the whole table.
 | deployment | Archive restore refuses symlinked or non-object sidecar metadata | `tests/lib/case/case-archive.spec.mjs` :: restore refuses a symlinked or non-object archive sidecar |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
+| run-protocol | A writer's lock wait is a deployable budget | `tests/cli/concurrency.e2e.mjs` :: a lock-wait budget wider than the hold still yields exactly one owner |
+| run-protocol | A malformed wait budget is refused before the writer waits | `tests/cli/concurrency.e2e.mjs` :: an invalid lock-wait budget fails closed instead of waiting forever |
 | run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | A frozen BP copy names its source | `tests/lib/run/bp-source.spec.mjs` :: init records the BP basename, digest, and capture time |
 | run-protocol | Persisted case evidence carries portable paths | `tests/lib/evidence/trace.spec.mjs` :: the derived trace keeps the machine out of the case |
