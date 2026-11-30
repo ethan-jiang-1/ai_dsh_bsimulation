@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { repoRoot } from './lib.mjs';
+import { discoverSpecFiles, repoRoot } from './lib.mjs';
 import { parseDecisionLedger } from './ledger-routing.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
@@ -54,9 +54,7 @@ function changeDirs(root) {
 }
 
 function specDelta(dir) {
-  const specs = path.join(dir, 'specs');
-  if (!fs.existsSync(specs)) return false;
-  return fs.readdirSync(specs, { recursive: true }).some((file) => String(file).endsWith('spec.md'));
+  return discoverSpecFiles(path.join(dir, 'specs')).length > 0;
 }
 
 function decisionIds(root) {

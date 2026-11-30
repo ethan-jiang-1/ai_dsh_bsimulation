@@ -2,7 +2,7 @@
 /**
  * Scaffold an OpenSpec change with this repo's required shape.
  *
- *   node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec]
+ *   node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec] [--conforms-to <cap>::<req>]...
  *
  * `openspec new change` creates the directory and `.openspec.yaml` from the
  * project schema (`openspec/schemas/bizsim/`), then stops; artifacts are written
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
+import { conformsToErrors } from '../../checks/gates/openspec.mjs';
 import { readCard } from '../backlog/card.mjs';
 import { linkCard } from '../backlog/move.mjs';
 
@@ -38,7 +39,7 @@ const flagValues = (name) => {
 const has = (name) => rest.includes(name);
 
 if (!changeId || changeId.startsWith('-')) {
-  console.error('usage: node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec]');
+  console.error('usage: node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec] [--conforms-to <cap>::<req>]...');
   process.exit(2);
 }
 if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
@@ -47,6 +48,8 @@ if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
 }
 const issue = flag('--issue', null);
 const carried = flagValues('--carried');
+const conformsTo = flagValues('--conforms-to');
+const skipSpecs = has('--no-spec') || conformsTo.length > 0;
 if (!issue && !has('--no-issue')) {
   console.error('missing --issue <card-id>; pass --no-issue only when no card exists');
   process.exit(2);
@@ -54,6 +57,20 @@ if (!issue && !has('--no-issue')) {
 if (!issue && carried.length > 0) {
   console.error('--carried needs a primary --issue');
   process.exit(2);
+}
+
+const formatYamlScalar = (value) => (/[:#[\]{},&*!?|>'"%@`]/.test(value) ? JSON.stringify(value) : value);
+const conformsYaml = conformsTo.length === 0
+  ? ''
+  : conformsTo.length === 1
+    ? `x-conforms-to: ${formatYamlScalar(conformsTo[0])}\n`
+    : `x-conforms-to:\n${conformsTo.map((item) => `  - ${formatYamlScalar(item)}`).join('\n')}\n`;
+if (conformsTo.length > 0) {
+  const errors = conformsToErrors(root, `skip_specs: true\n${conformsYaml}`);
+  if (errors.length > 0) {
+    console.error(`invalid --conforms-to: ${errors.join('; ')}`);
+    process.exit(2);
+  }
 }
 
 const card = issue ? readCard(root, issue) : null;
@@ -155,7 +172,8 @@ fs.mkdirSync(path.join(dir, 'specs'), { recursive: true });
 fs.writeFileSync(path.join(dir, 'proposal.md'), proposal, 'utf8');
 fs.writeFileSync(path.join(dir, 'design.md'), template('design.md'), 'utf8');
 fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks.md'), 'utf8');
-if (has('--no-spec')) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
+if (skipSpecs) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
+if (conformsYaml) fs.appendFileSync(path.join(dir, '.openspec.yaml'), conformsYaml);
 // v2 shape: the observable claim and its proof are required by checkChangeShape.
 fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'x-schema-rev: 3\n');
 
@@ -165,6 +183,8 @@ if (issue) {
 }
 
 console.log(`created ${path.relative(root, dir)}`);
-console.log(has('--no-spec')
-  ? 'next: fill proposal/design/tasks; downstream lifecycle: openspec/AGENTS.md; archive with --skip-specs'
-  : `next: add specs/<capability>/spec.md, then node checks/verify/verify.mjs`);
+console.log(conformsTo.length > 0
+  ? `next: run \`openspec instructions proposal --change ${changeId} --json\`, fill proposal/design/tasks (x-conforms-to recorded; no spec delta); record regression test evidence and archive with --skip-specs`
+  : skipSpecs
+    ? `next: run \`openspec instructions proposal --change ${changeId} --json\`, fill proposal/design/tasks; archive with --skip-specs`
+    : `next: run \`openspec list --specs --json\` and \`openspec show <cap> --type spec --json --no-scenarios\`, then \`openspec instructions specs --change ${changeId} --json\`; add specs/<capability>/spec.md and run \`pnpm verify:fast\``);

@@ -56,29 +56,56 @@ before review. A cluster shares one change: the primary card is `--issue`, each
 member is `--carried`, and every card keeps its own red→green. The grouping pass
 is [bug-fix](bug-fix.md), not a second partition here.
 
-## Step 2 — decide the capability
+## Step 2 — decide the capability (Capability Catalog)
 
-Read `openspec/specs/`. Reuse an existing capability when it owns the behavior.
-Create a new capability only when no current owner exists.
+Read the thin Capability Catalog below (or run `openspec list --specs --json`),
+then inspect candidates via `openspec show "<id>" --type spec --json --no-scenarios`
+before loading full requirement blocks. Reuse an existing capability path when it
+owns the behavior; create a new capability only when no current owner exists.
 
-| Behavior | Capability |
-|---|---|
-| DSH pin, public packages, compatibility | `host-boundary` |
-| phases, state, transitions, HITL | `run-protocol` |
-| gate applicability, failure ledger, publish evidence | `run-gates` |
-| v7/v8 compatibility, legacy gate skips | `legacy-runs` |
-| B-* rows, gaps, freeze | `simulation-basis` |
-| driver tree, scenarios, calculator | `scenario-model` |
-| D-* register, settlement, decision sources | `assessment` |
-| PLAN.md, plan levels, candidate sections | `candidate-plan` |
-| panel rubric, verdicts, dissent | `expert-panel` |
-| FINAL sections, provenance, present | `decision-brief` |
-| projection, tabs, cases home, locale, brand | `cockpit` |
-| artifact manifest, install/upgrade/uninstall, host compatibility | `distribution` |
-| standalone bootstrap, data root, environment doctor | `deployment` |
+> Navigation only: `openspec/specs/` is the normative behavior source of truth.
+> On conflict, main specs win and this table is updated in the same change.
 
-`pnpm verify` checks that every directory under `openspec/specs/` has a row here:
-adding a capability without naming it fails the process gate.
+| Capability | Domain | Purpose (what it owns) | Keywords | Not in scope (boundary) |
+|---|---|---|---|---|
+| `host-boundary` | platform | DSH pin, public packages, Cordis plugin contract, session link, receipts, traces | cordis, vendor, receipt, logger, default-workspace | CLI ops, release tarball |
+| `distribution` | platform | Pack manifest, host engine range, reproducible tarball, install surface, market index | tarball, manifest, engines, market-index, handoff | Local profile/workspace CLI ops |
+| `deployment` | platform | Isolated DSH home, workspace/run-set resolver, setup/doctor/start/clean/uninstall | home, workspace, setup, doctor, start, uninstall | Release packaging, Cordis host hooks |
+| `run-protocol` | run | Phase state machine, single state writer, BP/Basis freeze, human decisions, research, compass, posture | state.json, advance, decide, H0/H1/H2, rerun, trace | Gate verification internals, cockpit UI |
+| `run-gates` | run | Product `bsim check` gates, failure audit ledger, PEV/trace/pack/brief/structure gates, G1–G21 grammar | bsim check, pev, grammar, manual drift | Repo-side dev linters (`CHARTER.md`) |
+| `legacy-runs` | run | Compatibility contract for supported older run schemas (`v7..v10`) and unversioned read-only runs | v7, v8, legacy skip, root shims | Dead schemas `< SUPPORTED_SCHEMA_MIN` |
+| `simulation-basis` | artifacts | Declared-use Basis ledger, `SRC-*` source ledger, sensitivity, shell fence, Basis digest | BASIS, SRC-*, frame_ref, restricted | Research batch approval workflow |
+| `scenario-model` | artifacts | Base/alternative scenario matrix, closed deterministic formula registry | scenarios, formula_ref, calc | Basis rows themselves |
+| `assessment` | artifacts | `D-*` judgment register and settlement rules | D-ID, settled, reviewer | Final brief rendering |
+| `candidate-plan` | artifacts | Candidate `PLAN.md` level matrix and required sections | plan_level, candidates | Candidate confirmation/retry decisions |
+| `expert-panel` | artifacts | Independent expert panel rubric, structured verdicts, dissent preservation | rubric, lens, verdict, dissent | Subagent spawning mechanics |
+| `decision-brief` | artifacts | Sole terminal `FINAL.md`, `DECISION.json` single source, readiness, rendering, decision pack | FINAL, DECISION.json, brief, pack | Cockpit UI rendering |
+| `cockpit` | cockpit | Read-only host projections, unified right-sidebar tab, Cases hub, Decision Studio, Expert Room, Settings, i18n | projection, studio, cases, settings, bilingual | Case file writes, React/CSS internals |
+
+`pnpm verify` (`process` gate) checks 1:1 parity between this table and
+`openspec/specs/` (plus active deltas): adding or retiring a capability without
+updating this table fails verification.
+
+### Capability evolution: daily iteration vs controlled rebaseline
+
+- **Daily iteration (stable path)**: add, modify, remove, or rename requirements
+  inside an existing capability via delta + `archive`. Retiring an obsolete
+  capability uses `REMOVED` on its last requirement plus `retire_capabilities: true`
+  in `.openspec.yaml`.
+- **Structural migration (controlled rebaseline)**: splitting, merging, or
+  moving capability paths (e.g., adopting nested `<domain>/<capability>` paths)
+  is **never** a side effect of a feature delta because OpenSpec has no
+  capability-level `RENAMED`. Execute it as one dedicated `protected` change
+  following this 9-step checklist:
+  1. map every old capability path and requirement to its target (`KEEP`/`FOLD`/`MOVE`/`EVICT`);
+  2. confirm zero active changes touch old or target paths (archive, cancel, or freeze them first);
+  3. audit current main specs against shipped code and `presets/` (incl. `presets/*/skills/`) + `scaffold/` rather than historical deltas;
+  4. rebuild `openspec/specs/` cleanly in git as one structural baseline (no runtime code changes mixed in);
+  5. migrate or discard any remaining active deltas to the new paths;
+  6. sync this Capability Catalog, `docs/reference/spec-trace.md`, `CHARTER.md`, `docs/`, and contract tests;
+  7. verify `openspec list --specs --json` contains only the intended target identities;
+  8. run `openspec validate --specs --strict`, `pnpm openspec:check`, `pnpm verify`, and `pnpm test`;
+  9. record the migration decision in `docs/reference/decisions.md` + `openspec/changes/archive/STATUS.md` and pass human `review: user` before resuming ordinary changes.
 
 ## Step 2.5 — decide the change set
 

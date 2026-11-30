@@ -72,6 +72,24 @@ export function walk(dir, out = []) {
 }
 
 /**
+ * Discover every `spec.md` under `specsDir` recursively — supporting both flat
+ * `<capability>/spec.md` and nested `<domain>/<capability>/spec.md` paths —
+ * sorted deterministically by POSIX capability path.
+ */
+export function discoverSpecFiles(specsDir) {
+  if (!exists(specsDir)) return [];
+  const entries = [];
+  for (const raw of fs.readdirSync(specsDir, { recursive: true })) {
+    const rel = String(raw);
+    if (path.basename(rel) !== 'spec.md') continue;
+    const capability = rel.split(path.sep).slice(0, -1).join('/');
+    if (!capability) continue;
+    entries.push({ capability, file: path.join(specsDir, rel) });
+  }
+  return entries.sort((a, b) => a.capability.localeCompare(b.capability));
+}
+
+/**
  * Strip JavaScript comments while keeping string, template, and regex literals
  * intact. A plain `/* ... *\/` regex also matches a glob inside a fixture string
  * (checks/probe/*.mjs) and then eats every following test title or case until the

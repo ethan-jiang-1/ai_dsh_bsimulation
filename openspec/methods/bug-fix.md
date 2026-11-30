@@ -69,7 +69,8 @@ issue if support should change.
 ## Step 0 — name the contract
 
 Before reproducing, quote the line the behavior violates: a requirement in
-`openspec/specs/<capability>/spec.md`, a CHARTER invariant, a gate's failure
+`openspec/specs/<capability>/spec.md` (flat or nested `<domain>/<capability>`),
+a CHARTER invariant, a gate's failure
 ledger, or a test that encodes the intended behavior. If you cannot quote it,
 you have a wish or an issue, not a defect: open an [issue](../../_backlog/issues/README.md),
 and use [issues-to-openspec](issues-to-openspec.md) when it is ready.
@@ -295,9 +296,25 @@ it is not the review. The card keeps `fix: <change>` and the evidence.
 
 ## Step 7 — land the fix change
 
-Every bug lands through a fix change; `fix: direct` is retired. Create it from
-`修就绪` with `pnpm openspec:new <change> --issue <bug> [--carried <bug>]...`:
-the change's tasks start with the red tests, and its delivery record reports only
+Every bug lands through a fix change; `fix: direct` is retired. Because Step 5
+forbids changing the contract, a fix whose behavior is already specified by an
+existing requirement MUST NOT invent a micro `ADDED Requirement` block — create
+it from `修就绪` with `--conforms-to`:
+
+```sh
+pnpm openspec:new <change> --issue <bug> [--carried <bug>]... \
+  --conforms-to "<capability>::<existing-requirement>"
+```
+
+`--conforms-to` sets `skip_specs: true` and `x-conforms-to` in `.openspec.yaml`
+(repeatable for multiple requirements), proves the cited requirement exists in
+`openspec/specs/<capability>/spec.md`, permits touching the shipped pack surface
+without a spec delta, and requires deterministic regression test evidence before
+archiving with `--skip-specs`. Only omit `--conforms-to` and write a spec delta
+when the fix legitimately clarifies or repairs an ambiguous contract clause
+(prefer `MODIFIED Requirements` over `ADDED Requirements`).
+
+The change's tasks start with the red tests, and its delivery record reports only
 what ran. The change set is the cluster decided in Step 4: the primary is
 `--issue`, the members are `--carried`, and the change's `carried_issues` is the
 cluster's member list. Each card keeps its own red→green. For a cluster, the

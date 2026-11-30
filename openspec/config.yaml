@@ -1,106 +1,97 @@
 # Prompt input for `openspec instructions`, the process rules the gate reads, and
 # the `skillsScope` setting. Shape: `pnpm openspec:check` +
 # `schemas/bizsim/templates/`. Local lifecycle: `openspec/AGENTS.md`. Bridge:
-# `_backlog/AGENTS.md` + `openspec/methods/issues-to-openspec.md`. The prompt fields are a cache; the
-# manual and gate win on conflict.
+# `_backlog/AGENTS.md` + `openspec/methods/issues-to-openspec.md`.
+# Config is prompt-time guidance; deterministic gates enforce hard invariants.
 
 schema: bizsim
 
 context: |-
-  ## Project
+  ## Project & DSH dual-plane plugin
 
-  A DSH-native BizSim plugin: a business plan becomes a governed what-if
-  simulation, an expert panel, and a decision brief. DSH is the host and
-  skeleton; `vendor/dsh` is a pinned git submodule (gitlink `160000`) under an
-  absolute read-only iron law (never edit, write, patch, or leave dirty files
-  inside `vendor/dsh/`). The pack is the only publish unit.
+  BizSim (`dsh-bizsim-pack`) is a DSH-native plugin; DSH (Cordis) is the host
+  and skeleton, and `vendor/dsh` is a strictly read-only pinned submodule
+  (gitlink `160000` — zero edits, patches, or dirty files). The pack is the
+  only publish unit (`packages/bizsim-pack/package.json#files`) and ships two
+  coupled planes that together form the live agent:
+  - Deterministic software plane: `cordis.patch.yml`, `src/` (host hooks,
+    cockpit projections, client bundle), `scripts/bsim/` (single state writer,
+    product gates, operator CLI).
+  - Model-visible agent plane: `presets/` (5 role presets + tool faces),
+    `presets/*/skills/` (11 procedural skills), `scaffold/` (case manual +
+    templates).
 
-  ## Change cardinality
+  ## Main specs, capabilities, and catalog
 
-  One issue maps to the fewest changes: pending while the capability boundary is
-  open, 0 for a direct edit/decision, 1 by default, N only at an independent
-  capability, landing, or review/approval boundary — never by file, layer, task,
-  or owner. A routed tooling/docs change is 1 with `skip_specs: true`. Past three
-  changes, re-scope the issue instead of opening a factory.
+  - `openspec/specs/` is the normative source of truth for **current externally
+    observable product behavior** only. Never put internal function/component/CSS
+    names, repo-side lint/typecheck rules (`checks/`), Bug/Issue IDs, or retired
+    schema versions (`< SUPPORTED_SCHEMA_MIN`) into main specs.
+  - Capability paths (`<domain>/<capability>` or existing flat paths prior to
+    rebaseline) are stable identities. The Capability Catalog in
+    `openspec/methods/issues-to-openspec.md` is navigation only; main specs win.
+  - Structural taxonomy changes (splitting, merging, or moving capability paths)
+    are explicit controlled rebaselines, never side effects of a feature delta.
 
-  One change carries one bounded question and lands once. The healthy envelope
-  is ~2 requirements in 1 capability; the ceiling is 4 added/modified
-  requirements in 2 capabilities and 6 total A+M+R blocks. Above it the change
-  is a programme, not a change — the gate rejects it, so split before writing.
+  ## Change cardinality & class
 
-  ## Change class
+  One issue maps to the fewest changes: 0 for direct edits/decisions, 1 by
+  default, N only at independent capability/landing/approval boundaries (past 3,
+  re-scope). Healthy delta envelope: <= 4 added/modified requirements in <= 2
+  capabilities and <= 6 total A+M+R blocks.
 
-  Every change declares `class: contract | protected`. Protected means it moves
-  state semantics, a human decision row, FINAL provenance, identity or digest
-  versioning, or the vendor boundary. A protected change writes
-  `approver: human: <name>`, `date`, `decision: approved`, `conditions`, and
-  `decision_id: D<n>` that resolves in `docs/reference/decisions.md`; operator/agent/
-  system, `approved | rejected`, and a missing D-line fail. A contract change
-  writes `- none: not a protected surface` under Approval and stands on the
-  gate plus the delivery record. The author declares `class`; the gate checks
-  the approval consequence, not whether the delta touches a protected surface —
-  a reviewer re-checks state/FINAL/identity/vendor.
+  Declare `class: contract | protected`. Protected (state semantics, human
+  decision rows, FINAL provenance, identity/digest versioning, vendor boundary,
+  or full-specs rebaseline) requires `approver: human: <name>`, `date`,
+  `decision: approved`, `conditions`, and an active `decision_id: D<n>` in
+  `docs/reference/decisions.md`.
 
-  ## Admission checks
+  ## Admission & writing discipline
 
-  Four failure modes this repo has rejected repeatedly:
+  Reject: a second state/authority source, a speculative layer with no second
+  consumer, a gate that judges prose taste, a tightening that breaks history
+  without versioning, or a new untracked carrier (`notes/`, `_backlog/plans/`).
 
-  - A second source: state file, ledger, digest, read path, or terminal
-    artifact. One writer, one source; a second needs its own consumer and the
-    failure it prevents.
-  - A new layer with no current consumer: package, gate, tool, command, or
-    scheduler. Add it when the second consumer exists.
-  - A gate that judges judgment: completeness, prose quality, strategy. Gates
-    check structure and provable provenance, never taste.
-  - A tightening that invalidates history: if a published or archived artifact
-    would fail a re-check, version the contract instead of raising the floor.
-  - A new carrier with no lifecycle: no `notes/`, no `_backlog/plans/`; a method
-    lives in `openspec/methods/` and a decision lives in a change design plus
-    one `docs/reference/decisions.md` line.
-
-  ## Writing an artifact
-
-  Language: every OpenSpec artifact is written in English — requirements
-  (`SHALL`), scenarios, designs, tasks. `_backlog` cards are Chinese.
-  Identifiers stay English in both.
-
-  Only requirement-level, observable behavior gets a delta spec; implementation
-  detail belongs in design and tasks. `openspec/specs/` is one directory per
-  capability: run `openspec list --specs` and read the owning spec in full
-  before writing a delta.
-
-  Create the change with `pnpm openspec:new <name> --issue <card>`. It calls
-  `openspec new change --schema bizsim` (the stock CLI creates only
-  `.openspec.yaml`) and renders `openspec/schemas/bizsim/templates/`, so the
-  proposal already carries the eight sections and the source_issue. It links the
-  card (sets a bug `fix`) but does not move the card: the issue stays `待落地`,
-  the bug stays `修就绪` until the fix lands. Do not create the directory by
-  hand: `openspec status` and `archive` read its `.openspec.yaml`.
-
-  A page or end-to-end claim needs a live observation. Evidence that was not
-  collected is named as not collected.
+  Language: every OpenSpec artifact is written in English (`SHALL`, scenarios,
+  designs, tasks); `_backlog` cards are Chinese; identifiers stay English in
+  both. Create changes only via `pnpm openspec:new` and archive only via
+  `pnpm openspec:archive`.
 
 rules:
   proposal:
     - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
-    - "`What Changes` ends with the explicit non-scope (明确不做) and names concrete things, not `none`."
-    - 'A new `D-*` is one `docs/reference/decisions.md` row: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion, and one resolvable home link; rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
+    - "Before filling `Capabilities`, run two-step discovery: read the Capability Catalog (`openspec/methods/issues-to-openspec.md`) or `openspec list --specs --json`, then inspect candidates with `openspec show <id> --type spec --json --no-scenarios`; reuse an existing capability path rather than inventing a near-duplicate."
+    - "`What Changes` ends with concrete non-scope (`- 明确不做：...`), never `none`."
+    - "Use `skip_specs: true` only when externally observable behavior does not change (pure tooling/docs, or a contract-conforming bugfix/refactor anchored to an existing requirement)."
+    - 'A new durable `D-*` is one `docs/reference/decisions.md` row (`<a id="dN"></a>DN`, <=160-char present-tense conclusion, one resolvable home link); rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
+  specs:
+    - "Target the exact capability path declared in `proposal.md`; never create a near-duplicate capability or silently rename a path."
+    - "Before writing `MODIFIED`/`REMOVED`/`RENAMED`, read the full existing requirement block (`openspec show <id> --type spec`); preserve every surviving scenario and keep each requirement body <= 500 characters."
+    - "Prefer `MODIFIED` (adding/refining scenarios on an existing requirement) over `ADDED` when tightening edge cases of an existing behavior; never turn a contract-conforming bugfix into a parallel micro-requirement."
+    - "State only externally observable product behavior (user, DSH host, CLI/HTTP, or shipped agent plane); forbid internal React/CSS/helper names, repo `checks/` linter rules, Bug/Issue IDs, and schema versions below `compat.mjs#SUPPORTED_SCHEMA_MIN`."
+    - "Explicitly remove obsolete behavior with `## REMOVED Requirements` (and `retire_capabilities: true` when emptying a retiring capability); do not leave deprecated noise behind."
+    - "Changes altering shipped model-visible behavior (`presets/` including `presets/*/skills/`, `scaffold/`) must express their observable contract in the owning capability spec."
   design:
-    - "Name the options that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
+    - "State which DSH plugin plane(s) the change touches (deterministic software plane, model-visible agent plane, or both) and which native DSH seam/slot is used."
+    - "Name the alternatives that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
   tasks:
-    - "The Delivery Record reports what ran. An unrun check is named unrun, never omitted."
+    - "Map each task group to its spec requirement or verified tooling goal, with red-first lane-suffixed tests at the lowest deterministic seam."
+    - "The Delivery Record reports what actually ran, `失败类`/`选层理由`/`台阶`, and reconciles `影响面` with git diff; an unrun check is named unrun, never omitted."
     - "A deviation is registered with its basis and landing place; `none` is a claim to verify, not a default."
 
 operations:
   apply:
     guidance:
       - "Never touch `vendor/dsh/` (iron law: zero edits, patches, dirty files, or unauthorized gitlink changes); enforced by `vendor` gate and `pre-commit`."
-      - "Red test first. If the red run was not captured, say so in the Deviation Register instead of claiming it."
-      - "Run `pnpm verify`, `pnpm test`, and the narrowest behavior check; `bsim check` is a different claim."
-      - "After apply: the issue stays `待落地`; move the bug to `已落修`. Record what actually ran in the Delivery Record."
+      - "Red test first. If the red run was not captured, record why in the Deviation Register instead of claiming it."
+      - "Verify both touched planes: deterministic checks (`pnpm verify`, `pnpm test`, and the narrowest behavior check) AND, when touching `presets/` (incl. `presets/*/skills/`) or `scaffold/`, run `carrier-consistency` + `presets` specs plus keyless replay / L3.5 eval as applicable."
+      - "Never silently relax test, coverage, complexity, or mutant baselines."
+      - "After apply: issue stays `待落地`; bug moves to `已落修`. Record real output in the Delivery Record."
   archive:
     guidance:
-      - "Before archiving, scan `openspec/triggers.md` and record why each active trigger does not fire."
-      - "Review is a guard, not a state: protected → user; contract → agent|user; skip_specs/0-change → skipped with a note."
-      - "Closeout: `pnpm openspec:check` → when the tradeoff is durable add one `docs/reference/decisions.md` row (anchor, <=160-character present-tense conclusion, home link; retired table if it replaces a row) → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."
+      - "Before archiving, scan `openspec/triggers.md` (including spec-truth inspection/capacity triggers) and verify `docs/reference/spec-trace.md` + Capability Catalog stay 1:1 with `openspec/specs/`."
+      - "Confirm any deprecated requirement has a `REMOVED` block (and `retire_capabilities: true` if retiring a whole capability) and no stale requirement survives in main specs."
+      - "Review is a guard, not a state: protected -> user; guarded seams (`gate|protocol|state`, `CHARTER.md`, `checks/gates/`) -> user or `subagent:<id>`; contract -> agent|user; skip_specs/0-change -> skipped with a note."
+      - "Closeout: `pnpm openspec:check` -> durable tradeoff row in `docs/reference/decisions.md` if applicable -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded, process-only, or load-bearing."
+
 skillsScope: project

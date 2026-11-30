@@ -398,6 +398,83 @@ test('process gate accepts a capability registered by an active delta', () => {
   assert.deepEqual(checkProcess(root).errors, []);
 });
 
+test('process gate parses 5-column thin Capability Catalog including nested domain/capability paths', () => {
+  const root = processRoot();
+  fs.rmSync(path.join(root, 'openspec/specs/run-protocol'), { recursive: true, force: true });
+  write(root, 'openspec/specs/agent/orchestration/spec.md', '# orchestration\n');
+  write(root, 'openspec/specs/run/protocol/spec.md', '# protocol\n');
+  write(root, 'openspec/methods/issues-to-openspec.md', `# Method
+
+## Step 2 — decide the capability (Capability Catalog)
+
+| Capability | Domain | Purpose | Keywords | Not in scope |
+|---|---|---|---|---|
+| \`agent/orchestration\` | agent | Model-visible presets and skills | presets, skills | state writes |
+| \`run/protocol\` | run | Phase state machine | state, advance | export |
+
+## Step 2.5 — decide the change set
+
+Change cardinality. Change map.
+`);
+  assert.deepEqual(checkProcess(root).errors, []);
+
+  write(root, 'openspec/specs/cockpit/ui/spec.md', '# ui\n');
+  expectError(checkProcess(root), /issues-to-openspec capability map missing: cockpit\/ui/, 'process nested missing row');
+
+  // Truncated / empty / duplicate / malformed rows in 5-column catalog must fail closed.
+  const bad5 = processRoot();
+  write(bad5, 'openspec/methods/issues-to-openspec.md', `# Method
+
+## Step 2 — decide the capability (Capability Catalog)
+
+| Capability | Domain | Purpose | Keywords | Not in scope |
+|---|---|---|---|---|
+| \`run-protocol\` | run | state machine | state | export |
+| \`run-protocol\` | run | duplicate | state | export |
+| \`empty-cell\` | run | | state | export |
+| \`truncated\` | run |
+| bogus | run | unbackticked | x | y |
+
+### Capability evolution
+
+\`\`\`markdown
+| Capability | Domain |
+|---|---|
+| \`ignored-fence\` | run |
+\`\`\`
+
+| \`ignored-subtable\` | run |
+
+## Step 2.5 — decide the change set
+
+Change cardinality. Change map.
+`);
+  const badErrors = checkProcess(bad5).errors.join('\n');
+  assert.match(badErrors, /empty cell/);
+  assert.match(badErrors, /repeats capability: run-protocol/);
+  assert.match(badErrors, /has 2 column\(s\), expected 5/);
+  assert.match(badErrors, /invalid capability path "bogus"/);
+  assert.doesNotMatch(badErrors, /ignored-fence|ignored-subtable/);
+
+  // Legacy 2-column row with backticked col 0 resolves col 1 (Capability), not col 0.
+  const legacyBacktick = processRoot();
+  fs.rmSync(path.join(legacyBacktick, 'openspec/specs/run-protocol'), { recursive: true, force: true });
+  write(legacyBacktick, 'openspec/specs/deployment/spec.md', '# deployment\n');
+  write(legacyBacktick, 'openspec/methods/issues-to-openspec.md', `# Method
+
+## Step 2 — decide the capability
+
+| Behavior | Capability |
+|---|---|
+| \`bsim\` | \`deployment\` |
+
+## Step 2.5 — decide the change set
+
+Change cardinality. Change map.
+`);
+  assert.deepEqual(checkProcess(legacyBacktick).errors, []);
+});
+
 test('process gate enforces slim 100-line budget on root AGENTS.md', () => {
   const root = processRoot();
   write(root, 'AGENTS.md', `${Array.from({ length: 100 }, (_, i) => `rule ${i + 1}`).join('\n')}\n`);
@@ -671,5 +748,14 @@ test('docs-links gate accepts a probe KNOWN row on a live bug', () => {
   write(root, '_backlog/bugs/BUG-777-live-example.md', '# BUG-777\n');
   write(root, 'docs/a.md', '# a\n');
   assert.deepEqual(checkDocsLinks(root).errors.filter((error) => error.includes('KNOWN')), []);
+});
+
+test('docs-links gate discovers superseded requirements under nested domain/capability deltas', () => {
+  const root = tempRoot();
+  write(root, 'openspec/specs/cockpit/ui/spec.md', '## Requirements\n\n### Requirement: Old sidebar\n\nUses `docs/gone.md`.\n');
+  expectError(checkDocsLinks(root), /inline path docs\/gone\.md/, 'unsuperseded nested spec');
+
+  write(root, 'openspec/changes/ch1/specs/cockpit/ui/spec.md', '## REMOVED Requirements\n\n### Requirement: Old sidebar\n\nReason: retired.\n');
+  assert.deepEqual(checkDocsLinks(root), { ok: true, errors: [] });
 });
 

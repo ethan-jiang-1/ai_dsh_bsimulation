@@ -53,11 +53,13 @@ test('every artifact instruction carries the project context', async () => {
 });
 
 test('rules route to their own artifact and no key is dropped', async () => {
-  const [proposal, design, tasks] = await Promise.all(['proposal', 'design', 'tasks'].map(instructions));
+  const [proposal, specs, design, tasks] = await Promise.all(['proposal', 'specs', 'design', 'tasks'].map(instructions));
   assert.ok(proposal.rules?.some((rule) => /source_issue/.test(rule)), 'proposal rule is missing');
+  assert.ok(specs.rules?.some((rule) => /MODIFIED/.test(rule)), 'specs rule is missing');
   assert.ok(design.rules?.some((rule) => /none:/.test(rule)), 'design rule is missing');
+  assert.ok(design.dependencies?.some((dep) => dep.id === 'specs'), 'design must depend on specs in bizsim DAG');
   assert.ok(tasks.rules?.some((rule) => /Delivery Record/.test(rule)), 'tasks rule is missing');
-  for (const out of [proposal, design, tasks]) {
+  for (const out of [proposal, specs, design, tasks]) {
     assert.doesNotMatch(out.stderr, /Unknown artifact ID/);
     assert.doesNotMatch(out.stderr, /must be an array of strings/);
     assert.doesNotMatch(out.stderr, /Context too large/);

@@ -5,19 +5,25 @@
 
 ## Context
 
+<!-- Current owners, constraints, and touched DSH plugin plane(s):
+     deterministic software plane | model-visible agent plane | both -->
+
 ## Goals / Non-Goals
 
 ## Decisions
 
+<!-- Concrete mechanism choices and native DSH seams/slots used (never edit vendor/dsh) -->
+
 ## Alternatives
 
-<!-- real alternatives and why they lost; if none: `none: <reason>` -->
+<!-- Real alternatives that lost and the failure each would cause; if none: `none: <reason>` -->
 
 ## Risks / Trade-offs
 
 ## Migration Plan
 
+<!-- Required when existing runs, profiles, or main spec identities move; otherwise `none` -->
+
 ## Open Questions
 
-<!-- optional: omit when none; do not park a decision that would change the
-     spec, the approach, or the task breakdown -->
+<!-- Optional: omit when none; never park a decision that changes spec, approach, or tasks -->

@@ -103,7 +103,7 @@
     },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
-      "tests": 69
+      "tests": 74
     },
     "tests/checks/gates/readme-limitations.test.mjs": {
       "lane": "checks",
@@ -111,7 +111,7 @@
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 47
+      "tests": 49
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
@@ -151,7 +151,7 @@
     },
     "tests/checks/openspec/openspec-config.test.mjs": {
       "lane": "checks",
-      "tests": 8
+      "tests": 9
     },
     "tests/checks/openspec/status-audit.test.mjs": {
       "lane": "checks",
@@ -531,7 +531,7 @@
     },
     "tests/contracts/spec-trace.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/contracts/stale-phrases.spec.mjs": {
       "lane": "spec",

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, globFiles, walk } from './lib.mjs';
+import { discoverSpecFiles, exists, globFiles, walk } from './lib.mjs';
 
 // GitHub-style heading slug; enough for relative docs links, not a full parser.
 function slug(text) {
@@ -146,18 +146,14 @@ function supersededSpecRequirements(root) {
   for (const change of fs.readdirSync(changesDir, { withFileTypes: true })) {
     if (!change.isDirectory() || change.name === 'archive') continue;
     const specsDir = path.join(changesDir, change.name, 'specs');
-    if (!exists(specsDir)) continue;
-    for (const cap of fs.readdirSync(specsDir, { withFileTypes: true })) {
-      if (!cap.isDirectory()) continue;
-      const deltaFile = path.join(specsDir, cap.name, 'spec.md');
-      if (!exists(deltaFile)) continue;
+    for (const { capability, file: deltaFile } of discoverSpecFiles(specsDir)) {
       let deltaText = '';
       try {
         deltaText = fs.readFileSync(deltaFile, 'utf8');
       } catch {
         continue;
       }
-      const targetRel = `openspec/specs/${cap.name}/spec.md`;
+      const targetRel = `openspec/specs/${capability}/spec.md`;
       for (const block of deltaText.split(/^## /m).slice(1)) {
         const heading = block.split('\n', 1)[0].trim();
         if (!/^(?:MODIFIED|REMOVED)\s+Requirements/i.test(heading)) continue;

@@ -5,7 +5,7 @@ import { auditArchive } from '../../probes/analyze/archive.mjs';
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
 import { statusAuditErrors } from './archive-status.mjs';
 import { deltaCounts } from '../../tools/openspec/delta.mjs';
-import { exists, resolveChange, stripSourceComments } from './lib.mjs';
+import { discoverSpecFiles, exists, repoRoot, resolveChange, stripSourceComments } from './lib.mjs';
 import { parseDecisionLedger } from './ledger-routing.mjs';
 import {
   acceptanceIds,
@@ -91,6 +91,52 @@ const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i;
 const MAX_DELTA_CAPABILITIES = 2;
 const MAX_DELTA_REQUIREMENTS = 4;
 const MAX_DELTA_BLOCKS = 6;
+
+/**
+ * Read `SUPPORTED_SCHEMA_MIN` from `packages/bizsim-pack/src/lib/compat.mjs`
+ * (single source of truth) without a hard static ESM edge into `packages/`, so
+ * isolated `checks/`/`tools/` temp-dir harnesses continue to load cleanly.
+ */
+export function supportedSchemaMin(root = repoRoot()) {
+  const candidates = [
+    root ? path.join(root, 'packages/bizsim-pack/src/lib/compat.mjs') : null,
+    path.join(repoRoot(), 'packages/bizsim-pack/src/lib/compat.mjs'),
+  ].filter(Boolean);
+  for (const file of candidates) {
+    if (!exists(file)) continue;
+    const match = /\bSUPPORTED_SCHEMA_MIN\s*=\s*(\d+)/.exec(fs.readFileSync(file, 'utf8'));
+    if (match) return Number(match[1]);
+  }
+  return 7;
+}
+
+export const SUPPORTED_SCHEMA_MIN = supportedSchemaMin();
+export const MAX_SPEC_REQUIREMENTS = 25;
+export const MAX_SPEC_NONEMPTY_LINES = 500;
+
+/**
+ * Temporary pre-rebaseline ratchet for legacy flat main specs.
+ * Counts may stay <= baseline (never grow); Issue 3 Controlled Rebaseline
+ * removes this table once all specs move into the clean nested taxonomy.
+ */
+export const LEGACY_SPEC_RATCHET = {
+  assessment: { deadSchemaVersions: 2 },
+  cockpit: { reqs: 77, nonEmpty: 962 },
+  'decision-brief': { deadSchemaVersions: 2 },
+  deployment: { reqs: 38, nonEmpty: 764 },
+  distribution: { repoPaths: 4 },
+  'legacy-runs': { deadSchemaVersions: 3 },
+  'run-gates': { reqs: 37, nonEmpty: 567, ticketIds: 3, repoPaths: 9 },
+  'run-protocol': { reqs: 82, nonEmpty: 1187, deadSchemaVersions: 11 },
+  'scenario-model': { deadSchemaVersions: 2 },
+  'simulation-basis': { deadSchemaVersions: 7 },
+};
+
+const PACK_PREFIX = 'packages/bizsim-pack/';
+const PACK_NON_BEHAVIOR_DOCS = new Set(['LICENSE', 'README.md', 'CHANGELOG.md']);
+const CAPABILITY_PATH_RE = /^([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*)::(.+)$/;
+const CONFORMS_PLACEHOLDER = /^(?:none|n\/a|tbd|pending|<[^>]+>)$/i;
+const TEST_EVIDENCE_SIGNAL = /(?:^|[\s`'"])(?:tests\/[^\s`'"]+|node\s+--test|pnpm\s+(?:test|verify|backlog:prove-red)|\S+\.(?:spec|e2e|test)\.mjs)/i;
 
 const ISSUE_STATES = STATES.issues;
 const BUG_STATES = STATES.bugs;
@@ -194,10 +240,6 @@ function changeExists(root, id) {
   return Boolean(resolveChange(root, id));
 }
 
-function capabilityOf(specsDir, file) {
-  return path.relative(specsDir, file).split(path.sep).slice(0, -1).join('/');
-}
-
 /**
  * The Delivery Record is the one place a change states what did not run, so the
  * gate has to read it. Naming a checked task id there is a contradiction, not a
@@ -287,8 +329,322 @@ export function uncollectedEvidenceErrors(tasksText) {
 
 export { resolveChangeModifiedFiles };
 
-/** `skip_specs: true` is reserved for docs/tooling/test changes and may never touch runtime `packages/bizsim-pack/src/`. */
-export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = []) {
+/** Convert a package.json#files glob entry to a RegExp over pack-relative POSIX paths. */
+function packGlobToRegExp(glob) {
+  let out = '^';
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i];
+    if (ch === '*') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 2;
+        } else {
+          out += '.*';
+          i += 1;
+        }
+      } else {
+        out += '[^/]*';
+      }
+    } else if (ch === '?') {
+      out += '[^/]';
+    } else {
+      out += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return new RegExp(`${out}$`);
+}
+
+/**
+ * Derive the shipped product surface patterns from `packages/bizsim-pack/package.json#files`
+ * (the single source of truth). Negative `!src/client/**` is intentionally ignored because
+ * `src/client/**` builds the shipped `client/client.js`; non-behavior docs (`LICENSE`,
+ * `README.md`, `CHANGELOG.md`) are excluded; `package.json` itself is included.
+ */
+function packSurfaceEntries(root) {
+  const localManifest = root ? path.join(root, PACK_PREFIX, 'package.json') : null;
+  const manifestFile = localManifest && exists(localManifest)
+    ? localManifest
+    : path.join(repoRoot(), PACK_PREFIX, 'package.json');
+  const entries = new Set(['package.json']);
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    for (const raw of Array.isArray(manifest.files) ? manifest.files : []) {
+      const pattern = String(raw).replace(/^\.\//, '').replace(/\/$/, '');
+      if (!pattern || pattern.startsWith('!')) continue;
+      if (PACK_NON_BEHAVIOR_DOCS.has(pattern)) continue;
+      entries.add(pattern);
+    }
+  } catch {
+    // Fallback only if no manifest is readable in an isolated synthetic fixture.
+    for (const fallback of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'client/client.js', 'cordis.patch.yml', 'locale/*.json']) {
+      entries.add(fallback);
+    }
+  }
+  return [...entries];
+}
+
+/** True when a repo-relative or pack-relative path belongs to the shipped `packages/bizsim-pack` product surface. */
+export function isShippedPackPath(rawPath, root = repoRoot()) {
+  const norm = normalizeRepoPath(rawPath);
+  if (norm === 'packages/bizsim-pack' || norm === 'packages/bizsim-pack/') return true;
+  const underPack = norm.startsWith(PACK_PREFIX);
+  const packRel = (underPack ? norm.slice(PACK_PREFIX.length) : norm).replace(/\/$/, '');
+  if (!packRel || PACK_NON_BEHAVIOR_DOCS.has(packRel)) return false;
+  for (const entry of packSurfaceEntries(root)) {
+    // Bare `package.json` at repo root is the workspace manifest, not the pack manifest.
+    if (!underPack && entry === 'package.json') continue;
+    if (entry.endsWith('/**')) {
+      const dir = entry.slice(0, -3);
+      if (packRel === dir || packRel.startsWith(`${dir}/`) || packRel.startsWith(`${dir}*`)) return true;
+      continue;
+    }
+    if (entry.includes('*')) {
+      if (packGlobToRegExp(entry).test(packRel)) return true;
+      const prefix = entry.split('*')[0].replace(/\/$/, '');
+      if (prefix && (packRel === prefix || prefix.startsWith(`${packRel}/`))) return true;
+      continue;
+    }
+    if (packRel === entry || packRel.startsWith(`${entry}/`) || entry.startsWith(`${packRel}/`)) return true;
+  }
+  return false;
+}
+
+/** Strip a trailing YAML `# ...` comment only outside single/double quotes. */
+function stripYamlComment(text) {
+  const src = String(text ?? '');
+  let quote = null;
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote === '"') {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === '"') quote = null;
+      continue;
+    }
+    if (quote === "'") {
+      if (ch === "'" && src[i + 1] === "'") { i += 1; continue; }
+      if (ch === "'") quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(src[i - 1]))) {
+      return src.slice(0, i).trimEnd();
+    }
+  }
+  return src.trimEnd();
+}
+
+/** Split an inline YAML flow array body respecting quotes and escapes. */
+function splitYamlFlowArray(inner) {
+  const items = [];
+  let current = '';
+  let quote = null;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote === '"') {
+      current += ch;
+      if (ch === '\\' && i + 1 < inner.length) {
+        current += inner[i + 1];
+        i += 1;
+      } else if (ch === '"') {
+        quote = null;
+      }
+      continue;
+    }
+    if (quote === "'") {
+      current += ch;
+      if (ch === "'" && inner[i + 1] === "'") {
+        current += "'";
+        i += 1;
+      } else if (ch === "'") {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === ',') {
+      items.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (quote !== null) return { ok: false, error: `unclosed quote in x-conforms-to array: [${inner}]` };
+  if (current.trim() !== '' || items.length > 0) items.push(current.trim());
+  return { ok: true, items };
+}
+
+/** Decode a YAML scalar (double-quoted JSON escapes, single-quoted '' escapes, backtick, or bare). */
+function decodeYamlScalar(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (trimmed.startsWith('"')) {
+    if (trimmed.length < 2 || !trimmed.endsWith('"')) {
+      return { ok: false, error: `malformed double-quoted x-conforms-to value: ${trimmed}` };
+    }
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed !== 'string') return { ok: false, error: `malformed double-quoted x-conforms-to value: ${trimmed}` };
+      return { ok: true, value: parsed.trim() };
+    } catch {
+      return { ok: false, error: `invalid escape in double-quoted x-conforms-to value: ${trimmed}` };
+    }
+  }
+  if (trimmed.startsWith("'")) {
+    if (trimmed.length < 2 || !trimmed.endsWith("'")) {
+      return { ok: false, error: `malformed single-quoted x-conforms-to value: ${trimmed}` };
+    }
+    return { ok: true, value: trimmed.slice(1, -1).replaceAll("''", "'").trim() };
+  }
+  if (trimmed.startsWith('`') && trimmed.endsWith('`') && trimmed.length >= 2) {
+    return { ok: true, value: trimmed.slice(1, -1).trim() };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/**
+ * Parse OpenSpec-native `x-conforms-to` from `.openspec.yaml` (scalar, inline
+ * array, or block YAML list). Returns `{ declared, targets, parseErrors }`.
+ */
+export function parseConformsTo(metadataText) {
+  const lines = String(metadataText ?? '').split('\n');
+  const start = lines.findIndex((line) => /^x-conforms-to\s*:/.test(line));
+  if (start < 0) return { declared: false, targets: [], parseErrors: [] };
+
+  const parseErrors = [];
+  const rawRest = stripYamlComment(lines[start].replace(/^x-conforms-to\s*:/, '')).trim();
+  const rawTokens = [];
+  if (rawRest) {
+    if (rawRest.startsWith('[')) {
+      if (!rawRest.endsWith(']')) {
+        parseErrors.push(`unclosed inline x-conforms-to array in .openspec.yaml: ${rawRest}`);
+      } else {
+        const inner = rawRest.slice(1, -1).trim();
+        if (inner) {
+          const split = splitYamlFlowArray(inner);
+          if (!split.ok) parseErrors.push(split.error);
+          else rawTokens.push(...split.items);
+        }
+      }
+    } else {
+      rawTokens.push(rawRest);
+    }
+  } else {
+    for (let i = start + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (/^\s*(?:#.*)?$/.test(line)) continue;
+      if (/^\S/.test(line)) break;
+      const item = /^\s+-\s+(.+?)\s*$/.exec(line);
+      if (!item) {
+        return {
+          declared: true,
+          targets: [],
+          parseErrors: [`malformed x-conforms-to list line in .openspec.yaml: "${line.trim()}"`],
+        };
+      }
+      rawTokens.push(stripYamlComment(item[1]).trim());
+    }
+  }
+
+  const targets = [];
+  const seen = new Set();
+  if (rawTokens.length === 0 && parseErrors.length === 0) {
+    parseErrors.push('x-conforms-to is empty; name `<capability>::<existing-requirement>`');
+  }
+  for (const token of rawTokens) {
+    const decoded = decodeYamlScalar(token);
+    if (!decoded.ok) {
+      parseErrors.push(decoded.error);
+      continue;
+    }
+    const item = decoded.value;
+    if (!item || CONFORMS_PLACEHOLDER.test(item)) {
+      parseErrors.push(`x-conforms-to contains an empty or placeholder target: "${item}"`);
+      continue;
+    }
+    if (seen.has(item)) {
+      parseErrors.push(`x-conforms-to repeats target: "${item}"`);
+      continue;
+    }
+    seen.add(item);
+    targets.push(item);
+  }
+  return { declared: true, targets, parseErrors };
+}
+
+function specRequirementNames(specFile) {
+  const text = fs.readFileSync(specFile, 'utf8');
+  return [...text.matchAll(/^### Requirement:\s*(.+?)\s*$/gm)].map((match) => match[1].trim());
+}
+
+/**
+ * Validate `x-conforms-to` targets against `openspec/specs/<capability>/spec.md`
+ * (flat or nested `<domain>/<capability>`) and require regression test evidence
+ * once the change is applied.
+ */
+export function conformsToErrors(root, metadataText, tasksText = '', { applied = false, changedFiles = [] } = {}) {
+  const parsed = parseConformsTo(metadataText);
+  if (!parsed.declared) return [];
+  const errors = [...parsed.parseErrors];
+  const skipSpecs = /^skip_specs:\s*true\b/m.test(String(metadataText ?? ''));
+  if (!skipSpecs) {
+    errors.push('x-conforms-to requires skip_specs: true in .openspec.yaml (drop x-conforms-to when shipping a spec delta)');
+  }
+  for (const target of parsed.targets) {
+    const match = CAPABILITY_PATH_RE.exec(target);
+    if (!match) {
+      errors.push(`invalid x-conforms-to target "${target}" (expected <capability>::<existing-requirement>)`);
+      continue;
+    }
+    const capability = match[1];
+    const requirement = match[2].trim();
+    const specFile = path.join(root, 'openspec/specs', capability, 'spec.md');
+    if (!exists(specFile)) {
+      errors.push(`x-conforms-to capability does not exist: openspec/specs/${capability}/spec.md`);
+      continue;
+    }
+    if (!specRequirementNames(specFile).includes(requirement)) {
+      errors.push(`x-conforms-to requirement not found in openspec/specs/${capability}/spec.md: "${requirement}"`);
+    }
+  }
+
+  const text = String(tasksText ?? '');
+  const boxes = text.split('\n').filter((line) => /^\s*-\s*\[[ xX]\]/.test(line));
+  const isApplied = applied || (boxes.length > 0 && boxes.every((line) => /^\s*-\s*\[[xX]\]/.test(line)));
+  if (isApplied) {
+    const record = stripComments(section(text, 'Delivery Record') ?? '');
+    const evidenceText = [
+      field(record, '实际跑了什么') ?? '',
+      field(record, '证据坐标') ?? '',
+      field(record, '先红检查') ?? '',
+      field(record, '影响面') ?? '',
+      ...(Array.isArray(changedFiles) ? changedFiles : []),
+    ].join('\n');
+    if (!TEST_EVIDENCE_SIGNAL.test(evidenceText)) {
+      errors.push('x-conforms-to change must record deterministic regression test evidence in Delivery Record or changed files before closeout');
+    }
+  }
+  return errors;
+}
+
+/**
+ * `skip_specs: true` is reserved for docs/tooling/test changes unless the change
+ * declares `x-conforms-to: <capability>::<existing-requirement>` (contract-conforming
+ * bugfix or pure refactor). Any touch to the shipped `packages/bizsim-pack` surface
+ * (derived from `packages/bizsim-pack/package.json#files` plus `src/client/**`)
+ * without `x-conforms-to` is rejected.
+ */
+export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = [], options = {}) {
+  const root = options.root ?? repoRoot();
+  const parsedConforms = parseConformsTo(options.metadata ?? '');
+  if (parsedConforms.declared) return [];
   const proposal = stripComments(proposalText ?? '');
   const impact = section(proposal, 'Impact') ?? '';
   const focus = section(proposal, 'Change Focus') ?? '';
@@ -302,38 +658,31 @@ export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = [
   ];
   const all = [...declared, ...(Array.isArray(changedFiles) ? changedFiles : [])]
     .map(normalizeRepoPath)
-    .filter((rel) => rel === 'packages/bizsim-pack/src' || rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/src*'));
+    .filter((rel) => isShippedPackPath(rel, root));
   const hits = [...new Set(all)];
   if (hits.length === 0) return [];
-  return [`skip_specs: true cannot be used when modifying runtime code under packages/bizsim-pack/src/ (${hits.join(', ')}); write a capability spec delta`];
+  return [`skip_specs: true cannot modify shipped pack surface (${hits.join(', ')}) without x-conforms-to; write a capability spec delta or declare x-conforms-to: <capability>::<requirement>`];
 }
 
 /**
- * Core = a file whose change can move a verdict or the delivery record: the judge
- * half (`checks/`), the operate half (`tools/`), the product source, and CHARTER.
- * The rule is face-level, not a path list. The hand-written list it replaces
- * omitted `checks/release/` (the release verdicts) and `tools/release/` (the acts
- * that write the record) after the 2026-11-16 split (BUG-100), and the same drift
- * is how `_dist` and the pack CHANGELOG escaped `docs-links` (BUG-099/102). A new
- * judge or operate subdirectory is core by default; over-inclusion costs one line
- * in the record, under-inclusion is the bug.
+ * Core = a file whose change can move a verdict, shipped product behavior (code
+ * or model-visible prompts/skills/scaffold), or the delivery record.
  */
-function isCoreImpactFile(rel) {
-  return rel === 'CHARTER.md'
-    || rel.startsWith('packages/bizsim-pack/src/')
-    || rel.startsWith('checks/')
-    || rel.startsWith('tools/');
+function isCoreImpactFile(rel, root = repoRoot()) {
+  if (rel === 'CHARTER.md' || rel.startsWith('checks/') || rel.startsWith('tools/')) return true;
+  if (!rel.startsWith(PACK_PREFIX) || rel === PACK_PREFIX) return false;
+  return isShippedPackPath(rel, root);
 }
 
 /** The face itself is too broad to declare; narrow to a subdirectory, as for `src/`. */
 function isAllowedCoreDirPrefix(dir) {
-  return (dir.startsWith('packages/bizsim-pack/src/') && dir !== 'packages/bizsim-pack/src/')
+  return (dir.startsWith('packages/bizsim-pack/') && dir !== 'packages/bizsim-pack/' && dir !== 'packages/bizsim-pack/src/')
     || (dir.startsWith('checks/') && dir !== 'checks/')
     || (dir.startsWith('tools/') && dir !== 'tools/');
 }
 
 /** Bidirectional reconciliation between an applied `Delivery Record.影响面` and actual changed files. */
-export function impactReconciliationErrors(tasksText, changedFiles = null, { force = false } = {}) {
+export function impactReconciliationErrors(tasksText, changedFiles = null, { force = false, root = repoRoot() } = {}) {
   if (!Array.isArray(changedFiles)) return [];
   const text = String(tasksText ?? '');
   if (!force) {
@@ -378,9 +727,104 @@ export function impactReconciliationErrors(tasksText, changedFiles = null, { for
   }
 
   for (const file of changedSet) {
-    if (!isCoreImpactFile(file)) continue;
+    if (!isCoreImpactFile(file, root)) continue;
     if (declaredFiles.has(file) || declaredDirs.some((dir) => isAllowedCoreDirPrefix(dir) && file.startsWith(dir))) continue;
     errors.push(`Delivery Record.影响面 omits modified core file \`${file}\``);
+  }
+  return errors;
+}
+
+/**
+ * Detect spec pollution in a spec body:
+ * 1. Ticket IDs (`BUG-123`, `ISSUE-45`);
+ * 2. Repo-internal check/test paths (`checks/...`, `tests/...`);
+ * 3. Dead `run_schema_version` clauses below `compat.mjs#SUPPORTED_SCHEMA_MIN`
+ *    (avoids false positives on `session.v4.jsonl`, `calc.runway.v1`, or digest v1/v2).
+ */
+export function specPollutionFindings(text, { minSchemaVersion = SUPPORTED_SCHEMA_MIN } = {}) {
+  const src = String(text ?? '');
+  const ticketIds = [...src.matchAll(/\b(?:BUG|ISSUE)-\d+\b/gi)].map((m) => m[0]);
+  const repoPaths = [...src.matchAll(/(?<![A-Za-z0-9_/-])(?:checks|tests)\/[A-Za-z0-9_./-]+/g)].map((m) => m[0]);
+  const deadSchemaVersions = [];
+  for (const m of src.matchAll(/\bv(\d+)\+\s+(?:run\b|(?:approved-)?plan\b)/gi)) {
+    if (Number(m[1]) < minSchemaVersion) deadSchemaVersions.push(m[0]);
+  }
+  for (const m of src.matchAll(/\bv(\d+)[–-]v(\d+)\s+run\b/gi)) {
+    if (Number(m[1]) < minSchemaVersion || Number(m[2]) < minSchemaVersion) deadSchemaVersions.push(m[0]);
+  }
+  for (const m of src.matchAll(/\b(?:a|the)\s+v(\d+)\s+run\b/gi)) {
+    if (Number(m[1]) < minSchemaVersion) deadSchemaVersions.push(m[0]);
+  }
+  for (const m of src.matchAll(/\brun_schema_version`?\s*(?::|=|\(|is\s+)\s*`?v?(\d+)\b/gi)) {
+    if (Number(m[1]) < minSchemaVersion) deadSchemaVersions.push(m[0]);
+  }
+  return { ticketIds, repoPaths, deadSchemaVersions };
+}
+
+/**
+ * Active delta specs have zero tolerance for pollution inside ADDED or MODIFIED
+ * blocks (REMOVED / RENAMED blocks are exempt so cleanup deltas can retire old prose).
+ */
+export function deltaPollutionErrors(specsDir, { minSchemaVersion = SUPPORTED_SCHEMA_MIN } = {}) {
+  const errors = [];
+  for (const { capability, file } of discoverSpecFiles(specsDir)) {
+    const text = fs.readFileSync(file, 'utf8');
+    const checkedBlocks = text
+      .split(/^## /m)
+      .slice(1)
+      .filter((block) => /^(?:ADDED|MODIFIED)\s+Requirements\b/i.test(block.split('\n', 1)[0].trim()))
+      .join('\n');
+    if (!checkedBlocks) continue;
+    const { ticketIds, repoPaths, deadSchemaVersions } = specPollutionFindings(checkedBlocks, { minSchemaVersion });
+    if (ticketIds.length > 0) {
+      errors.push(`delta ${capability}/spec.md contains ticket ID(s) (${[...new Set(ticketIds)].slice(0, 4).join(', ')}); describe behavior, not tickets`);
+    }
+    if (repoPaths.length > 0) {
+      errors.push(`delta ${capability}/spec.md names repo-internal path(s) (${[...new Set(repoPaths)].slice(0, 4).join(', ')}); main specs describe shipped product behavior, not repo checks/tests`);
+    }
+    if (deadSchemaVersions.length > 0) {
+      errors.push(`delta ${capability}/spec.md names dead run_schema_version clause(s) (${[...new Set(deadSchemaVersions)].slice(0, 4).join(', ')}); minimum supported schema is v${minSchemaVersion}`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * Main-spec health guard: enforces per-capability capacity ceilings (<= 25
+ * requirements, <= 500 non-empty lines) and zero pollution (ticket IDs,
+ * repo-internal checks/tests paths, dead run_schema_version clauses).
+ * Legacy pre-rebaseline flat specs receive an explicit ratchet ceiling that
+ * may only decrease until Issue 3 Controlled Rebaseline removes it.
+ */
+export function mainSpecHealthErrors(root, { ratchet = LEGACY_SPEC_RATCHET, minSchemaVersion = supportedSchemaMin(root) } = {}) {
+  const errors = [];
+  for (const { capability, file } of discoverSpecFiles(path.join(root, 'openspec/specs'))) {
+    const text = fs.readFileSync(file, 'utf8');
+    const reqs = [...text.matchAll(/^### Requirement:\s*(.+)$/gm)].length;
+    const nonEmpty = text.split('\n').filter((line) => line.trim() !== '').length;
+    const findings = specPollutionFindings(text, { minSchemaVersion });
+    const capRatchet = ratchet?.[capability] ?? {};
+    const maxReqs = capRatchet.reqs ?? MAX_SPEC_REQUIREMENTS;
+    const maxLines = capRatchet.nonEmpty ?? MAX_SPEC_NONEMPTY_LINES;
+    const maxTickets = capRatchet.ticketIds ?? 0;
+    const maxRepoPaths = capRatchet.repoPaths ?? 0;
+    const maxDead = capRatchet.deadSchemaVersions ?? 0;
+
+    if (reqs > maxReqs) {
+      errors.push(`openspec/specs/${capability}/spec.md has ${reqs} requirements (ceiling ${maxReqs}); consolidate or split the capability`);
+    }
+    if (nonEmpty > maxLines) {
+      errors.push(`openspec/specs/${capability}/spec.md has ${nonEmpty} non-empty lines (ceiling ${maxLines}); trim prose or split the capability`);
+    }
+    if (findings.ticketIds.length > maxTickets) {
+      errors.push(`openspec/specs/${capability}/spec.md has ${findings.ticketIds.length} ticket ID reference(s) (ceiling ${maxTickets}: ${[...new Set(findings.ticketIds)].slice(0, 4).join(', ')})`);
+    }
+    if (findings.repoPaths.length > maxRepoPaths) {
+      errors.push(`openspec/specs/${capability}/spec.md has ${findings.repoPaths.length} repo-internal checks/tests path(s) (ceiling ${maxRepoPaths}: ${[...new Set(findings.repoPaths)].slice(0, 4).join(', ')})`);
+    }
+    if (findings.deadSchemaVersions.length > maxDead) {
+      errors.push(`openspec/specs/${capability}/spec.md has ${findings.deadSchemaVersions.length} dead run_schema_version reference(s) (ceiling ${maxDead}: ${[...new Set(findings.deadSchemaVersions)].slice(0, 4).join(', ')})`);
+    }
   }
   return errors;
 }
@@ -456,11 +900,11 @@ export function seamProofErrors(root) {
     for (const line of fs.readFileSync(traceFile, 'utf8').split('\n')) {
       if (!line.trim().startsWith('|')) continue;
       const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
-      if (cells.length !== 3 || cells[0] !== 'run-gates') continue;
-      const [, requirement, proof] = cells;
+      if (cells.length !== 3 || (cells[0] !== 'run-gates' && cells[0] !== 'run/gates')) continue;
+      const [capability, requirement, proof] = cells;
       const helpers = internalHelperSuites(proof);
       if (helpers.length > 0) {
-        errors.push(`docs/reference/spec-trace.md: run-gates :: ${requirement} points at an internal helper suite (${helpers.join(', ')}); prove through runGate or CLI`);
+        errors.push(`docs/reference/spec-trace.md: ${capability} :: ${requirement} points at an internal helper suite (${helpers.join(', ')}); prove through runGate or CLI`);
       }
     }
   }
@@ -754,10 +1198,13 @@ export function checkChangeShape(root, changeDir, options = {}) {
     ? options.changedFiles
     : resolveChangeModifiedFiles(root, changeDir);
   if (tasks) {
-    for (const error of impactReconciliationErrors(tasks, changedFiles)) errors.push(error);
+    for (const error of impactReconciliationErrors(tasks, changedFiles, { root })) errors.push(error);
+  }
+  for (const error of conformsToErrors(root, metadata, tasks ?? '', { changedFiles: changedFiles ?? [] })) {
+    errors.push(error);
   }
   if (skipSpecs) {
-    for (const error of skipSpecsRuntimeErrors(proposal, tasks, changedFiles ?? [])) errors.push(error);
+    for (const error of skipSpecsRuntimeErrors(proposal, tasks, changedFiles ?? [], { root, metadata })) errors.push(error);
   }
 
   const designFile = path.join(changeDir, 'design.md');
@@ -772,12 +1219,9 @@ export function checkChangeShape(root, changeDir, options = {}) {
   }
 
   const specsDir = path.join(changeDir, 'specs');
-  const specFiles = exists(specsDir)
-    ? fs.readdirSync(specsDir, { recursive: true })
-      .filter((file) => String(file).endsWith('spec.md'))
-      .map((file) => path.join(specsDir, String(file)))
-    : [];
-  const deltaCapabilities = new Set(specFiles.map((file) => capabilityOf(specsDir, file)));
+  const discoveredSpecs = discoverSpecFiles(specsDir);
+  const specFiles = discoveredSpecs.map((entry) => entry.file);
+  const deltaCapabilities = new Set(discoveredSpecs.map((entry) => entry.capability));
 
   const capabilitiesBody = section(proposal, 'Capabilities') ?? '';
   const declaredTokens = [
@@ -818,6 +1262,7 @@ export function checkChangeShape(root, changeDir, options = {}) {
     if (counts.total > MAX_DELTA_BLOCKS) {
       errors.push(`delta carries ${counts.total} requirement blocks (A/M/R ${counts.added}/${counts.modified}/${counts.removed}); at most ${MAX_DELTA_BLOCKS} — split or re-scope the issue`);
     }
+    for (const error of deltaPollutionErrors(specsDir, { minSchemaVersion: supportedSchemaMin(root) })) errors.push(error);
   }
 
   return errors;
@@ -1065,15 +1510,14 @@ export function removedRequirementErrors(root) {
     const dir = path.join(archive, change);
     if (!fs.statSync(dir).isDirectory()) continue;
     const specs = path.join(dir, 'specs');
-    if (!exists(specs)) continue;
-    for (const capability of fs.readdirSync(specs)) {
-      const delta = path.join(specs, capability, 'spec.md');
-      if (!exists(delta)) continue;
+    for (const { capability, file: delta } of discoverSpecFiles(specs)) {
+      const mainFile = path.join(root, 'openspec/specs', capability, 'spec.md');
+      // A retired or rebaselined capability path no longer lives at the archived path.
+      if (!exists(mainFile)) continue;
       const text = fs.readFileSync(delta, 'utf8');
       let section = null;
       let renameFrom = null;
-      const mainFile = path.join(root, 'openspec/specs', capability, 'spec.md');
-      const main = exists(mainFile) ? fs.readFileSync(mainFile, 'utf8') : '';
+      const main = fs.readFileSync(mainFile, 'utf8');
       for (const line of text.split('\n')) {
         if (/^##\s+/.test(line.trim())) {
           section = /^##\s+REMOVED\b/i.test(line.trim()) ? 'removed'
@@ -1181,6 +1625,7 @@ export function checkOpenSpec(root) {
   }
 
   for (const error of removedRequirementErrors(root)) errors.push(error);
+  for (const error of mainSpecHealthErrors(root)) errors.push(error);
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
   for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
   for (const error of seamProofErrors(root)) errors.push(error);

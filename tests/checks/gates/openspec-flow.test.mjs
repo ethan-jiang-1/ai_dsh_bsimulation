@@ -3,16 +3,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   checkCardShape,
   checkChangeShape,
+  conformsToErrors,
+  deltaPollutionErrors,
   impactReconciliationErrors,
+  isShippedPackPath,
   LADDER_FIELDS,
+  mainSpecHealthErrors,
+  parseConformsTo,
   removedRequirementErrors,
   resolveChangeModifiedFiles,
   resolveCli,
   seamProofErrors,
   skipSpecsRuntimeErrors,
+  specPollutionFindings,
   testTitles,
 } from '../../../checks/gates/openspec.mjs';
 import { execFileSync } from 'node:child_process';
@@ -1432,4 +1439,225 @@ test('resolveChangeModifiedFiles handles root commits and non-ASCII paths withou
   const files = resolveChangeModifiedFiles(root, path.join(root, 'openspec/changes/ch1'));
   assert.ok(Array.isArray(files));
   assert.ok(files.includes('_dist/安装手册.md'), `expected _dist/安装手册.md in ${JSON.stringify(files)}`);
+});
+
+test('skip_specs and core impact cover full shipped pack surface including presets, scaffold, scripts, and cordis patch', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const cleanSkip = proposal()
+    .replace('### Modified Capabilities\n\n- `run-protocol`: one requirement.', '### Modified Capabilities\n\n- none: tooling only')
+    .replace('- Owner files: check.mjs', '- Owner files: `checks/gates/openspec.mjs`');
+  const dir = makeChange(root, 'change-1', {
+    delta: null,
+    metadata: 'schema: bizsim\nskip_specs: true\n',
+    proposalText: cleanSkip,
+  });
+
+  const shippedTargets = [
+    'packages/bizsim-pack/presets/lead/preset.patch.yml',
+    'packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md',
+    'packages/bizsim-pack/scaffold/AGENTS.md',
+    'packages/bizsim-pack/scripts/bsim/cli.mjs',
+    'packages/bizsim-pack/cordis.patch.yml',
+    'packages/bizsim-pack/src/client/index.ts',
+    'packages/bizsim-pack/client/client.js',
+    'packages/bizsim-pack/locale/zh.json',
+    'packages/bizsim-pack/package.json',
+  ];
+  for (const target of shippedTargets) {
+    assert.equal(isShippedPackPath(target, root), true, `expected shipped surface match for ${target}`);
+    assert.match(
+      checkChangeShape(root, dir, { changedFiles: [target] }).join('; '),
+      /skip_specs: true cannot modify shipped pack surface/,
+      `expected skip_specs rejection for ${target}`,
+    );
+  }
+
+  // Non-behavior pack docs and root workspace package.json remain exempt.
+  assert.equal(isShippedPackPath('packages/bizsim-pack/README.md', root), false);
+  assert.equal(isShippedPackPath('packages/bizsim-pack/CHANGELOG.md', root), false);
+  assert.equal(isShippedPackPath('packages/bizsim-pack/LICENSE', root), false);
+  assert.equal(isShippedPackPath('package.json', root), false);
+  assert.deepEqual(checkChangeShape(root, dir, { changedFiles: ['packages/bizsim-pack/README.md'] }), []);
+
+  // Directory prefixes (`client/`) and pack-relative Owner files shorthand are also caught.
+  for (const shorthand of ['packages/bizsim-pack/client/', 'client/', 'presets/lead/preset.patch.yml', 'scaffold/AGENTS.md', 'cordis.patch.yml']) {
+    assert.equal(isShippedPackPath(shorthand, root), true, `expected shipped surface match for ${shorthand}`);
+  }
+
+  // Core impact reconciliation also catches omitted prompt/scaffold/CLI/patch edits.
+  const applied = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `docs/README.md`');
+  const omitted = impactReconciliationErrors(
+    applied,
+    ['docs/README.md', 'packages/bizsim-pack/presets/lead/preset.patch.yml', 'packages/bizsim-pack/scaffold/AGENTS.md'],
+    { root },
+  );
+  assert.match(omitted.join('; '), /omits modified core file `packages\/bizsim-pack\/presets\/lead\/preset\.patch\.yml`/);
+  assert.match(omitted.join('; '), /omits modified core file `packages\/bizsim-pack\/scaffold\/AGENTS\.md`/);
+
+  const narrowDeclared = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `packages/bizsim-pack/presets/lead/`, `packages/bizsim-pack/scaffold/`');
+  assert.deepEqual(
+    impactReconciliationErrors(
+      narrowDeclared,
+      ['packages/bizsim-pack/presets/lead/preset.patch.yml', 'packages/bizsim-pack/scaffold/AGENTS.md'],
+      { root },
+    ),
+    [],
+  );
+});
+
+test('x-conforms-to validates targets (flat and nested), permits shipped pack bugfixes, and requires test evidence when applied', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  write(root, 'openspec/specs/run-protocol/spec.md', '## Requirements\n\n### Requirement: Session binding ownership\n\nText.\n');
+  write(root, 'openspec/specs/cockpit/ui/spec.md', '## Requirements\n\n### Requirement: Sidebar case list\n\nText.\n');
+
+  const skipProposal = proposal()
+    .replace('### Modified Capabilities\n\n- `run-protocol`: one requirement.', '### Modified Capabilities\n\n- none: contract-conforming fix')
+    .replace('- Owner files: check.mjs', '- Owner files: `packages/bizsim-pack/presets/lead/preset.patch.yml`');
+  const appliedTasks = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `packages/bizsim-pack/presets/lead/preset.patch.yml`, `tests/contracts/presets.spec.mjs`');
+
+  // Scalar and YAML list targets pass when they resolve and test evidence is present.
+  const dir = makeChange(root, 'change-1', {
+    delta: null,
+    proposalText: skipProposal,
+    tasks: appliedTasks,
+    metadata: 'schema: bizsim\nskip_specs: true\nx-conforms-to:\n  - run-protocol::Session binding ownership\n  - cockpit/ui::Sidebar case list\n',
+  });
+  assert.deepEqual(
+    checkChangeShape(root, dir, { changedFiles: ['packages/bizsim-pack/presets/lead/preset.patch.yml', 'tests/contracts/presets.spec.mjs'] }),
+    [],
+  );
+
+  // Missing capability, missing requirement, placeholder, duplicate, and missing skip_specs all fail.
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to: ghost/cap::Rule\n').join('; '), /capability does not exist/);
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to: run-protocol::No such rule\n').join('; '), /requirement not found/);
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to: <cap>::<req>\n').join('; '), /placeholder|invalid/);
+  assert.match(conformsToErrors(root, 'skip_specs: true\nx-conforms-to:\n  - run-protocol::Session binding ownership\n  - run-protocol::Session binding ownership\n').join('; '), /repeats target/);
+  assert.match(conformsToErrors(root, 'x-conforms-to: run-protocol::Session binding ownership\n').join('; '), /requires skip_specs: true/);
+
+  // Quote-aware YAML parsing: `#` inside quotes, commas inside inline arrays, escaped `\"` / `''`, and fail-closed on unclosed quotes.
+  const quotedHash = parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Fix #1" # trailing comment\n');
+  assert.deepEqual(quotedHash, { declared: true, targets: ['run-protocol::Fix #1'], parseErrors: [] });
+
+  const blockHash = parseConformsTo('skip_specs: true\nx-conforms-to:\n  - "run-protocol::Fix #1" # trailing\n  - "run-protocol::Handle \\"raw\\" mode"\n');
+  assert.deepEqual(blockHash, { declared: true, targets: ['run-protocol::Fix #1', 'run-protocol::Handle "raw" mode'], parseErrors: [] });
+
+  const inlineComma = parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Archive, restore, and purge are explicit lifecycle commands", \'cockpit/ui::It\'\'s #1\']\n');
+  assert.deepEqual(inlineComma, {
+    declared: true,
+    targets: ['run-protocol::Archive, restore, and purge are explicit lifecycle commands', "cockpit/ui::It's #1"],
+    parseErrors: [],
+  });
+
+  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: "run-protocol::Unclosed\n').parseErrors.join('; '), /malformed double-quoted/);
+  assert.match(parseConformsTo('skip_specs: true\nx-conforms-to: ["run-protocol::Unclosed]\n').parseErrors.join('; '), /unclosed quote/);
+
+  // Applied x-conforms-to change without deterministic test evidence fails.
+  const noTestTasks = appliedTasks
+    .replace('- 影响面: `packages/bizsim-pack/presets/lead/preset.patch.yml`, `tests/contracts/presets.spec.mjs`', '- 影响面: `packages/bizsim-pack/presets/lead/preset.patch.yml`')
+    .replace('- 实际跑了什么: node --test', '- 实际跑了什么: manual inspection only');
+  assert.match(
+    conformsToErrors(root, 'skip_specs: true\nx-conforms-to: run-protocol::Session binding ownership\n', noTestTasks, {
+      applied: true,
+      changedFiles: ['packages/bizsim-pack/presets/lead/preset.patch.yml'],
+    }).join('; '),
+    /deterministic regression test evidence/,
+  );
+});
+
+test('anti-pollution and capacity gates reject polluted deltas, enforce ceilings/ratchets, and avoid false positives', () => {
+  // Legitimate non-run-schema version tokens must not trigger dead-schema pollution.
+  const cleanFindings = specPollutionFindings([
+    'Reads `sessions/<g>/<uuid>/session.v4.jsonl` (v3/v4 generations).',
+    'Calls `calc.runway.v1` and emits `basis_digest_version = 1` for a v7+ run.',
+  ].join('\n'), { minSchemaVersion: 7 });
+  assert.deepEqual(cleanFindings, { ticketIds: [], repoPaths: [], deadSchemaVersions: [] });
+
+  // Spaced `run_schema_version: <N>` / `= <N>` / `: v<N>` forms below minSchemaVersion must be caught.
+  const spacedDead = specPollutionFindings(
+    'WHEN a run has `run_schema_version: 5`, run_schema_version = 4, or `run_schema_version`: v3.',
+    { minSchemaVersion: 7 },
+  );
+  assert.equal(spacedDead.deadSchemaVersions.length, 3, `expected 3 spaced dead schema hits, got ${JSON.stringify(spacedDead.deadSchemaVersions)}`);
+
+  // Active delta rejects ticket IDs, repo checks/tests paths, and dead v0..v6 run clauses in ADDED/MODIFIED,
+  // while allowing them in REMOVED blocks (cleanup deltas).
+  const root = tempRoot();
+  write(root, 'openspec/changes/ch1/specs/cockpit/ui/spec.md', [
+    '## ADDED Requirements',
+    '',
+    '### Requirement: Polluted rule',
+    'Fixed in BUG-321 via `checks/gates/document-only.mjs` for a v5+ run.',
+    '',
+    '## REMOVED Requirements',
+    '',
+    '### Requirement: Old rule from BUG-100',
+    'Reason: drops v2+ run check in `tests/lib/old.spec.mjs`.',
+  ].join('\n'));
+  const deltaErrs = deltaPollutionErrors(path.join(root, 'openspec/changes/ch1/specs'), { minSchemaVersion: 7 }).join('; ');
+  assert.match(deltaErrs, /BUG-321/);
+  assert.match(deltaErrs, /checks\/gates\/document-only\.mjs/);
+  assert.match(deltaErrs, /v5\+ run/);
+  assert.doesNotMatch(deltaErrs, /BUG-100|v2\+ run|tests\/lib\/old\.spec\.mjs/);
+
+  // Main spec health enforces default ceiling (<=25 reqs, <=500 non-empty lines, 0 pollution) and ratchet.
+  const reqBlock = (i) => `### Requirement: R${i}\n\nSHALL hold.\n`;
+  write(root, 'openspec/specs/cockpit/ui/spec.md', Array.from({ length: 26 }, (_, i) => reqBlock(i)).join('\n'));
+  const overCap = mainSpecHealthErrors(root, { ratchet: {}, minSchemaVersion: 7 }).join('; ');
+  assert.match(overCap, /cockpit\/ui\/spec\.md has 26 requirements \(ceiling 25\)/);
+
+  // Ratchet allows exact baseline (26) and rejects growth to 27.
+  assert.deepEqual(mainSpecHealthErrors(root, { ratchet: { 'cockpit/ui': { reqs: 26 } }, minSchemaVersion: 7 }), []);
+  write(root, 'openspec/specs/cockpit/ui/spec.md', Array.from({ length: 27 }, (_, i) => reqBlock(i)).join('\n'));
+  assert.match(
+    mainSpecHealthErrors(root, { ratchet: { 'cockpit/ui': { reqs: 26 } }, minSchemaVersion: 7 }).join('; '),
+    /27 requirements \(ceiling 26\)/,
+  );
+});
+
+test('nested domain/capability paths work across checkChangeShape, removedRequirementErrors, and seamProofErrors', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const nestedProposal = proposal().replace('- `run-protocol`: one requirement.', '- `cockpit/ui`: one requirement.');
+  const dir = makeChange(root, 'change-1', { delta: null, proposalText: nestedProposal });
+  write(root, 'openspec/changes/change-1/specs/cockpit/ui/spec.md', '## ADDED Requirements\n\n### Requirement: Nested rule\n\nText.\n\n#### Scenario: s\n\n- **WHEN** a\n- **THEN** b\n');
+  assert.deepEqual(checkChangeShape(root, dir), []);
+
+  // removedRequirementErrors catches nested leftovers and skips retired/moved flat specs cleanly.
+  write(root, 'openspec/changes/archive/2026-11-30-retire/specs/old-flat/spec.md', '## REMOVED Requirements\n\n### Requirement: Retired\n');
+  write(root, 'openspec/changes/archive/2026-11-30-nested/specs/cockpit/ui/spec.md', '## REMOVED Requirements\n\n### Requirement: Stale nested\n');
+  write(root, 'openspec/specs/cockpit/ui/spec.md', '### Requirement: Stale nested\n');
+  const removed = removedRequirementErrors(root);
+  assert.equal(removed.length, 1);
+  assert.match(removed[0], /cockpit\/ui\/spec\.md/);
+
+  // seamProofErrors covers nested run/gates rows too.
+  write(root, 'docs/reference/spec-trace.md', '| Capability | Requirement | Proof |\n|---|---|---|\n| run/gates | Grammar | `tests/lib/method/document.spec.mjs` :: grammar |\n');
+  assert.match(seamProofErrors(root).join('; '), /run\/gates :: Grammar.*internal helper suite/);
+});
+
+test('new-change CLI --conforms-to rejects unknown targets fail-closed before creating any directory', () => {
+  const repo = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+  assert.throws(
+    () => execFileSync('node', [
+      path.join(repo, 'tools/openspec/new-change.mjs'),
+      'tmp-nonexistent-conforms-check',
+      '--no-issue',
+      '--conforms-to',
+      'ghost/cap::Missing requirement',
+    ], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+    (error) => {
+      assert.equal(error.status, 2);
+      assert.match(String(error.stderr), /invalid --conforms-to.*capability does not exist/);
+      return true;
+    },
+  );
+  assert.equal(fs.existsSync(path.join(repo, 'openspec/changes/tmp-nonexistent-conforms-check')), false);
 });

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_LIST } from '../../checks/gates/index.mjs';
+import { discoverSpecFiles } from '../../checks/gates/lib.mjs';
 import { MUTANTS } from '../../checks/mutants/run.mjs';
 import { internalHelperSuites, proofTitleErrors, seamProofErrors, testTitles } from '../../checks/gates/openspec.mjs';
 
@@ -20,12 +21,9 @@ function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
-function requirements() {
-  const dir = path.join(root, 'openspec/specs');
+function requirements(baseRoot = root) {
   const rows = [];
-  for (const capability of fs.readdirSync(dir)) {
-    const file = path.join(dir, capability, 'spec.md');
-    if (!fs.existsSync(file)) continue;
+  for (const { capability, file } of discoverSpecFiles(path.join(baseRoot, 'openspec/specs'))) {
     for (const match of fs.readFileSync(file, 'utf8').matchAll(/^### Requirement:\s*(.+)$/gm)) {
       rows.push({ capability, requirement: match[1].trim() });
     }
@@ -153,11 +151,11 @@ test('the helper fence follows an internal suite moved outside tests/lib', () =>
 
 test('run-gates proofs and canonical mutants exercise public gate/CLI seams, never an internal helper suite', () => {
   for (const [capability, requirement, proof] of traceRows()) {
-    if (capability !== 'run-gates') continue;
+    if (capability !== 'run-gates' && capability !== 'run/gates') continue;
     assert.deepEqual(
       internalHelperSuites(proof),
       [],
-      `run-gates :: ${requirement} points at an internal helper suite (${proof}); prove through runGate or CLI`,
+      `${capability} :: ${requirement} points at an internal helper suite (${proof}); prove through runGate or CLI`,
     );
   }
   for (const mutant of MUTANTS) {
@@ -173,9 +171,7 @@ test('run-gates proofs and canonical mutants exercise public gate/CLI seams, nev
 test('the specs name the current run schema the pack writes', async () => {
   const { RUN_SCHEMA_VERSION } = await import('../../packages/bizsim-pack/src/lib/state.mjs');
   const claims = [];
-  for (const capability of fs.readdirSync(path.join(root, 'openspec/specs'))) {
-    const file = path.join(root, 'openspec/specs', capability, 'spec.md');
-    if (!fs.existsSync(file)) continue;
+  for (const { capability, file } of discoverSpecFiles(path.join(root, 'openspec/specs'))) {
     const text = fs.readFileSync(file, 'utf8');
     for (const match of text.matchAll(/current `run_schema_version` \(v(\d+)\)/g)) {
       claims.push(capability);
@@ -183,8 +179,26 @@ test('the specs name the current run schema the pack writes', async () => {
         `${capability}/spec.md calls v${match[1]} the current schema; the pack writes v${RUN_SCHEMA_VERSION}`);
     }
   }
-  // Deleting the phrase must not make the check vacuous: run-gates is the one
-  // spec that names the current schema a new run writes.
-  assert.ok(claims.includes('run-gates'), 'a spec must state the current run_schema_version a new run writes');
+  // Deleting the phrase must not make the check vacuous: run-gates (or nested
+  // run/gates) is the one spec that names the current schema a new run writes.
+  assert.ok(claims.includes('run-gates') || claims.includes('run/gates'), 'a spec must state the current run_schema_version a new run writes');
+});
+
+test('spec discovery walks nested domain/capability paths recursively', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-trace-nested-'));
+  try {
+    const flat = path.join(tmp, 'openspec/specs/run-protocol/spec.md');
+    const nested = path.join(tmp, 'openspec/specs/cockpit/ui/spec.md');
+    fs.mkdirSync(path.dirname(flat), { recursive: true });
+    fs.mkdirSync(path.dirname(nested), { recursive: true });
+    fs.writeFileSync(flat, '## Requirements\n\n### Requirement: Flat rule\n', 'utf8');
+    fs.writeFileSync(nested, '## Requirements\n\n### Requirement: Nested rule\n', 'utf8');
+    assert.deepEqual(requirements(tmp), [
+      { capability: 'cockpit/ui', requirement: 'Nested rule' },
+      { capability: 'run-protocol', requirement: 'Flat rule' },
+    ]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 

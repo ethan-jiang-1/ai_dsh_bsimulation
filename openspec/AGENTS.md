@@ -9,7 +9,7 @@ plus the `skillsScope` record, not the manual.
 
 | Path | Holds |
 |---|---|
-| `specs/<capability>/spec.md` | current behavior; only archive writes |
+| `specs/<capability>/spec.md` | current behavior (flat or `<domain>/<capability>`); only archive writes |
 | `changes/<id>/` | pending: proposal, design, tasks, delta, `.openspec.yaml` |
 | `changes/archive/` | history: read `STATUS.md` first; `INDEX.md` is generated |
 | `schemas/bizsim/` | project schema and templates |
@@ -42,7 +42,7 @@ plus the `skillsScope` record, not the manual.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note. Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
-- **skip_specs:** docs/tooling/tests only — mechanically forbidden when touching `packages/bizsim-pack/src/`. Archive with `--skip-specs`.
+- **skip_specs:** docs/tooling/tests only — touching shipped `packages/bizsim-pack` files (`package.json#files` + `src/client/**`, incl. `presets/`/`scaffold/`) requires either a spec delta or `x-conforms-to: <cap>::<req>` (`--conforms-to`, with regression test evidence) for contract-conforming fixes/refactors. Archive with `--skip-specs`.
 - **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](methods/bug-fix.md).
 - **决策登记:** a new `D-*` is one row in `docs/reference/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
@@ -51,7 +51,7 @@ plus the `skillsScope` record, not the manual.
 ## Commands
 
 ```sh
-pnpm openspec:new <change> --issue <card>
+pnpm openspec:new <change> --issue <card> [--no-spec | --conforms-to <cap>::<req>]
 pnpm openspec:check
 pnpm openspec:archive <change> --issue <card> --close --review agent|user|skipped
 pnpm openspec:index

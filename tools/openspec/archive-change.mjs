@@ -20,6 +20,7 @@ import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
 import { assertDocMapsGreen } from './map-guard.mjs';
 import {
   checkOpenSpec,
+  conformsToErrors,
   impactReconciliationErrors,
   resolveChangeModifiedFiles,
   resolveCli,
@@ -134,11 +135,13 @@ export function closeout(root, {
     const metaFile = path.join(activeDir, '.openspec.yaml');
     const metaText = fs.existsSync(metaFile) ? fs.readFileSync(metaFile, 'utf8') : '';
     const diffFiles = changedFiles !== undefined ? changedFiles : resolveChangeModifiedFiles(root, activeDir);
+    const conformsErrors = conformsToErrors(root, metaText, tasksText, { applied: true, changedFiles: diffFiles ?? [] });
+    if (conformsErrors.length > 0) throw new Error(`cannot archive ${id}: ${conformsErrors.join('; ')}`);
     if (skipSpecs || /^skip_specs:\s*true/m.test(metaText)) {
-      const skipErrors = skipSpecsRuntimeErrors(proposalText, tasksText, diffFiles ?? []);
+      const skipErrors = skipSpecsRuntimeErrors(proposalText, tasksText, diffFiles ?? [], { root, metadata: metaText });
       if (skipErrors.length > 0) throw new Error(`cannot archive ${id}: ${skipErrors.join('; ')}`);
     }
-    const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true });
+    const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true, root });
     if (impactErrors.length > 0) throw new Error(`cannot archive ${id}: ${impactErrors.join('; ')}`);
     archiveFn(root, id, { skipSpecs });
     indexFn(root);

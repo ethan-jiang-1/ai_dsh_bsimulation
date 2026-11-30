@@ -1,13 +1,38 @@
 # Spec Delta
 
-## Purpose
-<!-- New capabilities only: one or two sentences (50+ characters) on what this capability is for. Delete this section for an existing capability. -->
+<!-- New capability ONLY: uncomment and write 50+ chars stating what this
+     capability owns and refuses. Delete for existing capabilities. -->
+<!-- ## Purpose -->
+
+<!-- Prefer MODIFIED over ADDED when tightening an existing behavior.
+     Read the full existing requirement first (`openspec show <id> --type spec`)
+     and preserve every surviving scenario. Delete unused sections below. -->
+
+## MODIFIED Requirements
+
+### Requirement: <!-- exact existing requirement name -->
+<!-- full updated normative requirement (SHALL/MUST, <= 500 chars, external behavior only) -->
+
+#### Scenario: <!-- existing or new scenario name -->
+- **WHEN** <!-- trigger -->
+- **THEN** <!-- observable outcome -->
 
 ## ADDED Requirements
 
-### Requirement: <!-- requirement name -->
-<!-- requirement text -->
+### Requirement: <!-- genuinely new independent behavior name -->
+<!-- normative requirement (SHALL/MUST, <= 500 chars; no internal code/CSS/Bug IDs) -->
 
 #### Scenario: <!-- scenario name -->
-- **WHEN** <!-- condition -->
-- **THEN** <!-- expected outcome -->
+- **WHEN** <!-- trigger -->
+- **THEN** <!-- observable outcome -->
+
+## REMOVED Requirements
+
+### Requirement: <!-- exact deprecated requirement name -->
+**Reason**: <!-- why deprecated -->
+**Migration**: <!-- replacement or none -->
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: <!-- exact old name -->`
+- TO: `### Requirement: <!-- new name -->`
