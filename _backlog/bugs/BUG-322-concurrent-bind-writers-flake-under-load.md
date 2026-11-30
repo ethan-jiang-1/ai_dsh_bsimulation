@@ -73,10 +73,14 @@ fix: 2026-11-30-lock-wait-budget
 - 变异: `pnpm backlog:prove-red BUG-322-concurrent-bind-writers-flake-under-load`（反向补丁见下）
 
 ```diff
-diff --git a/packages/bizsim-pack/src/lib/state.mjs b/packages/bizsim-pack/src/lib/state.mjs
---- a/packages/bizsim-pack/src/lib/state.mjs
-+++ b/packages/bizsim-pack/src/lib/state.mjs
-@@ -325,22 +325,6 @@
+diff --git b/packages/bizsim-pack/src/lib/state.mjs a/packages/bizsim-pack/src/lib/state.mjs
+index 8727f420..9086d2d9 100644
+--- b/packages/bizsim-pack/src/lib/state.mjs
++++ a/packages/bizsim-pack/src/lib/state.mjs
+@@ -322,26 +322,6 @@ function reclaimStaleLock(lock) {
+   }
+ }
+ 
 -/**
 - * How long a writer waits for a healthy peer before failing closed.
 - *
@@ -99,12 +103,16 @@ diff --git a/packages/bizsim-pack/src/lib/state.mjs b/packages/bizsim-pack/src/l
 -
  /**
   * Serialize writers of one run bundle. Re-entrant inside one process, so a
-@@ -348,7 +332,7 @@
+  * command can take the lock and still call mutateState; cross-process callers
+@@ -354,7 +334,7 @@ export function withLock(runDir, fn) {
    const lock = path.join(dir, '.bsim.lock');
    const claim = `${lock}.reclaim`;
    const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`;
 -  const deadline = Date.now() + lockWaitMs();
 +  const deadline = Date.now() + 2000;
+   for (;;) {
+     if (fs.existsSync(claim)) {
+       clearStaleClaim(claim);
 ```
 
 ## 修复关联
