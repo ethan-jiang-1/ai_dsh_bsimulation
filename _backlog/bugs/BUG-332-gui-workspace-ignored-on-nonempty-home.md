@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-01
 severity: P1
-fix: none
+fix: launcher-workspace-registration
 ---
 
 # BUG-332: gui.sh 记的 workspace 在已有历史的 home 上被宿主静默忽略，案件页永远看不到
@@ -127,8 +127,61 @@ console.log(Object.values(d.tables.workspaces).map(w=>w.path))'
 
 ## 红绿证据
 
-<!-- 已落修时补：先红/后绿/变异 + 反向 diff。 -->
+- 先红: 反向补丁应用到 HEAD 后 `node --test tests/lib/host/host-default-workspace.spec.mjs`
+  -> `not ok … expected: 'registered' actual: 'not-empty'`
+- 后绿: 去掉补丁 -> 整套 6/6；重启后注册集出现该路径、用户默认未变、`case-bh-a-case` 出现在「待你决定」
+- 变异: `pnpm backlog:prove-red BUG-332-gui-workspace-ignored-on-nonempty-home`
+
+```diff
+diff --git a/packages/bizsim-pack/src/host/default-workspace.mjs b/packages/bizsim-pack/src/host/default-workspace.mjs
+index d799067b..277296ef 100644
+--- a/packages/bizsim-pack/src/host/default-workspace.mjs
++++ b/packages/bizsim-pack/src/host/default-workspace.mjs
+@@ -240,35 +240,12 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
+   if (!registry || (typeof registry.create !== 'function' && typeof registry.initializeDefault !== 'function')) {
+     return { workspace: null, source: null, reason: 'no-registry' };
+   }
+-  const home = effectiveHome(options);
+-  const configured = configuredStartupWorkspace(env, home);
+-
+   if (await hasExistingHostHistory(ctx, registry)) {
+-    // An explicit launch workspace is an operator instruction, not a default. A dev
+-    // wrapper passes BSIM_WORKSPACE on every start; the old early return dropped it
+-    // silently on any home with history, so the host kept listing its own workspaces
+-    // while `gui.sh --json` reported the requested path — a case created there was
+-    // never visible, and the wrapper's workspace claim was simply false. Registering
+-    // (never re-defaulting) makes the reported workspace true and leaves the user's
+-    // own default untouched.
+-    const explicitLaunch = typeof env.BSIM_WORKSPACE === 'string' && env.BSIM_WORKSPACE.trim() !== '';
+-    if (explicitLaunch && configured && configured.source === 'env') {
+-      const already = typeof registry.resolveByPath === 'function'
+-        ? await registry.resolveByPath(configured.path)
+-        : null;
+-      const entity = already ?? (typeof registry.create === 'function' ? await registry.create(configured.path) : null);
+-      if (entity) {
+-        const workspace = {
+-          workspaceId: entity.id ?? entity.workspaceId,
+-          path: entity.path,
+-          title: entity.title ?? path.basename(configured.path),
+-        };
+-        if (!already) log(ctx, 'info', `bizsim: registered launch workspace ${workspace.title} (env)`);
+-        return { workspace, source: 'env', reason: already ? 'already-registered' : 'registered' };
+-      }
+-    }
+     return { workspace: null, source: null, reason: 'not-empty' };
+   }
++
++  const home = effectiveHome(options);
++  const configured = configuredStartupWorkspace(env, home);
+   const source = configured ? configured.source : 'default';
+   const prepareTarget = () => (configured
+     ? configured.path
+```
 
 ## 修复关联
 
-<!-- 已落修时补：至少一个系统路径 + fix change。 -->
+- fix change: `launcher-workspace-registration`
+- 系统路径: `packages/bizsim-pack/src/host/default-workspace.mjs`（`bootstrapDefaultWorkspace`
+  的显式启动 workspace 注册）、`tests/lib/host/host-default-workspace.spec.mjs`
+- 同类位置扫过: `setup.json` 分支保持 `not-empty` 短路（它是"新 home 落哪"的描述，不是每次启动的指令）；
+  启动器侧权限断言是另一条契约，见 BUG-331
