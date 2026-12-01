@@ -113,6 +113,7 @@ block instead of scanning the whole table.
 | run/evidence | Trace projection identifies Lead preset and child sessions with portable paths | `tests/lib/evidence/trace.spec.mjs` :: trace projection names a child session with its preset and depth |
 | run/evidence | A closed run keeps a frozen trace summary | `tests/lib/evidence/trace.spec.mjs` :: a closed run keeps its projection when the home is gone |
 | run/evidence | Trajectory diagnosis analyzes a run's session tree read-only | `tests/lib/evidence/trajectory-diagnose.spec.mjs` :: diagnoseRun isolates its workspace bucket, computes per-role ledger, detects smells/projection drift, and correlates host logs |
+| run/evidence | Child-session discovery is bounded by the parent session | `tests/lib/evidence/session-log-cost.spec.mjs` :: a child outside the parent catalogue is not discovered |
 | run/gates | PEV gate requires a passing verdict with hook coverage | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate rejects empty hooks, missing results, and a failing hook under pass |
 | run/gates | Advance enforces phase acceptance gates and adoption guards | `tests/lib/run/adoption-guard.e2e.mjs` :: corrupt or null DECISION.json fails closed on adoption |
 | run/gates | bsim check evaluates one named gate and audits failures | `tests/cli/surface.e2e.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |

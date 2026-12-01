@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-01
 type: Task
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:147947c8-18ca-4c74-b411-4df19231e723
+review_note: Independent review subagent:147947c8-18ca-4c74-b411-4df19231e723 (REJECT once on the lost working-directory scope; fixed and APPROVE on re-review, plus its non-blocking trace-bound nit). AC1: tests/lib/evidence/session-log-cost.spec.mjs :: a child outside the parent catalogue is not discovered; a catalogued child outside the parent bucket is discovered by id; an external-only catalogue does not fall back to the bucket; a parent outside this home discovers nothing. AC2: ~/Documents/deepseek-harness/default-workspace/runs/case-overseas-expansion — bsim trace --json 0.25s (case-only home, 9 children) / 0.27s (5,000 decoys, 9 children) / 0.07-0.10s (4.3 GB daily home, parent absent, none). AC3: tests/lib/evidence/session-log.spec.mjs :: listChildSubagents and process projection discover bare-UUID DSH subagent sessions; tests/lib/evidence/trace.spec.mjs :: trace child discovery ignores a matching child outside the parent catalogue. pnpm test:spec 924/924; touched suites 104/104; verify:fast PASS; mutants 54/54.
 ---
 
 # Issue: 无本地父会话时，子代理发现是否还要全库回退
@@ -96,4 +100,4 @@ projection 因此要解压几百 MB 的会话历史：`bsim trace --json` 在同
 
 ## 落地关联
 
-- change: `bounded-child-discovery` (proposed)
+- change: `bounded-child-discovery` (archived 2026-12-02)
