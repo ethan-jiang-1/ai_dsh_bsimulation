@@ -22,6 +22,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
@@ -46,6 +47,9 @@ if (has('--help')) {
   --strict                 fail on a known defect too
   --fixtures               create the fixture runs under <workspace>/runs from
                            runtime/e2e-fixtures/ (gitignored; create locally)
+  --fixtures-from <dir>    with --fixtures: import the fixture sources from any
+                           directory of case bundles (a previous workspace's runs)
+                           and derive the blocked fixture through the product CLI
   --timeout-ms <n>         per-wait timeout (default 20000)
   --help                   this text`);
   process.exit(0);
@@ -101,12 +105,41 @@ function makeFixtures() {
   if (missing.length > 0) {
     console.error(`journey: fixture sources missing under ${path.relative(ROOT, FIXTURE_ROOT)}/ (gitignored; create locally):`);
     for (const dir of missing) console.error(`  ${path.relative(ROOT, dir)}`);
+    console.error('journey: rebuild them from any case set with --fixtures-from <runs-dir> (see --help)');
     process.exit(2);
   }
   fs.mkdirSync(runs, { recursive: true });
   for (const [source, name] of [[rich, 'case-rich'], [reviewed, 'case-reviewed'], [blocked, 'case-blocked'], [legacy, 'case-legacy'], [intake, 'case-intake']]) {
     copyDir(source, path.join(runs, name));
   }
+  // J4 and J2 need a *terminal-blocked* run, and J4 names the retry-cap flavor
+  // ("retry cap exhausted"). A copied run inherits whatever its author left, so a
+  // fixture that merely looks blocked fails the journey for the fixture and hides a
+  // real projection regression. Build the state the way the product derives it: one
+  // confirmed candidate whose PEV-C lane records three failed attempts, at the
+  // validated phase. `retryExhausted` then reports blocked and names the cap.
+  const blockedRun = path.join(runs, 'case-blocked');
+  const laneDir = path.join(blockedRun, 'candidates', 'C1', 'pev', 'c');
+  fs.mkdirSync(laneDir, { recursive: true });
+  fs.writeFileSync(path.join(blockedRun, 'candidates', 'C1', 'PLAN.md'), '# PLAN\n', 'utf8');
+  const ledger = path.join(blockedRun, 'decisions', 'DECISIONS.md');
+  fs.mkdirSync(path.dirname(ledger), { recursive: true });
+  fs.writeFileSync(
+    ledger,
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  for (const iteration of [1, 2, 3]) {
+    const lane = path.join(laneDir, `iter-${iteration}`);
+    fs.mkdirSync(lane, { recursive: true });
+    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
+  }
+  setState(blockedRun, { phase: 'validated', status: 'human_review_needed' });
   copyDir(intake, path.join(runs, 'case-notready'));
   fs.rmSync(path.join(runs, 'case-notready/assessment/DECISION.json'), { force: true });
   copyDir(rich, path.join(runs, 'case-symlink'));
@@ -124,6 +157,39 @@ function makeFixtures() {
 }
 
 if (has('--fixtures')) {
+  const from = flag('--fixtures-from');
+  if (from) {
+    // Import a fixture source set from any directory of case bundles. The journey
+    // fixtures are gitignored history, so a fresh clone cannot rebuild them; naming
+    // a runs dir (a previous workspace, an archived round) is enough to reconstruct
+    // the whole radar without hand-copying directories.
+    const sourceRoot = path.resolve(from);
+    if (!fs.existsSync(sourceRoot)) {
+      console.error(`journey: --fixtures-from ${sourceRoot} does not exist`);
+      process.exit(2);
+    }
+    const wanted = [
+      ['l4-lead-20261028', ['case-rich', 'l4-lead-20261028']],
+      ['case-c2-e2e', ['case-c2-e2e', 'case-reviewed']],
+      ['case-pev-live', ['case-pev-live', 'case-blocked']],
+      ['cockpit-smoke', ['cockpit-smoke', 'case-legacy']],
+      ['final-page-workspace/runs/case-fixture', ['case-intake', 'case-fixture']],
+    ];
+    const entries = fs.readdirSync(sourceRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(sourceRoot, entry.name, 'state.json')))
+      .map((entry) => entry.name);
+    const picked = [];
+    for (const [target, aliases] of wanted) {
+      const name = aliases.find((alias) => entries.includes(alias));
+      if (!name) {
+        console.error(`journey: --fixtures-from has no ${aliases.join('|')} (found: ${entries.join(', ') || 'none'})`);
+        process.exit(2);
+      }
+      copyDir(path.join(sourceRoot, name), path.join(FIXTURE_ROOT, target));
+      picked.push(`${target} <= ${name}`);
+    }
+    for (const line of picked) console.log(`fixtures-from: ${line}`);
+  }
   makeFixtures();
   process.exit(0);
 }
@@ -319,27 +385,30 @@ async function focusTab(label) {
       if (addBtn) { addBtn.click(); return 'add-tab'; }
       return document.body.innerText.includes('更多工具') || document.body.innerText.includes('More tools') ? 'guide-open' : '';
     })()`);
-    if (ensuredGuide) {
-      await sleep(500);
-      const clicked = await evaluate(`(() => {
-        const wanted = ${JSON.stringify(label)};
-        const minLeft = window.innerWidth * 0.35;
-        const hit = (wanted === 'BizSim' ? document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]') : null)
-          || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
-            .find((el) => {
-              const rect = el.getBoundingClientRect();
-              if (rect.width === 0 || rect.left <= minLeft) return false;
-              const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-              return firstLine === wanted || firstLine === wanted + ' Cockpit';
-            });
-        if (!hit) return false;
-        hit.click();
-        return true;
-      })()`);
-      if (clicked) {
-        await sleep(700);
-        return;
-      }
+    if (ensuredGuide) await sleep(500);
+    // Attempt the guide entry even when no opener matched: the Start pane can be
+    // rendered without a clickable tab (the tab label then has no client rects,
+    // while the guide entry itself is already in the DOM). The attribute branch
+    // is geometry-free on purpose, so the 35%-width right-pane heuristic cannot
+    // hide a narrow headless window's guide card.
+    const clicked = await evaluate(`(() => {
+      const wanted = ${JSON.stringify(label)};
+      const minLeft = window.innerWidth * 0.35;
+      const hit = (wanted === 'BizSim' ? document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]') : null)
+        || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
+          .find((el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.left <= minLeft) return false;
+            const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
+            return firstLine === wanted || firstLine === wanted + ' Cockpit';
+          });
+      if (!hit) return false;
+      hit.click();
+      return true;
+    })()`);
+    if (clicked) {
+      await sleep(700);
+      return;
     }
     await sleep(500);
   }
@@ -631,7 +700,12 @@ const journeys = [
     name: 'no-case-session',
     async run(result) {
       await closeMenus();
-      await clickExact('新会话', { top: true });
+      // The new-session control lives on the Cases master, not on the cockpit the
+      // previous journeys leave open; clicking it from there was a no-op, so the
+      // session stayed bound and the checks failed for the probe, not the product.
+      await openCases();
+      const started = await clickExact('新建会话', { top: true });
+      check(result, 'new session control', started === true);
       await sleep(1500);
       await openRight();
       await focusSection('简报');

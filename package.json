@@ -23,6 +23,7 @@
     "probe:escape-rate": "node probes/analyze/escape-rate.mjs",
     "probe:eval": "node probes/eval/run.mjs",
     "probe:surface-audit": "node probes/analyze/surface-audit.mjs",
+    "probe:consistency": "node probes/e2e/consistency.mjs",
     "probe:trajectory": "node probes/analyze/trajectory.mjs",
     "backlog:new": "node tools/backlog/new.mjs",
     "backlog:move": "node tools/backlog/move.mjs",
