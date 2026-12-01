@@ -26,7 +26,7 @@ file modifications"（2026-12-01 的 `session-196d17c9-…` 实录）。模型�
 - 触发：2026-12-01 01:06，`tools/dev/gui.sh` 从 agent 会话的 bash 启动 dev host 后，
   该 host 上的 BizSim 会话写 `~/Documents/...` 全部 `Operation not permitted`；
   同一 host 上 `runtime/` 与 `/tmp` 可写。完整证据见
-  [BUG-331](../bugs/BUG-331-gui-permission-inherits-caller-sandbox.md)。
+  [BUG-331](../_archive/bugs/BUG-331-gui-permission-inherits-caller-sandbox.md)。
 - 仓内已做的处置：wrapper 侧加了探针与 `permissionEffective`（`gui-permission-effective`
   change），让启动器不再把请求值当交付值。这是**本仓能做的部分**。
 - 未处置：宿主对模型的那句声明仍然无条件（`vendor/dsh` 只读，不在本仓修）。

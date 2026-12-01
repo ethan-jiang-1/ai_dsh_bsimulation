@@ -140,7 +140,7 @@ touch runtime/.probe && echo repo-ok && rm runtime/.probe
 - 共同契约: 启动器不得把无法交付的 mode 记为事实；记录值必须等于（或显式注明偏离）宿主实测断面。
 - 同组: none
 - 不并组: 宿主侧"`danger-full-access` 不放宽继承 profile"是 vendor 行为，按 AGENTS.md 记在
-  [_backlog/issues/2026-12-01-danger-full-access-inherits-caller-profile.md](../issues/2026-12-01-danger-full-access-inherits-caller-profile.md)，不并入本条
+  [_backlog/issues/2026-12-01-danger-full-access-inherits-caller-profile.md](../../issues/2026-12-01-danger-full-access-inherits-caller-profile.md)，不并入本条
 
 ## 修好判据
 
