@@ -81,12 +81,19 @@ export function describeSessionLookup(sessionId) {
 
 const ZSTD_MAGIC = 0xfd2fb528;
 
-function scanFrames(buf) {
+/**
+ * Frame offsets over `buf`. A head-only reader passes a prefix of the file, so the
+ * last frame it holds may be cut in half: `allowTruncated` keeps the frames that are
+ * complete and stops there instead of rejecting the whole prefix. Callers that hold
+ * a whole file keep the strict default and still see a hard `null`.
+ */
+function scanFrames(buf, { allowTruncated = false } = {}) {
   const frames = [];
   let offset = 0;
+  const stop = () => (allowTruncated && frames.length > 0 ? frames : null);
   while (offset < buf.length) {
     const start = offset;
-    if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return null;
+    if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return stop();
     offset += 4;
     const descriptor = buf[offset++];
     if ((descriptor & 0x18) !== 0) return null;
@@ -99,15 +106,17 @@ function scanFrames(buf) {
     offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes;
     let last = false;
     while (!last) {
-      if (buf.length - offset < 3) return null;
+      if (buf.length - offset < 3) return stop();
       const header = buf.readUIntLE(offset, 3);
       offset += 3;
       last = (header & 1) !== 0;
       const blockType = (header >>> 1) & 0x03;
       if (blockType === 3) return null;
       offset += blockType === 1 ? 1 : header >>> 3;
+      if (offset > buf.length) return stop();
     }
     if (checksum) offset += 4;
+    if (offset > buf.length) return stop();
     frames.push([start, offset]);
   }
   return frames;
@@ -192,8 +201,49 @@ export function forEachSessionEvent(logPath, visit) {
   return { events: count, skipped, stopped };
 }
 
-/** Bytes of a candidate log the listing may decompress before it gives up. */
+/** Bytes of a candidate log the listing may read before it gives up. */
 const META_HEAD_BYTES = 256 * 1024;
+/** Bytes the header reader starts with; a header frame may be larger than a row head. */
+const HEADER_HEAD_BYTES = 1024 * 1024;
+/** Hard ceiling for a first frame that does not fit the starting cap. */
+const MAX_HEAD_BYTES = 8 * 1024 * 1024;
+
+/** The first `limit` bytes of a file, without pulling the rest into memory. */
+function readHeadBytes(logPath, limit) {
+  const fd = fs.openSync(logPath, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    const length = Math.min(size, limit);
+    const buf = Buffer.allocUnsafe(length);
+    let read = 0;
+    while (read < length) {
+      const chunk = fs.readSync(fd, buf, read, length - read, read);
+      if (chunk <= 0) break;
+      read += chunk;
+    }
+    return { buf: buf.subarray(0, read), size };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * The complete frames found in the head of one log, and the bytes they came from.
+ * `scanFrames` is given the prefix that starts at byte 0, so frame offsets stay valid
+ * for decompression. A first frame larger than the starting cap grows the read up to
+ * `MAX_HEAD_BYTES`; beyond that the candidate is reported as unreadable rather than
+ * silently dropped, which is what a hard byte ceiling can honestly do.
+ */
+function readHeadFrames(logPath, startLimit) {
+  let limit = startLimit;
+  for (;;) {
+    const { buf, size } = readHeadBytes(logPath, limit);
+    const frames = scanFrames(buf, { allowTruncated: true });
+    if (frames && frames.length > 0) return { buf, frames };
+    if (size <= limit || limit >= MAX_HEAD_BYTES) return { buf, frames };
+    limit = Math.min(limit * 4, MAX_HEAD_BYTES);
+  }
+}
 
 /**
  * Visit events from the head of one log without paying for the whole transcript.
@@ -227,13 +277,15 @@ function forEachSessionHeadEvent(logPath, visit) {
       }
     }
   };
-  const raw = fs.readFileSync(logPath);
+  // The head is all this reader may pay for: a candidate log is one of thousands on
+  // a developer's home (BUG-335 measured ~4.3 GB of session history), and reading
+  // each one whole to look at its first events is what made `bsim trace` take minutes.
   if (!/\.zstd$/.test(logPath)) {
-    feed(raw.subarray(0, META_HEAD_BYTES).toString('utf8'));
+    feed(readHeadBytes(logPath, META_HEAD_BYTES).buf.toString('utf8'));
     return;
   }
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
-  const frames = scanFrames(raw);
+  const { buf: raw, frames } = readHeadFrames(logPath, META_HEAD_BYTES);
   if (!frames) throw new Error('bad zstd framing');
   for (const [start, end] of frames) {
     if (stopped || consumed >= META_HEAD_BYTES) break;
@@ -287,13 +339,12 @@ function firstSessionEvent(text) {
  * whole transcript.
  */
 export function readSessionHeader(logPath) {
-  const raw = fs.readFileSync(logPath);
-  if (!/\.zstd$/.test(logPath)) return firstSessionEvent(raw.toString('utf8'));
+  if (!/\.zstd$/.test(logPath)) return firstSessionEvent(readHeadBytes(logPath, HEADER_HEAD_BYTES).buf.toString('utf8'));
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
-  const frames = scanFrames(raw);
+  const { buf, frames } = readHeadFrames(logPath, HEADER_HEAD_BYTES);
   if (!frames) throw new Error('bad zstd framing');
   for (const [start, end] of frames) {
-    const event = firstSessionEvent(zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8'));
+    const event = firstSessionEvent(zlib.zstdDecompressSync(buf.subarray(start, end)).toString('utf8'));
     if (event) return event;
   }
   return null;

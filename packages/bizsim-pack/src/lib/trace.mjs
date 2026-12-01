@@ -329,23 +329,29 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
       const log = resolveSessionLog(dir);
       if (!log) continue;
       try {
-        let summary = null;
+        // Header first: the whole home is scanned here, so the cheap provenance
+        // check must not summarize a transcript that belongs to another workspace
+        // (BUG-335: 4.3 GB of history made `bsim trace` take minutes).
         let header = null;
+        let summary = null;
         let error = null;
+        try {
+          header = readSessionHeader(log);
+        } catch (cause) {
+          error = cause.message;
+        }
+        if (error && !includeUnreadable) continue;
+        const headerCwd = header?.cwd;
+        if (typeof headerCwd !== 'string') continue;
+        const headerKey = canonicalPath(headerCwd);
+        if (headerKey !== runKey && headerKey !== workspaceKey) continue;
         try {
           summary = summarizeSessionLog(log);
         } catch (cause) {
           error = cause.message;
         }
-        if (summary === null) {
-          try {
-            header = readSessionHeader(log);
-          } catch {
-            header = null;
-          }
-        }
         if (error && !includeUnreadable) continue;
-        const cwd = summary?.cwd ?? header?.cwd;
+        const cwd = summary?.cwd ?? headerCwd;
         if (typeof cwd !== 'string') continue;
         const cwdKey = canonicalPath(cwd);
         const inThisRun = cwdKey === runKey;

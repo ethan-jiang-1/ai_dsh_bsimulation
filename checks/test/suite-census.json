@@ -689,6 +689,10 @@
       "lane": "e2e",
       "tests": 4
     },
+    "tests/lib/evidence/session-log-cost.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
       "tests": 18

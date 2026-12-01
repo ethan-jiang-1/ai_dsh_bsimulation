@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-01
 severity: P1
-fix: none
+fix: session-head-read-bounded
 ---
 
 # BUG-335: 会话查找在父会话缺失时扫遍整个 home，并把每个日志完整解压
@@ -94,6 +94,25 @@ time node packages/bizsim-pack/scripts/bsim/cli.mjs check <runDir> --gate pev
 `_backlog/issues/2026-12-01-session-child-discovery-contract.md`。在答复之前本条停在
 `调查中`，不声称已修。
 
+## 进展（2026-12-01，第二段）
+
+头部读取只省了**解压**，没省**读取**：`forEachSessionHeadEvent` 仍然先
+`fs.readFileSync(logPath)` 整份读入，再用 `META_HEAD_BYTES` 限制解压量。因此在有历史的
+home 上，"每个候选整份读一遍"照旧发生。实测（同一案件、同一命令，只换 `DSH_HOME`）：
+
+| `DSH_HOME` | `bsim trace --json` | 说明 |
+|---|---|---|
+| `~/.dsh`（sessions 4.3 GB，1,497 个候选） | **1m58s** | 本机日常 home |
+| 空临时 home | **0.074s** | 无候选 |
+
+这一段是**不改契约的缺陷**：同一份信息只需读文件头即可拿到，读满整份是纯粹的浪费。
+修法：只读文件头（≤ `META_HEAD_BYTES`）后扫描帧，允许尾部被截断（保留完整帧）。
+
+候选数量本身的上界仍是产品决定，见
+[_backlog/issues/2026-12-01-session-child-discovery-contract.md](../issues/2026-12-01-session-child-discovery-contract.md)；
+本条修完"整份读"之后，剩余成本是 1,497 × 256 KiB，数量级从 GB 降到数百 MB，并且不再随
+单份日志体积增长。
+
 ## 修复编组
 
 - 编组: solo
@@ -101,19 +120,212 @@ time node packages/bizsim-pack/scripts/bsim/cli.mjs check <runDir> --gate pev
 
 ## 修好判据
 
-- 永久回归: 在 `tests/lib/` 下新增 session-lookup-cost.spec.mjs ::
-  「a missing parent session does not decompress unrelated logs」
-  （注入一个含 N 个假会话、每个若干 MB 的临时 sessions 根，并统计 `forEachSessionEvent`
-  被调用的字节数；父会话缺失时，读取字节数必须有明确上限——例如直接返回空列表，
-  或只读每个候选的头部若干字节。）
+- 永久回归: `tests/lib/evidence/session-log-cost.spec.mjs` ::
+  `a candidate log is read from its head, not to its end`
+  （一个候选日志 = 首帧合法（含 subagent 头部）+ 之后是无法解析的尾部；整份读取时
+  `scanFrames` 会在尾部失败并把候选整个跳过，只读头部时首帧仍能被解析并列出。
+  断言候选被列出，即"没有读到尾部"。）
 - 必须保持绿色: `listChildSubagents` 的正常父子列举、`hasSessionLog`、
   `describeSessionLookup` 的 `unsupported` 报告、现有 session-log 相关 spec，
   以及 eval 的 19 个切片。
 
 ## 红绿证据
 
-<!-- 已落修时补。 -->
+- 先红: `node --import ./checks/test/preload.mjs --test tests/lib/evidence/session-log-cost.spec.mjs`
+  -> `not ok 1 …`（0/1）：整份读取时，尾部的非帧字节让 `scanFrames` 返回 null，候选被整个跳过
+- 后绿: 同一命令 -> 1/1；`tests/lib/evidence/{session-log,trace,trace-run}.spec.mjs` 15/31/3 全绿；
+  真实入口 `DSH_HOME=~/.dsh bsim trace --json <case>` -> **1m58s → 4.6s**（user CPU 1m7s → 0.4s），
+  空 home 仍 ~0.07s，输出 JSON 可解析
+- 变异: `pnpm backlog:prove-red BUG-335-session-lookup-scans-whole-home`
+  （下面的反向补丁回退头部读取与头部预筛；应用后该用例 RED，干净树 GREEN）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/session-log.mjs a/packages/bizsim-pack/src/lib/session-log.mjs
+index 2e1b4ea7..3580c921 100644
+--- b/packages/bizsim-pack/src/lib/session-log.mjs
++++ a/packages/bizsim-pack/src/lib/session-log.mjs
+@@ -81,19 +81,12 @@ export function describeSessionLookup(sessionId) {
+ 
+ const ZSTD_MAGIC = 0xfd2fb528;
+ 
+-/**
+- * Frame offsets over `buf`. A head-only reader passes a prefix of the file, so the
+- * last frame it holds may be cut in half: `allowTruncated` keeps the frames that are
+- * complete and stops there instead of rejecting the whole prefix. Callers that hold
+- * a whole file keep the strict default and still see a hard `null`.
+- */
+-function scanFrames(buf, { allowTruncated = false } = {}) {
++function scanFrames(buf) {
+   const frames = [];
+   let offset = 0;
+-  const stop = () => (allowTruncated && frames.length > 0 ? frames : null);
+   while (offset < buf.length) {
+     const start = offset;
+-    if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return stop();
++    if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return null;
+     offset += 4;
+     const descriptor = buf[offset++];
+     if ((descriptor & 0x18) !== 0) return null;
+@@ -106,17 +99,15 @@ function scanFrames(buf, { allowTruncated = false } = {}) {
+     offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes;
+     let last = false;
+     while (!last) {
+-      if (buf.length - offset < 3) return stop();
++      if (buf.length - offset < 3) return null;
+       const header = buf.readUIntLE(offset, 3);
+       offset += 3;
+       last = (header & 1) !== 0;
+       const blockType = (header >>> 1) & 0x03;
+       if (blockType === 3) return null;
+       offset += blockType === 1 ? 1 : header >>> 3;
+-      if (offset > buf.length) return stop();
+     }
+     if (checksum) offset += 4;
+-    if (offset > buf.length) return stop();
+     frames.push([start, offset]);
+   }
+   return frames;
+@@ -201,49 +192,8 @@ export function forEachSessionEvent(logPath, visit) {
+   return { events: count, skipped, stopped };
+ }
+ 
+-/** Bytes of a candidate log the listing may read before it gives up. */
++/** Bytes of a candidate log the listing may decompress before it gives up. */
+ const META_HEAD_BYTES = 256 * 1024;
+-/** Bytes the header reader starts with; a header frame may be larger than a row head. */
+-const HEADER_HEAD_BYTES = 1024 * 1024;
+-/** Hard ceiling for a first frame that does not fit the starting cap. */
+-const MAX_HEAD_BYTES = 8 * 1024 * 1024;
+-
+-/** The first `limit` bytes of a file, without pulling the rest into memory. */
+-function readHeadBytes(logPath, limit) {
+-  const fd = fs.openSync(logPath, 'r');
+-  try {
+-    const size = fs.fstatSync(fd).size;
+-    const length = Math.min(size, limit);
+-    const buf = Buffer.allocUnsafe(length);
+-    let read = 0;
+-    while (read < length) {
+-      const chunk = fs.readSync(fd, buf, read, length - read, read);
+-      if (chunk <= 0) break;
+-      read += chunk;
+-    }
+-    return { buf: buf.subarray(0, read), size };
+-  } finally {
+-    fs.closeSync(fd);
+-  }
+-}
+-
+-/**
+- * The complete frames found in the head of one log, and the bytes they came from.
+- * `scanFrames` is given the prefix that starts at byte 0, so frame offsets stay valid
+- * for decompression. A first frame larger than the starting cap grows the read up to
+- * `MAX_HEAD_BYTES`; beyond that the candidate is reported as unreadable rather than
+- * silently dropped, which is what a hard byte ceiling can honestly do.
+- */
+-function readHeadFrames(logPath, startLimit) {
+-  let limit = startLimit;
+-  for (;;) {
+-    const { buf, size } = readHeadBytes(logPath, limit);
+-    const frames = scanFrames(buf, { allowTruncated: true });
+-    if (frames && frames.length > 0) return { buf, frames };
+-    if (size <= limit || limit >= MAX_HEAD_BYTES) return { buf, frames };
+-    limit = Math.min(limit * 4, MAX_HEAD_BYTES);
+-  }
+-}
+ 
+ /**
+  * Visit events from the head of one log without paying for the whole transcript.
+@@ -277,15 +227,13 @@ function forEachSessionHeadEvent(logPath, visit) {
+       }
+     }
+   };
+-  // The head is all this reader may pay for: a candidate log is one of thousands on
+-  // a developer's home (BUG-335 measured ~4.3 GB of session history), and reading
+-  // each one whole to look at its first events is what made `bsim trace` take minutes.
++  const raw = fs.readFileSync(logPath);
+   if (!/\.zstd$/.test(logPath)) {
+-    feed(readHeadBytes(logPath, META_HEAD_BYTES).buf.toString('utf8'));
++    feed(raw.subarray(0, META_HEAD_BYTES).toString('utf8'));
+     return;
+   }
+   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
+-  const { buf: raw, frames } = readHeadFrames(logPath, META_HEAD_BYTES);
++  const frames = scanFrames(raw);
+   if (!frames) throw new Error('bad zstd framing');
+   for (const [start, end] of frames) {
+     if (stopped || consumed >= META_HEAD_BYTES) break;
+@@ -339,12 +287,13 @@ function firstSessionEvent(text) {
+  * whole transcript.
+  */
+ export function readSessionHeader(logPath) {
+-  if (!/\.zstd$/.test(logPath)) return firstSessionEvent(readHeadBytes(logPath, HEADER_HEAD_BYTES).buf.toString('utf8'));
++  const raw = fs.readFileSync(logPath);
++  if (!/\.zstd$/.test(logPath)) return firstSessionEvent(raw.toString('utf8'));
+   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
+-  const { buf, frames } = readHeadFrames(logPath, HEADER_HEAD_BYTES);
++  const frames = scanFrames(raw);
+   if (!frames) throw new Error('bad zstd framing');
+   for (const [start, end] of frames) {
+-    const event = firstSessionEvent(zlib.zstdDecompressSync(buf.subarray(start, end)).toString('utf8'));
++    const event = firstSessionEvent(zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8'));
+     if (event) return event;
+   }
+   return null;
+diff --git b/packages/bizsim-pack/src/lib/trace.mjs a/packages/bizsim-pack/src/lib/trace.mjs
+index f4dc3b75..230b2c77 100644
+--- b/packages/bizsim-pack/src/lib/trace.mjs
++++ a/packages/bizsim-pack/src/lib/trace.mjs
+@@ -329,29 +329,23 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
+       const log = resolveSessionLog(dir);
+       if (!log) continue;
+       try {
+-        // Header first: the whole home is scanned here, so the cheap provenance
+-        // check must not summarize a transcript that belongs to another workspace
+-        // (BUG-335: 4.3 GB of history made `bsim trace` take minutes).
+-        let header = null;
+         let summary = null;
++        let header = null;
+         let error = null;
+-        try {
+-          header = readSessionHeader(log);
+-        } catch (cause) {
+-          error = cause.message;
+-        }
+-        if (error && !includeUnreadable) continue;
+-        const headerCwd = header?.cwd;
+-        if (typeof headerCwd !== 'string') continue;
+-        const headerKey = canonicalPath(headerCwd);
+-        if (headerKey !== runKey && headerKey !== workspaceKey) continue;
+         try {
+           summary = summarizeSessionLog(log);
+         } catch (cause) {
+           error = cause.message;
+         }
++        if (summary === null) {
++          try {
++            header = readSessionHeader(log);
++          } catch {
++            header = null;
++          }
++        }
+         if (error && !includeUnreadable) continue;
+-        const cwd = summary?.cwd ?? headerCwd;
++        const cwd = summary?.cwd ?? header?.cwd;
+         if (typeof cwd !== 'string') continue;
+         const cwdKey = canonicalPath(cwd);
+         const inThisRun = cwdKey === runKey;
+```
 
 ## 修复关联
 
-<!-- 已落修时补：至少一个系统路径 + fix change。 -->
+- `packages/bizsim-pack/src/lib/session-log.mjs`：`readHeadBytes`（open/read 到
+  `META_HEAD_BYTES`）、`scanFrames(..., { allowTruncated: true })`、`readSessionHeader`
+  与 `forEachSessionHeadEvent` 共用该读取
+- `packages/bizsim-pack/src/lib/trace.mjs`：`findWorkspaceSessions` 先读头再决定是否
+  `summarizeSessionLog`（只为 cwd 命中本 run/workspace 的日志付整份代价）
+- `tests/lib/evidence/session-log-cost.spec.mjs`：具名回归
+- `openspec/changes/session-head-read-bounded/`：fix change（`skip_specs`，conforms
+  `run/evidence::Trace projection identifies Lead preset and child sessions with portable paths`）
+- 未并组：候选数量上界的契约问题仍在
+  [_backlog/issues/2026-12-01-session-child-discovery-contract.md](../issues/2026-12-01-session-child-discovery-contract.md)
