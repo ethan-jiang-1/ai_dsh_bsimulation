@@ -234,11 +234,18 @@ export function pendingHitl(runDir, state, errors = []) {
   // would invite an action the product rejects. `hitl.blocked` exists for exactly
   // this state and was previously reachable only through the exhausted-route path.
   if (state.status === 'blocked') {
+    // Two terminal reasons can coexist. The retry cap is the more specific one: it
+    // names why the route cannot continue, so a reader who is told "record resume"
+    // would try a path that is already exhausted. Report the cap when it applies.
+    const blockedMembers = safeComparisonSet(runDir, errors);
+    const blockedExhausted = blockedMembers !== null && retryExhausted(runDir, blockedMembers);
     return {
       type: 'blocked',
       phase,
       options: '',
-      reason: 'run is blocked: record block_disposition resume to continue',
+      reason: blockedExhausted
+        ? 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case'
+        : 'run is blocked: record block_disposition resume to continue',
     };
   }
   const due = (type) => {

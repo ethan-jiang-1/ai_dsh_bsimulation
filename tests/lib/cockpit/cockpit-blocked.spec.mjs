@@ -61,3 +61,34 @@ test('an unblocked run at the same phase still offers its normal decision', () =
   assert.ok(hitl, 'a live run must still report its pending decision');
   assert.notEqual(hitl.type, 'blocked', 'a live run must not be reported as blocked');
 });
+
+
+test('a blocked run whose candidate route is exhausted names the retry cap, not resume', () => {
+  const runDir = makeRun('case-blocked-exhausted');
+  const state = blockRun(runDir);
+  // Both terminal reasons at once: the human recorded block, and the candidate lane
+  // already failed three times. "Record resume" would send the reader down a route
+  // that cannot continue, so the cap is the reason to report.
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+      '| DEC-003 | block_disposition | validated | block | none | user | confirmed | human chose block |',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const laneDir = path.join(runDir, 'candidates', 'C1', 'pev', 'c');
+  fs.mkdirSync(path.join(runDir, 'candidates', 'C1'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'candidates', 'C1', 'PLAN.md'), '# PLAN\n', 'utf8');
+  for (const iteration of [1, 2, 3]) {
+    const lane = path.join(laneDir, `iter-${iteration}`);
+    fs.mkdirSync(lane, { recursive: true });
+    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
+  }
+  const hitl = pendingHitl(runDir, state);
+  assert.equal(hitl.type, 'blocked');
+  assert.match(hitl.reason, /retry cap exhausted/, `both-reason run reported: ${hitl.reason}`);
+});
