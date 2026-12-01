@@ -1,15 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../../helpers/run.mjs';
 
-const gui = (args) => spawnSync('bash', ['tools/dev/gui.sh', ...args], {
+const gui = (args, env = {}) => spawnSync('bash', ['tools/dev/gui.sh', ...args], {
   cwd: ROOT,
   encoding: 'utf8',
   timeout: 60000,
+  env: { ...process.env, ...env },
 });
+
+const probeDir = (mode) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-probe-'));
+  fs.chmodSync(dir, mode);
+  return dir;
+};
 
 test('an unknown permission mode is rejected before any launch', () => {
   const result = gui(['check', '--permission-mode', 'bogus']);
@@ -42,4 +50,28 @@ test('the dev launcher defaults workspace to runtime/default-bsim-workspace inst
   assert.match(help.stdout, /runtime\/default-bsim-workspace/);
   const script = fs.readFileSync(path.join(ROOT, 'tools/dev/gui.sh'), 'utf8');
   assert.match(script, /workspace="\$ROOT\/runtime\/default-bsim-workspace"/);
+});
+
+test('a confined caller is named instead of being reported as the requested mode', () => {
+  const dir = probeDir(0o500);
+  try {
+    const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
+    assert.match(result.stdout, /permission: danger-full-access/);
+    assert.match(result.stdout, /permission-effective: caller-sandbox/,
+      'the caller cannot write outside its own sandbox, so the host will inherit that reach');
+  } finally {
+    fs.chmodSync(dir, 0o700);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a caller that can write outside its workspace reports the mode as delivered', () => {
+  const dir = probeDir(0o700);
+  try {
+    const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
+    assert.match(result.stdout, /permission: danger-full-access/);
+    assert.doesNotMatch(result.stdout, /permission-effective: caller-sandbox/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

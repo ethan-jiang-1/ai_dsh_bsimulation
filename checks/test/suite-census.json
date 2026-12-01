@@ -47,7 +47,7 @@
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
-      "tests": 5
+      "tests": 7
     },
     "tests/checks/dev/run-silent.test.mjs": {
       "lane": "checks",
@@ -639,7 +639,7 @@
     },
     "tests/lib/cockpit/cockpit-blocked.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 3
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",

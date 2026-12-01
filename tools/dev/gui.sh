@@ -167,6 +167,40 @@ case "$permission_mode" in
 esac
 export DSH_PERMISSION_MODE="$permission_mode"
 
+# The host is spawned by this shell, and a macOS sandbox profile crosses fork/exec
+# even through `detached: true`: a confined caller hands its own profile to the
+# host. The mode can then only ever mean "DSH adds no confinement" — it cannot
+# widen what the caller already had. Probe the caller once and name the effective
+# reach instead of reporting the request as delivered (BUG-331).
+permission_effective="$permission_mode"
+caller_sandbox=""
+probe_caller_reach() {
+  local dir="${BSIM_GUI_PROBE_DIR:-${HOME:-}}" file
+  [ -n "$dir" ] || return 0
+  file="$dir/.bsim-gui-probe.$$"
+  if ( : >"$file" ) 2>/dev/null; then
+    rm -f "$file" 2>/dev/null
+    return 0
+  fi
+  caller_sandbox="caller-sandbox"
+  permission_effective="$caller_sandbox"
+}
+probe_caller_reach
+
+# A recorded host keeps the reach it was started with; status and reuse must
+# report that, not this shell's probe.
+adopt_recorded_effective() {
+  # A recorded host is described by its own state, not by this shell's probe:
+  # an unconfined terminal can serve a GUI that this shell would not have been
+  # able to start, and the reverse is the bug this card is about.
+  caller_sandbox=""
+  permission_effective="$permission_mode"
+  if [ "${GUI_PERMISSION_EFFECTIVE:-}" = "caller-sandbox" ]; then
+    caller_sandbox="caller-sandbox"
+    permission_effective="$caller_sandbox"
+  fi
+}
+
 read_state() {
   [ -f "$STATE" ] || return 1
   # shellcheck disable=SC1090
@@ -222,6 +256,9 @@ check_ready() {
   local profile="$DSH_HOME/profiles/bizsim" launch=0
   printf 'DSH_HOME=%s\n' "$DSH_HOME"
   printf 'permission: %s\n' "$permission_mode"
+  if [ -n "$caller_sandbox" ]; then
+    printf 'permission-effective: %s (writes outside %s are refused; the host inherits this shell'"'"'s sandbox)\n' "$permission_effective" "$ROOT"
+  fi
   if [ -f "$profile/package.json" ] && profile_ready; then
     printf 'profile: bizsim (pack layer present)\n'
   elif [ -f "$profile/package.json" ]; then
@@ -263,7 +300,7 @@ emit() {
   local status="$1" url="$2" p="$3" pid="$4" perm="${GUI_PERMISSION:-$permission_mode}"
   perm="${perm:-workspace-write}"
   if [ "$json" = "1" ]; then
-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" node -e '
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" node -e '
       const o = {
         status: process.env.GUI_STATUS,
         url: process.env.GUI_URL_VALUE,
@@ -272,6 +309,7 @@ emit() {
         workspace: process.env.GUI_WORKSPACE_VALUE,
         mode: process.env.GUI_MODE_VALUE,
         permission: process.env.GUI_PERMISSION_VALUE,
+        permissionEffective: process.env.GUI_PERMISSION_EFFECTIVE_VALUE,
       };
       process.stdout.write(JSON.stringify(o) + "\n");
     '
@@ -279,6 +317,9 @@ emit() {
   fi
   printf 'dev GUI (%s): %s\n' "$status" "$url"
   printf '  pid %s  port %s  mode %s  permission %s  workspace %s\n' "$pid" "$p" "${cli_mode:-source}" "$perm" "$workspace"
+  if [ -n "$caller_sandbox" ]; then
+    printf '  permission-effective %s (the host inherits this shell'"'"'s sandbox; writes outside %s are refused)\n' "$permission_effective" "$ROOT"
+  fi
   printf '  state %s\n' "$STATE"
 }
 
@@ -313,6 +354,7 @@ start_server() {
         else
           if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
           cli_mode="${GUI_MODE:-source}"
+          adopt_recorded_effective
           emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
           return 0
         fi
@@ -326,6 +368,10 @@ start_server() {
   fi
 
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
+  if [ -n "$caller_sandbox" ]; then
+    say "warning: this shell is sandboxed, so the host inherits it: writes outside $ROOT stay refused whatever the permission mode"
+    say "         start the launcher from a non-sandboxed terminal for the requested reach"
+  fi
   if [ ! -f "$WEB_DIST" ] && [ -z "$dsh_bin" ]; then
     say "vendor Web dist is missing: $WEB_DIST"
     say "use an installed dsh: bash tools/dev/gui.sh --dsh-bin \"$(resolve_path_bin dsh || printf /path/to/dsh)\""
@@ -401,6 +447,7 @@ start_server() {
     printf 'GUI_WORKSPACE=%q\n' "$workspace"
     printf 'GUI_MODE=%s\n' "$cli_mode"
     printf 'GUI_PERMISSION=%s\n' "$permission_mode"
+    printf 'GUI_PERMISSION_EFFECTIVE=%s\n' "$permission_effective"
     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'GUI_GROUP=1\n'
   } >"$STATE.tmp"
@@ -417,6 +464,7 @@ status_gui() {
   fi
   if healthy; then
     cli_mode="${GUI_MODE:-source}"
+    adopt_recorded_effective
     emit running "$GUI_URL" "$GUI_PORT" "$GUI_PID"
     return 0
   fi

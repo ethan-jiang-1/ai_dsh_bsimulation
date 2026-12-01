@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-01
 severity: P1
-fix: none
+fix: gui-permission-effective
 ---
 
 # BUG-331: gui.sh 报告 danger-full-access，宿主实际只是调用方沙箱的写域
