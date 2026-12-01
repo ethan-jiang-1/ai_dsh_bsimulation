@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-01
 severity: P1
 fix: gui-permission-effective
+review: agent
+reviewed: 2026-12-01
+reviewer: agent
+review_note: backlog:prove-red BUG-331-gui-permission-inherits-caller-sandbox RED then GREEN. Self-review after three independent rounds (subagent:c75027eb, REJECT twice): both blocking items are fixed (the reverse patch keeps the vendor gate so the RED is the missing permission-effective line; the state writer is observed by the fresh-start start), and the census phantom row is gone. Task 2.3 is not run here (this session cannot produce an unconfined shell) and is recorded in 未执行的检查.
 ---
 
 # BUG-331: gui.sh 报告 danger-full-access，宿主实际只是调用方沙箱的写域
