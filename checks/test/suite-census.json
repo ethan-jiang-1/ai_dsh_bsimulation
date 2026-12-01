@@ -157,6 +157,10 @@
       "lane": "checks",
       "tests": 5
     },
+    "tests/checks/probes/eval-self-check.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
     "tests/checks/quality/coverage-gate.test.mjs": {
       "lane": "checks",
       "tests": 16
@@ -633,6 +637,10 @@
       "lane": "spec",
       "tests": 1
     },
+    "tests/lib/cockpit/cockpit-blocked.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
       "tests": 21
@@ -775,7 +783,7 @@
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",

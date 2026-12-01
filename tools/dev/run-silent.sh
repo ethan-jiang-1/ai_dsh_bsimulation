@@ -5,14 +5,34 @@ IFS=$'\n\t'
 usage() {
   cat <<'EOF'
 Usage: tools/dev/run-silent.sh <label> [--] <command...>
+       tools/dev/run-silent.sh [--timeout <seconds>] <label> [--] <command...>
 Run a noisy check silently: logs full stdout/stderr to runtime/logs/<label>.log,
 prints one green line on exit 0, and emits <=40 trailing lines + log path on failure.
+--timeout (or RUN_SILENT_TIMEOUT) stops a hung command after N seconds and exits 124,
+because a run that never returns produces no verdict at all.
 EOF
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
   exit 0
+fi
+
+# Parse the optional watchdog flag before the positional label. PORTABLE_TIMEOUT is
+# in seconds; macOS has no `timeout(1)`, and a probe that hangs without a verdict
+# costs a whole session (BUG-334), so the bound lives here.
+timeout_s="${RUN_SILENT_TIMEOUT:-0}"
+if [[ "${1:-}" == "--timeout" ]]; then
+  if [[ $# -lt 2 ]]; then
+    echo "run-silent: --timeout needs <seconds>" >&2
+    exit 2
+  fi
+  timeout_s="$2"
+  shift 2
+fi
+if [[ ! "$timeout_s" =~ ^[0-9]+$ ]]; then
+  echo "run-silent: timeout '$timeout_s' is not a whole number of seconds" >&2
+  exit 2
 fi
 
 if [[ $# -lt 2 ]]; then
@@ -41,10 +61,36 @@ log_dir="${RUN_SILENT_LOG_DIR:-runtime/logs}"
 mkdir -p "$log_dir"
 log_file="$log_dir/${label}.log"
 
+# The watchdog value was parsed above, before the positional label.
+
 start_ts=$(date +%s)
 set +e
-"$@" >"$log_file" 2>&1
-rc=$?
+if [[ "$timeout_s" -gt 0 ]]; then
+  # `exec` inside the subshell makes cmd_pid the command itself, so the watchdog
+  # signals the work and not an intermediate shell; the redirect keeps bash's
+  # job-control notice out of the caller's stderr.
+  ( exec "$@" >"$log_file" 2>&1 ) &
+  cmd_pid=$!
+  ( sleep "$timeout_s"
+    kill -TERM "$cmd_pid" 2>/dev/null
+    sleep 3
+    kill -KILL "$cmd_pid" 2>/dev/null
+  ) &
+  watch_pid=$!
+  wait "$cmd_pid"
+  rc=$?
+  kill "$watch_pid" 2>/dev/null
+  wait "$watch_pid" 2>/dev/null
+  elapsed=$(( $(date +%s) - start_ts ))
+  if [[ "$elapsed" -ge "$timeout_s" && "$rc" -ne 0 ]]; then
+    printf '✗ %s exceeded %ss and was stopped (exit %s; full log: %s)\n' "$label" "$timeout_s" "$rc" "$log_file" >&2
+    tail -n 38 "$log_file" 2>/dev/null || true
+    exit 124
+  fi
+else
+  "$@" >"$log_file" 2>&1
+  rc=$?
+fi
 set -e
 end_ts=$(date +%s)
 elapsed=$((end_ts - start_ts))

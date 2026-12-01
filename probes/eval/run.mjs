@@ -293,6 +293,14 @@ async function runDshReplaySmoke() {
 }
 
 export async function runSelfCheck() {
+  // Staged progress on stderr. The self-check can sit for minutes in setup phases
+  // that have no deadline of their own (a hung run once produced zero output for
+  // five minutes, so "which step?" was unanswerable). stdout stays reserved for the
+  // single PASS line and --json payload.
+  const step = (message) => {
+    if (process.env.BIZSIM_EVAL_QUIET === '1') return;
+    process.stderr.write(`[self-check] ${message}\n`);
+  };
   const cases = loadEvalCases();
   const categories = [...new Set(cases.map((c) => c.category))].sort();
   if (cases.length < 15 || cases.length > 20) {
@@ -301,14 +309,29 @@ export async function runSelfCheck() {
   if (categories.length < 7) {
     throw new Error(`expected 7 slice categories, found ${categories.length}: ${categories.join(', ')}`);
   }
+  step(`${cases.length} slices across ${categories.length} categories`);
 
+  step('oracle');
   const oracleCheck = await selfCheckOracle();
   if (!oracleCheck.ok) {
     throw new Error(`oracle self-check failed: ${oracleCheck.errors.join('; ')}`);
   }
+  step('oracle ok');
+
+  // Isolation: a slice is a throwaway run, so it must never read the caller's real
+  // session store. The ambient DSH_HOME is the developer's daily home on this
+  // machine, and a gate that resolves `state.session_id` there lists every session
+  // and decompresses each log whole — minutes of CPU that read as a hang (BUG-334).
+  // Point the home at the slice's own temp directory for the duration of the loop.
+  const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-home-'));
+  const ambientHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = isolatedHome;
+  step(`isolated DSH_HOME ${isolatedHome}`);
 
   const sliceChecks = [];
-  for (const caseSpec of cases) {
+  try {
+  for (const [index, caseSpec] of cases.entries()) {
+    step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`);
     const mat = await materializeSlice(caseSpec);
     try {
       const noopGrade = gradeTrial({
@@ -359,7 +382,13 @@ export async function runSelfCheck() {
       mat.cleanup();
     }
   }
+  } finally {
+    if (ambientHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = ambientHome;
+    fs.rmSync(isolatedHome, { recursive: true, force: true });
+  }
 
+  step(`${sliceChecks.length} slices graded`);
   const evalSetSha = computeEvalSetSha();
   const pack = packIdentity();
   const manifest = {
@@ -380,7 +409,9 @@ export async function runSelfCheck() {
     throw new Error(`manifest self-check failed: ${manifestCheck.errors.join('; ')}`);
   }
 
+  step('replay smoke');
   const replay = await runDshReplaySmoke();
+  step(`replay ${replay.mode} ok`);
 
   // Verify self-comparison yields ok=true & conditionalNfr=0
   const syntheticCases = sliceChecks.map((s) => summarizeSliceTrials(
@@ -604,6 +635,7 @@ export async function main(argv = process.argv.slice(2)) {
       help: { type: 'boolean', default: false },
       list: { type: 'boolean', default: false },
       'self-check': { type: 'boolean', default: false },
+      'self-check-timeout': { type: 'string' },
       compare: { type: 'boolean', default: false },
       case: { type: 'string', multiple: true },
       repeat: { type: 'string', default: '3' },
@@ -636,7 +668,21 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   if (values['self-check']) {
-    const res = await runSelfCheck();
+    // A keyless self-check must fail loudly instead of hanging. An unresolved file
+    // handle leaves the event loop parked in uv__io_poll with no timer to wake it,
+    // so a watch that only rejects would still exit 0 with no verdict.
+    const budgetMs = Number(values['self-check-timeout'] ?? 240000);
+    const watchdog = setTimeout(() => {
+      process.stderr.write(`self-check exceeded ${budgetMs}ms; the run is stuck (no verdict). Re-run with --json for a partial report.\n`);
+      process.exit(1);
+    }, Number.isFinite(budgetMs) && budgetMs > 0 ? budgetMs : 240000);
+    watchdog.unref?.();
+    let res;
+    try {
+      res = await runSelfCheck();
+    } finally {
+      clearTimeout(watchdog);
+    }
     if (values.json) {
       process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
     } else {
