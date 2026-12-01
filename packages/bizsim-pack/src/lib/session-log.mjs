@@ -192,6 +192,57 @@ export function forEachSessionEvent(logPath, visit) {
   return { events: count, skipped, stopped };
 }
 
+/** Bytes of a candidate log the listing may decompress before it gives up. */
+const META_HEAD_BYTES = 256 * 1024;
+
+/**
+ * Visit events from the head of one log without paying for the whole transcript.
+ * The listing fallback used to decompress every candidate in full, so its cost was
+ * the size of the session store rather than the size of the question. Reading the
+ * head is enough for the metadata rows it wants (a session header and one descriptor).
+ * @param {string} logPath
+ * @param {(event: any) => boolean | void} visit
+ */
+function forEachSessionHeadEvent(logPath, visit) {
+  let carry = '';
+  let stopped = false;
+  let consumed = 0;
+  const feed = (text) => {
+    if (stopped) return;
+    const lines = (carry + text).split('\n');
+    carry = lines.pop() ?? '';
+    for (const line of lines) {
+      if (stopped) return;
+      if (!line.trim()) continue;
+      let event;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (!event || typeof event !== 'object' || Array.isArray(event)) continue;
+      if (visit(event) === false) {
+        stopped = true;
+        return;
+      }
+    }
+  };
+  const raw = fs.readFileSync(logPath);
+  if (!/\.zstd$/.test(logPath)) {
+    feed(raw.subarray(0, META_HEAD_BYTES).toString('utf8'));
+    return;
+  }
+  if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
+  const frames = scanFrames(raw);
+  if (!frames) throw new Error('bad zstd framing');
+  for (const [start, end] of frames) {
+    if (stopped || consumed >= META_HEAD_BYTES) break;
+    const text = zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8');
+    consumed += text.length;
+    feed(text);
+  }
+}
+
 /** The first event matching `predicate`, or null; stops reading on a match. */
 export function findSessionEvent(logPath, predicate) {
   let found = null;
@@ -477,7 +528,7 @@ function readSubagentMeta(sessionId, dir, root) {
     if (!insidePath(root, dir)) return null;
     const log = resolveSessionLog(dir);
     if (!log) return null;
-    forEachSessionEvent(log, (event) => {
+    forEachSessionHeadEvent(log, (event) => {
       seen += 1;
       const type = String(event.type ?? event.kind ?? '');
       if (type === 'session' && typeof event.id === 'string') meta.id = event.id;
