@@ -228,6 +228,19 @@ function processLevel(runType) {
 /** The checkpoint a human still owes, or null; exported for the cases home. */
 export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
+  // A run the human disposed as terminally blocked is not waiting for another
+  // answer: the CLI refuses `decide` outright ("run is blocked; record
+  // block_disposition resume first"), so presenting the phase's pending decision
+  // would invite an action the product rejects. `hitl.blocked` exists for exactly
+  // this state and was previously reachable only through the exhausted-route path.
+  if (state.status === 'blocked') {
+    return {
+      type: 'blocked',
+      phase,
+      options: '',
+      reason: 'run is blocked: record block_disposition resume to continue',
+    };
+  }
   const due = (type) => {
     try {
       return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
@@ -277,7 +290,15 @@ export function pendingHitl(runDir, state, errors = []) {
   return null;
 }
 
-function refusal(runDir, errors) {
+/**
+ * Reasons the brief cannot be answered, in the order a reader needs them.
+ * @param {string} runDir
+ * @param {string[]} errors
+ * @param {{ status?: string } | null} [state] the run state, when the caller has it
+ * @returns {string[]}
+ */
+function refusal(runDir, errors, state = null) {
+  if (state?.status === 'blocked') return ['run is blocked: record block_disposition resume to continue'];
   const block = pendingBlockRequest(runDir);
   if (block) return ['block requested: a human must record block_disposition'];
   let route = null;
@@ -337,7 +358,7 @@ export function buildProjection(runDir) {
     process: {
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state),
-      refusals: refusal(runDir, errors),
+      refusals: refusal(runDir, errors, state),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },
