@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-01
 severity: P2
-fix: none
+fix: eval-isolation-observes-store
 ---
 
 # BUG-336: BUG-334 的具名回归观察的是公告行，不是成本契约
@@ -53,11 +53,26 @@ node probes/eval/run.mjs --self-check --self-check-timeout 600000
 - 编组: solo
 - 不并组: BUG-334（已归档的实现修复；本条只修测试观察面）
 
+## 进展（2026-12-01）
+
+原判据"毒药换成 N 份合法 zstd 日志 + 收紧时间界"**实测不成立**：BUG-335 的头部读取
+落地后，一次 `listChildSubagents` 在 300 份 × 1 MB 合法 zstd 日志上只花 **163 ms**
+（`describeSessionLookup` 0.9 ms），任何实际时间界都分不出隔离与非隔离。
+
+改用**行为判别**：把环境 home 的 `sessions` 根 chmod 000（任何读取都 EACCES）。
+
+- 有隔离：`--self-check` PASS，19 slices，8.3 s（实测）
+- 去掉隔离（临时把 `process.env.DSH_HOME = isolatedHome` 注释掉）：2.0 s 内抛
+  `EACCES … at describeSessionLookup (session-log.mjs:78) ← publishRun ← applyGoldSimulation`
+  —— 没有裁决，直接失败
+
+即"毒药"不再靠体积，而靠**可读性**；代价与历史规模无关，测试因此是确定的。
+
 ## 修好判据
 
-- 永久回归: `tests/checks/eval/eval-self-check.test.mjs` :: 「a populated ambient
-  DSH_HOME does not slow the self-check down」
-  （毒药改为合法 zstd 日志；收紧时间界到能区分隔离与非隔离；公告行降为次要断言或删除）
+- 永久回归: `tests/checks/eval/eval-self-check.test.mjs` :: `an unreadable ambient DSH_HOME does not change the verdict`
+  （毒药改为"sealed store"——`sessions` 根 000 + 一份合法 zstd 头；公告行断言删除；
+  时间界只留预算上限，不再当作判别器）
 - 必须保持绿色: `self-check reaches a verdict inside its budget`、`--list` 用例，以及
   BUG-335 落地后的会话日志成本测试。
 
