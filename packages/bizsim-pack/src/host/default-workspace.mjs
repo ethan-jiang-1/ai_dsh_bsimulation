@@ -240,12 +240,35 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
   if (!registry || (typeof registry.create !== 'function' && typeof registry.initializeDefault !== 'function')) {
     return { workspace: null, source: null, reason: 'no-registry' };
   }
-  if (await hasExistingHostHistory(ctx, registry)) {
-    return { workspace: null, source: null, reason: 'not-empty' };
-  }
-
   const home = effectiveHome(options);
   const configured = configuredStartupWorkspace(env, home);
+
+  if (await hasExistingHostHistory(ctx, registry)) {
+    // An explicit launch workspace is an operator instruction, not a default. A dev
+    // wrapper passes BSIM_WORKSPACE on every start; the old early return dropped it
+    // silently on any home with history, so the host kept listing its own workspaces
+    // while `gui.sh --json` reported the requested path — a case created there was
+    // never visible, and the wrapper's workspace claim was simply false. Registering
+    // (never re-defaulting) makes the reported workspace true and leaves the user's
+    // own default untouched.
+    const explicitLaunch = typeof env.BSIM_WORKSPACE === 'string' && env.BSIM_WORKSPACE.trim() !== '';
+    if (explicitLaunch && configured && configured.source === 'env') {
+      const already = typeof registry.resolveByPath === 'function'
+        ? await registry.resolveByPath(configured.path)
+        : null;
+      const entity = already ?? (typeof registry.create === 'function' ? await registry.create(configured.path) : null);
+      if (entity) {
+        const workspace = {
+          workspaceId: entity.id ?? entity.workspaceId,
+          path: entity.path,
+          title: entity.title ?? path.basename(configured.path),
+        };
+        if (!already) log(ctx, 'info', `bizsim: registered launch workspace ${workspace.title} (env)`);
+        return { workspace, source: 'env', reason: already ? 'already-registered' : 'registered' };
+      }
+    }
+    return { workspace: null, source: null, reason: 'not-empty' };
+  }
   const source = configured ? configured.source : 'default';
   const prepareTarget = () => (configured
     ? configured.path

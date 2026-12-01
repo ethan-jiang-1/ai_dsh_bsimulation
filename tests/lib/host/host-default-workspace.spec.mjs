@@ -203,6 +203,39 @@ test('bootstrap skips non-empty homes, sessions, and BSIM_AUTO_DEFAULT_WORKSPACE
   assert.equal(withStored.items.length, 0);
 });
 
+test('bootstrap registers an explicit BSIM_WORKSPACE on a populated home without re-defaulting', async () => {
+  const root = tempDir('bsim-defws-register-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const existingWs = path.join(root, 'existing-project');
+  const launchWs = path.join(root, 'launch-project');
+  fs.mkdirSync(existingWs, { recursive: true });
+  fs.mkdirSync(launchWs, { recursive: true });
+
+  const { registry, items } = makeRegistry([{ path: existingWs, title: 'existing-project' }]);
+  const before = items.length;
+  const result = await bootstrapDefaultWorkspace(makeCtx({ registry }), {
+    env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs, BSIM_WORKSPACE: launchWs },
+    home,
+  });
+
+  assert.equal(result.reason, 'registered');
+  assert.equal(result.source, 'env');
+  assert.equal(result.workspace.path, fs.realpathSync(launchWs));
+  assert.equal(items.length, before + 1);
+  // The user's own workspace and default stay intact; only the launch workspace is added.
+  assert.equal(items.some((item) => item.path === fs.realpathSync(existingWs)), true);
+  assert.equal(fs.existsSync(path.join(docs, 'deepseek-harness', DEFAULT_BSIM_WORKSPACE_DIR)), false);
+
+  // A second start on the same home must not duplicate the registration.
+  const again = await bootstrapDefaultWorkspace(makeCtx({ registry }), {
+    env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs, BSIM_WORKSPACE: launchWs },
+    home,
+  });
+  assert.equal(again.reason, 'already-registered');
+  assert.equal(items.length, before + 1);
+});
+
 test('bootstrap prefers valid BSIM_WORKSPACE and falls back to create without initializeDefault', async () => {
   const root = tempDir('bsim-defws-env-');
   const home = path.join(root, 'home');
