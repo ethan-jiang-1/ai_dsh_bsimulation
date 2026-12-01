@@ -561,15 +561,63 @@ function realChildDirs(dir) {
   }
 }
 
-function scanSessionCandidates(root) {
-  const out = [];
-  for (const level1 of realChildDirs(root)) {
-    if (isSessionId(level1.name)) out.push(level1);
-    for (const level2 of realChildDirs(level1.dir)) {
-      if (isSessionId(level2.name)) out.push(level2);
-    }
+/**
+ * The parent's own account of its direct children, read from the parent log.
+ *
+ * DSH appends one `subagent/catalog` event per local child when the child is
+ * created (`@deepseek-ai/dsh-subagent`'s `establishCatalogChild`), so the parent
+ * log is the authoritative, case-sized candidate set. `present` distinguishes
+ * "the log carries no catalog" (legacy, bucket rule applies) from "the catalog
+ * names only external children" (no local session to verify, so no fallback).
+ * External entries name a child that has no session in this home.
+ */
+function readParentCatalog(dir) {
+  try {
+    const log = resolveSessionLog(dir);
+    if (!log) return { ids: [], present: false };
+    const ids = [];
+    const seen = new Set();
+    let present = false;
+    forEachSessionEvent(log, (event) => {
+      if (event.type !== 'subagent/catalog') return true;
+      present = true;
+      if (!event.data || event.data.mode === 'external') return true;
+      const id = typeof event.data.childId === 'string' ? event.data.childId.trim() : '';
+      if (!isSessionId(id) || seen.has(id)) return true;
+      seen.add(id);
+      ids.push(id);
+      return true;
+    });
+    return { ids, present };
+  } catch {
+    // An unreadable parent log cannot declare children; the caller falls back to
+    // the bucket rule and reports what it can verify.
+    return { ids: [], present: false };
   }
-  return out;
+}
+
+/**
+ * The candidate child sessions of one parent, bounded to what the parent itself
+ * accounts for: the child ids its own log catalogues, or — for a legacy log with
+ * no catalog at all — the siblings in the parent's project bucket. A parent
+ * outside this home has no candidates: the home is not this case's history, so
+ * the listing never enumerates it (BUG-335 measured 4.3 GB of unrelated sessions
+ * on a developer home for a single projection).
+ */
+export function childSessionCandidates(parentSessionId, { sessionsDir = configuredSessionsRoot() } = {}) {
+  if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return [];
+  const parentDir = findSessionDir(parentSessionId, sessionsDir);
+  if (!parentDir) return [];
+  const catalog = readParentCatalog(parentDir);
+  if (catalog.present) {
+    const out = [];
+    for (const id of catalog.ids) {
+      const dir = findSessionDir(id, sessionsDir);
+      if (dir) out.push({ name: id, dir });
+    }
+    return out;
+  }
+  return realChildDirs(path.dirname(parentDir)).filter((entry) => entry.name !== parentSessionId && isSessionId(entry.name));
 }
 
 function readSubagentMeta(sessionId, dir, root) {
@@ -602,17 +650,15 @@ export function hasSessionLog(sessionId, { sessionsDir = configuredSessionsRoot(
 }
 
 /**
- * List bounded direct child subagent sessions for `parentSessionId` without
- * scanning `~/.dsh` when isolated or failing on corrupt logs.
+ * List bounded direct child subagent sessions for `parentSessionId`. Candidates
+ * come from the parent (its catalog, else its bucket), never from the whole home;
+ * a corrupt or unreadable child log skips that entry instead of failing the list.
  */
 export function listChildSubagents(parentSessionId, { sessionsDir = configuredSessionsRoot(), max = 32 } = {}) {
   if (max <= 0 || typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir || !fs.existsSync(sessionsDir)) {
     return [];
   }
-  const parentDir = findSessionDir(parentSessionId, sessionsDir);
-  const candidates = parentDir
-    ? realChildDirs(path.dirname(parentDir)).filter((entry) => entry.name !== parentSessionId && isSessionId(entry.name))
-    : scanSessionCandidates(sessionsDir);
+  const candidates = childSessionCandidates(parentSessionId, { sessionsDir });
   const items = [];
   for (const candidate of candidates) {
     const meta = readSubagentMeta(candidate.name, candidate.dir, sessionsDir);

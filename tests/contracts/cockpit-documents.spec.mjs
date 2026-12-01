@@ -481,6 +481,12 @@ test('buildProcessDetail and ProcessTab share the exact subagents contract shape
   fs.writeFileSync(statePath, JSON.stringify(state));
 
   const sessionsDir = path.join(base, 'dsh-home', 'sessions');
+  const parentDir = path.join(sessionsDir, 'default-group', 'session-lead-1');
+  fs.mkdirSync(parentDir, { recursive: true });
+  fs.writeFileSync(path.join(parentDir, 'session.v4.jsonl'), [
+    JSON.stringify({ type: 'session', id: 'session-lead-1', agentPreset: 'lead', cwd: base }),
+    JSON.stringify({ type: 'subagent/catalog', data: { version: 0, childId: 'session-sub-1', childCreatedAt: 1, mode: 'one-shot', label: 'market-analyst' } }),
+  ].join('\n') + '\n');
   const subDir = path.join(sessionsDir, 'default-group', 'session-sub-1');
   fs.mkdirSync(subDir, { recursive: true });
   fs.writeFileSync(path.join(subDir, 'session.v4.jsonl'), [

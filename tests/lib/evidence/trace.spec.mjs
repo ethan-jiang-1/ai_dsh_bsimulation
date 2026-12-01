@@ -66,8 +66,8 @@ test('a corrupt session log is refused and the error names the log', () => {
   );
 });
 
-function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
-  const dir = path.join(home, 'sessions', '--group--', sessionId);
+function writeSessionLog(home, sessionId, workspace, run, overrides = {}, group = '--group--') {
+  const dir = path.join(home, 'sessions', group, sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const events = [
     {
@@ -80,6 +80,10 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
       ...(Number.isInteger(overrides.delegationDepth) ? { delegationDepth: overrides.delegationDepth } : {}),
     },
     ...(overrides.label ? [{ type: 'subagent/descriptor', data: { label: overrides.label } }] : []),
+    ...(overrides.catalogs ?? []).map((childId) => ({
+      type: 'subagent/catalog',
+      data: { version: 0, childId, childCreatedAt: 1, mode: 'one-shot' },
+    })),
     ...(overrides.goal ? [{ type: 'goal/change', data: { operation: 'create', goal: overrides.goal, roundsStarted: 0 } }] : []),
     ...(overrides.omitWorkingDirectory ? [] : [{ type: 'working-directory/change', data: { cwd: run } }]),
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
@@ -211,7 +215,7 @@ test('trace gate rejects a session missing a Lead tool', () => {
 test('trace projection names a child session with its preset and depth', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { catalogs: ['session-child-0002'] });
   writeSessionLog(home, 'session-child-0002', path.dirname(runDir), runDir, {
     parentSession: 'session-missing-0001',
     origin: 'subagent',
@@ -230,6 +234,48 @@ test('trace projection names a child session with its preset and depth', () => {
     assert.match(text, /session-child-0002/);
     assert.match(text, /preset=panelist/);
     assert.match(text, /depth=1/);
+  });
+});
+
+test('trace child discovery ignores a matching child outside the parent catalogue', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const workspace = path.dirname(runDir);
+  writeSessionLog(home, 'session-missing-0001', workspace, runDir, { catalogs: ['session-child-0002'] });
+  writeSessionLog(home, 'session-child-0002', workspace, runDir, {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'analyst',
+  });
+  // A header-matching child in another bucket would have been found by the old
+  // home-wide scan; the parent's catalog is the only candidate set now.
+  writeSessionLog(home, 'session-child-0003', workspace, runDir, {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'critic',
+  }, '--other-group--');
+  withHome(home, () => {
+    assert.deepEqual(traceFacts(runDir).childSessions.map((child) => child.id), ['session-child-0002']);
+  });
+});
+
+test('a catalogued child that ran in another run of the workspace is not counted', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const workspace = path.dirname(runDir);
+  writeSessionLog(home, 'session-missing-0001', workspace, runDir, { catalogs: ['session-child-0002'] });
+  // The child's header cwd is inherited from the parent; the directory it ran in
+  // is its working-directory change, and that is the run it belongs to.
+  writeSessionLog(home, 'session-child-0002', workspace, path.join(workspace, 'other-run'), {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'critic',
+  });
+  withHome(home, () => {
+    assert.deepEqual(traceFacts(runDir).childSessions, []);
   });
 });
 

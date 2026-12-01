@@ -236,9 +236,20 @@ test('listChildSubagents and process projection discover bare-UUID DSH subagent 
   const groupDir = path.join(sessionsDir, '--workspace-group--');
   const childId = '77d549fe-2627-47ed-8c0f-bac0a694d251';
   const childDir = path.join(groupDir, childId);
+  const parentDir = path.join(groupDir, 'session-lead-1');
   const junkDir = path.join(groupDir, 'not-a-session-dir');
   fs.mkdirSync(childDir, { recursive: true });
+  fs.mkdirSync(parentDir, { recursive: true });
   fs.mkdirSync(junkDir, { recursive: true });
+  // DSH records each direct local child as one `subagent/catalog` event on the
+  // parent; that record, not a home-wide scan, is the candidate set.
+  fs.writeFileSync(path.join(parentDir, 'session.v4.jsonl'), [
+    JSON.stringify({ type: 'session', version: 4, id: 'session-lead-1', cwd: '/tmp/ws' }),
+    JSON.stringify({
+      type: 'subagent/catalog',
+      data: { version: 0, childId, childCreatedAt: 1, mode: 'continuable', label: 'PEV-A validation iter-2' },
+    }),
+  ].join('\n') + '\n', 'utf8');
   fs.writeFileSync(path.join(childDir, 'session.v4.jsonl'), [
     JSON.stringify({
       type: 'session',

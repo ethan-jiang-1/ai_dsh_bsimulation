@@ -691,7 +691,7 @@
     },
     "tests/lib/evidence/session-log-cost.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 6
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
@@ -703,7 +703,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 31
+      "tests": 33
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",

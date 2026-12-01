@@ -343,7 +343,10 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
     const lockedSessions = path.join(root, 'locked-sessions');
     fs.mkdirSync(lockedSessions, { recursive: true, mode: 0o000 });
     try {
-      assert.throws(() => listChildSubagents('parent-1', { sessionsDir: lockedSessions }), /EACCES|EPERM/);
+      // An unreadable sessions root must surface for a real lookup; the discovery
+      // contract no longer scans it, so the permission boundary is only observable
+      // through the parent-directory lookup itself.
+      assert.throws(() => listChildSubagents('session-parent-1', { sessionsDir: lockedSessions }), /EACCES|EPERM/);
     } finally {
       fs.chmodSync(lockedSessions, 0o700);
     }

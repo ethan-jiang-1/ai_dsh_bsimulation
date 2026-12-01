@@ -5,6 +5,7 @@ import { appendJournal } from './ledger.mjs';
 import { canonicalPath, insidePath, portableCaseText } from './paths.mjs';
 import { writeAtomic } from './write.mjs';
 import {
+  childSessionCandidates,
   describeSessionLookup,
   readSessionHeader,
   resolveSessionLog,
@@ -382,27 +383,62 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
 
 /**
  * Child sessions of one linked Lead, filtered by `parentSession` and
- * `origin: subagent`. A readable header with an unreadable body is returned as
- * `unavailable`, not omitted; the caller decides whether that is a warning.
+ * `origin: subagent`. Candidates come from the parent session's own catalog (its
+ * bucket only when the log has no catalog), so the read is bounded by this case
+ * rather than by the DSH home. A readable header with an unreadable body is
+ * returned as `unavailable`, not omitted; the caller decides whether that is a
+ * warning.
  */
 export function childSessionsForRun(runDir, leadSessionId) {
   if (typeof leadSessionId !== 'string' || leadSessionId.trim() === '') return [];
-  let sessions = [];
+  const runPath = path.resolve(runDir);
+  const parent = path.dirname(runPath);
+  const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+  const runKey = canonicalPath(runPath);
+  const workspaceKey = canonicalPath(workspace);
+  let candidates = [];
   try {
-    sessions = findWorkspaceSessions(runDir, { includeUnreadable: true });
+    candidates = childSessionCandidates(leadSessionId);
   } catch {
     // bizsim-lint-allow no-silent-error-collapse: child-session lookup returns empty list when DSH_HOME is unset
     return [];
   }
-  return sessions
-    .filter((session) => session.parentSession === leadSessionId && session.origin === 'subagent')
-    .map((session) => ({
-      id: session.id,
-      agentPreset: session.agentPreset ?? null,
-      delegationDepth: session.delegationDepth ?? null,
-      label: session.label ?? null,
-      unavailable: session.error ?? null,
-    }));
+  const children = [];
+  for (const candidate of candidates) {
+    const log = resolveSessionLog(candidate.dir);
+    if (!log) continue;
+    let header = null;
+    try {
+      header = readSessionHeader(log);
+    } catch {
+      header = null;
+    }
+    if (!header || header.origin !== 'subagent' || header.parentSession !== leadSessionId) continue;
+    if (typeof header.cwd !== 'string') continue;
+    const cwdKey = canonicalPath(header.cwd);
+    if (cwdKey !== runKey && cwdKey !== workspaceKey) continue;
+    let summary = null;
+    let error = null;
+    try {
+      summary = summarizeSessionLog(log);
+    } catch (cause) {
+      error = cause.message;
+    }
+    // A child's header cwd is inherited from the parent; the directory it actually
+    // ran in is its working-directory change. A workspace child bound to another
+    // run belongs to that run, exactly as findWorkspaceSessions decided before the
+    // candidate set moved to the parent's catalog.
+    if (cwdKey !== runKey && typeof summary?.workingDirectory === 'string'
+      && canonicalPath(summary.workingDirectory) !== runKey) continue;
+    children.push({
+      id: candidate.name,
+      agentPreset: summary?.agentPreset ?? header.agentPreset ?? null,
+      delegationDepth: summary?.delegationDepth ?? header.delegationDepth ?? null,
+      label: summary?.label ?? null,
+      unavailable: error,
+    });
+  }
+  return children;
 }
 
 export function writeTrace(runDir) {
