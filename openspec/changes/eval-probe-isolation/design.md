@@ -4,7 +4,7 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| BUG-334 | `DSH_HOME` is a populated daily home | keyless self-check ran 5 min with no verdict; read every session log there | `tests/checks/probes/eval-self-check.test.mjs :: a populated ambient DSH_HOME does not slow the self-check down` |
+| BUG-334 | `DSH_HOME` is a populated daily home | keyless self-check ran 5 min with no verdict; read every session log there | `tests/checks/eval/eval-self-check.test.mjs :: a populated ambient DSH_HOME does not slow the self-check down` |
 
 ## Context
 

@@ -25,7 +25,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-move`, `backlog-new`, `prove-red` |
 | `dev/` | `tools/dev/` | `dev-headless`, `fresh-start`, `gui-permission-mode`, `run-silent` |
 | `e2e/` | `probes/e2e/` | `e2e-preflight`, `probe-report`, `probes-ia` |
-| `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-stats` |
+| `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `document-only`, `framework`, `ledger-routing`, `openspec-flow`, `readme-limitations`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `terms` |
 | `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |

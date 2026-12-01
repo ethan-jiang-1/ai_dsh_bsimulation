@@ -95,7 +95,7 @@ self-check PASS: 19 slices across 7 categories; evalSetSha=c9957e717644; replay=
 
 ## 修好判据
 
-- 永久回归: `tests/checks/probes/eval-self-check.test.mjs` :: `a populated ambient DSH_HOME does not slow the self-check down`
+- 永久回归: `tests/checks/eval/eval-self-check.test.mjs` :: `a populated ambient DSH_HOME does not slow the self-check down`
   （把 `DSH_HOME` 指向一个塞满大日志的临时 home 跑 `--self-check`，断言 rc=0、出现
   `self-check PASS`、stderr 有 `[self-check] isolated DSH_HOME`、且耗时不随该 home 增长。
   同时保留 `self-check reaches a verdict inside its budget` 锁住"永不静默"。）
@@ -103,7 +103,7 @@ self-check PASS: 19 slices across 7 categories; evalSetSha=c9957e717644; replay=
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="populated ambient" tests/checks/probes/eval-self-check.test.mjs`
+- 先红: `node --test --test-name-pattern="populated ambient" tests/checks/eval/eval-self-check.test.mjs`
   -> 反向补丁应用到 HEAD 后该用例变红（自检读调用方 home，且没有 `[self-check] isolated DSH_HOME` 行）
 - 后绿: 去掉补丁 -> 同一命令 `ok`；整套 3/3（37s）
 - 变异: `pnpm backlog:prove-red BUG-334-eval-self-check-hangs`（反向补丁见下）
@@ -152,7 +152,7 @@ index 9417f88a..6b220094 100644
 
 - fix change: `eval-probe-isolation`
 - 系统路径: `probes/eval/run.mjs`（`runSelfCheck` 的 home 隔离 + 分段进度 + 预算看门狗）、
-  `tools/dev/run-silent.sh`（`--timeout`）、`tests/checks/probes/eval-self-check.test.mjs`、
+  `tools/dev/run-silent.sh`（`--timeout`）、`tests/checks/eval/eval-self-check.test.mjs`、
   `probes/eval/README.md`
 - 同类位置扫过: `probes/eval/run.mjs` 的 replay smoke 本来就用 `buildIsolatedEnv` 自建 home，
   无需再改；产品侧的会话查找成本是另一条契约，已立 BUG-335，不在本条内修

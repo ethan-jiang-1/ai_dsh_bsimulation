@@ -26,7 +26,8 @@
 - 外部行为: the workspace a dev launcher reports is registered by the host, so cases
   created there are visible; the user's own default workspace is unchanged
 - 影响面: `openspec/changes/launcher-workspace-registration/`,
-  `_backlog/bugs/BUG-332-gui-workspace-ignored-on-nonempty-home.md`
+  `_backlog/bugs/BUG-332-gui-workspace-ignored-on-nonempty-home.md`,
+  `checks/test/suite-census.json`
   (the implementation and its spec landed in commit `1b6c25a5`)
 - 验收面: L0
 - 证据等级: deterministic test

@@ -2,7 +2,7 @@
 
 ## 1. Isolate the keyless self-check
 
-- [x] 1.1 Red test first: `tests/checks/probes/eval-self-check.test.mjs` asserts the keyless
+- [x] 1.1 Red test first: `tests/checks/eval/eval-self-check.test.mjs` asserts the keyless
   entry always reaches a verdict inside its budget, and that a populated ambient
   `DSH_HOME` does not slow it down (`.test.mjs`, checks lane)
 - [x] 1.2 `runSelfCheck` points `DSH_HOME` at its own `mkdtemp` home for the slice loop and
@@ -24,7 +24,8 @@
 
 - 外部行为: the keyless eval self-check reaches a verdict in seconds and never reads the
   caller's session store
-- 影响面: `tests/checks/probes/eval-self-check.test.mjs`, `probes/eval/README.md`
+- 影响面: `tests/checks/eval/eval-self-check.test.mjs`, `probes/eval/README.md`,
+  `tests/checks/README.md`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: dev tooling only — no schema, prompt, loader, persistence, browser, or CLI exit change
@@ -35,10 +36,10 @@
   chain (the isolation, progress, budget, and `--timeout`); this commit lands the
   regression, the probe README, and the change. Ran:
   `node --import ./checks/test/preload.mjs --test
-  tests/checks/probes/eval-self-check.test.mjs` (3/3, 37 s);
+  tests/checks/eval/eval-self-check.test.mjs` (3/3, 37 s);
   `node probes/eval/run.mjs --self-check --self-check-timeout 240000` (PASS, 4.4 s);
   `pnpm verify:fast`; `node --test tests/checks/dev/run-silent.test.mjs` after the flag
-- 证据坐标: `tests/checks/probes/eval-self-check.test.mjs :: a populated ambient DSH_HOME
+- 证据坐标: `tests/checks/eval/eval-self-check.test.mjs :: a populated ambient DSH_HOME
   does not slow the self-check down`
 - 先红检查: with the isolation removed the entry either hangs on a populated home or stops
   announcing the home it used; the poisoned-home regression is the case that observes it

@@ -73,6 +73,10 @@
       "lane": "checks",
       "tests": 4
     },
+    "tests/checks/eval/eval-self-check.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
     "tests/checks/eval/eval-stats.test.mjs": {
       "lane": "checks",
       "tests": 4
@@ -156,10 +160,6 @@
     "tests/checks/openspec/status-audit.test.mjs": {
       "lane": "checks",
       "tests": 5
-    },
-    "tests/checks/probes/eval-self-check.test.mjs": {
-      "lane": "checks",
-      "tests": 4
     },
     "tests/checks/quality/coverage-gate.test.mjs": {
       "lane": "checks",

@@ -23,7 +23,8 @@
 
 - 外部行为: a terminally blocked run is shown as blocked and cannot be answered in the
   cockpit; the same direction the CLI already enforced
-- 影响面: `openspec/changes/blocked-run-projection/`, `_backlog/bugs/BUG-333-blocked-run-presented-as-answerable.md`
+- 影响面: `openspec/changes/blocked-run-projection/`, `_backlog/bugs/BUG-333-blocked-run-presented-as-answerable.md`,
+  `tests/lib/README.md`, `checks/test/suite-census.json`
   (the implementation and its regression landed in commit `c44bdff3`)
 - 验收面: L0
 - 证据等级: deterministic test

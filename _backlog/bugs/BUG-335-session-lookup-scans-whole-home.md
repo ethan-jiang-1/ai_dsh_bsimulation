@@ -84,6 +84,16 @@ time node packages/bizsim-pack/scripts/bsim/cli.mjs check <runDir> --gate pev
 的用例只断言"列出哪些 child"，从不断言"当父会话不在本 home 时读了几个文件/多少字节"。
 缺失面：**执行面**（有界性 / 早停），不是逻辑或类型。
 
+## 进展（2026-12-01）
+
+已落地**不改契约**的严格改进：`readSubagentMeta` 改为只读候选日志的头部
+（`forEachSessionHeadEvent`，256 KiB / 前若干帧），不再整份解压；现有 21 条 session-log
+断言保持绿色。**未**做候选数封顶，因为那会静默漏掉合法子会话——那是改契约。
+
+剩下的成本（候选数量与本机历史成正比）需要产品答复：见
+`_backlog/issues/2026-12-01-session-child-discovery-contract.md`。在答复之前本条停在
+`调查中`，不声称已修。
+
 ## 修复编组
 
 - 编组: solo

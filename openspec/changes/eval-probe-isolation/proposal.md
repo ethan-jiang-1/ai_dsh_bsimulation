@@ -23,7 +23,7 @@ user's session history.
   caller's `DSH_HOME` contains
 - 反例: remove the isolation in `runSelfCheck` and the keyless entry either hangs on a
   populated ambient home or stops announcing the home it used; the regression
-  `tests/checks/probes/eval-self-check.test.mjs` must go red
+  `tests/checks/eval/eval-self-check.test.mjs` must go red
 
 ## What Changes
 
@@ -52,7 +52,7 @@ user's session history.
 ## Impact
 
 - Owner files: `probes/eval/run.mjs`, `tools/dev/run-silent.sh`,
-  `tests/checks/probes/eval-self-check.test.mjs`
+  `tests/checks/eval/eval-self-check.test.mjs`
 - Compatibility: none — dev-only probes; no pack surface, no shipped CLI, no profile
 - Acceptance: the keyless entry passes in seconds under a poisoned ambient home, and
   the regression locks both the verdict and the isolation
