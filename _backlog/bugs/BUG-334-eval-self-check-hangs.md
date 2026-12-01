@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-01
 severity: P2
-fix: none
+fix: eval-probe-isolation
 ---
 
 # BUG-334: probe:eval --self-check 卡死无结论（30 小时前还是绿的）
@@ -95,15 +95,64 @@ self-check PASS: 19 slices across 7 categories; evalSetSha=c9957e717644; replay=
 
 ## 修好判据
 
-- 永久回归: `tests/checks/probes/eval-self-check.test.mjs` :: `self-check reaches a verdict inside its budget`
-  （起子进程跑 `--self-check --self-check-timeout <n>`，断言在预算内退出且 stdout 带
-  `self-check PASS` 或明确的 `no verdict`，绝不出现"无输出不返回"。）
+- 永久回归: `tests/checks/probes/eval-self-check.test.mjs` :: `a populated ambient DSH_HOME does not slow the self-check down`
+  （把 `DSH_HOME` 指向一个塞满大日志的临时 home 跑 `--self-check`，断言 rc=0、出现
+  `self-check PASS`、stderr 有 `[self-check] isolated DSH_HOME`、且耗时不随该 home 增长。
+  同时保留 `self-check reaches a verdict inside its budget` 锁住"永不静默"。）
 - 必须保持绿色: `--list`、`--compare`、`--case` 分支与 `probes/eval/README.md` 的命令行契约。
 
 ## 红绿证据
 
-<!-- 已落修时补。 -->
+- 先红: `node --test --test-name-pattern="populated ambient" tests/checks/probes/eval-self-check.test.mjs`
+  -> 反向补丁应用到 HEAD 后该用例变红（自检读调用方 home，且没有 `[self-check] isolated DSH_HOME` 行）
+- 后绿: 去掉补丁 -> 同一命令 `ok`；整套 3/3（37s）
+- 变异: `pnpm backlog:prove-red BUG-334-eval-self-check-hangs`（反向补丁见下）
+- 端到端: `node probes/eval/run.mjs -- --self-check` -> `self-check PASS: 19 slices …`，4.4s
+  （修复前：5 分钟无任何输出）
+
+```diff
+diff --git a/probes/eval/run.mjs b/probes/eval/run.mjs
+index 9417f88a..6b220094 100644
+--- a/probes/eval/run.mjs
++++ b/probes/eval/run.mjs
+@@ -318,18 +318,7 @@ export async function runSelfCheck() {
+   }
+   step('oracle ok');
+ 
+-  // Isolation: a slice is a throwaway run, so it must never read the caller's real
+-  // session store. The ambient DSH_HOME is the developer's daily home on this
+-  // machine, and a gate that resolves `state.session_id` there lists every session
+-  // and decompresses each log whole — minutes of CPU that read as a hang (BUG-334).
+-  // Point the home at the slice's own temp directory for the duration of the loop.
+-  const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-home-'));
+-  const ambientHome = process.env.DSH_HOME;
+-  process.env.DSH_HOME = isolatedHome;
+-  step(`isolated DSH_HOME ${isolatedHome}`);
+-
+   const sliceChecks = [];
+-  try {
+   for (const [index, caseSpec] of cases.entries()) {
+     step(`slice ${index + 1}/${cases.length} ${caseSpec.id}`);
+     const mat = await materializeSlice(caseSpec);
+@@ -382,11 +371,6 @@ export async function runSelfCheck() {
+       mat.cleanup();
+     }
+   }
+-  } finally {
+-    if (ambientHome === undefined) delete process.env.DSH_HOME;
+-    else process.env.DSH_HOME = ambientHome;
+-    fs.rmSync(isolatedHome, { recursive: true, force: true });
+-  }
+ 
+   step(`${sliceChecks.length} slices graded`);
+   const evalSetSha = computeEvalSetSha();
+```
 
 ## 修复关联
 
-<!-- 已落修时补。 -->
+- fix change: `eval-probe-isolation`
+- 系统路径: `probes/eval/run.mjs`（`runSelfCheck` 的 home 隔离 + 分段进度 + 预算看门狗）、
+  `tools/dev/run-silent.sh`（`--timeout`）、`tests/checks/probes/eval-self-check.test.mjs`、
+  `probes/eval/README.md`
+- 同类位置扫过: `probes/eval/run.mjs` 的 replay smoke 本来就用 `buildIsolatedEnv` 自建 home，
+  无需再改；产品侧的会话查找成本是另一条契约，已立 BUG-335，不在本条内修
