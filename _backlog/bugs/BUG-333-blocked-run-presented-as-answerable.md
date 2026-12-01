@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-01
 severity: P1
-fix: none
+fix: blocked-run-projection
 ---
 
 # BUG-333: status=blocked 的案件在 GUI 里仍被当成「待你决定」并给出回答控件
@@ -98,18 +98,6 @@ fixture 才跑得起来；那份 fixture 缺失后，这两条检查长期处于
 缺失面：**可见性**（同一 run 在 CLI / projection / 卡片 / 简报四面的一致性），
 以及 carry-forward：journey 依赖的 fixture 不属于任何可重建的检查输入。
 
-## 修复进展（工作树已改，待 change + commit）
-
-修复**已在工作树落地并通过红绿验证**，但尚未建 openspec fix change / 提交，
-所以卡片停在 `修就绪`：`pnpm backlog:prove-red` 要求修复先提交，且本仓当前有并行
-工作，未擅自 commit。收口时需要：
-
-1. `pnpm openspec:new <change> --issue BUG-333-blocked-run-presented-as-answerable`；
-2. 提交 `packages/bizsim-pack/src/cockpit/projection.mjs` + `tests/lib/cockpit/cockpit-blocked.spec.mjs`
-   + `probes/e2e/consistency.mjs`；
-3. 跑 `pnpm backlog:prove-red BUG-333-blocked-run-presented-as-answerable`（反向补丁已在
-   `## 红绿证据` 内，可直接 `git diff -R` 应用），再 `backlog:move --status 已落修 --change <change>`。
-
 ## 修复编组
 
 - 编组: solo
@@ -119,7 +107,7 @@ fixture 才跑得起来；那份 fixture 缺失后，这两条检查长期处于
 
 - 永久回归: `tests/lib/cockpit/cockpit-blocked.spec.mjs` ::
   「a terminally blocked run projects a blocked hitl and refuses answer controls」
-  （已落：`status: blocked` 时 `pendingHitl` 返回 `blocked`、`process.refusals` 非空；
+  （`status: blocked` 时 `pendingHitl` 返回 `blocked`、`process.refusals` 非空；
   同阶段的未阻塞 run 仍给出正常 pending。）
 - 必须保持绿色: `intake`/`basis` 的 pending、候选重试耗尽的 `type: 'blocked'` 文案、
   正常 `validated` 案件的 `candidate_disposition`、`closed` 案件分组、
@@ -127,21 +115,17 @@ fixture 才跑得起来；那份 fixture 缺失后，这两条检查长期处于
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="terminally blocked" tests/lib/cockpit/cockpit-blocked.spec.mjs`
-  -> `not ok 1 … blocked run offered hitl.type=frame_run`（同阶段未阻塞用例同时为绿，证明红点精确）
-- 后绿: 同一命令 -> `ok 1 … ok 2`（2/2 pass）
-- 反向验证: `git stash push packages/bizsim-pack/src/cockpit/projection.mjs` 后重跑 -> 重新变红；
-  `git stash pop` 恢复 -> 绿。即红绿由产品修复本身决定，非测试夹具。
-- 端到端: `node probes/e2e/journey.mjs …` -> **19/19 全绿**（修复前 J2/J4 红）；
-  `node probes/e2e/consistency.mjs` -> **8/8 cases agree**（修复前 `case-blocked` 单条红）。
-
-- 反向补丁（`git diff -R`）:
+- 先红: 反向补丁应用到 HEAD 后 `node --test tests/lib/cockpit/cockpit-blocked.spec.mjs`
+  -> `not ok 1 … blocked run offered hitl.type=frame_run`（同阶段未阻塞用例仍绿）
+- 后绿: 去掉补丁 -> `ok 1 … ok 2`（2/2）
+- 变异: `pnpm backlog:prove-red BUG-333-blocked-run-presented-as-answerable`
+- 端到端: `probes/e2e/consistency.mjs` -> 8/8 agree；`journey --only J2,J4` -> 两者全绿
 
 ```diff
-diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
+diff --git a/packages/bizsim-pack/src/cockpit/projection.mjs b/packages/bizsim-pack/src/cockpit/projection.mjs
 index a77d5cde..b2bcb2e2 100644
---- b/packages/bizsim-pack/src/cockpit/projection.mjs
-+++ a/packages/bizsim-pack/src/cockpit/projection.mjs
+--- a/packages/bizsim-pack/src/cockpit/projection.mjs
++++ b/packages/bizsim-pack/src/cockpit/projection.mjs
 @@ -228,19 +228,6 @@ function processLevel(runType) {
  /** The checkpoint a human still owes, or null; exported for the cases home. */
  export function pendingHitl(runDir, state, errors = []) {
@@ -192,10 +176,9 @@ index a77d5cde..b2bcb2e2 100644
 
 ## 修复关联
 
-- 系统路径: `packages/bizsim-pack/src/cockpit/projection.mjs` 的 `pendingHitl` 与
-  `refusal`（`status: blocked` 优先于按阶段的 pending 推导，并为 brief 提供 refusal 理由）。
-- 回归: `tests/lib/cockpit/cockpit-blocked.spec.mjs`。
-- 观测面: `probes/e2e/consistency.mjs`（新增，`pnpm probe:consistency`）把这类
-  "声明 vs 投影 vs 卡片" 的不一致变成可复跑的红点。
-- 同类位置扫过: `cockpit/process.mjs` 已按 `state.status === 'blocked'` 标记阶段
-  （本次未改，行为一致）；`cases.mjs` 直接消费 `pendingHitl`，无需另改。
+- fix change: `blocked-run-projection`
+- 系统路径: `packages/bizsim-pack/src/cockpit/projection.mjs`（`pendingHitl` 的 blocked 优先
+  与 `refusal` 的理由）、`tests/lib/cockpit/cockpit-blocked.spec.mjs`、
+  `probes/e2e/consistency.mjs`（新增的三面一致性雷达）
+- 同类位置扫过: `cockpit/process.mjs` 本来就按 `status === 'blocked'` 标记阶段，行为一致；
+  `cockpit/cases.mjs` 直接消费 `pendingHitl`，无需另改
