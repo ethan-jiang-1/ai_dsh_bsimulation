@@ -71,7 +71,8 @@ Do not "fix" this by exporting the key or writing `~/.dsh`.
 1. `bash tools/dev/gui.sh --json` — reuse the healthy server recorded in
    `runtime/gui.state`, else start one on the first free port from 3132. It
    prints one object: `status`, `url`, `port`, `pid`, `workspace`, `mode`
-   (`built`/`source`/`external`), `permission`.
+   (`built`/`source`/`external`), `permission`, and `permissionEffective` when the
+   launcher can name the reach the host will really have.
 2. Reply with the `url` and stop. Add `--verify` only when the launch claim
    needs a check.
 3. A screenshot is evidence on request, not part of "start".
@@ -223,6 +224,18 @@ The four modes are DSH's own ([permission presets](https://github.com/deepseek-a
 | `danger-full-access` | danger-full-access | never | DSH adds no restriction and asks nothing |
 | `auto-approval` | danger-full-access | ask | same reach, risky calls routed to the auto-approval plugin |
 
+**`permission` is the request; `permissionEffective` is the reach.** The host is a
+child of the shell that ran the wrapper, and a sandbox profile crosses fork/exec, so a
+confined caller (an agent's bash, a sandboxed terminal) hands its own profile to the
+host. The requested mode can then only mean "DSH adds no confinement": it never widens
+what the caller already had. The wrapper writes one probe file under
+`${BSIM_GUI_PROBE_DIR:-$HOME}`, and when that write is refused it records
+`permissionEffective: caller-sandbox` in `runtime/gui.state` and `--json`, prints it in
+the status line and `check`, and warns on start; with no directory to probe it records
+`unknown` rather than reading as delivered. `status` and a reused host report the
+recorded value instead of the current shell's probe; a state recorded before this field
+existed reports none rather than guessing.
+
 **Why this machine persists `danger-full-access`.** The outer macOS sandbox
 cannot host a nested seatbelt: `sandbox-exec -p '(version 1)(allow default)'
 /bin/echo ok` exits 71 with `sandbox_apply: Operation not permitted`. Under
@@ -252,9 +265,11 @@ Two facts the agent must not confuse:
 - **The mode is fixed at launch**, so it is identical for every turn and every
   input — pasted text, an issue file, a web page, another repo. Content
   provenance never upgrades or downgrades the mode.
-- **`danger-full-access` is DSH-level only.** The outer macOS sandbox still
-  applies (for example, writes under the global home stay refused); the mode
-  removes DSH's own confinement, not the operating system's.
+- **`danger-full-access` is DSH-level only.** The outer sandbox still applies (for
+  example, writes under the global home stay refused), and that outer sandbox can be
+  *the caller's own*: a host started from a confined shell inherits exactly that shell's
+  write set, whatever the mode says. The mode removes DSH's own confinement, not the
+  operating system's and not the parent's.
 
 Every session sees its mode in the runtime banner (`Current DSH file policy:
 …`), so a model that needs to know whether it may write can read it instead of

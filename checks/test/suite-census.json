@@ -47,7 +47,7 @@
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
-      "tests": 7
+      "tests": 9
     },
     "tests/checks/dev/run-silent.test.mjs": {
       "lane": "checks",

@@ -19,6 +19,26 @@ const probeDir = (mode) => {
   return dir;
 };
 
+const writeState = (dir, overrides = {}) => {
+  const fields = {
+    GUI_PID: '1',
+    GUI_PORT: '3999',
+    GUI_URL: 'http://127.0.0.1:3999/?token=test',
+    GUI_WORKSPACE: '/tmp/ws',
+    GUI_MODE: 'built',
+    GUI_PERMISSION: 'danger-full-access',
+    ...overrides,
+  };
+  const file = path.join(dir, 'gui.state');
+  fs.writeFileSync(file, `${Object.entries(fields).map(([key, value]) => `${key}=${value}`).join('\n')}\n`);
+  return file;
+};
+
+// A root-run CI ignores a directory's mode bits, so the confined fixture cannot
+// mean anything there; the branch it exercises is still covered on the two CI
+// images that run this lane.
+const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+
 test('an unknown permission mode is rejected before any launch', () => {
   const result = gui(['check', '--permission-mode', 'bogus']);
   assert.notEqual(result.status, 0);
@@ -52,7 +72,7 @@ test('the dev launcher defaults workspace to runtime/default-bsim-workspace inst
   assert.match(script, /workspace="\$ROOT\/runtime\/default-bsim-workspace"/);
 });
 
-test('a confined caller is named instead of being reported as the requested mode', () => {
+test('a confined caller is named instead of being reported as the requested mode', { skip: asRoot && 'root ignores directory modes' }, () => {
   const dir = probeDir(0o500);
   try {
     const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
@@ -71,6 +91,39 @@ test('a caller that can write outside its workspace reports the mode as delivere
     const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
     assert.match(result.stdout, /permission: danger-full-access/);
     assert.doesNotMatch(result.stdout, /permission-effective: caller-sandbox/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('status names the reach a recorded host was started with, not this shell\'s', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-state-'));
+  try {
+    const state = writeState(dir, { GUI_PERMISSION_EFFECTIVE: 'caller-sandbox' });
+    const human = gui(['status'], { BSIM_GUI_STATE: state, BSIM_GUI_PROBE_DIR: dir });
+    assert.match(human.stdout, /mode built/);
+    assert.match(human.stdout, /permission danger-full-access/);
+    assert.match(human.stdout, /workspace \/tmp\/ws/);
+    assert.match(human.stdout, /permission-effective caller-sandbox/);
+    const json = gui(['status', '--json'], { BSIM_GUI_STATE: state, BSIM_GUI_PROBE_DIR: dir });
+    const payload = JSON.parse(json.stdout.trim().split('\n').at(-1));
+    assert.equal(payload.permission, 'danger-full-access');
+    assert.equal(payload.permissionEffective, 'caller-sandbox');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a record without the effective field invents no reach', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-state-'));
+  try {
+    const state = writeState(dir);
+    const human = gui(['status'], { BSIM_GUI_STATE: state, BSIM_GUI_PROBE_DIR: dir });
+    assert.doesNotMatch(human.stdout, /permission-effective/, 'an old state has no answer; do not guess one');
+    const json = gui(['status', '--json'], { BSIM_GUI_STATE: state, BSIM_GUI_PROBE_DIR: dir });
+    const payload = JSON.parse(json.stdout.trim().split('\n').at(-1));
+    assert.equal(payload.permission, 'danger-full-access');
+    assert.equal('permissionEffective' in payload, false, 'the field is omitted, not derived from this shell');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

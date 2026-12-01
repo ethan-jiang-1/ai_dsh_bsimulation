@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-01
 severity: P1
 fix: gui-permission-effective
@@ -134,21 +134,160 @@ touch runtime/.probe && echo repo-ok && rm runtime/.probe
 
 - 编组: solo
 - 共同契约: 启动器不得把无法交付的 mode 记为事实；记录值必须等于（或显式注明偏离）宿主实测断面。
-- 不并组: 无（宿主侧"`danger-full-access` 不放宽继承 profile"是 vendor 行为，按 AGENTS.md 记 issue，不并入本条）
+- 同组: none
+- 不并组: 宿主侧"`danger-full-access` 不放宽继承 profile"是 vendor 行为，按 AGENTS.md 记在
+  [_backlog/issues/2026-12-01-danger-full-access-inherits-caller-profile.md](../issues/2026-12-01-danger-full-access-inherits-caller-profile.md)，不并入本条
 
 ## 修好判据
 
-- 永久回归: `tests/checks/dev/gui-permission-mode.test.mjs` :: `a confined caller downgrades or refuses the recorded mode`
+- 永久回归: `tests/checks/dev/gui-permission-mode.test.mjs` :: `a confined caller is named instead of being reported as the requested mode`
   （探针可注入，测试让探针报"继承断面比请求窄"时，`--json`/`gui.state` 不得再写
-  `danger-full-access` 而不加旁注；或在启动前拒绝并给出"从非沙箱 Terminal 启动"的
-  可执行指引。）
+  `danger-full-access` 而不加旁注；配套用例 `a caller that can write outside its
+  workspace reports the mode as delivered` 守住不受约束的一侧。）
 - 必须保持绿色：reuse 分支、四种 mode 的校验、`--check` 无副作用、仓内默认 workspace
   `runtime/default-bsim-workspace` 的冷启动、`tests/checks/dev/fresh-start.test.mjs`。
 
 ## 红绿证据
 
-<!-- 已落修时补：先红/后绿/变异 + 反向 diff。 -->
+- 先红: 在未加探针的树上跑
+  `node --import ./checks/test/preload.mjs --test tests/checks/dev/gui-permission-mode.test.mjs`
+  -> 6 pass / 1 fail（`a confined caller is named instead of being reported as the
+  requested mode`：`permission-effective:` 行不存在）
+- 后绿: 同一命令 -> 9/9 pass（含 `status`/`--json` 的"记录值优先"与"没有字段就不猜"两条）；
+  `bash tools/dev/gui.sh check --permission-mode danger-full-access` 在本轮受约束 shell 里打印
+  `permission-effective: caller-sandbox`
+- 变异: `pnpm backlog:prove-red BUG-331-gui-permission-inherits-caller-sandbox`
+  —— 下面的反向补丁作用在 `tools/dev/gui.sh` 上（测试留在树里）；应用后该用例因缺少
+  `permission-effective:` 行而 RED，干净树 GREEN。`check` 在缺 vendor 子模块的
+  throwaway worktree 里也会给出同样的权限行（不再提前 die），所以 RED 是探针的、不是环境的
+
+```diff
+diff --git a/tools/dev/gui.sh b/tools/dev/gui.sh
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -166,48 +166,9 @@
+ esac
+ export DSH_PERMISSION_MODE="$permission_mode"
+ 
+-# The host is spawned by this shell, and a macOS sandbox profile crosses fork/exec
+-# even through `detached: true`: a confined caller hands its own profile to the
+-# host. The mode can then only ever mean "DSH adds no confinement" — it cannot
+-# widen what the caller already had. Probe the caller once, only for the actions
+-# that start or describe a launch, and name the reach instead of reporting the
+-# request as delivered (BUG-331).
+ permission_effective=""
+ caller_sandbox=""
+-probe_caller_reach() {
+-  local dir="${BSIM_GUI_PROBE_DIR:-${HOME:-}}" file
+-  if [ -z "$dir" ] || [ ! -d "$dir" ]; then
+-    permission_effective="unknown"
+-    return 0
+-  fi
+-  file="$dir/.bsim-gui-probe.$$"
+ 
+-  if ( : >"$file" ) 2>/dev/null; then
+-    rm -f "$file" 2>/dev/null
+-    permission_effective="$permission_mode"
+-    return 0
+-  fi
+-  caller_sandbox="caller-sandbox"
+-  permission_effective="$caller_sandbox"
+-}
+-case "$action" in
+-  start|restart|check) probe_caller_reach ;;
+-esac
+-
+-# A recorded host is described by its own state, never by this shell's probe: an
+-# unconfined terminal can serve a GUI this shell could not have started. A record
+-# without the field says nothing rather than guessing.
+-adopt_recorded_effective() {
+-  caller_sandbox=""
+-  permission_effective=""
+-  if [ -n "${GUI_PERMISSION_EFFECTIVE:-}" ]; then
+-    permission_effective="$GUI_PERMISSION_EFFECTIVE"
+-    if [ "$permission_effective" = "caller-sandbox" ]; then
+-      caller_sandbox="caller-sandbox"
+-    fi
+-  fi
+-}
+-
+ read_state() {
+   [ -f "$STATE" ] || return 1
+   # shellcheck disable=SC1090
+@@ -263,11 +224,6 @@
+   local profile="$DSH_HOME/profiles/bizsim" launch=0 vendor="$ROOT/vendor/dsh/apps/cli/src/bin.ts"
+   printf 'DSH_HOME=%s\n' "$DSH_HOME"
+   printf 'permission: %s\n' "$permission_mode"
+-  if [ -n "$caller_sandbox" ]; then
+-    printf 'permission-effective: %s (the host inherits this shell'"'"'s sandbox and can only write where this shell can)\n' "$permission_effective"
+-  elif [ "$permission_effective" = "unknown" ]; then
+-    printf 'permission-effective: unknown (no writable probe directory to measure the caller)\n'
+-  fi
+   if [ -f "$vendor" ]; then
+     printf 'vendor: present\n'
+   else
+@@ -318,7 +274,7 @@
+   local status="$1" url="$2" p="$3" pid="$4" perm="${GUI_PERMISSION:-$permission_mode}"
+   perm="${perm:-workspace-write}"
+   if [ "$json" = "1" ]; then
+-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" node -e '
++    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" node -e '
+       const o = {
+         status: process.env.GUI_STATUS,
+         url: process.env.GUI_URL_VALUE,
+@@ -328,16 +284,12 @@
+         mode: process.env.GUI_MODE_VALUE,
+         permission: process.env.GUI_PERMISSION_VALUE,
+       };
+-      if (process.env.GUI_EFFECTIVE_PRESENT) o.permissionEffective = process.env.GUI_PERMISSION_EFFECTIVE_VALUE;
+       process.stdout.write(JSON.stringify(o) + "\n");
+     '
+     return 0
+   fi
+   printf 'dev GUI (%s): %s\n' "$status" "$url"
+   printf '  pid %s  port %s  mode %s  permission %s  workspace %s\n' "$pid" "$p" "${cli_mode:-source}" "$perm" "$workspace"
+-  if [ -n "$permission_effective" ] && [ "$permission_effective" != "$perm" ]; then
+-    printf '  permission-effective %s (the host can only write where the shell that started it can)\n' "$permission_effective"
+-  fi
+   printf '  state %s\n' "$STATE"
+ }
+ 
+@@ -372,7 +324,6 @@
+         else
+           if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
+           cli_mode="${GUI_MODE:-source}"
+-          adopt_recorded_effective
+           emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+           return 0
+         fi
+@@ -468,7 +419,6 @@
+     printf 'GUI_WORKSPACE=%q\n' "$workspace"
+     printf 'GUI_MODE=%s\n' "$cli_mode"
+     printf 'GUI_PERMISSION=%s\n' "$permission_mode"
+-    printf 'GUI_PERMISSION_EFFECTIVE=%s\n' "$permission_effective"
+     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+     printf 'GUI_GROUP=1\n'
+   } >"$STATE.tmp"
+@@ -483,7 +433,6 @@
+     say "no recorded dev GUI; run: pnpm dev:gui"
+     return 1
+   fi
+-  adopt_recorded_effective
+   workspace="${GUI_WORKSPACE:-$workspace}"
+   cli_mode="${GUI_MODE:-source}"
+   if healthy; then
+```
 
 ## 修复关联
 
-<!-- 已落修时补：至少一个系统路径 + fix change。 -->
+- `tools/dev/gui.sh`：调用方写域探针 + `permission_effective` 的四条出证路径
+  （`check`、`--json`、状态行、`runtime/gui.state` 的 `GUI_PERMISSION_EFFECTIVE`），
+  `status`/reuse 只读记录值、没有字段就不出字段；`check` 不再因缺 vendor 子模块提前 die
+- `tests/checks/dev/gui-permission-mode.test.mjs`：四条具名用例（受约束/不受约束/
+  记录值优先/没有字段不猜）
+- `tests/checks/dev/fresh-start.test.mjs`：真实 start 之后断言 state 里写下了
+  `GUI_PERMISSION_EFFECTIVE`
+- `openspec/changes/gui-permission-effective/`：fix change（`skip_specs`，tooling-only）
+- `docs/engineering/dev-environment.md`：`permissionEffective` 与"请求 vs 实际断面"
+- `_backlog/issues/2026-12-01-danger-full-access-inherits-caller-profile.md`：宿主侧缺口
+- 扫过未改：vendor 的 `danger-full-access` 语义、四种 mode 的校验、`--check` 的既有行

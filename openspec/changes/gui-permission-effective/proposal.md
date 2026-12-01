@@ -27,7 +27,9 @@ unreachable (BUG-331).
   `check`, `--json`, the status line, and `status` name it when it is narrower than the
   request.
 - `start` warns once, with the actionable next step (run the launcher from a
-  non-sandboxed terminal).
+  non-sandboxed terminal); `runtime/gui.state` gains `GUI_PERMISSION_EFFECTIVE`, and two
+  documented environment seams (`BSIM_GUI_PROBE_DIR`, `BSIM_GUI_STATE`) let a test drive
+  the probe and read a recorded host without touching the live state file.
 - 明确不做: no change to what DSH does inside the host (vendor), no new permission mode,
   and no refusal — a confined caller may still start a host that is confined; it just
   stops claiming otherwise.
@@ -46,7 +48,8 @@ unreachable (BUG-331).
 
 ## Impact
 
-- Owner files: `tools/dev/gui.sh`, `tests/checks/dev/gui-permission-mode.test.mjs`
+- Owner files: `tools/dev/gui.sh`, `tests/checks/dev/gui-permission-mode.test.mjs`,
+  `tests/checks/dev/fresh-start.test.mjs`, `docs/engineering/dev-environment.md`
 - Compatibility: `runtime/gui.state` gains `GUI_PERMISSION_EFFECTIVE`; `--json` gains
   `permissionEffective`; every existing key keeps its meaning
 - Acceptance: the named regression; a confined `check`/`status` names `caller-sandbox`

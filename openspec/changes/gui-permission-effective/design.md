@@ -50,6 +50,14 @@ Touched plane: deterministic software plane (a shell launcher and its stdout).
   was started with; `status` and the reuse path adopt `GUI_PERMISSION_EFFECTIVE`
   from `runtime/gui.state` and do not project the current shell's probe onto it.
 
+- **Two documented seams, not hidden switches.** `BSIM_GUI_PROBE_DIR` names the
+  directory the probe writes into, and `BSIM_GUI_STATE` names the state file a reader
+  reads; both are in the usage header so an operator can point them somewhere real.
+- **The vendor gate moves out of the way of `check`.** A missing `vendor/dsh` used to
+  `die` before any readiness line, which made `check` useless in a fresh worktree (and
+  made a proof worktree fail for the wrong reason). `check` now reports `vendor:` and
+  blocks only the launch; `start` refuses early with the same message.
+
 ## Alternatives
 
 - **Refuse when the probe fails** — turns every agent-started GUI into an error and

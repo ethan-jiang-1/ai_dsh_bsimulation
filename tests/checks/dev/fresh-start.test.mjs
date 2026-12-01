@@ -239,6 +239,12 @@ test('a fresh clone can check, start and verify through an installed dsh', async
     assert.equal(start.status, 0, start.stderr || start.stdout);
     assert.match(`${start.stdout}${start.stderr}`, /verify: page 200; \/bizsim\/workspace ok/);
 
+    // The launcher must write the reach it measured next to the mode it asked for:
+    // a wrong or missing key would leave every reader with the request only.
+    const state = fs.readFileSync(path.join(temp, 'runtime/gui.state'), 'utf8');
+    assert.match(state, /^GUI_PERMISSION=/m);
+    assert.match(state, /^GUI_PERMISSION_EFFECTIVE=\S+$/m);
+
     const stop = bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     assert.equal(stop.status, 0, stop.stderr || stop.stdout);
   } finally {
