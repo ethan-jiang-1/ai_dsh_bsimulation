@@ -1,8 +1,12 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-12-01
 severity: P2
 fix: eval-isolation-observes-store
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:10519a80-b1e6-4f8f-afde-7336cda8af3f
+review_note: backlog:prove-red BUG-336-eval-isolation-regression-observes-announcement RED then GREEN. Review by subagent:10519a80 (APPROVE): the RED is causal (removing the isolation line throws EACCES in findSessionDir during the slice loop, so the child exits nonzero with no PASS); chmod 000 is sound on both CI images as non-root and restored before cleanup; dropping the announcement assertion loses no consumer; skip_specs is right for a test-only fix; no parallel-home sharing.
 ---
 
 # BUG-336: BUG-334 的具名回归观察的是公告行，不是成本契约
@@ -78,8 +82,38 @@ node probes/eval/run.mjs --self-check --self-check-timeout 600000
 
 ## 红绿证据
 
-<!-- 已落修时补。 -->
+- 先红: 把 `probes/eval/run.mjs` 的 `process.env.DSH_HOME = isolatedHome` 注释掉后，
+  `node --import ./checks/test/preload.mjs --test tests/checks/eval/eval-self-check.test.mjs`
+  -> `not ok 3 - an unreadable ambient DSH_HOME does not change the verdict`（2 pass / 1 fail）；
+  直接跑 `DSH_HOME=<sealed> node probes/eval/run.mjs --self-check` 在 2.0 s 抛
+  `EACCES … describeSessionLookup ← publishRun ← applyGoldSimulation`，没有裁决
+- 后绿: 恢复隔离后同一命令 -> 3/3；`DSH_HOME=<sealed>` 的 `--self-check` -> PASS
+  （19 slices，8.3 s）
+- 变异: `pnpm backlog:prove-red BUG-336-eval-isolation-regression-observes-announcement`
+  —— 反向补丁**只回退隔离那一行、保留新测试**（本条的修复是让测试看见那段代码，
+  所以能变红的补丁必然作用在被观察的代码上，而不是测试上）；应用后该用例 RED，干净树 GREEN
+
+```diff
+diff --git a/probes/eval/run.mjs b/probes/eval/run.mjs
+index 9417f88a..ff576b05 100644
+--- a/probes/eval/run.mjs
++++ b/probes/eval/run.mjs
+@@ -325,7 +325,7 @@ export async function runSelfCheck() {
+   // Point the home at the slice's own temp directory for the duration of the loop.
+   const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-eval-home-'));
+   const ambientHome = process.env.DSH_HOME;
+-  process.env.DSH_HOME = isolatedHome;
++  // BUG-336: isolation removed on purpose; the sealed-store regression must go red
+   step(`isolated DSH_HOME ${isolatedHome}`);
+ 
+   const sliceChecks = [];
+```
 
 ## 修复关联
 
-<!-- 已落修时补：至少一个系统路径 + fix change。 -->
+- `tests/checks/eval/eval-self-check.test.mjs`：sealed-store 毒药 + 删掉公告断言
+- `openspec/changes/eval-isolation-observes-store/`：fix change（`skip_specs`，test-only）
+- 被观察的实现：`probes/eval/run.mjs` 的 `process.env.DSH_HOME = isolatedHome`
+  （BUG-334 已落地，本条不改它）
+- 扫过未改：`self-check reaches a verdict inside its budget`、`--list` 用例保持绿色；
+  BUG-335 的头部读取是"时间界不能当判别器"的原因，已在本卡进展里记录
