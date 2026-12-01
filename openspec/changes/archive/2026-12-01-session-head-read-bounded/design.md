@@ -29,7 +29,8 @@ Touched plane: deterministic software plane (the pack's session-log reader).
 ## Decisions
 
 - **Read the head, not the file.** `readHeadBytes` uses `open`/`read` with a fixed
-  ceiling, so a 4 MB transcript costs 256 KiB. Both the listing reader and
+  ceiling, so a 4 MB transcript costs 256 KiB to the listing and 1 MiB to the header
+  reader (which starts larger because a header frame can carry a long record). Both the listing reader and
   `readSessionHeader` go through `readHeadFrames`, which stops decompressing at the
   first enough events / the first `session` event.
 - **Grow only for a first frame that does not fit.** A frame larger than the starting
@@ -44,8 +45,11 @@ Touched plane: deterministic software plane (the pack's session-log reader).
   the scan asks (`cwd`); logs that do not match are skipped before a full parse, and
   matched logs still get `summarizeSessionLog` so `label`/`workingDirectory`/`summary`
   are unchanged.
-- **No output change.** The returned objects carry the same fields; `summary` is still
-  present for matched sessions.
+- **No output change for readable logs.** The returned objects carry the same fields and
+  `summary` is still present for matched sessions. One boundary moves: a log whose
+  header is readable but whose body is corrupt can now surface as `unavailable` where a
+  whole-file read called it invisible, which is exactly what `childSessionsForRun`
+  documents ("readable header with an unreadable body").
 
 ## Alternatives
 
@@ -57,9 +61,8 @@ Touched plane: deterministic software plane (the pack's session-log reader).
 
 ## Risks / Trade-offs
 
-- A log whose first frame is larger than 256 KiB is no longer parsed for metadata; the
-  real logs carry a small header frame first, and the previous code also stopped
-  decompressing at 256 KiB, so the ceiling is unchanged in practice.
+- A log whose first frame is larger than the listing start cap pays one larger read
+  (up to 8 MiB) instead of being dropped; the boundary test pins that path.
 - `allowTruncated` could hide a corrupt tail in the head reader; the head reader never
   claims to validate the file, and `forEachSessionEvent` (whole file, strict) is still
   the validity oracle.

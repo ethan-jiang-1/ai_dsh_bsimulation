@@ -24,7 +24,8 @@
 ## Delivery Record
 
 - 外部行为: a lookup over a populated session store returns the same listing in a
-  fraction of the time, and no log's tail is read to answer it
+  fraction of the time; no log's tail is read to decide whether it belongs here (a
+  readable header with a corrupt body now surfaces as `unavailable`)
 - 影响面: `openspec/changes/session-head-read-bounded/`,
   `_backlog/bugs/BUG-335-session-lookup-scans-whole-home.md`,
   `packages/bizsim-pack/src/lib/session-log.mjs`,

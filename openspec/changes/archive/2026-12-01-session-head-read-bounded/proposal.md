@@ -37,8 +37,10 @@ Measured on 2026-12-01, same case, same shell, only `DSH_HOME` changed:
 - `findWorkspaceSessions` reads each candidate's header first and only summarizes the
   logs whose `cwd` matches this run or workspace; everything else is skipped before a
   full parse.
-- 明确不做: no bound on the number of candidates, no change to which sessions are
-  discovered, no change to the returned fields. The candidate-count contract stays
+- 明确不做: no bound on the number of candidates and no change to the returned fields
+  for readable logs. One boundary moves on purpose: a log with a readable header and an
+  unreadable body surfaces as `unavailable` instead of disappearing, matching the
+  `childSessionsForRun` contract. The candidate-count contract stays
   [_backlog/issues/2026-12-01-session-child-discovery-contract.md](../../../_backlog/issues/2026-12-01-session-child-discovery-contract.md).
 
 ## Capabilities

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-01
 severity: P1
 fix: session-head-read-bounded
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:87e9b3d3-f01f-4e31-a5a9-d2971ce5d0f1
+review_note: backlog:prove-red BUG-335-session-lookup-scans-whole-home RED then GREEN. Review by subagent:87e9b3d3 (APPROVE, nits applied): the head path is clean (named suite 2/2, no readFileSync in readSessionHeader, a 5 MB candidate costs one 2.7 KB read), the tolerant scan is spec-correct with the strict default untouched, and the remaining limits are recorded; artefacts corrected to match (header start cap, 1.5 GB residual read, RED covers the head-read half).
 ---
 
 # BUG-335: 会话查找在父会话缺失时扫遍整个 home，并把每个日志完整解压
@@ -106,12 +110,13 @@ home 上，"每个候选整份读一遍"照旧发生。实测（同一案件、�
 | 空临时 home | **0.074s** | 无候选 |
 
 这一段是**不改契约的缺陷**：同一份信息只需读文件头即可拿到，读满整份是纯粹的浪费。
-修法：只读文件头（≤ `META_HEAD_BYTES`）后扫描帧，允许尾部被截断（保留完整帧）。
+修法：只读文件头（列表 256 KiB、header 1 MiB，首帧放不下时按 4 倍增长到 8 MiB）后扫描帧，
+允许尾部被截断（保留完整帧）。
 
 候选数量本身的上界仍是产品决定，见
-[_backlog/issues/2026-12-01-session-child-discovery-contract.md](../issues/2026-12-01-session-child-discovery-contract.md)；
-本条修完"整份读"之后，剩余成本是 1,497 × 256 KiB，数量级从 GB 降到数百 MB，并且不再随
-单份日志体积增长。
+[_backlog/issues/2026-12-01-session-child-discovery-contract.md](../../issues/2026-12-01-session-child-discovery-contract.md)；
+本条修完"整份读"之后，剩余成本是 1,497 × 头部上限（header 读取从 1 MiB 起，实测约
+1.5 GB），量级从 4.3 GB 降到读得动的范围，并且不再随单份日志体积增长。
 
 ## 修复编组
 
@@ -133,11 +138,13 @@ home 上，"每个候选整份读一遍"照旧发生。实测（同一案件、�
 
 - 先红: `node --import ./checks/test/preload.mjs --test tests/lib/evidence/session-log-cost.spec.mjs`
   -> `not ok 1 …`（0/1）：整份读取时，尾部的非帧字节让 `scanFrames` 返回 null，候选被整个跳过
-- 后绿: 同一命令 -> 1/1；`tests/lib/evidence/{session-log,trace,trace-run}.spec.mjs` 15/31/3 全绿；
-  真实入口 `DSH_HOME=~/.dsh bsim trace --json <case>` -> **1m58s → 4.6s**（user CPU 1m7s → 0.4s），
+- 后绿: 同一命令 -> 2/2（含"首帧大于行头上限仍被读出"的边界用例）；
+  `tests/lib/evidence/{session-log,trace,trace-run}.spec.mjs` 15/31/3 全绿；
+  真实入口 `DSH_HOME=~/.dsh bsim trace --json <case>` -> **1m58s → 3.1s**（user CPU 1m7s → 0.3s），
   空 home 仍 ~0.07s，输出 JSON 可解析
 - 变异: `pnpm backlog:prove-red BUG-335-session-lookup-scans-whole-home`
-  （下面的反向补丁回退头部读取与头部预筛；应用后该用例 RED，干净树 GREEN）
+  （下面的反向补丁回退头部读取与头部预筛；具名用例只驱动 `listChildSubagents`，因此 RED
+  证明的是"头部读取"那一半——预筛那半由 `findWorkspaceSessions` 的同名读取路径共享）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/session-log.mjs a/packages/bizsim-pack/src/lib/session-log.mjs
@@ -328,4 +335,4 @@ index f4dc3b75..230b2c77 100644
 - `openspec/changes/session-head-read-bounded/`：fix change（`skip_specs`，conforms
   `run/evidence::Trace projection identifies Lead preset and child sessions with portable paths`）
 - 未并组：候选数量上界的契约问题仍在
-  [_backlog/issues/2026-12-01-session-child-discovery-contract.md](../issues/2026-12-01-session-child-discovery-contract.md)
+  [_backlog/issues/2026-12-01-session-child-discovery-contract.md](../../issues/2026-12-01-session-child-discovery-contract.md)
