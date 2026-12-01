@@ -230,7 +230,7 @@ confined caller (an agent's bash, a sandboxed terminal) hands its own profile to
 host. The requested mode can then only mean "DSH adds no confinement": it never widens
 what the caller already had. The wrapper writes one probe file under
 `${BSIM_GUI_PROBE_DIR:-$HOME}`, and when that write is refused it records
-`permissionEffective: caller-sandbox` in `runtime/gui.state` and `--json`, prints it in
+`GUI_PERMISSION_EFFECTIVE=caller-sandbox` in `runtime/gui.state` (and `permissionEffective` in `--json`), prints it in
 the status line and `check`, and warns on start; with no directory to probe it records
 `unknown` rather than reading as delivered. `status` and a reused host report the
 recorded value instead of the current shell's probe; a state recorded before this field
@@ -265,15 +265,31 @@ Two facts the agent must not confuse:
 - **The mode is fixed at launch**, so it is identical for every turn and every
   input — pasted text, an issue file, a web page, another repo. Content
   provenance never upgrades or downgrades the mode.
-- **`danger-full-access` is DSH-level only.** The outer sandbox still applies (for
-  example, writes under the global home stay refused), and that outer sandbox can be
-  *the caller's own*: a host started from a confined shell inherits exactly that shell's
-  write set, whatever the mode says. The mode removes DSH's own confinement, not the
-  operating system's and not the parent's.
+- **`danger-full-access` is a DSH-layer statement.** The operating system's
+  confinement and the parent process's still apply, and the parent can be the caller's
+  own: a host started from a confined shell inherits exactly that shell's write set,
+  whatever the mode says. Writes the mode seems to promise (for example under the
+  global home) can still be refused.
 
-Every session sees its mode in the runtime banner (`Current DSH file policy:
-…`), so a model that needs to know whether it may write can read it instead of
-guessing.
+**The runtime banner is not the reach.** Every session sees `Current DSH file policy:
+…` in its runtime context; the vendor's `dsh-sandbox-policy` renders that sentence
+(`vendor/dsh/packages/sandbox/sandbox-policy/src/index.ts`), and it describes only the DSH layer.
+When the host inherits a narrower caller profile it can overstate what is writable —
+measured on 2026-12-01, a host launched from a confined agent shell could write
+`runtime/` and `/tmp` and nothing else while the banner still read
+`danger-full-access`. Treat `GUI_PERMISSION_EFFECTIVE` in `runtime/gui.state` (the
+`permissionEffective` field in `--json`) and an actual write as the reach; never read the
+banner as a capability fact.
+
+That overstatement is a **recorded host gap**, not something this repository can fix:
+the vendor tree is read-only, and the sentence has no inheritance-aware variant yet.
+The host could cheaply detect an inherited seam (one
+`sandbox-exec -p '(version 1)(allow default)' /bin/echo ok` returning `71`) but it does
+not probe and exposes no inherited-seam field in the session log; the banner itself is
+rendered from the resolved mode alone, so no probe input could reach it without a vendor
+change. Until a vendor bump changes that, the wrapper's measured reach is the only honest
+statement, and the banner must be read as "DSH adds no confinement", not "you may write
+anywhere". This is the danger-full-access host gap; re-check it on every vendor bump.
 
 Which launch paths honor the local file:
 
