@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-01
 severity: P1
 fix: blocked-run-projection
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:1cd868bf-0fd5-47a0-9059-c7f81eb14d51
+review_note: backlog:prove-red BUG-333-blocked-run-presented-as-answerable RED then GREEN
 ---
 
 # BUG-333: status=blocked 的案件在 GUI 里仍被当成「待你决定」并给出回答控件

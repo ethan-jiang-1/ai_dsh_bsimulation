@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-01
 severity: P2
 fix: eval-probe-isolation
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:1cd868bf-0fd5-47a0-9059-c7f81eb14d51
+review_note: backlog:prove-red BUG-334-eval-self-check-hangs RED then GREEN
 ---
 
 # BUG-334: probe:eval --self-check 卡死无结论（30 小时前还是绿的）

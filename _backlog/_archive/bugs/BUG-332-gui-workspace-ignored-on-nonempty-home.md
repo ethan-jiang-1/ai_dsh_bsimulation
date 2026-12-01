@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-01
 severity: P1
 fix: launcher-workspace-registration
+review: agent
+reviewed: 2026-12-01
+reviewer: subagent:1cd868bf-0fd5-47a0-9059-c7f81eb14d51
+review_note: backlog:prove-red BUG-332-gui-workspace-ignored-on-nonempty-home RED then GREEN
 ---
 
 # BUG-332: gui.sh 记的 workspace 在已有历史的 home 上被宿主静默忽略，案件页永远看不到
