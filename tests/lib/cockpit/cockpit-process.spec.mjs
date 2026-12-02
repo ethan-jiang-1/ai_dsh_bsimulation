@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { groupCases } from '../../../packages/bizsim-pack/src/client/cases.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
@@ -531,4 +533,94 @@ test('closed published run with earlier check:brief FAIL does not render blocked
   const blockedClosed = regression.phases.find((phase) => phase.id === 'closed');
   assert.equal(blockedClosed.stage, 'blocked');
   assert.deepEqual(blockedClosed.exception, { key: 'gate' });
+});
+
+test('PEV projection and process report fail when candidate pev/c fails behind higher pev/a iter or earlier set member fails', () => {
+  // Path A: pev/a iter-2 pass + candidates/C1/pev/c iter-1 fail
+  const runA = freshRun({ type: 'decision_review' });
+  mutateState(runA, (draft) => {
+    draft.phase = 'candidates';
+    draft.status = 'draft_by_agent';
+    draft.active_candidate = 'C1';
+  });
+  writeFile(path.join(runA, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  writeFile(path.join(runA, 'pev/a/iter-2/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  writeFile(path.join(runA, 'candidates/C1/pev/c/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+
+  const projA = buildProjection(runA);
+  assert.equal(projA.reliability.validation.verdict, 'fail', `Path A reliability.validation hid fail: ${JSON.stringify(projA.reliability.validation)}`);
+  assert.equal(projA.reliability.validation.lane, 'c');
+  assert.equal(projA.reliability.validation.candidate, 'C1');
+  const procA = buildProcessDetail(runA, readState(runA));
+  assert.equal(procA.pev.verdict, 'fail', `Path A detail=process hid fail: ${JSON.stringify(procA.pev)}`);
+  assert.equal(procA.pev.iteration, 'iter-1');
+
+  // Path B: comparison set A1,B1,C1 with A1 fail and B1,C1 pass
+  const runB = freshRun({ type: 'decision_review' });
+  mutateState(runB, (draft) => {
+    draft.phase = 'candidates';
+    draft.status = 'draft_by_agent';
+    draft.comparison_round = 1;
+  });
+  writeFile(path.join(runB, 'decisions/DECISIONS.md'), [
+    '| decision_id | type | node | option | candidate_id | owner | status | note |',
+    '|---|---|---|---|---|---|---|---|',
+    '| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |',
+    '| DEC-004 | candidate_selection | reviewed | select | A1,B1,C1 | user | confirmed | |',
+    '',
+  ].join('\n'));
+  writeFile(path.join(runB, 'candidates/A1/pev/c/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  writeFile(path.join(runB, 'candidates/B1/pev/c/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  writeFile(path.join(runB, 'candidates/C1/pev/c/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+
+  const projB = buildProjection(runB);
+  assert.equal(projB.reliability.validation.verdict, 'fail', `Path B reliability.validation hid A1 fail: ${JSON.stringify(projB.reliability.validation)}`);
+  assert.equal(projB.reliability.validation.candidate, 'A1');
+  const procB = buildProcessDetail(runB, readState(runB));
+  assert.equal(procB.pev.verdict, 'fail', `Path B detail=process hid A1 fail: ${JSON.stringify(procB.pev)}`);
+});
+
+test('superseded runs project superseded process stage and group under closed instead of active', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (draft) => {
+    draft.phase = 'reviewed';
+    draft.status = 'superseded';
+  });
+  const detail = buildProcessDetail(runDir, readState(runDir));
+  const reviewed = detail.phases.find((phase) => phase.id === 'reviewed');
+  assert.equal(reviewed.state, 'superseded');
+  assert.equal(reviewed.stage, 'superseded');
+  assert.equal(detail.phases.some((phase) => phase.stage === 'active'), false, 'superseded run must have no active stage');
+
+  const workspace = path.dirname(path.dirname(runDir));
+  const [wsRow] = readCases([workspace]);
+  const caseRow = wsRow.runs.find((r) => r.path === path.resolve(runDir));
+  assert.equal(caseRow?.status, 'superseded');
+  const grouped = groupCases([{ workspace: { path: workspace }, row: caseRow }], '');
+  assert.equal(grouped.active.length, 0, 'superseded run must not group under active');
+  assert.equal(grouped.closed.length, 1, 'superseded run must group under closed');
+});
+
+test('corrupt panel verdict JSON degrades reliability.panel and process step instead of reporting ok/ran', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (draft) => {
+    draft.phase = 'simulated';
+    draft.status = 'draft_by_agent';
+  });
+  writeFile(path.join(runDir, 'panel/verdicts/cfo.json'), '{"lens":"cfo","verdict":');
+
+  const proj = buildProjection(runDir);
+  assert.notEqual(proj.reliability.panel.state, 'ok', `corrupt-only panel must not report ok: ${JSON.stringify(proj.reliability.panel)}`);
+  assert.equal(proj.reliability.panel.state, 'unreadable');
+  assert.equal(proj.reliability.panel.seats, undefined);
+  const panelStep = proj.process.steps.find((s) => s.id === 'panel');
+  assert.equal(panelStep.state, 'unreadable', `corrupt-only panel step must not report ran: ${JSON.stringify(panelStep)}`);
+  assert.ok(proj.errors.some((e) => /panel\/verdicts\/cfo\.json/.test(e)));
+
+  // Boundary: adding one valid verdict counts only valid seats (1, not 2).
+  writeFile(path.join(runDir, 'panel/verdicts/cto.json'), JSON.stringify({ lens: 'cto', verdict: 'support' }));
+  const partial = buildProjection(runDir);
+  assert.equal(partial.reliability.panel.state, 'ok');
+  assert.equal(partial.reliability.panel.seats, 1);
+  assert.equal(partial.process.steps.find((s) => s.id === 'panel').state, 'ran');
 });

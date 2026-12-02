@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection, pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { appendDecision, appendFeedback, decisionRejection, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -167,4 +169,88 @@ test('a recorded block_disposition clears the pending block request', () => {
   appendDecision(runDir, { type: 'block_disposition', option: 'block' });
   appendDecision(runDir, { type: 'block_disposition', option: 'resume' });
   assert.equal(pendingBlockRequest(runDir), null, 'the recorded disposition must answer its own request');
+});
+
+test('review_route=stop refuses candidate_disposition in both writer and projection', () => {
+  for (const runType of ['decision_review', 'quick_review']) {
+    const runDir = makeRun(`case-stop-${runType}`, runType);
+    const state = setState(runDir, { phase: 'reviewed', status: 'human_review_needed', active_candidate: null });
+    writeDecisions(runDir, ['| DEC-003 | review_route | reviewed | stop | none | user | confirmed | |']);
+
+    for (const option of ['adopt', 'revise', 'alternative', 'reject']) {
+      assert.match(
+        decisionRejection(runDir, state, 'candidate_disposition', option) ?? '',
+        /review_route.*stop/i,
+        `${runType}: writer must refuse candidate_disposition ${option} on review_route=stop`,
+      );
+      assert.throws(
+        () => appendDecision(runDir, { type: 'candidate_disposition', option }),
+        /review_route.*stop/i,
+        `${runType}: appendDecision must reject candidate_disposition ${option} on review_route=stop`,
+      );
+    }
+
+    const projection = buildProjection(runDir);
+    assert.equal(projection.ask.hitl, null, `${runType}: projection must not offer H2 when review_route=stop`);
+    assert.deepEqual(projection.process.refusals, ['review_route: stop']);
+  }
+});
+
+test('retry exhaustion at phase=candidates projects blocked hitl and blocked process summary/exception', () => {
+  const runDir = makeRun('case-candidates-exhausted', 'decision_review');
+  const state = setState(runDir, { phase: 'candidates', status: 'draft_by_agent', comparison_round: 1 });
+  writeDecisions(runDir, [
+    '| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |',
+    '| DEC-004 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+  ]);
+  const laneDir = path.join(runDir, 'candidates', 'C1', 'pev', 'c');
+  fs.mkdirSync(path.join(runDir, 'candidates', 'C1'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'candidates', 'C1', 'PLAN.md'), '# PLAN\n', 'utf8');
+  for (const iteration of [1, 2, 3]) {
+    const lane = path.join(laneDir, `iter-${iteration}`);
+    fs.mkdirSync(lane, { recursive: true });
+    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
+  }
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.ask.hitl?.type, 'blocked', 'exhausted candidates run must project blocked hitl');
+  assert.match(projection.ask.hitl?.reason ?? '', /retry cap exhausted/);
+  assert.ok(projection.process.refusals.some((r) => /retry cap exhausted/.test(r)));
+
+  const detail = buildProcessDetail(runDir, state);
+  const cand = detail.phases.find((p) => p.id === 'candidates');
+  assert.equal(cand.state, 'blocked');
+  assert.equal(cand.stage, 'blocked');
+  assert.deepEqual(cand.summary, { key: 'candidatesBlocked' });
+  assert.deepEqual(cand.exception, { key: 'blocked' });
+});
+
+test('frame_run revise, basis_authorize revise, and stale basis_digest keep pending HITL visible', () => {
+  // 1. frame_run = revise at intake
+  const runFrame = makeRun('case-frame-revise', 'decision_review');
+  const frameState = setState(runFrame, { phase: 'intake', status: 'draft_by_agent' });
+  writeDecisions(runFrame, ['| DEC-001 | frame_run | intake | revise | none | user | confirmed | refine goal |']);
+  assert.equal(pendingHitl(runFrame, frameState)?.type, 'frame_run', 'frame_run revise must keep frame_run HITL pending');
+
+  // 2. basis_authorize = revise at basis
+  const runBasisRevise = makeRun('case-basis-revise', 'decision_review');
+  const basisReviseState = setState(runBasisRevise, { phase: 'basis', status: 'draft_by_agent' });
+  writeDecisions(runBasisRevise, ['| DEC-002 | basis_authorize | basis | revise | none | user | confirmed | fix gap |']);
+  assert.equal(pendingHitl(runBasisRevise, basisReviseState)?.type, 'basis_authorize', 'basis_authorize revise must keep basis_authorize HITL pending');
+
+  // 3. basis_authorize = approve with stale basis_digest after BASIS.md edit
+  const runStale = makeRun('case-basis-stale', 'decision_review');
+  const staleState = setState(runStale, { phase: 'basis', status: 'draft_by_agent' });
+  fs.mkdirSync(path.join(runStale, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(runStale, 'basis/BASIS.md'), '# BASIS\n\ninitial\n', 'utf8');
+  fs.writeFileSync(path.join(runStale, 'basis/basis.json'), '{"schema":1,"items":[]}\n', 'utf8');
+  const digestBefore = basisDigest(runStale);
+  writeDecisions(runStale, [`| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | basis_digest=${digestBefore} |`]);
+  assert.equal(pendingHitl(runStale, staleState), null, 'matching basis_digest must clear basis_authorize HITL');
+  fs.appendFileSync(path.join(runStale, 'basis/BASIS.md'), '\nEdited after approval.\n', 'utf8');
+  assert.equal(pendingHitl(runStale, staleState)?.type, 'basis_authorize', 'stale basis_digest must re-surface basis_authorize HITL');
+
+  // Boundary: explicit stop does not re-ask.
+  writeDecisions(runFrame, ['| DEC-002 | frame_run | intake | stop | none | user | confirmed | halt |']);
+  assert.equal(pendingHitl(runFrame, frameState), null);
 });

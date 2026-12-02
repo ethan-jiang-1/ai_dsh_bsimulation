@@ -166,11 +166,14 @@ export const DECISION_PHASES = {
  * as decided.
  */
 function dispositionPhaseRejection(runDir, state, type, explicitRoute) {
-  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return null;
+  if (type !== 'candidate_disposition') return null;
   const route = explicitRoute !== undefined
     ? explicitRoute
     : (runDir ? latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed'])?.option ?? null : null);
-  if (route === 'candidates' && state.phase !== 'validated') {
+  if (route === 'stop') {
+    return 'review_route is stop; no candidate_disposition can be recorded';
+  }
+  if (state.run_type === 'decision_review' && route === 'candidates' && state.phase !== 'validated') {
     return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
   }
   return null;

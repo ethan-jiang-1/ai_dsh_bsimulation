@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
+import { selectLatestPevLane } from './projection.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
@@ -151,45 +152,6 @@ function readVerdicts(runDir, errors) {
   return { verdicts, truncated };
 }
 
-/** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
-function candidateLaneIds(runDir, state, errors) {
-  const set = safeComparisonSet(runDir, errors);
-  if (set && set.length > 0) return set;
-  return state?.active_candidate ? [state.active_candidate] : [];
-}
-
-/** Latest iteration across `pev/a`, the legacy root `pev/c`, and the candidate lanes. */
-function pevIterations(runDir, state, errors) {
-  const files = caseFiles(runDir);
-  const lanes = [
-    { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
-    { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
-    ...candidateLaneIds(runDir, state, errors).map((id) => ({
-      dir: path.join(runDir, 'candidates', id, 'pev/c'),
-      label: `candidates/${id}/pev/c`,
-    })),
-  ];
-  /** @type {{ dir: string | null, latest: string | null, truncated: boolean }} */
-  let best = { dir: null, latest: null, truncated: false };
-  for (const { dir, label } of lanes) {
-    if (!files.exists(dir)) continue;
-    let names = [];
-    try {
-      names = files.list(dir).filter((name) => /^iter-\d+$/.test(name));
-    } catch (error) {
-      errors.push(`${label}: ${error.message}`);
-      continue;
-    }
-    if (names.length === 0) continue;
-    const ordered = names.sort((left, right) => Number(left.slice(5)) - Number(right.slice(5)));
-    const latest = ordered[ordered.length - 1];
-    if (!best.latest || Number(latest.slice(5)) >= Number(best.latest.slice(5))) {
-      best = { dir, latest, truncated: ordered.length > MAX_PEV_DIRS };
-    }
-  }
-  return best;
-}
-
 /** First matching column index across accepted names, or -1. */
 function column(headers, names) {
   for (const name of names) {
@@ -226,8 +188,9 @@ function readFindings(doc) {
 }
 
 function readPev(runDir, state, errors) {
-  const { dir, latest, truncated } = pevIterations(runDir, state, errors);
-  if (!dir || !latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
+  const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS });
+  if (!picked) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
+  const { dir, iteration: latest, truncated } = picked;
   const file = path.join(dir, latest, 'VALIDATE.md');
   const files = caseFiles(runDir);
   const text = readBounded(files, file, errors);
@@ -296,7 +259,9 @@ function phaseStates(state, hitl, exhausted = false) {
     }
     // An exhausted candidate route is terminal even when the status label was
     // never flipped: show it as blocked rather than as work in progress.
-    if (value === 'current' && (state.status === 'blocked' || exhausted)) value = 'blocked';
+    // A superseded run is likewise terminal and must never render as active.
+    if (value === 'current' && state.status === 'superseded') value = 'superseded';
+    else if (value === 'current' && (state.status === 'blocked' || exhausted)) value = 'blocked';
     return { id, state: value };
   });
 }
@@ -341,6 +306,7 @@ function verdictDistribution(verdicts) {
 function stageOf(phase, state, unresolved) {
   if (phase.state === 'n/a') return 'na';
   if (phase.state === 'skipped') return 'skipped';
+  if (phase.state === 'superseded') return 'superseded';
   if (phase.state === 'blocked') return 'blocked';
   if (phase.state === 'pending') return 'pending';
   const gates = phase.gates || [];
@@ -385,9 +351,11 @@ function summaryOf(phase, context) {
         ? null
         : phase.state === 'skipped'
           ? { key: 'candidatesSkipped' }
-          : phase.state === 'pending'
-            ? { key: 'candidatesPending' }
-            : { key: 'candidatesDone' };
+          : phase.state === 'blocked'
+            ? { key: 'candidatesBlocked' }
+            : phase.state === 'pending'
+              ? { key: 'candidatesPending' }
+              : { key: 'candidatesDone' };
     case 'validated':
       return phase.state === 'n/a'
         ? null
@@ -403,11 +371,11 @@ function summaryOf(phase, context) {
   }
 }
 
-function exceptionOf(phase, state, pev) {
+function exceptionOf(phase, state, pev, exhausted = false) {
   if (phase.id === 'reviewed' && pev && pev.verdict === 'fail') {
     return { key: 'validation', params: { iteration: pev.iteration } };
   }
-  if (state.status === 'blocked' && phase.state === 'blocked') return { key: 'blocked' };
+  if ((state.status === 'blocked' || exhausted) && phase.state === 'blocked') return { key: 'blocked' };
   if (phase.stage === 'blocked') return { key: 'gate' };
   return null;
 }
@@ -463,7 +431,7 @@ export function buildProcessDetail(runDir, state, options = {}) {
       ...withGates,
       stage,
       summary: summaryOf(withGates, { basis, verdicts, distribution, quick: state.run_type === 'quick_review' }),
-      exception: exceptionOf({ ...withGates, stage }, state, pev),
+      exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
     };
   });
   const shown = checks.slice(-MAX_CHECKS);

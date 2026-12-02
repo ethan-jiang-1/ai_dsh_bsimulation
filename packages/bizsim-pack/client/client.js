@@ -4161,7 +4161,7 @@ function groupCases(cases, currentCwd) {
 	for (var index = 0; index < cases.length; index += 1) {
 		var item = cases[index];
 		if (item.row && item.row.pending) groups.needsYou.push(item);
-		else if (item.row && item.row.phase === "closed") groups.closed.push(item);
+		else if (item.row && (item.row.phase === "closed" || item.row.status === "superseded")) groups.closed.push(item);
 		else groups.active.push(item);
 	}
 	for (var key in groups) groups[key].sort(function(left, right) {
@@ -5636,6 +5636,7 @@ var ZH = {
 	"process.stage.active": "进行中",
 	"process.stage.rework": "返工",
 	"process.stage.blocked": "阻塞",
+	"process.stage.superseded": "已替代",
 	"process.stage.pending": "待走",
 	"process.stage.skipped": "未走",
 	"process.stage.na": "不适用",
@@ -5651,6 +5652,7 @@ var ZH = {
 	"process.summary.reviewedNone": "评审未跑",
 	"process.summary.candidatesSkipped": "未走候选流程",
 	"process.summary.candidatesPending": "待走候选",
+	"process.summary.candidatesBlocked": "候选路线已阻塞",
 	"process.summary.candidatesDone": "候选已生成",
 	"process.summary.validatedSkipped": "未走验证流程",
 	"process.summary.validatedPending": "待验证",
@@ -6020,6 +6022,7 @@ var EN = {
 	"process.stage.active": "In progress",
 	"process.stage.rework": "Reworked",
 	"process.stage.blocked": "Blocked",
+	"process.stage.superseded": "Superseded",
 	"process.stage.pending": "Not started",
 	"process.stage.skipped": "Skipped",
 	"process.stage.na": "Not applicable",
@@ -6035,6 +6038,7 @@ var EN = {
 	"process.summary.reviewedNone": "Review not run",
 	"process.summary.candidatesSkipped": "Candidate path skipped",
 	"process.summary.candidatesPending": "Candidate path pending",
+	"process.summary.candidatesBlocked": "Candidate route blocked",
 	"process.summary.candidatesDone": "Candidates produced",
 	"process.summary.validatedSkipped": "Validation skipped",
 	"process.summary.validatedPending": "Validation pending",

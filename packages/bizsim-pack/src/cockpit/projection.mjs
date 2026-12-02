@@ -3,8 +3,9 @@ import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
-import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
-import { DECISION_OPTIONS, DECISION_PHASES, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
+import { basisDigest } from '../lib/digest.mjs';
+import { comparisonSet, iterationNumber, retryExhausted } from '../lib/decisions.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
@@ -87,12 +88,16 @@ function panelStats(runDir, errors) {
     return null;
   }
   const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
+  let seats = 0;
+  let invalid = 0;
   for (const name of names) {
     const res = readJsonObject(runDir, path.join('panel/verdicts', name));
     if (!res.ok) {
       errors.push(`panel/verdicts/${name}: ${res.error.message}`);
+      invalid += 1;
       continue;
     }
+    seats += 1;
     const verdict = res.value.verdict;
     const bucket = panelVerdictClass(verdict);
     if (bucket === 'support') distribution.support += 1;
@@ -100,7 +105,7 @@ function panelStats(runDir, errors) {
     else if (bucket === 'oppose') distribution.oppose += 1;
     else distribution.other += 1;
   }
-  return { seats: names.length, distribution };
+  return { seats, invalid, distribution };
 }
 
 /** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
@@ -111,56 +116,97 @@ function candidateLaneIds(runDir, state, errors) {
 }
 
 /**
- * Latest `validation_verdict` across the root assessment (a) lane, the legacy
- * root candidate (c) lane, and the real `candidates/<id>/pev/c` lanes the
- * protocol, gates, and scaffold write.
+ * Single-owner PEV lane selector shared by summary projection and process detail.
+ * Evaluates each active lane's own newest iteration independently, prefers any
+ * failing/non-pass lane first (candidate `c` over assessment `a`, deterministic
+ * set order), and when all inspected lanes pass prefers candidate `c` over `a`.
+ * @param {string} runDir
+ * @param {Record<string, any>} state
+ * @param {string[]} errors
+ * @param {{ maxDirs?: number }} [options]
  */
-function latestValidation(runDir, state, errors) {
-  let best = null;
+export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}) {
   const lanes = [
-    { dir: path.join(runDir, 'pev/a'), lane: 'a', candidate: null },
-    { dir: path.join(runDir, 'pev/c'), lane: 'c', candidate: null },
+    { dir: path.join(runDir, 'pev/a'), label: 'pev/a', lane: 'a', candidate: null },
+    { dir: path.join(runDir, 'pev/c'), label: 'pev/c', lane: 'c', candidate: null },
     ...candidateLaneIds(runDir, state, errors).map((id) => ({
       dir: path.join(runDir, 'candidates', id, 'pev/c'),
+      label: `candidates/${id}/pev/c`,
       lane: 'c',
       candidate: id,
     })),
   ];
   const files = caseFiles(runDir);
-  for (const { dir, lane, candidate: id } of lanes) {
+  /** @type {Array<{ dir: string, label: string, lane: string, candidate: string | null, iteration: string, iterationNum: number, verdict: string | null, truncated: boolean }>} */
+  const inspected = [];
+  for (const { dir, label, lane, candidate: id } of lanes) {
     if (!files.exists(dir)) continue;
     let names = [];
     try {
-      names = files.list(dir).filter((name) => /^iter-\d+$/.test(name));
-    } catch {
+      names = files.list(dir)
+        .map((name) => ({ name, num: iterationNumber(name) }))
+        .filter((entry) => entry.num !== null)
+        .sort((left, right) => Number(left.num) - Number(right.num));
+    } catch (error) {
+      errors.push(`${label}: ${error.message}`);
       continue;
     }
-    for (const name of names) {
-      const file = path.join(dir, name, 'VALIDATE.md');
-      if (!files.exists(file)) continue;
-      let verdict;
+    if (names.length === 0) continue;
+    const newest = names[names.length - 1];
+    const file = path.join(dir, newest.name, 'VALIDATE.md');
+    let verdict = null;
+    if (files.exists(file)) {
       try {
         verdict = validationVerdict(files.read(file));
       } catch (error) {
         if (error instanceof GrammarError) {
           errors.push(`${file}: ${error.message}`);
-          continue;
+        } else {
+          throw error;
         }
-        throw error;
       }
-      if (!verdict) continue;
-      const candidate = { verdict, iteration: name, lane, ...(id ? { candidate: id } : {}) };
-      const rank = (item) => Number(item.iteration.slice(5));
-      if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
     }
+    inspected.push({
+      dir,
+      label,
+      lane,
+      candidate: id,
+      iteration: newest.name,
+      iterationNum: Number(newest.num),
+      verdict,
+      truncated: names.length > maxDirs,
+    });
   }
-  return best;
+  if (inspected.length === 0) return null;
+  const candidateLanes = inspected.filter((entry) => entry.lane === 'c');
+  const assessmentLanes = inspected.filter((entry) => entry.lane === 'a');
+  const failingCandidate = candidateLanes.find((entry) => entry.verdict !== 'pass');
+  if (failingCandidate) return failingCandidate;
+  const failingAssessment = assessmentLanes.find((entry) => entry.verdict !== 'pass');
+  if (failingAssessment) return failingAssessment;
+  const pool = candidateLanes.length > 0 ? candidateLanes : assessmentLanes;
+  return pool.reduce((best, entry) => (entry.iterationNum >= best.iterationNum ? entry : best), pool[0]);
 }
 
-function reliability(runDir, state, errors) {
+/**
+ * Latest `validation_verdict` across the root assessment (a) lane, the legacy
+ * root candidate (c) lane, and the real `candidates/<id>/pev/c` lanes the
+ * protocol, gates, and scaffold write.
+ */
+function latestValidation(runDir, state, errors) {
+  const picked = selectLatestPevLane(runDir, state, errors);
+  if (!picked || !picked.verdict) return null;
+  return {
+    verdict: picked.verdict,
+    iteration: picked.iteration,
+    lane: picked.lane,
+    ...(picked.candidate ? { candidate: picked.candidate } : {}),
+  };
+}
+
+function reliability(runDir, state, errors, panel) {
   const quick = state.run_type === 'quick_review';
   const basis = basisStats(runDir, errors);
-  const panel = panelStats(runDir, errors);
   const validation = latestValidation(runDir, state, errors);
   return {
     evidence: basis
@@ -169,8 +215,8 @@ function reliability(runDir, state, errors) {
     panel: quick
       ? { state: 'na' }
       : panel && panel.seats > 0
-        ? { ...panel, state: 'ok' }
-        : { state: 'missing' },
+        ? { seats: panel.seats, distribution: panel.distribution, state: 'ok' }
+        : { state: panel && panel.invalid > 0 ? 'unreadable' : 'missing' },
     validation: quick
       ? { state: 'na' }
       : validation
@@ -184,11 +230,6 @@ function hasIteration(files, dir) {
   return files.list(dir).some((name) => /^iter-\d+$/.test(name));
 }
 
-function hasVerdict(files, dir) {
-  if (!files.exists(dir)) return false;
-  return files.list(dir).some((name) => name.endsWith('.json'));
-}
-
 /** "This step ran" is a regular file (or a directory of entries), not a path. */
 function evidenceState(files, runDir, rel, want) {
   const kind = files.kind(path.join(runDir, rel));
@@ -197,14 +238,21 @@ function evidenceState(files, runDir, rel, want) {
   return 'ran';
 }
 
-function processEvidence(runDir, state) {
+function processEvidence(runDir, state, panel) {
   const files = caseFiles(runDir);
   const basis = [evidenceState(files, runDir, 'basis/BASIS.md', 'file'), evidenceState(files, runDir, 'basis/basis.json', 'file')];
+  const panelStep = state.run_type === 'quick_review'
+    ? 'n/a'
+    : panel && panel.seats > 0
+      ? 'ran'
+      : (panel && panel.invalid > 0) || evidenceState(files, runDir, 'panel/verdicts', 'dir') === 'unreadable'
+        ? 'unreadable'
+        : 'missing';
   return [
     { id: 'basis', state: basis.includes('unreadable') ? 'unreadable' : basis.includes('missing') ? 'missing' : 'ran' },
     { id: 'scenario', state: evidenceState(files, runDir, 'scenarios/SCENARIOS.md', 'file') },
     { id: 'assessment', state: evidenceState(files, runDir, 'assessment/ASSESSMENT.md', 'file') },
-    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : evidenceState(files, runDir, 'panel/verdicts', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
+    { id: 'panel', state: panelStep },
     { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : evidenceState(files, runDir, 'pev/a', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
   ];
 }
@@ -242,8 +290,8 @@ export function pendingHitl(runDir, state, errors = []) {
       reason: exhausted ? retryCap : 'run is blocked: record block_disposition resume to continue',
     };
   }
-  // An exhausted candidate route must never look like a pending H2.
-  if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
+  // An exhausted candidate route must never look like a pending H2 or silent in-progress work.
+  if (exhausted && (phase === 'reviewed' || phase === 'candidates' || phase === 'validated')) {
     return { type: 'blocked', phase, options: '', reason: retryCap };
   }
   const noteArtifactError = (error) => {
@@ -253,7 +301,28 @@ export function pendingHitl(runDir, state, errors = []) {
   };
   const due = (type) => {
     try {
-      return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+      const latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+      if (!latest) return true;
+      if (type === 'frame_run') return latest.option === 'revise';
+      if (type === 'candidate_selection') return latest.option === 'revise';
+      if (type === 'basis_authorize') {
+        if (latest.option === 'revise') return true;
+        if (latest.option !== 'approve') return false;
+        const files = caseFiles(runDir);
+        if (!files.exists('basis/BASIS.md') || !files.exists('basis/basis.json')) return true;
+        try {
+          const expected = basisDigest(runDir);
+          return decisionNoteValue(latest.note, 'basis_digest') !== expected;
+        } catch (error) {
+          if (isArtifactReadError(error)) {
+            const line = `basis/BASIS.md: ${error.message}`;
+            if (!errors.includes(line)) errors.push(line);
+            return false;
+          }
+          throw error;
+        }
+      }
+      return false;
     } catch (error) {
       noteArtifactError(error);
       return false;
@@ -362,6 +431,7 @@ export function buildProjection(runDir) {
     const line = `decisions/DECISIONS.md: ${error.message}`;
     if (!errors.includes(line)) errors.push(line);
   }
+  const panel = panelStats(runDir, errors);
   return {
     run: {
       id: state.run_id,
@@ -377,7 +447,7 @@ export function buildProjection(runDir) {
     missing: readiness.missing,
     process: {
       level: processLevel(state.run_type),
-      steps: processEvidence(runDir, state),
+      steps: processEvidence(runDir, state, panel),
       refusals: refusal(runDir, errors, state),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
@@ -395,7 +465,7 @@ export function buildProjection(runDir) {
       reviewed_by: record?.owner ?? null,
       as_of: state.updated_at,
     },
-    reliability: reliability(runDir, state, errors),
+    reliability: reliability(runDir, state, errors, panel),
     audit: {
       dids: countTableRows(runDir, errors, 'assessment/DECISIONS.md', /^D-\d+$/),
       sources: sources?.length ?? 0,

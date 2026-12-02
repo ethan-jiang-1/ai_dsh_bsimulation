@@ -47,3 +47,84 @@ test('the oracle does not invent a rule about legacy briefs', () => {
   });
   assert.deepEqual(problems, [], `oracle wrongfully rejected an acceptable legacy ask: ${JSON.stringify(problems)}`);
 });
+
+test('the oracle catches stop contradiction, exhausted-at-candidates, PEV/panel false ok, superseded active process, and hidden revise/stale HITL', () => {
+  // 1. review_route=stop contradiction with non-null ask.hitl
+  const stopCase = makeRun('case-oracle-stop');
+  fs.writeFileSync(
+    path.join(stopCase.runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-003 | review_route | reviewed | stop | none | user | confirmed | |\n',
+  );
+  const stopProblems = oracleProblems(stopCase.runDir, stopCase.state, {
+    run: { id: stopCase.state.run_id },
+    ask: { hitl: { type: 'candidate_disposition', phase: 'reviewed', options: 'adopt|revise|alternative|reject' } },
+    process: { refusals: ['review_route: stop'] },
+  });
+  assert.ok(stopProblems.some((p) => /stop|refusal|writer refuses/i.test(p)), JSON.stringify(stopProblems));
+
+  // 2. retry exhaustion at phase=candidates with ask.hitl = null
+  const exhCase = makeRun('case-oracle-exhausted');
+  const exhState = { ...exhCase.state, phase: 'candidates', status: 'draft_by_agent', comparison_round: 1 };
+  fs.writeFileSync(
+    path.join(exhCase.runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-004 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+  );
+  for (const n of [1, 2, 3]) {
+    const dir = path.join(exhCase.runDir, 'candidates', 'C1', 'pev', 'c', `iter-${n}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  }
+  const exhProblems = oracleProblems(exhCase.runDir, exhState, {
+    run: { id: exhState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(exhProblems.some((p) => /retry|exhausted|blocked/i.test(p)), JSON.stringify(exhProblems));
+
+  // 3. PEV reliability.validation claims pass while candidates/C1/pev/c/iter-1 is fail
+  const pevProblems = oracleProblems(exhCase.runDir, exhState, {
+    run: { id: exhState.run_id },
+    ask: { hitl: { type: 'blocked', phase: 'candidates', options: '' } },
+    process: { refusals: ['retry cap exhausted'] },
+    reliability: { validation: { state: 'pass', verdict: 'pass', lane: 'a', iteration: 'iter-2' } },
+  });
+  assert.ok(pevProblems.some((p) => /pev|validation/i.test(p)), JSON.stringify(pevProblems));
+
+  // 4. Corrupt panel claims reliability.panel state=ok with 0 valid verdicts
+  const panelCase = makeRun('case-oracle-panel');
+  fs.mkdirSync(path.join(panelCase.runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(panelCase.runDir, 'panel/verdicts/cfo.json'), '{"lens":"cfo",');
+  const panelProblems = oracleProblems(panelCase.runDir, panelCase.state, {
+    run: { id: panelCase.state.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+    reliability: { panel: { seats: 1, distribution: { support: 0, conditional: 0, oppose: 0, other: 0 }, state: 'ok' } },
+  });
+  assert.ok(panelProblems.some((p) => /panel/i.test(p)), JSON.stringify(panelProblems));
+
+  // 5. Superseded run with active process stage
+  const supCase = makeRun('case-oracle-sup-proc');
+  const supState = { ...supCase.state, status: 'superseded' };
+  const supProblems = oracleProblems(supCase.runDir, supState, {
+    run: { id: supState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  }, {
+    phases: [{ id: 'reviewed', state: 'current', stage: 'active' }],
+  });
+  assert.ok(supProblems.some((p) => /superseded/i.test(p)), JSON.stringify(supProblems));
+
+  // 6. frame_run revise with ask.hitl = null (hidden pending HITL)
+  const revCase = makeRun('case-oracle-revise');
+  const revState = { ...revCase.state, phase: 'intake', status: 'draft_by_agent' };
+  fs.writeFileSync(
+    path.join(revCase.runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-001 | frame_run | intake | revise | none | user | confirmed | |\n',
+  );
+  const revProblems = oracleProblems(revCase.runDir, revState, {
+    run: { id: revState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(revProblems.some((p) => /frame_run|revise|missing.*hitl/i.test(p)), JSON.stringify(revProblems));
+});

@@ -57,7 +57,7 @@ export function caseReadiness(t, ready) {
       for (var index = 0; index < cases.length; index += 1) {
         var item = cases[index];
         if (item.row && item.row.pending) groups.needsYou.push(item);
-        else if (item.row && item.row.phase === 'closed') groups.closed.push(item);
+        else if (item.row && (item.row.phase === 'closed' || item.row.status === 'superseded')) groups.closed.push(item);
         else groups.active.push(item);
       }
       for (var key in groups) {
