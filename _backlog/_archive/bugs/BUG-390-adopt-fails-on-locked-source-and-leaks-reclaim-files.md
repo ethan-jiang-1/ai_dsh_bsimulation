@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: case-copy-lock-filter-and-export-excl
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:ffe3b405-d618-459d-b526-7323196f27a1
+review_note: independent review PASS; backlog:prove-red BUG-390-adopt-fails-on-locked-source-and-leaks-reclaim-files RED then GREEN
 ---
 
 # BUG-390: bsim adopt fails copy verification on locked source cases and adopt/export copy .bsim.lock.reclaim residue

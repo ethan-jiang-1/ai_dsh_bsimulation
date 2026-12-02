@@ -20,10 +20,10 @@
 - 失败类: protocol / case copy filter & exclusive external output
 - 选层理由: `tests/lib/case/adopt.spec.mjs` 在库边界直接验证 `adopt`+`export` 对 4 类瞬态锁文件的排除，`tests/cli/export.e2e.mjs` 用确定性 TOCTOU 钩子 + 6 进程并发 `bsim export` 验证原子排他发布。
 - 台阶: 2
-- 实际跑了什么: `node --test tests/lib/case/adopt.spec.mjs tests/lib/case/case-export.spec.mjs tests/lib/case/case-tar.spec.mjs tests/cli/adopt.e2e.mjs tests/cli/export.e2e.mjs tests/lib/delivery/pack.e2e.mjs` (67/67 pass); `node checks/test/census.mjs --write` (228 suites); `pnpm verify:fast` (PASS)
+- 实际跑了什么: `node --test tests/lib/case/adopt.spec.mjs tests/lib/case/case-export.spec.mjs tests/lib/case/case-tar.spec.mjs tests/cli/adopt.e2e.mjs tests/cli/export.e2e.mjs tests/lib/delivery/pack.e2e.mjs` (67/67 pass); `node checks/test/census.mjs --write` (228 suites); `pnpm backlog:prove-red` on `BUG-390` and `BUG-391` (2/2 RED then GREEN); independent review (`subagent:ffe3b405-d618-459d-b526-7323196f27a1` PASS); `pnpm verify:fast` (PASS)
 - 证据坐标: `tests/lib/case/adopt.spec.mjs :: adopt and export exclude transient lock and reclaim files without failing copy verification`, `tests/cli/export.e2e.mjs :: concurrent export without --force succeeds once and refuses overwrites atomically`
 - 先红检查: `node --test --test-name-pattern="adopt and export exclude transient lock|concurrent export without --force" tests/lib/case/adopt.spec.mjs tests/cli/export.e2e.mjs` -> 2/2 FAIL (`copy verification failed (5/74 -> 4/61)` and `Missing expected exception (/export target exists/)`)
-- 未执行的检查: `pnpm backlog:prove-red` (run immediately after commit), Cluster C1 full `pnpm test` + `pnpm verify` (run after C1d closes)
+- 未执行的检查: Cluster C1 full `pnpm test` + `pnpm verify` (run immediately upon Cluster C1 close)
 
 ## Deviation Register
 
