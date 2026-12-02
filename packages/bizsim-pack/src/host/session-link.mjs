@@ -23,14 +23,16 @@ function workingDirectoryOf(ctx) {
   }
 }
 
+const STAT_PROBE_CODES = new Set(['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG']);
+
 function statLogFile(logPath) {
   if (!logPath) return null;
   try {
-    // bizsim-lint-allow no-raw-case-fs: checks external $DSH_HOME/sessions log mtime/size to avoid hot-path re-decompression
+    // bizsim-lint-allow no-raw-case-fs: checks external $DSH_HOME/sessions log mtime/ctime/size to avoid hot-path re-decompression
     const stat = fs.statSync(logPath);
-    return { mtimeMs: stat.mtimeMs, size: stat.size };
+    return { mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs, size: stat.size };
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES') return null;
+    if (STAT_PROBE_CODES.has(error?.code)) return null;
     throw error;
   }
 }
@@ -49,7 +51,7 @@ function statLogFile(logPath) {
 export function installSessionLink(ctx) {
   const linked = new Set();
   const refused = new Set();
-  /** @type {Map<string, { caseDir: string, logPath: string | null, mtimeMs: number | null, size: number | null, errorMsg: string }>} */
+  /** @type {Map<string, { caseDir: string, logPath: string | null, mtimeMs: number | null, ctimeMs: number | null, size: number | null, errorMsg: string }>} */
   const pendingState = new Map();
   const warnPending = (error) => {
     try {
@@ -93,7 +95,7 @@ export function installSessionLink(ctx) {
       const prev = pendingState.get(sessionId);
       if (prev && prev.caseDir === caseDir && prev.logPath) {
         const cur = statLogFile(prev.logPath);
-        if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+        if (cur && cur.mtimeMs === prev.mtimeMs && cur.ctimeMs === prev.ctimeMs && cur.size === prev.size) return;
       }
       const owner = sessionOwnerOf(caseDir);
       const refusalKey = `${sessionId}\u0000${caseDir}`;
@@ -121,12 +123,20 @@ export function installSessionLink(ctx) {
         warnPending(error);
       }
       if (sessionId && caseDir) {
-        const logPath = describeSessionLookup(sessionId).log;
-        const stat = statLogFile(logPath);
+        let logPath = null;
+        let stat = null;
+        try {
+          logPath = describeSessionLookup(sessionId).log;
+          stat = statLogFile(logPath);
+        } catch {
+          logPath = null;
+          stat = null;
+        }
         pendingState.set(sessionId, {
           caseDir,
           logPath,
           mtimeMs: stat?.mtimeMs ?? null,
+          ctimeMs: stat?.ctimeMs ?? null,
           size: stat?.size ?? null,
           errorMsg: msg,
         });

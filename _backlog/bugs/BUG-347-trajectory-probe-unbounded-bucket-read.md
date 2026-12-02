@@ -64,7 +64,31 @@ node --test --test-name-pattern="diagnoseRun skips unrelated bucket sessions via
    resolveSessionLog,
  } from './session-log.mjs';
  import { readState } from './state.mjs';
-@@ -569,31 +568,16 @@ function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
+@@ -209,13 +208,8 @@ function applySessionMetaEvent(meta, catalogChildren, type, event, data) {
+     meta.role = data.agentPreset;
+   } else if (type === 'subagent/descriptor' && typeof data.label === 'string') {
+     meta.label = data.label;
+-  } else if (type === 'subagent/catalog') {
+-    meta.hasCatalog = true;
+-    const mode = typeof data.mode === 'string' ? data.mode.trim() : null;
+-    const childId = typeof data.childId === 'string' ? data.childId.trim() : '';
+-    if (childId && mode !== 'external') {
+-      catalogChildren.push({ childId, mode, label: typeof data.label === 'string' ? data.label : null });
+-    }
++  } else if (type === 'subagent/catalog' && typeof data.childId === 'string') {
++    catalogChildren.push({ childId: data.childId, label: typeof data.label === 'string' ? data.label : null });
+   }
+ }
+ 
+@@ -280,7 +274,6 @@ function analyzeSession(events, fallbackId = 'unknown') {
+     origin: null,
+     delegationDepth: 0,
+     cwd: null,
+-    hasCatalog: false,
+   };
+   const catalogChildren = [];
+   const toolsExposed = new Set();
+@@ -575,33 +568,16 @@ function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
    return matched;
  }
  
@@ -76,9 +100,11 @@ node --test --test-name-pattern="diagnoseRun skips unrelated bucket sessions via
    const leadLog = resolveSessionLog(leadDir);
    if (!leadLog) return { lead: null, children: [], scannedBuckets: 1 };
    const lead = analyzeSession(readEvents(leadLog), leadId);
--  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId).filter((id) => isSessionId(id)));
+-  const catalogIds = new Set(
+-    lead.catalogChildren.map((c) => c.childId).filter((id) => isSessionId(id) && id !== leadId),
+-  );
 -  const children = [];
--  if (catalogIds.size > 0) {
+-  if (lead.hasCatalog) {
 -    for (const childId of catalogIds) {
 -      const childDir = findSessionDir(childId, sessionsDir);
 -      if (!childDir) continue;
@@ -99,7 +125,7 @@ node --test --test-name-pattern="diagnoseRun skips unrelated bucket sessions via
    let entries = [];
    try {
      // bizsim-lint-allow no-raw-case-fs: reads only the Lead's single workspace bucket under $DSH_HOME/sessions
-@@ -608,11 +592,10 @@ function loadBucketTree(leadId, sessionsDir) {
+@@ -616,11 +592,10 @@ function loadBucketTree(leadId, sessionsDir) {
      const childLog = resolveSessionLog(childDir);
      if (!childLog) continue;
      try {

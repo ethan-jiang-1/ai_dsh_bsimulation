@@ -344,7 +344,13 @@ function readWorkspaceHead(log) {
     const head = readSessionHeader(log, { includeWorkingDirectory: true });
     return { header: head?.header ?? null, workingDirectory: head?.workingDirectory ?? null, error: null };
   } catch (cause) {
-    return { header: null, workingDirectory: null, error: cause?.message ?? String(cause) };
+    let header = null;
+    try {
+      header = readSessionHeader(log);
+    } catch {
+      header = null;
+    }
+    return { header, workingDirectory: null, error: cause?.message ?? String(cause) };
   }
 }
 

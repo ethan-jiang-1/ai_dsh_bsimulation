@@ -22,10 +22,10 @@
 - 失败类: protocol / bounded session-log reads, per-run scan caching, and hot-path throttling (F3)
 - 选层理由: `tests/lib/evidence/session-log-cost.spec.mjs` 与 `tests/lib/host/host-session-link.spec.mjs` 直接以 `fs.readFileSync` 调用计数、2 MiB 截断尾帧 zstd 与 4-lane 坏日志构造确定性 F3 字节/扫描边界回归（<2s），并回归验证 `session-log`、`trace`、`trace-run`、`trajectory-diagnose`、`trajectory-interrupted`、`pev-contract` 与 `module-surface`。
 - 台阶: 2
-- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/lib/evidence/session-log-cost.spec.mjs tests/lib/evidence/session-log.spec.mjs tests/lib/evidence/trace.spec.mjs tests/lib/evidence/trace-run.spec.mjs tests/lib/evidence/trajectory-diagnose.spec.mjs tests/lib/evidence/trajectory-interrupted.spec.mjs tests/lib/gates/pev-contract.e2e.mjs tests/lib/host/host-session-link.spec.mjs tests/contracts/module-surface.spec.mjs` (93/93 pass); `pnpm verify:fast` (21/21 PASS)
+- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/lib/evidence/session-log-cost.spec.mjs tests/lib/evidence/session-log.spec.mjs tests/lib/evidence/trace.spec.mjs tests/lib/evidence/trace-run.spec.mjs tests/lib/evidence/trajectory-diagnose.spec.mjs tests/lib/evidence/trajectory-interrupted.spec.mjs tests/lib/gates/pev-contract.e2e.mjs tests/lib/host/host-session-link.spec.mjs tests/contracts/module-surface.spec.mjs` (93/93 pass); `pnpm verify:fast` (21/21 PASS); `pnpm backlog:prove-red` 4/4 RED -> GREEN (BUG-346/347/394/395)
 - 证据坐标: `tests/lib/evidence/session-log-cost.spec.mjs :: findWorkspaceSessions filters other-run workspace sessions from head metadata without full decompression`, `diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression`, `checkPev isolates unreadable Lead log without hiding failing lanes and scans Lead and child sessions once per run`; `tests/lib/host/host-session-link.spec.mjs :: installSessionLink skips subagent UUIDs, deduplicates pending warnings, and attachSession reads head metadata first`
 - 先红检查: 4/4 FAIL before implementation (`otherFullReads 1 !== 0`, `unrelatedFullReads 1 !== 0`, `Error: bad zstd framing` in `checkLeadValidateTampering`, `bare-UUID subagent warnings 50 !== 0`)
-- 未执行的检查: `pnpm backlog:prove-red` & independent review (run immediately after commit); Cluster C4 full `pnpm test:spec` (run after C4b closes)
+- 未执行的检查: Cluster C4 full `pnpm test:spec` (run right after C4b archives)
 
 ## Deviation Register
 

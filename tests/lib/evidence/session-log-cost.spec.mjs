@@ -228,6 +228,16 @@ test('findWorkspaceSessions filters other-run workspace sessions from head metad
   const otherLog = path.join(groupDir, otherId, 'session.v4.jsonl.zstd');
   fs.writeFileSync(otherLog, Buffer.concat([zlib.zstdCompressSync(Buffer.from(otherHead)), Buffer.alloc(2 * 1024 * 1024, 0x7f)]));
 
+  // Corrupt frame-2 workspace session: valid frame-1 header (cwd === workspace), corrupt frame 2
+  // within head bytes. includeUnreadable: true must still attribute and return it with error.
+  const corruptId = 'session-corrupt-frame2';
+  fs.mkdirSync(path.join(groupDir, corruptId), { recursive: true });
+  const corruptHead = `${JSON.stringify({ type: 'session', version: 4, id: corruptId, cwd: workspace, agentPreset: 'lead' })}\n`;
+  fs.writeFileSync(
+    path.join(groupDir, corruptId, 'session.v4.jsonl.zstd'),
+    Buffer.concat([zlib.zstdCompressSync(Buffer.from(corruptHead)), Buffer.from('corrupt-second-frame')]),
+  );
+
   const origReadFileSync = fs.readFileSync;
   let otherFullReads = 0;
   fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
@@ -237,7 +247,9 @@ test('findWorkspaceSessions filters other-run workspace sessions from head metad
   try {
     const found = withHome(home, () => findWorkspaceSessions(runA, { includeUnreadable: true }));
     assert.equal(otherFullReads, 0, `other-run zstd log must not be fully read/decompressed (got ${otherFullReads})`);
-    assert.deepEqual(found.map((s) => s.id), [ownId], 'only runA session should be returned');
+    assert.deepEqual(found.map((s) => s.id).sort(), [corruptId, ownId].sort(),
+      'runA session and frame-2-corrupt workspace session should be returned under includeUnreadable: true, excluding other-run session');
+    assert.ok(found.find((s) => s.id === corruptId)?.error, 'frame-2-corrupt workspace session must carry error');
   } finally {
     fs.readFileSync = origReadFileSync;
     fs.rmSync(home, { recursive: true, force: true });
@@ -245,21 +257,27 @@ test('findWorkspaceSessions filters other-run workspace sessions from head metad
 });
 
 test('diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression', () => {
-  for (const withCatalog of [true, false]) {
+  for (const mode of ['catalog', 'no-catalog', 'external-only']) {
     const runDir = freshRun({ type: 'decision_review' });
     const workspace = path.dirname(path.dirname(runDir));
-    const leadId = withCatalog ? 'session-diag-cat-1' : 'session-diag-nocat-1';
+    const leadId = `session-diag-${mode}-1`;
     const childId = '44444444-1111-4111-8111-111111111111';
+    const externalId = '44444444-2222-4222-8222-222222222222';
     const unrelatedId = 'session-unrelated-giant-1';
     mutateState(runDir, (draft) => { draft.session_id = leadId; });
 
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-diag-bound-'));
     const groupDir = path.join(home, 'sessions', '--ws-bucket--');
     fs.mkdirSync(path.join(groupDir, leadId), { recursive: true });
+    const catalogEvents = mode === 'catalog'
+      ? [{ type: 'subagent/catalog', data: { childId: ` ${childId} `, mode: 'one-shot', label: 'analyst' } }]
+      : mode === 'external-only'
+        ? [{ type: 'subagent/catalog', data: { childId: externalId, mode: 'external', label: 'ext-only' } }]
+        : [];
     const leadEvents = [
       { type: 'session', version: 4, id: leadId, cwd: workspace, agentPreset: 'lead' },
       { type: 'working-directory/change', data: { cwd: runDir } },
-      ...(withCatalog ? [{ type: 'subagent/catalog', data: { childId, mode: 'one-shot', label: 'analyst' } }] : []),
+      ...catalogEvents,
       { type: 'turn/end' },
     ];
     fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${leadEvents.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
@@ -269,6 +287,14 @@ test('diagnoseRun skips unrelated bucket sessions via catalog and head-only head
       { type: 'session', version: 4, id: childId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst' },
       { type: 'turn/end' },
     ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+    if (mode === 'external-only') {
+      fs.mkdirSync(path.join(groupDir, externalId), { recursive: true });
+      fs.writeFileSync(path.join(groupDir, externalId, 'session.v4.jsonl'), `${[
+        { type: 'session', version: 4, id: externalId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst' },
+        { type: 'turn/end' },
+      ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+    }
 
     // Unrelated sibling in same bucket: valid zstd head frame + 2 MiB tail.
     fs.mkdirSync(path.join(groupDir, unrelatedId), { recursive: true });
@@ -285,9 +311,14 @@ test('diagnoseRun skips unrelated bucket sessions via catalog and head-only head
     try {
       const report = diagnoseRun(runDir, { home });
       assert.equal(unrelatedFullReads, 0,
-        `withCatalog=${withCatalog}: unrelated sibling log must never be fully read/decompressed (got ${unrelatedFullReads})`);
-      assert.ok(report.sessions.some((s) => s.sessionId === childId),
-        `withCatalog=${withCatalog}: real child session must still be diagnosed`);
+        `mode=${mode}: unrelated sibling log must never be fully read/decompressed (got ${unrelatedFullReads})`);
+      if (mode === 'external-only') {
+        assert.deepEqual(report.sessions.map((s) => s.sessionId), [leadId],
+          'external-only catalog must not fall back to bucket siblings or load external-mode ids');
+      } else {
+        assert.ok(report.sessions.some((s) => s.sessionId === childId),
+          `mode=${mode}: real child session must still be diagnosed`);
+      }
     } finally {
       fs.readFileSync = origReadFileSync;
       fs.rmSync(home, { recursive: true, force: true });

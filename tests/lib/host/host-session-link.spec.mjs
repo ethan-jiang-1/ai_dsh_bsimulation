@@ -250,6 +250,47 @@ test('installSessionLink skips subagent UUIDs, deduplicates pending warnings, an
   withHome(home, () => handlers.get('session/event')(badSession, { type: 'turn/start' }));
   assert.equal(readState(run).session_id, badLeadId, 'session-link must recover and link once the log file changes');
 
+  // 2b. Symlink-cycle (ELOOP) log must never crash the session/event listener,
+  // and chmod 000 -> 644 (ctime change only) must recover on a fresh unlinked run.
+  const { workspace: ws2, run: run2, home: home2 } = project();
+  const { ctx: ctx2, handlers: handlers2 } = harness();
+  installSessionLink(ctx2);
+  const loopLeadId = 'session-eloop-hotpath-1';
+  const loopDir = path.join(home2, 'sessions', '--group--', loopLeadId);
+  fs.mkdirSync(loopDir, { recursive: true });
+  fs.symlinkSync(path.join(loopDir, 'loop-b'), path.join(loopDir, 'session.v4.jsonl'));
+  fs.symlinkSync(path.join(loopDir, 'session.v4.jsonl'), path.join(loopDir, 'loop-b'));
+  const loopSession = { header: { id: loopLeadId, cwd: ws2 } };
+  assert.doesNotThrow(() => {
+    withHome(home2, () => {
+      handlers2.get('session/event')(loopSession, { type: 'turn/start' });
+      handlers2.get('session/event')(loopSession, { type: 'turn/start' });
+    });
+  }, 'ELOOP log must never throw out of installSessionLink');
+
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const permLeadId = 'session-chmod-hotpath-1';
+    const permDir = path.join(home2, 'sessions', '--group--', permLeadId);
+    fs.mkdirSync(permDir, { recursive: true });
+    const permLog = path.join(permDir, 'session.v4.jsonl');
+    fs.writeFileSync(permLog, `${[
+      { type: 'session', version: 4, id: permLeadId, cwd: ws2, agentPreset: 'lead' },
+      { type: 'working-directory/change', data: { cwd: run2 } },
+      { type: 'turn/end' },
+    ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+    const permSession = { header: { id: permLeadId, cwd: ws2 } };
+    fs.chmodSync(permLog, 0o000);
+    try {
+      withHome(home2, () => handlers2.get('session/event')(permSession, { type: 'turn/start' }));
+      assert.equal(readState(run2).session_id ?? null, null);
+      fs.chmodSync(permLog, 0o644);
+      withHome(home2, () => handlers2.get('session/event')(permSession, { type: 'turn/start' }));
+      assert.equal(readState(run2).session_id, permLeadId, 'chmod 000 -> 644 must invalidate pending stat fingerprint via ctimeMs');
+    } finally {
+      fs.chmodSync(permLog, 0o644);
+    }
+  }
+
   // 3. Large Lead zstd log whose valid head frame already proves cwd + workingDirectory
   // followed by a 2 MiB corrupt/padded tail must attach via head metadata without full decompression.
   const { workspace: ws3, run: run3, home: home3 } = project();
