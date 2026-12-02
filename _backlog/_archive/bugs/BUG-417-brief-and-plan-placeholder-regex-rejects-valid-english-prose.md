@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: locale-invariant-gate-and-placeholder-rules
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:d78f1fb4-00f0-443b-af7d-8d43323835f7
+review_note: independent review PASS on 01a1e4b2; backlog:prove-red BUG-417-brief-and-plan-placeholder-regex-rejects-valid-english-prose RED then GREEN
 ---
 
 # BUG-417: Unanchored placeholder regexes in brief and plan gates falsely reject concrete English sentences (Pending..., as needed) while Chinese passes

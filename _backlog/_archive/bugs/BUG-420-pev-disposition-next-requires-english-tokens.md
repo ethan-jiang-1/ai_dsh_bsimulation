@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: locale-invariant-gate-and-placeholder-rules
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:d78f1fb4-00f0-443b-af7d-8d43323835f7
+review_note: independent review PASS on 01a1e4b2; backlog:prove-red BUG-420-pev-disposition-next-requires-english-tokens RED then GREEN
 ---
 
 # BUG-420: Non-pass PEV DISPOSITION.md ## Next rejects equivalent Chinese action text unless English tokens (repair|escalate|block|human_review) appear
