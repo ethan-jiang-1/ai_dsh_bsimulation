@@ -29,9 +29,13 @@
 - 失败类: transport authorization, disk effects on refusal
 - 选层理由: an in-process fake ctx can answer 401/undefined synchronously; a browser run would only re-observe the same decision through a slower door.
 - 台阶: 3 (in-process over the real route table)
-- 实际跑了什么: (filled at landing)
-- 证据坐标: (filled at landing)
-- 先红检查: (filled at landing)
+- 实际跑了什么:
+  - `node --test tests/lib/cockpit/*.spec.mjs tests/lib/cockpit/*.e2e.mjs tests/contracts/cockpit-*.spec.mjs tests/lib/host/host-default-workspace.spec.mjs tests/lib/gates/adversarial-matrix.spec.mjs tests/cli/cross-consumer-dirty-home.e2e.mjs` → 295 pass / 0 fail
+  - `pnpm backlog:prove-red BUG-339` → RED then GREEN
+  - `pnpm verify:fast` → PASS
+  - `pnpm test` (full lane)
+- 证据坐标: `tests/lib/cockpit/routes-adversarial.spec.mjs`（无 cookie 401 + 不落盘；有 cookie 200）、BUG-339 的 `## 红绿证据`
+- 先红检查: `unauthenticated case creation returned 400`，`400 !== 401`——请求进入了 handler
 - 未执行的检查: none
 
 ## Deviation Register

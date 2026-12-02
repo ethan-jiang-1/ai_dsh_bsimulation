@@ -303,7 +303,7 @@
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",
-      "tests": 4
+      "tests": 5
     },
     "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
       "lane": "e2e",
@@ -603,7 +603,7 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
@@ -671,7 +671,7 @@
     },
     "tests/lib/cockpit/routes-adversarial.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 7
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
