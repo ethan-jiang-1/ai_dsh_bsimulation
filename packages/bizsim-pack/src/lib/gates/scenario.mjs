@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { computeMetric, numericBasisValues } from '../calc.mjs';
+import { isPlaceholderText } from '../document.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
 import { columnIndex, sectionContentLines, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
@@ -87,7 +88,11 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
   }
 }
 
-const PLACEHOLDER_REASON = /^(?:TBD|TODO|N\/A|none|pending.*|\.\.\.|not set|<[^>]*>|-)$/i;
+function isPlaceholderReason(value) {
+  const trimmed = String(value ?? '').trim();
+  if (isPlaceholderText(trimmed) || /\b(?:tbd|todo)\b/i.test(trimmed)) return true;
+  return /^(?:none|无|暂无)$/i.test(trimmed.replace(/[.!。！]+$/g, '').trim());
+}
 
 function readScenarioModel(runDir, errors) {
   const files = caseFiles(runDir);
@@ -117,7 +122,7 @@ function allowNotApplicableDerived(model, text, errors) {
     errors.push('Derived Metrics has no row');
     return;
   }
-  if (PLACEHOLDER_REASON.test(reason)) {
+  if (isPlaceholderReason(reason)) {
     errors.push('Derived Metrics derived_not_applicable_reason is a placeholder');
     return;
   }
@@ -126,7 +131,7 @@ function allowNotApplicableDerived(model, text, errors) {
     return;
   }
   const disclosure = sectionContentLines(text, 'Derived Metrics')
-    .some((line) => !PLACEHOLDER_REASON.test(line.trim()));
+    .some((line) => !isPlaceholderReason(line.trim()));
   if (!disclosure) {
     errors.push('Derived Metrics has no row and ## Derived Metrics lacks a non-applicable explanation');
   }

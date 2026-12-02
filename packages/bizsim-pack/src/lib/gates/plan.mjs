@@ -22,7 +22,7 @@ export const TABLES = {
 };
 
 const INLINE_PLACEHOLDER = /\b(?:tbd|todo)\b/i;
-const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。]))/i;
+const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。(（]))/i;
 const HAS_OWNER = /(?:\bowner|负责人)\s*[:：]/i;
 const HAS_ROUTE = /(?:\broute|路径|验证路径)\s*[:：]/i;
 

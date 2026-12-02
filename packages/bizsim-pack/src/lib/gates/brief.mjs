@@ -10,7 +10,7 @@ import {
   briefStatus,
 } from '../brief.mjs';
 import { V9_FINAL_SECTIONS } from './final.mjs';
-import { GrammarError } from '../document.mjs';
+import { GrammarError, isPlaceholderText } from '../document.mjs';
 import { decisionRows } from '../decisions.mjs';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
@@ -38,7 +38,12 @@ function regionErrors(runDir, file, label, digest, errors) {
   }
   if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
   for (const line of region.body.split('\n')) {
-    if (PLACEHOLDER_LINE.test(line.trim())) errors.push(`${label} brief region still has a placeholder: ${line.trim()}`);
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const stripped = trimmed.replace(/^(?:\*|-\s*)/, '').trim();
+    if (PLACEHOLDER_LINE.test(trimmed) || (stripped !== '' && isPlaceholderText(stripped))) {
+      errors.push(`${label} brief region still has a placeholder: ${trimmed}`);
+    }
   }
 }
 

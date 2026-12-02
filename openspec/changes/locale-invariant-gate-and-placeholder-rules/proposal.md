@@ -28,7 +28,7 @@ Seven bilingual and placeholder-detection gate defects (`BUG-341`, `BUG-342`, `B
 ## What Changes
 
 - `packages/bizsim-pack/src/lib/document.mjs`: allow full-width colon `：` in `LABELED_LINE` and export single-owner `isPlaceholderText(value)`.
-- `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`: delegate bare placeholder detection to `isPlaceholderText`, anchor English prose-word placeholders (`pending`, `as needed`), add bilingual `unknown`/`未知` + full-width colon support in `plan`, add bilingual unanimous/split/false-unanimity & multi-line consensus in `panel`, and add Unicode/CJK `EVIDENCE_FILE` + unfenced `TBD`/`TODO` scanning in `final`.
+- `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/brief.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`: delegate bare placeholder detection to `isPlaceholderText`, anchor English prose-word placeholders (`pending`, `as needed`), add bilingual `unknown`/`未知` + full-width colon support in `plan`, add bilingual unanimous/split/false-unanimity & multi-line consensus in `panel`, and add Unicode/CJK `extractEvidenceFiles` + unfenced `TBD`/`TODO` scanning in `final`.
 - `packages/bizsim-pack/src/lib/gates/sources.mjs`: strip backticks and split `source_ref` on ASCII + CJK delimiters (`/[,;、，；\s]+/`).
 - `packages/bizsim-pack/src/lib/gates/pev.mjs`: accept bilingual Chinese action tokens in non-pass `DISPOSITION.md ## Next`.
 - `tests/lib/gates/bilingual-gates.spec.mjs` + `checks/test/suite-census.json`: add the F4 bilingual metamorphic gate oracle suite.
@@ -46,7 +46,7 @@ Seven bilingual and placeholder-detection gate defects (`BUG-341`, `BUG-342`, `B
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/document.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/gates/sources.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`
+- Owner files: `packages/bizsim-pack/src/lib/document.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/brief.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/gates/sources.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`
 - Tests: `tests/lib/gates/bilingual-gates.spec.mjs`, `checks/test/suite-census.json`
 - Compatibility: Existing English gate contracts, `none` disclosures in `Open gaps`/`Dissent`, grammar error rules (G1–G21), and pinned module export surfaces remain intact.
 - Acceptance: 7/7 F4 regressions RED before fix and GREEN after; 7/7 cards pass `pnpm backlog:prove-red`; 173/173 gate tests GREEN; `pnpm verify:fast` PASS; independent review PASS.

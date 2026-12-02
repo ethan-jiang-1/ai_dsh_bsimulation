@@ -106,6 +106,19 @@ test('panel unanimous verdict passes symmetrically in English and Chinese while 
     const badRes = runGate(runZh, 'panel');
     assert.equal(badRes.ok, false, `contradictory zh consensus for unanimous ${verdict} must fail`);
   }
+
+  // Negated-opposite prose stays valid while self-contradictory statements fail
+  const suppRun = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'support']], { language: 'zh' });
+  writePanelMd(suppRun, { consensus: '三席支持推进，无人反对。' });
+  assert.equal(runGate(suppRun, 'panel').ok, true, 'zh support with 无人反对 must pass');
+  writePanelMd(suppRun, { consensus: 'All three seats support and do not oppose the plan.' });
+  assert.equal(runGate(suppRun, 'panel').ok, true, 'en support with "do not oppose" must pass');
+
+  const oppRun = makePanelRun([['finance', 'oppose'], ['ops', 'oppose'], ['market', 'oppose']], { language: 'en' });
+  writePanelMd(oppRun, { consensus: 'All three seats oppose moving forward and do not support the plan.' });
+  assert.equal(runGate(oppRun, 'panel').ok, true, 'en oppose with "do not support" must pass');
+  writePanelMd(oppRun, { consensus: '三席反对但支持推进。' });
+  assert.equal(runGate(oppRun, 'panel').ok, false, 'contradictory zh oppose+support must fail');
 });
 
 test('placeholder detection catches Chinese 待定 and punctuated TBD across frame, posture, panel, and final', () => {
@@ -133,9 +146,9 @@ test('placeholder detection catches Chinese 待定 and punctuated TBD across fra
   const postureRes = runGate(frameDir, 'frame');
   assert.equal(postureRes.ok, false, 'Run posture derived note="待定。" must fail');
 
-  // Panel report with Chinese placeholder / punctuated TBD
+  // Panel report with Chinese placeholder, punctuated TBD, or multi-line placeholders
   const panelDir = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'support']]);
-  for (const token of ['待定', 'TBD.']) {
+  for (const token of ['待定', 'TBD.', 'TBD\n待定']) {
     writePanelMd(panelDir, { consensus: '三席一致支持。', conditions: token });
     const panelRes = runGate(panelDir, 'panel');
     assert.equal(panelRes.ok, false, `PANEL.md conditions="${token}" must fail`);
@@ -198,9 +211,11 @@ test('brief and plan gates accept concrete English prose containing pending or a
     assert.equal(runGate(planRun, 'plan').ok, false, `bare placeholder "${bare}" in PLAN.md must fail`);
   }
 
-  // Bilingual unknown + full-width colon owner/route
-  fs.writeFileSync(planFile, basePlan.replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', '| gross margin | guardrail | 0.4 | 未知 |'), 'utf8');
-  assert.equal(runGate(planRun, 'plan').ok, false, 'bare Chinese 未知 without owner/route must fail');
+  // Bilingual unknown + full-width colon owner/route + parenthetical 未知（待查）
+  for (const bareUnknown of ['未知', '未知（待查）']) {
+    fs.writeFileSync(planFile, basePlan.replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', `| gross margin | guardrail | 0.4 | ${bareUnknown} |`), 'utf8');
+    assert.equal(runGate(planRun, 'plan').ok, false, `bare Chinese ${bareUnknown} without owner/route must fail`);
+  }
 
   fs.writeFileSync(
     planFile,
@@ -251,16 +266,40 @@ test('sources gate resolves SRC refs across CJK delimiters and backticks identic
     assert.equal(basisRes.ok, true, `basis gate for "${ref}": ${basisRes.errors.join('; ')}`);
     assert.equal(sourcesRes.ok, true, `sources gate for "${ref}": ${sourcesRes.errors.join('; ')}`);
   }
+
+  // Boundary: unknown SRC-* or malformed token separated by CJK delimiter must still fail sources gate
+  for (const badRef of ['SRC-1、SRC-9', 'SRC-1、nope']) {
+    const md = baseMd.replace(/(\| B-001 \|[^|\n]+\| )SRC-1( \|)/, `$1${badRef}$2`);
+    const json = structuredClone(baseJson);
+    json.items[0].source_ref = badRef;
+    fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), md, 'utf8');
+    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), `${JSON.stringify(json, null, 2)}\n`, 'utf8');
+    assert.equal(runGate(runDir, 'sources').ok, false, `sources gate must reject "${badRef}"`);
+  }
 });
 
 test('panel gate rejects English false unanimity, accepts Chinese support-conditional split, multi-line Consensus, and full-width colon in brief.md', () => {
-  // BUG-419 #1: English false unanimity ("Unanimous approval — no split among panelists.") must fail on split verdicts
+  // BUG-419 #1: English false unanimity ("Unanimous approval — no split among panelists.") must fail on split verdicts,
+  // while negated-unanimity split prose ("not unanimous", "no full consensus", "not all seats agree") must pass
   const split3 = makePanelRun([['finance', 'support'], ['ops', 'oppose'], ['market', 'conditional']], { language: 'en' });
   writePanelMd(split3, {
     consensus: 'Unanimous approval — no split among panelists.',
     dissent: 'Ops seat raised margin concerns.',
   });
   assert.equal(runGate(split3, 'panel').ok, false, 'English false unanimity with "no split" must fail when verdicts differ');
+
+  for (const validSplit of [
+    'Panel is split — not unanimous: finance supports, ops opposes.',
+    'No full consensus; verdicts are mixed.',
+    'Not all seats agree; panel is divided.',
+  ]) {
+    writePanelMd(split3, { consensus: validSplit, dissent: 'Ops seat raised margin concerns.' });
+    assert.equal(runGate(split3, 'panel').ok, true, `valid negated-unanimity split "${validSplit}" must pass`);
+  }
+
+  // Unanimous compound "三席有条件支持推进。" must NOT pass as a split under differing verdicts
+  writePanelMd(split3, { consensus: '三席有条件支持推进。', dissent: '运维席有异议。' });
+  assert.equal(runGate(split3, 'panel').ok, false, 'unanimous "三席有条件支持推进。" must fail under split verdicts');
 
   // BUG-419 #2: Chinese support + conditional split must pass symmetrically with English
   const splitSC = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'conditional']], { language: 'zh' });
@@ -300,6 +339,8 @@ test('non-pass PEV DISPOSITION.md Next accepts equivalent Chinese repair, escala
 
   for (const nextLine of [
     'Repair the scenario formula and re-run validation in iter-2.',
+    'Blocked pending finance sign-off.',
+    'Escalated to human review after formula discrepancy.',
     '修复情景公式口径并在 iter-2 重新验证。',
     '升级给人工复核后再决定是否推进。',
     '阻塞当前流程，待关键数据补齐后重启。',
@@ -328,18 +369,26 @@ test('final gate validates CJK evidence filenames and ignores TBD/TODO inside fe
   const finalPath = path.join(runDir, 'deliverables/FINAL.md');
   const cleanFinal = fs.readFileSync(finalPath, 'utf8');
 
-  const missingCjk = cleanFinal.replace('| BP |', '| SRC-1, work/不存在.md |');
-  assert.notEqual(missingCjk, cleanFinal, 'fixture replacement must modify Evidence map');
-  fs.writeFileSync(finalPath, missingCjk, 'utf8');
-  const missRes = runGate(runDir, 'final');
-  assert.equal(missRes.ok, false, 'missing CJK evidence filename work/不存在.md must fail final gate');
-  assert.match(missRes.errors.join('; '), /work\/不存在\.md/);
+  for (const missingCell of [
+    'SRC-1, work/不存在.md',
+    'SRC-1, work/missing.md.',
+    'SRC-1，work/不存在.md。',
+    'See work/missing.md!',
+    'https://example.com/a.md，work/不存在.md',
+  ]) {
+    const mutated = cleanFinal.replace('| BP |', `| ${missingCell} |`);
+    assert.notEqual(mutated, cleanFinal, 'fixture replacement must modify Evidence map');
+    fs.writeFileSync(finalPath, mutated, 'utf8');
+    const missRes = runGate(runDir, 'final');
+    assert.equal(missRes.ok, false, `missing evidence in "${missingCell}" must fail final gate`);
+  }
 
   writeFile(path.join(runDir, 'work/财务.json'), '{"ok":true}\n');
-  const presentCjk = cleanFinal.replace('| BP |', '| SRC-1, work/财务.json |');
-  fs.writeFileSync(finalPath, presentCjk, 'utf8');
-  const okRes = runGate(runDir, 'final');
-  assert.equal(okRes.ok, true, `existing CJK evidence filename work/财务.json must pass: ${okRes.errors.join('; ')}`);
+  for (const presentCell of ['SRC-1, work/财务.json', '见basis/BASIS.md']) {
+    fs.writeFileSync(finalPath, cleanFinal.replace('| BP |', `| ${presentCell} |`), 'utf8');
+    const okRes = runGate(runDir, 'final');
+    assert.equal(okRes.ok, true, `existing evidence "${presentCell}" must pass: ${okRes.errors.join('; ')}`);
+  }
 
   // BUG-424 #2: TBD/TODO inside a fenced code block must NOT fail final gate, while unfenced TBD must fail
   const fencedTbd = cleanFinal.replace(

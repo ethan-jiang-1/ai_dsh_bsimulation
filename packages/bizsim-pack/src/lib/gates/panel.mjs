@@ -55,31 +55,31 @@ function reportContent(text, label) {
 }
 
 const SPLIT_CONSENSUS =
-  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过|赞成)[\s\S]*(?:反对|否决|有条件|附条件)|(?:反对|否决)[\s\S]*(?:支持|同意|通过|赞成)|(?:有条件|附条件)[\s\S]*(?:支持|同意|通过|赞成|反对|否决)|(?:反对|否决)[\s\S]*(?:有条件|附条件)/;
+  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?<!有条件|附条件)(?:支持|同意|通过|赞成)[\s\S]*(?:反对|否决|有条件|附条件)|(?:反对|否决)[\s\S]*(?:支持|同意|通过|赞成|有条件|附条件)|(?:有条件|附条件)[\s\S]*(?:反对|否决|(?<!有条件|附条件)(?:支持|同意|通过|赞成))/;
 const FALSE_UNANIMITY =
-  /\b(?:unanimous(?:ly)?|no\s+(?:split|dissent|disagreement|division|objection)|without\s+(?:split|dissent|disagreement)|full\s+consensus|complete\s+agreement|all\s+(?:seats|panelists)\s+agree)\b|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/i;
+  /(?<!\b(?:not|no|never)\s+)(?<!\bnon-)\b(?:unanimous(?:ly)?|full\s+consensus|complete\s+agreement|all\s+(?:seats|panelists)\s+agree)\b|\b(?:no|without)\s+(?:split|dissent|disagreement|division|objection)\b|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/i;
 const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i;
 
 const UNANIMOUS_AGREEMENT = {
   support: {
     match: /\bsupport\b|支持|赞成|通过|同意/i,
-    contradict: /\b(?:oppose|strong_oppose|conditional)\b|有条件|附条件|反对|否决|拒绝|不支持/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
   },
   strong_support: {
     match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
-    contradict: /\b(?:oppose|strong_oppose|conditional)\b|有条件|附条件|反对|否决|拒绝|不支持/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
   },
   conditional: {
     match: /\bconditional\b|有条件|附条件|附加条件|条件性/i,
-    contradict: /\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
   },
   oppose: {
     match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
-    contradict: /\b(?:support|strong_support)\b|一致支持|全票支持|一致通过/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b|(?<!不|无|无人|没有|非)(?:支持|赞成|通过|同意)/i,
   },
   strong_oppose: {
     match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
-    contradict: /\b(?:support|strong_support)\b|一致支持|全票支持|一致通过/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b|(?<!不|无|无人|没有|非)(?:支持|赞成|通过|同意)/i,
   },
 };
 
@@ -134,7 +134,9 @@ function checkPanelReport(text) {
   for (const label of PANEL_REPORTS) {
     const content = reportContent(text, label);
     if (content === null) errors.push(`PANEL.md does not report ${label}`);
-    else if (isPlaceholderText(content)) errors.push(`PANEL.md ${label} is empty or a placeholder`);
+    else if (content === '' || content.split('\n').every(isPlaceholderText)) {
+      errors.push(`PANEL.md ${label} is empty or a placeholder`);
+    }
   }
   return errors;
 }

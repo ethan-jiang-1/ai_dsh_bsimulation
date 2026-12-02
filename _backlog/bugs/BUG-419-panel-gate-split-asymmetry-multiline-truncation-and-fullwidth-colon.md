@@ -67,9 +67,9 @@ node --test --test-name-pattern="panel gate rejects English false unanimity, acc
  }
  
  const SPLIT_CONSENSUS =
--  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过|赞成)[\s\S]*(?:反对|否决|有条件|附条件)|(?:反对|否决)[\s\S]*(?:支持|同意|通过|赞成)|(?:有条件|附条件)[\s\S]*(?:支持|同意|通过|赞成|反对|否决)|(?:反对|否决)[\s\S]*(?:有条件|附条件)/;
+-  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?<!有条件|附条件)(?:支持|同意|通过|赞成)[\s\S]*(?:反对|否决|有条件|附条件)|(?:反对|否决)[\s\S]*(?:支持|同意|通过|赞成|有条件|附条件)|(?:有条件|附条件)[\s\S]*(?:反对|否决|(?<!有条件|附条件)(?:支持|同意|通过|赞成))/;
 -const FALSE_UNANIMITY =
--  /\b(?:unanimous(?:ly)?|no\s+(?:split|dissent|disagreement|division|objection)|without\s+(?:split|dissent|disagreement)|full\s+consensus|complete\s+agreement|all\s+(?:seats|panelists)\s+agree)\b|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/i;
+-  /(?<!\b(?:not|no|never)\s+)(?<!\bnon-)\b(?:unanimous(?:ly)?|full\s+consensus|complete\s+agreement|all\s+(?:seats|panelists)\s+agree)\b|\b(?:no|without)\s+(?:split|dissent|disagreement|division|objection)\b|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/i;
 +  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过).*(?:反对|否决)|(?:反对|否决).*(?:支持|同意|通过)|有条件.*反对|反对.*有条件/;
 +const FALSE_UNANIMITY = /无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/;
  const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i;

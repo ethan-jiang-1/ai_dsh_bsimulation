@@ -160,7 +160,7 @@ function checkIterationUniqueness(valid, rel, errors) {
 }
 
 const NON_PASS_NEXT =
-  /\b(?:repair|escalate|block|human_review)\b|修复|整改|修正|返工|补修|重做|重跑|升级|上报|阻塞|阻断|暂停|中止|人工复核|人工评审|人工确认|人工介入/i;
+  /\b(?:repair(?:s|ed|ing)?|escalat(?:e|es|ed|ing|ion)|block(?:s|ed|ing)?|human[_\s-]review)\b|修复|整改|修正|返工|补修|重做|重跑|升级|上报|阻塞|阻断|暂停|中止|人工复核|人工评审|人工确认|人工介入/i;
 
 function checkDispositions(disposition, findingIds, verdict, rel, errors) {
   const dispositions = tableUnder(disposition, ['Disposition', 'Finding Dispositions']);

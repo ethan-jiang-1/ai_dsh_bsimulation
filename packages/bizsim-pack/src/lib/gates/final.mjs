@@ -75,8 +75,22 @@ function sourceIds(runDir) {
   return new Set(sources.map((source) => source?.source_id).filter(Boolean));
 }
 
-const EVIDENCE_FILE =
-  /[^\s`|,;:()[\]{}<>"'、，；：（）【】《》“”‘’]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)(?=$|[\s`|,;:()[\]{}<>"'、，；：（）【】《》“”‘’])/gu;
+const EVIDENCE_EXT = /\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)$/i;
+const EVIDENCE_DELIMS = /[\s`|,;:!?()[\]{}<>"'、，；：。！？（）【】《》“”‘’]+/u;
+const EVIDENCE_URL = /https?:\/\/[^\s,;:()[\]{}<>"'、，；：（）【】《》“”‘’]+/gu;
+
+function extractEvidenceFiles(cell) {
+  const cleaned = String(cell ?? '').replace(EVIDENCE_URL, ' ');
+  const files = new Set();
+  for (const raw of cleaned.split(EVIDENCE_DELIMS)) {
+    const token = raw.replace(/\.+$/g, '');
+    if (!token || !EVIDENCE_EXT.test(token)) continue;
+    // Separate CJK prose directly glued before an ASCII relative path (e.g. "见basis/BASIS.md").
+    const cjkPrefixAsciiPath = /^[\u3400-\u9fff\uf900-\ufaff]+([A-Za-z0-9_.-]+\/[^\s]+)$/.exec(token);
+    files.add(cjkPrefixAsciiPath ? cjkPrefixAsciiPath[1] : token);
+  }
+  return [...files];
+}
 
 /** A source-map row's basis ids, source ids, and named evidence files resolve in the case. */
 function referenceErrors(runDir, cells, columns, claim) {
@@ -90,8 +104,7 @@ function referenceErrors(runDir, cells, columns, claim) {
   for (const ref of new Set([...String(cells[columns[4]] ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]))) {
     if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`);
   }
-  const evidenceCell = String(cells[columns[4]] ?? '').replace(/https?:\/\/\S+/g, ' ');
-  for (const file of new Set(evidenceCell.match(EVIDENCE_FILE) ?? [])) {
+  for (const file of extractEvidenceFiles(cells[columns[4]])) {
     if (!files.exists(path.join(runDir, file))) {
       errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
     }

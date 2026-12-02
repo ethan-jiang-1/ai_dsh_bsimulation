@@ -15,7 +15,7 @@
 ## Delivery Record
 
 - 外部行为: 所有受影响门禁（`frame`、`sources`、`panel`、`plan`、`pev`、`final`、`brief`）实现中英双语等价与全角/中文标点一致：`panel` 全票一致与分歧均支持中英双语并拒绝英文虚假一致及保留多行 `Consensus`；`frame`/`posture`/`panel`/`plan`/`brief`/`final` 统一通过 `document.mjs::isPlaceholderText` 识别 `待定`/`TBD.` 且不再误杀含 `pending`/`as needed` 的具体英文业务句；`sources` 接受中文顿号/全角标点与反引号；`pev` 非通过 `## Next` 接受中文处置动作；`final` 校验 CJK 证据文件名且忽略 fenced 代码块中的 `TBD`/`TODO`。
-- 影响面: `packages/bizsim-pack/src/lib/document.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/gates/sources.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`, `tests/lib/gates/bilingual-gates.spec.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/lib/document.mjs`, `packages/bizsim-pack/src/lib/posture.mjs`, `packages/bizsim-pack/src/lib/brief-core.mjs`, `packages/bizsim-pack/src/lib/gates/brief.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/gates/sources.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/lib/gates/plan.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/gates/final.mjs`, `tests/lib/gates/bilingual-gates.spec.mjs`, `checks/test/suite-census.json`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: gate / bilingual, CJK punctuation, fence, and placeholder invariance (F4)
