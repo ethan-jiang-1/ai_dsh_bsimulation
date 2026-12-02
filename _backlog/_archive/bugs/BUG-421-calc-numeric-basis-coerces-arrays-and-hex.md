@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: calc-numeric-strictness-and-scenario-gate
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:f367f899-f307-4868-b547-e1a245e8a7f4
+review_note: independent review PASS on 704602b2; backlog:prove-red BUG-421 RED then GREEN
 ---
 
 # BUG-421: bsim calc and scenario gate silently coerce JSON arrays ([10,20] -> 1020) and hex strings (0x10 -> 16) in basis.json

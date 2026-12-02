@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: calc-numeric-strictness-and-scenario-gate
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:f367f899-f307-4868-b547-e1a245e8a7f4
+review_note: independent review PASS on 704602b2; backlog:prove-red BUG-343 RED then GREEN
 ---
 
 # BUG-343: 1.234,56 in a basis value is silently read as 1.23456 (1000x low), and the wrong number passes the gate

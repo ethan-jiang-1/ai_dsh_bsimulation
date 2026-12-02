@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: calc-numeric-strictness-and-scenario-gate
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:f367f899-f307-4868-b547-e1a245e8a7f4
+review_note: independent review PASS on 704602b2; backlog:prove-red BUG-422 RED then GREEN
 ---
 
 # BUG-422: scenario gate ignores model.json formula_ref/unit, accepts not_<column> headers, and passes duplicate base rows or placeholder no_alternative_reason
