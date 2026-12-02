@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: navigation-decision-authority
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:bc6ed694-5d09-4589-bf30-54af4f5ae629
+review_note: independent review PASS; backlog:prove-red BUG-357-navigation-rederives-decision-advice RED then GREEN
 ---
 
 # BUG-357: bsim status advice re-derives decision acceptance, so it can tell a human to record a decision the writer refuses
