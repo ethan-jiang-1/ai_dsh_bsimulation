@@ -578,6 +578,19 @@ test('PEV projection and process report fail when candidate pev/c fails behind h
   assert.equal(projB.reliability.validation.candidate, 'A1');
   const procB = buildProcessDetail(runB, readState(runB));
   assert.equal(procB.pev.verdict, 'fail', `Path B detail=process hid A1 fail: ${JSON.stringify(procB.pev)}`);
+
+  // Boundary: directory VALIDATE.md degrades into deduplicated errors[] without throwing.
+  const runDirErr = freshRun({ type: 'decision_review' });
+  mutateState(runDirErr, (draft) => {
+    draft.phase = 'reviewed';
+    draft.status = 'human_review_needed';
+  });
+  fs.mkdirSync(path.join(runDirErr, 'pev/a/iter-1/VALIDATE.md'), { recursive: true });
+  const projErr = buildProjection(runDirErr);
+  assert.ok(projErr.errors.some((e) => /VALIDATE\.md/.test(e)));
+  const procErr = buildProcessDetail(runDirErr, readState(runDirErr));
+  assert.ok(procErr.errors.some((e) => /VALIDATE\.md/.test(e)));
+  assert.equal(procErr.errors.length, new Set(procErr.errors).size, 'process errors must be deduplicated');
 });
 
 test('superseded runs project superseded process stage and group under closed instead of active', () => {

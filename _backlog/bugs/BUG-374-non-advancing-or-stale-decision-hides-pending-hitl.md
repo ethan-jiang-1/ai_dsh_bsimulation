@@ -59,36 +59,44 @@ node --test --test-name-pattern="frame_run revise, basis_authorize revise, and s
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ b/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -301,28 +301,7 @@ export function pendingHitl(runDir, state, errors = []) {
+@@ -322,36 +322,12 @@ export function pendingHitl(runDir, state, errors = []) {
    };
    const due = (type) => {
+-    let latest;
      try {
--      const latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
--      if (!latest) return true;
--      if (type === 'frame_run') return latest.option === 'revise';
--      if (type === 'candidate_selection') return latest.option === 'revise';
--      if (type === 'basis_authorize') {
--        if (latest.option === 'revise') return true;
--        if (latest.option !== 'approve') return false;
--        const files = caseFiles(runDir);
--        if (!files.exists('basis/BASIS.md') || !files.exists('basis/basis.json')) return true;
--        try {
--          const expected = basisDigest(runDir);
--          return decisionNoteValue(latest.note, 'basis_digest') !== expected;
--        } catch (error) {
--          if (isArtifactReadError(error)) {
--            const line = `basis/BASIS.md: ${error.message}`;
--            if (!errors.includes(line)) errors.push(line);
--            return false;
--          }
--          throw error;
--        }
--      }
--      return false;
+-      latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
 +      return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
      } catch (error) {
        noteArtifactError(error);
        return false;
+     }
+-    if (!latest) return true;
+-    if (type === 'frame_run') return latest.option === 'revise';
+-    if (type === 'candidate_selection') return latest.option === 'revise';
+-    if (type === 'basis_authorize') {
+-      if (latest.option === 'revise') return true;
+-      if (latest.option !== 'approve') return false;
+-      try {
+-        const files = caseFiles(runDir);
+-        const mdKind = files.kind('basis/BASIS.md');
+-        const jsonKind = files.kind('basis/basis.json');
+-        if (mdKind === 'missing' || jsonKind === 'missing') return true;
+-        if (mdKind !== 'file' || jsonKind !== 'file') {
+-          const bad = mdKind !== 'file' ? 'basis/BASIS.md' : 'basis/basis.json';
+-          pushUniqueError(errors, `${bad}: unreadable or non-regular file`);
+-          return false;
+-        }
+-        const expected = basisDigest(runDir);
+-        return decisionNoteValue(latest.note, 'basis_digest') !== expected;
+-      } catch (error) {
+-        // basisDigest wraps unreadable/corrupt basis or sources.json into plain Error;
+-        // degrade into errors[] rather than crashing the read-only projection.
+-        pushUniqueError(errors, `basis/BASIS.md: ${error?.message ?? String(error)}`);
+-        return false;
+-      }
+-    }
+-    return false;
+   };
 ```
 
 ## 修复关联

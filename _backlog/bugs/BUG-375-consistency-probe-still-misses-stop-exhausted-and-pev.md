@@ -65,7 +65,7 @@ node --test --test-name-pattern="the oracle catches stop contradiction, exhauste
 ```diff
 --- a/probes/e2e/consistency.mjs
 +++ b/probes/e2e/consistency.mjs
-@@ -86,79 +86,14 @@ export function oracleProblems(runDir, state, projection, processDetail = null)
+@@ -128,78 +128,14 @@ export function oracleProblems(runDir, state, projection, processDetail = null)
      );
    }
    // A closed run must not ask for a decision.
@@ -85,7 +85,7 @@ node --test --test-name-pattern="the oracle catches stop contradiction, exhauste
 -    members = null;
 -  }
 -  const exhausted = members !== null && retryExhausted(runDir, members);
--  if (exhausted && ['reviewed', 'candidates', 'validated'].includes(phase)) {
+-  if (exhausted && status !== 'superseded' && ['reviewed', 'candidates', 'validated'].includes(phase)) {
 -    if (!hitlIsTerminal(hitl)) {
 -      problems.push(`retry cap exhausted at phase=${phase} but projection offers ${hitl ? `hitl.type=${hitl.type}` : 'no hitl'} instead of blocked`);
 -    }
@@ -123,12 +123,11 @@ node --test --test-name-pattern="the oracle catches stop contradiction, exhauste
 -      /* unreadable ledger/basis is surfaced via projection.errors */
 -    }
 -  }
--  // PEV validation projection must not claim pass when any active lane's newest iteration fails.
--  if (state.run_type !== 'quick_review' && projection?.reliability?.validation?.state === 'pass') {
--    const pevErrors = [];
--    const latestPev = selectLatestPevLane(runDir, state, pevErrors);
--    if (latestPev && latestPev.verdict !== 'pass') {
--      problems.push(`projection reliability.validation claims pass but ${latestPev.label}/${latestPev.iteration} verdict is ${latestPev.verdict ?? 'missing'}`);
+-  // PEV validation projection and process detail must not claim pass when any active lane's newest iteration fails.
+-  if (state.run_type !== 'quick_review' && (projection?.reliability?.validation?.state === 'pass' || processDetail?.pev?.verdict === 'pass')) {
+-    const failingLane = findFailingActivePevLane(runDir, state, members);
+-    if (failingLane) {
+-      problems.push(`projection/process PEV claims pass but ${failingLane.label}/${failingLane.iteration} verdict is ${failingLane.verdict ?? 'missing'}`);
 -    }
 -  }
 -  // Panel reliability must not claim ok when zero verdict JSON files parse cleanly.

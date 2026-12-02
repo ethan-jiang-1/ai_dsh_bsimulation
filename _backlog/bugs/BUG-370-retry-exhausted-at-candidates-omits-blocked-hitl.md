@@ -61,7 +61,7 @@ node --test --test-name-pattern="retry exhaustion at phase=candidates projects b
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ b/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -290,8 +290,8 @@ export function pendingHitl(runDir, state, errors = []) {
+@@ -311,8 +311,8 @@ export function pendingHitl(runDir, state, errors = []) {
        reason: exhausted ? retryCap : 'run is blocked: record block_disposition resume to continue',
      };
    }

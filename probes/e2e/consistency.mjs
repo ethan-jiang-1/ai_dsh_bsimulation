@@ -21,10 +21,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { buildProjection, selectLatestPevLane } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { comparisonSet, decisionNoteValue, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { comparisonSet, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.mjs';
 import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -60,6 +61,47 @@ function validPanelVerdictCount(runDir) {
     if (readJsonObject(runDir, path.join('panel/verdicts', name)).ok) valid += 1;
   }
   return valid;
+}
+
+/**
+ * Independent PEV active-lane inspector (never shares projection's selector):
+ * returns the first active lane whose newest `iter-<n>/VALIDATE.md` is not `pass`,
+ * or null when every active lane's newest iteration passes.
+ */
+function findFailingActivePevLane(runDir, state, members) {
+  const candidateIds = members && members.length > 0
+    ? members
+    : (state?.active_candidate ? [state.active_candidate] : []);
+  const lanes = [
+    ...candidateIds.map((id) => ({ dir: path.join(runDir, 'candidates', id, 'pev/c'), label: `candidates/${id}/pev/c` })),
+    { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
+    { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
+  ];
+  for (const lane of lanes) {
+    if (!fs.existsSync(lane.dir)) continue;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(lane.dir)
+        .map((name) => ({ name, num: iterationNumber(name) }))
+        .filter((entry) => entry.num !== null)
+        .sort((left, right) => Number(left.num) - Number(right.num));
+    } catch {
+      continue;
+    }
+    if (entries.length === 0) continue;
+    const newest = entries[entries.length - 1];
+    const validateFile = path.join(lane.dir, newest.name, 'VALIDATE.md');
+    let verdict = null;
+    try {
+      if (fs.existsSync(validateFile) && fs.statSync(validateFile).isFile()) {
+        verdict = validationVerdict(fs.readFileSync(validateFile, 'utf8'));
+      }
+    } catch {
+      verdict = 'unreadable';
+    }
+    if (verdict !== 'pass') return { label: lane.label, iteration: newest.name, verdict };
+  }
+  return null;
 }
 
 /**
@@ -101,7 +143,7 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
     members = null;
   }
   const exhausted = members !== null && retryExhausted(runDir, members);
-  if (exhausted && ['reviewed', 'candidates', 'validated'].includes(phase)) {
+  if (exhausted && status !== 'superseded' && ['reviewed', 'candidates', 'validated'].includes(phase)) {
     if (!hitlIsTerminal(hitl)) {
       problems.push(`retry cap exhausted at phase=${phase} but projection offers ${hitl ? `hitl.type=${hitl.type}` : 'no hitl'} instead of blocked`);
     }
@@ -137,12 +179,11 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
       /* unreadable ledger/basis is surfaced via projection.errors */
     }
   }
-  // PEV validation projection must not claim pass when any active lane's newest iteration fails.
-  if (state.run_type !== 'quick_review' && projection?.reliability?.validation?.state === 'pass') {
-    const pevErrors = [];
-    const latestPev = selectLatestPevLane(runDir, state, pevErrors);
-    if (latestPev && latestPev.verdict !== 'pass') {
-      problems.push(`projection reliability.validation claims pass but ${latestPev.label}/${latestPev.iteration} verdict is ${latestPev.verdict ?? 'missing'}`);
+  // PEV validation projection and process detail must not claim pass when any active lane's newest iteration fails.
+  if (state.run_type !== 'quick_review' && (projection?.reliability?.validation?.state === 'pass' || processDetail?.pev?.verdict === 'pass')) {
+    const failingLane = findFailingActivePevLane(runDir, state, members);
+    if (failingLane) {
+      problems.push(`projection/process PEV claims pass but ${failingLane.label}/${failingLane.iteration} verdict is ${failingLane.verdict ?? 'missing'}`);
     }
   }
   // Panel reliability must not claim ok when zero verdict JSON files parse cleanly.

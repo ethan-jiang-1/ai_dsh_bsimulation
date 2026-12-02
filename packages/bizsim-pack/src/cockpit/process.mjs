@@ -188,12 +188,19 @@ function readFindings(doc) {
 }
 
 function readPev(runDir, state, errors) {
-  const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS });
+  const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS, maxFileBytes: MAX_FILE_BYTES });
   if (!picked) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
   const { dir, iteration: latest, truncated } = picked;
   const file = path.join(dir, latest, 'VALIDATE.md');
   const files = caseFiles(runDir);
+  const beforeCount = errors.length;
   const text = readBounded(files, file, errors);
+  // Avoid duplicating errors already pushed by selectLatestPevLane for the same file.
+  if (errors.length > beforeCount) {
+    const deduped = [...new Set(errors)];
+    errors.length = 0;
+    errors.push(...deduped);
+  }
   const items = [];
   let verdict = null;
   if (text !== null) {
@@ -201,7 +208,8 @@ function readPev(runDir, state, errors) {
       verdict = validationVerdict(text);
     } catch (error) {
       if (error instanceof GrammarError) {
-        errors.push(`${file}: ${error.message}`);
+        const line = `${file}: ${error.message}`;
+        if (!errors.includes(line)) errors.push(line);
       } else {
         throw error;
       }

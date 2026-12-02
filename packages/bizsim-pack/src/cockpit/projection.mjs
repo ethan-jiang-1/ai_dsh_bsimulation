@@ -9,7 +9,7 @@ import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection
 import { readState } from '../lib/state.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
-import { GrammarError, parseDocument, registerRows, tableRows } from '../lib/document.mjs';
+import { parseDocument, registerRows, tableRows } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
 
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
@@ -115,17 +115,24 @@ function candidateLaneIds(runDir, state, errors) {
   return state?.active_candidate ? [state.active_candidate] : [];
 }
 
+/** Push one error line if not already recorded. */
+function pushUniqueError(errors, line) {
+  if (!errors.includes(line)) errors.push(line);
+}
+
 /**
  * Single-owner PEV lane selector shared by summary projection and process detail.
  * Evaluates each active lane's own newest iteration independently, prefers any
  * failing/non-pass lane first (candidate `c` over assessment `a`, deterministic
  * set order), and when all inspected lanes pass prefers candidate `c` over `a`.
+ * Degrades unreadable, non-regular, escaping-symlink, or oversized files into
+ * `errors[]` without throwing.
  * @param {string} runDir
  * @param {Record<string, any>} state
  * @param {string[]} errors
- * @param {{ maxDirs?: number }} [options]
+ * @param {{ maxDirs?: number, maxFileBytes?: number }} [options]
  */
-export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}) {
+export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50, maxFileBytes = 1024 * 1024 } = {}) {
   const lanes = [
     { dir: path.join(runDir, 'pev/a'), label: 'pev/a', lane: 'a', candidate: null },
     { dir: path.join(runDir, 'pev/c'), label: 'pev/c', lane: 'c', candidate: null },
@@ -140,7 +147,15 @@ export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}
   /** @type {Array<{ dir: string, label: string, lane: string, candidate: string | null, iteration: string, iterationNum: number, verdict: string | null, truncated: boolean }>} */
   const inspected = [];
   for (const { dir, label, lane, candidate: id } of lanes) {
-    if (!files.exists(dir)) continue;
+    let exists = false;
+    try {
+      exists = files.exists(dir);
+    } catch (error) {
+      if (!isArtifactReadError(error)) throw error;
+      pushUniqueError(errors, `${label}: ${error.message}`);
+      continue;
+    }
+    if (!exists) continue;
     let names = [];
     try {
       names = files.list(dir)
@@ -148,23 +163,28 @@ export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}
         .filter((entry) => entry.num !== null)
         .sort((left, right) => Number(left.num) - Number(right.num));
     } catch (error) {
-      errors.push(`${label}: ${error.message}`);
+      if (!isArtifactReadError(error)) throw error;
+      pushUniqueError(errors, `${label}: ${error.message}`);
       continue;
     }
     if (names.length === 0) continue;
     const newest = names[names.length - 1];
     const file = path.join(dir, newest.name, 'VALIDATE.md');
     let verdict = null;
-    if (files.exists(file)) {
-      try {
-        verdict = validationVerdict(files.read(file));
-      } catch (error) {
-        if (error instanceof GrammarError) {
-          errors.push(`${file}: ${error.message}`);
+    try {
+      const stat = files.stat(file);
+      if (stat !== null) {
+        if (!stat.isFile()) {
+          pushUniqueError(errors, `${file}: not a regular file`);
+        } else if (stat.size > maxFileBytes) {
+          pushUniqueError(errors, `${file}: larger than ${maxFileBytes} bytes; ignored`);
         } else {
-          throw error;
+          verdict = validationVerdict(files.read(file));
         }
       }
+    } catch (error) {
+      if (!isArtifactReadError(error)) throw error;
+      pushUniqueError(errors, `${file}: ${error.message}`);
     }
     inspected.push({
       dir,
@@ -276,6 +296,7 @@ function processLevel(runType) {
 /** The checkpoint a human still owes, or null; exported for the cases home. */
 export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
+  if (state.status === 'superseded' || phase === 'closed') return null;
   const members = safeComparisonSet(runDir, errors);
   const exhausted = members !== null && retryExhausted(runDir, members);
   const retryCap = 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case';
@@ -300,33 +321,39 @@ export function pendingHitl(runDir, state, errors = []) {
     if (!errors.includes(line)) errors.push(line);
   };
   const due = (type) => {
+    let latest;
     try {
-      const latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
-      if (!latest) return true;
-      if (type === 'frame_run') return latest.option === 'revise';
-      if (type === 'candidate_selection') return latest.option === 'revise';
-      if (type === 'basis_authorize') {
-        if (latest.option === 'revise') return true;
-        if (latest.option !== 'approve') return false;
-        const files = caseFiles(runDir);
-        if (!files.exists('basis/BASIS.md') || !files.exists('basis/basis.json')) return true;
-        try {
-          const expected = basisDigest(runDir);
-          return decisionNoteValue(latest.note, 'basis_digest') !== expected;
-        } catch (error) {
-          if (isArtifactReadError(error)) {
-            const line = `basis/BASIS.md: ${error.message}`;
-            if (!errors.includes(line)) errors.push(line);
-            return false;
-          }
-          throw error;
-        }
-      }
-      return false;
+      latest = latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
     } catch (error) {
       noteArtifactError(error);
       return false;
     }
+    if (!latest) return true;
+    if (type === 'frame_run') return latest.option === 'revise';
+    if (type === 'candidate_selection') return latest.option === 'revise';
+    if (type === 'basis_authorize') {
+      if (latest.option === 'revise') return true;
+      if (latest.option !== 'approve') return false;
+      try {
+        const files = caseFiles(runDir);
+        const mdKind = files.kind('basis/BASIS.md');
+        const jsonKind = files.kind('basis/basis.json');
+        if (mdKind === 'missing' || jsonKind === 'missing') return true;
+        if (mdKind !== 'file' || jsonKind !== 'file') {
+          const bad = mdKind !== 'file' ? 'basis/BASIS.md' : 'basis/basis.json';
+          pushUniqueError(errors, `${bad}: unreadable or non-regular file`);
+          return false;
+        }
+        const expected = basisDigest(runDir);
+        return decisionNoteValue(latest.note, 'basis_digest') !== expected;
+      } catch (error) {
+        // basisDigest wraps unreadable/corrupt basis or sources.json into plain Error;
+        // degrade into errors[] rather than crashing the read-only projection.
+        pushUniqueError(errors, `basis/BASIS.md: ${error?.message ?? String(error)}`);
+        return false;
+      }
+    }
+    return false;
   };
   // The writer is the only authority on "may this be recorded": a type is offered
   // only when some option of it would be accepted in this state. Re-deriving the

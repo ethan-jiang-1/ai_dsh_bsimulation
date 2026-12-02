@@ -223,6 +223,10 @@ test('retry exhaustion at phase=candidates projects blocked hitl and blocked pro
   assert.equal(cand.stage, 'blocked');
   assert.deepEqual(cand.summary, { key: 'candidatesBlocked' });
   assert.deepEqual(cand.exception, { key: 'blocked' });
+
+  // Boundary: superseding an exhausted run clears pending blocked HITL so Cases groups it closed.
+  const superseded = setState(runDir, { status: 'superseded' });
+  assert.equal(pendingHitl(runDir, superseded), null);
 });
 
 test('frame_run revise, basis_authorize revise, and stale basis_digest keep pending HITL visible', () => {
@@ -253,4 +257,13 @@ test('frame_run revise, basis_authorize revise, and stale basis_digest keep pend
   // Boundary: explicit stop does not re-ask.
   writeDecisions(runFrame, ['| DEC-002 | frame_run | intake | stop | none | user | confirmed | halt |']);
   assert.equal(pendingHitl(runFrame, frameState), null);
+
+  // Boundary: corrupt basis/sources.json or directory basis/BASIS.md degrades into errors[] without throwing.
+  fs.writeFileSync(path.join(runStale, 'basis/sources.json'), '{broken', 'utf8');
+  const corruptProj = buildProjection(runStale);
+  assert.ok(corruptProj.errors.some((e) => /basis\//.test(e)), `expected basis error in projection: ${JSON.stringify(corruptProj.errors)}`);
+  fs.rmSync(path.join(runStale, 'basis/BASIS.md'));
+  fs.mkdirSync(path.join(runStale, 'basis/BASIS.md'));
+  const dirProj = buildProjection(runStale);
+  assert.ok(dirProj.errors.some((e) => /basis\/BASIS\.md/.test(e)), `expected BASIS.md dir error: ${JSON.stringify(dirProj.errors)}`);
 });
