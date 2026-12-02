@@ -57,8 +57,7 @@ node --test --test-name-pattern="BSIM_HOME without DSH_HOME is honored consisten
 ```diff
 --- a/packages/bizsim-pack/src/lib/session-log.mjs
 +++ b/packages/bizsim-pack/src/lib/session-log.mjs
-@@ -34,8 +34,8 @@ function isProbeFsError(error) {
- }
+@@ -35,6 +35,6 @@ function isProbeFsError(error) {
  
  export function sessionsRoot() {
 -  const home = configuredHome();

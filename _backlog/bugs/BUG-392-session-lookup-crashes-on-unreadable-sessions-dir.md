@@ -57,9 +57,7 @@ node --test --test-name-pattern="unreadable or non-directory sessions root degra
 ```diff
 --- a/packages/bizsim-pack/src/lib/session-log.mjs
 +++ b/packages/bizsim-pack/src/lib/session-log.mjs
-@@ -39,24 +39,12 @@ export function sessionsRoot() {
- }
- 
+@@ -42,23 +42,9 @@ export function sessionsRoot() {
  export function findSessionDir(sessionId, root = sessionsRoot()) {
 -  if (!isSessionId(sessionId)) return null;
 -  let groups;

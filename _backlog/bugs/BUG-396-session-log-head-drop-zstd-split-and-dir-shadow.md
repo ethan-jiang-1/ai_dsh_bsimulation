@@ -57,7 +57,7 @@ node --test --test-name-pattern="session-log handles missing trailing newline, c
 ```diff
 --- a/packages/bizsim-pack/src/lib/session-log.mjs
 +++ b/packages/bizsim-pack/src/lib/session-log.mjs
-@@ -295,10 +260,10 @@ function forEachSessionHeadEvent(logPath, visit) {
+@@ -295,11 +295,11 @@ function forEachSessionHeadEvent(logPath, visit) {
    let carry = '';
    let stopped = false;
    let consumed = 0;
@@ -70,7 +70,9 @@ node --test --test-name-pattern="session-log handles missing trailing newline, c
      for (const line of lines) {
        if (stopped) return;
        if (!line.trim()) continue;
-@@ -319,22 +281,18 @@ function forEachSessionHeadEvent(logPath, visit) {
+       let event;
+@@ -318,21 +318,17 @@ function forEachSessionHeadEvent(logPath, visit) {
+   // The head is all this reader may pay for: a candidate log is one of thousands on
    // a developer's home (BUG-335 measured ~4.3 GB of session history), and reading
    // each one whole to look at its first events is what made `bsim trace` take minutes.
    if (!/\.zstd$/.test(logPath)) {
