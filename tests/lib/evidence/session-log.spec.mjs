@@ -563,14 +563,19 @@ test('findWorkspaceSessions skips looping symlink and unreadable session groups 
   const sessions = path.join(home, 'sessions');
   fs.mkdirSync(sessions, { recursive: true });
 
-  // Healthy group with a matching session
+  // Healthy group with a matching session AND a session-level looping symlink (G18)
   const goodId = 'session-healthy-orphan-1';
-  const goodDir = path.join(sessions, '--zzz-good--', goodId);
+  const goodGroup = path.join(sessions, '--zzz-good--');
+  const goodDir = path.join(goodGroup, goodId);
   fs.mkdirSync(goodDir, { recursive: true });
   fs.writeFileSync(path.join(goodDir, 'session.v4.jsonl'), `${[
     { type: 'session', id: goodId, agentPreset: 'lead', cwd: workspace },
     { type: 'working-directory/change', data: { cwd: runDir } },
   ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  const sessLoopA = path.join(goodGroup, 'session-loop-a');
+  const sessLoopB = path.join(goodGroup, 'session-loop-b');
+  fs.symlinkSync(sessLoopB, sessLoopA);
+  fs.symlinkSync(sessLoopA, sessLoopB);
 
   // Looping symlink group (G18)
   const loopA = path.join(sessions, '--000-loop-a--');

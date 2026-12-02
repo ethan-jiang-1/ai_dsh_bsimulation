@@ -303,6 +303,23 @@ export function traceEvents(runDir, options = {}) {
  * session bound to a different run belongs to that run, not here. Requires
  * DSH_HOME; throws the shared actionable error when unset.
  */
+function isSessionProbeError(error) {
+  return error?.name === 'GrammarError'
+    || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code);
+}
+
+function statContainedSessionDir(root, dir) {
+  try {
+    if (!insidePath(root, dir)) return null;
+    // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/sessions entry
+    const stat = fs.statSync(dir);
+    return stat.isDirectory() ? stat : null;
+  } catch (error) {
+    if (isSessionProbeError(error)) return null;
+    throw error;
+  }
+}
+
 export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}) {
   const root = sessionsRoot();
   // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions directory
@@ -323,23 +340,13 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
       // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
       sessionIds = fs.readdirSync(groupDir);
     } catch (error) {
-      if (error?.name === 'GrammarError'
-        || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
-        continue;
-      }
+      if (isSessionProbeError(error)) continue;
       throw error;
     }
     for (const id of sessionIds) {
       const dir = path.join(groupDir, id);
-      if (!insidePath(root, dir)) continue;
-      let stat;
-      try {
-        // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/sessions entry
-        stat = fs.statSync(dir);
-      } catch {
-        continue;
-      }
-      if (!stat.isDirectory()) continue;
+      const stat = statContainedSessionDir(root, dir);
+      if (!stat) continue;
       const log = resolveSessionLog(dir);
       if (!log) continue;
       try {

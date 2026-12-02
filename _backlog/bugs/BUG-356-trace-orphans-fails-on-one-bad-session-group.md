@@ -66,7 +66,7 @@ node --test --test-name-pattern="findWorkspaceSessions skips looping symlink and
 ```diff
 --- a/packages/bizsim-pack/src/lib/trace.mjs
 +++ b/packages/bizsim-pack/src/lib/trace.mjs
-@@ -316,20 +316,10 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
+@@ -333,20 +316,20 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
    for (const group of fs.readdirSync(root)) {
      const groupDir = path.join(root, group);
@@ -77,10 +77,7 @@ node --test --test-name-pattern="findWorkspaceSessions skips looping symlink and
 -      // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
 -      sessionIds = fs.readdirSync(groupDir);
 -    } catch (error) {
--      if (error?.name === 'GrammarError'
--        || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
--        continue;
--      }
+-      if (isSessionProbeError(error)) continue;
 -      throw error;
 -    }
 -    for (const id of sessionIds) {
@@ -89,8 +86,20 @@ node --test --test-name-pattern="findWorkspaceSessions skips looping symlink and
 +    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
 +    for (const id of fs.readdirSync(groupDir)) {
        const dir = path.join(groupDir, id);
-       if (!insidePath(root, dir)) continue;
-       let stat;
+-      const stat = statContainedSessionDir(root, dir);
+-      if (!stat) continue;
++      if (!insidePath(root, dir)) continue;
++      let stat;
++      try {
++        // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/sessions entry
++        stat = fs.statSync(dir);
++      } catch {
++        continue;
++      }
++      if (!stat.isDirectory()) continue;
+       const log = resolveSessionLog(dir);
+       if (!log) continue;
+       try {
 ```
 
 ## 修复关联

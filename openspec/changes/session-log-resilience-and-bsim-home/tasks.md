@@ -22,10 +22,10 @@
 - 失败类: protocol / session-log lookup, streaming UTF-8/zstd parse, BSIM_HOME & group fault isolation (F3)
 - 选层理由: `tests/lib/evidence/session-log.spec.mjs` 直接在库与门禁边界构造真实 zstd 跨帧、无尾换行、`chmod 000`/普通文件/环链接及 `BSIM_HOME`-only 环境（<1s），并回归验证 `session-log-cost`、`trace`、`trace-run`、`session-adapter`、`publish`、`pev-contract` 与 `session-trace`。
 - 台阶: 2
-- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/lib/evidence/session-log.spec.mjs tests/lib/evidence/session-log-cost.spec.mjs tests/lib/evidence/trace.spec.mjs tests/lib/evidence/trace-run.spec.mjs tests/lib/evidence/session-adapter.e2e.mjs tests/lib/delivery/publish.spec.mjs tests/lib/gates/pev-contract.e2e.mjs tests/contracts/session-trace.spec.mjs` (98/98 pass); `pnpm verify:fast` (21/21 PASS)
+- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/contracts/module-surface.spec.mjs tests/lib/evidence/session-log.spec.mjs tests/lib/evidence/session-log-cost.spec.mjs tests/lib/evidence/trace.spec.mjs tests/lib/evidence/trace-run.spec.mjs tests/lib/evidence/session-adapter.e2e.mjs tests/lib/delivery/publish.spec.mjs tests/lib/gates/pev-contract.e2e.mjs tests/contracts/session-trace.spec.mjs` (105/105 pass); `pnpm backlog:prove-red` (`BUG-392`, `BUG-393`, `BUG-396`, `BUG-356` 4/4 RED→GREEN PASS); `pnpm verify:fast` (21/21 PASS)
 - 证据坐标: `tests/lib/evidence/session-log.spec.mjs :: unreadable or non-directory sessions root degrades cleanly across process detail, trace, publish, and trace gate`, `BSIM_HOME without DSH_HOME is honored consistently across lookup, trace, orphans, attach, and pev gate`, `session-log handles missing trailing newline, cross-frame zstd header and UTF-8, directory shadow, and empty-group shadow`, `findWorkspaceSessions skips looping symlink and unreadable session groups without losing healthy sessions`
-- 先红检查: 4/4 FAIL before implementation (`Error: ENOTDIR` in `findSessionDir`, `Error: DSH_HOME is required` in `sessionsRoot`, `1 !== 2` on trailing-newline-free child logs, `GrammarError [G18]: symlink cycle` in `findWorkspaceSessions`)
-- 未执行的检查: `pnpm backlog:prove-red` & independent review (run immediately after commit); Cluster C4 full `pnpm test:spec` (run after C4b closes)
+- 先红检查: 4/4 FAIL before implementation (`Error: ENOTDIR` in `findSessionDir`, `Error: DSH_HOME is required` in `sessionsRoot`, `1 !== 2` on trailing-newline-free child logs, `GrammarError [G18]: symlink cycle` in `findWorkspaceSessions`), verified via `pnpm backlog:prove-red`
+- 未执行的检查: Cluster C4 full `pnpm test:spec` (run after C4b closes)
 
 ## Deviation Register
 
