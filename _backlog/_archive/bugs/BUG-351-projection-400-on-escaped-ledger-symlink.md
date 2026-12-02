@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: cockpit-projection-symlink-degradation
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:11934359-aaf5-4752-bf4d-98ff02113420
+review_note: independent review PASS; backlog:prove-red BUG-351 RED then GREEN
 ---
 
 # BUG-351: an escaping decisions/DECISIONS.md symlink turns the whole /bizsim/projection into 400
