@@ -27,6 +27,29 @@ function checkRunGoal(state, summary, errors) {
   }
 }
 
+/** Collect presets of available child sessions that completed a turn with visible output. */
+function completedChildPresets(childSessions, errors) {
+  const completed = new Set();
+  for (const child of childSessions) {
+    if (child.unavailable) continue;
+    const roleLabel = child.agentPreset ?? 'unknown';
+    if (child.lastTurnOutcome !== 'end') {
+      errors.push(
+        child.lastTurnOutcome
+          ? `child session ${child.id} (${roleLabel}) last turn ended as ${child.lastTurnOutcome}, not completed`
+          : `child session ${child.id} (${roleLabel}) has no completed turn/end`,
+      );
+      continue;
+    }
+    if (!child.hasAssistantText) {
+      errors.push(`child session ${child.id} (${roleLabel}) has no assistant message`);
+      continue;
+    }
+    if (child.agentPreset) completed.add(child.agentPreset);
+  }
+  return completed;
+}
+
 export function checkTrace(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
@@ -110,12 +133,12 @@ export function checkTrace(runDir) {
     else if (!child.unavailable) errors.push(`child ${child.id}: agentPreset is missing`);
   }
   for (const child of unavailable) errors.push(`child session ${child.id} unavailable: ${child.unavailable}`);
-  const presets = new Set(childSessions.map((child) => child.agentPreset).filter(Boolean));
+  const completedPresets = completedChildPresets(childSessions, errors);
   const required = state?.run_type === 'decision_review' || state?.run_type === 'stress_test'
     ? ['analyst', 'critic', 'panelist', 'validator']
     : ['analyst', 'critic'];
   for (const preset of required) {
-    if (!presets.has(preset)) errors.push(`full run missing ${preset} child`);
+    if (!completedPresets.has(preset)) errors.push(`full run missing ${preset} child`);
   }
   const notes = [];
   if (childSessions.length > 0) notes.push(`child sessions: ${childSessions.length}`);

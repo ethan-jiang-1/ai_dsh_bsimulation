@@ -707,7 +707,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 33
+      "tests": 35
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",

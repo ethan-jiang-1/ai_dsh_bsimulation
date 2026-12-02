@@ -240,7 +240,10 @@ export function traceRun(runDir) {
     ...(children.length > 0
       ? children.map((child) => {
           const base = `- ${child.id}: preset=${child.agentPreset ?? 'unknown'} depth=${child.delegationDepth ?? '?'} label=${child.label ?? 'none'}`;
-          return child.unavailable ? `${base} unavailable: ${child.unavailable}` : base;
+          if (child.unavailable) return `${base} unavailable: ${child.unavailable}`;
+          return child.lastTurnOutcome && child.lastTurnOutcome !== 'end'
+            ? `${base} outcome=${child.lastTurnOutcome}`
+            : (!child.turnEnded ? `${base} outcome=incomplete` : base);
         })
       : ['none recorded']),
     '',
@@ -436,6 +439,10 @@ export function childSessionsForRun(runDir, leadSessionId) {
       delegationDepth: summary?.delegationDepth ?? header.delegationDepth ?? null,
       label: summary?.label ?? null,
       unavailable: error,
+      turnEnded: summary ? Boolean(summary.turnEnded) : false,
+      lastTurnOutcome: summary?.lastTurnOutcome ?? null,
+      aborted: summary?.counts?.aborted ?? 0,
+      hasAssistantText: Boolean(summary?.assistantText?.trim()),
     });
   }
   return children;

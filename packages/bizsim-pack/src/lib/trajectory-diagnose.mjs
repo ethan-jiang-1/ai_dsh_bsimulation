@@ -18,6 +18,7 @@ import { GrammarError, parseDocument, tableRows } from './document.mjs';
 import { insidePath, packRoot } from './paths.mjs';
 import { caseFiles } from './read.mjs';
 import {
+  classifyTurnEnd,
   findSessionDir,
   isSessionId,
   readEvents,
@@ -249,11 +250,15 @@ function applyLifecycleEvent(acc, type, data, time) {
   } else if (type === 'step/end') {
     acc.steps += 1;
     acc.openStepTime = null;
-  } else if (type === 'turn/end') {
-    acc.turns += 1;
-    acc.turnEnded = true;
-  } else if (type === 'turn/failed' || type === 'turn/aborted') {
-    acc.aborted += 1;
+  } else if (type === 'turn/end' || type === 'turn/failed' || type === 'turn/aborted') {
+    const turn = classifyTurnEnd(type, data);
+    if (turn?.completed) {
+      acc.turns += 1;
+      acc.turnEnded = true;
+    } else {
+      acc.aborted += 1;
+      acc.turnEnded = false;
+    }
   } else if (type === 'llm/retry') {
     acc.retries += 1;
   }

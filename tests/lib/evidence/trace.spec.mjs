@@ -6,6 +6,8 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { attachSession, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -532,4 +534,193 @@ test('trace gate rejects a session whose assistant/message contains only reasoni
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /assistant/i);
+});
+
+test('DSH v4 turn/end with error, aborted, max-tokens, or interrupted reason fails trace and records aborted in diagnosis', () => {
+  const cases = [
+    {
+      label: 'error',
+      reason: { kind: 'error', error: { code: 'AUTH', status: 401, message: 'unauthorized' } },
+      expectedOutcome: 'error',
+      detailPattern: /error.*AUTH 401/,
+    },
+    {
+      label: 'aborted',
+      reason: { kind: 'aborted', reason: { kind: 'user' } },
+      expectedOutcome: 'aborted',
+      detailPattern: /aborted.*user/,
+    },
+    {
+      label: 'max-tokens',
+      reason: { kind: 'max-tokens' },
+      expectedOutcome: 'max-tokens',
+      detailPattern: /max-tokens/,
+    },
+    {
+      label: 'interrupted',
+      reason: { kind: 'interrupted' },
+      expectedOutcome: 'interrupted',
+      detailPattern: /interrupted/,
+    },
+  ];
+
+  for (const item of cases) {
+    const runDir = freshRun();
+    const workspace = path.dirname(runDir);
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-v4-turn-end-${item.label}-`));
+    const leadId = 'session-missing-0001';
+    const dir = path.join(home, 'sessions', '--group--', leadId);
+    fs.mkdirSync(dir, { recursive: true });
+    const logPath = path.join(dir, 'session.v4.jsonl');
+    const events = [
+      { type: 'session', id: leadId, agentPreset: 'lead', cwd: workspace },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+      { type: 'turn/start', seq: 1, time: 1000, data: { turn: 1 } },
+      { type: 'llm/retry', seq: 2, time: 1500, data: { attempt: 1, reason: 'stream_disconnect' } },
+      { type: 'assistant/message', seq: 3, time: 2000, data: { message: { content: [{ type: 'text', text: 'Partial output before failure' }] } } },
+      { type: 'turn/end', seq: 4, time: 2500, data: { turn: 1, reason: item.reason } },
+    ];
+    fs.writeFileSync(logPath, `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+    writeQuickReviewChildren(home, workspace, runDir);
+
+    const summary = summarizeSessionLog(logPath);
+    assert.equal(summary.lastTurnOutcome, item.expectedOutcome, `${item.label}: lastTurnOutcome`);
+    assert.equal(summary.turnEnded, false, `${item.label}: turnEnded must be false`);
+    assert.equal(summary.counts.aborted, 1, `${item.label}: counts.aborted must be 1`);
+
+    const gate = withHome(home, () => runGate(runDir, 'trace'));
+    assert.equal(gate.ok, false, `${item.label}: trace gate must fail`);
+    assert.match(gate.errors.join('; '), new RegExp(item.expectedOutcome));
+
+    const diag = diagnoseRun(runDir, { home });
+    assert.ok(diag.totals.aborted >= 1, `${item.label}: diagnoseRun totals.aborted must be >= 1`);
+    assert.equal(diag.sessions[0].turnEnded, false, `${item.label}: diagnoseRun lead.turnEnded must be false`);
+
+    const rows = withHome(home, () => traceEvents(runDir));
+    const endRow = rows.find((r) => r.type === 'turn/end');
+    const retryRow = rows.find((r) => r.type === 'llm/retry');
+    assert.match(endRow?.detail ?? '', item.detailPattern, `${item.label}: turn/end timeline detail`);
+    assert.match(retryRow?.detail ?? '', /attempt 1.*stream_disconnect/, `${item.label}: llm/retry timeline detail`);
+
+    if (item.label === 'error') {
+      withHome(home, () => freezeTraceSummary(runDir));
+      const frozen = readTraceSummary(runDir);
+      assert.equal(frozen.summary.lastTurnOutcome, 'error');
+      assert.equal(frozen.summary.counts.aborted, 1);
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+
+  // Boundary: explicit DSH v4 `reason: { kind: 'completed' }` passes trace and records 0 aborted.
+  const okRunDir = freshRun();
+  const okWorkspace = path.dirname(okRunDir);
+  const okHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-v4-turn-end-ok-'));
+  const okDir = path.join(okHome, 'sessions', '--group--', 'session-missing-0001');
+  fs.mkdirSync(okDir, { recursive: true });
+  const okLog = path.join(okDir, 'session.v4.jsonl');
+  fs.writeFileSync(okLog, `${[
+    { type: 'session', id: 'session-missing-0001', agentPreset: 'lead', cwd: okWorkspace },
+    { type: 'working-directory/change', data: { cwd: okRunDir } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } },
+    { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  writeQuickReviewChildren(okHome, okWorkspace, okRunDir);
+  const okSummary = summarizeSessionLog(okLog);
+  assert.equal(okSummary.lastTurnOutcome, 'end');
+  assert.equal(okSummary.turnEnded, true);
+  assert.equal(okSummary.counts.aborted, 0);
+  const okGate = withHome(okHome, () => runGate(okRunDir, 'trace'));
+  assert.equal(okGate.ok, true, okGate.errors.join('; '));
+  const okDiag = diagnoseRun(okRunDir, { home: okHome });
+  assert.equal(okDiag.totals.aborted, 0);
+  fs.rmSync(okHome, { recursive: true, force: true });
+  fs.rmSync(okWorkspace, { recursive: true, force: true });
+});
+
+test('trace gate rejects crashed, stalled, and zero-output child subagents instead of satisfying required roles', () => {
+  const makeDecisionReview = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-child-fail-'));
+    const runDir = path.join(root, 'runs', 'case-review');
+    initRun({ runDir, bpPath: bp, runType: 'decision_review' });
+    withHome(undefined, () => attachSession(runDir, 'session-missing-0001'));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-child-fail-'));
+    const childIds = ['session-analyst-0001', 'session-critic-0001', 'session-panelist-0001', 'session-validator-0001'];
+    writeSessionLog(home, 'session-missing-0001', root, runDir, { catalogs: childIds });
+    return { root, runDir, home };
+  };
+
+  const writeRawChild = (home, id, preset, workspace, runDir, tailEvents) => {
+    const dir = path.join(home, 'sessions', '--group--', id);
+    fs.mkdirSync(dir, { recursive: true });
+    const events = [
+      { type: 'session', id, agentPreset: preset, cwd: workspace, parentSession: 'session-missing-0001', origin: 'subagent', delegationDepth: 1 },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      ...tailEvents,
+    ];
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  };
+
+  // Case A: all 4 children crash with DSH v4 error turn/end and zero assistant output.
+  const crashed = makeDecisionReview();
+  try {
+    for (const preset of ['analyst', 'critic', 'panelist', 'validator']) {
+      writeRawChild(crashed.home, `session-${preset}-0001`, preset, crashed.root, crashed.runDir, [
+        { type: 'turn/start', data: { turn: 1 } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'error', error: { code: 'AUTH', status: 401 } } } },
+      ]);
+    }
+    const res = withHome(crashed.home, () => runGate(crashed.runDir, 'trace'));
+    assert.equal(res.ok, false, 'crashed child subagents must fail trace gate');
+    const joined = res.errors.join('; ');
+    assert.match(joined, /session-analyst-0001.*error/);
+    assert.match(joined, /full run missing analyst child/);
+    assert.match(joined, /full run missing validator child/);
+  } finally {
+    fs.rmSync(crashed.home, { recursive: true, force: true });
+    fs.rmSync(crashed.root, { recursive: true, force: true });
+  }
+
+  // Case B: analyst stalls permanently with no turn/end while the other 3 complete normally.
+  const stalled = makeDecisionReview();
+  try {
+    writeRawChild(stalled.home, 'session-analyst-0001', 'analyst', stalled.root, stalled.runDir, [
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'step/start', data: { turn: 1, step: 1 } },
+    ]);
+    for (const preset of ['critic', 'panelist', 'validator']) {
+      writeRawChild(stalled.home, `session-${preset}-0001`, preset, stalled.root, stalled.runDir, [
+        { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: `${preset} done` }] } } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ]);
+    }
+    const res = withHome(stalled.home, () => runGate(stalled.runDir, 'trace'));
+    assert.equal(res.ok, false, 'stalled child subagent must fail trace gate');
+    const joined = res.errors.join('; ');
+    assert.match(joined, /session-analyst-0001.*no completed turn\/end/);
+    assert.match(joined, /full run missing analyst child/);
+
+    // Case C: analyst completes turn/end with reasoning-only (zero visible output).
+    writeRawChild(stalled.home, 'session-analyst-0001', 'analyst', stalled.root, stalled.runDir, [
+      { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'hidden' }] } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+    const zeroOut = withHome(stalled.home, () => runGate(stalled.runDir, 'trace'));
+    assert.equal(zeroOut.ok, false, 'zero-output child subagent must fail trace gate');
+    assert.match(zeroOut.errors.join('; '), /session-analyst-0001.*no assistant message/);
+    assert.match(zeroOut.errors.join('; '), /full run missing analyst child/);
+
+    // Boundary: when analyst finishes with visible output + completed turn/end, trace gate passes.
+    writeRawChild(stalled.home, 'session-analyst-0001', 'analyst', stalled.root, stalled.runDir, [
+      { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'analyst done' }] } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+    const ok = withHome(stalled.home, () => runGate(stalled.runDir, 'trace'));
+    assert.equal(ok.ok, true, ok.errors.join('; '));
+  } finally {
+    fs.rmSync(stalled.home, { recursive: true, force: true });
+    fs.rmSync(stalled.root, { recursive: true, force: true });
+  }
 });

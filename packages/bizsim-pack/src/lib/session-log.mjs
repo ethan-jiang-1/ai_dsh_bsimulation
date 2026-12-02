@@ -388,6 +388,44 @@ const TIMELINE_TYPES = new Set([
   'user/message', 'deliverables/presented',
 ]);
 
+/**
+ * Single-owner classifier for DSH v4 `turn/end` (`data.reason.kind`) and
+ * legacy synthetic `turn/failed` / `turn/aborted` events.
+ * Upstream `TurnEndReasonMap`: completed | aborted | blocked | error | max-tokens | interrupted | forked.
+ */
+export function classifyTurnEnd(type, data) {
+  if (type === 'turn/failed') return { outcome: 'failed', completed: false, aborted: true, detail: 'failed' };
+  if (type === 'turn/aborted') return { outcome: 'aborted', completed: false, aborted: true, detail: 'aborted' };
+  if (type !== 'turn/end') return null;
+  const reason = data && typeof data === 'object' ? data.reason : null;
+  const kind = reason && typeof reason === 'object' && typeof reason.kind === 'string'
+    ? reason.kind
+    : (typeof reason === 'string' ? reason : null);
+  if (!kind || kind === 'completed') {
+    return { outcome: 'end', completed: true, aborted: false, detail: kind ?? '' };
+  }
+  if (kind === 'error') {
+    const err = reason?.error && typeof reason.error === 'object' ? reason.error : null;
+    const head = `${typeof err?.code === 'string' ? err.code : ''}${Number.isInteger(err?.status) ? ` ${err.status}` : ''}`.trim();
+    const msg = typeof err?.message === 'string' ? err.message.trim() : '';
+    const info = [head, msg].filter(Boolean).join(': ').slice(0, 140);
+    return { outcome: 'error', completed: false, aborted: true, detail: info ? `error (${info})` : 'error' };
+  }
+  if (kind === 'aborted') {
+    const cause = typeof reason?.reason?.kind === 'string' ? reason.reason.kind : '';
+    return { outcome: 'aborted', completed: false, aborted: true, detail: cause ? `aborted (${cause})` : 'aborted' };
+  }
+  return { outcome: kind, completed: false, aborted: true, detail: kind };
+}
+
+function retryDetail(data) {
+  const attempt = Number.isInteger(data?.attempt) ? `attempt ${data.attempt}` : '';
+  const reason = typeof data?.reason === 'string'
+    ? data.reason
+    : (typeof data?.error?.code === 'string' ? data.error.code : '');
+  return [attempt, reason].filter(Boolean).join(' ').slice(0, 160);
+}
+
 /** Compact event timeline for reproducing a symptom without a model call. */
 export function sessionTimeline(logPath, { limit = 50 } = {}) {
   const rows = [];
@@ -414,6 +452,10 @@ export function sessionTimeline(logPath, { limit = 50 } = {}) {
     }
     if (type === 'team/member') detail = String(data.member?.name ?? data.name ?? '');
     if (type === 'session') detail = String(event.cwd ?? '');
+    if (type === 'turn/end' || type === 'turn/failed' || type === 'turn/aborted') {
+      detail = classifyTurnEnd(type, data)?.detail ?? '';
+    }
+    if (type === 'llm/retry') detail = retryDetail(data);
     rows.push({ type, time: event.time ?? null, detail });
     if (rows.length > limit) rows.shift();
   });
@@ -487,13 +529,12 @@ export function summarizeSessionLog(logPath) {
       if (assistantText.length > MAX_SUMMARY_TEXT) assistantText = assistantText.slice(-MAX_SUMMARY_TEXT);
       if (text) lastAssistant = text.slice(0, 240);
     }
-    if (type === 'turn/end') {
-      turnEnded = true;
-      lastTurnOutcome = 'end';
-    } else if (type === 'turn/failed') {
-      lastTurnOutcome = 'failed';
-    } else if (type === 'turn/aborted') {
-      lastTurnOutcome = 'aborted';
+    const turn = classifyTurnEnd(type, data);
+    if (turn) {
+      lastTurnOutcome = turn.outcome;
+      turnEnded = turn.completed;
+      if (turn.completed) counts.turns += 1;
+      else counts.aborted += 1;
     }
     if (type === 'tool/result' && data.message?.isError === true) {
       counts.toolErrors += 1;
@@ -501,9 +542,7 @@ export function summarizeSessionLog(logPath) {
       if (text) lastError = text.slice(0, 240);
     }
     if (type === 'llm/retry') counts.retries += 1;
-    if (type === 'turn/failed' || type === 'turn/aborted') counts.aborted += 1;
     if (/approval|permission/.test(type)) counts.permissions += 1;
-    if (type === 'turn/end') counts.turns += 1;
     if (type === 'step/end') counts.steps += 1;
     if (type === 'team/member') counts.teamMembers += 1;
     recordCatalogChild(type, data, catalogChildren);
