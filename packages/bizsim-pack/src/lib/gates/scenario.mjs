@@ -1,22 +1,23 @@
 import path from 'node:path';
-import { computeMetric, numericBasisValues } from '../calc.mjs';
+import { computeMetric, numericBasisValues, parseStrictNumeric } from '../calc.mjs';
 import { isPlaceholderText } from '../document.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
-import { columnIndex, sectionContentLines, sectionTable } from '../md.mjs';
+import { sectionContentLines, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
 const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'];
 
-function exactColumn(headers, name) {
-  return headers.indexOf(name);
+function exactColumn(headers, ...names) {
+  for (const name of names) {
+    const index = headers.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return -1;
 }
 
 function numberFrom(value) {
-  const text = String(value ?? '').replaceAll(',', '').trim();
-  if (text === '') return null;
-  const number = Number(text);
-  return Number.isFinite(number) ? number : null;
+  return parseStrictNumeric(value);
 }
 
 function basisValues(runDir, errors) {
@@ -43,6 +44,11 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
   if (!entry) {
     errors.push(`derived metric ${id} has no scenarios/model.json entry`);
     return;
+  }
+  const jsonRef = typeof entry.formula_ref === 'string' ? entry.formula_ref.trim() : '';
+  if (!jsonRef) errors.push(`derived metric ${id} model.json has no formula_ref`);
+  else if (ref && jsonRef !== ref) {
+    errors.push(`derived metric ${id} model.json formula_ref ${jsonRef} != Markdown ${ref}`);
   }
   const inputs = entry.inputs;
   if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs) || Object.keys(inputs).length === 0) {
@@ -76,6 +82,10 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
   }
   const unit = String(row[columns.unit] ?? '').trim();
   if (unit !== computed.unit) errors.push(`derived metric ${id} unit ${unit || 'missing'} != ${computed.unit}`);
+  const jsonUnit = typeof entry.unit === 'string' ? entry.unit.trim() : '';
+  if (jsonUnit !== computed.unit) {
+    errors.push(`derived metric ${id} model.json unit ${jsonUnit || 'missing'} != ${computed.unit}`);
+  }
   const markdownOutput = numberFrom(row[columns.output]);
   if (markdownOutput === null) errors.push(`derived metric ${id} output is not numeric`);
   else if (markdownOutput !== computed.value) {
@@ -188,6 +198,67 @@ function checkDerivedLegacy(text, errors) {
   }
 }
 
+function checkDriverTree(text, errors) {
+  const drivers = sectionTable(text, 'Driver Tree');
+  if (!drivers) {
+    errors.push('missing ## Driver Tree table');
+    return;
+  }
+  const idCol = exactColumn(drivers.headers, 'driver_id');
+  const formulaCol = exactColumn(drivers.headers, 'formula', 'formula / relation', 'formula/relation');
+  const refsCol = exactColumn(drivers.headers, 'input_basis_refs');
+  if (formulaCol < 0 || refsCol < 0) {
+    errors.push('Driver Tree needs formula and input_basis_refs columns');
+    return;
+  }
+  const rows = drivers.data.filter((row) => row.some((cell) => cell !== ''));
+  if (rows.length === 0) errors.push('Driver Tree has no driver rows');
+  for (const row of rows) {
+    const name = idCol >= 0 && row[idCol] ? row[idCol] : '?';
+    if (!row[formulaCol]) errors.push(`driver ${name} has no formula`);
+    if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`);
+  }
+}
+
+function checkScenarioMatrix(text, errors) {
+  const matrix = sectionTable(text, 'Scenario Matrix');
+  if (!matrix) {
+    errors.push('missing ## Scenario Matrix table');
+    return;
+  }
+  const scenarioCol = exactColumn(matrix.headers, 'scenario');
+  const triggerCol = exactColumn(matrix.headers, 'trigger');
+  const ownerCol = exactColumn(matrix.headers, 'human_owner');
+  const reasonCol = exactColumn(matrix.headers, 'no_alternative_reason');
+  if (scenarioCol < 0 || triggerCol < 0 || ownerCol < 0) {
+    errors.push('Scenario Matrix needs scenario, trigger, and human_owner columns');
+    return;
+  }
+  const rows = matrix.data.filter((row) => row.some((cell) => cell !== ''));
+  const names = rows.map((row) => (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase());
+  const seenNames = new Set();
+  for (const name of names) {
+    if (!name) continue;
+    if (seenNames.has(name)) errors.push(`Scenario Matrix has duplicate scenario row: ${name}`);
+    else seenNames.add(name);
+  }
+  if (!seenNames.has('base')) errors.push('Scenario Matrix has no base row');
+  if (seenNames.size === 1 && seenNames.has('base')) {
+    if (reasonCol < 0) errors.push('base-only Scenario Matrix needs a no_alternative_reason column');
+    else {
+      const reason = String(rows[0]?.[reasonCol] ?? '').trim();
+      if (!reason || isPlaceholderReason(reason)) {
+        errors.push('base-only Scenario Matrix needs a non-placeholder no_alternative_reason value');
+      }
+    }
+  }
+  rows.forEach((row, index) => {
+    const name = names[index] || `row ${index + 1}`;
+    if (!row[triggerCol]) errors.push(`scenario ${name} has no trigger`);
+    if (!row[ownerCol]) errors.push(`scenario ${name} has no human_owner`);
+  });
+}
+
 export function checkScenario(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
@@ -203,55 +274,9 @@ export function checkScenario(runDir) {
   }
   const v6 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 6;
 
-  const drivers = sectionTable(text, 'Driver Tree');
-  if (!drivers) {
-    errors.push('missing ## Driver Tree table');
-  } else {
-    const idCol = columnIndex(drivers.headers, 'driver_id');
-    const formulaCol = columnIndex(drivers.headers, 'formula');
-    const refsCol = columnIndex(drivers.headers, 'input_basis_refs');
-    if (formulaCol < 0 || refsCol < 0) {
-      errors.push('Driver Tree needs formula and input_basis_refs columns');
-    } else {
-      const rows = drivers.data.filter((row) => row.some((cell) => cell !== ''));
-      if (rows.length === 0) errors.push('Driver Tree has no driver rows');
-      for (const row of rows) {
-        const name = idCol >= 0 && row[idCol] ? row[idCol] : '?';
-        if (!row[formulaCol]) errors.push(`driver ${name} has no formula`);
-        if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`);
-      }
-    }
-  }
-
+  checkDriverTree(text, errors);
   if (v6) checkDerivedV6(runDir, text, errors);
   else checkDerivedLegacy(text, errors);
-
-  const matrix = sectionTable(text, 'Scenario Matrix');
-  if (!matrix) {
-    errors.push('missing ## Scenario Matrix table');
-  } else {
-    const scenarioCol = columnIndex(matrix.headers, 'scenario');
-    const triggerCol = columnIndex(matrix.headers, 'trigger');
-    const ownerCol = columnIndex(matrix.headers, 'human_owner');
-    const reasonCol = exactColumn(matrix.headers, 'no_alternative_reason');
-    if (scenarioCol < 0 || triggerCol < 0 || ownerCol < 0) {
-      errors.push('Scenario Matrix needs scenario, trigger, and human_owner columns');
-    } else {
-      const rows = matrix.data.filter((row) => row.some((cell) => cell !== ''));
-      const names = rows.map((row) => (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase());
-      if (!names.includes('base')) errors.push('Scenario Matrix has no base row');
-      if (rows.length === 1) {
-        if (reasonCol < 0) errors.push('base-only Scenario Matrix needs a no_alternative_reason column');
-        else if (!String(rows[0][reasonCol] ?? '').trim()) {
-          errors.push('base-only Scenario Matrix needs a no_alternative_reason value');
-        }
-      }
-      rows.forEach((row, index) => {
-        const name = names[index] || `row ${index + 1}`;
-        if (!row[triggerCol]) errors.push(`scenario ${name} has no trigger`);
-        if (!row[ownerCol]) errors.push(`scenario ${name} has no human_owner`);
-      });
-    }
-  }
+  checkScenarioMatrix(text, errors);
   return { ok: errors.length === 0, errors };
 }

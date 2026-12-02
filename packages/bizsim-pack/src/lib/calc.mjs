@@ -36,15 +36,36 @@ export const FORMULAS = {
   },
 };
 
-/** Numeric Basis values only; rules, statements, and gaps are skipped. */
+const STRICT_DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const EN_THOUSANDS_DECIMAL = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+
+/**
+ * Single-owner strict decimal parser (BUG-343, BUG-421).
+ * Accepts finite JS numbers and canonical decimal or English thousands-grouped
+ * strings (`1234.56`, `1,234.56`), failing closed (`null`) on booleans, arrays,
+ * objects, non-decimal radix literals (`0x10`, `0o10`, `0b10`), and ambiguous
+ * European comma-decimal strings (`1.234,56`, `12,34`).
+ */
+export function parseStrictNumeric(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  let normalized = null;
+  if (STRICT_DECIMAL.test(trimmed)) normalized = trimmed;
+  else if (EN_THOUSANDS_DECIMAL.test(trimmed)) normalized = trimmed.replaceAll(',', '');
+  if (normalized === null) return null;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Numeric Basis values only; rules, statements, gaps, and invalid/ambiguous types are skipped. */
 export function numericBasisValues(items) {
   const values = new Map();
   for (const item of items ?? []) {
     if (!item || typeof item.basis_id !== 'string') continue;
-    const text = String(item.value ?? '').replaceAll(',', '').trim();
-    if (text === '') continue;
-    const number = Number(text);
-    if (Number.isFinite(number)) values.set(item.basis_id, number);
+    const number = parseStrictNumeric(item.value);
+    if (number !== null) values.set(item.basis_id, number);
   }
   return values;
 }
@@ -52,18 +73,6 @@ export function numericBasisValues(items) {
 /** Round to the formula's declared precision; the gate and CLI share this. */
 function roundMetric(value, decimals) {
   return Number(Number(value).toFixed(decimals));
-}
-
-/** Reject JS implicit numeric coercion (`null`, blanks, booleans, arrays, objects). */
-function parseStrictNumeric(raw) {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (trimmed === '') return null;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : null;
-  }
-  return null;
 }
 
 /**

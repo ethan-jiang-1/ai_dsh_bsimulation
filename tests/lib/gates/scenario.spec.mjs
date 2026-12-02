@@ -297,3 +297,46 @@ test('non-SaaS CNY case passes scenario gate honestly without fabricating bogus 
   write(runDir, baseMd, { ...honestModel, derived: MODEL.derived });
   assert.equal(runGate(runDir, 'scenario').ok, false, 'contradicting non-empty model.derived with empty table must fail');
 });
+
+test('scenario gate checks model formula_ref and unit, rejects not-prefixed columns, duplicate base rows, and placeholder no_alternative_reason', () => {
+  // BUG-422 #1: model.json formula_ref & unit drift against Markdown / registry must fail
+  const runDir = freshRun();
+  write(runDir, FILLED, {
+    ...MODEL,
+    derived: [{ ...MODEL.derived[0], formula_ref: 'calc.BOGUS.v999', unit: 'JPY' }],
+  });
+  const driftRes = runGate(runDir, 'scenario');
+  assert.equal(driftRes.ok, false, 'model.json formula_ref/unit drift must fail');
+  assert.match(driftRes.errors.join('; '), /model\.json formula_ref/);
+  assert.match(driftRes.errors.join('; '), /model\.json unit/);
+
+  // BUG-422 #2: CHARTER §3 not_<column> anti-pattern in Driver Tree and Scenario Matrix must fail
+  write(
+    runDir,
+    FILLED
+      .replace('| driver_id | formula / relation | input_basis_refs |', '| driver_id | not_formula | not_input_basis_refs |')
+      .replace('| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner |', '| not_scenario | purpose | key_drivers | outputs | sensitivity | not_trigger | non_human_owner |'),
+  );
+  const notColRes = runGate(runDir, 'scenario');
+  assert.equal(notColRes.ok, false, 'not_<column> headers must fail scenario gate');
+  assert.match(notColRes.errors.join('; '), /Driver Tree needs formula and input_basis_refs columns/);
+  assert.match(notColRes.errors.join('; '), /Scenario Matrix needs scenario, trigger, and human_owner columns/);
+
+  // BUG-422 #3a: duplicate base rows without any alternative scenario must fail
+  const dupBase = FILLED.replace(
+    '| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |',
+    '| base | duplicate base | D1 | 100 | none | cash < 0 | founder |  |',
+  );
+  write(runDir, dupBase);
+  const dupRes = runGate(runDir, 'scenario');
+  assert.equal(dupRes.ok, false, 'duplicate base rows with no alternative must fail');
+  assert.match(dupRes.errors.join('; '), /duplicate|no_alternative_reason/i);
+
+  // BUG-422 #3b: base-only Scenario Matrix with placeholder no_alternative_reason must fail
+  const baseOnly = FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |\n', '');
+  for (const badReason of ['TBD', 'TBD.', '-', '待定', '待定。']) {
+    write(runDir, baseOnly.replace('| founder |  |', `| founder | ${badReason} |`));
+    const res = runGate(runDir, 'scenario');
+    assert.equal(res.ok, false, `placeholder no_alternative_reason "${badReason}" must fail`);
+  }
+});

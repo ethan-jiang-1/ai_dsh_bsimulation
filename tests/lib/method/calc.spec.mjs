@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { computeMetric, FORMULAS, numericBasisValues } from '../../../packages/bizsim-pack/src/lib/calc.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.mjs';
 
 test('the registered formulas compute their declared values', () => {
   assert.equal(computeMetric('calc.revenue.v1', { customers: 2, arpu: 10 }).value, 20);
@@ -60,4 +64,73 @@ test('computeMetric rejects null, empty string, boolean, and array parameters as
     );
   }
   assert.equal(computeMetric('calc.revenue.v1', { customers: 0, arpu: '10' }).value, 0);
+});
+
+test('numericBasisValues and scenario gate fail closed on European comma-decimal format instead of silently rescaling', () => {
+  // BUG-343: 1.234,56 must fail closed (not rescale 1000x to 1.23456), while 1,234.56 and 1234.56 parse accurately
+  const values = numericBasisValues([
+    { basis_id: 'B-EN-THOUSANDS', value: '1,234.56' },
+    { basis_id: 'B-PLAIN', value: '1234.56' },
+    { basis_id: 'B-EU-FULL', value: '1.234,56' },
+    { basis_id: 'B-EU-SHORT', value: '12,34' },
+    { basis_id: 'B-BAD-GROUP', value: '1,23,456' },
+  ]);
+  assert.equal(values.get('B-EN-THOUSANDS'), 1234.56);
+  assert.equal(values.get('B-PLAIN'), 1234.56);
+  assert.equal(values.has('B-EU-FULL'), false, '1.234,56 must not silently parse as 1.23456');
+  assert.equal(values.has('B-EU-SHORT'), false, '12,34 must not silently parse as 1234');
+  assert.equal(values.has('B-BAD-GROUP'), false, 'malformed thousands grouping 1,23,456 must be rejected');
+
+  // End-to-end scenario gate: a 1000x-rescaled copied output must NOT pass scenario gate
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  const basisFile = path.join(runDir, 'basis/basis.json');
+  const basis = JSON.parse(fs.readFileSync(basisFile, 'utf8'));
+  basis.items[0].value = '1.234,56';
+  fs.writeFileSync(basisFile, `${JSON.stringify(basis, null, 2)}\n`, 'utf8');
+  const res = runGate(runDir, 'scenario');
+  assert.equal(res.ok, false, 'scenario gate must fail closed when basis uses European comma-decimal 1.234,56');
+  assert.match(res.errors.join('; '), /missing or non-numeric/);
+});
+
+test('numericBasisValues, computeMetric, and scenario gate reject JSON arrays and hex strings', () => {
+  // BUG-421: JSON arrays ([100], [10, 20]) and non-decimal literals (0x10, 0o10, 0b10) must be rejected everywhere
+  const values = numericBasisValues([
+    { basis_id: 'B-ARR1', value: [100] },
+    { basis_id: 'B-ARR2', value: [10, 20] },
+    { basis_id: 'B-HEX', value: '0x10' },
+    { basis_id: 'B-OCT', value: '0o10' },
+    { basis_id: 'B-BIN', value: '0b10' },
+    { basis_id: 'B-BOOL', value: true },
+    { basis_id: 'B-OK', value: '100' },
+  ]);
+  for (const badId of ['B-ARR1', 'B-ARR2', 'B-HEX', 'B-OCT', 'B-BIN', 'B-BOOL']) {
+    assert.equal(values.has(badId), false, `${badId} must be rejected by numericBasisValues`);
+  }
+  assert.equal(values.get('B-OK'), 100);
+
+  for (const badRaw of ['0x10', '0o10', '0b10', [10, 20], [100]]) {
+    assert.throws(
+      () => computeMetric('calc.revenue.v1', { customers: badRaw, arpu: 50 }),
+      /not numeric/,
+      `computeMetric must reject ${JSON.stringify(badRaw)}`,
+    );
+  }
+
+  // Scenario gate must reject array/hex in basis.json and in model.json output
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  const basisFile = path.join(runDir, 'basis/basis.json');
+  const basis = JSON.parse(fs.readFileSync(basisFile, 'utf8'));
+  basis.items[0].value = [10, 20];
+  fs.writeFileSync(basisFile, `${JSON.stringify(basis, null, 2)}\n`, 'utf8');
+  const arrGate = runGate(runDir, 'scenario');
+  assert.equal(arrGate.ok, false, 'scenario gate must reject array [10, 20] in basis.json');
+
+  basis.items[0].value = '0x10';
+  fs.writeFileSync(basisFile, `${JSON.stringify(basis, null, 2)}\n`, 'utf8');
+  const hexGate = runGate(runDir, 'scenario');
+  assert.equal(hexGate.ok, false, 'scenario gate must reject hex string 0x10 in basis.json');
 });

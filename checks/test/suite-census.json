@@ -775,7 +775,7 @@
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 15
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
@@ -823,7 +823,7 @@
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 9
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
