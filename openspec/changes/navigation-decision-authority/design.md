@@ -23,9 +23,9 @@
    - Move `DECISION_OPTIONS`, `DECISION_PHASES`, `dispositionPhaseRejection`, and `decisionRejection` into `packages/bizsim-pack/src/lib/decisions.mjs` and re-export them from `packages/bizsim-pack/src/lib/ledger.mjs`.
    - Accept an optional 5th parameter `{ route = undefined }` in `decisionRejection(runDir, state, type, option, { route } = {})` so pure callers (`nextAction`/`phaseSkill`) pass `{ route: facts.reviewRoute ?? null }` without touching the filesystem while `runDir`-backed callers (`ledger.mjs`, `projection.mjs`) behave identically.
 2. **Compass reader (`navigation.mjs`):**
-   - Add `acceptedOptions(state, type, facts)` filtering `DECISION_OPTIONS[type]` through `decisionRejection(null, state, type, opt, { route: facts.reviewRoute ?? null }) === null`.
-   - On `state.status === 'blocked'`: format `Record block_disposition ${acceptedOptions(state, 'block_disposition', facts).join('|')}.` → `Record block_disposition resume|supersede.`.
-   - On `state.phase === 'reviewed'`: allow the H2 / `'deliver'` / `target: 'closed'` branch on `facts.candidateDisposition` ONLY when `acceptedOptions(state, 'candidate_disposition', facts).length > 0`.
+   - Add `acceptedDecisionOptions(state, type, facts)` filtering `DECISION_OPTIONS[type]` through `decisionRejection(null, state, type, opt, { route: facts.reviewRoute ?? null }) === null`.
+   - On `state.status === 'blocked'`: format `Record block_disposition ${acceptedDecisionOptions(state, 'block_disposition', facts).join('|')}.` → `Record block_disposition resume|supersede.` (falling back to `'Terminal; no further action.'` if `options.length === 0`, e.g. `closed` + `blocked`).
+   - On `state.phase === 'reviewed'`: allow the H2 / `'deliver'` / `target: 'closed'` branch on `facts.candidateDisposition` ONLY when `acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0`.
 
 ## Alternatives
 

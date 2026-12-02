@@ -17,7 +17,7 @@
 - Move the pure `DECISION_OPTIONS`, `DECISION_PHASES`, and `decisionRejection` predicate (with optional `{ route }` override for pure callers) into `packages/bizsim-pack/src/lib/decisions.mjs` and re-export them verbatim from `packages/bizsim-pack/src/lib/ledger.mjs` (zero circular import with `state.mjs`, zero module-surface drift).
 - Route `navigation.mjs::nextAction`, `phaseSkill`, and `reviewedGate` through `decisionRejection` / `DECISION_OPTIONS`.
 - Add `tests/lib/run/navigation.spec.mjs` (`BUG-357` permanent regression), align `tests/lib/run/navigation.e2e.mjs:35`, and refresh `checks/test/suite-census.json`.
-- 明确不做：Cockpit projection/process/consistency fixes (`BUG-369..377`) are handled in the companion Cluster C2b change.
+- 明确不做：Cockpit projection/process/consistency fixes (`BUG-369..377`) are handled in the companion Cluster C2b change; static CLI pending-block stderr prompts in `scripts/bsim/commands/lifecycle.mjs:134` and `ledger.mjs:68` were swept and kept out of scope for `navigation.mjs` compass derivation.
 
 ## Capabilities
 

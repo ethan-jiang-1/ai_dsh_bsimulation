@@ -108,7 +108,7 @@ export function nextAction(state, facts = {}) {
   }
   if (state.status === 'blocked') {
     const options = acceptedDecisionOptions(state, 'block_disposition', facts);
-    return `Record block_disposition ${options.join('|')}.`;
+    return options.length > 0 ? `Record block_disposition ${options.join('|')}.` : 'Terminal; no further action.';
   }
   if (state.status === 'superseded') return 'Terminal; no further action.';
   if (state.phase === 'intake') {

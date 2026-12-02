@@ -9,7 +9,8 @@ fix: navigation-decision-authority
 
 ## 症状
 
-<!-- 观察到的输出 vs 契约要求的输出；引用被违反的 spec/CHARTER/test 行。不在此处诊断。 -->
+- **实际输出**：在已 `blocked` 的案件上，`bsim status` / `CURRENT.md`（`navigation.mjs::nextAction`）输出 `Record block_disposition block|resume|supersede.`，诱导用户记录被写者立刻拒绝的 `block`（`run is already blocked`）；在 `decision_review` 且 `phase=reviewed`、`review_route=candidates` 且账本含遗留 `candidate_disposition` 的案件上，`nextAction` 输出 `H2: record candidate_disposition; write FINAL; then advance to closed.`、`phaseSkill` 返回 `deliver`、`reviewedGate` 返回 `target: 'closed'`，均与唯一写者拒绝规则冲突（`candidate_disposition on the candidates route is recorded at validated`）。
+- **契约要求**：`openspec/specs/run/protocol/spec.md` §`Case compass, entry skill, and bounded entry are derived from state` 与单一写者契约要求派生导航只建议写者当前接受的决策与路由。
 
 ## 根因
 
@@ -95,7 +96,7 @@ node --test --test-name-pattern="a blocked run never advises block_disposition b
    }
 -  if (state.status === 'blocked') {
 -    const options = acceptedDecisionOptions(state, 'block_disposition', facts);
--    return `Record block_disposition ${options.join('|')}.`;
+-    return options.length > 0 ? `Record block_disposition ${options.join('|')}.` : 'Terminal; no further action.';
 -  }
 +  if (state.status === 'blocked') return 'Record block_disposition block|resume|supersede.';
    if (state.status === 'superseded') return 'Terminal; no further action.';
@@ -129,3 +130,4 @@ node --test --test-name-pattern="a blocked run never advises block_disposition b
 - 落地系统路径：`packages/bizsim-pack/src/lib/decisions.mjs`、`packages/bizsim-pack/src/lib/ledger.mjs`、`packages/bizsim-pack/src/lib/navigation.mjs`
 - 回归测试：`tests/lib/run/navigation.spec.mjs`、`tests/lib/run/navigation.e2e.mjs`、`tests/contracts/module-surface.spec.mjs`
 - 删掉了哪份事实副本或调用者义务：删除 `navigation.mjs` 中手写的 `block|resume|supersede` 与 `reviewed` 下无条件 `candidateDisposition -> deliver/H2/closed` 判断，统一经无环的 `decisions.mjs::decisionRejection` 询问写者接受集（`ledger.mjs` 保持导出面不变）。
+- 已扫同类位置（有意留外）：`packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（`:134`）与 `packages/bizsim-pack/scripts/bsim/commands/ledger.mjs`（`:68`）在 pending `BLOCK REQUEST` 提示中仍静态打印 `block_disposition block|resume|supersede`，属 CLI 反馈提示而非 `navigation.mjs` 指南针派生，不在本 solo 卡范围内。
