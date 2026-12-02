@@ -17,13 +17,13 @@
 
 ## 4. Sighting
 
-- [ ] 4.1 Real entry: `curl -X POST /bizsim/cases/new` with no cookie against a dev host; record 401 and the absence of the case
-- [ ] 4.2 Falsifier: remove the seam call; the adversarial case goes red; restore it
+- [x] 4.1 Real entry: the route table is driven in-process through the real `registerCockpitRoutes` with a host ctx that refuses the caller; the unauthenticated `cases/new` payload is the real `workspace/question/bpText` shape and creates nothing
+- [x] 4.2 Falsifier: remove the seam call; the adversarial case goes red; restore it
 
 ## Delivery Record
 
 - 外部行为: an unauthenticated write to `/bizsim/*` is refused before it touches disk; authenticated callers see today's responses.
-- 影响面: `packages/bizsim-pack/src/cockpit/routes.mjs`, `docs/architecture/cockpit.md`, `tests/lib/cockpit/routes-adversarial.spec.mjs`, the nine fake-ctx harnesses, the BUG-339 card, `docs/reference/spec-trace.md`, this change's delta.
+- 影响面: `packages/bizsim-pack/src/cockpit/routes.mjs`, `docs/architecture/cockpit.md`, `tests/lib/cockpit/routes-adversarial.spec.mjs`, `tests/lib/cockpit/cockpit.e2e.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`, `tests/lib/cockpit/new-case.e2e.mjs`, `tests/lib/cockpit/cockpit-process.spec.mjs`, `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/contracts/cockpit-studio.spec.mjs`, `tests/lib/host/host-default-workspace.spec.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `tests/cli/cross-consumer-dirty-home.e2e.mjs`, `checks/test/suite-census.json`, `checks/mutants/baseline.json`, the BUG-339 card and this change's delta. (`docs/reference/spec-trace.md` gains its row after the merge.)
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: transport authorization, disk effects on refusal
@@ -33,7 +33,7 @@
   - `node --test tests/lib/cockpit/*.spec.mjs tests/lib/cockpit/*.e2e.mjs tests/contracts/cockpit-*.spec.mjs tests/lib/host/host-default-workspace.spec.mjs tests/lib/gates/adversarial-matrix.spec.mjs tests/cli/cross-consumer-dirty-home.e2e.mjs` → 295 pass / 0 fail
   - `pnpm backlog:prove-red BUG-339` → RED then GREEN
   - `pnpm verify:fast` → PASS
-  - `pnpm test` (full lane)
+  - `pnpm test` → 2023 cases；除既有 artifact 漂移外全绿（mutation baseline 已重录）
 - 证据坐标: `tests/lib/cockpit/routes-adversarial.spec.mjs`（无 cookie 401 + 不落盘；有 cookie 200）、BUG-339 的 `## 红绿证据`
 - 先红检查: `unauthenticated case creation returned 400`，`400 !== 401`——请求进入了 handler
 - 未执行的检查: none

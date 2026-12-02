@@ -50,13 +50,14 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.mjs` registers seven routes: four read-only —
+`src/cockpit/routes.mjs` registers eight routes: four read-only —
 `/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
 bounded `bizsim-studio/1` visual data via `src/cockpit/studio.mjs`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
-setup record → null) — plus two write routes, `POST /bizsim/cases/new` and
-`POST /bizsim/session/enter`, and `GET/POST /bizsim/run-settings` (one
+setup record → null) — plus three write routes, `POST /bizsim/cases/new`,
+`POST /bizsim/workspace/default`, and `POST /bizsim/session/enter`, and
+`GET/POST /bizsim/run-settings` (one
 workspace-level `runs/_run-settings.json`, no run file; it carries the three
 run defaults plus the `locale` the client observed, which `bsim init` reads when
 `--language` is absent). Every run path must be an absolute directory with
@@ -222,10 +223,11 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
   is why the compact surface stays the glance.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.
-- Every **write** route (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
-  `GET/POST /bizsim/run-settings`, `POST /bizsim/session/enter`) applies the host's own caller
-  decision first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers
-  with its status. A host context without that service refuses writes rather than serving them.
+- Every **write** (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
+  `POST /bizsim/run-settings`, `POST /bizsim/session/enter`) applies the host's own caller decision
+  first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers with its
+  status; `GET /bizsim/run-settings` is a read. A host context without a callable
+  `requestRejection` refuses writes rather than serving them.
 - The cases home reads project workspaces registered in the DSH workspace
   registry; a new project must be registered (picker or `bsim setup`) before its
   runs appear. A run is not a workspace; no root scan. A v8 run shows the FINAL

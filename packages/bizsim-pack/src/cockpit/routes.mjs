@@ -423,11 +423,12 @@ function parseRouteErrorPayload(payload) {
 function callerRefusal(ctx, req) {
   const connection = ctx?.connection
     ?? (typeof ctx?.get === 'function' ? ctx.get('connection') : undefined);
-  if (!connection) return 401;
-  const rejection = typeof connection.requestRejection === 'function'
-    ? connection.requestRejection(req)
-    : undefined;
-  return typeof rejection === 'number' ? rejection : undefined;
+  // No service, or a service that cannot answer, authenticates nobody: a write is
+  // refused rather than served. The host's contract is `401 | 403 | undefined`.
+  if (!connection || typeof connection.requestRejection !== 'function') return 401;
+  const rejection = connection.requestRejection(req);
+  if (rejection === undefined) return undefined;
+  return typeof rejection === 'number' ? rejection : 401;
 }
 
 /**

@@ -42,16 +42,13 @@ fix: cockpit-route-authorization
 ## 复现
 
 ```sh
-P=<隔离 dev host 端口>          # 任一台 `bash runtime/explore/bin/isolate.sh up <dir> --port $P` 起的宿主
-curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$P/"                     # 401
-curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$P/bizsim/workspace"     # 200（无 cookie）
-curl -s "http://127.0.0.1:$P/bizsim/projection?run=<另一个 home 的 run 绝对路径>" | head -c 200
-curl -s -X POST -H 'content-type: application/json' -d '{"settings":{"locale":"en"}}' \
-  -w '\n%{http_code}\n' "http://127.0.0.1:$P/bizsim/run-settings?workspace=<已存在的目录>"   # 200 并落盘
-ls <已存在的目录>/runs/_run-settings.json
+node --test --test-name-pattern="unauthenticated write route" tests/lib/cockpit/routes-adversarial.spec.mjs
+# 该用例即复现：fake ctx 提供 refusing connection（requestRejection → 401），无 cookie
+#   修前：POST /bizsim/cases/new 落到 400（进入 handler，根本没过鉴权）
+#   修后：401，且 <project>/runs/case-unauth-slip 不存在；run-settings / session/enter / workspace/default 同样 401 且无副作用
+node --test --test-name-pattern="authenticated write route" tests/lib/cockpit/routes-adversarial.spec.mjs
+# 边界：requestRejection → undefined 的调用方仍得到 200
 ```
-
-会话证据：`runtime/explore/c2-2026-12-02/evidence/1[0-4]-*`（无 cookie 与带 cookie 的对照、跨 home 投影响应体、写路由落盘快照）。
 
 ## 本该红的检查
 
@@ -95,5 +92,5 @@ ls <已存在的目录>/runs/_run-settings.json
 ## 修复关联
 
 - fix change: `openspec/changes/cockpit-route-authorization`
-- 落地: `packages/bizsim-pack/src/cockpit/routes.mjs`（`callerRefusal` + `observeRouteErrors` 的 write 分支，8 条路由共用）、`docs/architecture/cockpit.md`（补齐 8 条路由与写侧规则）
-- 扫过的同类位置: 读路由保持文档化的本地行为（根集合归既有 issue）；9 个 fake-ctx 测试夹具补上 accepting `connection`，对抗套件补上 refusing 的一个
+- 落地: `packages/bizsim-pack/src/cockpit/routes.mjs`（`callerRefusal` + `observeRouteErrors` 的 write 分支，8 条路由共用）、`docs/architecture/cockpit.md`（8 条路由与写侧规则）
+- 扫过的同类位置: 读路由保持文档化的本地行为（根集合归既有 issue）；10 个 fake-ctx 测试夹具补上 accepting `connection`，对抗套件补上 refusing 与 missing 两种

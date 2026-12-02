@@ -246,15 +246,16 @@ test('/bizsim/session/enter enforces POST, valid JSON, sessionId, and workspace 
 
 test('an unauthenticated write route is rejected by the host seam and writes nothing', async () => {
   const { project } = makeProject();
+  const bpText = fs.readFileSync(BP, 'utf8');
   // A host whose connection service refuses the caller (401). No cookie is sent.
   const { routes } = makeRouter({ connection: { requestRejection: () => 401 } });
-  const target = path.join(project, 'new-case-slip');
+
   const created = await callRoute(routes, '/bizsim/cases/new', {
     method: 'POST',
-    body: { project, slug: 'new-case-slip', bp: path.join(project, 'runs/case-alpha/input/BP.md') },
+    body: { workspace: project, question: 'Will the renewal plan hold?', slug: 'unauth-slip', bpText },
   });
   assert.equal(created.status, 401, `unauthenticated case creation returned ${created.status}`);
-  assert.equal(fs.existsSync(target), false, 'an unauthenticated request must not create a case');
+  assert.equal(fs.existsSync(path.join(project, 'runs/case-unauth-slip')), false, 'an unauthenticated request must not create a case');
 
   const settings = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
@@ -264,11 +265,43 @@ test('an unauthenticated write route is rejected by the host seam and writes not
   assert.equal(settings.status, 401, `unauthenticated settings write returned ${settings.status}`);
   assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false, 'no settings file may be written');
 
-  const entered = await callRoute(routes, '/bizsim/session/enter', {
+  let boundBy = null;
+  const hostCtx = {
+    webServer: { register: () => () => {} },
+    get: (name) => (name === 'workingDirectory'
+      ? { set: async (_target, run) => { boundBy = run; return run; } }
+      : undefined),
+    connection: { requestRejection: () => 401 },
+  };
+  const hostRoutes = new Map();
+  hostCtx.webServer = {
+    register: (def) => { hostRoutes.set(def.path, def.handler); return () => {}; },
+  };
+  registerCockpitRoutes(hostCtx);
+  const entered = await callRoute(hostRoutes, '/bizsim/session/enter', {
     method: 'POST',
     body: { sessionId: 'session-unauth-0001', workspace: project },
   });
   assert.equal(entered.status, 401, `unauthenticated session enter returned ${entered.status}`);
+  assert.equal(boundBy, null, 'an unauthenticated request must not rebind the host session');
+
+  const switched = await callRoute(routes, '/bizsim/workspace/default', {
+    method: 'POST',
+    body: { workspace: project },
+  });
+  assert.equal(switched.status, 401, `unauthenticated default-workspace switch returned ${switched.status}`);
+});
+
+test('a connection service that cannot answer fails closed for writes', async () => {
+  const { project } = makeProject();
+  const { routes } = makeRouter({ connection: {} });
+  const settings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    query: `workspace=${encodeURIComponent(project)}`,
+    body: { settings: { locale: 'en' } },
+  });
+  assert.equal(settings.status, 401, 'a present service without requestRejection must not serve a write');
+  assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false);
 });
 
 test('an authenticated write route still works through the seam', async () => {
