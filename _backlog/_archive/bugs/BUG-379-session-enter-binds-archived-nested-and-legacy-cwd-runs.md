@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cockpit-route-containment-and-errors
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:11e67be0-221b-4059-b4ee-0394bd8276c0
+review_note: independent review PASS; backlog:prove-red BUG-379 RED then GREEN
 ---
 
 # BUG-379: POST /bizsim/session/enter binds archived, nested, and cwd-is-run legacy paths and retire accepts relative workspace

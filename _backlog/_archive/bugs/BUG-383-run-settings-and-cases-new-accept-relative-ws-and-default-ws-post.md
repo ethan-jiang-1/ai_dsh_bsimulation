@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cockpit-route-containment-and-errors
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:11e67be0-221b-4059-b4ee-0394bd8276c0
+review_note: independent review PASS; backlog:prove-red BUG-383 RED then GREEN
 ---
 
 # BUG-383: run-settings and cases/new accept relative workspace paths and POST /bizsim/run-settings writes into hidden DSH default-workspace
