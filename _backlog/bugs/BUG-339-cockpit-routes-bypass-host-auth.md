@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-02
 severity: P1
 fix: cockpit-route-authorization
@@ -73,16 +73,27 @@ ls <已存在的目录>/runs/_run-settings.json
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="unauthenticated write route" tests/lib/cockpit/routes-adversarial.spec.mjs` -> `unauthenticated case creation returned 400`，`400 !== 401`（请求进入了 handler）
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/routes.mjs
++++ b/packages/bizsim-pack/src/cockpit/routes.mjs
+@@ -439,9 +439,2 @@
+   return function observedRoute(req, res) {
+-    if (isWrite && isWrite(req)) {
+-      const refusal = callerRefusal(ctx, req);
+-      if (refusal !== undefined) {
+-        send(res, refusal, { error: 'unauthorized', code: 'unauthorized' });
+-        return;
+-      }
+-    }
+     let status = 200;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix change: `openspec/changes/cockpit-route-authorization`
+- 落地: `packages/bizsim-pack/src/cockpit/routes.mjs`（`callerRefusal` + `observeRouteErrors` 的 write 分支，8 条路由共用）、`docs/architecture/cockpit.md`（补齐 8 条路由与写侧规则）
+- 扫过的同类位置: 读路由保持文档化的本地行为（根集合归既有 issue）；9 个 fake-ctx 测试夹具补上 accepting `connection`，对抗套件补上 refusing 的一个
