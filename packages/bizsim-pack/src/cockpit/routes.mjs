@@ -421,8 +421,18 @@ function parseRouteErrorPayload(payload) {
  * @returns {number | undefined} the status to refuse with, or undefined to proceed
  */
 function callerRefusal(ctx, req) {
-  const connection = ctx?.connection
-    ?? (typeof ctx?.get === 'function' ? ctx.get('connection') : undefined);
+  // Real Cordis contexts are strict proxies: `ctx.get('connection')` reads the
+  // active service without requiring `inject: ['connection']`, so routes stay
+  // mountable in webServer-only compositions while still honoring live auth.
+  let connection = typeof ctx?.get === 'function' ? ctx.get('connection') : undefined;
+  if (connection === undefined) {
+    try {
+      connection = ctx?.connection;
+    } catch {
+      // Strict Cordis proxy throws on uninjected property access; fail closed as 401 below.
+      connection = undefined;
+    }
+  }
   // No service, or a service that cannot answer, authenticates nobody: a write is
   // refused rather than served. The host's contract is `401 | 403 | undefined`.
   if (!connection || typeof connection.requestRejection !== 'function') return 401;

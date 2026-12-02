@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-03
+skip_specs: true
+x-conforms-to: "cockpit/projection::Write routes require the host's authenticated caller"
+x-schema-rev: 3

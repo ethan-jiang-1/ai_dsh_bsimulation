@@ -150,3 +150,219 @@ test('the row performance contract names the entry the fixture is loaded from', 
   assert.equal(fs.existsSync(HOST_ENTRY), true);
   assert.equal(JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')).exports['.'], './src/index.js');
 });
+
+async function callRegisteredRoute(routes, routePath, { method = 'GET', query = '', body = null } = {}) {
+  const handler = routes.get(routePath);
+  assert.ok(handler, `missing route ${routePath}`);
+  const chunks = body === null ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8')];
+  const req = {
+    method,
+    url: query ? `${routePath}?${query}` : routePath,
+    headers: {},
+    async *[Symbol.asyncIterator]() {
+      for (const chunk of chunks) yield chunk;
+    },
+  };
+  let status = 0;
+  let raw = '';
+  const res = {
+    writeHead(code) { status = code; },
+    end(payload = '') { raw = String(payload); },
+  };
+  await handler(req, res);
+  let json = null;
+  try { json = raw ? JSON.parse(raw) : null; } catch { /* non-json */ }
+  return { status, raw, json };
+}
+
+async function bootWebRoutes({ withConnection = true } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-loader-routes-'));
+  const ws = path.join(root, 'workspace');
+  fs.mkdirSync(ws, { recursive: true });
+  const fixtureDir = path.join(root, 'fixture');
+  fs.mkdirSync(fixtureDir, { recursive: true });
+  const routes = new Map();
+  const state = { rejection: undefined, boundRun: null };
+  const servicesMod = {
+    name: 'test-web-services',
+    inject: [],
+    apply(ctx) {
+      ctx.provide('webServer', {
+        register: (def) => {
+          routes.set(def.path, def.handler);
+          return () => { routes.delete(def.path); };
+        },
+      });
+      if (withConnection) {
+        ctx.provide('connection', {
+          requestRejection: () => state.rejection,
+        });
+      }
+      ctx.provide('workspaceRegistry', {
+        async initializeDefault(prepare) {
+          const dir = await prepare();
+          return { id: 'ws-default', path: dir, title: 'default' };
+        },
+        async resolveByPath() {
+          return null;
+        },
+        async create(dir) {
+          state.createdWorkspace = dir;
+          return { id: 'ws-created', path: dir, title: path.basename(dir) };
+        },
+        list: () => [{ id: 'ws-1', path: ws, title: 'ws' }],
+      });
+      ctx.provide('sessions', { list: () => [] });
+      ctx.provide('agents', {
+        get: (id) => (id === 's-loader-1'
+          ? { session: { header: { id: 's-loader-1', cwd: ws } } }
+          : undefined),
+      });
+      ctx.provide('workingDirectory', {
+        get: () => state.boundRun ?? ws,
+        set: async (_session, nextDir) => {
+          state.boundRun = nextDir;
+          return nextDir;
+        },
+      });
+    },
+  };
+  const configFile = path.join(fixtureDir, 'cordis.yml');
+  fs.writeFileSync(configFile, [
+    '- name: ./web-services.mjs',
+    '- name: dsh-bizsim-pack',
+    '  config:',
+    '    credentials:',
+    '      enabled: false',
+    '    defaultWorkspace:',
+    '      enabled: false',
+    `      home: ${JSON.stringify(path.join(root, 'home'))}`,
+    `      documentsDir: ${JSON.stringify(path.join(root, 'documents'))}`,
+    '      directoryName: "loader-bsim-workspace"',
+    '',
+  ].join('\n'), 'utf8');
+
+  const ctx = new Context();
+  ctx.baseUrl = pathToFileURL(root).href + '/';
+  await ctx.plugin(Loader);
+  const { Include } = await import('../../vendor/dsh/vendor/include/lib/index.js');
+  ctx.loader.builtins.include = Include;
+  const modules = new Map([
+    ['dsh-bizsim-pack', host],
+    ['./web-services.mjs', servicesMod],
+  ]);
+  ctx.loader.internal = {
+    version: 'v2',
+    async import(specifier) {
+      if (!modules.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`);
+      return modules.get(specifier);
+    },
+  };
+  await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configFile).href } });
+  await ctx.loader.await();
+  for (const entry of ctx.loader.entries()) await entry.fiber?.await();
+  return { ctx, root, ws, routes, state };
+}
+
+test('real Loader write routes pass authenticated callers and fail closed without throwing on strict Cordis proxy', async () => {
+  const { ctx, root, ws, routes, state } = await bootWebRoutes({ withConnection: true });
+  try {
+    // Authenticated caller (requestRejection -> undefined): all 4 write routes succeed on strict Cordis proxy.
+    state.rejection = undefined;
+    const settingsOk = await callRegisteredRoute(routes, '/bizsim/run-settings', {
+      method: 'POST',
+      query: `workspace=${encodeURIComponent(ws)}`,
+      body: { settings: { locale: 'en' } },
+    });
+    assert.equal(settingsOk.status, 200, `POST /bizsim/run-settings failed: ${settingsOk.raw}`);
+    assert.equal(fs.existsSync(path.join(ws, 'runs/_run-settings.json')), true);
+
+    const caseOk = await callRegisteredRoute(routes, '/bizsim/cases/new', {
+      method: 'POST',
+      body: {
+        workspace: ws,
+        question: 'Will strict Cordis proxy authorize writes?',
+        slug: 'strict-proxy-case',
+        bpText: '# Business Plan\nCash: 100000 EUR\nMonthly burn: 10000 EUR\n',
+      },
+    });
+    assert.equal(caseOk.status, 201, `POST /bizsim/cases/new failed: ${caseOk.raw}`);
+    const runDir = path.join(ws, 'runs/case-strict-proxy-case');
+    assert.equal(fs.existsSync(path.join(runDir, 'state.json')), true);
+
+    const enterOk = await callRegisteredRoute(routes, '/bizsim/session/enter', {
+      method: 'POST',
+      body: { sessionId: 's-loader-1', run: runDir },
+    });
+    assert.equal(enterOk.status, 200, `POST /bizsim/session/enter failed: ${enterOk.raw}`);
+    assert.equal(state.boundRun, runDir);
+
+    const defaultWsOk = await callRegisteredRoute(routes, '/bizsim/workspace/default', {
+      method: 'POST',
+      body: {},
+    });
+    assert.equal(defaultWsOk.status, 200, `POST /bizsim/workspace/default failed: ${defaultWsOk.raw}`);
+    assert.ok(state.createdWorkspace, 'authenticated POST /bizsim/workspace/default must create workspace');
+
+    // Unauthenticated caller (requestRejection -> 401): all 4 write routes refuse with 401 and write nothing.
+    state.rejection = 401;
+    state.boundRun = null;
+    state.createdWorkspace = null;
+    const unauthSettings = await callRegisteredRoute(routes, '/bizsim/run-settings', {
+      method: 'POST',
+      query: `workspace=${encodeURIComponent(ws)}`,
+      body: { settings: { locale: 'zh' } },
+    });
+    assert.equal(unauthSettings.status, 401);
+    assert.equal(unauthSettings.json?.code, 'unauthorized');
+
+    const unauthCase = await callRegisteredRoute(routes, '/bizsim/cases/new', {
+      method: 'POST',
+      body: {
+        workspace: ws,
+        question: 'Should not create',
+        slug: 'strict-proxy-unauth',
+        bpText: '# BP\nCash: 100000 EUR\n',
+      },
+    });
+    assert.equal(unauthCase.status, 401);
+    assert.equal(fs.existsSync(path.join(ws, 'runs/case-strict-proxy-unauth')), false);
+
+    const unauthEnter = await callRegisteredRoute(routes, '/bizsim/session/enter', {
+      method: 'POST',
+      body: { sessionId: 's-loader-1', run: runDir },
+    });
+    assert.equal(unauthEnter.status, 401);
+    assert.equal(state.boundRun, null);
+
+    const unauthDefaultWs = await callRegisteredRoute(routes, '/bizsim/workspace/default', {
+      method: 'POST',
+      body: {},
+    });
+    assert.equal(unauthDefaultWs.status, 401);
+    assert.equal(state.createdWorkspace, null);
+  } finally {
+    await ctx.fiber.dispose();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  // Boundary: webserver-only real Cordis host (no connection service) mounts all 8 routes,
+  // serves reads, and fails closed on writes with 401 JSON instead of throwing `without inject`.
+  const noConn = await bootWebRoutes({ withConnection: false });
+  try {
+    assert.equal(noConn.routes.size, 8);
+    const readWs = await callRegisteredRoute(noConn.routes, '/bizsim/workspace', { method: 'GET' });
+    assert.equal(readWs.status, 200);
+    const writeNoConn = await callRegisteredRoute(noConn.routes, '/bizsim/run-settings', {
+      method: 'POST',
+      query: `workspace=${encodeURIComponent(noConn.ws)}`,
+      body: { settings: { locale: 'en' } },
+    });
+    assert.equal(writeNoConn.status, 401);
+    assert.equal(writeNoConn.json?.code, 'unauthorized');
+    assert.equal(fs.existsSync(path.join(noConn.ws, 'runs/_run-settings.json')), false);
+  } finally {
+    await noConn.ctx.fiber.dispose();
+    fs.rmSync(noConn.root, { recursive: true, force: true });
+  }
+});

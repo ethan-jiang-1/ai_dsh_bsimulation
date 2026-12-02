@@ -479,7 +479,7 @@
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/contracts/dsh-plugin-lifecycle.spec.mjs": {
       "lane": "spec",
@@ -671,7 +671,7 @@
     },
     "tests/lib/cockpit/routes-adversarial.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
