@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cockpit-connection-strict-proxy
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:79a8446a-e948-43d0-aee2-2ac20b033056
+review_note: independent review PASS; backlog:prove-red BUG-368-write-routes-400-uninjected-connection RED then GREEN
 ---
 
 # BUG-368: All 4 /bizsim/* write routes return empty HTTP 400 on real Cordis proxy because connection is not injected (regression from 35f39b94)
