@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: session-log-resilience-and-bsim-home
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:b99fcc3d-271d-4447-a8b7-42375fdb621b
+review_note: independent review PASS; backlog:prove-red BUG-356 RED then GREEN
 ---
 
 # BUG-356: one unreadable or looping session group makes bsim trace --orphans exit 2 with no output

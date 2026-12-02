@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: session-log-resilience-and-bsim-home
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:b99fcc3d-271d-4447-a8b7-42375fdb621b
+review_note: independent review PASS; backlog:prove-red BUG-393 RED then GREEN
 ---
 
 # BUG-393: sessionsRoot/describeSessionLookup/checkValidatorEvidence ignore BSIM_HOME causing trace split-brain and letting bsim session attach nonexistent IDs

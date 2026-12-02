@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: session-log-resilience-and-bsim-home
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:b99fcc3d-271d-4447-a8b7-42375fdb621b
+review_note: independent review PASS; backlog:prove-red BUG-392 RED then GREEN
 ---
 
 # BUG-392: findSessionDir/describeSessionLookup throw uncaught EACCES/ENOTDIR on unreadable or file sessions dir, crashing detail=process (HTTP 400), bsim trace, and bsim publish
