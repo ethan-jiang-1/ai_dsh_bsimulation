@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-03
+skip_specs: true
+x-conforms-to: "run/protocol::state.json has one atomic writer with bounded lock wait"
+x-schema-rev: 3

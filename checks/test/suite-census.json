@@ -867,7 +867,7 @@
     },
     "tests/lib/run/lock-internals.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/run/navigation.e2e.mjs": {
       "lane": "e2e",

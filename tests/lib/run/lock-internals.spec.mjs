@@ -84,8 +84,12 @@ test('an unreadable claim is treated as live and waits', () => {
 test('a claim EEXIST during reclaim is cleared and retried', () => {
   const dir = tempDir();
   const restoreNow = patchNow();
+  const originalLink = fs.linkSync;
   const restoreFs = patchFs({
-    openSync: () => { throw Object.assign(new Error('EEXIST'), { code: 'EEXIST' }); },
+    linkSync: (from, to) => {
+      if (String(to).endsWith('.bsim.lock.reclaim')) throw Object.assign(new Error('EEXIST'), { code: 'EEXIST' });
+      return originalLink(from, to);
+    },
   });
   try {
     fs.writeFileSync(path.join(dir, '.bsim.lock'), '999999\n');
@@ -99,8 +103,12 @@ test('a claim EEXIST during reclaim is cleared and retried', () => {
 
 test('a non-EEXIST claim open error surfaces', () => {
   const dir = tempDir();
+  const originalLink = fs.linkSync;
   const restoreFs = patchFs({
-    openSync: () => { throw Object.assign(new Error('EACCES'), { code: 'EACCES' }); },
+    linkSync: (from, to) => {
+      if (String(to).endsWith('.bsim.lock.reclaim')) throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+      return originalLink(from, to);
+    },
   });
   try {
     fs.writeFileSync(path.join(dir, '.bsim.lock'), '999999\n');
@@ -114,8 +122,12 @@ test('a non-EEXIST claim open error surfaces', () => {
 test('a missing lock during reclaim retries', () => {
   const dir = tempDir();
   const restoreNow = patchNow();
+  const originalLink = fs.linkSync;
   const restoreFs = patchFs({
-    linkSync: () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); },
+    linkSync: (from, to) => {
+      if (String(to).includes('.stale-')) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      return originalLink(from, to);
+    },
   });
   try {
     fs.writeFileSync(path.join(dir, '.bsim.lock'), '999999\n');
@@ -151,13 +163,13 @@ test('a replaced lock is restored and reclaimed', () => {
 test('a claim appearing after acquisition gives the lock back', () => {
   const dir = tempDir();
   const restoreNow = patchNow();
-  const originalWrite = fs.writeFileSync;
+  const originalLink = fs.linkSync;
   const originalExists = fs.existsSync;
   let acquired = false;
   const restoreFs = patchFs({
-    writeFileSync: (file, ...args) => {
-      const result = originalWrite(file, ...args);
-      if (String(file).endsWith('.bsim.lock')) acquired = true;
+    linkSync: (from, to) => {
+      const result = originalLink(from, to);
+      if (String(to).endsWith('.bsim.lock')) acquired = true;
       return result;
     },
     existsSync: (file) => (String(file).endsWith('.bsim.lock.reclaim') ? acquired : originalExists(file)),
@@ -168,5 +180,97 @@ test('a claim appearing after acquisition gives the lock back', () => {
     restoreFs();
     restoreNow();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fresh 0-byte claim or lock is never unlinked as stale and never exposes a 0-byte window', () => {
+  const prevWait = process.env.BSIM_LOCK_WAIT_MS;
+  process.env.BSIM_LOCK_WAIT_MS = '80';
+  const dirA = tempDir();
+  const dirB = tempDir();
+  const dirC = tempDir();
+  const dirD = tempDir();
+  try {
+    // Part 1: A freshly created 0-byte .bsim.lock.reclaim must NOT be unlinked as stale.
+    const claimA = path.join(dirA, '.bsim.lock.reclaim');
+    const claimFd = fs.openSync(claimA, 'wx');
+    try {
+      assert.throws(() => withLock(dirA, () => {}), /locked by another bsim process/);
+      assert.equal(fs.existsSync(claimA), true, 'fresh 0-byte claim must remain linked on disk');
+      assert.equal(fs.fstatSync(claimFd).nlink, 1, 'fresh 0-byte claim must not be unlinked');
+    } finally {
+      fs.closeSync(claimFd);
+    }
+
+    // Part 2: A freshly created 0-byte .bsim.lock must NOT be reclaimed as stale.
+    const lockB = path.join(dirB, '.bsim.lock');
+    const lockFd = fs.openSync(lockB, 'wx');
+    try {
+      assert.throws(() => withLock(dirB, () => {}), /locked by another bsim process/);
+      assert.equal(fs.existsSync(lockB), true, 'fresh 0-byte lock must remain linked on disk');
+      assert.equal(fs.fstatSync(lockFd).nlink, 1, 'fresh 0-byte lock must not be unlinked');
+    } finally {
+      fs.closeSync(lockFd);
+    }
+
+    // Part 3: Live lock & reclaim-claim publication must never create a 0-byte file at the lock/claim path.
+    const lockC = path.join(dirC, '.bsim.lock');
+    fs.writeFileSync(lockC, '999999:dead0001\n');
+    const origOpen = fs.openSync;
+    const origWriteFile = fs.writeFileSync;
+    const origLink = fs.linkSync;
+    const observed = [];
+    const restoreFs = patchFs({
+      openSync: (target, ...args) => {
+        const s = String(target);
+        if (s.endsWith('.bsim.lock') || s.endsWith('.bsim.lock.reclaim')) {
+          observed.push(`direct-open:${path.basename(s)}`);
+        }
+        return origOpen(target, ...args);
+      },
+      writeFileSync: (target, ...args) => {
+        const s = String(target);
+        if (s.endsWith('.bsim.lock') || s.endsWith('.bsim.lock.reclaim')) {
+          observed.push(`direct-write:${path.basename(s)}`);
+        }
+        return origWriteFile(target, ...args);
+      },
+      linkSync: (src, dst) => {
+        const res = origLink(src, dst);
+        const s = String(dst);
+        if (s.endsWith('.bsim.lock') || s.endsWith('.bsim.lock.reclaim')) {
+          const text = fs.readFileSync(dst, 'utf8').trim();
+          observed.push(`atomic-link:${path.basename(s)}:${text.length > 0 ? 'non-empty' : 'empty'}`);
+        }
+        return res;
+      },
+    });
+    try {
+      let ran = false;
+      withLock(dirC, () => { ran = true; });
+      assert.equal(ran, true);
+    } finally {
+      restoreFs();
+    }
+    assert.equal(
+      observed.some((entry) => entry.startsWith('direct-')),
+      false,
+      `lock/claim must be published atomically without direct open/write at target; saw ${observed.join(', ')}`,
+    );
+    assert.ok(observed.includes('atomic-link:.bsim.lock.reclaim:non-empty'), `expected atomic claim link; saw ${observed.join(', ')}`);
+    assert.ok(observed.includes('atomic-link:.bsim.lock:non-empty'), `expected atomic lock link; saw ${observed.join(', ')}`);
+
+    // Part 4 (boundary): an aged (> grace window) 0-byte orphan lock still self-heals.
+    const lockD = path.join(dirD, '.bsim.lock');
+    fs.writeFileSync(lockD, '');
+    const past = new Date(Date.now() - 10_000);
+    fs.utimesSync(lockD, past, past);
+    let healed = false;
+    withLock(dirD, () => { healed = true; });
+    assert.equal(healed, true, 'aged 0-byte orphan lock must still be reclaimed');
+  } finally {
+    if (prevWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS;
+    else process.env.BSIM_LOCK_WAIT_MS = prevWait;
+    for (const d of [dirA, dirB, dirC, dirD]) fs.rmSync(d, { recursive: true, force: true });
   }
 });

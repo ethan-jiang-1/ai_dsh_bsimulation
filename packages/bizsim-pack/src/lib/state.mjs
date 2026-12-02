@@ -235,6 +235,8 @@ function tokenPid(token) {
   return Number.isInteger(pid) && pid > 0 ? pid : null;
 }
 
+const EMPTY_TOKEN_GRACE_MS = 2000;
+
 /**
  * True when the token's writer is provably gone: the recorded pid is garbage
  * or no longer exists. An unreadable token is never judged stale — the caller
@@ -252,12 +254,73 @@ function isStaleToken(token) {
   }
 }
 
-function clearStaleClaim(claim) {
-  const token = readLockToken(claim);
-  if (token === null || !isStaleToken(token)) return false;
+/**
+ * True when a lock or claim file is provably stale. A newly created 0-byte file
+ * is never judged stale inside its grace window so a pre-write peer is not unlinked.
+ */
+function isStaleLockFile(file, token) {
+  if (token === null) return false;
+  if (token === '') {
+    try {
+      const stat = fs.statSync(file);
+      return Date.now() - stat.mtimeMs >= EMPTY_TOKEN_GRACE_MS;
+    } catch (error) {
+      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES') return false;
+      throw error;
+    }
+  }
+  return isStaleToken(token);
+}
+
+/**
+ * Publish a lock or reclaim-claim file atomically with its token already written,
+ * eliminating any 0-byte window at `target`. Throws `EEXIST` if `target` exists.
+ */
+function publishExclusiveToken(target, token) {
+  const staged = `${target}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  fs.writeFileSync(staged, token, { flag: 'wx' });
   try {
-    fs.rmSync(claim, { force: true });
+    fs.linkSync(staged, target);
+  } finally {
+    fs.rmSync(staged, { force: true });
+  }
+}
+
+/** Move `file` aside and remove it only if its moved content still matches `expectedToken`. */
+function removeVerifiedStaleFile(file, expectedToken) {
+  const moved = `${file}.stale-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  // The document-only gate forbids a raw rename in src/lib. A hard link plus
+  // an unlink is the same inode move for a lock file on this filesystem; the
+  // claim and the token re-read keep a fresh lock from being removed.
+  try {
+    fs.linkSync(file, moved);
+    fs.rmSync(file, { force: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+  try {
+    if (readLockToken(moved) !== expectedToken) {
+      // The token changed between the second read and the move: restore
+      // the fresh lock if its path is free, then let the caller retry.
+      try {
+        fs.linkSync(moved, file);
+      } catch {
+        /* another writer owns the path; the moved owner will retry */
+      }
+      return false;
+    }
     return true;
+  } finally {
+    fs.rmSync(moved, { force: true });
+  }
+}
+
+function clearStaleClaim(claim) {
+  const first = readLockToken(claim);
+  if (!isStaleLockFile(claim, first)) return false;
+  try {
+    return removeVerifiedStaleFile(claim, first);
   } catch (error) {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
     throw error;
@@ -267,18 +330,17 @@ function clearStaleClaim(claim) {
 /**
  * Reclaim one dead writer without deleting a lock a live writer just acquired.
  *
- * A `reclaim` claim serializes reclaimers. After the claim, the lock token is
- * read again; a changed token means a writer won the race. The stale lock is
- * moved atomically and the moved token is checked again before it is removed;
- * if it is a fresh lock, it is hard-linked back to the lock path.
+ * A `reclaim` claim is published atomically with a unique `pid:nonce` token so
+ * peers never observe a 0-byte claim. After the claim, both claim ownership and
+ * the lock token are re-verified before the stale lock is moved and removed.
  */
 function reclaimStaleLock(lock) {
   const first = readLockToken(lock);
-  if (first === null || !isStaleToken(first)) return false;
+  if (!isStaleLockFile(lock, first)) return false;
   const claim = `${lock}.reclaim`;
-  let handle;
+  const claimToken = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`;
   try {
-    handle = fs.openSync(claim, 'wx');
+    publishExclusiveToken(claim, claimToken);
   } catch (error) {
     if (error.code === 'EEXIST') {
       clearStaleClaim(claim);
@@ -287,38 +349,11 @@ function reclaimStaleLock(lock) {
     throw error;
   }
   try {
-    fs.writeSync(handle, String(process.pid));
-    const second = readLockToken(lock);
-    if (second !== first) return false;
-    const moved = `${lock}.stale-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-    // The document-only gate forbids a raw rename in src/lib. A hard link plus
-    // an unlink is the same inode move for a lock file on this filesystem; the
-    // claim and the token re-read above keep a fresh lock from being removed.
-    try {
-      fs.linkSync(lock, moved);
-      fs.rmSync(lock, { force: true });
-    } catch (error) {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    }
-    try {
-      if (readLockToken(moved) !== first) {
-        // The token changed between the second read and the rename: restore
-        // the fresh lock if its path is free, then let the caller retry.
-        try {
-          fs.linkSync(moved, lock);
-        } catch {
-          /* another writer owns the path; the moved owner will retry */
-        }
-        return false;
-      }
-      return true;
-    } finally {
-      fs.rmSync(moved, { force: true });
-    }
+    if (readLockToken(claim) !== claimToken) return false;
+    if (readLockToken(lock) !== first) return false;
+    return removeVerifiedStaleFile(lock, first);
   } finally {
-    fs.closeSync(handle);
-    fs.rmSync(claim, { force: true });
+    if (readLockToken(claim) === claimToken) fs.rmSync(claim, { force: true });
   }
 }
 
@@ -365,7 +400,7 @@ export function withLock(runDir, fn) {
       continue;
     }
     try {
-      fs.writeFileSync(lock, token, { flag: 'wx' });
+      publishExclusiveToken(lock, token);
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
       reclaimStaleLock(lock);
