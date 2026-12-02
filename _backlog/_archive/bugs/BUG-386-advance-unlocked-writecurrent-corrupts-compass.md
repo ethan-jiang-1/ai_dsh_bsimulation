@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cli-writer-lock-and-toctou
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:c8e2e3c7-d366-4003-a0cb-de4362178ad2
+review_note: independent review PASS; backlog:prove-red BUG-386-advance-unlocked-writecurrent-corrupts-compass RED then GREEN
 ---
 
 # BUG-386: lifecycle.mjs::advance calls writeCurrent outside lock, overwriting CURRENT.md with stale snapshot and failing structure gate (56.7%)

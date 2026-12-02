@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cli-writer-lock-and-toctou
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:c8e2e3c7-d366-4003-a0cb-de4362178ad2
+review_note: independent review PASS; backlog:prove-red BUG-384-research-commands-bypass-writer-lock RED then GREEN
 ---
 
 # BUG-384: bsim research (approve/record/accept/plan) bypasses withLock causing duplicate DEC/SRC IDs and sources.json vs BASIS.md desync
