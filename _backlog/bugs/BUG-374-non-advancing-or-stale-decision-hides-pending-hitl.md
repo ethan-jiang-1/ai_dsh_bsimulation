@@ -59,7 +59,8 @@ node --test --test-name-pattern="frame_run revise, basis_authorize revise, and s
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ b/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -322,36 +322,12 @@ export function pendingHitl(runDir, state, errors = []) {
+@@ -321,39 +321,12 @@ export function pendingHitl(runDir, state, errors = []) {
+     if (!errors.includes(line)) errors.push(line);
    };
    const due = (type) => {
 -    let latest;
@@ -97,6 +98,8 @@ node --test --test-name-pattern="frame_run revise, basis_authorize revise, and s
 -    }
 -    return false;
    };
+   // The writer is the only authority on "may this be recorded": a type is offered
+   // only when some option of it would be accepted in this state. Re-deriving the
 ```
 
 ## 修复关联
