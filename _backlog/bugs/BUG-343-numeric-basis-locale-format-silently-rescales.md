@@ -25,6 +25,8 @@ bsim calc → M-1 calc.revenue.v1 = 1481.47 EUR        ← 静默 1000× 低估�
 
 契约出处：没有任何成文规则说 basis 数值只接受英文千分位；`Derived metrics use a registered formula` 要求数值可复算，静默 1000× 不满足。owner 初判：`packages/bizsim-pack/src/lib/calc.mjs` 的数值归一（gate 侧同逻辑 `src/lib/gates/scenario.mjs`）。
 
+同族：BUG-341、BUG-342（同属"门禁/解析默认只对英文与 en 数值格式成立"）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；

@@ -21,6 +21,8 @@ lsof → 3144 与 3145 仍在 LISTEN，state 已删除
 
 契约出处：`tools/dev/gui.sh` 头部 "Reuse-first: a healthy server recorded in `runtime/gui.state` ... is returned as-is, so the launcher never starts a second host on the dev home"。
 
+同族：BUG-338（记录指向未验证的 pid）、BUG-348（记录指向别人的 URL）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；

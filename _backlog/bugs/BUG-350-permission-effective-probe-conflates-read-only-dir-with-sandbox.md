@@ -11,10 +11,10 @@ fix: none
 
 `permissionEffective` 的探针 oracle 是"`BSIM_GUI_PROBE_DIR` 这个目录可写"，不是"调用方 reach"：
 
-- **正向失真**：探针目录落在调用方确实可写的区域时，`--json`/state 报 `permissionEffective: danger-full-access`，但同一个 shell 写 `~/Documents` 是 DENIED，宿主继承这个断面（`gui.sh` 注释与 BUG-331 都说明宿主只能写到调用方能写的地方）。
-- **反向失真**：把探针目录 `chmod 555` 后，`gui.sh --check` 打印 `permission-effective: caller-sandbox (the host inherits this shell's sandbox and can only write where this shell can)` —— 把"目录只读"报告成"shell 被沙箱化"。
+- **正向（已证明的报告失真）**：探针目录落在调用方可写区时，`--json`/state 报 `permissionEffective: danger-full-access`；但同一个 shell 写 `~/Documents` 得到 `Operation not permitted`（本会话实测），而宿主继承这个断面（`gui.sh` 注释与 BUG-331 都说明宿主只能写到调用方写得到的地方）。即报告的 reach 大于真实 reach。
+- **反向（机制缺陷，本环境无法证明为假报）**：把探针目录 `chmod 555` 后，`gui.sh --check` 打印 `permission-effective: caller-sandbox (the host inherits this shell's sandbox …)`。本会话的调用方确实受限，所以这句话恰好为真；但它是从"目录不可写"推出来的，无法区分"目录权限"与"调用方被沙箱"——在一个未受限的 shell 上会得到同样的结论（未实测，只作为同一 oracle 的机制缺陷记录）。
 
-文档 `docs/engineering/dev-environment.md` 称 `permissionEffective` 是 reach；两种失真都是把"一个可写性样本"当成 reach 的结论。
+两个方向都是把"一个可写性样本"当成 reach 的结论；文档 `docs/engineering/dev-environment.md` 称 `permissionEffective` 是 reach。
 
 ## 根因
 

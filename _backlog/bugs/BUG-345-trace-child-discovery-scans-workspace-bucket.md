@@ -28,6 +28,8 @@ CLI 端 wall（交错采样、min of 3）：`bsim trace --json` 178.7 ms → **2
 
 契约出处：`childSessionCandidates` 自己的注释"bounded to what the parent itself accounts for … the read is bounded by this case rather than by the DSH home"；作战卡 C3 Oracle「耗时不能随 home 大小线性增长」；BUG-335 是同一个用户可见命令的上一处线性读。
 
+同族：BUG-346、BUG-347、BUG-356（"会话日志读取无界/粒度不一致"家族，owner 与入口各异）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；

@@ -85,12 +85,39 @@ export const DECISION_PHASES = {
  * phase row would let the final/structure gates treat an unvalidated candidate
  * as decided.
  */
-function assertDispositionPhase(runDir, state, type) {
-  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return;
+function dispositionPhaseRejection(runDir, state, type) {
+  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return null;
   const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
   if (route?.option === 'candidates' && state.phase !== 'validated') {
-    throw new Error(`candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`);
+    return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
   }
+  return null;
+}
+
+/**
+ * The one owner of "may this decision be recorded?": the state writer's gate
+ * order, shared with every read-only consumer so none of them re-derives it.
+ * @param {string} runDir
+ * @param {{ phase?: string, status?: string }} state
+ * @param {string} type
+ * @param {string} option
+ * @returns {string | null} the refusal message, or null when the writer accepts it
+ */
+export function decisionRejection(runDir, state, type, option) {
+  if (state.phase === 'closed') return 'cannot record a decision on a closed run; its status is terminal';
+  if (state.status === 'superseded') return 'run is superseded; it accepts no decisions';
+  if (type === 'block_disposition') {
+    if (option === 'block' && state.status === 'blocked') return 'run is already blocked';
+    if (option === 'resume' && state.status !== 'blocked') return 'run is not blocked';
+    if (option === 'supersede' && state.status === 'superseded') return 'run is already superseded';
+  } else if (state.status === 'blocked') {
+    return 'run is blocked; record block_disposition resume first';
+  }
+  const allowed = DECISION_PHASES[type];
+  if (allowed && !allowed.includes(state.phase)) {
+    return `${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`;
+  }
+  return dispositionPhaseRejection(runDir, state, type);
 }
 
 /**
@@ -154,24 +181,8 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
   const noteText = [...facts, note].filter(Boolean).join('; ');
   return withLock(runDir, () => {
     const state = readState(runDir);
-    if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');
-    if (state.status === 'superseded') throw new Error('run is superseded; it accepts no decisions');
-    if (type === 'block_disposition') {
-      if (option === 'block' && state.status !== 'blocked') {
-        // Allowed from an ordinary status; a second block on an already blocked run is a no-op error.
-      } else if (option === 'block') {
-        throw new Error('run is already blocked');
-      }
-      if (option === 'resume' && state.status !== 'blocked') throw new Error('run is not blocked');
-      if (option === 'supersede' && state.status === 'superseded') throw new Error('run is already superseded');
-    } else if (state.status === 'blocked') {
-      throw new Error('run is blocked; record block_disposition resume first');
-    }
-    const allowed = DECISION_PHASES[type];
-    if (allowed && !allowed.includes(state.phase)) {
-      throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
-    }
-    assertDispositionPhase(runDir, state, type);
+    const rejection = decisionRejection(runDir, state, type, option);
+    if (rejection) throw new Error(rejection);
     let effectiveCandidate = candidate;
     if (type === 'candidate_selection') {
       if (option === 'select' && candidate === 'none' && !candidates) {
@@ -281,6 +292,18 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         next.status = 'human_review_needed';
       }
     });
+    // A recorded disposition answers the block request that opened it. Keeping
+    // the request and its resolution in one ledger means `pendingBlockRequest`
+    // needs no second reader and no timestamp comparison.
+    if (type === 'block_disposition') {
+      appendFeedback(runDir, {
+        source: 'system',
+        text: `block_disposition ${option}`,
+        disposition: 'accepted',
+        route: 'human_decision',
+        evidence: id,
+      });
+    }
     return id;
   });
 }
@@ -344,7 +367,12 @@ export function pendingBlockRequest(runDir, problems = null) {
   }
   let latest = null;
   for (const { cells } of tableRows(parseDocument(files.read(file)))) {
-    if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
+    // A later row answers an earlier one: the newest human_decision row decides,
+    // whatever disposition it carries. Without this a resolved request stays
+    // pending forever, because the request row itself is never rewritten.
+    if (cells.length >= 7 && cells[6] === 'human_decision') {
+      latest = cells[5] === 'pending' ? cells[4] : null;
+    }
   }
   return latest;
 }

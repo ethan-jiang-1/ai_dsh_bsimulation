@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: projection-decision-authority
 ---
 
 # BUG-355: a recorded block_disposition leaves the FEEDBACK request pending, so bsim status keeps asking for it
@@ -26,7 +26,15 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+**触发**：`bsim block` → `block_disposition block` → `block_disposition resume`。
+
+**机制**：`block` 在 `human/FEEDBACK.md` 追加一行 `disposition=pending, route=human_decision`；`appendDecision` 记录 `block_disposition` 时只写 `decisions/DECISIONS.md` 与 `state.json`，不回写那行。`ledger.mjs::pendingBlockRequest` 的唯一依据是"最后一条 `pending` + `human_decision` 行"，于是请求永不关闭。`projection.mjs::refusal` 与 `bsim status` 都消费同一个读数。即请求由一处置为 pending、由另一处被应答，但应答方不知道请求存在。
+
+**症状**：`bsim status` 打印 "a human must record block_disposition"，照做得到 `run is not blocked`。
+
+**边界**：`block` 之后第一次 disposition 仍须可记；`resume` 与 `supersede` 都要清除；非 block 来源的 pending feedback（`route=polish|rerun|new_run`）不得被顺手改成 accepted。
+
+**证伪**：反向补丁让 disposition 不回写请求，这条永久回归必须红。
 
 ## 复现
 
@@ -51,25 +59,59 @@ pnpm -s bsim decide "$R" --type block_disposition --option resume   # bsim: run 
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-353-projection-offers-h2-before-validated
+- 同组: BUG-353-projection-offers-h2-before-validated, BUG-337-superseded-run-projected-as-pending-hitl, BUG-355-block-disposition-never-clears-feedback-request, BUG-354-consistency-probe-misses-terminal-and-legacy
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-blocked.spec.mjs :: a recorded block_disposition clears the pending block request
+- 边界: `bsim status` 对仍处于 blocked 的 run 必须继续告警；非 block 来源的 pending feedback 不受影响。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="recorded block_disposition" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingBlockRequest(runDir), null)` failed; actual `'blocked: demo'`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/ledger.mjs
++++ b/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -292,18 +292,6 @@
+         next.status = 'human_review_needed';
+       }
+     });
+-    // A recorded disposition answers the block request that opened it. Keeping
+-    // the request and its resolution in one ledger means `pendingBlockRequest`
+-    // needs no second reader and no timestamp comparison.
+-    if (type === 'block_disposition') {
+-      appendFeedback(runDir, {
+-        source: 'system',
+-        text: `block_disposition ${option}`,
+-        disposition: 'accepted',
+-        route: 'human_decision',
+-        evidence: id,
+-      });
+-    }
+     return id;
+   });
+ }
+@@ -370,9 +358,7 @@
+     // A later row answers an earlier one: the newest human_decision row decides,
+     // whatever disposition it carries. Without this a resolved request stays
+     // pending forever, because the request row itself is never rewritten.
+-    if (cells.length >= 7 && cells[6] === 'human_decision') {
+-      latest = cells[5] === 'pending' ? cells[4] : null;
+-    }
++    if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
+   }
+   return latest;
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- fix change: `openspec/changes/projection-decision-authority`
+- 落地: `packages/bizsim-pack/src/lib/ledger.mjs::appendDecision`（记录 disposition 时在同一把锁内写回应答行）、`pendingBlockRequest`（最新一条 human_decision 行决定，而不是第一条 pending）
+- 扫过的同类位置: `projection.mjs::refusal` 通过 `pendingBlockRequest` 自动获益，未另加分支

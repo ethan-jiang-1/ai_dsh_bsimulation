@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P1
-fix: none
+fix: projection-decision-authority
 ---
 
 # BUG-337: superseded run still projected as a pending HITL that bsim refuses
@@ -18,10 +18,19 @@ fix: none
 
 契约出处：`packages/bizsim-pack/src/cockpit/projection.mjs::pendingHitl` 自述"a run the human disposed as terminally blocked is not waiting for another answer"，以及 BUG-333 的修好判据（终态阻塞不得投影为可作答）。`superseded` 属于同一个"终态不接受决策"家族，但没有被那条分支覆盖。
 
+同族：BUG-353（同一 reader 未复刻 writer 接受条件的另一分支）、BUG-355（同一 `process.refusals` 的另一个来源）。
+
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+**触发**：`block_disposition supersede` 之后，`status=superseded`，`phase` 停在 `intake`。
+
+**机制**：`projection.mjs::pendingHitl` 的终态闸只写了 `state.status === 'blocked'`；`ledger.mjs::appendDecision` 的终态闸是三条：`phase === 'closed'`、`status === 'superseded'`、以及 blocked 对非 disposition 决策的拒绝。reader 只复刻了 blocked 一条，`superseded` 于是落到 phase 阶梯，在 intake 给出 `frame_run`。`refusal()` 同样只看 blocked 与 `pendingBlockRequest`，于是一条已经记过的 disposition 又被要求重记。
+
+**症状**：唯一写者回 `run is superseded; it accepts no decisions`，投影仍给四个可作答选项。
+
+**边界**：blocked 的两种终态原因（retry cap / resume）必须保持；`closed` 因 phase 不在阶梯里而恰好正确，不得因此被改动。
+
+**证伪**：反向补丁把 `superseded` 从终态闸移除，这条永久回归必须红。
 
 ## 复现
 
@@ -51,31 +60,38 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-353-projection-offers-h2-before-validated
+- 同组: BUG-353-projection-offers-h2-before-validated, BUG-337-superseded-run-projected-as-pending-hitl, BUG-355-block-disposition-never-clears-feedback-request, BUG-354-consistency-probe-misses-terminal-and-legacy
+- 落地顺序: 1/1
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-blocked.spec.mjs :: a superseded run projects no answerable hitl and no block request
+- 边界: blocked 的 retry-cap 与 resume 两条文案必须保持；`closed` 投影保持现状。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="superseded run projects" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingHitl(...), null)` failed; actual `{"type":"frame_run","phase":"intake","options":"confirm|revise|stop"}`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/projection.mjs
++++ b/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -270,7 +270,7 @@
+       return false;
+     }
+   });
+-  const offer = (type) => (due(type) && acceptable(type)
++  const offer = (type) => (due(type)
+     ? { type, phase, options: DECISION_OPTIONS[type].join('|') }
+     : null);
+   if (phase === 'intake') {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- fix change: `openspec/changes/projection-decision-authority`
+- 落地: `packages/bizsim-pack/src/cockpit/projection.mjs::pendingHitl`（终态由 writer 的谓词给出，而不是 `status === 'blocked'` 一条分支）、`refusal()`（exhausted 先于 resume 文案）
+- 扫过的同类位置: `refusal()` 的 blocked 早退分支此前遮蔽了 retry-cap 文案，同一 change 内一并修好（`cockpit.e2e.mjs` 的 retry-exhausted 用例由红转绿）

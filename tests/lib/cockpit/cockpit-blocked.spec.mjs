@@ -4,14 +4,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildProjection, pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { appendDecision, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
-function makeRun(name) {
+function makeRun(name, runType = 'quick_review') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-blocked-'));
   const runDir = path.join(root, 'runs', name);
-  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  initRun({ runDir, bpPath: BP, runType });
   return runDir;
+}
+
+function setState(runDir, patch) {
+  const file = path.join(runDir, 'state.json');
+  const state = { ...JSON.parse(fs.readFileSync(file, 'utf8')), ...patch };
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  return state;
+}
+
+function writeDecisions(runDir, rows) {
+  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    ['| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|', ...rows, ''].join('\n'),
+    'utf8',
+  );
 }
 
 function blockRun(runDir) {
@@ -91,4 +109,57 @@ test('a blocked run whose candidate route is exhausted names the retry cap, not 
   const hitl = pendingHitl(runDir, state);
   assert.equal(hitl.type, 'blocked');
   assert.match(hitl.reason, /retry cap exhausted/, `both-reason run reported: ${hitl.reason}`);
+});
+
+
+test('a candidates-route H2 is not offered at reviewed, where the writer refuses it', () => {
+  const runDir = makeRun('case-candidates-h2', 'decision_review');
+  const state = setState(runDir, { phase: 'reviewed', status: 'human_review_needed' });
+  writeDecisions(runDir, [
+    '| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |',
+    '| DEC-004 | candidate_selection | reviewed | select | A1,B1,C1 | user | confirmed | |',
+  ]);
+
+  const hitl = pendingHitl(runDir, state);
+  assert.notEqual(hitl?.type, 'candidate_disposition', `projection offered ${hitl?.type} that the writer refuses`);
+});
+
+test('a superseded run projects no answerable hitl and no block request', () => {
+  const runDir = makeRun('case-superseded', 'quick_review');
+  const state = setState(runDir, { phase: 'intake', status: 'superseded' });
+  writeDecisions(runDir, ['| DEC-001 | block_disposition | intake | supersede | none | user | confirmed | |']);
+
+  assert.equal(pendingHitl(runDir, state), null);
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.ask?.hitl, null, 'a superseded run must not offer an answer');
+  const refusals = projection.process?.refusals ?? [];
+  assert.equal(
+    refusals.some((refusal) => /block requested/.test(refusal)),
+    false,
+    `a recorded disposition must not be requested again: ${refusals.join(' | ')}`,
+  );
+});
+
+test('a recorded block_disposition clears the pending block request', () => {
+  const runDir = makeRun('case-block-request', 'quick_review');
+  // What `bsim block` records: one pending human_decision request.
+  fs.mkdirSync(path.join(runDir, 'human'), { recursive: true });
+  fs.writeFileSync(
+    path.join(runDir, 'human/FEEDBACK.md'),
+    [
+      '# Feedback (append-only)',
+      '',
+      '| timestamp | phase | source | session_id | feedback | disposition | route | evidence |',
+      '|---|---|---|---|---|---|---|---|',
+      '| 2026-12-02T00:00:00Z | intake | human | none | blocked: demo | pending | human_decision | |',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  assert.equal(pendingBlockRequest(runDir), 'blocked: demo');
+
+  appendDecision(runDir, { type: 'block_disposition', option: 'block' });
+  appendDecision(runDir, { type: 'block_disposition', option: 'resume' });
+  assert.equal(pendingBlockRequest(runDir), null, 'the recorded disposition must answer its own request');
 });

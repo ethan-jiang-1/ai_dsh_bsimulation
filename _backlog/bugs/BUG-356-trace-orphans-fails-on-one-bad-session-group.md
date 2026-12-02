@@ -25,6 +25,8 @@ fix: none
 
 契约出处：作战卡 C3 的 Oracle「坏日志只能跳过并给出可读告警，不能让整条命令失败或卡住」。这里是坏 **group**，同一份代码里 session 级策略是"跳过"、group 级却升级为致命，粒度不一致；`findWorkspaceSessions(runDir, { includeUnreadable })` 的参数也说明作者本意是"能列的都列"。
 
+同族：BUG-345、BUG-346、BUG-347（同一"会话扫描"家族的读取边界/容错）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->

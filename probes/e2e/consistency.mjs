@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const argv = process.argv.slice(2);
@@ -42,32 +43,21 @@ Exit 0 when every case agrees, 1 on the first class of disagreement found.`);
   process.exit(0);
 }
 
-const workspace = path.resolve(flag('--workspace', path.join(ROOT, 'runtime/default-bsim-workspace')));
-const runsDir = path.join(workspace, 'runs');
-const only = flag('--only');
-if (!fs.existsSync(runsDir)) {
-  console.error(`consistency: ${path.relative(ROOT, runsDir)} does not exist`);
-  process.exit(2);
-}
-
 const hitlIsTerminal = (hitl) => Boolean(hitl) && hitl.type === 'blocked';
+const writerAccepts = (runDir, state, type) => (DECISION_OPTIONS[type] ?? [])
+  .filter((option) => decisionRejection(runDir, state, type, option) === null);
 const refusalsOf = (projection) => (Array.isArray(projection?.process?.refusals) ? projection.process.refusals : []);
 
-function judge(runDir) {
-  const name = path.basename(runDir);
+/**
+ * The oracle: does this projection agree with what the state writer would accept?
+ * Exported so its own rule can be tested against a hand-built projection.
+ * @param {string} runDir
+ * @param {Record<string, unknown>} state
+ * @param {Record<string, unknown>} projection
+ * @returns {string[]}
+ */
+export function oracleProblems(runDir, state, projection) {
   const problems = [];
-  let state;
-  try {
-    state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  } catch (error) {
-    return { name, problems: [`state.json unreadable: ${error.message}`], state: null };
-  }
-  let projection;
-  try {
-    projection = buildProjection(runDir);
-  } catch (error) {
-    return { name, problems: [`projection threw: ${error.message}`], state };
-  }
   const hitl = projection?.ask?.hitl ?? null;
   const refusals = refusalsOf(projection);
   const status = String(state.status ?? '');
@@ -82,52 +72,82 @@ function judge(runDir) {
   if ((status === 'closed' || state.phase === 'closed') && hitl) {
     problems.push(`run is closed but projection offers hitl.type=${hitl.type}`);
   }
-  // A brief that could not be read must not render a confident decision ask.
-  if (projection?.readiness?.state === 'legacy' && hitl && !hitlIsTerminal(hitl)) {
-    problems.push(`legacy brief but projection offers hitl.type=${hitl.type}`);
+  // The projection may only offer what the writer would accept. This is the same
+  // predicate the projection consults, so the oracle cannot drift from it.
+  if (hitl && hitl.type !== 'blocked' && writerAccepts(runDir, state, hitl.type).length === 0) {
+    problems.push(`projection offers hitl.type=${hitl.type} but the writer refuses every option`);
   }
   // The projected run must be the run we asked for.
   const projectedId = projection?.run?.id ?? null;
   if (projectedId && state.run_id && projectedId !== state.run_id) {
     problems.push(`projection run.id=${projectedId} but state.run_id=${state.run_id}`);
   }
+  return problems;
+}
+
+function judge(runDir) {
+  const name = path.basename(runDir);
+  let state;
+  try {
+    state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  } catch (error) {
+    return { name, problems: [`state.json unreadable: ${error.message}`], state: null };
+  }
+  let projection;
+  try {
+    projection = buildProjection(runDir);
+  } catch (error) {
+    return { name, problems: [`projection threw: ${error.message}`], state };
+  }
+  const hitl = projection?.ask?.hitl ?? null;
   return {
     name,
-    status,
+    status: String(state.status ?? ''),
     phase: state.phase,
     hitl: hitl ? hitl.type : null,
-    refusals,
-    problems,
+    refusals: refusalsOf(projection),
+    problems: oracleProblems(runDir, state, projection),
   };
 }
 
-const all = fs.readdirSync(runsDir, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .filter((entry) => fs.existsSync(path.join(runsDir, entry.name, 'state.json')))
-  .map((entry) => entry.name)
-  .filter((name) => !only || name === only)
-  .sort();
-
-if (all.length === 0) {
-  console.error(`consistency: no case bundles under ${path.relative(ROOT, runsDir)}`);
-  process.exit(2);
-}
-
-const results = all.map((name) => judge(path.join(runsDir, name)));
-const failing = results.filter((result) => result.problems.length > 0);
-
-if (has('--json')) {
-  console.log(JSON.stringify({ workspace, cases: results, failing: failing.length }, null, 2));
-} else {
-  for (const result of results) {
-    const label = `${result.name} [${result.status ?? '?'}${result.phase ? `/${result.phase}` : ''}] hitl=${result.hitl ?? '-'}`;
-    if (result.problems.length === 0) {
-      console.log(`ok   ${label}`);
-      continue;
-    }
-    console.log(`FAIL ${label}`);
-    for (const problem of result.problems) console.log(`       ${problem}`);
+function main() {
+  const workspace = path.resolve(flag('--workspace', path.join(ROOT, 'runtime/default-bsim-workspace')));
+  const runsDir = path.join(workspace, 'runs');
+  const only = flag('--only');
+  if (!fs.existsSync(runsDir)) {
+    console.error(`consistency: ${path.relative(ROOT, runsDir)} does not exist`);
+    process.exit(2);
   }
-  console.log(`\n${results.length - failing.length}/${results.length} cases agree with their state.json`);
+  const all = fs.readdirSync(runsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .filter((entry) => fs.existsSync(path.join(runsDir, entry.name, 'state.json')))
+    .map((entry) => entry.name)
+    .filter((name) => !only || name === only)
+    .sort();
+  
+  if (all.length === 0) {
+    console.error(`consistency: no case bundles under ${path.relative(ROOT, runsDir)}`);
+    process.exit(2);
+  }
+  
+  const results = all.map((name) => judge(path.join(runsDir, name)));
+  const failing = results.filter((result) => result.problems.length > 0);
+  
+  if (has('--json')) {
+    console.log(JSON.stringify({ workspace, cases: results, failing: failing.length }, null, 2));
+  } else {
+    for (const result of results) {
+      const label = `${result.name} [${result.status ?? '?'}${result.phase ? `/${result.phase}` : ''}] hitl=${result.hitl ?? '-'}`;
+      if (result.problems.length === 0) {
+        console.log(`ok   ${label}`);
+        continue;
+      }
+      console.log(`FAIL ${label}`);
+      for (const problem of result.problems) console.log(`       ${problem}`);
+    }
+    console.log(`\n${results.length - failing.length}/${results.length} cases agree with their state.json`);
+  }
+  process.exit(failing.length === 0 ? 0 : 1);
 }
-process.exit(failing.length === 0 ? 0 : 1);
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

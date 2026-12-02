@@ -4,7 +4,7 @@ import { isRunDir } from '../host/workspace.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
-import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
@@ -228,71 +228,77 @@ function processLevel(runType) {
 /** The checkpoint a human still owes, or null; exported for the cases home. */
 export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
-  // A run the human disposed as terminally blocked is not waiting for another
-  // answer: the CLI refuses `decide` outright ("run is blocked; record
-  // block_disposition resume first"), so presenting the phase's pending decision
-  // would invite an action the product rejects. `hitl.blocked` exists for exactly
-  // this state and was previously reachable only through the exhausted-route path.
+  const members = safeComparisonSet(runDir, errors);
+  const exhausted = members !== null && retryExhausted(runDir, members);
+  const retryCap = 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case';
+  // A blocked run reports the block itself, not the decision that would leave it:
+  // the CLI accepts `block_disposition` there, but that is the way out, not the
+  // next step, and every other type is refused.
   if (state.status === 'blocked') {
-    // Two terminal reasons can coexist. The retry cap is the more specific one: it
-    // names why the route cannot continue, so a reader who is told "record resume"
-    // would try a path that is already exhausted. Report the cap when it applies.
-    const blockedMembers = safeComparisonSet(runDir, errors);
-    const blockedExhausted = blockedMembers !== null && retryExhausted(runDir, blockedMembers);
     return {
       type: 'blocked',
       phase,
       options: '',
-      reason: blockedExhausted
-        ? 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case'
-        : 'run is blocked: record block_disposition resume to continue',
+      reason: exhausted ? retryCap : 'run is blocked: record block_disposition resume to continue',
     };
   }
+  // An exhausted candidate route must never look like a pending H2.
+  if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
+    return { type: 'blocked', phase, options: '', reason: retryCap };
+  }
+  const noteArtifactError = (error) => {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+  };
   const due = (type) => {
     try {
       return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
     } catch (error) {
-      if (!isArtifactReadError(error)) throw error;
-      const line = `decisions/DECISIONS.md: ${error.message}`;
-      if (!errors.includes(line)) errors.push(line);
+      noteArtifactError(error);
       return false;
     }
   };
-  const options = (type) => DECISION_OPTIONS[type].join('|');
-  if (phase === 'intake' && due('frame_run')) {
-    return { type: 'frame_run', phase, options: options('frame_run') };
+  // The writer is the only authority on "may this be recorded": a type is offered
+  // only when some option of it would be accepted in this state. Re-deriving the
+  // rule here is what produced BUG-337 (superseded) and BUG-353 (candidates H2).
+  const acceptable = (type) => (DECISION_OPTIONS[type] ?? []).some((option) => {
+    try {
+      return decisionRejection(runDir, state, type, option) === null;
+    } catch (error) {
+      noteArtifactError(error);
+      return false;
+    }
+  });
+  const offer = (type) => (due(type) && acceptable(type)
+    ? { type, phase, options: DECISION_OPTIONS[type].join('|') }
+    : null);
+  if (phase === 'intake') {
+    const hitl = offer('frame_run');
+    if (hitl) return hitl;
   }
-  if (phase === 'basis' && due('basis_authorize')) {
-    return { type: 'basis_authorize', phase, options: options('basis_authorize') };
+  if (phase === 'basis') {
+    const hitl = offer('basis_authorize');
+    if (hitl) return hitl;
   }
   if (phase === 'reviewed') {
-    if (due('review_route')) {
-      return { type: 'review_route', phase, options: options('review_route') };
-    }
-    let route = null;
+    const route = offer('review_route');
+    if (route) return route;
+    let recorded = null;
     try {
-      route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+      recorded = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
     } catch (error) {
-      if (!isArtifactReadError(error)) throw error;
+      noteArtifactError(error);
     }
-    if (route?.option === 'candidates' && due('candidate_selection')) {
-      return { type: 'candidate_selection', phase, options: options('candidate_selection') };
+    // H1 belongs to the candidates route only; a finalize route goes straight to H2.
+    if (recorded?.option === 'candidates') {
+      const selection = offer('candidate_selection');
+      if (selection) return selection;
     }
   }
-  // An exhausted candidate route must never look like a pending H2: the CLI
-  // refuses the disposition, so presenting the four options would mislead.
-  const members = safeComparisonSet(runDir, errors);
-  const exhausted = members !== null && retryExhausted(runDir, members);
-  if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
-    return {
-      type: 'blocked',
-      phase,
-      options: '',
-      reason: 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case',
-    };
-  }
-  if ((phase === 'reviewed' || phase === 'validated') && due('candidate_disposition')) {
-    return { type: 'candidate_disposition', phase, options: options('candidate_disposition') };
+  if (phase === 'reviewed' || phase === 'validated') {
+    const disposition = offer('candidate_disposition');
+    if (disposition) return disposition;
   }
   return null;
 }
@@ -305,7 +311,15 @@ export function pendingHitl(runDir, state, errors = []) {
  * @returns {string[]}
  */
 function refusal(runDir, errors, state = null) {
-  if (state?.status === 'blocked') return ['run is blocked: record block_disposition resume to continue'];
+  const members = safeComparisonSet(runDir, errors);
+  const exhausted = members !== null && retryExhausted(runDir, members);
+  // Both terminal reasons at once: "record resume" would send the reader down a
+  // route that is already exhausted, so the cap is the reason to report.
+  if (state?.status === 'blocked') {
+    return [exhausted
+      ? 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case'
+      : 'run is blocked: record block_disposition resume to continue'];
+  }
   const block = pendingBlockRequest(runDir);
   if (block) return ['block requested: a human must record block_disposition'];
   let route = null;
@@ -317,8 +331,7 @@ function refusal(runDir, errors, state = null) {
     if (!errors.includes(line)) errors.push(line);
   }
   if (route?.option === 'stop') return ['review_route: stop'];
-  const members = safeComparisonSet(runDir, errors);
-  if (members && retryExhausted(runDir, members)) {
+  if (exhausted) {
     return ['retry cap exhausted: the candidate route is terminal-blocked; no H2 or FINAL in this run (human review or a new case)'];
   }
   return [];

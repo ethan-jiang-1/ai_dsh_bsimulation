@@ -16,6 +16,8 @@ fix: none
 
 即"报告的 pid"不是权威事实，"stop 的作用对象"也落在未验证的目标上。同类：BUG-331/332 都是"报告的事实 ≠ 权威事实"。契约出处：`tools/dev/gui.sh` 头部注释把 `runtime/gui.state` 定义为"a healthy server recorded"的记录，记录必须能指向真实宿主。
 
+同族：BUG-340（同一 state 信任缺口：记录不完整）、BUG-348（同一记录不可靠：记录指向别人的 URL）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；

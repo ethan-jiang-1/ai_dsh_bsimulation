@@ -28,6 +28,8 @@ lsof:       78749 监听 3152；3151 属于 A 的 78753
 
 契约出处：`tools/dev/gui.sh` 头部把 `runtime/gui.state` 定义为"a healthy server recorded"的记录，并能被 `status`/`stop` 复用；`BSIM_GUI_STATE` 的意义是每会话隔离。
 
+同族：BUG-338（记录指向未验证的 pid）、BUG-340（换 workspace 丢弃旧记录）。
+
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->

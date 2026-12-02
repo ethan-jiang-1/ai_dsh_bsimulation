@@ -18,7 +18,9 @@ fix: none
 
 即门禁结论只取决于一个与语义无关的英文关键词：只换语言、其余逐字相同，结论翻转。
 
-契约出处：expert-panel spec 只在**分歧**时要求写 `mixed`/`split` 或"分歧"，对全票一致没有任何英文 token 要求；BUG-320 修的是分歧分支。owner 初判：`packages/bizsim-pack/src/lib/gates/panel.mjs`。默认 `language=zh` 的案件会红。
+契约出处：expert-panel spec 只在**分歧**时要求写 `mixed`/`split` 或"分歧"，对全票一致没有任何英文 token 要求；BUG-320 修的是分歧分支。owner 初判：`packages/bizsim-pack/src/lib/gates/panel.mjs`。默认 `language=zh`（`src/lib/state.mjs::DEFAULT_LANGUAGE`）的案件会红。
+
+同族：BUG-342（门禁的英文假设）、BUG-343（数值解析的地区假设）。
 
 ## 根因
 

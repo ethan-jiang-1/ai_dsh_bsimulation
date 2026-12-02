@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P1
-fix: none
+fix: projection-decision-authority
 ---
 
 # BUG-353: projection offers candidate_disposition at reviewed while the writer requires validated on the candidates route
@@ -20,7 +20,15 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+**触发**：`decision_review` run，`review_route=candidates`，`phase=reviewed`。
+
+**机制**：`ledger.mjs::appendDecision` 在写入前用三道闸判"这个决策能不能记"：`DECISION_PHASES`（类型 × phase）、`assertDispositionPhase`（candidates 路线把 H2 收窄到 `validated`）、以及 status 终态闸。投影侧 `projection.mjs::pendingHitl` 不调用其中任何一道，而是用一条手写 phase 阶梯（`reviewed` → `due('review_route')` → `due('candidate_selection')`；落空后 `reviewed|validated` → `due('candidate_disposition')`）重新表达"该问什么"。阶梯只编码了通用窗口，没有复刻路线收窄，于是 reader 给 H2、writer 拒 H2。
+
+**症状**：`bsim decide --type candidate_disposition` rc=2；`/bizsim/projection.ask.hitl` 与 `/bizsim/cases` 的 `pending` 仍是它。
+
+**边界**：`research_approve` 从不在阶梯里（投影从不为它提问）；`finalize` 路线的 H2 仍须在 reviewed 出现；`blocked` 分支不受影响。
+
+**证伪**：把 `assertDispositionPhase` 的路线收窄删掉，若这条永久回归仍绿，则"reader 缺席 writer 的闸"这个判断是错的。
 
 ## 复现
 
@@ -42,25 +50,39 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: 投影只能给出 writer 会接受的决策；"这个决策能不能记"只有一个 owner（`ledger.mjs`），reader 与一致性 oracle 都必须问它，不得各自复刻。
+- 同组: BUG-353-projection-offers-h2-before-validated, BUG-337-superseded-run-projected-as-pending-hitl, BUG-355-block-disposition-never-clears-feedback-request, BUG-354-consistency-probe-misses-terminal-and-legacy
+- 不并组: BUG-351-projection-400-on-escaped-ledger-symlink: 同一文件，但"不可读 artifact 只坏自己那一段"是另一条规则
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-blocked.spec.mjs :: a candidates-route H2 is not offered at reviewed, where the writer refuses it
+- 边界: `finalize` 路线的 reviewed H2、`due()` 的 artifact 降级、以及 `cockpit.e2e.mjs` 既有 pending 断言必须保持绿。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="candidates-route H2" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `error: 'projection offered candidate_disposition that the writer refuses'`, actual `'candidate_disposition'`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/projection.mjs
++++ b/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -270,7 +270,7 @@
+       return false;
+     }
+   });
+-  const offer = (type) => (due(type) && acceptable(type)
++  const offer = (type) => (due(type)
+     ? { type, phase, options: DECISION_OPTIONS[type].join('|') }
+     : null);
+   if (phase === 'intake') {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- fix change: `openspec/changes/projection-decision-authority`
+- 落地: `packages/bizsim-pack/src/lib/ledger.mjs::decisionRejection`（writer 的唯一接受谓词）、`packages/bizsim-pack/src/cockpit/projection.mjs::pendingHitl`（每个 offer 先问它）
+- 扫过的同类位置: `pendingHitl` 的 intake/basis/reviewed/validated 四个分支全部改走 `offer()`；`refusal()` 同样改为先算 exhausted

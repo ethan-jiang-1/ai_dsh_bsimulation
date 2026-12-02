@@ -23,7 +23,7 @@ fix: none
 
 同一文件同一节把 `POST /bizsim/cases/new`、`POST /bizsim/session/enter`、`GET/POST /bizsim/run-settings` 明确列为 **write routes**。即写路由不在该限制范围内，"免凭据可创建案件/改设置"没有成文授权；而读侧越界按章程归 issue（"缺成文约束"与"已有 seam 未使用"分开记）。
 
-（顺带一个文档缺口：该段落说 "registers seven routes ... plus two write routes"，与实际注册的 3 条写路由不符，`POST /bizsim/workspace/default` 未被文档点名。）
+（顺带一个文档缺口：该段落说 "registers seven routes ... plus two write routes"，实际注册 8 条，`POST /bizsim/workspace/default` 未被文档点名——`docs/architecture/cockpit.md:53` 对比 `packages/bizsim-pack/src/cockpit/routes.mjs` 的 8 个 `register`。）
 
 契约出处：宿主为插件提供了统一鉴权 seam —— `vendor/dsh/packages/host/open-in-app/src/index.ts` 在 handler 开头调用 `connectionOf(ctx).requestRejection(req)`，注释写明 "browser authentication (the login-token cookie) gates every caller"；`vendor/dsh/packages/experimental/inspector/src/host/plugin.ts` 用 `ctx.connection.authorizeIndex`。即宿主能力存在，是 pack 注册路由时没有调用。
 
