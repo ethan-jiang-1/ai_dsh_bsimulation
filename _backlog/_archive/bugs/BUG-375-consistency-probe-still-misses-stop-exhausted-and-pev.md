@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: projection-reader-single-owner
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:863d0902-ff6d-4984-af8b-b0f05174ab30
+review_note: independent review PASS; backlog:prove-red BUG-375 RED then GREEN
 ---
 
 # BUG-375: probes/e2e/consistency.mjs reports 31/31 agree while missing review_route=stop, exhausted-at-candidates, and PEV mismatches

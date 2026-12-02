@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: projection-reader-single-owner
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:863d0902-ff6d-4984-af8b-b0f05174ab30
+review_note: independent review PASS; backlog:prove-red BUG-373 RED then GREEN
 ---
 
 # BUG-373: detail=process marks terminal status=superseded runs as current/active and Cases groups them In Progress
