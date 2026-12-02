@@ -48,7 +48,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:<port>/bizsim/project
 - 编组: cluster
 - 共同契约: 单个产物发生 containment/symlink 拒绝（G18）时，投影三模块应局部降级并将问题记入 `errors[]` 且不泄漏外部内容，不得使整条路由 400
 - 同组: BUG-382
-- 不并组:
+- 不并组: BUG-379, BUG-380, BUG-381, BUG-383 (HTTP route containment & error-status contract, handled separately)
 
 ## 修好判据
 
@@ -58,7 +58,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:<port>/bizsim/project
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="escaping decisions/DECISIONS.md symlink degrades into errors without crashing buildProjection or leaking target content" tests/lib/cockpit/cockpit-process.spec.mjs` -> FAIL (`Error [GrammarError]: G18: symlink .../decisions/DECISIONS.md -> ... leaves the case root` at `countTableRows` / `briefStatus`)
-- 后绿: 同一命令 -> pass (1/1); cockpit/studio/brief 套件 75/75 pass
+- 后绿: 同一命令 -> pass (1/1); cockpit/brief-readiness/studio 套件 80/80 pass
 - 变异: `pnpm backlog:prove-red BUG-351-projection-400-on-escaped-ledger-symlink`（反向补丁见下）
 
 ```diff

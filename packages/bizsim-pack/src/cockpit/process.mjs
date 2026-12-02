@@ -320,7 +320,7 @@ function basisSummary(runDir, errors) {
   const res = readJsonObject(runDir, 'basis/basis.json');
   if (res.status === 'absent') return null;
   if (!res.ok) {
-    errors.push(`basis/basis.json: ${res.error.message}`);
+    pushUniqueError(errors, `basis/basis.json: ${res.error.message}`);
     return null;
   }
   return basisCounts(res.value.items);

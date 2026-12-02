@@ -684,14 +684,16 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
   fs.writeFileSync(path.join(outsideSubdir, 'iter-1/VALIDATE.md'), `validation_verdict: pass\n${canaryToken}\n`, 'utf8');
 
   const cases = [
-    { rel: 'frame/GOAL.md', target: outsideFile, checkDefaultErr: false, checkProcessErr: true, checkStudioErr: true },
-    { rel: 'basis/BASIS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
-    { rel: 'scenarios/SCENARIOS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
-    { rel: 'assessment/ASSESSMENT.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false },
-    { rel: 'panel/verdicts', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
-    { rel: 'pev/a', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false },
-    { rel: 'assessment/DECISIONS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false },
-    { rel: 'human/FEEDBACK.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false },
+    { rel: 'frame/GOAL.md', target: outsideFile, checkDefaultErr: false, checkProcessErr: true, checkStudioErr: true, expectPanelOk: true },
+    { rel: 'basis/BASIS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true, degradedStep: 'basis', expectPanelOk: true },
+    { rel: 'basis/basis.json', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true, degradedStep: 'basis', expectPanelOk: true, checkDedup: true },
+    { rel: 'scenarios/SCENARIOS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true, degradedStep: 'scenario', expectPanelOk: true },
+    { rel: 'assessment/ASSESSMENT.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false, degradedStep: 'assessment', expectPanelOk: true },
+    { rel: 'panel/verdicts', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true, degradedStep: 'panel', expectPanelUnreadable: true },
+    { rel: 'pev/a', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false, degradedStep: 'pev-a', expectPanelOk: true },
+    { rel: 'assessment/DECISIONS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false, expectPanelOk: true },
+    { rel: 'human/FEEDBACK.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false, expectPanelOk: true },
+    { rel: 'candidates/C1/pev/c', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false, expectPanelOk: true, withComparisonSet: true },
   ];
 
   try {
@@ -706,6 +708,16 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
       writeAssessment(runDir);
       writeFile(path.join(runDir, 'panel/verdicts/finance.json'), JSON.stringify({ lens: 'finance', verdict: 'support', confidence: 0.8 }));
       writePevLane(runDir, 'pev/a', 1, 'pass');
+      if (item.withComparisonSet) {
+        writeFile(path.join(runDir, 'decisions/DECISIONS.md'), [
+          '# Decisions (append-only)',
+          '',
+          '| decision_id | type | node | option | candidate_id | owner | status | note |',
+          '|---|---|---|---|---|---|---|---|',
+          '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | compare C1 |',
+          '',
+        ].join('\n'));
+      }
       const full = path.join(runDir, item.rel);
       fs.rmSync(full, { recursive: true, force: true });
       fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -715,6 +727,9 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
       const proj = buildProjection(runDir);
       const proc = buildProcessDetail(runDir, state);
       const studio = buildStudioDetail(runDir, state);
+
+      // Valid assessment/DECISION.json is present so readiness() reaches judgmentState() and processState().
+      assert.equal(proj.readiness.completeness, 'complete', `brief must reach complete readiness for ${item.rel}`);
 
       const escapedRe = new RegExp(item.rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       if (item.checkDefaultErr) {
@@ -728,6 +743,27 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
       if (item.checkStudioErr) {
         assert.ok(studio.errors.some((e) => escapedRe.test(e) && /G18/.test(e)),
           `studio detail must record G18 error for ${item.rel}, got: ${JSON.stringify(studio.errors)}`);
+      }
+      if (item.checkDedup) {
+        assert.equal(proj.errors.filter((e) => escapedRe.test(e)).length, 1, `default errors must dedup ${item.rel}`);
+        assert.equal(proc.errors.filter((e) => escapedRe.test(e)).length, 1, `process errors must dedup ${item.rel}`);
+      }
+      if (item.degradedStep) {
+        const step = proj.process.steps.find((s) => s.id === item.degradedStep);
+        assert.equal(step?.state, 'unreadable', `step ${item.degradedStep} must degrade to unreadable for ${item.rel}`);
+      }
+      if (item.expectPanelUnreadable) {
+        assert.equal(proj.reliability.panel.state, 'unreadable', 'escaping panel/verdicts must degrade reliability.panel');
+        assert.equal(proc.verdicts.length, 0, 'escaping panel/verdicts must yield 0 process verdicts');
+        assert.equal(studio.verdicts.length, 0, 'escaping panel/verdicts must yield 0 studio verdicts');
+        assert.ok(studio.basis.items.length > 0, 'unaffected studio basis segment must stay intact when panel/verdicts escapes');
+      }
+      if (item.expectPanelOk) {
+        assert.equal(proj.reliability.panel.state, 'ok', `unaffected panel segment must stay ok when ${item.rel} escapes`);
+      }
+      if (item.rel === 'frame/GOAL.md') {
+        const intake = proc.phases.find((p) => p.id === 'intake');
+        assert.equal(intake?.artifacts?.[0]?.present, false, 'escaping frame/GOAL.md must mark intake artifact absent');
       }
       assert.equal(JSON.stringify(proj).includes(canaryToken), false, `default leaked canary for ${item.rel}`);
       assert.equal(JSON.stringify(proc).includes(canaryToken), false, `process leaked canary for ${item.rel}`);

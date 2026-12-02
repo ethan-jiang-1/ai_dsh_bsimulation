@@ -30,11 +30,10 @@ fix: cockpit-projection-symlink-degradation
 ## 复现
 
 ```sh
-node runtime/explore/c2-r2-2026-12-02/repro/repro-4-process-studio-symlink-g18.mjs
-# 实际：detail=process 6/6 THROW(G18)、detail=studio 3/6 THROW(G18)、default 5/6 THROW(G18)
+# 独立复现：在临时案件内将 frame/GOAL.md 等产物替换为指向案件外文件的 symlink，调用 buildProjection/buildProcessDetail/buildStudioDetail
+node --test --test-name-pattern="escaped symlinks on non-ledger artifacts degrade partially across default, process, and studio projections without leaking target content" tests/lib/cockpit/cockpit-process.spec.mjs
+# 未修前：detail=process 6/6 THROW(G18)、detail=studio 3/6 THROW(G18)、default 5/6 THROW(G18)
 ```
-
-证据：`runtime/explore/c2-r2-2026-12-02/evidence/049-sym-goal-default.json` .. `066-sym-pev-a-dir-studio.json`。
 
 ## 本该红的检查
 
@@ -45,7 +44,7 @@ node runtime/explore/c2-r2-2026-12-02/repro/repro-4-process-studio-symlink-g18.m
 - 编组: cluster
 - 共同契约: 单个产物发生 containment/symlink 拒绝（G18）时，投影三模块应局部降级并将问题记入 `errors[]` 且不泄漏外部内容，不得使整条路由 400
 - 同组: BUG-351
-- 不并组:
+- 不并组: BUG-379, BUG-380, BUG-381, BUG-383 (HTTP route containment & error-status contract, handled separately)
 
 ## 修好判据
 
@@ -55,7 +54,7 @@ node runtime/explore/c2-r2-2026-12-02/repro/repro-4-process-studio-symlink-g18.m
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="escaped symlinks on non-ledger artifacts degrade partially across default, process, and studio projections without leaking target content" tests/lib/cockpit/cockpit-process.spec.mjs` -> FAIL (`Error [GrammarError]: G18: symlink .../frame/GOAL.md -> ... leaves the case root` at `process.mjs::phaseArtifacts`)
-- 后绿: 同一命令 -> pass (1/1); cockpit/studio/brief 套件 75/75 pass
+- 后绿: 同一命令 -> pass (1/1); cockpit/brief-readiness/studio 套件 80/80 pass
 - 变异: `pnpm backlog:prove-red BUG-382-process-and-studio-projections-400-on-escaped-artifact-symlinks`（反向补丁见下）
 
 ```diff

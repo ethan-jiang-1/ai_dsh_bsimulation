@@ -19,12 +19,12 @@
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: protocol / cockpit containment partial degradation (F5)
-- 选层理由: `tests/lib/cockpit/cockpit-process.spec.mjs` 在库边界直接验证全部 3 个投影构建函数对 9 个逃逸 symlink 矩阵与 canary 零泄漏（<1s），并回归验证 `cockpit-blocked.spec.mjs`、`cockpit-studio.spec.mjs`、`cockpit.e2e.mjs`、`brief.spec.mjs`。
+- 选层理由: `tests/lib/cockpit/cockpit-process.spec.mjs` 在库边界直接验证全部 3 个投影构建函数对 10 个逃逸 symlink 矩阵（含完整 `assessment/DECISION.json`、段级降级、未受影响段保活、去重与 canary 零泄漏，<1s），并回归验证 `cockpit-blocked.spec.mjs`、`brief-readiness.spec.mjs`、`cockpit-studio.spec.mjs`、`cockpit.e2e.mjs`。
 - 台阶: 2
-- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/lib/cockpit/cockpit-process.spec.mjs tests/lib/cockpit/cockpit-blocked.spec.mjs tests/contracts/cockpit-studio.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs tests/lib/delivery/brief.spec.mjs` (75/75 pass); `pnpm verify:fast` (PASS)
+- 实际跑了什么: `node checks/test/census.mjs --write` (228 suites); `node --test tests/lib/cockpit/cockpit-process.spec.mjs tests/lib/cockpit/cockpit-blocked.spec.mjs tests/lib/cockpit/brief-readiness.spec.mjs tests/contracts/cockpit-studio.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs` (80/80 pass); `pnpm backlog:prove-red` (`BUG-351`, `BUG-382` 2/2 RED→GREEN PASS); `pnpm verify:fast` (21/21 PASS)
 - 证据坐标: `tests/lib/cockpit/cockpit-process.spec.mjs :: escaping decisions/DECISIONS.md symlink degrades into errors without crashing buildProjection or leaking target content`, `escaped symlinks on non-ledger artifacts degrade partially across default, process, and studio projections without leaking target content`
-- 先红检查: 2/2 FAIL before implementation (`GrammarError [G18]` in `projection.mjs::countTableRows`, `brief-readiness.mjs::briefStatus`, and `process.mjs::phaseArtifacts`)
-- 未执行的检查: `pnpm backlog:prove-red` & independent review (run immediately after commit)
+- 先红检查: 2/2 FAIL before implementation (`GrammarError [G18]` in `projection.mjs::countTableRows`, `brief-readiness.mjs::briefStatus`, and `process.mjs::phaseArtifacts`), verified via `pnpm backlog:prove-red`
+- 未执行的检查: Cluster C3 full `pnpm test:spec` (run after C3b closes)
 
 ## Deviation Register
 
