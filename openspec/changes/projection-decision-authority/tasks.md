@@ -33,7 +33,7 @@
 ## Delivery Record
 
 - 外部行为: the projection offers only decisions the state writer accepts; a recorded block disposition closes its own request; the consistency probe agrees with the writer.
-- 影响面: `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `probes/e2e/consistency.mjs`, `tests/lib/cockpit/cockpit-blocked.spec.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `checks/quality/complexity-budget.json`, `checks/test/suite-census.json`, the four bug cards and this change's delta.
+- 影响面: `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `probes/e2e/consistency.mjs`, `tests/lib/cockpit/cockpit-blocked.spec.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `tests/contracts/module-surface.spec.mjs`, `tests/lib/README.md`, `checks/quality/complexity-budget.json`, `checks/test/suite-census.json`, `checks/mutants/baseline.json`, the four bug cards and this change's delta.
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: protocol drift (reader/writer disagreement), persistence (an extra FEEDBACK row), CLI exit text
