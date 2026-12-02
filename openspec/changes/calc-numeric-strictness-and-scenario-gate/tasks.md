@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `calc.mjs::parseStrictNumeric` 统一收口 `numericBasisValues`、`computeMetric` 与 `gates/scenario.mjs::numberFrom`，对欧式小数逗号（`1.234,56`、`12,34`）、JSON 数组（`[10, 20]`）与非十进制字面量（`0x10`/`0o10`/`0b10`）显式 fail-closed；`scenario` 门禁新增 `model.json` `formula_ref`/`unit` 一致性校验、`Driver Tree`/`Scenario Matrix` 精确列头匹配（拒绝 `not_<column>`）、重复情景名拦截与 `no_alternative_reason` 占位符拦截。
-- 影响面: `packages/bizsim-pack/src/lib/calc.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `tests/lib/method/calc.spec.mjs`, `tests/lib/gates/scenario.spec.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/lib/calc.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `packages/bizsim-pack/src/cockpit/studio.mjs`, `tests/lib/method/calc.spec.mjs`, `tests/lib/gates/scenario.spec.mjs`, `checks/test/suite-census.json`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: gate / strict decimal parsing and scenario model/header integrity (F4)

@@ -237,16 +237,20 @@ function checkScenarioMatrix(text, errors) {
   const rows = matrix.data.filter((row) => row.some((cell) => cell !== ''));
   const names = rows.map((row) => (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase());
   const seenNames = new Set();
-  for (const name of names) {
-    if (!name) continue;
+  names.forEach((name, index) => {
+    if (!name) {
+      errors.push(`Scenario Matrix row ${index + 1} has no scenario name`);
+      return;
+    }
     if (seenNames.has(name)) errors.push(`Scenario Matrix has duplicate scenario row: ${name}`);
     else seenNames.add(name);
-  }
+  });
   if (!seenNames.has('base')) errors.push('Scenario Matrix has no base row');
   if (seenNames.size === 1 && seenNames.has('base')) {
     if (reasonCol < 0) errors.push('base-only Scenario Matrix needs a no_alternative_reason column');
     else {
-      const reason = String(rows[0]?.[reasonCol] ?? '').trim();
+      const baseRow = rows.find((_, index) => names[index] === 'base');
+      const reason = String(baseRow?.[reasonCol] ?? '').trim();
       if (!reason || isPlaceholderReason(reason)) {
         errors.push('base-only Scenario Matrix needs a non-placeholder no_alternative_reason value');
       }

@@ -82,7 +82,7 @@ node --test --test-name-pattern="numericBasisValues, computeMetric, and scenario
 ## 修复关联
 
 - 修复 change：`calc-numeric-strictness-and-scenario-gate`
-- 落地系统路径：`packages/bizsim-pack/src/lib/calc.mjs`、`packages/bizsim-pack/src/lib/gates/scenario.mjs`
+- 落地系统路径：`packages/bizsim-pack/src/lib/calc.mjs`、`packages/bizsim-pack/src/lib/gates/scenario.mjs`、`packages/bizsim-pack/src/cockpit/studio.mjs`
 - 回归测试：`tests/lib/method/calc.spec.mjs`
 - 关联开放卡：`_backlog/bugs/BUG-343-numeric-basis-locale-format-silently-rescales.md`
-- 删掉了哪份事实副本或调用者义务：`numericBasisValues`、`computeMetric` 与 `scenario.mjs::numberFrom` 共用 `parseStrictNumeric`，统一拒绝数组、布尔值与非十进制字面量。
+- 删掉了哪份事实副本或调用者义务：`numericBasisValues`、`computeMetric`、`scenario.mjs::numberFrom` 与 `cockpit/studio.mjs`（删除重复 `parseFiniteNumber`）共用 `parseStrictNumeric`，统一拒绝数组、布尔值与非十进制字面量（客户端 `what-if-calc.mjs` 的输入由 `studio.mjs::readModel` 统一提供）。

@@ -19,7 +19,7 @@ Three deterministic calculator and scenario-gate defects (`BUG-343`, `BUG-421`, 
 ## What Changes
 
 - `packages/bizsim-pack/src/lib/calc.mjs`: export single-owner `parseStrictNumeric(raw)` with strict decimal + English thousands regex validation, and route `numericBasisValues` and `computeMetric` through it.
-- `packages/bizsim-pack/src/lib/gates/scenario.mjs`: route `numberFrom` through `parseStrictNumeric`; validate `entry.formula_ref` and `entry.unit` in `checkDerivedRow`; replace substring `columnIndex` with exact header matching (`checkDriverTree`, `checkScenarioMatrix`); reject duplicate scenario names and placeholder `no_alternative_reason` via `isPlaceholderReason`.
+- `packages/bizsim-pack/src/lib/gates/scenario.mjs` and `packages/bizsim-pack/src/cockpit/studio.mjs`: route `numberFrom` and studio numeric reads through `parseStrictNumeric` (deleting duplicate `parseFiniteNumber`); validate `entry.formula_ref` and `entry.unit` in `checkDerivedRow`; replace substring `columnIndex` with exact header matching (`checkDriverTree`, `checkScenarioMatrix`); reject empty/duplicate scenario rows and placeholder `no_alternative_reason` via `isPlaceholderReason`.
 - `tests/lib/method/calc.spec.mjs`, `tests/lib/gates/scenario.spec.mjs`, `checks/test/suite-census.json`: add 3 dedicated regression tests covering `BUG-343`, `BUG-421`, and `BUG-422`.
 - 明确不做：No edits to `vendor/dsh`, no changes to pinned module surfaces, and no unconfirmed currency/sign/precision domain policy changes (`_backlog/issues/2026-12-03-calc-unit-consistency-and-sign-domain-contract.md` remains held for human ruling).
 
@@ -35,7 +35,7 @@ Three deterministic calculator and scenario-gate defects (`BUG-343`, `BUG-421`, 
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/calc.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`
+- Owner files: `packages/bizsim-pack/src/lib/calc.mjs`, `packages/bizsim-pack/src/lib/gates/scenario.mjs`, `packages/bizsim-pack/src/cockpit/studio.mjs`
 - Tests: `tests/lib/method/calc.spec.mjs`, `tests/lib/gates/scenario.spec.mjs`, `checks/test/suite-census.json`
 - Compatibility: Valid decimal and English thousands-grouped numbers (`1234.56`, `1,234.56`, `-0.5`, `0`), standard `Driver Tree` (`formula` and `formula / relation`) and `Scenario Matrix` templates, and honest non-placeholder `no_alternative_reason` / `derived_not_applicable_reason` disclosures remain intact.
 - Acceptance: 3/3 regressions RED before fix and GREEN after; 3/3 cards pass `pnpm backlog:prove-red`; 84/84 calc/scenario/studio/defensive tests GREEN; `pnpm verify:fast` PASS; independent review PASS.

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { FORMULAS } from '../lib/calc.mjs';
+import { FORMULAS, parseStrictNumeric } from '../lib/calc.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { columnIndex, sectionTable } from '../lib/md.mjs';
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
@@ -52,15 +52,6 @@ function clipList(list, maxItems = CAPS.listItems) {
     if (out.length >= maxItems) break;
   }
   return out;
-}
-
-function parseFiniteNumber(raw) {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-  if (typeof raw !== 'string') return null;
-  const cleaned = raw.replaceAll(',', '').trim();
-  if (cleaned === '') return null;
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : null;
 }
 
 function pushUniqueError(errors, line) {
@@ -124,7 +115,7 @@ function readBasis(runDir, errors) {
     if (!id) continue;
     const md = meta.get(id) || {};
     const valStr = clip(raw.value ?? md.value ?? '', 64);
-    const num = parseFiniteNumber(raw.value ?? md.value);
+    const num = parseStrictNumeric(raw.value ?? md.value);
     if (num !== null) numericBasis[id] = num;
     if (items.length < CAPS.basis) {
       items.push({
@@ -220,7 +211,7 @@ function readModel(runDir, numericBasis, errors) {
       referencedNumeric[refId] = numericBasis[refId];
     }
     if (!validInputs) continue;
-    const outputNum = parseFiniteNumber(entry.output);
+    const outputNum = parseStrictNumeric(entry.output);
     derived.push({
       metric_id: metricId || formulaRef,
       formula_ref: formulaRef,

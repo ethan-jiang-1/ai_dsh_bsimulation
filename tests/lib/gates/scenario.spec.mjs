@@ -339,4 +339,15 @@ test('scenario gate checks model formula_ref and unit, rejects not-prefixed colu
     const res = runGate(runDir, 'scenario');
     assert.equal(res.ok, false, `placeholder no_alternative_reason "${badReason}" must fail`);
   }
+
+  // BUG-422 #3c: empty scenario-name row must fail and cannot supply base's no_alternative_reason
+  const blankRowBeforeBase = FILLED.replace(
+    '| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |\n| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |',
+    '|  | filler | D1 | 100 | none | cash < 0 | founder | real reason on wrong row |\n| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |',
+  );
+  write(runDir, blankRowBeforeBase);
+  const blankRes = runGate(runDir, 'scenario');
+  assert.equal(blankRes.ok, false, 'empty scenario-name row before base must fail');
+  assert.match(blankRes.errors.join('; '), /no scenario name/);
+  assert.match(blankRes.errors.join('; '), /no_alternative_reason/);
 });

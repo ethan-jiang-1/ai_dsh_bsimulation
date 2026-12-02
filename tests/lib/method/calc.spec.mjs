@@ -133,4 +133,18 @@ test('numericBasisValues, computeMetric, and scenario gate reject JSON arrays an
   fs.writeFileSync(basisFile, `${JSON.stringify(basis, null, 2)}\n`, 'utf8');
   const hexGate = runGate(runDir, 'scenario');
   assert.equal(hexGate.ok, false, 'scenario gate must reject hex string 0x10 in basis.json');
+
+  // Restore clean basis and verify model.json output rejects array/hex too
+  basis.items[0].value = '100';
+  fs.writeFileSync(basisFile, `${JSON.stringify(basis, null, 2)}\n`, 'utf8');
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));
+  for (const badOutput of [[1], '0x1']) {
+    const mutated = structuredClone(model);
+    mutated.derived[0].output = badOutput;
+    fs.writeFileSync(modelFile, `${JSON.stringify(mutated, null, 2)}\n`, 'utf8');
+    const outGate = runGate(runDir, 'scenario');
+    assert.equal(outGate.ok, false, `scenario gate must reject model.json output ${JSON.stringify(badOutput)}`);
+    assert.match(outGate.errors.join('; '), /model\.json output is not numeric/);
+  }
 });
