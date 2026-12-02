@@ -120,15 +120,41 @@ function parseHitl(runDir, errors) {
   }
 }
 
+function pushUniqueError(errors, line) {
+  if (!errors.includes(line)) errors.push(line);
+}
+
+function safeRetryExhausted(runDir, members, errors) {
+  if (members === null) return false;
+  try {
+    return retryExhausted(runDir, members);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `candidates: ${error.message}`);
+    return false;
+  }
+}
+
+function artifactPresent(files, runDir, rel, errors) {
+  try {
+    return files.exists(path.join(runDir, rel));
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `${rel}: ${error.message}`);
+    return false;
+  }
+}
+
 function readVerdicts(runDir, errors) {
   const dir = path.join(runDir, 'panel/verdicts');
   const files = caseFiles(runDir);
-  if (!files.exists(dir)) return { verdicts: [], truncated: false };
   let names = [];
   try {
+    if (!files.exists(dir)) return { verdicts: [], truncated: false };
     names = files.list(dir).filter((name) => name.endsWith('.json')).sort();
   } catch (error) {
-    errors.push(`panel/verdicts: ${error.message}`);
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `panel/verdicts: ${error.message}`);
     return { verdicts: [], truncated: false };
   }
   const truncated = names.length > MAX_VERDICTS;
@@ -237,13 +263,15 @@ function phaseArtifacts(runDir, state, verdicts, pev, errors) {
     }
   })();
   const quick = state.run_type === 'quick_review';
+  const basisMd = artifactPresent(files, runDir, 'basis/BASIS.md', errors);
+  const basisJson = artifactPresent(files, runDir, 'basis/basis.json', errors);
   return {
-    intake: [{ id: 'frame', present: files.exists(path.join(runDir, 'frame/GOAL.md')) }],
+    intake: [{ id: 'frame', present: artifactPresent(files, runDir, 'frame/GOAL.md', errors) }],
     framed: [],
-    basis: [{ id: 'basis', present: files.exists(path.join(runDir, 'basis/BASIS.md')) && files.exists(path.join(runDir, 'basis/basis.json')) }],
+    basis: [{ id: 'basis', present: basisMd && basisJson }],
     simulated: [
-      { id: 'scenario', present: files.exists(path.join(runDir, 'scenarios/SCENARIOS.md')) },
-      { id: 'assessment', present: files.exists(path.join(runDir, 'assessment/ASSESSMENT.md')) },
+      { id: 'scenario', present: artifactPresent(files, runDir, 'scenarios/SCENARIOS.md', errors) },
+      { id: 'assessment', present: artifactPresent(files, runDir, 'assessment/ASSESSMENT.md', errors) },
     ],
     reviewed: [
       { id: 'panel', present: verdicts.length > 0, na: quick },
@@ -427,7 +455,7 @@ export function buildProcessDetail(runDir, state, options = {}) {
   const basis = basisSummary(runDir, errors);
   const distribution = verdictDistribution(verdicts);
   const members = safeComparisonSet(runDir, errors);
-  const exhausted = members !== null && retryExhausted(runDir, members);
+  const exhausted = safeRetryExhausted(runDir, members, errors);
   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
     const withGates = {
       ...phase,

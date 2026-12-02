@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: cockpit-projection-symlink-degradation
 ---
 
 # BUG-351: an escaping decisions/DECISIONS.md symlink turns the whole /bizsim/projection into 400
@@ -20,7 +20,9 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：`decisions/DECISIONS.md` 替换为指向案件根外部文件的 symlink（含带有 `assessment/DECISION.json` 的运行）。
+- **mechanism**：`packages/bizsim-pack/src/cockpit/projection.mjs::countTableRows` 在 `try/catch` 外部调用 `files.exists(file)`，而 `caseFiles(runDir).exists()` 在进入 `fs.existsSync` 前先执行 `assertContainedPath`，直接抛出 `GrammarError (G18)` 冒泡至路由变成 400；同时 `packages/bizsim-pack/src/lib/brief-readiness.mjs::briefStatus` 在存在 `assessment/DECISION.json` 时无保护地调用 `briefDigest(runDir, brief)` → `dispositionSignature` → `latestDecision` → `decisionRows`，也会对逃逸 `decisions/DECISIONS.md` 抛 G18。
+- **symptom**：`buildProjection(runDir)` 整条崩溃（`/bizsim/projection` 返回 HTTP 400），而非把 `decisions/DECISIONS.md` 的 G18 记入 `errors[]` 并局部降级返回 200。
 
 ## 复现
 
@@ -43,25 +45,47 @@ curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:<port>/bizsim/project
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: 单个产物发生 containment/symlink 拒绝（G18）时，投影三模块应局部降级并将问题记入 `errors[]` 且不泄漏外部内容，不得使整条路由 400
+- 同组: BUG-382
+- 不并组:
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: `tests/lib/cockpit/cockpit-process.spec.mjs :: escaping decisions/DECISIONS.md symlink degrades into errors without crashing buildProjection or leaking target content`
+- 边界条件: 同时覆盖存在 `assessment/DECISION.json` 的 run（经由 `briefStatus` → `briefDigest`），验证返回 200 结构、`errors[]` 含 `decisions/DECISIONS.md` 与 `G18`、`audit.decisions === 0` 且输出 JSON 不含外部 canary 文本。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="escaping decisions/DECISIONS.md symlink degrades into errors without crashing buildProjection or leaking target content" tests/lib/cockpit/cockpit-process.spec.mjs` -> FAIL (`Error [GrammarError]: G18: symlink .../decisions/DECISIONS.md -> ... leaves the case root` at `countTableRows` / `briefStatus`)
+- 后绿: 同一命令 -> pass (1/1); cockpit/studio/brief 套件 75/75 pass
+- 变异: `pnpm backlog:prove-red BUG-351-projection-400-on-escaped-ledger-symlink`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/projection.mjs
++++ b/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -46,14 +46,14 @@ function safeLatestDecision(runDir, type, phases, errors) {
+ function countTableRows(runDir, errors, rel, matcher = null) {
+   const file = path.join(runDir, rel);
+   const files = caseFiles(runDir);
++  if (!files.exists(file)) return 0;
+   try {
+-    if (!files.exists(file)) return 0;
+     const doc = parseDocument(files.read(file));
+     if (matcher) return registerRows(doc, matcher).length;
+     return tableRows(doc).length;
+   } catch (error) {
+     if (!isArtifactReadError(error)) throw error;
+-    pushUniqueError(errors, `${rel}: ${error.message}`);
++    errors.push(`${rel}: ${error.message}`);
+     return 0;
+   }
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`cockpit-projection-symlink-degradation`
+- 落地系统路径：`packages/bizsim-pack/src/cockpit/projection.mjs`、`packages/bizsim-pack/src/lib/brief-readiness.mjs`
+- 回归测试：`tests/lib/cockpit/cockpit-process.spec.mjs`
+- 删掉了哪份事实副本或调用者义务：把 `countTableRows` 的 `files.exists` 与 `briefStatus` 的 `briefDigest` 统一纳入 `isArtifactReadError` 局部降级边界，消除逃逸 symlink 导致整条投影 400。

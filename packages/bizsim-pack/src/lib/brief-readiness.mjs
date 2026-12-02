@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { parseDocument, registerRows } from './document.mjs';
 import { readState } from './state.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, isArtifactReadError } from './read.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
   array,
@@ -15,11 +15,12 @@ import {
 export function judgmentState(runDir) {
   const file = path.join(runDir, 'assessment/DECISIONS.md');
   const files = caseFiles(runDir);
-  if (!files.exists(file)) return 'draft';
   let rows = [];
   try {
+    if (!files.exists(file)) return 'draft';
     rows = registerRows(parseDocument(files.read(file)), /^D-\d+$/);
-  } catch {
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
     return 'draft';
   }
   if (rows.length === 0) return 'draft';
@@ -29,15 +30,22 @@ export function judgmentState(runDir) {
   return 'settled';
 }
 
+function hasMatchingEntry(files, dir, predicate) {
+  try {
+    return files.exists(dir) && files.list(dir).some(predicate);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    return false;
+  }
+}
+
 function processState(runDir, runType) {
   if (runType === 'quick_review') return 'quick_review';
   const verdicts = path.join(runDir, 'panel/verdicts');
   const pev = path.join(runDir, 'pev/a');
   const files = caseFiles(runDir);
-  const hasVerdict = files.exists(verdicts)
-    && files.list(verdicts).some((name) => name.endsWith('.json'));
-  const hasPev = files.exists(pev)
-    && files.list(pev).some((name) => /^iter-\d+$/.test(name));
+  const hasVerdict = hasMatchingEntry(files, verdicts, (name) => name.endsWith('.json'));
+  const hasPev = hasMatchingEntry(files, pev, (name) => /^iter-\d+$/.test(name));
   return hasVerdict && hasPev ? 'ran' : 'missing';
 }
 
@@ -145,5 +153,13 @@ export function briefStatus(runDir) {
   }
   const validation = brief ? validateBrief(brief, { runType: state.run_type }) : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] };
   const stateResult = readiness(runDir, { state, brief, validation });
-  return { ok: stateResult.state !== 'not_ready', errors: validation.errors, readiness: stateResult, digest: brief ? briefDigest(runDir, brief) : null, brief };
+  let digest = null;
+  if (brief) {
+    try {
+      digest = briefDigest(runDir, brief);
+    } catch (error) {
+      if (!isArtifactReadError(error)) throw error;
+    }
+  }
+  return { ok: stateResult.state !== 'not_ready', errors: validation.errors, readiness: stateResult, digest, brief };
 }

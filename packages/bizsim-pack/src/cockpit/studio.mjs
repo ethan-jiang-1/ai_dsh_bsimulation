@@ -63,15 +63,19 @@ function parseFiniteNumber(raw) {
   return Number.isFinite(num) ? num : null;
 }
 
+function pushUniqueError(errors, line) {
+  if (!errors.includes(line)) errors.push(line);
+}
+
 function readSectionTableSafe(runDir, rel, heading, errors) {
   const files = caseFiles(runDir);
   const full = path.join(runDir, rel);
-  if (!files.exists(full)) return null;
   try {
+    if (!files.exists(full)) return null;
     return sectionTable(files.read(full), heading);
   } catch (error) {
     if (!isArtifactReadError(error)) throw error;
-    errors.push(`${rel}: ${error.message}`);
+    pushUniqueError(errors, `${rel}: ${error.message}`);
     return null;
   }
 }
@@ -265,12 +269,13 @@ function readScenarios(runDir, errors) {
 function readVerdicts(runDir, errors) {
   const files = caseFiles(runDir);
   const dir = path.join(runDir, 'panel/verdicts');
-  if (!files.exists(dir)) return [];
   let names = [];
   try {
+    if (!files.exists(dir)) return [];
     names = files.list(dir).filter((n) => n.endsWith('.json')).sort();
   } catch (error) {
-    errors.push(`panel/verdicts: ${error.message}`);
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `panel/verdicts: ${error.message}`);
     return [];
   }
   const out = [];

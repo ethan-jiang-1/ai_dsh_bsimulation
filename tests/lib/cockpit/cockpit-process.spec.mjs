@@ -6,6 +6,7 @@ import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { groupCases } from '../../../packages/bizsim-pack/src/client/cases.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
@@ -636,4 +637,103 @@ test('corrupt panel verdict JSON degrades reliability.panel and process step ins
   assert.equal(partial.reliability.panel.state, 'ok');
   assert.equal(partial.reliability.panel.seats, 1);
   assert.equal(partial.process.steps.find((s) => s.id === 'panel').state, 'ran');
+});
+
+test('escaping decisions/DECISIONS.md symlink degrades into errors without crashing buildProjection or leaking target content', () => {
+  const outsideDir = fs.mkdtempSync(path.join(path.dirname(freshRun()), 'outside-canary-'));
+  const canaryToken = 'CANARY_OUTSIDE_LEDGER_SECRET_351';
+  const outsideFile = path.join(outsideDir, 'secret.md');
+  fs.writeFileSync(outsideFile, `${canaryToken}\n| DEC-999 | frame_run | intake | confirm | none | user | confirmed | leaked |\n`, 'utf8');
+  try {
+    // Both with and without assessment/DECISION.json (covers countTableRows AND briefStatus -> briefDigest).
+    for (const withBrief of [false, true]) {
+      const runDir = processRun({ phase: 'reviewed' });
+      if (withBrief) {
+        writeFile(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify({
+          schema: 'decision-brief/1',
+          call: { recommendation: 'go', confidence: 'medium', summary: 'Proceed.' },
+        }));
+      }
+      fs.rmSync(path.join(runDir, 'decisions/DECISIONS.md'), { force: true });
+      fs.symlinkSync(outsideFile, path.join(runDir, 'decisions/DECISIONS.md'));
+
+      const proj = buildProjection(runDir);
+      assert.equal(proj.audit.decisions, 0, `withBrief=${withBrief}: escaping ledger must report 0 decisions`);
+      assert.ok(proj.errors.some((e) => /decisions\/DECISIONS\.md/.test(e) && /G18/.test(e)),
+        `withBrief=${withBrief}: expected G18 error for decisions/DECISIONS.md, got: ${JSON.stringify(proj.errors)}`);
+      assert.equal(JSON.stringify(proj).includes(canaryToken), false, 'outside canary must never leak into projection');
+
+      const proc = buildProcessDetail(runDir, readState(runDir));
+      assert.ok(proc.errors.some((e) => /decisions\/DECISIONS\.md/.test(e) && /G18/.test(e)));
+      assert.equal(JSON.stringify(proc).includes(canaryToken), false, 'outside canary must never leak into process detail');
+    }
+  } finally {
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
+});
+
+test('escaped symlinks on non-ledger artifacts degrade partially across default, process, and studio projections without leaking target content', () => {
+  const outsideDir = fs.mkdtempSync(path.join(path.dirname(freshRun()), 'outside-matrix-'));
+  const canaryToken = 'CANARY_OUTSIDE_ARTIFACT_SECRET_382';
+  const outsideFile = path.join(outsideDir, 'secret.txt');
+  const outsideSubdir = path.join(outsideDir, 'secret-dir');
+  fs.writeFileSync(outsideFile, `${canaryToken}\n`, 'utf8');
+  fs.mkdirSync(outsideSubdir, { recursive: true });
+  fs.writeFileSync(path.join(outsideSubdir, 'cfo.json'), JSON.stringify({ lens: 'cfo', verdict: 'support', dissent_note: canaryToken }), 'utf8');
+  fs.mkdirSync(path.join(outsideSubdir, 'iter-1'), { recursive: true });
+  fs.writeFileSync(path.join(outsideSubdir, 'iter-1/VALIDATE.md'), `validation_verdict: pass\n${canaryToken}\n`, 'utf8');
+
+  const cases = [
+    { rel: 'frame/GOAL.md', target: outsideFile, checkDefaultErr: false, checkProcessErr: true, checkStudioErr: true },
+    { rel: 'basis/BASIS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
+    { rel: 'scenarios/SCENARIOS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
+    { rel: 'assessment/ASSESSMENT.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false },
+    { rel: 'panel/verdicts', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: true },
+    { rel: 'pev/a', target: outsideSubdir, checkDefaultErr: true, checkProcessErr: true, checkStudioErr: false },
+    { rel: 'assessment/DECISIONS.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false },
+    { rel: 'human/FEEDBACK.md', target: outsideFile, checkDefaultErr: true, checkProcessErr: false, checkStudioErr: false },
+  ];
+
+  try {
+    for (const item of cases) {
+      const runDir = freshRun({ type: 'decision_review' });
+      mutateState(runDir, (draft) => {
+        draft.phase = 'reviewed';
+        draft.status = 'human_review_needed';
+      });
+      writeBasis(runDir);
+      writeScenarios(runDir);
+      writeAssessment(runDir);
+      writeFile(path.join(runDir, 'panel/verdicts/finance.json'), JSON.stringify({ lens: 'finance', verdict: 'support', confidence: 0.8 }));
+      writePevLane(runDir, 'pev/a', 1, 'pass');
+      const full = path.join(runDir, item.rel);
+      fs.rmSync(full, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.symlinkSync(item.target, full);
+
+      const state = readState(runDir);
+      const proj = buildProjection(runDir);
+      const proc = buildProcessDetail(runDir, state);
+      const studio = buildStudioDetail(runDir, state);
+
+      const escapedRe = new RegExp(item.rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (item.checkDefaultErr) {
+        assert.ok(proj.errors.some((e) => escapedRe.test(e) && /G18/.test(e)),
+          `default projection must record G18 error for ${item.rel}, got: ${JSON.stringify(proj.errors)}`);
+      }
+      if (item.checkProcessErr) {
+        assert.ok(proc.errors.some((e) => escapedRe.test(e) && /G18/.test(e)),
+          `process detail must record G18 error for ${item.rel}, got: ${JSON.stringify(proc.errors)}`);
+      }
+      if (item.checkStudioErr) {
+        assert.ok(studio.errors.some((e) => escapedRe.test(e) && /G18/.test(e)),
+          `studio detail must record G18 error for ${item.rel}, got: ${JSON.stringify(studio.errors)}`);
+      }
+      assert.equal(JSON.stringify(proj).includes(canaryToken), false, `default leaked canary for ${item.rel}`);
+      assert.equal(JSON.stringify(proc).includes(canaryToken), false, `process leaked canary for ${item.rel}`);
+      assert.equal(JSON.stringify(studio).includes(canaryToken), false, `studio leaked canary for ${item.rel}`);
+    }
+  } finally {
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
 });

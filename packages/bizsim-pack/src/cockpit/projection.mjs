@@ -46,14 +46,14 @@ function safeLatestDecision(runDir, type, phases, errors) {
 function countTableRows(runDir, errors, rel, matcher = null) {
   const file = path.join(runDir, rel);
   const files = caseFiles(runDir);
-  if (!files.exists(file)) return 0;
   try {
+    if (!files.exists(file)) return 0;
     const doc = parseDocument(files.read(file));
     if (matcher) return registerRows(doc, matcher).length;
     return tableRows(doc).length;
   } catch (error) {
     if (!isArtifactReadError(error)) throw error;
-    errors.push(`${rel}: ${error.message}`);
+    pushUniqueError(errors, `${rel}: ${error.message}`);
     return 0;
   }
 }
@@ -79,21 +79,22 @@ function basisStats(runDir, errors) {
 function panelStats(runDir, errors) {
   const dir = path.join(runDir, 'panel/verdicts');
   const files = caseFiles(runDir);
-  if (!files.exists(dir)) return null;
+  const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
   let names = [];
   try {
+    if (!files.exists(dir)) return null;
     names = files.list(dir).filter((name) => name.endsWith('.json'));
   } catch (error) {
-    errors.push(`panel/verdicts: ${error.message}`);
-    return null;
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `panel/verdicts: ${error.message}`);
+    return { seats: 0, invalid: 0, unreadable: true, distribution };
   }
-  const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
   let seats = 0;
   let invalid = 0;
   for (const name of names) {
     const res = readJsonObject(runDir, path.join('panel/verdicts', name));
     if (!res.ok) {
-      errors.push(`panel/verdicts/${name}: ${res.error.message}`);
+      pushUniqueError(errors, `panel/verdicts/${name}: ${res.error.message}`);
       invalid += 1;
       continue;
     }
@@ -105,7 +106,7 @@ function panelStats(runDir, errors) {
     else if (bucket === 'oppose') distribution.oppose += 1;
     else distribution.other += 1;
   }
-  return { seats, invalid, distribution };
+  return { seats, invalid, unreadable: false, distribution };
 }
 
 /** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
@@ -113,6 +114,18 @@ function candidateLaneIds(runDir, state, errors) {
   const set = safeComparisonSet(runDir, errors);
   if (set && set.length > 0) return set;
   return state?.active_candidate ? [state.active_candidate] : [];
+}
+
+/** `retryExhausted` reads candidate PEV-C lanes; unreadable lanes degrade to false + error. */
+function safeRetryExhausted(runDir, members, errors) {
+  if (members === null) return false;
+  try {
+    return retryExhausted(runDir, members);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `candidates: ${error.message}`);
+    return false;
+  }
 }
 
 /** Push one error line if not already recorded. */
@@ -236,7 +249,7 @@ function reliability(runDir, state, errors, panel) {
       ? { state: 'na' }
       : panel && panel.seats > 0
         ? { seats: panel.seats, distribution: panel.distribution, state: 'ok' }
-        : { state: panel && panel.invalid > 0 ? 'unreadable' : 'missing' },
+        : { state: panel && (panel.invalid > 0 || panel.unreadable) ? 'unreadable' : 'missing' },
     validation: quick
       ? { state: 'na' }
       : validation
@@ -245,35 +258,60 @@ function reliability(runDir, state, errors, panel) {
   };
 }
 
-function hasIteration(files, dir) {
-  if (!files.exists(dir)) return false;
-  return files.list(dir).some((name) => /^iter-\d+$/.test(name));
+function hasIteration(files, dir, rel, errors) {
+  try {
+    if (!files.exists(dir)) return false;
+    return files.list(dir).some((name) => /^iter-\d+$/.test(name));
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `${rel}: ${error.message}`);
+    return false;
+  }
 }
 
 /** "This step ran" is a regular file (or a directory of entries), not a path. */
-function evidenceState(files, runDir, rel, want) {
-  const kind = files.kind(path.join(runDir, rel));
+function evidenceState(files, runDir, rel, want, errors) {
+  let kind;
+  try {
+    kind = files.kind(path.join(runDir, rel));
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `${rel}: ${error.message}`);
+    return 'unreadable';
+  }
   if (kind === 'missing') return 'missing';
   if (want === 'dir' ? kind !== 'dir' : kind !== 'file') return 'unreadable';
   return 'ran';
 }
 
-function processEvidence(runDir, state, panel) {
+function processEvidence(runDir, state, panel, errors) {
   const files = caseFiles(runDir);
-  const basis = [evidenceState(files, runDir, 'basis/BASIS.md', 'file'), evidenceState(files, runDir, 'basis/basis.json', 'file')];
+  const basis = [
+    evidenceState(files, runDir, 'basis/BASIS.md', 'file', errors),
+    evidenceState(files, runDir, 'basis/basis.json', 'file', errors),
+  ];
   const panelStep = state.run_type === 'quick_review'
     ? 'n/a'
     : panel && panel.seats > 0
       ? 'ran'
-      : (panel && panel.invalid > 0) || evidenceState(files, runDir, 'panel/verdicts', 'dir') === 'unreadable'
+      : (panel && (panel.invalid > 0 || panel.unreadable)) || evidenceState(files, runDir, 'panel/verdicts', 'dir', errors) === 'unreadable'
         ? 'unreadable'
         : 'missing';
   return [
     { id: 'basis', state: basis.includes('unreadable') ? 'unreadable' : basis.includes('missing') ? 'missing' : 'ran' },
-    { id: 'scenario', state: evidenceState(files, runDir, 'scenarios/SCENARIOS.md', 'file') },
-    { id: 'assessment', state: evidenceState(files, runDir, 'assessment/ASSESSMENT.md', 'file') },
+    { id: 'scenario', state: evidenceState(files, runDir, 'scenarios/SCENARIOS.md', 'file', errors) },
+    { id: 'assessment', state: evidenceState(files, runDir, 'assessment/ASSESSMENT.md', 'file', errors) },
     { id: 'panel', state: panelStep },
-    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : evidenceState(files, runDir, 'pev/a', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
+    {
+      id: 'pev-a',
+      state: state.run_type === 'quick_review'
+        ? 'n/a'
+        : hasIteration(files, path.join(runDir, 'pev/a'), 'pev/a', errors)
+          ? 'ran'
+          : evidenceState(files, runDir, 'pev/a', 'dir', errors) === 'unreadable'
+            ? 'unreadable'
+            : 'missing',
+    },
   ];
 }
 
@@ -298,7 +336,7 @@ export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
   if (state.status === 'superseded' || phase === 'closed') return null;
   const members = safeComparisonSet(runDir, errors);
-  const exhausted = members !== null && retryExhausted(runDir, members);
+  const exhausted = safeRetryExhausted(runDir, members, errors);
   const retryCap = 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case';
   // A blocked run reports the block itself, not the decision that would leave it:
   // the CLI accepts `block_disposition` there, but that is the way out, not the
@@ -408,7 +446,7 @@ export function pendingHitl(runDir, state, errors = []) {
  */
 function refusal(runDir, errors, state = null) {
   const members = safeComparisonSet(runDir, errors);
-  const exhausted = members !== null && retryExhausted(runDir, members);
+  const exhausted = safeRetryExhausted(runDir, members, errors);
   // Both terminal reasons at once: "record resume" would send the reader down a
   // route that is already exhausted, so the cap is the reason to report.
   if (state?.status === 'blocked') {
@@ -416,7 +454,13 @@ function refusal(runDir, errors, state = null) {
       ? 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case'
       : 'run is blocked: record block_disposition resume to continue'];
   }
-  const block = pendingBlockRequest(runDir);
+  let block = null;
+  try {
+    block = pendingBlockRequest(runDir);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    pushUniqueError(errors, `human/FEEDBACK.md: ${error.message}`);
+  }
   if (block) return ['block requested: a human must record block_disposition'];
   let route = null;
   try {
@@ -474,7 +518,7 @@ export function buildProjection(runDir) {
     missing: readiness.missing,
     process: {
       level: processLevel(state.run_type),
-      steps: processEvidence(runDir, state, panel),
+      steps: processEvidence(runDir, state, panel, errors),
       refusals: refusal(runDir, errors, state),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
