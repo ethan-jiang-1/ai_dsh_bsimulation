@@ -137,3 +137,68 @@ export function reviewRouteProblem({ target, runType, runSchemaVersion, phase, r
   if (option !== 'finalize') return `review_route is ${option ?? 'missing'}, not finalize`;
   return null;
 }
+
+/** The finite option set for each decision type that has one; candidate types are I4. */
+export const DECISION_OPTIONS = {
+  frame_run: ['confirm', 'revise', 'stop'],
+  basis_authorize: ['approve', 'revise', 'stop'],
+  review_route: ['finalize', 'candidates', 'stop'],
+  research_approve: ['approve', 'revise', 'reject'],
+  block_disposition: ['block', 'resume', 'supersede'],
+  candidate_selection: ['select', 'build_alternatives', 'revise'],
+  candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
+};
+
+/** Types that may only be recorded at a named phase (the row's node). */
+export const DECISION_PHASES = {
+  frame_run: ['intake'],
+  basis_authorize: ['basis'],
+  review_route: ['reviewed'],
+  research_approve: ['intake', 'framed', 'basis'],
+  candidate_selection: ['reviewed'],
+  candidate_disposition: ['reviewed', 'validated'],
+};
+
+/**
+ * The general H2 windows are reviewed|validated; the candidates route narrows
+ * that to validated. H2 is the disposition after validation, so a reviewed
+ * phase row would let the final/structure gates treat an unvalidated candidate
+ * as decided.
+ */
+function dispositionPhaseRejection(runDir, state, type, explicitRoute) {
+  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return null;
+  const route = explicitRoute !== undefined
+    ? explicitRoute
+    : (runDir ? latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed'])?.option ?? null : null);
+  if (route === 'candidates' && state.phase !== 'validated') {
+    return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
+  }
+  return null;
+}
+
+/**
+ * The one owner of "may this decision be recorded?": the state writer's gate
+ * order, shared with every read-only consumer so none of them re-derives it.
+ * @param {string | null} runDir
+ * @param {{ phase?: string, status?: string, run_type?: string }} state
+ * @param {string} type
+ * @param {string} option
+ * @param {{ route?: string | null }} [options]
+ * @returns {string | null} the refusal message, or null when the writer accepts it
+ */
+export function decisionRejection(runDir, state, type, option, options = {}) {
+  if (state.phase === 'closed') return 'cannot record a decision on a closed run; its status is terminal';
+  if (state.status === 'superseded') return 'run is superseded; it accepts no decisions';
+  if (type === 'block_disposition') {
+    if (option === 'block' && state.status === 'blocked') return 'run is already blocked';
+    if (option === 'resume' && state.status !== 'blocked') return 'run is not blocked';
+    if (option === 'supersede' && state.status === 'superseded') return 'run is already superseded';
+  } else if (state.status === 'blocked') {
+    return 'run is blocked; record block_disposition resume first';
+  }
+  const allowed = DECISION_PHASES[type];
+  if (allowed && !allowed.includes(state.phase)) {
+    return `${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`;
+  }
+  return dispositionPhaseRejection(runDir, state, type, options.route);
+}

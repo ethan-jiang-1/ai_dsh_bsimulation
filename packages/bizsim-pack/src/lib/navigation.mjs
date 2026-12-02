@@ -1,6 +1,6 @@
 import { phaseGates } from './check.mjs';
 import path from 'node:path';
-import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
+import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.mjs';
 import { postureSummary } from './posture.mjs';
 import { caseFiles, finalFile } from './read.mjs';
 
@@ -64,6 +64,13 @@ export function readCompassFacts(runDir) {
   };
 }
 
+/** Options the single writer accepts for `type` in `state` with `facts`. */
+function acceptedDecisionOptions(state, type, facts = {}) {
+  return (DECISION_OPTIONS[type] ?? []).filter(
+    (option) => decisionRejection(null, state, type, option, { route: facts.reviewRoute ?? null }) === null,
+  );
+}
+
 /**
  * One entry skill for one reachable state, or null. Pure: the caller supplies
  * the state and the recorded review facts.
@@ -74,7 +81,10 @@ export function phaseSkill(state, facts = {}) {
     const route = facts.reviewRoute ?? null;
     if (route === 'finalize') return 'deliver';
     if (route === 'stop') return null;
-    if (route === 'candidates') return facts.candidateDisposition ? 'deliver' : 'candidate';
+    if (route === 'candidates') {
+      const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0;
+      return facts.candidateDisposition && canDispose ? 'deliver' : 'candidate';
+    }
     return 'synthesize';
   }
   if (state.phase === 'closed') return state.status === 'accepted_working_view' ? null : 'deliver';
@@ -96,7 +106,10 @@ export function nextAction(state, facts = {}) {
   if (facts.routeExhausted) {
     return 'The candidate route is terminal-blocked (retry cap exhausted): record no H2 or FINAL; hand off to human review or start a new case.';
   }
-  if (state.status === 'blocked') return 'Record block_disposition block|resume|supersede.';
+  if (state.status === 'blocked') {
+    const options = acceptedDecisionOptions(state, 'block_disposition', facts);
+    return `Record block_disposition ${options.join('|')}.`;
+  }
   if (state.status === 'superseded') return 'Terminal; no further action.';
   if (state.phase === 'intake') {
     return 'H0: fill frame/GOAL.md, write the question in RUN.md, record frame_run confirm; advance to framed.';
@@ -123,7 +136,8 @@ export function nextAction(state, facts = {}) {
     const route = facts.reviewRoute ?? null;
     if (!route) return 'Record review_route finalize|candidates|stop; load synthesize if the assessment is not written.';
     if (route === 'stop') return 'Stopped at H1; no further action.';
-    if (route === 'finalize' || facts.candidateDisposition) {
+    const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0;
+    if (route === 'finalize' || (facts.candidateDisposition && canDispose)) {
       return 'H2: record candidate_disposition; write FINAL; then advance to closed.';
     }
     return 'Select/build the candidate and run PEV-C; then advance to validated.';
@@ -158,7 +172,8 @@ export function nextGate(state) {
 function reviewedGate(state, facts = {}) {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
-  if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
+  const canDispose = acceptedDecisionOptions(state, 'candidate_disposition', facts).length > 0;
+  if (facts.reviewRoute === 'finalize' || (facts.candidateDisposition && canDispose)) {
     return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };

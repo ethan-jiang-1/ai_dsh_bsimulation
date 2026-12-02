@@ -33,7 +33,7 @@ test('the resolver covers every reachable state and route', () => {
   assert.equal(phaseSkill(at(runDir, 'reviewed', 'human_review_needed'), { reviewRoute: 'candidates' }), 'candidate');
   assert.equal(
     phaseSkill(at(runDir, 'reviewed', 'human_review_needed'), { reviewRoute: 'candidates', candidateDisposition: 'adopt' }),
-    'deliver',
+    'candidate',
   );
   assert.equal(phaseSkill(at(runDir, 'reviewed', 'human_review_needed'), { reviewRoute: 'stop' }), null);
   assert.equal(phaseSkill(at(runDir, 'candidates')), 'candidate');

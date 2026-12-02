@@ -1,11 +1,14 @@
 import path from 'node:path';
 import {
+  DECISION_OPTIONS,
+  DECISION_PHASES,
   comparisonSet,
-  retryExhausted,
   decisionNoteValue,
+  decisionRejection,
   decisionRows,
   hasDecisionTypeAt,
   latestDecision,
+  retryExhausted,
 } from './decisions.mjs';
 import { parseDocument, tableRows } from './document.mjs';
 import { adoptionGuardsOpen } from './brief-core.mjs';
@@ -17,7 +20,7 @@ import { mutateState, nowIso, readState, withLock } from './state.mjs';
 import { appendContained, writeAtomic } from './write.mjs';
 import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
 
-export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
+export { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, decisionRows, hasDecisionTypeAt, latestDecision };
 
 function cell(value) {
   return String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
@@ -57,68 +60,6 @@ export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', '
 export const FEEDBACK_SOURCES = ['human', 'system'];
 export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'rejected'];
 export const FEEDBACK_ROUTES = ['polish', 'rerun', 'new_run', 'new_project', 'human_decision'];
-
-/** The finite option set for each decision type that has one; candidate types are I4. */
-export const DECISION_OPTIONS = {
-  frame_run: ['confirm', 'revise', 'stop'],
-  basis_authorize: ['approve', 'revise', 'stop'],
-  review_route: ['finalize', 'candidates', 'stop'],
-  research_approve: ['approve', 'revise', 'reject'],
-  block_disposition: ['block', 'resume', 'supersede'],
-  candidate_selection: ['select', 'build_alternatives', 'revise'],
-  candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
-};
-
-/** Types that may only be recorded at a named phase (the row's node). */
-export const DECISION_PHASES = {
-  frame_run: ['intake'],
-  basis_authorize: ['basis'],
-  review_route: ['reviewed'],
-  research_approve: ['intake', 'framed', 'basis'],
-  candidate_selection: ['reviewed'],
-  candidate_disposition: ['reviewed', 'validated'],
-};
-
-/**
- * The general H2 windows are reviewed|validated; the candidates route narrows
- * that to validated. H2 is the disposition after validation, so a reviewed
- * phase row would let the final/structure gates treat an unvalidated candidate
- * as decided.
- */
-function dispositionPhaseRejection(runDir, state, type) {
-  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return null;
-  const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
-  if (route?.option === 'candidates' && state.phase !== 'validated') {
-    return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
-  }
-  return null;
-}
-
-/**
- * The one owner of "may this decision be recorded?": the state writer's gate
- * order, shared with every read-only consumer so none of them re-derives it.
- * @param {string} runDir
- * @param {{ phase?: string, status?: string }} state
- * @param {string} type
- * @param {string} option
- * @returns {string | null} the refusal message, or null when the writer accepts it
- */
-export function decisionRejection(runDir, state, type, option) {
-  if (state.phase === 'closed') return 'cannot record a decision on a closed run; its status is terminal';
-  if (state.status === 'superseded') return 'run is superseded; it accepts no decisions';
-  if (type === 'block_disposition') {
-    if (option === 'block' && state.status === 'blocked') return 'run is already blocked';
-    if (option === 'resume' && state.status !== 'blocked') return 'run is not blocked';
-    if (option === 'supersede' && state.status === 'superseded') return 'run is already superseded';
-  } else if (state.status === 'blocked') {
-    return 'run is blocked; record block_disposition resume first';
-  }
-  const allowed = DECISION_PHASES[type];
-  if (allowed && !allowed.includes(state.phase)) {
-    return `${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`;
-  }
-  return dispositionPhaseRejection(runDir, state, type);
-}
 
 /**
  * Resolve the candidate an H2 row names. A finalize route records `none`; the
