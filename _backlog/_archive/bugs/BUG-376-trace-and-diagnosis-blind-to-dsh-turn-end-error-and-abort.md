@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: dsh-v4-turn-end-and-child-trace
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:4f178b1e-c32e-4115-8642-6efdd9b404f3
+review_note: independent review PASS; backlog:prove-red BUG-376-trace-and-diagnosis-blind-to-dsh-turn-end-error-and-abort RED then GREEN
 ---
 
 # BUG-376: bsim check --gate trace, bsim trace, and diagnoseRun miss real DSH failed/aborted turns by matching phantom turn/failed and turn/aborted events

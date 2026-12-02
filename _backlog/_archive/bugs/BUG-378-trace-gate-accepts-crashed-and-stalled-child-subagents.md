@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: dsh-v4-turn-end-and-child-trace
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:4f178b1e-c32e-4115-8642-6efdd9b404f3
+review_note: independent review PASS; backlog:prove-red BUG-378-trace-gate-accepts-crashed-and-stalled-child-subagents RED then GREEN
 ---
 
 # BUG-378: bsim check --gate trace accepts crashed (401/malformed) or permanently stalled child subagents as fulfilling required worker roles
