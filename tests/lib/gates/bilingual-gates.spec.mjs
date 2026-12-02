@@ -1,0 +1,357 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import {
+  freshRun,
+  writeAssessment,
+  writeBasis,
+  writeCandidate,
+  writeFinal,
+  writeFrame,
+  writePanel,
+  writePevLane,
+  writeScenarios,
+} from '../../helpers/run.mjs';
+import { sampleBrief } from '../../helpers/brief.mjs';
+import { writeFile } from '../../helpers/paths.mjs';
+
+function makePanelRun(verdicts, { language = 'zh', fullwidthBrief = false } = {}) {
+  const runDir = freshRun({ type: 'stress_test', language });
+  const runId = readState(runDir).run_id;
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  writeFile(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n');
+  const sep = fullwidthBrief ? '：' : ': ';
+  writeFile(
+    path.join(runDir, 'panel/brief.md'),
+    `# Panel brief\n\n- Run${sep}${runId}\n- 问题${sep}是否推进？\n- Basis${sep}B-001 现金储备\n- Scenarios${sep}base vs downside\n`,
+  );
+  for (const [lens, verdict] of verdicts) {
+    writeFile(
+      path.join(runDir, `panel/verdicts/${lens}.json`),
+      JSON.stringify({
+        lens,
+        verdict,
+        confidence: 4,
+        top_strengths: [`${lens} strength`],
+        top_risks: [`${lens} risk`],
+        must_answer: [`${lens} question`],
+        kill_criteria: [],
+        basis_refs: ['B-001'],
+      }),
+    );
+  }
+  return runDir;
+}
+
+function writePanelMd(runDir, { consensus, dissent = 'none', conditions = '6个月后复核回款', unanswered = '首年备件库存上限' }) {
+  writeFile(
+    path.join(runDir, 'panel/PANEL.md'),
+    [
+      '# PANEL',
+      '',
+      '## Consensus',
+      consensus,
+      '',
+      '## Dissent',
+      dissent,
+      '',
+      '## Conditions',
+      conditions,
+      '',
+      '## Unanswered',
+      unanswered,
+      '',
+    ].join('\n'),
+  );
+}
+
+test('panel unanimous verdict passes symmetrically in English and Chinese while rejecting contradictory consensus', () => {
+  // BUG-341: all-conditional, all-support, all-oppose in zh and en must pass symmetrically
+  for (const [verdict, enText, zhText, wrongZh] of [
+    [
+      'conditional',
+      'All three seats are conditional pending churn evidence.',
+      '三席一致：有条件支持，须在流失率证据落定后再放款。',
+      '三席一致反对，立即否决本项目。',
+    ],
+    [
+      'support',
+      'All three seats support the expansion plan.',
+      '三席一致支持推进当前扩张方案。',
+      '三席一致反对推进当前方案。',
+    ],
+    [
+      'oppose',
+      'All three seats oppose moving forward.',
+      '三席一致反对当前方案，建议否决。',
+      '三席一致支持并立即通过。',
+    ],
+  ]) {
+    const runEn = makePanelRun([['finance', verdict], ['ops', verdict], ['market', verdict]], { language: 'en' });
+    writePanelMd(runEn, { consensus: enText });
+    const enRes = runGate(runEn, 'panel');
+    assert.equal(enRes.ok, true, `en unanimous ${verdict} must pass: ${enRes.errors.join('; ')}`);
+
+    const runZh = makePanelRun([['finance', verdict], ['ops', verdict], ['market', verdict]], { language: 'zh' });
+    writePanelMd(runZh, { consensus: zhText });
+    const zhRes = runGate(runZh, 'panel');
+    assert.equal(zhRes.ok, true, `zh unanimous ${verdict} must pass: ${zhRes.errors.join('; ')}`);
+
+    writePanelMd(runZh, { consensus: wrongZh });
+    const badRes = runGate(runZh, 'panel');
+    assert.equal(badRes.ok, false, `contradictory zh consensus for unanimous ${verdict} must fail`);
+  }
+});
+
+test('placeholder detection catches Chinese 待定 and punctuated TBD across frame, posture, panel, and final', () => {
+  // BUG-342: frame/GOAL.md sections & tables & posture
+  const frameDir = freshRun({ type: 'quick_review', language: 'zh' });
+  writeFrame(frameDir);
+  appendDecision(frameDir, { type: 'frame_run', option: 'confirm' });
+  const cleanGoal = fs.readFileSync(path.join(frameDir, 'frame/GOAL.md'), 'utf8');
+  assert.equal(runGate(frameDir, 'frame').ok, true, 'baseline clean frame must pass');
+
+  for (const token of ['TBD', 'TBD.', '待定', '待定。', '待补充']) {
+    const mutated = cleanGoal.replace(/## Objective\n\n[^\n]+/, `## Objective\n\n${token}`);
+    fs.writeFileSync(path.join(frameDir, 'frame/GOAL.md'), mutated, 'utf8');
+    const res = runGate(frameDir, 'frame');
+    assert.equal(res.ok, false, `frame ## Objective="${token}" must fail`);
+    assert.match(res.errors.join('; '), /Objective is empty or a placeholder/);
+  }
+
+  // Run posture derived note with Chinese placeholder must fail
+  const postureMutated = cleanGoal.replace(
+    /\| output \|[^\n]+/,
+    '| output | brief | derived | 待定。 |',
+  );
+  fs.writeFileSync(path.join(frameDir, 'frame/GOAL.md'), postureMutated, 'utf8');
+  const postureRes = runGate(frameDir, 'frame');
+  assert.equal(postureRes.ok, false, 'Run posture derived note="待定。" must fail');
+
+  // Panel report with Chinese placeholder / punctuated TBD
+  const panelDir = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'support']]);
+  for (const token of ['待定', 'TBD.']) {
+    writePanelMd(panelDir, { consensus: '三席一致支持。', conditions: token });
+    const panelRes = runGate(panelDir, 'panel');
+    assert.equal(panelRes.ok, false, `PANEL.md conditions="${token}" must fail`);
+  }
+
+  // FINAL.md Open gaps with 待定 / TBD. must fail symmetrically with TBD
+  const finalDir = freshRun({ type: 'quick_review', language: 'zh' });
+  writeBasis(finalDir);
+  writeScenarios(finalDir);
+  writeAssessment(finalDir);
+  mutateState(finalDir, (s) => { s.phase = 'reviewed'; });
+  appendDecision(finalDir, { type: 'candidate_disposition', option: 'adopt' });
+  writeFinal(finalDir);
+  const cleanFinal = fs.readFileSync(path.join(finalDir, 'deliverables/FINAL.md'), 'utf8');
+  assert.equal(runGate(finalDir, 'final').ok, true, 'baseline clean FINAL must pass');
+
+  for (const token of ['TBD', 'TBD.', '待定', '待定。']) {
+    const badFinal = cleanFinal.replace(/## Open gaps\n\n[\s\S]*$/, `## Open gaps\n\n${token}\n`);
+    fs.writeFileSync(path.join(finalDir, 'deliverables/FINAL.md'), badFinal, 'utf8');
+    const res = runGate(finalDir, 'final');
+    assert.equal(res.ok, false, `FINAL ## Open gaps="${token}" must fail`);
+  }
+});
+
+test('brief and plan gates accept concrete English prose containing pending or as needed and bilingual unknown owner/route', () => {
+  // BUG-417 #1: brief-core concrete English prose starting with Pending... must pass, bare pending must fail
+  const runDir = freshRun({ type: 'decision_review', language: 'en' });
+  const brief = sampleBrief(runDir);
+  brief.gaps[0].gap = 'Pending Q3 external audit sign-off on channel rebates';
+  assert.deepEqual(validateBrief(brief, { runType: 'decision_review' }).errors, [],
+    'concrete English sentence starting with Pending must pass brief validation');
+
+  const bareBrief = structuredClone(brief);
+  bareBrief.gaps[0].gap = 'pending.';
+  assert.match(validateBrief(bareBrief, { runType: 'decision_review' }).errors.join('; '), /placeholder/,
+    'bare pending. must still fail brief validation');
+
+  const zhBareBrief = structuredClone(brief);
+  zhBareBrief.gaps[0].gap = '待定';
+  assert.match(validateBrief(zhBareBrief, { runType: 'decision_review' }).errors.join('; '), /placeholder/,
+    'bare Chinese 待定 must fail brief validation');
+
+  // BUG-417 #2 & #3: plan gate concrete English prose + bilingual unknown owner/route
+  const planRun = freshRun({ type: 'decision_review', language: 'en' });
+  writeCandidate(planRun, 'C1');
+  mutateState(planRun, (s) => { s.active_candidate = 'C1'; });
+  const planFile = path.join(planRun, 'candidates/C1/PLAN.md');
+  const basePlan = fs.readFileSync(planFile, 'utf8');
+
+  const concretePlan = basePlan
+    .replace('| sales | close 12 seats | founder |', '| sales | Close pending enterprise renewals worth 500k EUR by Day 30 | founder |')
+    .replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', '| gross margin | guardrail | 0.4 | Scale warehouse temp staff as needed during Q4 holiday surge |');
+  fs.writeFileSync(planFile, concretePlan, 'utf8');
+  const concreteRes = runGate(planRun, 'plan');
+  assert.equal(concreteRes.ok, true, `concrete English prose in PLAN.md must pass: ${concreteRes.errors.join('; ')}`);
+
+  // Bare placeholders must still fail
+  for (const bare of ['pending', 'as needed', 'TBD.', '待定']) {
+    fs.writeFileSync(planFile, basePlan.replace('| sales | close 12 seats | founder |', `| sales | ${bare} | founder |`), 'utf8');
+    assert.equal(runGate(planRun, 'plan').ok, false, `bare placeholder "${bare}" in PLAN.md must fail`);
+  }
+
+  // Bilingual unknown + full-width colon owner/route
+  fs.writeFileSync(planFile, basePlan.replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', '| gross margin | guardrail | 0.4 | 未知 |'), 'utf8');
+  assert.equal(runGate(planRun, 'plan').ok, false, 'bare Chinese 未知 without owner/route must fail');
+
+  fs.writeFileSync(
+    planFile,
+    basePlan.replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', '| gross margin | guardrail | 0.4 | unknown — owner：财务总监；route：尽调访谈 |'),
+    'utf8',
+  );
+  assert.equal(runGate(planRun, 'plan').ok, true, 'unknown with full-width colon owner：/route： must pass');
+
+  fs.writeFileSync(
+    planFile,
+    basePlan.replace('| gross margin | guardrail | 0.4 | stop below 0.35 |', '| gross margin | guardrail | 0.4 | 未知 — 负责人：财务总监；路径：尽调访谈 |'),
+    'utf8',
+  );
+  assert.equal(runGate(planRun, 'plan').ok, true, 'Chinese 未知 with 负责人：/路径： must pass');
+});
+
+test('sources gate resolves SRC-* refs across CJK delimiters and backticks identically to basis gate', () => {
+  // BUG-418: SRC-1、SRC-2, SRC-1，SRC-2, SRC-1；SRC-2, and `SRC-1` must pass both basis and sources gates
+  const runDir = freshRun({ type: 'quick_review', language: 'zh' });
+  writeBasis(runDir);
+  const sourcesJsonPath = path.join(runDir, 'basis/sources.json');
+  const sourcesJson = JSON.parse(fs.readFileSync(sourcesJsonPath, 'utf8'));
+  sourcesJson.sources.push({
+    source_id: 'SRC-2',
+    kind: 'human_statement',
+    locator: 'founder-call',
+    owner: 'lead',
+    sha256: 'not_available',
+    readiness: 'evidence_ready',
+    sensitivity: 'internal',
+    note: 'confirmed',
+  });
+  fs.writeFileSync(sourcesJsonPath, `${JSON.stringify(sourcesJson, null, 2)}\n`, 'utf8');
+  const baseMd = fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8').replace(
+    /(\| SRC-1 \| bp \|[^\n]+\n)/,
+    '$1| SRC-2 | human_statement | founder-call | lead | not_available | evidence_ready | internal | confirmed |\n',
+  );
+  const baseJson = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/basis.json'), 'utf8'));
+
+  for (const ref of ['SRC-1, SRC-2', 'SRC-1、SRC-2', 'SRC-1，SRC-2', 'SRC-1；SRC-2', '`SRC-1`', '`SRC-1`、`SRC-2`']) {
+    const md = baseMd.replace(/(\| B-001 \|[^|\n]+\| )SRC-1( \|)/, `$1${ref}$2`);
+    const json = structuredClone(baseJson);
+    json.items[0].source_ref = ref.replace(/`/g, '');
+    fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), md, 'utf8');
+    fs.writeFileSync(path.join(runDir, 'basis/basis.json'), `${JSON.stringify(json, null, 2)}\n`, 'utf8');
+    const basisRes = runGate(runDir, 'basis');
+    const sourcesRes = runGate(runDir, 'sources');
+    assert.equal(basisRes.ok, true, `basis gate for "${ref}": ${basisRes.errors.join('; ')}`);
+    assert.equal(sourcesRes.ok, true, `sources gate for "${ref}": ${sourcesRes.errors.join('; ')}`);
+  }
+});
+
+test('panel gate rejects English false unanimity, accepts Chinese support+conditional split, multi-line Consensus, and full-width colon in brief.md', () => {
+  // BUG-419 #1: English false unanimity ("Unanimous approval — no split among panelists.") must fail on split verdicts
+  const split3 = makePanelRun([['finance', 'support'], ['ops', 'oppose'], ['market', 'conditional']], { language: 'en' });
+  writePanelMd(split3, {
+    consensus: 'Unanimous approval — no split among panelists.',
+    dissent: 'Ops seat raised margin concerns.',
+  });
+  assert.equal(runGate(split3, 'panel').ok, false, 'English false unanimity with "no split" must fail when verdicts differ');
+
+  // BUG-419 #2: Chinese support + conditional split must pass symmetrically with English
+  const splitSC = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'conditional']], { language: 'zh' });
+  writePanelMd(splitSC, {
+    consensus: '两席支持，一席有条件支持。',
+    dissent: '市场席要求补充续费率证据。',
+  });
+  const scRes = runGate(splitSC, 'panel');
+  assert.equal(scRes.ok, true, `Chinese support+conditional split must pass: ${scRes.errors.join('; ')}`);
+
+  // BUG-419 #3: multi-line ## Consensus (intro line + conclusion line) must not truncate at line 0
+  writePanelMd(splitSC, {
+    consensus: '以下为三席评审综合结论：\n三席存在分歧：两席支持，一席有条件支持。',
+    dissent: '市场席要求补充续费率证据。',
+  });
+  const multiRes = runGate(splitSC, 'panel');
+  assert.equal(multiRes.ok, true, `multi-line Consensus must pass: ${multiRes.errors.join('; ')}`);
+
+  // BUG-419 #4: full-width colon in panel/brief.md
+  const fwRun = makePanelRun([['finance', 'support'], ['ops', 'support'], ['market', 'support']], {
+    language: 'zh',
+    fullwidthBrief: true,
+  });
+  writePanelMd(fwRun, { consensus: '三席一致支持推进。' });
+  const fwRes = runGate(fwRun, 'panel');
+  assert.equal(fwRes.ok, true, `full-width colon in panel/brief.md must pass: ${fwRes.errors.join('; ')}`);
+});
+
+test('non-pass PEV DISPOSITION.md Next accepts equivalent Chinese repair, escalate, block, and human review phrasing', () => {
+  // BUG-420: non-pass PEV DISPOSITION.md ## Next in Chinese should not trigger the Next-token error
+  const runDir = freshRun({ type: 'stress_test', language: 'zh' });
+  writePevLane(runDir, 'pev/a', 1, 'fail');
+  const dispPath = path.join(runDir, 'pev/a/iter-1/DISPOSITION.md');
+  const baseDisp = fs.readFileSync(dispPath, 'utf8');
+
+  const nextTokenError = (errors) => errors.some((e) => /DISPOSITION\.md Next does not name/i.test(e));
+
+  for (const nextLine of [
+    'Repair the scenario formula and re-run validation in iter-2.',
+    '修复情景公式口径并在 iter-2 重新验证。',
+    '升级给人工复核后再决定是否推进。',
+    '阻塞当前流程，待关键数据补齐后重启。',
+  ]) {
+    fs.writeFileSync(dispPath, baseDisp.replace(/## Next\n\n[\s\S]*$/, `## Next\n\n${nextLine}\n`), 'utf8');
+    const res = runGate(runDir, 'pev');
+    assert.equal(nextTokenError(res.errors), false,
+      `DISPOSITION.md Next "${nextLine}" must not fail Next-action check: ${res.errors.join('; ')}`);
+  }
+
+  // Vague non-action on a fail must still trigger the Next-action error
+  fs.writeFileSync(dispPath, baseDisp.replace(/## Next\n\n[\s\S]*$/, '## Next\n\n继续下一步。\n'), 'utf8');
+  const vagueRes = runGate(runDir, 'pev');
+  assert.equal(nextTokenError(vagueRes.errors), true, 'vague non-action Next on a fail must still fail');
+});
+
+test('final gate validates CJK evidence filenames and ignores TBD/TODO inside fenced code blocks', () => {
+  // BUG-424 #1: missing CJK filename in Evidence map must FAIL; existing CJK filename must PASS
+  const runDir = freshRun({ type: 'quick_review', language: 'zh' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  mutateState(runDir, (s) => { s.phase = 'reviewed'; });
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  writeFinal(runDir);
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  const cleanFinal = fs.readFileSync(finalPath, 'utf8');
+
+  const missingCjk = cleanFinal.replace('| BP |', '| SRC-1, work/不存在.md |');
+  assert.notEqual(missingCjk, cleanFinal, 'fixture replacement must modify Evidence map');
+  fs.writeFileSync(finalPath, missingCjk, 'utf8');
+  const missRes = runGate(runDir, 'final');
+  assert.equal(missRes.ok, false, 'missing CJK evidence filename work/不存在.md must fail final gate');
+  assert.match(missRes.errors.join('; '), /work\/不存在\.md/);
+
+  writeFile(path.join(runDir, 'work/财务.json'), '{"ok":true}\n');
+  const presentCjk = cleanFinal.replace('| BP |', '| SRC-1, work/财务.json |');
+  fs.writeFileSync(finalPath, presentCjk, 'utf8');
+  const okRes = runGate(runDir, 'final');
+  assert.equal(okRes.ok, true, `existing CJK evidence filename work/财务.json must pass: ${okRes.errors.join('; ')}`);
+
+  // BUG-424 #2: TBD/TODO inside a fenced code block must NOT fail final gate, while unfenced TBD must fail
+  const fencedTbd = cleanFinal.replace(
+    '## Red team\n\n',
+    '## Red team\n\n```text\nExample template marker: TBD / TODO\n```\n\n',
+  );
+  fs.writeFileSync(finalPath, fencedTbd, 'utf8');
+  const fenceRes = runGate(runDir, 'final');
+  assert.equal(fenceRes.ok, true, `TBD/TODO inside fenced code block must not fail final gate: ${fenceRes.errors.join('; ')}`);
+
+  const unfencedTbd = cleanFinal.replace('## Red team\n\n', '## Red team\n\nPending item: TBD\n\n');
+  fs.writeFileSync(finalPath, unfencedTbd, 'utf8');
+  const unfencedRes = runGate(runDir, 'final');
+  assert.equal(unfencedRes.ok, false, 'unfenced TBD in FINAL must still fail');
+});

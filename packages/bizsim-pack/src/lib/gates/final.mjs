@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
-import { GrammarError, parseDocument, registerRows } from '../document.mjs';
+import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.mjs';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',
@@ -33,7 +33,7 @@ const OUTCOME = {
 
 const SETTLED = ['accepted', 'revised'];
 
-const EVIDENCE_REFERENCE = /B-\d+|D-\d+|DEC-\d+|`[^`]+`|[\w./-]+\.(md|json|ya?ml|csv)/;
+const EVIDENCE_REFERENCE = /B-\d+|D-\d+|DEC-\d+|`[^`]+`|[^\s`|,;:()[\]{}<>"'、，；：（）【】《》“”‘’]+\.(?:md|json|ya?ml|csv)/u;
 
 function decisionExists(runDir, id) {
   return decisionRows(runDir).some((row) => row.id === id);
@@ -75,7 +75,8 @@ function sourceIds(runDir) {
   return new Set(sources.map((source) => source?.source_id).filter(Boolean));
 }
 
-const EVIDENCE_FILE = /[A-Za-z0-9_./-]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)\b/g;
+const EVIDENCE_FILE =
+  /[^\s`|,;:()[\]{}<>"'、，；：（）【】《》“”‘’]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)(?=$|[\s`|,;:()[\]{}<>"'、，；：（）【】《》“”‘’])/gu;
 
 /** A source-map row's basis ids, source ids, and named evidence files resolve in the case. */
 function referenceErrors(runDir, cells, columns, claim) {
@@ -164,6 +165,16 @@ export function checkFinal(runDir) {
   }
 }
 
+function checkFinalSections(text, sections, errors) {
+  for (const section of sections) {
+    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+    if (section === 'Evidence map' || section === 'Open gaps') continue;
+    const body = sectionBody(text, section);
+    if (body === null) errors.push(`FINAL missing section: ${section}`);
+    else if (!hasSectionContent(text, section) || isPlaceholderText(body)) errors.push(`FINAL section is empty: ${section}`);
+  }
+}
+
 function checkFinalInner(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
@@ -179,13 +190,9 @@ function checkFinalInner(runDir) {
   }
   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
-  for (const section of sections) {
-    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
-    if (section === 'Evidence map' || section === 'Open gaps') continue;
-    if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
-    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
-  }
-  if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+  checkFinalSections(text, sections, errors);
+  const unfenced = unfencedText(parseDocument(text));
+  if (/\b(TBD|TODO)\b/i.test(unfenced)) errors.push('FINAL contains TBD/TODO');
 
   if (v9) {
     // A gate returns data: a malformed FINAL is an error row, never a raw throw.
@@ -260,7 +267,9 @@ function checkFinalInner(runDir) {
   }
   const openGaps = sectionBody(text, 'Open gaps');
   if (openGaps === null) errors.push('FINAL missing section: Open gaps');
-  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+  else if (!hasSectionContent(text, 'Open gaps') || isPlaceholderText(openGaps)) {
+    errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+  }
   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
   }

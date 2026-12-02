@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { caseFiles } from '../read.mjs';
+import { isPlaceholderText } from '../document.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { readState } from '../state.mjs';
@@ -20,13 +21,16 @@ export const TABLES = {
   'Dependencies And Preconditions': { level: 'candidate', columns: ['dependency', 'owner', 'needed_by', 'fallback'] },
 };
 
-const PLACEHOLDER = /(^|\b)(tbd|todo|as needed|pending|n\/a)(\b|$)/i;
+const INLINE_PLACEHOLDER = /\b(?:tbd|todo)\b/i;
+const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。]))/i;
+const HAS_OWNER = /(?:\bowner|负责人)\s*[:：]/i;
+const HAS_ROUTE = /(?:\broute|路径|验证路径)\s*[:：]/i;
 
 function badCell(value) {
   const text = String(value ?? '').trim();
-  if (text === '' || text === '-') return true;
-  if (PLACEHOLDER.test(text)) return true;
-  if (/^unknown\b/i.test(text)) return !(/\bowner:/i.test(text) && /\broute:/i.test(text));
+  if (isPlaceholderText(text)) return true;
+  if (INLINE_PLACEHOLDER.test(text)) return true;
+  if (UNKNOWN_LEAD.test(text)) return !(HAS_OWNER.test(text) && HAS_ROUTE.test(text));
   return false;
 }
 
@@ -49,7 +53,7 @@ function checkTable(text, heading, columns, errors) {
       const headerIndex = table.headers.indexOf(column.toLowerCase());
       if (headerIndex < 0) continue;
       if (badCell(cells[headerIndex])) {
-        const reason = /^unknown\b/i.test(String(cells[headerIndex] ?? '').trim())
+        const reason = UNKNOWN_LEAD.test(String(cells[headerIndex] ?? '').trim())
           ? 'unknown needs owner: and route: in'
           : 'empty or placeholder';
         errors.push(`${heading} row ${index + 1} has ${reason} ${column}`);

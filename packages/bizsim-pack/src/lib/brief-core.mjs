@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { latestDecision } from './decisions.mjs';
+import { isPlaceholderText } from './document.mjs';
 import { caseFiles } from './read.mjs';
 import { sha256 } from './state.mjs';
 import { stableStringify } from './value.mjs';
@@ -40,13 +41,9 @@ export function adoptionGuardsOpen(brief) {
 }
 
 const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'];
-const PLACEHOLDER = [
+const INLINE_PLACEHOLDER = [
   /\b(TBD|TODO)\b/i,
-  /^\.\.\.$/,
-  /^<[^>]*>$/,
   /^Cited\s+[A-Z]+-\d+\.?$/i,
-  /^pending\b/i,
-  /^not set$/i,
 ];
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
@@ -115,7 +112,7 @@ function placeholder(value, key = '') {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
   if (!trimmed) return false;
-  if (PLACEHOLDER.some((pattern) => pattern.test(trimmed))) return true;
+  if (isPlaceholderText(trimmed) || INLINE_PLACEHOLDER.some((pattern) => pattern.test(trimmed))) return true;
   // A cell that just repeats its column name is a placeholder, not a value.
   return key !== '' && trimmed.toLowerCase() === key.toLowerCase();
 }

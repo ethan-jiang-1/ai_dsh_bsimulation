@@ -13,7 +13,8 @@ const COVERAGE_ROUTES = /^(human_now|hard_stop|research_batch|revisit:)/i;
 
 function tokens(value) {
   return String(value ?? '')
-    .split(/[,;\s]+/)
+    .replace(/`/g, '')
+    .split(/[,;、，；\s]+/)
     .map((token) => token.trim())
     .filter(Boolean);
 }

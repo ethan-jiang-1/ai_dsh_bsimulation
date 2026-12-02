@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { caseFiles } from '../read.mjs';
+import { isPlaceholderText } from '../document.mjs';
 import { sectionBody, sectionTable } from '../md.mjs';
 import { latestDecision } from '../ledger.mjs';
 import { readQuestion } from '../run-question.mjs';
@@ -7,8 +8,7 @@ import { readState } from '../state.mjs';
 import { parsePosture } from '../posture.mjs';
 
 function placeholder(value) {
-  const text = String(value ?? '').trim();
-  return text === '' || /^(<.*>|TBD|TODO)$/i.test(text);
+  return isPlaceholderText(value);
 }
 
 /** The required prose sections a filled GOAL.md must declare. */

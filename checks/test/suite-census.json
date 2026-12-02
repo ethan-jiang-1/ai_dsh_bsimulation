@@ -729,6 +729,10 @@
       "lane": "spec",
       "tests": 48
     },
+    "tests/lib/gates/bilingual-gates.spec.mjs": {
+      "lane": "spec",
+      "tests": 8
+    },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
       "tests": 37

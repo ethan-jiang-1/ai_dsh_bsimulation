@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
+import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.mjs';
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
 import { caseFiles } from '../read.mjs';
 import { readState } from '../state.mjs';
@@ -46,19 +46,48 @@ function checkBrief(text, runId = null) {
 }
 
 export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
-const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
 
-/** The content of one report: a real grammar section or a document-header key. */
+/** The content of one report: all real grammar section lines or a document-header key. */
 function reportContent(text, label) {
   const body = sectionBody(text, label);
-  if (body !== null) return sectionContentLines(text, label)[0] ?? '';
+  if (body !== null) return sectionContentLines(text, label).join('\n');
   return topHeaderValue(text, label);
 }
 
 const SPLIT_CONSENSUS =
-  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过).*(?:反对|否决)|(?:反对|否决).*(?:支持|同意|通过)|有条件.*反对|反对.*有条件/;
-const FALSE_UNANIMITY = /无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/;
+  /\b(mixed|split|divided)\b|分歧|分化|未达成一致|意见不一|保留意见|混合|(?:支持|同意|通过|赞成)[\s\S]*(?:反对|否决|有条件|附条件)|(?:反对|否决)[\s\S]*(?:支持|同意|通过|赞成)|(?:有条件|附条件)[\s\S]*(?:支持|同意|通过|赞成|反对|否决)|(?:反对|否决)[\s\S]*(?:有条件|附条件)/;
+const FALSE_UNANIMITY =
+  /\b(?:unanimous(?:ly)?|no\s+(?:split|dissent|disagreement|division|objection)|without\s+(?:split|dissent|disagreement)|full\s+consensus|complete\s+agreement|all\s+(?:seats|panelists)\s+agree)\b|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致/i;
 const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i;
+
+const UNANIMOUS_AGREEMENT = {
+  support: {
+    match: /\bsupport\b|支持|赞成|通过|同意/i,
+    contradict: /\b(?:oppose|strong_oppose|conditional)\b|有条件|附条件|反对|否决|拒绝|不支持/i,
+  },
+  strong_support: {
+    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
+    contradict: /\b(?:oppose|strong_oppose|conditional)\b|有条件|附条件|反对|否决|拒绝|不支持/i,
+  },
+  conditional: {
+    match: /\bconditional\b|有条件|附条件|附加条件|条件性/i,
+    contradict: /\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
+  },
+  oppose: {
+    match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
+    contradict: /\b(?:support|strong_support)\b|一致支持|全票支持|一致通过/i,
+  },
+  strong_oppose: {
+    match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
+    contradict: /\b(?:support|strong_support)\b|一致支持|全票支持|一致通过/i,
+  },
+};
+
+function matchesUnanimousVerdict(consensus, verdict) {
+  const rule = UNANIMOUS_AGREEMENT[verdict];
+  if (rule) return rule.match.test(consensus) && !rule.contradict.test(consensus);
+  return new RegExp(`\\b${verdict.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus);
+}
 
 function isSplitConsensus(consensus) {
   return !FALSE_UNANIMITY.test(consensus) && SPLIT_CONSENSUS.test(consensus);
@@ -69,14 +98,14 @@ function isNoDissent(dissent) {
   return NO_DISSENT.test(dissentWord);
 }
 
-/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320). */
+/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419). */
 function checkChairConsistency(text, verdicts, errors) {
   const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
   if (values.length === 0) return;
   const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
   const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
   if (values.length === 1) {
-    if (!new RegExp(`\\b${values[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)) {
+    if (!matchesUnanimousVerdict(consensus, values[0])) {
       errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
     }
     return;
@@ -105,7 +134,7 @@ function checkPanelReport(text) {
   for (const label of PANEL_REPORTS) {
     const content = reportContent(text, label);
     if (content === null) errors.push(`PANEL.md does not report ${label}`);
-    else if (content === '' || PLACEHOLDER_REPORT.test(content)) errors.push(`PANEL.md ${label} is empty or a placeholder`);
+    else if (isPlaceholderText(content)) errors.push(`PANEL.md ${label} is empty or a placeholder`);
   }
   return errors;
 }

@@ -270,7 +270,24 @@ const DELIMITER = /^\s*\|?[\s:|-]+\|?\s*$/;
 const DELIMITER_CELL = /^:?-+:?$/;
 const KEY_LINE = /^\s*[-*]\s+([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/;
 const HEADER_KEY_LINE = /^\s*(?:[-*]\s+)?([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/;
-const LABELED_LINE = /^\s*[-*]\s+([^:]+):\s*(.*)$/;
+const LABELED_LINE = /^\s*[-*]\s+([^:：]+)[:：]\s*(.*)$/;
+const BARE_PLACEHOLDER = /^(?:<[^>]*>|tbd|todo|tba|pending|n\/a|as\s+needed|not\s+set|placeholder|\.\.\.|-|—|–|待定|待补充|待填写|待确认|待完善|待定稿|待补|未填写|未定|占位|占位符)$/i;
+const TRAILING_PLACEHOLDER_PUNCT = /[.!?;,。！？；，…]+$/g;
+
+/**
+ * Single-owner bilingual placeholder detector for gate fields, table cells, and
+ * sections. Matches empty values, angle-bracket stubs, dashes/ellipses, or bare
+ * English/Chinese placeholder tokens (with optional trailing punctuation)
+ * without rejecting concrete prose that merely uses words like "pending" or
+ * "as needed".
+ */
+export function isPlaceholderText(value) {
+  const trimmed = String(value ?? '').trim();
+  if (trimmed === '') return true;
+  if (BARE_PLACEHOLDER.test(trimmed)) return true;
+  const normalized = trimmed.replace(TRAILING_PLACEHOLDER_PUNCT, '').trim();
+  return normalized === '' || BARE_PLACEHOLDER.test(normalized);
+}
 
 function isTableLine(line) {
   return line.trim().startsWith('|');

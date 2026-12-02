@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { caseFiles } from './read.mjs';
+import { isPlaceholderText } from './document.mjs';
 import { sectionTable } from './md.mjs';
 
 /** The three declared rows; `conventions` is optional and free text. */
@@ -19,11 +20,8 @@ export const POSTURE_VALUES = {
   output: ['brief', 'one_pager', 'board_memo'],
 };
 
-const PLACEHOLDER = /^(<.*>|TBD|TODO)$/i;
-
 function placeholder(value) {
-  const text = String(value ?? '').trim();
-  return text === '' || PLACEHOLDER.test(text);
+  return isPlaceholderText(value);
 }
 
 /** Count Markdown table starts inside the (first) `## Run posture` section. */
