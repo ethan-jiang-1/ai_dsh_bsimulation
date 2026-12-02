@@ -91,7 +91,7 @@ node --test --test-name-pattern="final gate validates CJK evidence filenames and
      if (!files.exists(path.join(runDir, file))) {
        errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
      }
-@@ -203,9 +189,8 @@ function checkFinalInner(runDir) {
+@@ -203,8 +189,7 @@ function checkFinalInner(runDir) {
    const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
    const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
    checkFinalSections(text, sections, errors);
