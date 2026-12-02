@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: projection-decision-authority
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:af2a071c-9ad1-415f-b431-d6a51d11c7c4
+review_note: backlog:prove-red BUG-353-projection-offers-h2-before-validated RED then GREEN; independent review PASS WITH NITS, findings fixed in df6d2511
 ---
 
 # BUG-353: projection offers candidate_disposition at reviewed while the writer requires validated on the candidates route
@@ -79,5 +83,5 @@ node --test --test-name-pattern="a candidates-route H2" tests/lib/cockpit/cockpi
 ## 修复关联
 
 - fix change: `openspec/changes/projection-decision-authority`
-- 落地: `packages/bizsim-pack/src/lib/ledger.mjs::decisionRejection`（writer 的唯一接受谓词）、`packages/bizsim-pack/src/cockpit/projection.mjs::pendingHitl`（每个 offer 先问它）
+- 落地: `packages/bizsim-pack/src/lib/ledger.mjs`（`decisionRejection`，writer 的唯一接受谓词）、`packages/bizsim-pack/src/cockpit/projection.mjs`（`pendingHitl` 的每个 offer 先问它）
 - 扫过的同类位置: `pendingHitl` 的 intake/basis/reviewed/validated 四个分支全部改走 `offer()`；`refusal()` 同样改为先算 exhausted

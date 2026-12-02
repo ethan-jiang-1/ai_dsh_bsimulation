@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: projection-decision-authority
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:af2a071c-9ad1-415f-b431-d6a51d11c7c4
+review_note: backlog:prove-red BUG-355-block-disposition-never-clears-feedback-request RED then GREEN (a recorded disposition clears its own request)
 ---
 
 # BUG-355: a recorded block_disposition leaves the FEEDBACK request pending, so bsim status keeps asking for it
@@ -112,5 +116,5 @@ node --test --test-name-pattern="a recorded block_disposition" tests/lib/cockpit
 ## 修复关联
 
 - fix change: `openspec/changes/projection-decision-authority`
-- 落地: `packages/bizsim-pack/src/lib/ledger.mjs::appendDecision`（记录 disposition 时在同一把锁内写回应答行）、`pendingBlockRequest`（最新一条 human_decision 行决定，而不是第一条 pending）
+- 落地: `packages/bizsim-pack/src/lib/ledger.mjs`（`appendDecision` 在同一把锁内先写应答行；`pendingBlockRequest` 只认 `source=system` 的 `block_disposition` 行）
 - 扫过的同类位置: `projection.mjs::refusal` 通过 `pendingBlockRequest` 自动获益，未另加分支

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: projection-decision-authority
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:af2a071c-9ad1-415f-b431-d6a51d11c7c4
+review_note: backlog:prove-red BUG-337-superseded-run-projected-as-pending-hitl RED then GREEN (superseded no longer offers frame_run)
 ---
 
 # BUG-337: superseded run still projected as a pending HITL that bsim refuses
@@ -93,5 +97,5 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 ## 修复关联
 
 - fix change: `openspec/changes/projection-decision-authority`
-- 落地: `packages/bizsim-pack/src/cockpit/projection.mjs::pendingHitl`（终态由 writer 的谓词给出，而不是 `status === 'blocked'` 一条分支）、`refusal()`（exhausted 先于 resume 文案）
+- 落地: `packages/bizsim-pack/src/cockpit/projection.mjs`（`pendingHitl` 的终态由 writer 谓词给出）、`refusal()`（exhausted 先于 resume 文案）
 - 扫过的同类位置: `refusal()` 的 blocked 早退分支此前遮蔽了 retry-cap 文案，同一 change 内一并修好（`cockpit.e2e.mjs` 的 retry-exhausted 用例由红转绿）

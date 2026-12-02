@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: projection-decision-authority
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:af2a071c-9ad1-415f-b431-d6a51d11c7c4
+review_note: backlog:prove-red BUG-354-consistency-probe-misses-terminal-and-legacy RED then GREEN (the oracle asks the writer)
 ---
 
 # BUG-354: consistency probe treats only blocked as terminal and flags an acceptable legacy run
@@ -87,5 +91,5 @@ node --test --test-name-pattern="the oracle" tests/lib/cockpit/consistency-oracl
 ## 修复关联
 
 - fix change: `openspec/changes/projection-decision-authority`
-- 落地: `probes/e2e/consistency.mjs::oracleProblems`（问 `ledger.mjs::decisionRejection`，删除 `hitlIsTerminal` 白名单与 legacy 豁免）
+- 落地: `probes/e2e/consistency.mjs` 与 `tests/lib/cockpit/consistency-oracle.spec.mjs`（`oracleProblems` 问 `decisionRejection`，删除 legacy 豁免）
 - 扫过的同类位置: 探针的 `blocked` / `closed` 两条判定保留；`node probes/e2e/consistency.mjs --workspace runtime/explore/c1-2026-12-02/ws` 由 11/12 变为 12/12

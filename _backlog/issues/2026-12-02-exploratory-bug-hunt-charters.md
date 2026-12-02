@@ -344,11 +344,11 @@ type: Task
 
 ## 下一步
 
-- [ ] 人确认章程优先级，并回答未决问题 1–5（至少回答 2 和 4）。
-- [ ] 并行派发 C1 / C2 / C3 给三个 Agent，每个 Agent 拿到的指令是"读本卡 + 共用规则
+- [x] 人确认章程优先级，并回答未决问题 1–5（至少回答 2 和 4）。→ 2026-12-02 用户指示：9 个章程全部派发；同日叫停探索，转入修复轮。
+- [x] 并行派发 C1 / C2 / C3 给三个 Agent，每个 Agent 拿到的指令是"读本卡 + 共用规则
       + 自己那个章程"。
-- [ ] 每次会话结束，在本卡 `## 会话记录` 追加一行；真缺陷建 BUG 卡并在这里链接。
-- [ ] 第一轮跑完后复盘：哪些章程命中率高、哪些工具值得入库。据此决定本卡转
+- [x] 每次会话结束，在本卡 `## 会话记录` 追加一行；真缺陷建 BUG 卡并在这里链接。
+- [x] 第一轮跑完后复盘：哪些章程命中率高、哪些工具值得入库。据此决定本卡转
       `待落地`（届时写 Change map），还是以 `change: none` 结卡。
 
 ## 方案与取舍
@@ -376,6 +376,22 @@ type: Task
 
 | 日期 | 章程 | 执行者 | 时长 | 发现（卡号）| 误报 | 证据包 | 下一步 |
 |---|---|---|---|---|---|---|---|
+| 2026-12-02 | C1 投影↔state↔CLI | subagent C1 | ~55min（叫停） | BUG-337、BUG-353、BUG-355；探针缺陷 BUG-354 | 8 条假设已排除 | `runtime/explore/c1-2026-12-02/` | FEEDBACK 生命周期另立 BUG-355；DOM/journey 未跑 |
+| 2026-12-02 | C2 路由路径边界 | subagent C2 | ~75min | BUG-339（写侧）、BUG-351；issue `2026-12-02-cockpit-route-run-root-set-contract` | 3 条（curl cookie 坑、假 400） | `runtime/explore/c2-2026-12-02/`（120 请求 0 fail） | `session/enter` 的 bind 包含性未验；逃逸 canary 0 命中 |
+| 2026-12-02 | C3 脏/大/坏 home | subagent C3 | ~65min（叫停） | BUG-345、BUG-346、BUG-347、BUG-356 | 5 项设计如此 | `runtime/explore/c3-2026-12-02/` | 坏 home 其余分支已测；桶回退是常态路径（40/40 真实日志无 catalog） |
+| 2026-12-02 | C4 启动器/多 home | subagent C4 | ~75min | BUG-338、BUG-340、BUG-348、BUG-349、BUG-350 | 7 条（含 1 条 dedupe） | `runtime/explore/c4-2026-12-02/` | 第二套 home 隔离已对账；旧 3132 dev GUI 未触碰 |
+| 2026-12-02 | C5 模型故障注入 | subagent C5 | ~45min（叫停） | 无卡；线索 C5-1（断流耗尽后投影无失败标记，待分诊） | 2 条 + 2 个无效 trial（真模型误拼） | `runtime/explore/c5-2026-12-02/` | `llm-replay` 在已装 profile 不可解析→只能 mock；mid-turn 写入未达成 |
+| 2026-12-02 | C6 并发多入口 | subagent C6 | ~41min | BUG-344；issue `2026-12-02-check-command-writes-check-log-without-lock` | 4 条 | `runtime/explore/c6-2026-12-02/` | `publish×2`/`session/enter` 未测；自然幽灵 1/30 |
+| 2026-12-02 | C7 门禁领域硬编码 | subagent C7 | ~80min | BUG-341、BUG-342、BUG-343 | 2 条 + 6 项设计如此 | `runtime/explore/c7-2026-12-02/` | `brief` 语言轴未做；CNY/JPY 无成文指引（文档缺口） |
+| 2026-12-02 | C8 客户端 UI | subagent C8 | ~50min（叫停） | BUG-352 | 4 条明确误报 | `runtime/explore/c8-2026-12-02/` | 窄屏/切换/CJK 均为负面结论；长历史轮询未测 |
+| 2026-12-02 | C9 安装升级迁移 | subagent C9 | ~20min（叫停） | 无（0 候选；6 个单元未执行） | 1 条（子串 grep） | `runtime/explore/c9-2026-12-02/` | 0.5.5 tarball 不含 `client/client.js`；升级链仍无证据 |
+
+### 第一轮复盘（2026-12-02）
+
+- **命中率**：C1（3 真 + 1 探针缺陷）、C2（1 bug + 1 探针缺陷 + 1 issue）、C3（4）、C4（5）、C6（1 + 1 issue）、C7（3）、C8（1）都有真缺陷；C5 只有线索，C9 无结论（时间盒只够前置单元）。
+- **共同病因**：① reader 未复刻 writer 的接受条件（337/353/355）；② "报告的事实 ≠ 权威"（338/340/348/349/350）；③ 会话日志读取无界或容错粒度不一致（345/346/347/356）；④ 门禁/解析只对英文与 en 数值格式成立（341/342/343）。
+- **工具价值**：`probes/e2e/consistency.mjs` 在本次四例真不一致上全绿（BUG-354），不能作为唯一 oracle；`bsim` CLI + `state.json` + 直接 import 读取器是最可靠的组合。
+- **不建议入库**：一次性生成器（脏 home、状态组合、故障注入）先留在 `runtime/explore/`，等修复轮验证价值后再走 change 进 `probes/`。
 
 ## Change map
 - change_count: pending
