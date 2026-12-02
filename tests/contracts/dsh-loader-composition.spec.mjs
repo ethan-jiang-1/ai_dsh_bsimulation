@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Context } from '@deepseek-ai/cordis';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
+import { LocalCredentialProvider } from '@deepseek-ai/dsh-credentials-local';
 import * as host from '../../packages/bizsim-pack/src/index.js';
 
 /**
@@ -365,4 +366,95 @@ test('real Loader write routes pass authenticated callers and fail closed withou
     await noConn.ctx.fiber.dispose();
     fs.rmSync(noConn.root, { recursive: true, force: true });
   }
+});
+
+async function awaitActiveFibers(ctx) {
+  for (const runtime of ctx.registry.values()) {
+    for (const fiber of runtime.fibers) {
+      await fiber.await();
+    }
+  }
+}
+
+test('real Loader honors credentials.enabled=false and skips credential inheritance', async () => {
+  const runCase = async (enabled) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-loader-cred-'));
+    const sourceHome = path.join(root, 'source-home');
+    const currentHome = path.join(root, 'current-home');
+    fs.mkdirSync(sourceHome, { recursive: true });
+    fs.mkdirSync(currentHome, { recursive: true });
+    fs.writeFileSync(
+      path.join(sourceHome, '.credentials.yaml'),
+      'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-loader-cred-secret\nrecords:\n',
+      { mode: 0o600 },
+    );
+
+    const prevSource = process.env.BSIM_CREDENTIALS_HOME;
+    const prevInherit = process.env.BSIM_INHERIT_CREDENTIALS;
+    const prevHome = process.env.DSH_HOME;
+    const prevApiKey = process.env.DEEPSEEK_API_KEY;
+    process.env.BSIM_CREDENTIALS_HOME = sourceHome;
+    delete process.env.BSIM_INHERIT_CREDENTIALS;
+    delete process.env.DEEPSEEK_API_KEY;
+    process.env.DSH_HOME = currentHome;
+
+    const ctx = new Context();
+    try {
+      await ctx.plugin(LocalCredentialProvider, {
+        path: path.join(currentHome, '.credentials.yaml'),
+        watch: false,
+      }).await();
+
+      const configFile = path.join(root, 'cordis.yml');
+      fs.writeFileSync(configFile, [
+        '- name: dsh-bizsim-pack',
+        '  config:',
+        '    credentials:',
+        `      enabled: ${enabled ? 'true' : 'false'}`,
+        `      home: ${JSON.stringify(currentHome)}`,
+        '    defaultWorkspace:',
+        '      enabled: false',
+        '',
+      ].join('\n'), 'utf8');
+
+      ctx.baseUrl = pathToFileURL(root).href + '/';
+      await ctx.plugin(Loader);
+      const { Include } = await import('../../vendor/dsh/vendor/include/lib/index.js');
+      ctx.loader.builtins.include = Include;
+      const modules = new Map([['dsh-bizsim-pack', host]]);
+      ctx.loader.internal = {
+        version: 'v2',
+        async import(specifier) {
+          if (!modules.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`);
+          return modules.get(specifier);
+        },
+      };
+      await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configFile).href } });
+      await ctx.loader.await();
+      for (const entry of ctx.loader.entries()) await entry.fiber?.await();
+      await awaitActiveFibers(ctx);
+
+      const info = await ctx.credentials.describe('DEEPSEEK_API_KEY');
+      const targetExists = fs.existsSync(path.join(currentHome, '.credentials.yaml'));
+      return { configured: info.configured, targetExists };
+    } finally {
+      await ctx.fiber.dispose();
+      if (prevSource === undefined) delete process.env.BSIM_CREDENTIALS_HOME;
+      else process.env.BSIM_CREDENTIALS_HOME = prevSource;
+      if (prevInherit === undefined) delete process.env.BSIM_INHERIT_CREDENTIALS;
+      else process.env.BSIM_INHERIT_CREDENTIALS = prevInherit;
+      if (prevHome === undefined) delete process.env.DSH_HOME;
+      else process.env.DSH_HOME = prevHome;
+      if (prevApiKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = prevApiKey;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  const disabled = await runCase(false);
+  assert.equal(disabled.configured, false, 'credentials.enabled=false must prevent credential inheritance');
+  assert.equal(disabled.targetExists, false, 'credentials.enabled=false must not write target .credentials.yaml');
+
+  const enabled = await runCase(true);
+  assert.equal(enabled.configured, true, 'credentials.enabled=true must inherit DEEPSEEK_API_KEY');
 });

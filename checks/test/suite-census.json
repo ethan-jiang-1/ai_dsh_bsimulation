@@ -479,7 +479,7 @@
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/contracts/dsh-plugin-lifecycle.spec.mjs": {
       "lane": "spec",

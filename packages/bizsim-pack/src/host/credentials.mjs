@@ -245,12 +245,15 @@ export async function inheritCredentials(ctx, options = {}) {
  * exactly like the optional cockpit route.
  *
  * @param ctx - host context; the fiber is created under it.
- * @param config - optional profile-patch config: `inherit`, `home`, `sourceHome`.
+ * @param config - optional profile-patch config: `enabled` (legacy `inherit`), `home`, `sourceHome`.
  * @returns the deferred fiber, for a caller that wants to observe it.
  */
 export function installCredentialInheritance(ctx, config = {}) {
+  const enabled = typeof config?.enabled === 'boolean'
+    ? config.enabled
+    : (typeof config?.inherit === 'boolean' ? config.inherit : undefined);
   const options = {
-    enabled: typeof config?.inherit === 'boolean' ? config.inherit : undefined,
+    enabled,
     home: config?.home,
     sourceHome: config?.sourceHome,
   };
