@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: host-credentials-enabled-config
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:750aacdd-970c-4d0b-9a39-2004e1aa25d4
+review_note: independent review PASS; backlog:prove-red BUG-398-credentials-enabled-config-ignored-by-host-inheritance RED then GREEN
 ---
 
 # BUG-398: cordis.patch.yml credentials.enabled=false is ignored by installCredentialInheritance (reads config.inherit while Loader rejects inherit)
