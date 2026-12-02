@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: session-bounded-read-and-hotpath
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:afa767e5-bc84-4a1b-b37b-4d968e8380d2
+review_note: independent review PASS on 9f31eeca; backlog:prove-red BUG-395 RED then GREEN
 ---
 
 # BUG-395: installSessionLink runs full zstd decompression synchronously on every session/event and floods warnings on subagent and corrupt logs

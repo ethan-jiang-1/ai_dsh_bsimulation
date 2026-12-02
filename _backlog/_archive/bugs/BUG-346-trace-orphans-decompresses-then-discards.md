@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: session-bounded-read-and-hotpath
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:afa767e5-bc84-4a1b-b37b-4d968e8380d2
+review_note: independent review PASS on 9f31eeca; backlog:prove-red BUG-346 RED then GREEN
 ---
 
 # BUG-346: bsim trace --orphans fully decompresses every same-workspace session before discarding it
