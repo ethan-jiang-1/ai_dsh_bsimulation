@@ -15,6 +15,13 @@ import { decisionRows } from '../decisions.mjs';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
 
+function isPlaceholderLine(trimmed) {
+  if (!trimmed) return false;
+  if (PLACEHOLDER_LINE.test(trimmed)) return true;
+  const stripped = trimmed.replace(/^(?:\*|-\s*)/, '').trim();
+  return stripped !== '' && isPlaceholderText(stripped);
+}
+
 function regionErrors(runDir, file, label, digest, errors) {
   const files = caseFiles(runDir);
   if (!files.exists(file)) {
@@ -39,9 +46,7 @@ function regionErrors(runDir, file, label, digest, errors) {
   if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
   for (const line of region.body.split('\n')) {
     const trimmed = line.trim();
-    if (!trimmed) continue;
-    const stripped = trimmed.replace(/^(?:\*|-\s*)/, '').trim();
-    if (PLACEHOLDER_LINE.test(trimmed) || (stripped !== '' && isPlaceholderText(stripped))) {
+    if (isPlaceholderLine(trimmed)) {
       errors.push(`${label} brief region still has a placeholder: ${trimmed}`);
     }
   }
@@ -117,7 +122,7 @@ function checkBriefInner(runDir) {
       if (section === 'Evidence map' || section === 'Decision brief') continue;
       const body = sectionBody(text, section);
       if (body === null) continue;
-      if (body.split('\n').every((line) => !line.trim() || PLACEHOLDER_LINE.test(line.trim()))) {
+      if (body.split('\n').every((line) => !line.trim() || isPlaceholderLine(line.trim()))) {
         errors.push(`FINAL section "${section}" is only a placeholder`);
       }
     }

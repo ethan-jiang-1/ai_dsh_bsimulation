@@ -165,11 +165,14 @@ test('placeholder detection catches Chinese 待定 and punctuated TBD across fra
   const cleanFinal = fs.readFileSync(path.join(finalDir, 'deliverables/FINAL.md'), 'utf8');
   assert.equal(runGate(finalDir, 'final').ok, true, 'baseline clean FINAL must pass');
 
-  for (const token of ['TBD', 'TBD.', '待定', '待定。']) {
+  for (const token of ['TBD', 'TBD.', '待定', '待定。', '- 待定']) {
     const badFinal = cleanFinal.replace(/## Open gaps\n\n[\s\S]*$/, `## Open gaps\n\n${token}\n`);
     fs.writeFileSync(path.join(finalDir, 'deliverables/FINAL.md'), badFinal, 'utf8');
     const res = runGate(finalDir, 'final');
-    assert.equal(res.ok, false, `FINAL ## Open gaps="${token}" must fail`);
+    assert.equal(res.ok, false, `FINAL ## Open gaps="${token}" must fail final gate`);
+    const briefRes = runGate(finalDir, 'brief');
+    assert.match(briefRes.errors.join('; '), /FINAL section "Open gaps" is only a placeholder/,
+      `FINAL ## Open gaps="${token}" must also fail brief gate`);
   }
 });
 

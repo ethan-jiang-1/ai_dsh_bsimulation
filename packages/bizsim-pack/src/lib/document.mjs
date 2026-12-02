@@ -285,7 +285,8 @@ export function isPlaceholderText(value) {
   const trimmed = String(value ?? '').trim();
   if (trimmed === '') return true;
   if (BARE_PLACEHOLDER.test(trimmed)) return true;
-  const normalized = trimmed.replace(TRAILING_PLACEHOLDER_PUNCT, '').trim();
+  const unbulleted = trimmed.replace(/^[-*]\s+/, '').trim();
+  const normalized = unbulleted.replace(TRAILING_PLACEHOLDER_PUNCT, '').trim();
   return normalized === '' || BARE_PLACEHOLDER.test(normalized);
 }
 
