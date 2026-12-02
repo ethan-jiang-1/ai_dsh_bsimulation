@@ -316,10 +316,20 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
   // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
   for (const group of fs.readdirSync(root)) {
     const groupDir = path.join(root, group);
-    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
-    if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
-    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
-    for (const id of fs.readdirSync(groupDir)) {
+    let sessionIds;
+    try {
+      // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
+      if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
+      // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
+      sessionIds = fs.readdirSync(groupDir);
+    } catch (error) {
+      if (error?.name === 'GrammarError'
+        || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
+        continue;
+      }
+      throw error;
+    }
+    for (const id of sessionIds) {
       const dir = path.join(groupDir, id);
       if (!insidePath(root, dir)) continue;
       let stat;

@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
-import { freezeTraceSummary, readTraceSummary } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
-import { freshRun, withHome } from '../../helpers/run.mjs';
+import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.mjs';
+import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 
 const events = [
@@ -350,4 +352,243 @@ test('summarizeSessionLog excludes reasoning blocks from assistantText/lastAssis
   assert.equal(after.summary.turnEnded, true);
   assert.equal(after.summary.counts.turns, 1);
   assert.equal(after.summary.goal.phase, 'complete');
+});
+
+test('unreadable or non-directory sessions root degrades cleanly across process detail, trace, publish, and trace gate', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const sessionId = 'session-hostile-root-1';
+  mutateState(runDir, (draft) => {
+    draft.phase = 'closed';
+    draft.status = 'closed_unpublished';
+    draft.session_id = sessionId;
+  });
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  fs.mkdirSync(path.dirname(finalPath), { recursive: true });
+  fs.writeFileSync(finalPath, '# FINAL\n\n- outcome_kind: adopted\n\nbody\n', 'utf8');
+
+  // First freeze a valid summary from a healthy home so traceRun can fall back to it later.
+  const healthyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-healthy-home-'));
+  const healthyLogDir = path.join(healthyHome, 'sessions', '--grp--', sessionId);
+  fs.mkdirSync(healthyLogDir, { recursive: true });
+  fs.writeFileSync(path.join(healthyLogDir, 'session.v4.jsonl'), `${[
+    { type: 'session', id: sessionId, agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'frozen reply' }] } } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  withHome(healthyHome, () => freezeTraceSummary(runDir));
+
+  // Case 1: $DSH_HOME/sessions is a regular file (ENOTDIR).
+  const fileHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-file-sessions-'));
+  fs.writeFileSync(path.join(fileHome, 'sessions'), 'not a dir', 'utf8');
+  withHome(fileHome, () => {
+    const proc = buildProcessDetail(runDir, readState(runDir));
+    assert.equal(proc.schema, 'bizsim-process/1');
+    const trace = traceRun(runDir);
+    assert.match(trace, /frozen summary:/, 'traceRun must fall back to frozen summary when sessions is a file');
+    const gate = checkTrace(runDir);
+    assert.equal(gate.ok, false);
+    assert.ok(gate.errors.some((e) => /session/i.test(e)), `checkTrace must return structured error: ${JSON.stringify(gate.errors)}`);
+
+    const checksBefore = fs.existsSync(path.join(runDir, 'logs/checks.md'))
+      ? fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8') : '';
+    assert.throws(() => publishRun(runDir), /cannot publish/);
+    const checksAfter = fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8');
+    assert.ok(checksAfter.length > checksBefore.length && /publish\s*\|\s*FAIL/.test(checksAfter),
+      'publishRun must record publish | FAIL audit row even when sessions is a file');
+  });
+
+  // Case 2: $DSH_HOME/sessions is chmod 000 (EACCES, non-root).
+  if (typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const lockedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-locked-sessions-'));
+    const lockedSessions = path.join(lockedHome, 'sessions');
+    fs.mkdirSync(lockedSessions, { recursive: true });
+    fs.chmodSync(lockedSessions, 0o000);
+    try {
+      withHome(lockedHome, () => {
+        const proc = buildProcessDetail(runDir, readState(runDir));
+        assert.equal(proc.schema, 'bizsim-process/1');
+        const lookup = describeSessionLookup(sessionId);
+        assert.equal(lookup.dir, null);
+        assert.equal(lookup.log, null);
+      });
+    } finally {
+      fs.chmodSync(lockedSessions, 0o700);
+    }
+  }
+
+  // Case 3: Earlier group contains a regular file named <sessionId> shadowing the real dir in a later group.
+  const shadowHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-shadow-file-'));
+  fs.mkdirSync(path.join(shadowHome, 'sessions', '--000-file--'), { recursive: true });
+  fs.writeFileSync(path.join(shadowHome, 'sessions', '--000-file--', sessionId), 'not a dir', 'utf8');
+  const realDir = path.join(shadowHome, 'sessions', '--zzz-real--', sessionId);
+  fs.mkdirSync(realDir, { recursive: true });
+  fs.writeFileSync(path.join(realDir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: sessionId, cwd: workspace })}\n`, 'utf8');
+  assert.equal(findSessionDir(sessionId, path.join(shadowHome, 'sessions')), realDir);
+});
+
+test('BSIM_HOME without DSH_HOME is honored consistently across lookup, trace, orphans, attach, and pev gate', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const leadId = 'session-bsim-home-lead';
+  const childId = '11111111-2222-4333-8444-555555555555';
+  const bsimHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-only-home-'));
+  const groupDir = path.join(bsimHome, 'sessions', '--ws--');
+  fs.mkdirSync(path.join(groupDir, leadId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${[
+    { type: 'session', id: leadId, agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'subagent/catalog', data: { childId, mode: 'one-shot', label: 'validator' } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  fs.mkdirSync(path.join(groupDir, childId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, childId, 'session.v4.jsonl'), `${[
+    { type: 'session', id: childId, agentPreset: 'validator', origin: 'subagent', parentSession: leadId, cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'validated' }] } } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  const prevBsim = process.env.BSIM_HOME;
+  const prevDsh = process.env.DSH_HOME;
+  try {
+    process.env.BSIM_HOME = bsimHome;
+    process.env.DSH_HOME = '';
+
+    assert.equal(sessionsRoot(), path.resolve(bsimHome, 'sessions'));
+    const lookup = describeSessionLookup(leadId);
+    assert.equal(lookup.home, bsimHome);
+    assert.ok(lookup.log, 'describeSessionLookup must find log under BSIM_HOME when DSH_HOME is empty');
+
+    // attachSession must verify against BSIM_HOME and refuse a nonexistent session id.
+    assert.throws(() => attachSession(runDir, 'session-deadbeef-0000'), /session log not found/);
+    assert.equal(readState(runDir).session_id, null, 'refused attach must not mutate state.json');
+
+    // Valid attach + traceFacts + findWorkspaceSessions must all see BSIM_HOME consistently.
+    attachSession(runDir, leadId);
+    const facts = traceFacts(runDir);
+    assert.equal(facts.lookup.home, bsimHome);
+    assert.ok(facts.summary, 'traceFacts must produce summary under BSIM_HOME');
+    assert.equal(facts.childSessions.length, 1);
+
+    const orphans = findWorkspaceSessions(runDir);
+    assert.ok(orphans.some((s) => s.id === leadId), 'findWorkspaceSessions must read BSIM_HOME');
+
+    // PEV gate must honor BSIM_HOME (not claim DSH_HOME unset) and treat whitespace DSH_HOME as unset.
+    writePevLane(runDir, 'pev/a', 1, 'pass', { validatedBy: childId });
+    const pevWithBsim = checkPev(runDir);
+    assert.ok(!(pevWithBsim.note ?? '').includes('DSH_HOME unset'), `checkPev should honor BSIM_HOME: ${JSON.stringify(pevWithBsim)}`);
+    assert.ok(!pevWithBsim.errors.some((e) => /no validator child session/.test(e)),
+      `checkPev should discover validator child in BSIM_HOME: ${JSON.stringify(pevWithBsim.errors)}`);
+
+    process.env.BSIM_HOME = '';
+    process.env.DSH_HOME = '   ';
+    const pevWhitespace = checkPev(runDir);
+    assert.match(pevWhitespace.note ?? '', /DSH_HOME unset/, 'whitespace DSH_HOME must be treated as unset');
+  } finally {
+    if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
+    if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+  }
+});
+
+test('session-log handles missing trailing newline, cross-frame zstd header and UTF-8, directory shadow, and empty-group shadow', () => {
+  // 1. Missing trailing newline in 1-line and 2-line subagent logs.
+  const sessionsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-edge-396-'));
+  const groupDir = path.join(sessionsDir, '--grp--');
+  const leadId = 'session-edge-lead';
+  const child1 = '22222222-1111-4111-8111-111111111111';
+  const child2 = '33333333-1111-4111-8111-111111111111';
+  fs.mkdirSync(path.join(groupDir, leadId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${[
+    { type: 'session', id: leadId, cwd: '/tmp/ws' },
+    { type: 'subagent/catalog', data: { childId: child1, mode: 'one-shot' } },
+    { type: 'subagent/catalog', data: { childId: child2, mode: 'continuable' } },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  fs.mkdirSync(path.join(groupDir, child1), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, child1, 'session.v4.jsonl'),
+    JSON.stringify({ type: 'session', id: child1, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst', cwd: '/tmp/ws' }), 'utf8');
+  fs.mkdirSync(path.join(groupDir, child2), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, child2, 'session.v4.jsonl'), [
+    JSON.stringify({ type: 'session', id: child2, origin: 'subagent', parentSession: leadId, agentPreset: 'critic', cwd: '/tmp/ws' }),
+    JSON.stringify({ type: 'subagent/descriptor', data: { label: 'critic-seat', mode: 'continuable' } }),
+  ].join('\n'), 'utf8');
+
+  const listed = listChildSubagents(leadId, { sessionsDir });
+  assert.equal(listed.length, 2, `both trailing-newline-free children must be listed: ${JSON.stringify(listed)}`);
+  assert.equal(listed.find((c) => c.sessionId === child2)?.mode, 'continuable',
+    '2-line log without trailing newline must retain subagent/descriptor mode');
+
+  // 2. Cross-frame zstd session header & split multi-byte UTF-8 CJK characters.
+  const zstdFile = tempFile('session.v4.jsonl.zstd');
+  const headerLine = `${JSON.stringify({ type: 'session', id: 'session-split-1', agentPreset: 'lead', cwd: '/tmp/ws' })}\n`;
+  const cjkLine = `${JSON.stringify({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '商业模拟结论：通过' }] } } })}\n`;
+  const headerBuf = Buffer.from(headerLine, 'utf8');
+  const cjkBuf = Buffer.from(cjkLine, 'utf8');
+  // Split right inside the header AND right inside the first 3-byte UTF-8 CJK character '商' (E5 95 86).
+  const cjkIdx = cjkBuf.indexOf(Buffer.from('商', 'utf8'));
+  const combined = Buffer.concat([
+    zlib.zstdCompressSync(headerBuf.subarray(0, 20)),
+    zlib.zstdCompressSync(Buffer.concat([headerBuf.subarray(20), cjkBuf.subarray(0, cjkIdx + 1)])),
+    zlib.zstdCompressSync(cjkBuf.subarray(cjkIdx + 1)),
+  ]);
+  fs.writeFileSync(zstdFile, combined);
+  const parsedHeader = readSessionHeader(zstdFile);
+  assert.equal(parsedHeader?.id, 'session-split-1', 'session header split across zstd frames must parse');
+  const parsedSummary = summarizeSessionLog(zstdFile);
+  assert.equal(parsedSummary.assistantText, '商业模拟结论：通过', 'multi-byte UTF-8 split across zstd frames must not corrupt CJK');
+
+  // 3. Directory named session.v4.jsonl.zstd must not shadow valid regular session.v4.jsonl.
+  const dirShadow = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dir-shadow-'));
+  fs.mkdirSync(path.join(dirShadow, 'session.v4.jsonl.zstd'));
+  const goodJsonl = path.join(dirShadow, 'session.v4.jsonl');
+  fs.writeFileSync(goodJsonl, `${JSON.stringify({ type: 'session', id: 's-1' })}\n`, 'utf8');
+  assert.equal(resolveSessionLog(dirShadow), goodJsonl, 'directory candidate must be skipped in favor of regular file');
+
+  // 4. Empty directory in earlier group must not shadow real session log in later group.
+  const emptyShadowRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-empty-shadow-'));
+  const targetId = 'session-empty-shadow-1';
+  fs.mkdirSync(path.join(emptyShadowRoot, '--000-empty--', targetId), { recursive: true });
+  const realSessionDir = path.join(emptyShadowRoot, '--zzz-real--', targetId);
+  fs.mkdirSync(realSessionDir, { recursive: true });
+  fs.writeFileSync(path.join(realSessionDir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: targetId })}\n`, 'utf8');
+  assert.equal(findSessionDir(targetId, emptyShadowRoot), realSessionDir,
+    'empty earlier group directory must not shadow a later group with a real session log');
+});
+
+test('findWorkspaceSessions skips looping symlink and unreadable session groups without losing healthy sessions', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bad-groups-'));
+  const sessions = path.join(home, 'sessions');
+  fs.mkdirSync(sessions, { recursive: true });
+
+  // Healthy group with a matching session
+  const goodId = 'session-healthy-orphan-1';
+  const goodDir = path.join(sessions, '--zzz-good--', goodId);
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(path.join(goodDir, 'session.v4.jsonl'), `${[
+    { type: 'session', id: goodId, agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  // Looping symlink group (G18)
+  const loopA = path.join(sessions, '--000-loop-a--');
+  const loopB = path.join(sessions, '--001-loop-b--');
+  fs.symlinkSync(loopB, loopA);
+  fs.symlinkSync(loopA, loopB);
+
+  // Unreadable chmod 000 group (EACCES)
+  const lockedGroup = path.join(sessions, '--002-locked--');
+  fs.mkdirSync(lockedGroup, { recursive: true });
+  const nonRoot = typeof process.getuid === 'function' && process.getuid() !== 0;
+  if (nonRoot) fs.chmodSync(lockedGroup, 0o000);
+
+  try {
+    const found = withHome(home, () => findWorkspaceSessions(runDir));
+    assert.equal(found.length, 1, `healthy session must still be returned despite bad groups: ${JSON.stringify(found)}`);
+    assert.equal(found[0].id, goodId);
+  } finally {
+    if (nonRoot) fs.chmodSync(lockedGroup, 0o700);
+  }
 });

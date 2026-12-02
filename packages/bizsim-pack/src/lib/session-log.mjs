@@ -24,27 +24,55 @@ export function isSessionId(sessionId) {
   return typeof sessionId === 'string' && (SESSION_ID.test(sessionId) || UUID_SESSION_ID.test(sessionId));
 }
 
+function configuredHome() {
+  return (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+}
+
+function isProbeFsError(error) {
+  return error?.name === 'GrammarError'
+    || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code);
+}
+
 export function sessionsRoot() {
-  const home = process.env.DSH_HOME;
-  if (typeof home !== 'string' || home.trim() === '') throw new Error('DSH_HOME is required to read DSH session logs');
+  const home = configuredHome();
+  if (home === '') throw new Error('DSH_HOME is required to read DSH session logs');
   return path.resolve(home, 'sessions');
 }
 
 export function findSessionDir(sessionId, root = sessionsRoot()) {
-  if (!isSessionId(sessionId) || !fs.existsSync(root)) return null;
-  for (const group of fs.readdirSync(root)) {
-    const dir = path.join(root, group, sessionId);
-    if (!fs.existsSync(dir) || !insidePath(root, dir)) continue;
-    return dir;
+  if (!isSessionId(sessionId)) return null;
+  let groups;
+  try {
+    groups = fs.readdirSync(root);
+  } catch (error) {
+    if (isProbeFsError(error)) return null;
+    throw error;
   }
-  return null;
+  let fallback = null;
+  for (const group of groups) {
+    const dir = path.join(root, group, sessionId);
+    try {
+      if (!fs.statSync(dir).isDirectory() || !insidePath(root, dir)) continue;
+    } catch (error) {
+      if (isProbeFsError(error)) continue;
+      throw error;
+    }
+    if (resolveSessionLog(dir) || unsupportedIn(dir).length > 0) return dir;
+    if (fallback === null) fallback = dir;
+  }
+  return fallback;
 }
 
 export function resolveSessionLog(dir) {
   for (const name of LOG_CANDIDATES) {
     const candidate = path.join(dir, name);
-    if (!fs.existsSync(candidate) || !insidePath(dir, candidate)) continue;
-    return candidate;
+    try {
+      if (!fs.statSync(candidate).isFile() || !insidePath(dir, candidate)) continue;
+      return candidate;
+    } catch (error) {
+      if (isProbeFsError(error)) continue;
+      throw error;
+    }
   }
   return null;
 }
@@ -54,9 +82,16 @@ export function resolveSessionLog(dir) {
  * unset: the caller needs to report the path it searched, not a stack trace.
  */
 function unsupportedIn(dir) {
-  if (!dir || !fs.existsSync(dir)) return [];
+  if (!dir) return [];
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (error) {
+    if (isProbeFsError(error)) return [];
+    throw error;
+  }
   const seen = new Set();
-  for (const name of fs.readdirSync(dir)) {
+  for (const name of names) {
     const match = name.match(LOG_NAME);
     if (match && !SUPPORTED_GENERATIONS.includes(match[1])) seen.add(match[1]);
   }
@@ -65,13 +100,15 @@ function unsupportedIn(dir) {
 
 /**
  * Describe where a session log would be found. Never throws when DSH_HOME is
- * unset: the caller needs to report the path it searched, not a stack trace.
+ * unset or when the sessions directory is unreadable: the caller needs to
+ * report the path it searched (or fall back to frozen/receipt evidence), not
+ * crash on a bare EACCES/ENOTDIR.
  * `unsupported` names a generation this pack cannot read, so the caller can
  * fail loud instead of reporting "not found".
  */
 export function describeSessionLookup(sessionId) {
-  const home = process.env.DSH_HOME;
-  if (typeof home !== 'string' || home.trim() === '') {
+  const home = configuredHome();
+  if (home === '') {
     return { home: null, sessions: null, dir: null, log: null, unsupported: [] };
   }
   const sessions = path.resolve(home, 'sessions');
@@ -192,11 +229,12 @@ export function forEachSessionEvent(logPath, visit) {
     if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
     const frames = scanFrames(raw);
     if (!frames) throw new Error('bad zstd framing');
+    const decoder = new StringDecoder('utf8');
     for (const [start, end] of frames) {
-      feed(zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8'));
+      feed(decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end))));
       if (stopped) break;
     }
-    if (!stopped) feed('', true);
+    if (!stopped) feed(decoder.end(), true);
   }
   return { events: count, skipped, stopped };
 }
@@ -257,10 +295,10 @@ function forEachSessionHeadEvent(logPath, visit) {
   let carry = '';
   let stopped = false;
   let consumed = 0;
-  const feed = (text) => {
+  const feed = (text, final = false) => {
     if (stopped) return;
     const lines = (carry + text).split('\n');
-    carry = lines.pop() ?? '';
+    carry = final ? '' : (lines.pop() ?? '');
     for (const line of lines) {
       if (stopped) return;
       if (!line.trim()) continue;
@@ -281,18 +319,22 @@ function forEachSessionHeadEvent(logPath, visit) {
   // a developer's home (BUG-335 measured ~4.3 GB of session history), and reading
   // each one whole to look at its first events is what made `bsim trace` take minutes.
   if (!/\.zstd$/.test(logPath)) {
-    feed(readHeadBytes(logPath, META_HEAD_BYTES).buf.toString('utf8'));
+    const decoder = new StringDecoder('utf8');
+    feed(decoder.write(readHeadBytes(logPath, META_HEAD_BYTES).buf));
+    if (!stopped) feed(decoder.end(), true);
     return;
   }
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
   const { buf: raw, frames } = readHeadFrames(logPath, META_HEAD_BYTES);
   if (!frames) throw new Error('bad zstd framing');
+  const decoder = new StringDecoder('utf8');
   for (const [start, end] of frames) {
     if (stopped || consumed >= META_HEAD_BYTES) break;
-    const text = zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8');
+    const text = decoder.write(zlib.zstdDecompressSync(raw.subarray(start, end)));
     consumed += text.length;
     feed(text);
   }
+  if (!stopped) feed(decoder.end(), true);
 }
 
 /** The first event matching `predicate`, or null; stops reading on a match. */
@@ -343,11 +385,17 @@ export function readSessionHeader(logPath) {
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
   const { buf, frames } = readHeadFrames(logPath, HEADER_HEAD_BYTES);
   if (!frames) throw new Error('bad zstd framing');
+  const decoder = new StringDecoder('utf8');
+  let carry = '';
   for (const [start, end] of frames) {
-    const event = firstSessionEvent(zlib.zstdDecompressSync(buf.subarray(start, end)).toString('utf8'));
+    const chunk = carry + decoder.write(zlib.zstdDecompressSync(buf.subarray(start, end)));
+    const lines = chunk.split('\n');
+    carry = lines.pop() ?? '';
+    const event = firstSessionEvent(lines.join('\n'));
     if (event) return event;
   }
-  return null;
+  const tail = carry + decoder.end();
+  return tail ? firstSessionEvent(tail) : null;
 }
 
 const HIDDEN_CONTENT_TYPES = new Set(['reasoning', 'thinking']);
@@ -585,7 +633,7 @@ export function summarizeSessionLog(logPath) {
 }
 
 function configuredSessionsRoot() {
-  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  const home = configuredHome();
   return home === '' ? null : path.resolve(home, 'sessions');
 }
 
@@ -595,7 +643,7 @@ function realChildDirs(dir) {
       .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.'))
       .map((entry) => ({ name: entry.name, dir: path.join(dir, entry.name) }));
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return [];
+    if (isProbeFsError(error)) return [];
     throw error;
   }
 }

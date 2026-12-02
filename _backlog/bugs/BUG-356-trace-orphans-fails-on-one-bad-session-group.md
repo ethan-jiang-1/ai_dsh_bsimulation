@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: session-log-resilience-and-bsim-home
 ---
 
 # BUG-356: one unreadable or looping session group makes bsim trace --orphans exit 2 with no output
@@ -29,18 +29,16 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：`$DSH_HOME/sessions/` 下存在任意一个符号链接环 group（`G18`）或 `chmod 000` 不可读 group（`EACCES`），此时运行 `findWorkspaceSessions`（`bsim trace --orphans`）。
+- **mechanism**：`packages/bizsim-pack/src/lib/trace.mjs::findWorkspaceSessions` 在内层 session 循环做了异常隔离，但外层 group 循环对 `insidePath(root, groupDir)`、`fs.statSync(groupDir)` 和 `fs.readdirSync(groupDir)` 未包 `try/catch`。
+- **symptom**：单个坏 group 抛出未捕获 `GrammarError G18` 或 `EACCES`，直接中断整个 `--orphans` 扫描（exit 2、stdout 为空），丢失其余所有健康 group 的可读会话。
 
 ## 复现
 
 ```sh
-H=runtime/explore/c3-2026-12-02/home/hostile-locked   # 该 home 的 sessions/ 下有一个 chmod 000 的 group
-DSH_HOME=$PWD/$H pnpm -s bsim trace runtime/explore/c3-2026-12-02/ws/runs/<case> --orphans --json
-#   exit 2, stdout empty, stderr: cannot scan sessions: EACCES …
+node --test --test-name-pattern="findWorkspaceSessions skips looping symlink and unreadable session groups without losing healthy sessions" tests/lib/evidence/session-log.spec.mjs
+# 未修前：存在符号链接环或 chmod 000 group 时 findWorkspaceSessions 直接抛 G18 / EACCES
 ```
-
-证据：`runtime/explore/c3-2026-12-02/evidence/bad-home-matrix.txt`、
-`evidence/empty~hostile.trace-orphans-json.stderr.diff`。
 
 ## 本该红的检查
 
@@ -49,25 +47,55 @@ DSH_HOME=$PWD/$H pnpm -s bsim trace runtime/explore/c3-2026-12-02/ws/runs/<case>
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: 会话存储查找与流式解析层（`session-log.mjs`、`trace.mjs`）必须统一遵循 `BSIM_HOME > DSH_HOME`、正确处理跨帧/无尾换行/目录遮挡，并对不可读或损坏的 sessions root/group 局部降级而不崩溃
+- 同组: BUG-392, BUG-393, BUG-396
+- 不并组: BUG-345 (contract delta on legacy bucket fallback, held for user approval), BUG-346, BUG-347, BUG-394, BUG-395 (bounded head reads & hot-path throttling, handled in C4b)
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: `tests/lib/evidence/session-log.spec.mjs :: findWorkspaceSessions skips looping symlink and unreadable session groups without losing healthy sessions`
+- 边界条件: 在同一个 `$DSH_HOME/sessions/` 下同时放入符号链接环 group、`chmod 000` group 与健康 group，断言 `findWorkspaceSessions` 不抛错并完整返回健康 group 中的会话。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="findWorkspaceSessions skips looping symlink and unreadable session groups without losing healthy sessions" tests/lib/evidence/session-log.spec.mjs` -> FAIL (`Error [GrammarError]: G18: symlink cycle while resolving .../sessions/--001-loop-b--`)
+- 后绿: 同一命令 -> pass (1/1); evidence/publish/PEV 套件 98/98 pass
+- 变异: `pnpm backlog:prove-red BUG-356-trace-orphans-fails-on-one-bad-session-group`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/trace.mjs
++++ b/packages/bizsim-pack/src/lib/trace.mjs
+@@ -316,20 +316,10 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
+   // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
+   for (const group of fs.readdirSync(root)) {
+     const groupDir = path.join(root, group);
+-    let sessionIds;
+-    try {
+-      // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
+-      if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
+-      // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
+-      sessionIds = fs.readdirSync(groupDir);
+-    } catch (error) {
+-      if (error?.name === 'GrammarError'
+-        || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
+-        continue;
+-      }
+-      throw error;
+-    }
+-    for (const id of sessionIds) {
++    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
++    if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
++    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
++    for (const id of fs.readdirSync(groupDir)) {
+       const dir = path.join(groupDir, id);
+       if (!insidePath(root, dir)) continue;
+       let stat;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`session-log-resilience-and-bsim-home`
+- 落地系统路径：`packages/bizsim-pack/src/lib/trace.mjs`
+- 回归测试：`tests/lib/evidence/session-log.spec.mjs`
+- 删掉了哪份事实副本或调用者义务：在 `findWorkspaceSessions` 的 group 循环补齐与内层 session 一致的容错边界，跳过环链接与无权限 group 而保留其余健康会话。

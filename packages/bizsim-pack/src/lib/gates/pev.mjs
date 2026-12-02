@@ -241,7 +241,8 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
   } else if (validatedBy !== 'validator' && !isSessionId(validatedBy)) {
     errors.push(`${rel}: VALIDATE.md validated_by ${validatedBy} must be validator or a validator child session id`);
   }
-  if (!process.env.DSH_HOME) {
+  const configuredHome = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  if (!configuredHome) {
     notes.push('validator child evidence unavailable: DSH_HOME unset');
   } else if (!state?.session_id) {
     notes.push('validator child evidence unavailable: no linked session');

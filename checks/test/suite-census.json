@@ -699,7 +699,7 @@
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 25
     },
     "tests/lib/evidence/trace-run.spec.mjs": {
       "lane": "spec",
