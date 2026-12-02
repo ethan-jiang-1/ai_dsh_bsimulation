@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: case-lock-authority
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:fee0bf81-3d84-4b96-8706-62457e9b06dd
+review_note: backlog:prove-red BUG-344-archive-moves-bundle-without-holding-lock RED (instant refusal on a live lock) then GREEN (waits, moves, carries no lock)
 ---
 
 # BUG-344: bsim archive only samples .bsim.lock, then renames the bundle out from under a live writer
