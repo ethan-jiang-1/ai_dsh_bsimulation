@@ -181,9 +181,16 @@ export const advance = {
         throw new Error(message);
       }
     }
-    // The compass is derived: repair it from state before the gates read it, so a
-    // hand-edited CURRENT.md does not block the advance that would normalize it.
-    writeCurrent(runDir, state);
+    // The compass is derived: repair it from the fresh committed state under
+    // the writer lock before the gates read it, so a hand-edited CURRENT.md is
+    // normalized without ever publishing a stale snapshot over a concurrent commit.
+    withLock(runDir, () => {
+      const fresh = readState(runDir);
+      if (fresh.phase !== state.phase || fresh.revision !== state.revision) {
+        throw new Error(`run moved while the advance was parked: expected ${state.phase}@${state.revision}, found a newer state; rerun bsim advance --to ${target}`);
+      }
+      writeCurrent(runDir, fresh);
+    });
     const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
     if (gates.length > 0) {
       const result = runGates(runDir, gates);
@@ -207,9 +214,7 @@ export const advance = {
       appendCheckLog(runDir, `advance:${target}`, false, routeProblem);
       throw new Error(routeProblem);
     }
-    let next;
-    try {
-      next = mutateState(runDir, (draft) => {
+    const next = mutateState(runDir, (draft) => {
       draft.phase = target;
       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
@@ -219,17 +224,7 @@ export const advance = {
       // would overwrite the newer commit (even backwards).
       expect: (fresh) => fresh.phase === state.phase && fresh.revision === state.revision,
       staleMessage: `run moved while the advance was parked: expected ${state.phase}@${state.revision}, found a newer state; rerun bsim advance --to ${target}`,
-      });
-    } catch (error) {
-      // The pre-gate write normalized CURRENT from the snapshot; a refused
-      // advance must leave the derived view matching the state that won.
-      try {
-        writeCurrent(runDir, readState(runDir));
-      } catch {
-        /* the state is unreadable; the original error is the useful one */
-      }
-      throw error;
-    }
+    });
     // Freeze the execution projection while the log is still reachable. A closed
     // run outlives its DSH home; without this the only account of what happened
     // leaves with the home. Best-effort: it must never fail the transition.

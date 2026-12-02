@@ -2,7 +2,7 @@ import { requireDir, statusOf, validateFlags } from '../args.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.mjs';
-import { mutateState, nowIso, readState } from '../../../src/lib/state.mjs';
+import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.mjs';
 
 /**
  * Record an explicit acceptance of the running pack for one case. This is the
@@ -16,33 +16,36 @@ export const acceptPack = {
   run({ positional, flags }) {
     validateFlags(flags, acceptPack.flags);
     const runDir = requireDir(positional[1]);
-    const state = readState(runDir);
-    if (!isSupportedSchema(state.run_schema_version)) {
-      throw new Error(`case schema v${state.run_schema_version} is outside this pack's supported range ${describeSchemaRange()}`);
-    }
     const current = packIdentity();
-    const comparison = compareAgentPack(state.agent_pack, current, state.pack_accept);
-    if (comparison.status === 'match') {
-      throw new Error(`case already matches ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`);
-    }
-    if (comparison.status === 'accepted') {
-      throw new Error(`case already accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`);
-    }
-    const at = nowIso();
-    const next = mutateState(runDir, (draft) => {
-      draft.pack_accept = {
-        digest: current.digest,
-        behavior_digest: current.behaviorDigest,
-        assets_digest: current.assetsDigest,
-        version: current.version,
-        schema: state.run_schema_version ?? null,
-        at,
-        previous_digest: state.pack_accept?.digest ?? state.agent_pack?.digest ?? null,
-        previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
-      };
+    const next = withLock(runDir, () => {
+      const state = readState(runDir);
+      if (!isSupportedSchema(state.run_schema_version)) {
+        throw new Error(`case schema v${state.run_schema_version} is outside this pack's supported range ${describeSchemaRange()}`);
+      }
+      const comparison = compareAgentPack(state.agent_pack, current, state.pack_accept);
+      if (comparison.status === 'match') {
+        throw new Error(`case already matches ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`);
+      }
+      if (comparison.status === 'accepted') {
+        throw new Error(`case already accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); nothing to accept`);
+      }
+      const at = nowIso();
+      const updated = mutateState(runDir, (draft) => {
+        draft.pack_accept = {
+          digest: current.digest,
+          behavior_digest: current.behaviorDigest,
+          assets_digest: current.assetsDigest,
+          version: current.version,
+          schema: state.run_schema_version ?? null,
+          at,
+          previous_digest: state.pack_accept?.digest ?? state.agent_pack?.digest ?? null,
+          previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
+        };
+      });
+      appendCheckLog(runDir, 'accept-pack', true,
+        `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`);
+      return updated;
     });
-    appendCheckLog(runDir, 'accept-pack', true,
-      `accepted ${current.name}@${current.version} (${current.digest.slice(0, 12)}); previous ${state.agent_pack?.version ?? 'unpinned'}`);
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
     return 0;
   },

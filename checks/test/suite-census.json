@@ -303,7 +303,7 @@
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 14
     },
     "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
       "lane": "e2e",

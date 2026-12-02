@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { readState, withLock } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { appendCheckLog } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { mutateState, readState, withLock } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.mjs';
 import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.mjs';
 
@@ -269,4 +269,203 @@ test('unlocked and post-lock writers never recreate a ghost directory after arch
   const restored = bsim(['restore', archivedDir], { DSH_HOME: '' });
   assert.equal(restored.status, 0, `restore after late writers failed: ${restored.stderr}`);
   assert.equal(fs.existsSync(path.join(runDir, 'state.json')), true);
+});
+
+function spawnBsim(args, extraEnv = {}) {
+  const child = spawn(process.execPath, [CLI, ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, DSH_HOME: '', ...extraEnv },
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  return new Promise((resolve) => child.on('close', (status) => resolve({ status, stdout, stderr })));
+}
+
+test('concurrent research approve, record, and accept serialize under withLock without duplicate IDs or desync', async () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  const urls = [1, 2, 3, 4].map((i) => `https://example.com/evidence-${i}`);
+  const planFile = path.join(path.dirname(runDir), `plan-${process.pid}.json`);
+  fs.writeFileSync(planFile, JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-001',
+    status: 'draft',
+    gap_basis_refs: ['B-1'],
+    purpose: 'Verify market benchmarks',
+    urls: urls.map((url) => ({ url, purpose: 'market evidence' })),
+    limits: { max_urls: 4 },
+    output_handling: 'record into basis/sources.json as reference_only',
+  }, null, 2));
+
+  // research plan must respect an active writer lock.
+  const planHolder = hold(runDir, 800);
+  await planHolder.held;
+  const blockedPlan = bsim(['research', 'plan', runDir, '--file', planFile], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.notEqual(blockedPlan.status, 0, 'research plan must fail closed while locked');
+  assert.match(blockedPlan.stderr, /locked by another bsim process/);
+  await planHolder.exited;
+
+  const okPlan = bsim(['research', 'plan', runDir, '--file', planFile], { DSH_HOME: '' });
+  assert.equal(okPlan.status, 0, okPlan.stderr);
+
+  // Concurrent research approve: exactly 1 succeeds and DECISIONS.md records 1 row.
+  const approveHolder = hold(runDir, 350);
+  await approveHolder.held;
+  const approveResults = await Promise.all(
+    [0, 1, 2, 3].map(() => spawnBsim(['research', 'approve', runDir, '--plan', 'RP-001'], { BSIM_LOCK_WAIT_MS: '5000' })),
+  );
+  await approveHolder.exited;
+  assert.equal(approveResults.filter((r) => r.status === 0).length, 1, JSON.stringify(approveResults));
+  const decisions = fs.readFileSync(path.join(runDir, 'decisions', 'DECISIONS.md'), 'utf8');
+  const approveRows = decisions.split('\n').filter((line) => line.includes('research_approve'));
+  assert.equal(approveRows.length, 1, `expected 1 research_approve row, got ${approveRows.length}`);
+
+  // Concurrent research record: 4 distinct URLs yield 4 unique SRC IDs synced across sources.json, results.json, and BASIS.md.
+  const recordHolder = hold(runDir, 350);
+  await recordHolder.held;
+  const recordResults = await Promise.all(urls.map((url, idx) => spawnBsim([
+    'research', 'record', runDir,
+    '--url', url,
+    '--sha256', String(idx + 1).repeat(64),
+    '--retrieved-at', '2026-12-03T00:00:00Z',
+    '--license', 'public',
+    '--freshness', '2026-Q4',
+    '--quality', 'primary',
+  ], { BSIM_LOCK_WAIT_MS: '5000' })));
+  await recordHolder.exited;
+  assert.equal(recordResults.filter((r) => r.status === 0).length, 4, JSON.stringify(recordResults));
+
+  const sourcesJson = JSON.parse(fs.readFileSync(path.join(runDir, 'basis', 'sources.json'), 'utf8'));
+  const urlSources = sourcesJson.sources.filter((s) => s.kind === 'url');
+  const sourceIds = urlSources.map((s) => s.source_id);
+  assert.equal(urlSources.length, 4, `expected 4 url sources, got ${urlSources.length}`);
+  assert.equal(new Set(sourceIds).size, 4, `duplicate SRC IDs: ${JSON.stringify(sourceIds)}`);
+  const resultsJson = JSON.parse(fs.readFileSync(path.join(runDir, 'research', 'results.json'), 'utf8'));
+  assert.equal(new Set(resultsJson.results.map((r) => r.source_id)).size, 4);
+  const basisBeforeAccept = fs.readFileSync(path.join(runDir, 'basis', 'BASIS.md'), 'utf8');
+  for (const s of urlSources) {
+    assert.ok(basisBeforeAccept.includes(s.source_id), `BASIS.md missing ${s.source_id}`);
+  }
+
+  // Concurrent research accept at phase=reviewed: all 4 sources become evidence_ready in both sources.json and BASIS.md.
+  mutateState(runDir, (draft) => { draft.phase = 'reviewed'; });
+  const acceptHolder = hold(runDir, 350);
+  await acceptHolder.held;
+  const acceptResults = await Promise.all(sourceIds.map((id) => spawnBsim([
+    'research', 'accept', runDir, '--source', id, '--reviewer', 'DEC-001',
+  ], { BSIM_LOCK_WAIT_MS: '5000' })));
+  await acceptHolder.exited;
+  assert.equal(acceptResults.filter((r) => r.status === 0).length, 4, JSON.stringify(acceptResults));
+  const afterSources = JSON.parse(fs.readFileSync(path.join(runDir, 'basis', 'sources.json'), 'utf8'));
+  const basisAfter = fs.readFileSync(path.join(runDir, 'basis', 'BASIS.md'), 'utf8');
+  for (const id of sourceIds) {
+    const row = afterSources.sources.find((s) => s.source_id === id);
+    assert.equal(row?.readiness, 'evidence_ready', `sources.json ${id} not evidence_ready`);
+    const basisLine = basisAfter.split('\n').find((line) => line.includes(`| ${id} |`));
+    assert.ok(basisLine && basisLine.includes('evidence_ready'), `BASIS.md desynced for ${id}: ${basisLine}`);
+  }
+});
+
+test('advance never overwrites CURRENT.md with a stale unlocked snapshot during concurrent decide', async () => {
+  const runDir = initViaCli();
+  const confirm = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm'], { DSH_HOME: '' });
+  assert.equal(confirm.status, 0, confirm.stderr);
+
+  // Part 1: advance must not overwrite CURRENT.md while another process holds .bsim.lock.
+  const currentFile = path.join(runDir, 'CURRENT.md');
+  const sentinel = `${fs.readFileSync(currentFile, 'utf8')}\n<!-- held-by-lock-owner -->\n`;
+  const holder = hold(runDir, 1000);
+  await holder.held;
+  fs.writeFileSync(currentFile, sentinel, 'utf8');
+  const blockedAdvance = bsim(['advance', runDir, '--to', 'framed'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.notEqual(blockedAdvance.status, 0, 'advance must fail closed while locked');
+  assert.match(blockedAdvance.stderr, /locked by another bsim process/);
+  assert.ok(
+    fs.readFileSync(currentFile, 'utf8').includes('<!-- held-by-lock-owner -->'),
+    'advance overwrote CURRENT.md outside the writer lock',
+  );
+  await holder.exited;
+
+  // Part 2: concurrent advance + block_disposition block never leaves CURRENT.md stale against state.json.
+  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.mjs');
+  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.mjs');
+  const blockerScript = path.join(path.dirname(runDir), `blocker-${process.pid}.mjs`);
+  fs.writeFileSync(blockerScript, `import { withLock } from ${JSON.stringify(stateModule)};\n`
+    + `import { appendDecision } from ${JSON.stringify(ledgerModule)};\n`
+    + `withLock(${JSON.stringify(runDir)}, () => {\n`
+    + `  process.stdout.write('held\\n');\n`
+    + `  const end = Date.now() + 350; while (Date.now() < end) {}\n`
+    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'human', note: 'halt' });\n`
+    + `});\n`, 'utf8');
+  const blocker = spawn(process.execPath, [blockerScript], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const blockerHeld = new Promise((resolve) => {
+    let out = '';
+    blocker.stdout.on('data', (chunk) => { out += chunk; if (out.includes('held')) resolve(); });
+  });
+  const blockerExit = new Promise((resolve, reject) => blocker.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`blocker exit ${c}`)))));
+  await blockerHeld;
+  const advResult = await spawnBsim(['advance', runDir, '--to', 'framed'], { BSIM_LOCK_WAIT_MS: '5000' });
+  await blockerExit;
+  assert.notEqual(advResult.status, 0, 'advance must fail when run became blocked');
+  assert.equal(readState(runDir).status, 'blocked');
+  assert.match(fs.readFileSync(currentFile, 'utf8'), /- status: blocked/, 'CURRENT.md must match winning blocked state');
+  const structCheck = bsim(['check', runDir, '--gate', 'structure'], { DSH_HOME: '' });
+  assert.equal(structCheck.status, 0, `structure gate failed after concurrent advance+block: ${structCheck.stdout}\n${structCheck.stderr}`);
+});
+
+test('concurrent accept-pack commits exactly once and rejects duplicates', async () => {
+  const runDir = initViaCli();
+  mutateState(runDir, (draft) => {
+    draft.agent_pack = { ...draft.agent_pack, digest: '0'.repeat(64), behaviorDigest: '0'.repeat(64) };
+    draft.pack_accept = null;
+  });
+  const beforeRev = readState(runDir).revision;
+
+  const holder = hold(runDir, 400);
+  await holder.held;
+  const results = await Promise.all(
+    [0, 1, 2, 3].map(() => spawnBsim(['accept-pack', runDir], { BSIM_LOCK_WAIT_MS: '5000' })),
+  );
+  await holder.exited;
+
+  const won = results.filter((r) => r.status === 0);
+  const lost = results.filter((r) => r.status !== 0);
+  assert.equal(won.length, 1, `expected exactly 1 accept-pack commit, got: ${JSON.stringify(results)}`);
+  assert.equal(lost.length, 3);
+  for (const r of lost) assert.match(r.stderr, /already accepted/);
+  assert.equal(readState(runDir).revision, beforeRev + 1, 'revision must increment exactly once');
+  const checksLog = fs.readFileSync(path.join(runDir, 'logs', 'checks.md'), 'utf8');
+  const acceptRows = checksLog.split('\n').filter((line) => line.includes('| accept-pack |'));
+  assert.equal(acceptRows.length, 1, `expected 1 accept-pack log row, got ${acceptRows.length}`);
+});
+
+test('concurrent block and block_disposition never leave a dangling BLOCK REQUEST on a blocked run', async () => {
+  const runDir = initViaCli();
+  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.mjs');
+  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.mjs');
+  const blockerScript = path.join(path.dirname(runDir), `block-race-${process.pid}.mjs`);
+  fs.writeFileSync(blockerScript, `import { withLock } from ${JSON.stringify(stateModule)};\n`
+    + `import { appendDecision } from ${JSON.stringify(ledgerModule)};\n`
+    + `withLock(${JSON.stringify(runDir)}, () => {\n`
+    + `  process.stdout.write('held\\n');\n`
+    + `  const end = Date.now() + 350; while (Date.now() < end) {}\n`
+    + `  appendDecision(${JSON.stringify(runDir)}, { type: 'block_disposition', option: 'block', owner: 'human', note: 'stop' });\n`
+    + `});\n`, 'utf8');
+
+  const blocker = spawn(process.execPath, [blockerScript], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const blockerHeld = new Promise((resolve) => {
+    let out = '';
+    blocker.stdout.on('data', (chunk) => { out += chunk; if (out.includes('held')) resolve(); });
+  });
+  const blockerExit = new Promise((resolve, reject) => blocker.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`blocker exit ${c}`)))));
+  await blockerHeld;
+
+  const blockRes = await spawnBsim(['block', runDir, '--reason', 'late-block-request'], { BSIM_LOCK_WAIT_MS: '5000' });
+  await blockerExit;
+
+  assert.notEqual(blockRes.status, 0, 'block must reject once concurrent block_disposition committed blocked');
+  assert.match(blockRes.stderr, /already blocked/);
+  assert.equal(readState(runDir).status, 'blocked');
+  assert.equal(pendingBlockRequest(runDir), null, 'blocked run must not carry a dangling BLOCK REQUEST');
 });

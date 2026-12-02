@@ -1,6 +1,6 @@
 import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.mjs';
-import { readState } from '../../../src/lib/state.mjs';
+import { readState, withLock } from '../../../src/lib/state.mjs';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
@@ -57,12 +57,14 @@ export const block = {
     validateFlags(flags, block.flags);
     const runDir = requireDir(positional[1]);
     const reason = requireText(flags, 'reason');
-    const state = readState(runDir);
-    if (state.phase === 'closed') throw new Error('cannot request a block on a closed run');
-    if (state.status === 'blocked') throw new Error('run is already blocked');
-    if (state.status === 'superseded') throw new Error('run is superseded');
-    appendFeedback(runDir, { source: 'system', text: `BLOCK REQUEST: ${reason}`, disposition: 'pending', route: 'human_decision' });
-    appendJournal(runDir, 'lead', `Block requested: ${reason}`);
+    withLock(runDir, () => {
+      const state = readState(runDir);
+      if (state.phase === 'closed') throw new Error('cannot request a block on a closed run');
+      if (state.status === 'blocked') throw new Error('run is already blocked');
+      if (state.status === 'superseded') throw new Error('run is superseded');
+      appendFeedback(runDir, { source: 'system', text: `BLOCK REQUEST: ${reason}`, disposition: 'pending', route: 'human_decision' });
+      appendJournal(runDir, 'lead', `Block requested: ${reason}`);
+    });
     process.stdout.write('block requested; a human must record block_disposition block|resume|supersede\n');
     return 0;
   },
