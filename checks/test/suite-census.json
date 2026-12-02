@@ -639,7 +639,7 @@
     },
     "tests/lib/cockpit/cockpit-blocked.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 7
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
@@ -652,6 +652,10 @@
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
       "tests": 33
+    },
+    "tests/lib/cockpit/consistency-oracle.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",

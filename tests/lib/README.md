@@ -18,7 +18,7 @@ the group that owns the behavior, then register it here and in
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-log-cost`, `session-adapter`, `replay`, `present-receipt`, `trajectory-diagnose`, `trajectory-interrupted` | trace, log adapter (including what a lookup pays to read), replay, portable receipt, multi-role trajectory diagnosis |
 | `method/` | `document`, `md`, `read`, `calc`, `research` | the artifact grammar, read containment/result contract, the formula registry, approved research |
 | `host/` | `host-apply`, `host-credentials`, `host-default-workspace`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-trace-log`, `host-workspace`, `dsh-agent-loop-host` | host-half wiring, real DSH AgentLoop turn hooks, native trace logging/exporter, default workspace bootstrap, and credential inheritance |
-| `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence |
+| `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `consistency-oracle`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence |
 
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
