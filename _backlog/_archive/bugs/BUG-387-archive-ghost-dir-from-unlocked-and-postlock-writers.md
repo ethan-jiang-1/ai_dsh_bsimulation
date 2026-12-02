@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: case-move-lock-and-archive-refusal
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:2dd7eac5-ba6e-4af6-91d0-fa9cb115e516
+review_note: independent review PASS; backlog:prove-red BUG-387-archive-ghost-dir-from-unlocked-and-postlock-writers RED then GREEN
 ---
 
 # BUG-387: Unlocked and post-lock writers recreate ghost run directories during bsim archive (85% on advance) permanently blocking bsim restore

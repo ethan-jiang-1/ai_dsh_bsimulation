@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: case-move-lock-and-archive-refusal
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:2dd7eac5-ba6e-4af6-91d0-fa9cb115e516
+review_note: independent review PASS; backlog:prove-red BUG-358-restore-purge-bypass-writer-lock RED then GREEN
 ---
 
 # BUG-358: bsim restore and purge move or delete a bundle without taking the writer lock

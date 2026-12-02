@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: case-move-lock-and-archive-refusal
+review: agent
+reviewed: 2026-12-02
+reviewer: subagent:2dd7eac5-ba6e-4af6-91d0-fa9cb115e516
+review_note: independent review PASS; backlog:prove-red BUG-360-archive-carried-lock-removal-not-exception-safe RED then GREEN
 ---
 
 # BUG-360: a throw between the archive rename and the carried-lock removal leaves a locked archive
