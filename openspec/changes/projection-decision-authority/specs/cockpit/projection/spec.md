@@ -12,4 +12,9 @@ The projection SHALL offer a pending decision (`ask.hitl`) only when the state w
 #### Scenario: The accepted path still offers its decision
 
 - **WHEN** a `finalize`-route run stands at `reviewed` with no recorded H2, or an unblocked run stands at a phase whose decision is unrecorded
-- **THEN** the projection offers that decision with its full option set, and a blocked run still reports `hitl.blocked` with the retry-cap wording when the candidate route is exhausted
+- **THEN** the projection offers that decision with its full option set
+
+#### Scenario: A blocked run reports the block, not the decision that would leave it
+
+- **WHEN** a run is `status: blocked`, with or without an exhausted candidate route
+- **THEN** the projection reports `hitl.blocked` with the retry-cap wording when the cap applies and the resume guidance otherwise, even though the writer would accept `block_disposition resume|supersede` — leaving the block is not the next decision to take

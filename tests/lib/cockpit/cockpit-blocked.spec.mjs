@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildProjection, pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { appendDecision, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision, appendFeedback, decisionRejection, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
@@ -120,8 +120,9 @@ test('a candidates-route H2 is not offered at reviewed, where the writer refuses
     '| DEC-004 | candidate_selection | reviewed | select | A1,B1,C1 | user | confirmed | |',
   ]);
 
-  const hitl = pendingHitl(runDir, state);
-  assert.notEqual(hitl?.type, 'candidate_disposition', `projection offered ${hitl?.type} that the writer refuses`);
+  // The writer refuses H2 at this phase; the projection must offer nothing.
+  assert.match(decisionRejection(runDir, state, 'candidate_disposition', 'adopt'), /recorded at validated/);
+  assert.equal(pendingHitl(runDir, state), null, 'the projection must not offer a decision the writer refuses');
 });
 
 test('a superseded run projects no answerable hitl and no block request', () => {
@@ -158,6 +159,10 @@ test('a recorded block_disposition clears the pending block request', () => {
     'utf8',
   );
   assert.equal(pendingBlockRequest(runDir), 'blocked: demo');
+
+  // A free-form row on the same route is not a block_disposition and must not clear it.
+  appendFeedback(runDir, { text: 'unrelated note', disposition: 'deferred', route: 'human_decision' });
+  assert.equal(pendingBlockRequest(runDir), 'blocked: demo', 'an unrelated human_decision row resolved the request');
 
   appendDecision(runDir, { type: 'block_disposition', option: 'block' });
   appendDecision(runDir, { type: 'block_disposition', option: 'resume' });

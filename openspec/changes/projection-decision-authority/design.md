@@ -39,14 +39,21 @@ run-root set (open issue), any change to `DECISION_TYPES`/`DECISION_OPTIONS`, an
 1. **Export the gate order, do not re-order it.** `decisionRejection(runDir, state, type, option)`
    returns the first refusal message or `null`. `appendDecision` throws it. No message text changes.
 2. **"Offerable" means "some option is acceptable."** A type is offered when at least one of
-   `DECISION_OPTIONS[type]` passes the predicate. This reproduces `blocked`/`superseded`/`closed`
-   suppression and the candidates-route narrowing without re-listing phases; the finalize-route H2 at
-   `reviewed` stays offered because the predicate accepts it there.
-3. **The request is closed by its answerer.** `appendDecision`, when recording a `block_disposition`,
-   appends the closing `human_decision` FEEDBACK row inside the same `withLock` hold, so
-   `pendingBlockRequest` keeps one rule and one file.
-4. **The oracle asks the same function.** The probe imports `decisionRejection`; `hitlIsTerminal` and
-   the legacy exemption are deleted.
+   `DECISION_OPTIONS[type]` passes the predicate. This reproduces `superseded`/`closed` suppression
+   and the candidates-route narrowing without re-listing phases; the finalize-route H2 at `reviewed`
+   stays offered because the predicate accepts it there. `blocked` is the one explicit exception,
+   kept as a presentation branch: the writer accepts `block_disposition resume|supersede` there, but
+   those leave the block rather than answer it, so the projection reports `hitl.blocked`. That
+   exception is stated in the delta spec instead of being hidden behind the predicate.
+3. **The request is closed by its answerer, and the answer is correlated.** `appendDecision`, when
+   recording a `block_disposition`, appends a `source=system` FEEDBACK row (`block_disposition <opt>`)
+   inside the same `withLock` hold; `pendingBlockRequest` resolves only on such a row, so a free-form
+   `bsim feedback --route human_decision` cannot clear a block request. The row is written before the
+   decision row and the state mutation: if FEEDBACK is unwritable, nothing is committed.
+4. **The oracle asks the same function.** The probe imports `decisionRejection` and flags an offered
+   type whose every option is refused. `hitlIsTerminal` stays for the independent "blocked must not
+   look answerable" invariant; the `readiness.state === 'legacy'` exemption is deleted, because
+   "legacy" is a readiness label, not a writer decision.
 
 ## Alternatives
 
@@ -59,14 +66,17 @@ run-root set (open issue), any change to `DECISION_TYPES`/`DECISION_OPTIONS`, an
 
 ## Risks / Trade-offs
 
-- Dropping `due()` could re-offer a decision already recorded. Mitigation: `DECISION_PHASES` and
-  `assertDispositionPhase` make a recorded H2 unofferable by phase; the existing
-  "an unblocked run at the same phase still offers its normal decision" test holds the other side.
+- `due()` is what stops an already-recorded decision from being offered again: the writer accepts a
+  duplicate `frame_run`/`review_route` at the same phase, so the predicate alone cannot suppress it.
+  The risk is dropping `due()`, not keeping it; the existing "an unblocked run at the same phase
+  still offers its normal decision" test holds the other side.
 - The `hitl.blocked` presentation must keep its retry-cap wording; the existing exhausted-route test
   pins it.
 - Writing a FEEDBACK row from `appendDecision` widens a writer that today touches only
-  `decisions/DECISIONS.md` and `state.json`; the row is appended under the same lock, so it cannot
-  interleave with a concurrent feedback append.
+  `decisions/DECISIONS.md` and `state.json`. The row is appended under the same lock, and before the
+  decision, so a failure there aborts the decision instead of committing it without an answer.
+- `pendingBlockRequest` now requires `source=system` + a `block_disposition` prefix. A future writer
+  of that route must use the same shape or its rows will be treated as unrelated.
 
 ## Migration Plan
 

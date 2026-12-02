@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-02
 severity: P1
 fix: none
@@ -27,8 +27,15 @@ if (pathExists(lockFile)) throw new Error('refusing to archive a locked case; wa
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+**触发**：`bsim archive` 与持锁 writer（`bsim decide`）并发。
+
+**机制**：`case-archive.mjs` 的并发保护是"看一眼 `$source/.bsim.lock` 在不在"，然后 `fs.renameSync`——`state.mjs::withLock`（O_EXCL 建锁 + stale 回收 + 有界等待）已经导出却没有被调用，`withCaseMove` 只校验 realpath、重叠与目标非空。writer 的 `appendDecision` 在 `withLock` 内一次写 `DECISIONS.md` 行与 `state.json` revision；rename 落进这段窗口就把一次提交劈成两半。第二个机制：`withLock` 的清理路径是 `<source>/.bsim.lock`，rename 之后该路径不存在，锁随 bundle 进入 `.archive/` 而原主再也删不掉——因此只把 rename 包进 `withLock` 会复现同一个"带锁归档"，必须在目标处删锁。
+
+**症状**：writer 失败（`state.json missing`）或成功但重建只含 `state.json` 的幽灵目录；归档副本缺该决策；`restore` 报 `restore target is not empty`；两侧 gate 都 PASS。
+
+**边界**：单进程顺序 archive、`--to` 改名、符号链接源都必须保持现状；`restore`/`purge` 是同族但未立卡（本 change 只记录，不顺手改）。
+
+**证伪**：反向补丁把 `withLock` 换回采样，"持锁期间 archive 必须等待且不移动"的回归必须红。
 
 ## 复现
 
@@ -50,14 +57,16 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: solo
+- 共同契约: none: one symptom, one contract（case 的锁必须覆盖一切会移动 bundle 的操作，且锁不能放在会被移动的子树里）
+- 同组: none
+- 不并组: BUG-339（授权）与 BUG-351（读降级）：同属写侧入口，但契约不同；`session/enter` 写的是宿主绑定，不是 `state.json`
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/cli/concurrency.e2e.mjs :: archive waits for a live writer's lock and never moves a bundle under it
+- 边界: `tests/lib/case/case-archive.spec.mjs` 现有的"reclaims a dead lock"语义改为"等活锁、回收死锁"；`--to`、符号链接源、目标非空的拒绝必须保持绿。
 
 ## 红绿证据
 

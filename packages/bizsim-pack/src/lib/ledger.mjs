@@ -267,6 +267,18 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
       }
     }
     const id = nextDecisionId(runDir);
+    // A recorded disposition answers the block request that opened it, and the
+    // answer is written first: if this file cannot be written the decision is not
+    // committed either, so a committed disposition always has its answer.
+    if (type === 'block_disposition') {
+      appendFeedback(runDir, {
+        source: 'system',
+        text: `block_disposition ${option}`,
+        disposition: 'accepted',
+        route: 'human_decision',
+        evidence: id,
+      });
+    }
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
     appendContained(runDir, 'decisions/DECISIONS.md', row);
     mutateState(runDir, (next) => {
@@ -292,18 +304,6 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         next.status = 'human_review_needed';
       }
     });
-    // A recorded disposition answers the block request that opened it. Keeping
-    // the request and its resolution in one ledger means `pendingBlockRequest`
-    // needs no second reader and no timestamp comparison.
-    if (type === 'block_disposition') {
-      appendFeedback(runDir, {
-        source: 'system',
-        text: `block_disposition ${option}`,
-        disposition: 'accepted',
-        route: 'human_decision',
-        evidence: id,
-      });
-    }
     return id;
   });
 }
@@ -367,12 +367,16 @@ export function pendingBlockRequest(runDir, problems = null) {
   }
   let latest = null;
   for (const { cells } of tableRows(parseDocument(files.read(file)))) {
-    // A later row answers an earlier one: the newest human_decision row decides,
-    // whatever disposition it carries. Without this a resolved request stays
-    // pending forever, because the request row itself is never rewritten.
-    if (cells.length >= 7 && cells[6] === 'human_decision') {
-      latest = cells[5] === 'pending' ? cells[4] : null;
+    if (cells.length < 8 || cells[6] !== 'human_decision') continue;
+    const [text, source, disposition] = [cells[4], cells[2], cells[5]];
+    // Only the writer's own answer resolves a request. A free-form human row on
+    // the same route (`bsim feedback --route human_decision`) is not a
+    // block_disposition and must not clear one.
+    if (source === 'system' && /^block_disposition\b/.test(text)) {
+      latest = null;
+      continue;
     }
+    if (disposition === 'pending') latest = text;
   }
   return latest;
 }

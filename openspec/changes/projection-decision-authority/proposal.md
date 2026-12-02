@@ -63,8 +63,9 @@ which is why the same class keeps returning.
 - Compatibility: `bsim decide` keeps every acceptance and refusal it has today (the predicate is the
   same gate order); the projection loses hitl values it should never have offered and gains none.
   `errors[]` behaviour is unchanged.
-- Acceptance: the three cockpit-blocked cases, the oracle case, and the boundary cases (finalize-route
-  H2 at reviewed, blocked retry-cap text, non-block pending feedback) stay green.
+- Acceptance: the three cockpit-blocked cases, the two oracle cases, and the boundary cases
+  (finalize-route H2 at reviewed, non-block pending feedback) stay green. The blocked retry-cap
+  refusal was **red** before this change (`cockpit.e2e.mjs`); it is green after.
 
 ## Decomposition
 

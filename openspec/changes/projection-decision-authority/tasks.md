@@ -16,13 +16,13 @@
 
 ## 3. The projection asks it
 
-- [x] 3.1 `projection.mjs::pendingHitl`: a type is offerable when some `DECISION_OPTIONS[type]` passes the predicate; delete the hand-written phase ladder and the `status === 'blocked'` special case (keep the `hitl.blocked` presentation and its retry-cap wording)
+- [x] 3.1 `projection.mjs::pendingHitl`: a type is offerable when some `DECISION_OPTIONS[type]` passes the predicate; the hand-written phase ladder is deleted. The `hitl.blocked` presentation stays as an explicit exception and the delta spec names it
 - [x] 3.2 `projection.mjs::refusal()`: report only requests the ledger has not resolved
 - [x] 3.3 boundary: finalize-route H2 at `reviewed` still offered; `research_approve` still never offered
 
 ## 4. The oracle asks it
 
-- [x] 4.1 `probes/e2e/consistency.mjs`: import `decisionRejection`; delete `hitlIsTerminal` and the legacy "not answerable" branch
+- [x] 4.1 `probes/e2e/consistency.mjs`: import `decisionRejection` and flag a refused offer; delete the legacy "not answerable" branch (`hitlIsTerminal` stays for the blocked invariant)
 - [x] 4.2 `pnpm probe:consistency -- --workspace <runtime/explore/c1-2026-12-02/ws>` reports the legacy run consistent and the superseded run inconsistent
 
 ## 5. Sighting

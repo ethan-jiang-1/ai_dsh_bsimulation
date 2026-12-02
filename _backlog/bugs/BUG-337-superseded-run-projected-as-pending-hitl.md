@@ -72,7 +72,7 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="superseded run projects" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingHitl(...), null)` failed; actual `{"type":"frame_run","phase":"intake","options":"confirm|revise|stop"}`
+- 先红: `node --test --test-name-pattern="superseded run projects" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingHitl(...), null)` failed; actual `{type:"frame_run",phase:"intake",options:"confirm|revise|stop"}`
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 

@@ -39,18 +39,10 @@ fix: projection-decision-authority
 ## 复现
 
 ```sh
-S=runtime/explore/c1-2026-12-02; WS=$PWD/$S/ws
-pnpm -s bsim init --workspace "$WS" --slug repro-block --bp tests/fixtures/bp/sample.md --type quick_review
-R="$WS/runs/case-repro-block"
-pnpm -s bsim block "$R" --reason demo
-pnpm -s bsim decide "$R" --type block_disposition --option block
-pnpm -s bsim decide "$R" --type block_disposition --option resume
-pnpm -s bsim status "$R"          # 仍警告 block requested；state.status=draft_by_agent
-pnpm -s bsim decide "$R" --type block_disposition --option resume   # bsim: run is not blocked
+node --test --test-name-pattern="a recorded block_disposition" tests/lib/cockpit/cockpit-blocked.spec.mjs
+# 该用例即复现：写一条 pending + human_decision 的 FEEDBACK 请求，再 appendDecision(block) + (resume)
+# 修前：pendingBlockRequest 仍返回 "blocked: demo"；修后：null，且一条无关的 human_decision 行不清除它
 ```
-
-证据：`runtime/explore/c1-2026-12-02/evidence/blocked-resumed.*`（state 摘要、DECISIONS.md、FEEDBACK.md、
-`status.out` 首行、`projection.json` 的 `process.refusals`）。
 
 ## 本该红的检查
 
@@ -71,20 +63,20 @@ pnpm -s bsim decide "$R" --type block_disposition --option resume   # bsim: run 
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="recorded block_disposition" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingBlockRequest(runDir), null)` failed; actual `'blocked: demo'`
+- 先红: `node --test --test-name-pattern="a recorded block_disposition" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `assert.equal(pendingBlockRequest(runDir), null)` failed; actual `"blocked: demo"`
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
 --- a/packages/bizsim-pack/src/lib/ledger.mjs
 +++ b/packages/bizsim-pack/src/lib/ledger.mjs
-@@ -292,18 +292,6 @@
-         next.status = 'human_review_needed';
+@@ -267,18 +267,6 @@
        }
-     });
--    // A recorded disposition answers the block request that opened it. Keeping
--    // the request and its resolution in one ledger means `pendingBlockRequest`
--    // needs no second reader and no timestamp comparison.
+     }
+     const id = nextDecisionId(runDir);
+-    // A recorded disposition answers the block request that opened it, and the
+-    // answer is written first: if this file cannot be written the decision is not
+-    // committed either, so a committed disposition always has its answer.
 -    if (type === 'block_disposition') {
 -      appendFeedback(runDir, {
 -        source: 'system',
@@ -94,16 +86,23 @@ pnpm -s bsim decide "$R" --type block_disposition --option resume   # bsim: run 
 -        evidence: id,
 -      });
 -    }
-     return id;
-   });
- }
-@@ -370,9 +358,7 @@
-     // A later row answers an earlier one: the newest human_decision row decides,
-     // whatever disposition it carries. Without this a resolved request stays
-     // pending forever, because the request row itself is never rewritten.
--    if (cells.length >= 7 && cells[6] === 'human_decision') {
--      latest = cells[5] === 'pending' ? cells[4] : null;
+     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
+     appendContained(runDir, 'decisions/DECISIONS.md', row);
+     mutateState(runDir, (next) => {
+@@ -367,16 +355,7 @@
+   }
+   let latest = null;
+   for (const { cells } of tableRows(parseDocument(files.read(file)))) {
+-    if (cells.length < 8 || cells[6] !== 'human_decision') continue;
+-    const [text, source, disposition] = [cells[4], cells[2], cells[5]];
+-    // Only the writer's own answer resolves a request. A free-form human row on
+-    // the same route (`bsim feedback --route human_decision`) is not a
+-    // block_disposition and must not clear one.
+-    if (source === 'system' && /^block_disposition\b/.test(text)) {
+-      latest = null;
+-      continue;
 -    }
+-    if (disposition === 'pending') latest = text;
 +    if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
    }
    return latest;

@@ -22,26 +22,21 @@ fix: projection-decision-authority
 
 **触发**：`decision_review` run，`review_route=candidates`，`phase=reviewed`。
 
-**机制**：`ledger.mjs::appendDecision` 在写入前用三道闸判"这个决策能不能记"：`DECISION_PHASES`（类型 × phase）、`assertDispositionPhase`（candidates 路线把 H2 收窄到 `validated`）、以及 status 终态闸。投影侧 `projection.mjs::pendingHitl` 不调用其中任何一道，而是用一条手写 phase 阶梯（`reviewed` → `due('review_route')` → `due('candidate_selection')`；落空后 `reviewed|validated` → `due('candidate_disposition')`）重新表达"该问什么"。阶梯只编码了通用窗口，没有复刻路线收窄，于是 reader 给 H2、writer 拒 H2。
+**机制**：`ledger.mjs::appendDecision` 在写入前用三道闸判"这个决策能不能记"：`DECISION_PHASES`（类型 × phase）、`decisionRejection` 的 disposition 分支（candidates 路线把 H2 收窄到 `validated`）、以及 status 终态闸。投影侧 `projection.mjs::pendingHitl` 不调用其中任何一道，而是用一条手写 phase 阶梯（`reviewed` → `due('review_route')` → `due('candidate_selection')`；落空后 `reviewed|validated` → `due('candidate_disposition')`）重新表达"该问什么"。阶梯只编码了通用窗口，没有复刻路线收窄，于是 reader 给 H2、writer 拒 H2。
 
 **症状**：`bsim decide --type candidate_disposition` rc=2；`/bizsim/projection.ask.hitl` 与 `/bizsim/cases` 的 `pending` 仍是它。
 
 **边界**：`research_approve` 从不在阶梯里（投影从不为它提问）；`finalize` 路线的 H2 仍须在 reviewed 出现；`blocked` 分支不受影响。
 
-**证伪**：把 `assertDispositionPhase` 的路线收窄删掉，若这条永久回归仍绿，则"reader 缺席 writer 的闸"这个判断是错的。
+**证伪**：把 `decisionRejection` 的 disposition 分支 的路线收窄删掉，若这条永久回归仍绿，则"reader 缺席 writer 的闸"这个判断是错的。
 
 ## 复现
 
 ```sh
-R=<decision_review run，推进到 reviewed 且 route=candidates>
-pnpm -s bsim decide "$R" --type candidate_disposition --option adopt
-#   rc=2 bsim: candidate_disposition on the candidates route is recorded at validated (current: reviewed)
-node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>console.log(JSON.stringify(m.buildProjection(process.argv[1]).ask.hitl)))" "$R"
-#   {"type":"candidate_disposition","phase":"reviewed","options":"adopt|revise|alternative|reject"}
+node --test --test-name-pattern="a candidates-route H2" tests/lib/cockpit/cockpit-blocked.spec.mjs
+# 该用例即复现：initRun(decision_review) → phase=reviewed、review_route=candidates、candidate_selection 已记
+# 修前：pendingHitl 返回 {type:candidate_disposition,phase:reviewed,options:adopt|...}；修后：null
 ```
-
-我的独立复跑（`runtime/explore/c1-2026-12-02/ws/runs/case-multi-3`）：state = `human_review_needed/reviewed rev 8`；CLI rc=2；投影仍给 H2。
-证据：`runtime/explore/c1-2026-12-02/evidence/multi-3.*`、`reconcile.json`。
 
 ## 本该红的检查
 
@@ -63,7 +58,7 @@ node -e "import('./packages/bizsim-pack/src/cockpit/projection.mjs').then(m=>con
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="candidates-route H2" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `error: 'projection offered candidate_disposition that the writer refuses'`, actual `'candidate_disposition'`
+- 先红: `node --test --test-name-pattern="candidates-route H2" tests/lib/cockpit/cockpit-blocked.spec.mjs` -> `the projection must not offer a decision the writer refuses`，actual `{type:candidate_disposition,phase:reviewed,options:"adopt|revise|alternative|reject"}`
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 

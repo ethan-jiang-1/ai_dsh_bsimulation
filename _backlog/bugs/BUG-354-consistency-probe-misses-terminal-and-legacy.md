@@ -37,8 +37,9 @@ FAIL case-legacy-reviewed    legacy brief but projection offers hitl.type=review
 ## 复现
 
 ```sh
-node probes/e2e/consistency.mjs --workspace runtime/explore/c1-2026-12-02/ws
-# 11/12，case-legacy-reviewed FAIL，两个 superseded/reviewed 例被放行
+node --test --test-name-pattern="the oracle" tests/lib/cockpit/consistency-oracle.spec.mjs
+# 两个用例即复现：给 oracleProblems 喂一个 writer 会拒绝的 hitl（必须报），
+# 再喂一个 legacy readiness 但 writer 接受的 hitl（必须不报）
 ```
 
 ## 本该红的检查
