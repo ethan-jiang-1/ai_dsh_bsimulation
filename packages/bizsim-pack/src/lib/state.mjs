@@ -119,7 +119,18 @@ export function readState(runDir) {
     if (archived) throw new Error(archived);
     throw new Error(`state.json missing in ${runDir}`);
   }
-  const state = JSON.parse(files.read(file));
+  let raw;
+  try {
+    raw = files.read(file);
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(runDir);
+      if (archived) throw new Error(archived);
+      throw new Error(`state.json missing in ${runDir}`);
+    }
+    throw error;
+  }
+  const state = JSON.parse(raw);
   validateState(state);
   return state;
 }
@@ -345,6 +356,10 @@ function reclaimStaleLock(lock) {
   try {
     publishExclusiveToken(claim, claimToken);
   } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(path.dirname(lock));
+      if (archived) throw new Error(archived);
+    }
     if (error.code === 'EEXIST') {
       clearStaleClaim(claim);
       return false;

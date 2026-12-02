@@ -60,7 +60,7 @@ node --test --test-name-pattern="a writer whose bundle was archived gets a reada
  import { writeAtomic, writeTransaction } from './write.mjs';
  import { caseFiles } from './read.mjs';
  
-@@ -115,8 +114,6 @@ export function readState(runDir) {
+@@ -115,22 +114,9 @@ export function readState(runDir) {
    const file = statePath(runDir);
    const files = caseFiles(runDir);
    if (!files.exists(file)) {
@@ -68,8 +68,34 @@ node --test --test-name-pattern="a writer whose bundle was archived gets a reada
 -    if (archived) throw new Error(archived);
      throw new Error(`state.json missing in ${runDir}`);
    }
-   const state = JSON.parse(files.read(file));
-@@ -405,10 +402,6 @@ export function withLock(runDir, fn) {
+-  let raw;
+-  try {
+-    raw = files.read(file);
+-  } catch (error) {
+-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+-      const archived = archivedReplacementHint(runDir);
+-      if (archived) throw new Error(archived);
+-      throw new Error(`state.json missing in ${runDir}`);
+-    }
+-    throw error;
+-  }
+-  const state = JSON.parse(raw);
++  const state = JSON.parse(files.read(file));
+   validateState(state);
+   return state;
+ }
+@@ -356,10 +342,6 @@ function reclaimStaleLock(lock) {
+   try {
+     publishExclusiveToken(claim, claimToken);
+   } catch (error) {
+-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+-      const archived = archivedReplacementHint(path.dirname(lock));
+-      if (archived) throw new Error(archived);
+-    }
+     if (error.code === 'EEXIST') {
+       clearStaleClaim(claim);
+       return false;
+@@ -420,10 +402,6 @@ export function withLock(runDir, fn) {
      try {
        publishExclusiveToken(lock, token);
      } catch (error) {

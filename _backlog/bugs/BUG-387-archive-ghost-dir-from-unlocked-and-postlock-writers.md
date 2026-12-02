@@ -58,7 +58,7 @@ node --test --test-name-pattern="unlocked and post-lock writers never recreate a
 ```diff
 --- a/packages/bizsim-pack/src/lib/write.mjs
 +++ b/packages/bizsim-pack/src/lib/write.mjs
-@@ -9,34 +9,14 @@
+@@ -9,66 +9,21 @@
  import fs from 'node:fs';
  import path from 'node:path';
  import { GrammarError, RULE } from './document.mjs';
@@ -70,8 +70,7 @@ node --test --test-name-pattern="unlocked and post-lock writers never recreate a
  }
  
 -/** Refuse to recreate a missing/archived case root directory on late writes. */
--function assertExistingRootDir(rootDir, options = {}) {
--  if (options?.createRoot === true) return;
+-function assertExistingRootDir(rootDir) {
 -  const resolved = path.resolve(rootDir);
 -  let stat;
 -  try {
@@ -88,28 +87,77 @@ node --test --test-name-pattern="unlocked and post-lock writers never recreate a
 -  }
 -}
 -
+-/**
+- * Create missing subdirectories strictly below `rootDir` without `recursive: true`,
+- * so a concurrent archive of `rootDir` can never recreate `rootDir` as a ghost directory.
+- */
+-function ensureSubdirBelowRoot(rootDir, targetFile) {
+-  const resolvedRoot = path.resolve(rootDir);
+-  const targetDir = path.dirname(path.resolve(targetFile));
+-  if (targetDir === resolvedRoot) return;
+-  const rel = path.relative(resolvedRoot, targetDir);
+-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return;
+-  let cur = resolvedRoot;
+-  for (const segment of rel.split(path.sep)) {
+-    cur = path.join(cur, segment);
+-    try {
+-      fs.mkdirSync(cur);
+-    } catch (error) {
+-      if (error?.code === 'EEXIST') continue;
+-      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+-        const archived = archivedReplacementHint(resolvedRoot);
+-        throw new Error(archived ?? `case root directory does not exist: ${resolvedRoot}`);
+-      }
+-      throw error;
+-    }
+-  }
+-}
+-
  /** G17/G18/G19: atomic single-document write inside `rootDir`. */
  export function writeAtomic(rootDir, targetFile, content, options = {}) {
--  assertExistingRootDir(rootDir, options);
+-  assertExistingRootDir(rootDir);
    const { target } = assertContainedPath(rootDir, targetFile, {
      rejectSymlinks: options.rejectSymlinks ?? true,
    });
-@@ -59,7 +39,6 @@ export function writeAtomic(rootDir, targetFile, content, options = {}) {
+   const rename = options.rename ?? fs.renameSync;
+   const existingMode = fs.existsSync(target) ? (fs.statSync(target).mode & 0o777) : null;
+   const mode = options.mode ?? existingMode ?? 0o600;
+-  ensureSubdirBelowRoot(rootDir, target);
++  fs.mkdirSync(path.dirname(target), { recursive: true });
+   const tmp = tempFor(target);
+   try {
+     fs.writeFileSync(tmp, String(content ?? ''), { encoding: 'utf8', mode });
+@@ -84,7 +39,6 @@ export function writeAtomic(rootDir, targetFile, content, options = {}) {
  
  /** G17/G18/G20: transactional multi-document write inside `rootDir`. */
  export function writeTransaction(rootDir, entries, deps = {}) {
--  assertExistingRootDir(rootDir, deps);
+-  assertExistingRootDir(rootDir);
    const rename = deps.rename ?? fs.renameSync;
    const rejectSymlinks = deps.rejectSymlinks ?? true;
    const plans = entries.map((entry) => {
-@@ -121,7 +100,6 @@ export function writeTransaction(rootDir, entries, deps = {}) {
+@@ -105,7 +59,7 @@ export function writeTransaction(rootDir, entries, deps = {}) {
+   const renamed = [];
+   try {
+     for (const plan of plans) {
+-      ensureSubdirBelowRoot(rootDir, plan.file);
++      fs.mkdirSync(path.dirname(plan.file), { recursive: true });
+       plan.tmp = tempFor(plan.file);
+       fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
+       if (plan.mode !== 0o600) fs.chmodSync(plan.tmp, plan.mode);
+@@ -146,12 +100,11 @@ export function writeTransaction(rootDir, entries, deps = {}) {
  
  /** G17/G18/G19: contained append inside `rootDir` (for append-only ledgers/logs). */
  export function appendContained(rootDir, targetFile, content, options = {}) {
--  assertExistingRootDir(rootDir, options);
+-  assertExistingRootDir(rootDir);
    const { target } = assertContainedPath(rootDir, targetFile, {
      rejectSymlinks: options.rejectSymlinks ?? true,
    });
+   const mode = options.mode ?? 0o600;
+-  ensureSubdirBelowRoot(rootDir, target);
++  fs.mkdirSync(path.dirname(target), { recursive: true });
+   const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants;
+   const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);
+   let fd;
 --- a/packages/bizsim-pack/src/lib/trace.mjs
 +++ b/packages/bizsim-pack/src/lib/trace.mjs
 @@ -13,7 +13,7 @@ import {

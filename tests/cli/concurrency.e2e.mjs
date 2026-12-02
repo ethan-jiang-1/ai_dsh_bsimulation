@@ -163,6 +163,18 @@ test('restore and purge wait for a live writer lock', async () => {
   assert.equal(okRestore.status, 0, okRestore.stderr);
   assert.equal(fs.existsSync(path.join(runDir, '.bsim.lock')), false, 'restored bundle must carry no lock');
 
+  // Boundary: restore/purge on an active (non-archived) run must reject immediately
+  // without acquiring or waiting on `.bsim.lock`.
+  const activeHolder = hold(runDir, 1000);
+  await activeHolder.held;
+  const nonArchivedRestore = bsim(['restore', runDir], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.notEqual(nonArchivedRestore.status, 0);
+  assert.match(nonArchivedRestore.stderr, /not an archived case/);
+  const nonArchivedPurge = bsim(['purge', runDir, '--id', runId, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.notEqual(nonArchivedPurge.status, 0);
+  assert.match(nonArchivedPurge.stderr, /refusing to purge a non-archived case/);
+  await activeHolder.exited;
+
   // Re-archive and verify purge also waits for a live writer lock.
   const archived2 = bsim(['archive', runDir, '--yes'], { DSH_HOME: '' });
   assert.equal(archived2.status, 0, archived2.stderr);
@@ -208,10 +220,32 @@ test('a writer whose bundle was archived gets a readable refusal, not ENOENT', (
   const missingDecide = bsim(['decide', never, '--type', 'frame_run', '--option', 'confirm'], { DSH_HOME: '' });
   assert.notEqual(missingDecide.status, 0);
   assert.doesNotMatch(missingDecide.stderr, /archived/i);
+
+  // Boundary: an existing directory missing state.json must report state.json missing,
+  // not falsely claim it was archived just because a prior archive shares its basename.
+  fs.mkdirSync(runDir, { recursive: true });
+  try {
+    assert.throws(() => readState(runDir), /state\.json missing/);
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true });
+  }
 });
 
-test('unlocked and post-lock writers never recreate a ghost directory after archive', () => {
+test('unlocked and post-lock writers never recreate a ghost directory after archive', async () => {
   const runDir = initViaCli();
+
+  // Prove writeTrace itself joins the writer lock on a live run.
+  const traceHolder = hold(runDir, 1000);
+  await traceHolder.held;
+  const blockedTrace = bsim(['trace', runDir, '--write'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.notEqual(blockedTrace.status, 0, 'bsim trace --write must fail closed while locked');
+  assert.match(blockedTrace.stderr, /locked by another bsim process/);
+  assert.equal(fs.existsSync(path.join(runDir, 'TRACE.md')), false, 'blocked trace --write must not write TRACE.md');
+  await traceHolder.exited;
+  const okTrace = bsim(['trace', runDir, '--write'], { DSH_HOME: '' });
+  assert.equal(okTrace.status, 0, okTrace.stderr);
+  assert.equal(fs.existsSync(path.join(runDir, 'TRACE.md')), true);
+
   const archived = bsim(['archive', runDir, '--yes'], { DSH_HOME: '' });
   assert.equal(archived.status, 0, archived.stderr);
   const archiveRoot = path.join(path.dirname(runDir), '.archive');

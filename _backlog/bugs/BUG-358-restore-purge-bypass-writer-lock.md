@@ -52,19 +52,19 @@ node --test --test-name-pattern="restore and purge wait for a live writer lock" 
 ```diff
 --- a/packages/bizsim-pack/src/lib/case-archive.mjs
 +++ b/packages/bizsim-pack/src/lib/case-archive.mjs
-@@ -102,7 +102,6 @@ export function restoreCase(archivedDir, { to = null } = {}) {
+@@ -111,7 +111,6 @@ export function restoreCase(archivedDir, { to = null } = {}) {
        sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
        sourceLabel: 'restore source',
        sourceMissingMessage: `archived case not found: ${resolved}`,
--      lockSource: true,
+-      lockSource: isArchivedDir(resolved),
      },
      ({ source }) => {
        if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
-@@ -162,7 +161,6 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
+@@ -172,7 +171,6 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
        sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
        sourceLabel: 'purge source',
        sourceMissingMessage: `archived case not found: ${resolved}`,
--      lockSource: true,
+-      lockSource: isArchivedDir(resolved),
      },
      ({ source }) => {
        if (!isArchivedDir(source)) throw new Error(`refusing to purge a non-archived case: ${source}`);

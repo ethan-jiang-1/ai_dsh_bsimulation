@@ -51,14 +51,16 @@ node --test --test-name-pattern="a throwing carried-lock removal still leaves no
 ```diff
 --- a/packages/bizsim-pack/src/lib/case-archive.mjs
 +++ b/packages/bizsim-pack/src/lib/case-archive.mjs
-@@ -88,11 +88,8 @@ export function archiveCase(caseDir, { yes = false, deps = /** @type {{ renameDi
+@@ -88,13 +88,10 @@ export function archiveCase(caseDir, { yes = false, deps = /** @type {{ renameDi
          if (!archiveExisted) removeDirIfEmpty(archiveDir);
          if (error.message.includes('rollback failed')) throw error;
          throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
 -      } finally {
 -        // The lock file moved with the bundle. Removing it in finally guarantees
--        // even a rollback-failed throw never leaves a locked archive behind.
--        removeCarriedLock(target);
+-        // even a rollback-failed throw never leaves a locked archive behind,
+-        // while guarding on `!pathExists(source)` avoids touching a foreign target
+-        // if the rename itself failed before moving.
+-        if (!pathExists(source)) removeCarriedLock(target);
        }
 +      removeCarriedLock(target);
        return { from: source, to: target, sidecar, runId: state.run_id };

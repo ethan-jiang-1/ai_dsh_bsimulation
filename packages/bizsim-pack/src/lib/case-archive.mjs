@@ -90,8 +90,10 @@ export function archiveCase(caseDir, { yes = false, deps = /** @type {{ renameDi
         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
       } finally {
         // The lock file moved with the bundle. Removing it in finally guarantees
-        // even a rollback-failed throw never leaves a locked archive behind.
-        removeCarriedLock(target);
+        // even a rollback-failed throw never leaves a locked archive behind,
+        // while guarding on `!pathExists(source)` avoids touching a foreign target
+        // if the rename itself failed before moving.
+        if (!pathExists(source)) removeCarriedLock(target);
       }
       return { from: source, to: target, sidecar, runId: state.run_id };
     },
@@ -109,7 +111,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
       sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
       sourceLabel: 'restore source',
       sourceMissingMessage: `archived case not found: ${resolved}`,
-      lockSource: true,
+      lockSource: isArchivedDir(resolved),
     },
     ({ source }) => {
       if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
@@ -144,7 +146,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
             if (error.message.includes('rollback failed')) throw error;
             throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
           } finally {
-            removeCarriedLock(target);
+            if (!pathExists(source)) removeCarriedLock(target);
           }
           removePathForce(sidecarFile);
           return { from: source, to: target, runId: state.run_id };
@@ -170,7 +172,7 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
       sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
       sourceLabel: 'purge source',
       sourceMissingMessage: `archived case not found: ${resolved}`,
-      lockSource: true,
+      lockSource: isArchivedDir(resolved),
     },
     ({ source }) => {
       if (!isArchivedDir(source)) throw new Error(`refusing to purge a non-archived case: ${source}`);

@@ -301,7 +301,21 @@ export function archivedReplacementHint(caseDir) {
   const resolved = path.resolve(caseDir);
   const parent = path.dirname(resolved);
   if (path.basename(parent) === '.archive') return null;
+  try {
+    fs.lstatSync(resolved);
+    return null;
+  } catch (error) {
+    if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error;
+  }
   const archiveDir = path.join(parent, '.archive');
+  let archiveStat;
+  try {
+    archiveStat = fs.lstatSync(archiveDir);
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES') return null;
+    throw error;
+  }
+  if (archiveStat.isSymbolicLink() || !archiveStat.isDirectory()) return null;
   let entries;
   try {
     entries = fs.readdirSync(archiveDir, { withFileTypes: true });
