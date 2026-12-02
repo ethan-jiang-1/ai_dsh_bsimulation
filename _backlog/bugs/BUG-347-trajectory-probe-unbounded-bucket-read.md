@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: session-bounded-read-and-hotpath
 ---
 
 # BUG-347: probe:trajectory decompresses every session in the bucket before applying the catalog filter
@@ -19,44 +19,106 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+- **trigger**：在含大量无关同桶历史会话的 home 上调用 `diagnoseRun`（`pnpm probe:trajectory`）。
+- **mechanism**：`packages/bizsim-pack/src/lib/trajectory-diagnose.mjs::loadBucketTree` 遍历整个 workspace bucket，并对每个无关目录直接调用全量解压 `analyzeSession(readEvents(childLog), ...)`，之后才过滤 `child.parentSession === leadId || catalogIds.has(entry.name)`，既未优先使用 Lead 自身的 `subagent/catalog`，也未先做有界 `readSessionHeader` 过滤。
+- **symptom**：`diagnoseRun` 对桶内所有无关大 zstd 会话执行全量解压，读量与耗时随无关历史会话线性膨胀。
 
 ## 复现
 
 ```sh
-node runtime/explore/c3-2026-12-02/repro/probe-reads.mjs --home runtime/explore/c3-2026-12-02/home/dirty-1000
-# diagnoseRun(run) [probe:trajectory]  607 logs / 36.42 MiB / 1385.8 ms
+node --test --test-name-pattern="diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression" tests/lib/evidence/session-log-cost.spec.mjs
+# 未修前：无关同桶会话在 loadBucketTree 中全部被 readEvents 整份读取/解压
 ```
-
-证据：`runtime/explore/c3-2026-12-02/evidence/`。
 
 ## 本该红的检查
 
-- **有界读**：桶遍历没有"先读头部、再决定解压"的断言；`forEachSessionHeadEvent` 已存在但未用于此。
+- **有界读**：桶遍历没有"先读头部、再决定解压"的断言；`forEachSessionHeadEvent` / `readSessionHeader` 已存在但未用于此。
 - **探针自检**：`probe:surface-audit` 不观察探针自身的读取量。
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: 会话热路径与多 lane 扫描（`findWorkspaceSessions`、`loadBucketTree`、`checkPev`、`installSessionLink`/`attachSession`）必须通过有界头部读取、每运行缓存与热路径节流将 I/O 与解压量绑定在当前案件相关会话内，并对损坏 Lead 日志保持局部故障隔离
+- 同组: BUG-346, BUG-394, BUG-395
+- 不并组: BUG-345 (contract delta on legacy no-catalog bucket fallback, held for user approval), BUG-392, BUG-393, BUG-396, BUG-356 (lookup/parse resilience & BSIM_HOME, handled in C4a)
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: `tests/lib/evidence/session-log-cost.spec.mjs :: diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression`
+- 边界条件: 在同桶放大量无关大日志（带大 payload）+ 1 个真实子会话，分别测试 Lead 有 `subagent/catalog`（不扫描桶内无关文件）与无 `subagent/catalog`（先 `readSessionHeader` 过滤 `parentSession`，绝不对无关会话全量解压）两种路径，以 `fs` 读取计数/字节数上界验证。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression" tests/lib/evidence/session-log-cost.spec.mjs` -> FAIL (`AssertionError: withCatalog=true: unrelated sibling log must never be fully read/decompressed (got 1)`)
+- 后绿: 同一命令 -> pass (1/1); evidence/trajectory/PEV/session-link/module-surface 套件 93/93 pass
+- 变异: `pnpm backlog:prove-red BUG-347-trajectory-probe-unbounded-bucket-read`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/trajectory-diagnose.mjs
++++ b/packages/bizsim-pack/src/lib/trajectory-diagnose.mjs
+@@ -22,7 +22,6 @@ import {
+   findSessionDir,
+   isSessionId,
+   readEvents,
+-  readSessionHeader,
+   resolveSessionLog,
+ } from './session-log.mjs';
+ import { readState } from './state.mjs';
+@@ -569,31 +568,16 @@ function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
+   return matched;
+ }
+ 
+-/** Discover child sessions strictly from the Lead's catalog when present, else head-filtered within the Lead's bucket. */
++/** Discover child sessions strictly inside the Lead's own workspace bucket (never scans unrelated buckets). */
+ function loadBucketTree(leadId, sessionsDir) {
+   const leadDir = findSessionDir(leadId, sessionsDir);
+   if (!leadDir) return { lead: null, children: [], scannedBuckets: 0 };
+   const leadLog = resolveSessionLog(leadDir);
+   if (!leadLog) return { lead: null, children: [], scannedBuckets: 1 };
+   const lead = analyzeSession(readEvents(leadLog), leadId);
+-  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId).filter((id) => isSessionId(id)));
+-  const children = [];
+-  if (catalogIds.size > 0) {
+-    for (const childId of catalogIds) {
+-      const childDir = findSessionDir(childId, sessionsDir);
+-      if (!childDir) continue;
+-      const childLog = resolveSessionLog(childDir);
+-      if (!childLog) continue;
+-      try {
+-        children.push(analyzeSession(readEvents(childLog), childId));
+-      } catch {
+-        /* skip unreadable cataloged child log */
+-      }
+-    }
+-    children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0));
+-    return { lead, children, scannedBuckets: 1 };
+-  }
++  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId));
+   const bucketDir = path.dirname(leadDir);
++  const children = [];
+   let entries = [];
+   try {
+     // bizsim-lint-allow no-raw-case-fs: reads only the Lead's single workspace bucket under $DSH_HOME/sessions
+@@ -608,11 +592,10 @@ function loadBucketTree(leadId, sessionsDir) {
+     const childLog = resolveSessionLog(childDir);
+     if (!childLog) continue;
+     try {
+-      // Bounded head filter before full decompression (BUG-347).
+-      const header = readSessionHeader(childLog);
+-      if (!header || header.parentSession !== leadId) continue;
+       const child = analyzeSession(readEvents(childLog), entry.name);
+-      if (child.parentSession === leadId) children.push(child);
++      if (child.parentSession === leadId || catalogIds.has(entry.name)) {
++        children.push(child);
++      }
+     } catch {
+       /* skip unreadable child log */
+     }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`session-bounded-read-and-hotpath`
+- 落地系统路径：`packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`
+- 回归测试：`tests/lib/evidence/session-log-cost.spec.mjs`
+- 删掉了哪份事实副本或调用者义务：`loadBucketTree` 有 catalog 时直查 catalog 子会话，无 catalog 时先以 `readSessionHeader` 有界过滤 `parentSession` 再调用 `readEvents`，消除同桶无关日志全量解压。

@@ -22,6 +22,7 @@ import {
   findSessionDir,
   isSessionId,
   readEvents,
+  readSessionHeader,
   resolveSessionLog,
 } from './session-log.mjs';
 import { readState } from './state.mjs';
@@ -568,16 +569,31 @@ function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
   return matched;
 }
 
-/** Discover child sessions strictly inside the Lead's own workspace bucket (never scans unrelated buckets). */
+/** Discover child sessions strictly from the Lead's catalog when present, else head-filtered within the Lead's bucket. */
 function loadBucketTree(leadId, sessionsDir) {
   const leadDir = findSessionDir(leadId, sessionsDir);
   if (!leadDir) return { lead: null, children: [], scannedBuckets: 0 };
   const leadLog = resolveSessionLog(leadDir);
   if (!leadLog) return { lead: null, children: [], scannedBuckets: 1 };
   const lead = analyzeSession(readEvents(leadLog), leadId);
-  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId));
-  const bucketDir = path.dirname(leadDir);
+  const catalogIds = new Set(lead.catalogChildren.map((c) => c.childId).filter((id) => isSessionId(id)));
   const children = [];
+  if (catalogIds.size > 0) {
+    for (const childId of catalogIds) {
+      const childDir = findSessionDir(childId, sessionsDir);
+      if (!childDir) continue;
+      const childLog = resolveSessionLog(childDir);
+      if (!childLog) continue;
+      try {
+        children.push(analyzeSession(readEvents(childLog), childId));
+      } catch {
+        /* skip unreadable cataloged child log */
+      }
+    }
+    children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0));
+    return { lead, children, scannedBuckets: 1 };
+  }
+  const bucketDir = path.dirname(leadDir);
   let entries = [];
   try {
     // bizsim-lint-allow no-raw-case-fs: reads only the Lead's single workspace bucket under $DSH_HOME/sessions
@@ -592,10 +608,11 @@ function loadBucketTree(leadId, sessionsDir) {
     const childLog = resolveSessionLog(childDir);
     if (!childLog) continue;
     try {
+      // Bounded head filter before full decompression (BUG-347).
+      const header = readSessionHeader(childLog);
+      if (!header || header.parentSession !== leadId) continue;
       const child = analyzeSession(readEvents(childLog), entry.name);
-      if (child.parentSession === leadId || catalogIds.has(entry.name)) {
-        children.push(child);
-      }
+      if (child.parentSession === leadId) children.push(child);
     } catch {
       /* skip unreadable child log */
     }

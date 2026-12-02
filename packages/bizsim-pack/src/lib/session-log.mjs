@@ -378,9 +378,28 @@ function firstSessionEvent(text) {
 /**
  * The first `session` event of a log, or null. A zstd log is decompressed frame
  * by frame and stops at the header, so an orphan scan does not pay for the
- * whole transcript.
+ * whole transcript. When `includeWorkingDirectory` is true, reads bounded head
+ * events (`forEachSessionHeadEvent`) and returns `{ header, workingDirectory }`.
+ * @param {string} logPath
+ * @param {{ includeWorkingDirectory?: boolean }} [options]
  */
-export function readSessionHeader(logPath) {
+export function readSessionHeader(logPath, { includeWorkingDirectory = false } = {}) {
+  if (includeWorkingDirectory) {
+    let header = null;
+    let workingDirectory = null;
+    let seen = 0;
+    forEachSessionHeadEvent(logPath, (event) => {
+      seen += 1;
+      const type = String(event.type ?? event.kind ?? '');
+      if (type === 'session' && header === null) header = event;
+      if (type === 'working-directory/change' && typeof event.data?.cwd === 'string') {
+        workingDirectory = event.data.cwd;
+      }
+      if (seen >= 64) return false;
+      return true;
+    });
+    return { header, workingDirectory };
+  }
   if (!/\.zstd$/.test(logPath)) return firstSessionEvent(readHeadBytes(logPath, HEADER_HEAD_BYTES).buf.toString('utf8'));
   if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
   const { buf, frames } = readHeadFrames(logPath, HEADER_HEAD_BYTES);

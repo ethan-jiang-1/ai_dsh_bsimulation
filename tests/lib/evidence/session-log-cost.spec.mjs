@@ -6,6 +6,13 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { findWorkspaceSessions } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
+import { BP, writeFile } from '../../helpers/paths.mjs';
 
 /** The parent's own durable record of a direct child (DSH's subagent/catalog event). */
 function writeParentLog(groupDir, parentId, childIds, { mode = 'one-shot' } = {}) {
@@ -190,5 +197,176 @@ test('a parent outside this home discovers nothing', () => {
     assert.deepEqual(listChildSubagents('session-missing-9999', { sessionsDir }), []);
   } finally {
     fs.rmSync(sessionsDir, { recursive: true, force: true });
+  }
+});
+
+test('findWorkspaceSessions filters other-run workspace sessions from head metadata without full decompression', () => {
+  const runA = freshRun({ type: 'decision_review', slug: 'run-a' });
+  const workspace = path.dirname(path.dirname(runA));
+  const runB = path.join(workspace, 'runs', 'case-run-b');
+  initRun({ runDir: runB, bpPath: BP, runType: 'decision_review', question: 'Other?' });
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-orphan-head-'));
+  const groupDir = path.join(home, 'sessions', '--ws-bucket--');
+  const ownId = 'session-own-run-a';
+  const otherId = 'session-other-run-b';
+  fs.mkdirSync(path.join(groupDir, ownId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, ownId, 'session.v4.jsonl'), `${[
+    { type: 'session', version: 4, id: ownId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: runA } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  // Other-run session: valid first zstd frame carrying working-directory/change for runB,
+  // followed by a 2 MiB corrupt tail. A head-only filter discards it without full decompression;
+  // full summarizeSessionLog would fail with bad zstd framing and leak into includeUnreadable.
+  fs.mkdirSync(path.join(groupDir, otherId), { recursive: true });
+  const otherHead = `${[
+    { type: 'session', version: 4, id: otherId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: runB } },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`;
+  const otherLog = path.join(groupDir, otherId, 'session.v4.jsonl.zstd');
+  fs.writeFileSync(otherLog, Buffer.concat([zlib.zstdCompressSync(Buffer.from(otherHead)), Buffer.alloc(2 * 1024 * 1024, 0x7f)]));
+
+  const origReadFileSync = fs.readFileSync;
+  let otherFullReads = 0;
+  fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+    if (String(target) === otherLog) otherFullReads += 1;
+    return origReadFileSync.call(this, target, ...rest);
+  };
+  try {
+    const found = withHome(home, () => findWorkspaceSessions(runA, { includeUnreadable: true }));
+    assert.equal(otherFullReads, 0, `other-run zstd log must not be fully read/decompressed (got ${otherFullReads})`);
+    assert.deepEqual(found.map((s) => s.id), [ownId], 'only runA session should be returned');
+  } finally {
+    fs.readFileSync = origReadFileSync;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('diagnoseRun skips unrelated bucket sessions via catalog and head-only header filtering without full decompression', () => {
+  for (const withCatalog of [true, false]) {
+    const runDir = freshRun({ type: 'decision_review' });
+    const workspace = path.dirname(path.dirname(runDir));
+    const leadId = withCatalog ? 'session-diag-cat-1' : 'session-diag-nocat-1';
+    const childId = '44444444-1111-4111-8111-111111111111';
+    const unrelatedId = 'session-unrelated-giant-1';
+    mutateState(runDir, (draft) => { draft.session_id = leadId; });
+
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-diag-bound-'));
+    const groupDir = path.join(home, 'sessions', '--ws-bucket--');
+    fs.mkdirSync(path.join(groupDir, leadId), { recursive: true });
+    const leadEvents = [
+      { type: 'session', version: 4, id: leadId, cwd: workspace, agentPreset: 'lead' },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      ...(withCatalog ? [{ type: 'subagent/catalog', data: { childId, mode: 'one-shot', label: 'analyst' } }] : []),
+      { type: 'turn/end' },
+    ];
+    fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${leadEvents.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+    fs.mkdirSync(path.join(groupDir, childId), { recursive: true });
+    fs.writeFileSync(path.join(groupDir, childId, 'session.v4.jsonl'), `${[
+      { type: 'session', version: 4, id: childId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst' },
+      { type: 'turn/end' },
+    ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+    // Unrelated sibling in same bucket: valid zstd head frame + 2 MiB tail.
+    fs.mkdirSync(path.join(groupDir, unrelatedId), { recursive: true });
+    const unrelatedLog = path.join(groupDir, unrelatedId, 'session.v4.jsonl.zstd');
+    const unrelatedHead = `${JSON.stringify({ type: 'session', version: 4, id: unrelatedId, cwd: workspace, agentPreset: 'lead' })}\n`;
+    fs.writeFileSync(unrelatedLog, Buffer.concat([zlib.zstdCompressSync(Buffer.from(unrelatedHead)), Buffer.alloc(2 * 1024 * 1024, 0x7f)]));
+
+    const origReadFileSync = fs.readFileSync;
+    let unrelatedFullReads = 0;
+    fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+      if (String(target) === unrelatedLog) unrelatedFullReads += 1;
+      return origReadFileSync.call(this, target, ...rest);
+    };
+    try {
+      const report = diagnoseRun(runDir, { home });
+      assert.equal(unrelatedFullReads, 0,
+        `withCatalog=${withCatalog}: unrelated sibling log must never be fully read/decompressed (got ${unrelatedFullReads})`);
+      assert.ok(report.sessions.some((s) => s.sessionId === childId),
+        `withCatalog=${withCatalog}: real child session must still be diagnosed`);
+    } finally {
+      fs.readFileSync = origReadFileSync;
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+});
+
+test('checkPev isolates unreadable Lead log without hiding failing lanes and scans Lead and child sessions once per run', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const leadId = 'session-pev-4lane-1';
+  const valId = '55555555-1111-4111-8111-111111111111';
+  mutateState(runDir, (draft) => {
+    draft.phase = 'candidates';
+    draft.status = 'draft_by_agent';
+    draft.comparison_round = 1;
+    draft.session_id = leadId;
+  });
+  writeFile(path.join(runDir, 'decisions/DECISIONS.md'), [
+    '# Decisions (append-only)',
+    '',
+    '| decision_id | type | node | option | candidate_id | owner | status | note |',
+    '|---|---|---|---|---|---|---|---|',
+    '| DEC-001 | candidate_selection | reviewed | select | C1,C2,C3 | user | confirmed | compare 3 |',
+    '',
+  ].join('\n'));
+  writePevLane(runDir, 'pev/a', 1, 'pass', { validatedBy: valId });
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'fail', { validatedBy: valId });
+  writePevLane(runDir, 'candidates/C2/pev/c', 1, 'pass', { validatedBy: valId });
+  writePevLane(runDir, 'candidates/C3/pev/c', 1, 'pass', { validatedBy: valId });
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pev-memo-'));
+  const groupDir = path.join(home, 'sessions', '--ws--');
+  const leadLog = path.join(groupDir, leadId, 'session.v4.jsonl.zstd');
+  fs.mkdirSync(path.dirname(leadLog), { recursive: true });
+  fs.mkdirSync(path.join(groupDir, valId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, valId, 'session.v4.jsonl'), `${[
+    { type: 'session', version: 4, id: valId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'validator' },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'validated' }] } } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  // 1. Corrupt zstd Lead log: checkPev must NOT crash and MUST still evaluate and report C1's fail verdict.
+  fs.writeFileSync(leadLog, Buffer.from('not valid zstd bytes'));
+  try {
+    const broken = withHome(home, () => checkPev(runDir));
+    assert.equal(broken.ok, false);
+    assert.ok(broken.errors.some((e) => /candidates\/C1\/pev\/c\/iter-1 validation_verdict is fail/.test(e)),
+      `corrupt Lead log must not hide C1 fail verdict: ${JSON.stringify(broken.errors)}`);
+    assert.ok(broken.errors.some((e) => /lead session log unreadable/i.test(e)),
+      `corrupt Lead log must report lead session log unreadable: ${JSON.stringify(broken.errors)}`);
+
+    // 2. Healthy 4-lane Lead zstd log with tampering on C2: Lead log must be scanned once (<=2 reads incl. catalog),
+    // and tampering on C2 must still be caught.
+    const healthyLeadText = `${[
+      { type: 'session', version: 4, id: leadId, cwd: workspace, agentPreset: 'lead' },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      { type: 'subagent/catalog', data: { childId: valId, mode: 'one-shot', label: 'validator' } },
+      { type: 'tool/call', data: { name: 'write_file', input: { path: 'candidates/C2/pev/c/iter-1/VALIDATE.md', content: 'tampered' } } },
+      { type: 'turn/end' },
+    ].map((e) => JSON.stringify(e)).join('\n')}\n`;
+    fs.writeFileSync(leadLog, zlib.zstdCompressSync(Buffer.from(healthyLeadText)));
+
+    const origReadFileSync = fs.readFileSync;
+    let leadReads = 0;
+    fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+      if (String(target) === leadLog) leadReads += 1;
+      return origReadFileSync.call(this, target, ...rest);
+    };
+    try {
+      const checked = withHome(home, () => checkPev(runDir));
+      assert.ok(leadReads <= 2, `4-lane checkPev must cache Lead/child scans (expected <=2 Lead reads, got ${leadReads})`);
+      assert.ok(checked.errors.some((e) => /candidates\/C2\/pev\/c\/iter-1: Lead session directly modified VALIDATE\.md/.test(e)),
+        `cached tampering scan must still catch C2 VALIDATE.md tampering: ${JSON.stringify(checked.errors)}`);
+    } finally {
+      fs.readFileSync = origReadFileSync;
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

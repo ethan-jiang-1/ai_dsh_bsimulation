@@ -38,36 +38,55 @@ export function attachSession(runDir, sessionId) {
     );
   }
   if (lookup.log) {
-    let summary = null;
+    // Bound hot-path attachSession to the log head when header cwd and
+    // working-directory/change already appear in the opening frames; fall back
+    // to summarizeSessionLog only when the head does not carry workingDirectory.
+    let cwd = null;
+    let workingDirectory = null;
     try {
-      summary = summarizeSessionLog(lookup.log);
+      const head = readSessionHeader(lookup.log, { includeWorkingDirectory: true });
+      cwd = typeof head?.header?.cwd === 'string' ? head.header.cwd : null;
+      workingDirectory = typeof head?.workingDirectory === 'string' ? head.workingDirectory : null;
     } catch (error) {
       throw new Error(`cannot read ${lookup.log}: ${error.message}`);
-    }
-    if (!summary.cwd) {
-      throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${path.resolve(runDir)}`);
     }
     const runPath = path.resolve(runDir);
     const parent = path.dirname(runPath);
     const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
-    if (canonicalPath(summary.cwd) === canonicalPath(runDir)) {
+    const canonicalRun = canonicalPath(runDir);
+    const canonicalWorkspace = canonicalPath(workspace);
+    const needFull = !cwd || !workingDirectory || canonicalPath(workingDirectory) !== canonicalRun;
+    if (needFull && (!cwd || canonicalPath(cwd) === canonicalWorkspace)) {
+      let summary = null;
+      try {
+        summary = summarizeSessionLog(lookup.log);
+      } catch (error) {
+        throw new Error(`cannot read ${lookup.log}: ${error.message}`);
+      }
+      cwd = summary.cwd;
+      workingDirectory = summary.workingDirectory;
+    }
+    if (!cwd) {
+      throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${runPath}`);
+    }
+    if (canonicalPath(cwd) === canonicalRun) {
       throw new Error(
-        `legacy-cwd-is-run: session ${sessionId} was created on ${summary.cwd}; open a new session on ${workspace}`,
+        `legacy-cwd-is-run: session ${sessionId} was created on ${cwd}; open a new session on ${workspace}`,
       );
     }
-    if (canonicalPath(summary.cwd) !== canonicalPath(workspace)) {
+    if (canonicalPath(cwd) !== canonicalWorkspace) {
       throw new Error(
-        `session ${sessionId} belongs to workspace ${summary.cwd}, not ${workspace}; refusing to link two projects to one session`,
+        `session ${sessionId} belongs to workspace ${cwd}, not ${workspace}; refusing to link two projects to one session`,
       );
     }
-    if (!summary.workingDirectory) {
+    if (!workingDirectory) {
       throw new Error(
-        `session ${sessionId} has no working-directory/change; it is not yet bound to ${path.resolve(runDir)}`,
+        `session ${sessionId} has no working-directory/change; it is not yet bound to ${runPath}`,
       );
     }
-    if (canonicalPath(summary.workingDirectory) !== canonicalPath(runDir)) {
+    if (canonicalPath(workingDirectory) !== canonicalRun) {
       throw new Error(
-        `session ${sessionId} is working in ${summary.workingDirectory}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
+        `session ${sessionId} is working in ${workingDirectory}, not ${runPath}; refusing to link two runs to one session`,
       );
     }
   }
@@ -320,6 +339,15 @@ function statContainedSessionDir(root, dir) {
   }
 }
 
+function readWorkspaceHead(log) {
+  try {
+    const head = readSessionHeader(log, { includeWorkingDirectory: true });
+    return { header: head?.header ?? null, workingDirectory: head?.workingDirectory ?? null, error: null };
+  } catch (cause) {
+    return { header: null, workingDirectory: null, error: cause?.message ?? String(cause) };
+  }
+}
+
 export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}) {
   const root = sessionsRoot();
   // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions directory
@@ -350,22 +378,20 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
       const log = resolveSessionLog(dir);
       if (!log) continue;
       try {
-        // Header first: the whole home is scanned here, so the cheap provenance
-        // check must not summarize a transcript that belongs to another workspace
-        // (BUG-335: 4.3 GB of history made `bsim trace` take minutes).
-        let header = null;
+        // Header + head working-directory first: discard sessions from another
+        // workspace or another run before paying for full decompression
+        // (BUG-335, BUG-346).
+        const { header, workingDirectory: headWorking, error: headError } = readWorkspaceHead(log);
         let summary = null;
-        let error = null;
-        try {
-          header = readSessionHeader(log);
-        } catch (cause) {
-          error = cause.message;
-        }
+        let error = headError;
         if (error && !includeUnreadable) continue;
         const headerCwd = header?.cwd;
         if (typeof headerCwd !== 'string') continue;
         const headerKey = canonicalPath(headerCwd);
         if (headerKey !== runKey && headerKey !== workspaceKey) continue;
+        if (headerKey !== runKey && typeof headWorking === 'string' && canonicalPath(headWorking) !== runKey) {
+          continue;
+        }
         try {
           summary = summarizeSessionLog(log);
         } catch (cause) {

@@ -695,7 +695,7 @@
     },
     "tests/lib/evidence/session-log-cost.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 12
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
@@ -807,7 +807,7 @@
     },
     "tests/lib/host/host-session-link.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/host/host-trace-log.spec.mjs": {
       "lane": "spec",

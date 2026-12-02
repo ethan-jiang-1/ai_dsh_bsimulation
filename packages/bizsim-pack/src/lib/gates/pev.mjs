@@ -207,34 +207,56 @@ function toolInputText(input) {
   return JSON.stringify(input);
 }
 
-function toolCallMutatesValidate(event, validateRel) {
+function mutatingValidateToolCall(event) {
   if (event?.type !== 'tool/call') return null;
   const data = event.data ?? {};
   const msg = data.message ?? {};
   const name = String(msg.name ?? data.name ?? '').trim();
   const lower = name.toLowerCase();
   const payload = toolInputText(msg.input ?? msg.arguments ?? data.arguments ?? data.input).replaceAll('\\', '/');
-  if (!payload.includes(validateRel)) return null;
-  if (WRITE_TOOLS.has(lower) || /^(write|edit|patch|replace)/.test(lower)) return name || 'write';
-  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return name || 'bash';
+  if (!payload.includes('VALIDATE.md')) return null;
+  if (WRITE_TOOLS.has(lower) || /^(write|edit|patch|replace)/.test(lower)) return { tool: name || 'write', payload };
+  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return { tool: name || 'bash', payload };
   return null;
 }
 
-function checkLeadValidateTampering(state, rel, errors) {
+/** Load child sessions and Lead VALIDATE.md tampering calls once per checkPev run. */
+function loadLeadPevEvidence(runDir, state, cache) {
+  if (cache.loaded) return cache;
+  cache.loaded = true;
+  cache.children = childSessionsForRun(runDir, state.session_id);
   const lookup = describeSessionLookup(state.session_id);
-  if (!lookup.log) return;
+  if (!lookup.log) return cache;
+  try {
+    forEachSessionEvent(lookup.log, (event) => {
+      const match = mutatingValidateToolCall(event);
+      if (match) cache.mutatingCalls.push(match);
+    });
+  } catch (error) {
+    cache.logError = error?.message ?? String(error);
+  }
+  return cache;
+}
+
+function checkLeadValidateTampering(cache, rel, errors) {
+  if (cache.logError) {
+    if (!cache.logErrorReported) {
+      cache.logErrorReported = true;
+      errors.push(`lead session log unreadable: ${cache.logError}`);
+    }
+    return;
+  }
   const validateRel = `${rel}/VALIDATE.md`.replaceAll('\\', '/');
   let matchedTool = null;
-  forEachSessionEvent(lookup.log, (event) => {
-    const tool = toolCallMutatesValidate(event, validateRel);
-    if (tool) matchedTool = tool;
-  });
+  for (const call of cache.mutatingCalls) {
+    if (call.payload.includes(validateRel)) matchedTool = call.tool;
+  }
   if (matchedTool) {
     errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`);
   }
 }
 
-function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
+function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes, leadCache }) {
   const validatedBy = headerValue(validate, 'validated_by');
   if (!validatedBy) {
     errors.push(`${rel}: VALIDATE.md missing validated_by`);
@@ -247,18 +269,18 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
   } else if (!state?.session_id) {
     notes.push('validator child evidence unavailable: no linked session');
   } else {
-    const children = childSessionsForRun(runDir, state.session_id);
-    const validators = children.filter((child) => child.agentPreset === 'validator');
+    const evidence = loadLeadPevEvidence(runDir, state, leadCache);
+    const validators = evidence.children.filter((child) => child.agentPreset === 'validator');
     if (validators.some((child) => child.unavailable)) errors.push(`${rel}: validator child session unavailable`);
     if (validators.length === 0) errors.push(`${rel}: no validator child session for this run`);
     else if (validatedBy && isSessionId(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
       errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
     }
-    checkLeadValidateTampering(state, rel, errors);
+    checkLeadValidateTampering(evidence, rel, errors);
   }
 }
 
-function checkPevEvidence({ rel, iterDir, runDir, state, errors, notes }) {
+function checkPevEvidence({ rel, iterDir, runDir, state, errors, notes, leadCache }) {
   const files = caseFiles(runDir);
   const planFile = path.join(iterDir, 'PLAN.md');
   const validateFile = path.join(iterDir, 'VALIDATE.md');
@@ -268,7 +290,7 @@ function checkPevEvidence({ rel, iterDir, runDir, state, errors, notes }) {
   const validate = files.read(validateFile);
   const { verdict, findingIds } = checkValidateEvidence(validate, hookIds, rel, errors);
   checkDispositions(files.read(dispositionFile), findingIds, verdict, rel, errors);
-  checkValidatorEvidence(validate, { state, runDir, rel, errors, notes });
+  checkValidatorEvidence(validate, { state, runDir, rel, errors, notes, leadCache });
 }
 
 function checkAttempts(valid, rel, errors) {
@@ -329,6 +351,7 @@ export function checkPev(runDir) {
   let inspected = 0;
   let candidateLanes = 0;
   const inspectedMembers = new Set();
+  const leadCache = { loaded: false, children: [], mutatingCalls: [], logError: null, logErrorReported: false };
   for (const lane of lanes) {
     if (!files.exists(lane.dir)) continue;
     if (lane.kind === 'candidate') inspectedMembers.add(lane.candidate);
@@ -351,7 +374,7 @@ export function checkPev(runDir) {
     for (const file of LANE_FILES) {
       if (!files.exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);
     }
-    checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes });
+    checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes, leadCache });
     const validate = path.join(iterDir, 'VALIDATE.md');
     if (files.exists(validate)) {
       const verdict = readVerdict(files.read(validate));

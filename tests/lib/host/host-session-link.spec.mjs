@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
@@ -196,4 +197,72 @@ test('a session created before its log exists links on the first session event',
   // 3. Later events are no-ops (settled).
   withHome(home, () => handlers.get('session/event')(session, { type: 'turn/end' }));
   assert.equal(readState(run).session_id, 'session-order-0001');
+});
+
+test('installSessionLink skips subagent UUIDs, deduplicates pending warnings, and attachSession reads head metadata first', () => {
+  const { workspace, run, home } = project();
+  const { ctx, handlers, warnings } = harness();
+  installSessionLink(ctx);
+
+  // 1. Bare-UUID subagent session firing 50 events must produce 0 warnings.
+  const subagentSession = { header: { id: '66666666-1111-4111-8111-111111111111', cwd: workspace } };
+  withHome(home, () => {
+    for (let i = 0; i < 50; i += 1) {
+      handlers.get('session/event')(subagentSession, { type: 'turn/start' });
+    }
+  });
+  assert.equal(warnings.length, 0, `bare-UUID subagent must not emit link warnings: ${JSON.stringify(warnings)}`);
+
+  // 2. Corrupt Lead zstd log firing 50 events (deltas + turn/start) must warn once and not re-decompress unchanged file.
+  const badLeadId = 'session-corrupt-hotpath-1';
+  const badLogDir = path.join(home, 'sessions', '--group--', badLeadId);
+  fs.mkdirSync(badLogDir, { recursive: true });
+  const badLogFile = path.join(badLogDir, 'session.v4.jsonl.zstd');
+  fs.writeFileSync(badLogFile, Buffer.from('corrupt zstd'));
+  const badSession = { header: { id: badLeadId, cwd: workspace } };
+
+  const origReadFileSync = fs.readFileSync;
+  let corruptReads = 0;
+  fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+    if (String(target) === badLogFile) corruptReads += 1;
+    return origReadFileSync.call(this, target, ...rest);
+  };
+  try {
+    withHome(home, () => {
+      for (let i = 0; i < 25; i += 1) {
+        handlers.get('session/event')(badSession, { type: 'assistant/delta' });
+        handlers.get('session/event')(badSession, { type: 'turn/start' });
+      }
+    });
+    assert.equal(warnings.length, 1, `corrupt log must emit 1 deduplicated warning, got ${warnings.length}`);
+    assert.ok(corruptReads <= 1, `unchanged corrupt log must not be re-read on every event (got ${corruptReads})`);
+  } finally {
+    fs.readFileSync = origReadFileSync;
+  }
+
+  // Once the log file changes on disk (size/mtime changes to valid log), a later trigger event recovers and links.
+  const validBadText = `${[
+    { type: 'session', version: 4, id: badLeadId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: run } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`;
+  fs.writeFileSync(badLogFile, zlib.zstdCompressSync(Buffer.from(validBadText)));
+  withHome(home, () => handlers.get('session/event')(badSession, { type: 'turn/start' }));
+  assert.equal(readState(run).session_id, badLeadId, 'session-link must recover and link once the log file changes');
+
+  // 3. Large Lead zstd log whose valid head frame already proves cwd + workingDirectory
+  // followed by a 2 MiB corrupt/padded tail must attach via head metadata without full decompression.
+  const { workspace: ws3, run: run3, home: home3 } = project();
+  const giantLeadId = 'session-giant-head-1';
+  const giantDir = path.join(home3, 'sessions', '--group--', giantLeadId);
+  fs.mkdirSync(giantDir, { recursive: true });
+  const giantHead = `${[
+    { type: 'session', version: 4, id: giantLeadId, cwd: ws3, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: run3 } },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`;
+  const giantLog = path.join(giantDir, 'session.v4.jsonl.zstd');
+  fs.writeFileSync(giantLog, Buffer.concat([zlib.zstdCompressSync(Buffer.from(giantHead)), Buffer.alloc(2 * 1024 * 1024, 0x7f)]));
+
+  withHome(home3, () => attachSession(run3, giantLeadId));
+  assert.equal(readState(run3).session_id, giantLeadId, 'attachSession must link using bounded head metadata without full decompression');
 });
