@@ -11,7 +11,7 @@ date. IDs are monotonic across the active pool and `_backlog/_archive/bugs`, and
 `pnpm backlog:new bug --slug <slug>` allocates the next one and updates the
 counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
 
-**下一个缺陷号**：Next BUG ID = 359；已分配 BUG-001..074。
+**下一个缺陷号**：Next BUG ID = 361；已分配 BUG-001..074。
 
 ## Template
 

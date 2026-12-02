@@ -35,10 +35,11 @@ fix: none
 
 ## 修复编组
 
-- 编组: cluster
-- 共同契约: case 的锁必须覆盖一切移动或删除 bundle 的操作；锁不能随 bundle 搬走
-- 同组: BUG-344-archive-moves-bundle-without-holding-lock（primary）
-- 落地顺序: 1/1（本卡在 BUG-344 之外独立落地：344 的 change 只覆盖 archive，本卡补 restore/purge）
+- 编组: solo
+- 共同契约: none: one symptom, one contract（与 BUG-344 同一把锁、同一契约家族，但 BUG-344 的 change 只覆盖 archive；本卡独立落地，落地后把 `run/protocol` 的 "A case move joins the writer lock" 从 archive 收窄的措辞扩到 restore/purge）
+- 同组: none
+- 不并组: BUG-344-archive-moves-bundle-without-holding-lock: 已归档，本卡是它的同族另一半，不能改已归档的 change
+- 落地顺序: 1/1
 
 ## 修好判据
 
