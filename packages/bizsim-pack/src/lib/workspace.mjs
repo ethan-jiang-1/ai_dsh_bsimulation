@@ -242,7 +242,9 @@ export function isDirectoryPath(dir) {
   try {
     return fs.statSync(dir).isDirectory();
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    if (['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG', 'EACCES', 'EPERM'].includes(error?.code)) {
+      return false;
+    }
     throw error;
   }
 }

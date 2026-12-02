@@ -261,10 +261,15 @@ export function readRunSettings(workspace) {
 export function writeRunSettings(workspace, input) {
   validateRunSettingsInput(input);
   const dir = runSetDir(workspace);
+  // Fail closed before mutating disk if an existing _run-settings.json is a
+  // symlink, non-regular file, corrupt JSON, or non-object value.
+  const recordedResult = readRunSettingsResult(workspace);
+  if (!recordedResult.ok) {
+    throw Object.assign(new Error(recordedResult.error), { code: recordedResult.code });
+  }
   // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
   fs.mkdirSync(dir, { recursive: true });
-  const recordedResult = readRunSettingsResult(workspace);
-  const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
+  const recorded = recordedResult.settings.locale;
   const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
   const cleaned = typeof requested === 'string' ? requested.trim() : '';
   // Surrounding whitespace is the same value, not an unknown one that silently

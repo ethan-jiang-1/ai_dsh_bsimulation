@@ -314,3 +314,223 @@ test('an authenticated write route still works through the seam', async () => {
   });
   assert.equal(settings.status, 200, settings.raw);
 });
+
+test('/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions and requires absolute workspace for retire', async () => {
+  const { project, runs, runDir } = makeProject();
+  const archivedRun = path.join(runs, '.archive/case-archived');
+  fs.mkdirSync(path.dirname(archivedRun), { recursive: true });
+  initRun({ runDir: archivedRun, bpPath: BP, runType: 'decision_review' });
+
+  const nestedRun = path.join(runs, 'sub/case-nested');
+  fs.mkdirSync(path.dirname(nestedRun), { recursive: true });
+  initRun({ runDir: nestedRun, bpPath: BP, runType: 'decision_review' });
+
+  const setCalls = [];
+  const archivedSessions = [];
+  const { routes } = makeRouter({
+    get: (name) => {
+      if (name === 'agents') {
+        return {
+          get: (id) => {
+            if (id === 's-ok') return { session: { header: { id: 's-ok', cwd: project } } };
+            if (id === 's-legacy') return { session: { header: { id: 's-legacy', cwd: runDir } } };
+            return null;
+          },
+        };
+      }
+      if (name === 'workingDirectory') {
+        return {
+          get: () => project,
+          set: async (_agent, target) => { setCalls.push(target); return target; },
+        };
+      }
+      if (name === 'workspaceRegistry') {
+        return {
+          list: () => [{ path: project, sessionIds: ['s-viewer'] }],
+          archiveSession: async (id) => { archivedSessions.push(id); },
+        };
+      }
+      if (name === 'sessionQuery') {
+        return {
+          observeSession: async () => ({
+            header: { cwd: project },
+            events: [{ type: 'working-directory/change', data: { cwd: runDir } }],
+          }),
+        };
+      }
+      return undefined;
+    },
+  });
+
+  for (const mode of ['bind', 'view']) {
+    const resArchived = await callRoute(routes, '/bizsim/session/enter', {
+      method: 'POST',
+      body: { sessionId: 's-ok', run: archivedRun, mode },
+    });
+    assert.equal(resArchived.status, 400, `${mode} on .archive/* must be refused: ${resArchived.raw}`);
+
+    const resNested = await callRoute(routes, '/bizsim/session/enter', {
+      method: 'POST',
+      body: { sessionId: 's-ok', run: nestedRun, mode },
+    });
+    assert.equal(resNested.status, 400, `${mode} on nested runs/sub/* must be refused: ${resNested.raw}`);
+  }
+
+  const resLegacy = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 's-legacy', run: runDir, mode: 'bind' },
+  });
+  assert.equal(resLegacy.status, 400, `cwd-is-run legacy session must be refused: ${resLegacy.raw}`);
+  assert.match(resLegacy.json?.error ?? '', /legacy-cwd-is-run/);
+  assert.equal(setCalls.length, 0, 'refused binds/views must never call workingDirectory.set');
+
+  const relWorkspace = path.relative(process.cwd(), project) || '.';
+  const resRetireRel = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { mode: 'retire', workspace: relWorkspace, candidates: ['s-viewer'] },
+  });
+  assert.equal(resRetireRel.status, 400, `retire with relative workspace must be refused: ${resRetireRel.raw}`);
+  assert.equal(archivedSessions.length, 0, 'refused retire must not archive any session');
+
+  // Boundary: direct child run on a project-scoped session still succeeds.
+  const resOk = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 's-ok', run: runDir, mode: 'bind' },
+  });
+  assert.equal(resOk.status, 200, resOk.raw);
+  assert.equal(setCalls.length, 1);
+});
+
+test('POST /bizsim/run-settings refuses symlink, corrupt JSON, and array _run-settings.json leaving disk unchanged', async () => {
+  const { root, project, runs } = makeProject();
+  const { routes } = makeRouter();
+  const settingsFile = path.join(runs, '_run-settings.json');
+  const outsideTarget = path.join(root, 'outside-secret.json');
+  fs.writeFileSync(outsideTarget, '{"keep":"me"}\n', 'utf8');
+
+  // 1. Symlink _run-settings.json
+  fs.symlinkSync(outsideTarget, settingsFile);
+  const symPost = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'fast' } },
+  });
+  assert.equal(symPost.status, 500, `POST over symlink must fail closed with 500: ${symPost.raw}`);
+  assert.equal(symPost.json?.code, 'settings-unreadable');
+  assert.equal(fs.lstatSync(settingsFile).isSymbolicLink(), true, 'symlink on disk must remain untouched');
+  assert.equal(fs.readFileSync(outsideTarget, 'utf8'), '{"keep":"me"}\n');
+
+  // 2. Corrupt JSON
+  fs.rmSync(settingsFile, { force: true });
+  fs.writeFileSync(settingsFile, '{not-valid-json', 'utf8');
+  const corruptPost = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'fast' } },
+  });
+  assert.equal(corruptPost.status, 500, `POST over corrupt JSON must fail closed with 500: ${corruptPost.raw}`);
+  assert.equal(corruptPost.json?.code, 'settings-unreadable');
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '{not-valid-json', 'corrupt file bytes must remain untouched');
+
+  // 3. JSON array
+  fs.writeFileSync(settingsFile, '["not-an-object"]', 'utf8');
+  const arrayPost = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'fast' } },
+  });
+  assert.equal(arrayPost.status, 500, `POST over array JSON must fail closed with 500: ${arrayPost.raw}`);
+  assert.equal(arrayPost.json?.code, 'settings-unreadable');
+  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '["not-an-object"]', 'array file bytes must remain untouched');
+});
+
+test('/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return structured JSON errors on ELOOP, ENAMETOOLONG, and EACCES', async () => {
+  const { root } = makeProject();
+  const { routes } = makeRouter();
+
+  // 1. Symlink cycle (ELOOP / G18)
+  const loopA = path.join(root, 'loop-a');
+  const loopB = path.join(root, 'loop-b');
+  fs.symlinkSync(loopB, loopA);
+  fs.symlinkSync(loopA, loopB);
+
+  // 2. Overlong segment (ENAMETOOLONG)
+  const tooLong = path.join(root, 'x'.repeat(300));
+
+  // 3. Unreadable parent directory (EACCES)
+  const sealed = path.join(root, 'sealed');
+  fs.mkdirSync(sealed, { recursive: true });
+  const insideSealed = path.join(sealed, 'case-hidden');
+  fs.chmodSync(sealed, 0o000);
+
+  try {
+    for (const [label, target] of [['eloop', loopA], ['enametoolong', tooLong], ['eacces', insideSealed]]) {
+      const proj = await callRoute(routes, '/bizsim/projection', {
+        query: `run=${encodeURIComponent(target)}`,
+      });
+      assert.equal(proj.status, 404, `projection ${label} must answer structured 404, got ${proj.status}: ${proj.raw}`);
+      assert.equal(proj.json?.code, 'not-a-run');
+      assert.equal(typeof proj.json?.error, 'string');
+
+      const fin = await callRoute(routes, '/bizsim/final', {
+        query: `run=${encodeURIComponent(target)}`,
+      });
+      assert.equal(fin.status, 404, `final ${label} must answer structured 404, got ${fin.status}: ${fin.raw}`);
+      assert.equal(fin.json?.code, 'not-a-run');
+      assert.equal(typeof fin.json?.error, 'string');
+
+      const settings = await callRoute(routes, '/bizsim/run-settings', {
+        method: 'GET',
+        query: `workspace=${encodeURIComponent(target)}`,
+      });
+      assert.equal(settings.status, 400, `run-settings ${label} must answer structured 400, got ${settings.status}: ${settings.raw}`);
+      assert.equal(typeof settings.json?.error, 'string');
+    }
+  } finally {
+    fs.chmodSync(sealed, 0o700);
+  }
+});
+
+test('/bizsim/run-settings and /bizsim/cases/new require absolute workspace and POST /bizsim/run-settings refuses DSH default-workspace', async () => {
+  const { root } = makeProject();
+  const { routes } = makeRouter();
+  const bpText = fs.readFileSync(BP, 'utf8');
+
+  // Relative workspace must be refused by GET/POST run-settings and POST cases/new without touching disk.
+  const getRel = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'GET',
+    query: 'workspace=.',
+  });
+  assert.equal(getRel.status, 400, `GET run-settings relative workspace must return 400: ${getRel.raw}`);
+  assert.match(getRel.json?.error ?? '', /absolute/i);
+
+  const postRel = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: 'relative-nonexistent-ws', settings: { pace: 'fast' } },
+  });
+  assert.equal(postRel.status, 400, `POST run-settings relative workspace must return 400: ${postRel.raw}`);
+  assert.match(postRel.json?.error ?? '', /absolute/i);
+
+  const newRel = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { workspace: '.', question: 'Will relative workspace fail?', slug: 'rel-check', bpText },
+  });
+  assert.equal(newRel.status, 400, `POST cases/new relative workspace must return 400: ${newRel.raw}`);
+  assert.match(newRel.json?.error ?? '', /absolute/i);
+
+  // DSH generic default-workspace: POST must refuse and leave disk untouched, matching GET's dsh-default-workspace status.
+  const dshDefault = path.join(root, 'deepseek-harness/default-workspace');
+  fs.mkdirSync(dshDefault, { recursive: true });
+  const postDefault = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: dshDefault, settings: { pace: 'fast' } },
+  });
+  assert.equal(postDefault.status, 400, `POST run-settings on default-workspace must return 400: ${postDefault.raw}`);
+  assert.equal(postDefault.json?.code, 'dsh-default-workspace');
+  assert.equal(fs.existsSync(path.join(dshDefault, 'runs/_run-settings.json')), false,
+    'refused POST on default-workspace must not create runs/_run-settings.json');
+
+  const getDefault = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'GET',
+    query: `workspace=${encodeURIComponent(dshDefault)}`,
+  });
+  assert.equal(getDefault.status, 200);
+  assert.equal(getDefault.json?.code, 'dsh-default-workspace');
+});

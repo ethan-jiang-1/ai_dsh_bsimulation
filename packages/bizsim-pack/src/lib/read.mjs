@@ -201,7 +201,7 @@ export function isRenderableRun(runDir) {
     const files = caseFiles(runDir);
     return files.exists('state.json') && files.exists('RUN_RECORD.md');
   } catch (error) {
-    if (error?.name === 'GrammarError' || isMissingFsError(error)) return false;
+    if (isArtifactReadError(error)) return false;
     throw error;
   }
 }

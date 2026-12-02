@@ -248,13 +248,13 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
     }
   }
 
-  // cockpit/cases.mjs readinessOf catch
+  // cockpit/cases.mjs degrades escaping assessment/DECISIONS.md cleanly via brief-readiness (BUG-382)
   const { ws: badCasesWs, runDir: badCaseDir } = makeCase(root, 'badready');
   write(badCaseDir, 'assessment/DECISION.json', '{}');
   fs.rmSync(path.join(badCaseDir, 'assessment/DECISIONS.md'), { force: true });
   fs.symlinkSync(BP, path.join(badCaseDir, 'assessment/DECISIONS.md'));
   const casesRows = readCases([badCasesWs]);
-  assert.equal(casesRows[0].runs[0].ready, null);
+  assert.equal(casesRows[0].runs[0].ready, 'not_ready');
 
   // present-receipt.mjs
   assert.throws(() => caseRelativePath(null, '/x'), /TypeError|path/i);

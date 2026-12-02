@@ -42,8 +42,12 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   if (typeof workspace !== 'string' || workspace.trim() === '') {
     throw new Error('workspace is required; pass the user project directory');
   }
+  const trimmedWorkspace = workspace.trim();
+  if (!path.isAbsolute(trimmedWorkspace)) {
+    throw new Error('workspace must be an absolute path');
+  }
   const rawHome = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
-  const resolved = assertWorkspace(path.resolve(workspace), {
+  const resolved = assertWorkspace(path.resolve(trimmedWorkspace), {
     packRoot: packRoot(),
     home: rawHome === '' ? undefined : path.resolve(rawHome),
   });

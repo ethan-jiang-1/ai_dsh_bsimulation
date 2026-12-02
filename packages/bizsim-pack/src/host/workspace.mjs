@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { canonicalPath, insidePath } from '../lib/paths.mjs';
+import { canonicalPath } from '../lib/paths.mjs';
 import { caseFiles, isRenderableRun } from '../lib/read.mjs';
 import { readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
 
@@ -111,8 +111,14 @@ function runInsideWorkspace(run, workspace) {
     if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory' || error?.code === 'ENOENT') return false;
     throw error;
   }
-  if (canonicalPath(root) === canonicalPath(run)) return false;
-  return insidePath(root, run);
+  const canonicalRoot = canonicalOrNull(root);
+  const canonicalRun = canonicalOrNull(run);
+  if (!canonicalRoot || !canonicalRun || canonicalRoot === canonicalRun) return false;
+  const rel = path.relative(canonicalRoot, canonicalRun);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  if (rel.includes(path.sep) || rel.includes('/')) return false;
+  if (rel.startsWith('.') || rel.startsWith('_')) return false;
+  return true;
 }
 
 /**
@@ -156,7 +162,10 @@ function canonicalOrNull(value) {
   try {
     return typeof value === 'string' && value !== '' ? canonicalPath(value) : null;
   } catch (error) {
-    if (error?.name === 'GrammarError' || error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    if (error?.name === 'GrammarError'
+      || ['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG', 'EACCES', 'EPERM'].includes(error?.code)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -255,9 +264,12 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
     if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
       return { error: 'workspace is required for mode=retire' };
     }
+    if (!path.isAbsolute(requestedWorkspace.trim())) {
+      return { error: 'workspace must be an absolute path for mode=retire' };
+    }
     let retired = [];
     try {
-      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace, keep: null, candidates });
+      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace.trim(), keep: null, candidates });
     } catch {
       retired = [];
     }
@@ -274,6 +286,11 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
   if (!agent) return { error: `session ${sessionId} has no live agent` };
   const workspace = agent?.session?.header?.cwd ?? null;
   if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
+  if (isRunDir(workspace)) {
+    return {
+      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+    };
+  }
   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
   let owner;

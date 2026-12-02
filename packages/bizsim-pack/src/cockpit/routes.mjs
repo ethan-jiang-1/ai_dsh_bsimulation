@@ -10,7 +10,7 @@ import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
 import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
-import { caseFiles, finalFile } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
 import {
   assertWorkspace,
@@ -59,9 +59,14 @@ function runFrom(req) {
 function runSetRefusal(req) {
   const value = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run');
   if (!value || !isDirectoryPath(value)) return null;
-  const canonical = canonicalPath(value);
-  if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
-    return { code: 'run-set-as-workspace', workspace: path.dirname(value) };
+  try {
+    const canonical = canonicalPath(value);
+    if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+      return { code: 'run-set-as-workspace', workspace: path.dirname(value) };
+    }
+  } catch (error) {
+    if (isArtifactReadError(error)) return null;
+    throw error;
   }
   return null;
 }
@@ -304,8 +309,10 @@ function workspaceRoute(defaultWorkspaceConfig = undefined) {
 function workspaceOfRequest(url, payload) {
   const raw = payload?.workspace ?? url.searchParams.get('workspace');
   if (typeof raw !== 'string' || raw.trim() === '') throw new Error('workspace is required');
+  const trimmed = raw.trim();
+  if (!path.isAbsolute(trimmed)) throw new Error('workspace must be an absolute path');
   const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
-  return assertWorkspace(path.resolve(raw), {
+  return assertWorkspace(path.resolve(trimmed), {
     packRoot: packRoot(),
     home: home === '' ? undefined : path.resolve(home),
   });
@@ -319,8 +326,17 @@ function isDocumentsDefaultWorkspace(candidate) {
 
 function isDshDefaultWorkspace(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return false;
-  const target = path.resolve(raw);
-  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonicalPath(target))) {
+  const trimmed = raw.trim();
+  if (!path.isAbsolute(trimmed)) return false;
+  const target = path.resolve(trimmed);
+  let canonical = target;
+  try {
+    canonical = canonicalPath(target);
+  } catch (error) {
+    if (isArtifactReadError(error)) return false;
+    throw error;
+  }
+  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonical)) {
     return true;
   }
   return dshHomeRoots().some(
@@ -332,11 +348,11 @@ function isDshDefaultWorkspace(raw) {
 async function runSettingsRoute(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   if (req.method === undefined || req.method === 'GET') {
-    if (isDshDefaultWorkspace(url.searchParams.get('workspace'))) {
-      send(res, 200, { settings: null, code: 'dsh-default-workspace' });
-      return;
-    }
     try {
+      if (isDshDefaultWorkspace(url.searchParams.get('workspace'))) {
+        send(res, 200, { settings: null, code: 'dsh-default-workspace' });
+        return;
+      }
       const workspace = workspaceOfRequest(url, null);
       const result = readRunSettingsResult(workspace);
       if (!result.ok) {
@@ -366,6 +382,14 @@ async function runSettingsRoute(req, res) {
     return;
   }
   try {
+    const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace');
+    if (isDshDefaultWorkspace(rawWorkspace)) {
+      send(res, 400, {
+        error: 'DSH default workspace does not store BizSim run settings; switch to a BizSim workspace first',
+        code: 'dsh-default-workspace',
+      });
+      return;
+    }
     const workspace = workspaceOfRequest(url, payload);
     send(res, 200, { settings: writeRunSettings(workspace, payload.settings) });
   } catch (error) {
@@ -374,7 +398,7 @@ async function runSettingsRoute(req, res) {
     const body = { error: error.message };
     if (typeof error?.code === 'string') body.code = error.code;
     if (typeof error?.field === 'string') body.field = error.field;
-    send(res, 400, body);
+    send(res, error?.code === 'settings-unreadable' ? 500 : 400, body);
   }
 }
 
