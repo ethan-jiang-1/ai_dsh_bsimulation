@@ -77,9 +77,7 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 ```diff
 --- a/packages/bizsim-pack/src/lib/case-archive.mjs
 +++ b/packages/bizsim-pack/src/lib/case-archive.mjs
-@@ -48,10 +48,12 @@
-       targetAnchor: root,
-       targetLabel: 'archive destination',
+@@ -50,6 +50,8 @@
      },
 -    ({ source }) => withLock(source, () => {
 -      // Join the writer's lock instead of sampling it: the gap between "no lock
@@ -91,11 +89,7 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 +        throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${lockFile}`);
 +      }
        const archiveExisted = pathExists(archiveDir);
-       ensurePrivateDir(archiveDir, 0o700);
-       const base = path.basename(source);
-@@ -82,12 +84,8 @@
-         if (error.message.includes('rollback failed')) throw error;
-         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
+@@ -84,8 +86,4 @@
        }
 -      // The lock file moved with the bundle. Its owner can never clean it up at
 -      // the old path, so a moved case would stay "locked" forever.
@@ -105,8 +99,6 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 -    }),
 +    },
    );
- }
- 
 ```
 
 ## 修复关联
