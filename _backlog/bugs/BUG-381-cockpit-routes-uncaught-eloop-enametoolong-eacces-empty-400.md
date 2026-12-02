@@ -50,7 +50,7 @@ node --test --test-name-pattern="/bizsim/projection, /bizsim/final, and GET /biz
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return structured JSON errors on ELOOP, ENAMETOOLONG, and EACCES" tests/lib/cockpit/routes-adversarial.spec.mjs` -> FAIL (`Error: ELOOP: too many symbolic links encountered, stat ...` at `isDirectoryPath`)
-- 后绿: 同一命令 -> pass (1/1); cockpit/host/defensive 套件 89/89 pass
+- 后绿: 同一命令 -> pass (1/1); cockpit/run-settings/host/defensive 套件 127/127 pass
 - 变异: `pnpm backlog:prove-red BUG-381-cockpit-routes-uncaught-eloop-enametoolong-eacces-empty-400`（反向补丁见下）
 
 ```diff

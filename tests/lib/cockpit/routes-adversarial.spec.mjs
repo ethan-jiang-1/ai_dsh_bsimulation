@@ -325,6 +325,11 @@ test('/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions an
   fs.mkdirSync(path.dirname(nestedRun), { recursive: true });
   initRun({ runDir: nestedRun, bpPath: BP, runType: 'decision_review' });
 
+  // A child run nested under runDir/runs so runInsideWorkspace alone would pass on a legacy cwd-is-run session.
+  const legacyChildRun = path.join(runDir, 'runs/case-legacy-child');
+  fs.mkdirSync(path.dirname(legacyChildRun), { recursive: true });
+  initRun({ runDir: legacyChildRun, bpPath: BP, runType: 'decision_review' });
+
   const setCalls = [];
   const archivedSessions = [];
   const { routes } = makeRouter({
@@ -378,7 +383,7 @@ test('/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions an
 
   const resLegacy = await callRoute(routes, '/bizsim/session/enter', {
     method: 'POST',
-    body: { sessionId: 's-legacy', run: runDir, mode: 'bind' },
+    body: { sessionId: 's-legacy', run: legacyChildRun, mode: 'bind' },
   });
   assert.equal(resLegacy.status, 400, `cwd-is-run legacy session must be refused: ${resLegacy.raw}`);
   assert.match(resLegacy.json?.error ?? '', /legacy-cwd-is-run/);
@@ -401,14 +406,14 @@ test('/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions an
   assert.equal(setCalls.length, 1);
 });
 
-test('POST /bizsim/run-settings refuses symlink, corrupt JSON, and array _run-settings.json leaving disk unchanged', async () => {
+test('POST /bizsim/run-settings refuses symlink, directory, and unreadable _run-settings.json leaving disk unchanged', async () => {
   const { root, project, runs } = makeProject();
   const { routes } = makeRouter();
   const settingsFile = path.join(runs, '_run-settings.json');
   const outsideTarget = path.join(root, 'outside-secret.json');
   fs.writeFileSync(outsideTarget, '{"keep":"me"}\n', 'utf8');
 
-  // 1. Symlink _run-settings.json
+  // 1. Symlink _run-settings.json must fail closed with 500 settings-unreadable.
   fs.symlinkSync(outsideTarget, settingsFile);
   const symPost = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
@@ -419,26 +424,41 @@ test('POST /bizsim/run-settings refuses symlink, corrupt JSON, and array _run-se
   assert.equal(fs.lstatSync(settingsFile).isSymbolicLink(), true, 'symlink on disk must remain untouched');
   assert.equal(fs.readFileSync(outsideTarget, 'utf8'), '{"keep":"me"}\n');
 
-  // 2. Corrupt JSON
+  // 2. Directory _run-settings.json (non-regular file) must fail closed leaving directory intact.
   fs.rmSync(settingsFile, { force: true });
-  fs.writeFileSync(settingsFile, '{not-valid-json', 'utf8');
-  const corruptPost = await callRoute(routes, '/bizsim/run-settings', {
+  fs.mkdirSync(settingsFile);
+  const dirPost = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
     body: { workspace: project, settings: { pace: 'fast' } },
   });
-  assert.equal(corruptPost.status, 500, `POST over corrupt JSON must fail closed with 500: ${corruptPost.raw}`);
-  assert.equal(corruptPost.json?.code, 'settings-unreadable');
-  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '{not-valid-json', 'corrupt file bytes must remain untouched');
+  assert.equal(dirPost.status, 500, `POST over directory must fail closed with 500: ${dirPost.raw}`);
+  assert.equal(dirPost.json?.code, 'settings-unreadable');
+  assert.equal(fs.lstatSync(settingsFile).isDirectory(), true, 'directory on disk must remain untouched');
 
-  // 3. JSON array
-  fs.writeFileSync(settingsFile, '["not-an-object"]', 'utf8');
-  const arrayPost = await callRoute(routes, '/bizsim/run-settings', {
+  // 3. Unreadable runs/ parent directory (lstat EACCES) fails closed with 500 settings-unreadable.
+  fs.rmSync(settingsFile, { recursive: true, force: true });
+  if (typeof process.getuid === 'function' && process.getuid() !== 0) {
+    fs.chmodSync(runs, 0o000);
+    try {
+      const noSearchPost = await callRoute(routes, '/bizsim/run-settings', {
+        method: 'POST',
+        body: { workspace: project, settings: { pace: 'fast' } },
+      });
+      assert.equal(noSearchPost.status, 500, `POST into chmod 000 runs/ must fail closed with 500: ${noSearchPost.raw}`);
+      assert.equal(noSearchPost.json?.code, 'settings-unreadable');
+    } finally {
+      fs.chmodSync(runs, 0o700);
+    }
+  }
+
+  // 4. Boundary (2026-11-22-read-failure-attribution): explicit POST still repairs a corrupt regular JSON file.
+  fs.writeFileSync(settingsFile, '{not-valid-json', 'utf8');
+  const repairPost = await callRoute(routes, '/bizsim/run-settings', {
     method: 'POST',
     body: { workspace: project, settings: { pace: 'fast' } },
   });
-  assert.equal(arrayPost.status, 500, `POST over array JSON must fail closed with 500: ${arrayPost.raw}`);
-  assert.equal(arrayPost.json?.code, 'settings-unreadable');
-  assert.equal(fs.readFileSync(settingsFile, 'utf8'), '["not-an-object"]', 'array file bytes must remain untouched');
+  assert.equal(repairPost.status, 200, `explicit save must still repair corrupt regular JSON: ${repairPost.raw}`);
+  assert.equal(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).pace, 'fast');
 });
 
 test('/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return structured JSON errors on ELOOP, ENAMETOOLONG, and EACCES', async () => {
@@ -454,11 +474,16 @@ test('/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return str
   // 2. Overlong segment (ENAMETOOLONG)
   const tooLong = path.join(root, 'x'.repeat(300));
 
-  // 3. Unreadable parent directory (EACCES)
+  // 3. Unreadable parent directory (EACCES) + readable workspace with chmod 000 runs/ (runsIn EACCES)
   const sealed = path.join(root, 'sealed');
   fs.mkdirSync(sealed, { recursive: true });
   const insideSealed = path.join(sealed, 'case-hidden');
   fs.chmodSync(sealed, 0o000);
+
+  const sealedRunsWs = path.join(root, 'sealed-runs-ws');
+  const sealedRunsDir = path.join(sealedRunsWs, 'runs');
+  fs.mkdirSync(sealedRunsDir, { recursive: true });
+  fs.chmodSync(sealedRunsDir, 0o000);
 
   try {
     for (const [label, target] of [['eloop', loopA], ['enametoolong', tooLong], ['eacces', insideSealed]]) {
@@ -483,8 +508,16 @@ test('/bizsim/projection, /bizsim/final, and GET /bizsim/run-settings return str
       assert.equal(settings.status, 400, `run-settings ${label} must answer structured 400, got ${settings.status}: ${settings.raw}`);
       assert.equal(typeof settings.json?.error, 'string');
     }
+
+    // Sibling EACCES path: readable workspace whose runs/ dir is chmod 000 (runsIn).
+    const sealedRunsProj = await callRoute(routes, '/bizsim/projection', {
+      query: `run=${encodeURIComponent(sealedRunsWs)}`,
+    });
+    assert.equal(sealedRunsProj.status, 404, `projection on chmod 000 runs/ must answer 404: ${sealedRunsProj.raw}`);
+    assert.equal(sealedRunsProj.json?.code, 'not-a-run');
   } finally {
     fs.chmodSync(sealed, 0o700);
+    fs.chmodSync(sealedRunsDir, 0o700);
   }
 });
 

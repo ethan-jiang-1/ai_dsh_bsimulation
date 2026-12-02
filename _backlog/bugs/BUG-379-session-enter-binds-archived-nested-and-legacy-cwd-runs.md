@@ -51,24 +51,36 @@ node --test --test-name-pattern="/bizsim/session/enter refuses archived, nested,
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="/bizsim/session/enter refuses archived, nested, and cwd-is-run sessions and requires absolute workspace for retire" tests/lib/cockpit/routes-adversarial.spec.mjs` -> FAIL (`AssertionError: bind on .archive/* must be refused: 200 !== 400`)
-- 后绿: 同一命令 -> pass (1/1); cockpit/host/defensive 套件 89/89 pass
+- 后绿: 同一命令 -> pass (1/1); cockpit/run-settings/host/defensive 套件 127/127 pass
 - 变异: `pnpm backlog:prove-red BUG-379-session-enter-binds-archived-nested-and-legacy-cwd-runs`（反向补丁见下）
 
 ```diff
 --- a/packages/bizsim-pack/src/host/workspace.mjs
 +++ b/packages/bizsim-pack/src/host/workspace.mjs
-@@ -286,11 +274,6 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
-   if (!agent) return { error: `session ${sessionId} has no live agent` };
-   const workspace = agent?.session?.header?.cwd ?? null;
-   if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
--  if (isRunDir(workspace)) {
--    return {
--      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
--    };
--  }
-   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
-   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
-   let owner;
+@@ -1,5 +1,5 @@
+ import path from 'node:path';
+-import { canonicalPath } from '../lib/paths.mjs';
++import { canonicalPath, insidePath } from '../lib/paths.mjs';
+ import { caseFiles, isRenderableRun } from '../lib/read.mjs';
+ import { readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
+ 
+@@ -112,14 +111,8 @@ function runInsideWorkspace(run, workspace) {
+     if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory' || error?.code === 'ENOENT') return false;
+     throw error;
+   }
+-  const canonicalRoot = canonicalOrNull(root);
+-  const canonicalRun = canonicalOrNull(run);
+-  if (!canonicalRoot || !canonicalRun || canonicalRoot === canonicalRun) return false;
+-  const rel = path.relative(canonicalRoot, canonicalRun);
+-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+-  if (rel.includes(path.sep) || rel.includes('/')) return false;
+-  if (rel.startsWith('.') || rel.startsWith('_')) return false;
+-  return true;
++  if (canonicalPath(root) === canonicalPath(run)) return false;
++  return insidePath(root, run);
+ }
+ 
+ /**
 ```
 
 ## 修复关联

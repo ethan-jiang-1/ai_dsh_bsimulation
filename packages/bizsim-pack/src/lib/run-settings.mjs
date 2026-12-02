@@ -261,22 +261,34 @@ export function readRunSettings(workspace) {
 export function writeRunSettings(workspace, input) {
   validateRunSettingsInput(input);
   const dir = runSetDir(workspace);
-  // Fail closed before mutating disk if an existing _run-settings.json is a
-  // symlink, non-regular file, corrupt JSON, or non-object value.
-  const recordedResult = readRunSettingsResult(workspace);
-  if (!recordedResult.ok) {
-    throw Object.assign(new Error(recordedResult.error), { code: recordedResult.code });
+  const file = runSettingsPath(workspace);
+  // Fail closed before mutating disk if _run-settings.json is un-stat-able, a
+  // symlink, or a non-regular file (directory/FIFO). Explicit POST saves still
+  // repair corrupt regular JSON files (2026-11-22-read-failure-attribution).
+  let existing;
+  try {
+    existing = lstatOrNull(file);
+  } catch (error) {
+    throw Object.assign(new Error(`settings file ${file} is unreadable: ${error.message}`), {
+      code: 'settings-unreadable',
+    });
+  }
+  if (existing && (existing.isSymbolicLink() || !existing.isFile())) {
+    throw Object.assign(
+      new Error(`settings file ${file} is ${existing.isSymbolicLink() ? 'a symlink' : 'not a regular file'}`),
+      { code: 'settings-unreadable' },
+    );
   }
   // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
   fs.mkdirSync(dir, { recursive: true });
-  const recorded = recordedResult.settings.locale;
+  const recordedResult = readRunSettingsResult(workspace);
+  const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
   const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
   const cleaned = typeof requested === 'string' ? requested.trim() : '';
   // Surrounding whitespace is the same value, not an unknown one that silently
   // keeps the old locale; an unknown value still preserves the recorded one.
   const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded;
   const next = normalizeRunSettings({ ...input, locale, updatedAt: new Date().toISOString() });
-  const file = runSettingsPath(workspace);
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   let committed = false;
   try {

@@ -54,7 +54,7 @@ node --test --test-name-pattern="/bizsim/run-settings and /bizsim/cases/new requ
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="/bizsim/run-settings and /bizsim/cases/new require absolute workspace and POST /bizsim/run-settings refuses DSH default-workspace" tests/lib/cockpit/routes-adversarial.spec.mjs` -> FAIL (`AssertionError: GET run-settings relative workspace must return 400: 200 !== 400`)
-- 后绿: 同一命令 -> pass (1/1); cockpit/host/defensive 套件 89/89 pass
+- 后绿: 同一命令 -> pass (1/1); cockpit/run-settings/host/defensive 套件 127/127 pass
 - 变异: `pnpm backlog:prove-red BUG-383-run-settings-and-cases-new-accept-relative-ws-and-default-ws-post`（反向补丁见下）
 
 ```diff

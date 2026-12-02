@@ -16,7 +16,8 @@ function runsIn(workspace) {
       .map((entry) => path.join(root, entry.name))
       .filter(isRunDir);
   } catch (error) {
-    if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory' || error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+    if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory'
+      || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
       return [];
     }
     throw error;
