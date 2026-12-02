@@ -303,7 +303,7 @@
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",
-      "tests": 5
+      "tests": 10
     },
     "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
       "lane": "e2e",
@@ -603,7 +603,7 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 17
+      "tests": 18
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",

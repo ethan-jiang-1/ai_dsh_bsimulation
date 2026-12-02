@@ -9,14 +9,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GrammarError, RULE } from './document.mjs';
-import { assertContainedPath, assertRealPath } from './paths.mjs';
+import { archivedReplacementHint, assertContainedPath, assertRealPath } from './paths.mjs';
 
 function tempFor(file) {
   return `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
 }
 
+/** Refuse to recreate a missing/archived case root directory on late writes. */
+function assertExistingRootDir(rootDir, options = {}) {
+  if (options?.createRoot === true) return;
+  const resolved = path.resolve(rootDir);
+  let stat;
+  try {
+    stat = fs.lstatSync(resolved);
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(resolved);
+      throw new Error(archived ?? `case root directory does not exist: ${resolved}`);
+    }
+    throw error;
+  }
+  if (!stat.isDirectory()) {
+    throw new Error(`case root is not a directory: ${resolved}`);
+  }
+}
+
 /** G17/G18/G19: atomic single-document write inside `rootDir`. */
 export function writeAtomic(rootDir, targetFile, content, options = {}) {
+  assertExistingRootDir(rootDir, options);
   const { target } = assertContainedPath(rootDir, targetFile, {
     rejectSymlinks: options.rejectSymlinks ?? true,
   });
@@ -39,6 +59,7 @@ export function writeAtomic(rootDir, targetFile, content, options = {}) {
 
 /** G17/G18/G20: transactional multi-document write inside `rootDir`. */
 export function writeTransaction(rootDir, entries, deps = {}) {
+  assertExistingRootDir(rootDir, deps);
   const rename = deps.rename ?? fs.renameSync;
   const rejectSymlinks = deps.rejectSymlinks ?? true;
   const plans = entries.map((entry) => {
@@ -100,6 +121,7 @@ export function writeTransaction(rootDir, entries, deps = {}) {
 
 /** G17/G18/G19: contained append inside `rootDir` (for append-only ledgers/logs). */
 export function appendContained(rootDir, targetFile, content, options = {}) {
+  assertExistingRootDir(rootDir, options);
   const { target } = assertContainedPath(rootDir, targetFile, {
     rejectSymlinks: options.rejectSymlinks ?? true,
   });

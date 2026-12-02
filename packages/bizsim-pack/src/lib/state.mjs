@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
 import { packIdentity } from './pack-id.mjs';
+import { archivedReplacementHint } from './paths.mjs';
 import { writeAtomic, writeTransaction } from './write.mjs';
 import { caseFiles } from './read.mjs';
 
@@ -114,6 +115,8 @@ export function readState(runDir) {
   const file = statePath(runDir);
   const files = caseFiles(runDir);
   if (!files.exists(file)) {
+    const archived = archivedReplacementHint(runDir);
+    if (archived) throw new Error(archived);
     throw new Error(`state.json missing in ${runDir}`);
   }
   const state = JSON.parse(files.read(file));
@@ -402,6 +405,10 @@ export function withLock(runDir, fn) {
     try {
       publishExclusiveToken(lock, token);
     } catch (error) {
+      if (error.code === 'ENOENT') {
+        const archived = archivedReplacementHint(dir);
+        if (archived) throw new Error(archived);
+      }
       if (error.code !== 'EEXIST') throw error;
       reclaimStaleLock(lock);
       if (Date.now() > deadline) {

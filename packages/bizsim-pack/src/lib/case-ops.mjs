@@ -4,13 +4,14 @@ import path from 'node:path';
 import { GrammarError, RULE } from './document.mjs';
 import { packIdentity } from './pack-id.mjs';
 import {
+  archivedReplacementHint,
   assertCaseTarget,
   assertOutputOutsideCase,
   assertRealPath,
   assertRunSetChild,
   insidePath,
 } from './paths.mjs';
-import { nowIso } from './state.mjs';
+import { nowIso, withLock } from './state.mjs';
 import { parseJsonObject } from './read.mjs';
 import { isDirectoryPath } from './workspace.mjs';
 
@@ -252,11 +253,14 @@ export function withCaseMove(options, fn) {
     checkCaseTarget = false,
     checkRunSetChild = false,
     allowExistingEmptyDir = false,
+    lockSource = false,
   } = options;
 
   const resolvedSource = source ? path.resolve(source) : null;
   if (resolvedSource) {
     if (!isDirectoryPath(resolvedSource)) {
+      const archived = archivedReplacementHint(resolvedSource);
+      if (archived) throw new Error(archived);
       throw new Error(sourceMissingMessage ?? `case not found: ${resolvedSource}`);
     }
     assertRealPath(sourceAnchor, resolvedSource, { label: sourceLabel });
@@ -279,7 +283,8 @@ export function withCaseMove(options, fn) {
     }
   }
 
-  return fn({ source: resolvedSource, target: resolvedTarget, targetExists });
+  const payload = { source: resolvedSource, target: resolvedTarget, targetExists };
+  return lockSource && resolvedSource ? withLock(resolvedSource, () => fn(payload)) : fn(payload);
 }
 
 /**

@@ -11,10 +11,15 @@ import {
   writeKernelFile,
 } from './case-ops.mjs';
 import { appendCheckLog } from './ledger.mjs';
-import { readState, withLock } from './state.mjs';
+import { readState } from './state.mjs';
 
 const ARCHIVE_DIR = '.archive';
 const SIDECAR_SCHEMA = 1;
+
+function removeCarriedLock(targetDir) {
+  const carried = path.join(targetDir, '.bsim.lock');
+  if (pathExists(carried)) removePathForce(carried);
+}
 
 function stamp() {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -32,12 +37,13 @@ function sidecarFor(archivedDir) {
 export const AUDIT_FILE = '_audit.jsonl';
 
 /** Move a case under <root>/.archive; reversible and non-destructive. */
-export function archiveCase(caseDir, { yes = false } = {}) {
+export function archiveCase(caseDir, { yes = false, deps = /** @type {{ renameDirWithRollback?: typeof renameDirWithRollback }} */ ({}) } = {}) {
   if (yes !== true) throw new Error('refusing to archive without --yes');
   const resolved = path.resolve(caseDir);
   if (isArchivedDir(resolved)) throw new Error(`case is already archived: ${resolved}`);
   const root = path.dirname(resolved);
   const archiveDir = path.join(root, ARCHIVE_DIR);
+  const moveDir = deps.renameDirWithRollback ?? renameDirWithRollback;
 
   return withCaseMove(
     {
@@ -47,10 +53,11 @@ export function archiveCase(caseDir, { yes = false } = {}) {
       target: path.join(archiveDir, `${path.basename(resolved)}__pending`),
       targetAnchor: root,
       targetLabel: 'archive destination',
+      lockSource: true,
     },
-    ({ source }) => withLock(source, () => {
-      // Join the writer's lock instead of sampling it: the gap between "no lock
-      // file" and the rename is exactly where a writer commits half a transition.
+    ({ source }) => {
+      // Join the writer's lock via withCaseMove instead of sampling it: the gap
+      // between "no lock file" and the rename splits one state transition in half.
       const state = readState(source);
       const archiveExisted = pathExists(archiveDir);
       ensurePrivateDir(archiveDir, 0o700);
@@ -70,7 +77,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
         archived_at: new Date().toISOString(),
       }, null, 2)}\n`, 0o600);
       try {
-        renameDirWithRollback(
+        moveDir(
           source,
           target,
           () => appendCheckLog(target, 'archive', true, `to=.archive/${name}`),
@@ -81,13 +88,13 @@ export function archiveCase(caseDir, { yes = false } = {}) {
         if (!archiveExisted) removeDirIfEmpty(archiveDir);
         if (error.message.includes('rollback failed')) throw error;
         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
+      } finally {
+        // The lock file moved with the bundle. Removing it in finally guarantees
+        // even a rollback-failed throw never leaves a locked archive behind.
+        removeCarriedLock(target);
       }
-      // The lock file moved with the bundle. Its owner can never clean it up at
-      // the old path, so a moved case would stay "locked" forever.
-      const carried = path.join(target, '.bsim.lock');
-      if (pathExists(carried)) removePathForce(carried);
       return { from: source, to: target, sidecar, runId: state.run_id };
-    }),
+    },
   );
 }
 
@@ -102,6 +109,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
       sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
       sourceLabel: 'restore source',
       sourceMissingMessage: `archived case not found: ${resolved}`,
+      lockSource: true,
     },
     ({ source }) => {
       if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
@@ -135,6 +143,8 @@ export function restoreCase(archivedDir, { to = null } = {}) {
           } catch (error) {
             if (error.message.includes('rollback failed')) throw error;
             throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
+          } finally {
+            removeCarriedLock(target);
           }
           removePathForce(sidecarFile);
           return { from: source, to: target, runId: state.run_id };
@@ -160,6 +170,7 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
       sourceAnchor: isArchivedDir(resolved) ? runsRoot : path.dirname(resolved),
       sourceLabel: 'purge source',
       sourceMissingMessage: `archived case not found: ${resolved}`,
+      lockSource: true,
     },
     ({ source }) => {
       if (!isArchivedDir(source)) throw new Error(`refusing to purge a non-archived case: ${source}`);

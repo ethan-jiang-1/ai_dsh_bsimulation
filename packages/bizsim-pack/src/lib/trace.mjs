@@ -13,7 +13,7 @@ import {
   sessionsRoot,
   summarizeSessionLog,
 } from './session-log.mjs';
-import { mutateState, readState } from './state.mjs';
+import { mutateState, readState, withLock } from './state.mjs';
 import { caseFiles, finalFile, readJsonObject } from './read.mjs';
 
 /** One owner, one error: the fast check and the locked repeat share it. */
@@ -449,7 +449,7 @@ export function childSessionsForRun(runDir, leadSessionId) {
 }
 
 export function writeTrace(runDir) {
-  return writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir)));
+  return withLock(runDir, () => writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir))));
 }
 
 /**

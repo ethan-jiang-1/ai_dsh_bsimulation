@@ -291,3 +291,30 @@ export function assertCaseRoot(dir) {
   }
   return target;
 }
+
+/**
+ * If `caseDir` no longer exists at its original path, check whether a matching
+ * archived copy lives under `<parent>/.archive` and return a readable refusal.
+ * Returns `null` for paths that were never archived so ordinary not-found errors stay intact.
+ */
+export function archivedReplacementHint(caseDir) {
+  const resolved = path.resolve(caseDir);
+  const parent = path.dirname(resolved);
+  if (path.basename(parent) === '.archive') return null;
+  const archiveDir = path.join(parent, '.archive');
+  let entries;
+  try {
+    entries = fs.readdirSync(archiveDir, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES') return null;
+    throw error;
+  }
+  const prefix = `${path.basename(resolved)}__`;
+  const matches = entries
+    .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && entry.name.startsWith(prefix))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+  if (matches.length === 0) return null;
+  return `case was archived to ${path.join(archiveDir, matches[0])} (see .archive): ${resolved}`;
+}

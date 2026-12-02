@@ -1,43 +1,41 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: case-move-lock-and-archive-refusal
 ---
 
 # BUG-359: a writer or a second archive that loses the bundle to an archive gets a raw ENOENT, not a readable refusal
 
 ## 症状
 
-<!-- 观察到的输出 vs 契约要求的输出；引用被违反的 spec/CHARTER/test 行。不在此处诊断。 -->
+并发 `bsim archive` 移走案件目录后，落后的 writer（`withLock` / `readState`）或第二个 `bsim archive`（`withCaseMove`）收到裸 `ENOENT: no such file or directory` 或 `state.json missing`，未提示该案件已被归档至 `.archive`（违反 `CHARTER.md` §5 可诊断错误与 `run/protocol::A case move joins the writer lock`）。
 
 ## 根因
 
-**触发**：writer 或第二个 `bsim archive` 在目标 bundle 已被搬走后继续写入。
-
-**机制**：`state.mjs::withLock` 在 `fs.writeFileSync(lock, token, { wx })` 失败时依赖 `readLockToken(lock)` 判断锁主；bundle 已被 rename 走时 `<run>/.bsim.lock` 的父目录不存在，`open` 抛裸 `ENOENT … open '<run>/.bsim.lock'`。`readState` 同样抛 `state.json missing in <run>`。两者都不说"案例已被归档"，也不指向 `<runs>/.archive`。
-
-**症状**：并发失败方看到 `ENOENT` 而不是"这个 case 已被归档，去 `.archive` 找"。
-
-**边界**：真正的缺文件错误（从未存在过的 run）必须保持现状；只有"路径在操作中途消失"这一格需要可读化。
-
-**证伪**：反向补丁把错误映射撤掉，回归必须红。
+- **trigger**：writer 或第二个 `bsim archive` 在目标 bundle 已被归档搬走后继续访问原路径。
+- **mechanism**：`state.mjs::withLock`（发布锁遇到 `ENOENT`）、`state.mjs::readState`（找不到 `state.json`）与 `case-ops.mjs::withCaseMove`（源目录不存在）在路径消失时均未检查 `<runs>/.archive` 中是否存在对应已归档目录，直接透出裸 `ENOENT` 或泛化缺失错误。
+- **owner**：`packages/bizsim-pack/src/lib/paths.mjs::archivedReplacementHint` 及调用方 `state.mjs`、`case-ops.mjs`。
+- **boundary**：从未存在过的 run（`.archive` 中无匹配归档）仍保持原有 `not found` / `state.json missing` 报错；正常写入路径不受影响。
+- **falsifier**：反向补丁撤回 `archivedReplacementHint` 映射，回归测试立即重新收到裸 `ENOENT` / 不含 `.archive` 提示而变红。
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+```sh
+node --test --test-name-pattern="a writer whose bundle was archived gets a readable refusal, not ENOENT" tests/cli/concurrency.e2e.mjs
+```
 
 ## 本该红的检查
 
-**并发入口**：`tests/cli/concurrency.e2e.mjs` 的 archive × writer 用例只断言归档成功，没有断言失败方的文案。
-- **可读性**：`state.mjs::readState` / `withLock` 的错误没有分类，`ENOENT` 与"案例已归档"无法区分。
+- **并发入口**：`tests/cli/concurrency.e2e.mjs` 的 archive × writer 用例只断言归档成功，没有断言失败方的文案。
+- **可读性**：`state.mjs::readState` / `withLock` 与 `case-ops.mjs::withCaseMove` 的错误没有分类，`ENOENT` 与"案例已归档"无法区分。
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: cluster
+- 共同契约: see BUG-358-restore-purge-bypass-writer-lock
+- 同组: BUG-358-restore-purge-bypass-writer-lock, BUG-359-concurrent-archive-failure-text-unreadable, BUG-360-archive-carried-lock-removal-not-exception-safe, BUG-387-archive-ghost-dir-from-unlocked-and-postlock-writers
+- 不并组: BUG-384/386/388/389 (CLI writer locks & TOCTOU)
 - 落地顺序: 1/1
 
 ## 修好判据
@@ -47,16 +45,46 @@ fix: none
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="a writer whose bundle was archived gets a readable refusal, not ENOENT" tests/cli/concurrency.e2e.mjs` -> FAIL (`AssertionError: expected readable archive refusal, got: bsim: state.json missing in ...`)
+- 后绿: 同一命令 -> pass (1/1); 5 套套件 79/79 pass
+- 变异: `pnpm backlog:prove-red BUG-359-concurrent-archive-failure-text-unreadable`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/state.mjs
++++ b/packages/bizsim-pack/src/lib/state.mjs
+@@ -3,7 +3,6 @@ import path from 'node:path';
+ import crypto from 'node:crypto';
+ import { deriveCompass } from './navigation.mjs';
+ import { packIdentity } from './pack-id.mjs';
+-import { archivedReplacementHint } from './paths.mjs';
+ import { writeAtomic, writeTransaction } from './write.mjs';
+ import { caseFiles } from './read.mjs';
+ 
+@@ -115,8 +114,6 @@ export function readState(runDir) {
+   const file = statePath(runDir);
+   const files = caseFiles(runDir);
+   if (!files.exists(file)) {
+-    const archived = archivedReplacementHint(runDir);
+-    if (archived) throw new Error(archived);
+     throw new Error(`state.json missing in ${runDir}`);
+   }
+   const state = JSON.parse(files.read(file));
+@@ -405,10 +402,6 @@ export function withLock(runDir, fn) {
+     try {
+       publishExclusiveToken(lock, token);
+     } catch (error) {
+-      if (error.code === 'ENOENT') {
+-        const archived = archivedReplacementHint(dir);
+-        if (archived) throw new Error(archived);
+-      }
+       if (error.code !== 'EEXIST') throw error;
+       reclaimStaleLock(lock);
+       if (Date.now() > deadline) {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 修复 change：`case-move-lock-and-archive-refusal`
+- 落地系统路径：`packages/bizsim-pack/src/lib/paths.mjs`、`packages/bizsim-pack/src/lib/state.mjs`、`packages/bizsim-pack/src/lib/case-ops.mjs`
+- 回归测试：`tests/cli/concurrency.e2e.mjs`
+- 删掉了哪份事实副本或调用者义务：引入单一归档位置探测器 `paths.mjs::archivedReplacementHint`，由 `state.mjs`、`case-ops.mjs` 与 `write.mjs` 统一调用，替代各处裸抛 `ENOENT`/`state.json missing`。

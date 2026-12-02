@@ -319,6 +319,30 @@ test('restore refuses a symlinked or non-object archive sidecar', () => {
   }
 });
 
+test('a throwing carried-lock removal still leaves no lock in the archive', () => {
+  const runDir = caseDir();
+  let movedTarget = null;
+  assert.throws(
+    () => archiveCase(runDir, {
+      yes: true,
+      deps: {
+        renameDirWithRollback(from, to) {
+          fs.renameSync(from, to);
+          movedTarget = to;
+          throw new Error(`archive moved the case to ${to} hit an audit error (injected); rollback failed: EACCES`);
+        },
+      },
+    }),
+    /rollback failed/,
+  );
+  assert.ok(movedTarget && fs.existsSync(movedTarget), 'moved archive directory must exist after injected rollback failure');
+  assert.equal(
+    fs.existsSync(path.join(movedTarget, '.bsim.lock')),
+    false,
+    'carried .bsim.lock must be removed in finally even when post-rename step throws',
+  );
+});
+
 
 test('a dead lock is reclaimed and never travels into the archive', () => {
   const runDir = caseDir();
