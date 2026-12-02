@@ -10,10 +10,10 @@ review_note: 已完成 HEAD 实图/实源诊断、vendor/dsh 103 槽位实源核
 # BizSim 决策工作台 UX/UI 深度调研与 DSH 原生能力实验：如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？
 
 > 问题：如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？
-> 消费者：[2026-11-28-bizsim-decision-studio-and-native-ux.md](../../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
-> 产出的卡：[2026-11-28-bizsim-decision-studio-and-native-ux.md](../../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
-> 结论：已通过 HEAD 源码与 14 张实景截图定位第一轮 UX 改造后的 7 项组件/视觉缺陷，并逐一实源核验 `vendor/dsh` 103 个槽位与扩展点（确认 `tool.call.toolview`、`ConvViewOwnerProps.openView` + `inputActions.setDraft`、`conversation.input.dock`、`sidebar.right.tab.document.actions` 与 `HoverCard`/`SegmentedControl`/`DisclosureRow` 为绿灯，同时避开已被占用的 `sidebar.toggle.badge` 与仅按后缀匹配的 `documentPreviews` 劫持陷阱）；5 项设计分叉全部定案并通过浏览器交互原型验证，收敛为 3 个有界 `cockpit` 变更，由待落地卡 [2026-11-28-bizsim-decision-studio-and-native-ux.md](../../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) 承接。
-> 归档：—
+> 消费者：[2026-11-28-bizsim-decision-studio-and-native-ux.md](../../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
+> 产出的卡：[2026-11-28-bizsim-decision-studio-and-native-ux.md](../../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
+> 结论：已通过 HEAD 源码与 14 张实景截图定位第一轮 UX 改造后的 7 项组件/视觉缺陷，并逐一实源核验 `vendor/dsh` 103 个槽位与扩展点（确认 `tool.call.toolview`、`ConvViewOwnerProps.openView` + `inputActions.setDraft`、`conversation.input.dock`、`sidebar.right.tab.document.actions` 与 `HoverCard`/`SegmentedControl`/`DisclosureRow` 为绿灯，同时避开已被占用的 `sidebar.toggle.badge` 与仅按后缀匹配的 `documentPreviews` 劫持陷阱）；5 项设计分叉全部定案并通过浏览器交互原型验证，收敛为 3 个有界 `cockpit` 变更，由待落地卡 [2026-11-28-bizsim-decision-studio-and-native-ux.md](../../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md) 承接（该卡 2026-11-28 已结并归档，三个变更均已归档）。
+> 归档：2026-12-02
 
 ## 材料
 
