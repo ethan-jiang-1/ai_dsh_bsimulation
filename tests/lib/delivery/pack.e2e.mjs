@@ -298,3 +298,32 @@ test('a brief the gate rejects renders as degraded, never as a clean page', () =
   assert.equal(clean.degraded, false);
   assert.ok(clean.markdown.includes('>50% of cases hold; -10% churn'), 'a legal value is byte-identical');
 });
+
+test('renderDecisionPack renders panel verdicts, provenance brief_digest, and integer ask.recommended', () => {
+  // BUG-415: panelAppendix must not shadow text(), footer must prefer provenance.brief_digest,
+  // and integer ask.recommended (including 0) must resolve to the option label.
+  const digest = 'a'.repeat(64);
+  const runDir = packRun({ language: 'zh' });
+  const briefPath = path.join(runDir, 'assessment/DECISION.json');
+  const brief = structuredClone(BRIEF);
+  brief.ask.recommended = 0;
+  brief.provenance = { source_basis_digest: 'b'.repeat(64), brief_digest: digest };
+  fs.writeFileSync(briefPath, `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+
+  const zhPack = renderDecisionPack(runDir);
+  assert.equal(zhPack.degraded, false);
+  assert.match(zhPack.markdown, /- finance：conditional（4\/5） — 现金时序有异议/,
+    'valid panel verdict must render lens, verdict, confidence, and dissent_note');
+  assert.doesNotMatch(zhPack.markdown, /- finance\.json：未提供/,
+    'valid panel verdict must not degrade via shadowed text()');
+  assert.match(zhPack.markdown, new RegExp(`指纹：${digest}`),
+    'footer digest must read provenance.brief_digest before source_basis_digest');
+  assert.match(zhPack.markdown, /- 推荐：采纳（附三个条件）/,
+    'integer ask.recommended=0 must resolve to option[0].label in zh');
+
+  const enDir = packRun({ language: 'en' });
+  fs.writeFileSync(path.join(enDir, 'assessment/DECISION.json'), `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+  const enPack = renderDecisionPack(enDir);
+  assert.match(enPack.markdown, /- Recommended: 采纳（附三个条件）/,
+    'integer ask.recommended=0 must resolve to option[0].label in en');
+});

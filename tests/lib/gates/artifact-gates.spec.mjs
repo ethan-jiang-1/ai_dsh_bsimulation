@@ -11,7 +11,8 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.mjs';
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
+import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { BP, at } from '../../helpers/paths.mjs';
 
 const bp = BP;
@@ -1065,4 +1066,47 @@ test('structure gate handles missing status line and malformed GOAL.md or RUN.md
   const res2 = runGate(runDir, 'structure');
   assert.equal(res2.ok, false);
   assert.match(res2.errors.join('; '), /status mismatch/);
+});
+
+test('structure gate requires PLAN.md and pev/c for multi-candidate comparison sets and renderDecisionPack includes candidate pev/c verdicts', () => {
+  // BUG-423: 2-candidate comparison set (active_candidate=null, comparison_round=1) at validated phase
+  const runDir = freshRun({ type: 'decision_review' });
+  writeFrame(runDir);
+  confirmFrame(runDir);
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '# Brief\n', 'utf8');
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  writeCandidate(runDir, 'C1');
+  writeCandidate(runDir, 'C2');
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass');
+  writePevLane(runDir, 'candidates/C2/pev/c', 1, 'pass');
+  mutateState(runDir, (state) => { state.phase = 'reviewed'; });
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: ['C1', 'C2'] });
+  mutateState(runDir, (state) => {
+    state.phase = 'validated';
+    state.active_candidate = null;
+    state.comparison_round = 1;
+    state.basis_digest = basisDigest(runDir);
+  });
+
+  // Pack must include candidate PEV-C lanes (candidates/C1/pev/c and candidates/C2/pev/c), not only pev/a
+  const pack = renderDecisionPack(runDir);
+  assert.match(pack.markdown, /candidates\/C1\/pev\/c/, 'pack Validation appendix must include C1 PEV-C');
+  assert.match(pack.markdown, /candidates\/C2\/pev\/c/, 'pack Validation appendix must include C2 PEV-C');
+
+  // Clean 2-candidate validated run passes structure gate
+  const clean = runGate(runDir, 'structure');
+  assert.equal(clean.ok, true, `clean 2-candidate validated run should pass structure: ${clean.errors.join('; ')}`);
+
+  // Removing candidates/C2/PLAN.md and candidates/C2/pev/c must FAIL structure gate even though active_candidate is null
+  fs.rmSync(path.join(runDir, 'candidates/C2/PLAN.md'));
+  fs.rmSync(path.join(runDir, 'candidates/C2/pev/c'), { recursive: true, force: true });
+  const missing = runGate(runDir, 'structure');
+  assert.equal(missing.ok, false, 'deleting multi-candidate PLAN.md and pev/c must fail structure gate');
+  assert.match(missing.errors.join('; '), /candidates\/C2\/PLAN\.md/);
+  assert.match(missing.errors.join('; '), /candidates\/C2\/pev\/c/);
 });

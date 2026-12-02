@@ -675,7 +675,7 @@
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
-      "tests": 21
+      "tests": 22
     },
     "tests/lib/delivery/publish.spec.mjs": {
       "lane": "spec",
@@ -727,7 +727,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 48
+      "tests": 49
     },
     "tests/lib/gates/bilingual-gates.spec.mjs": {
       "lane": "spec",
@@ -735,7 +735,7 @@
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
-      "tests": 37
+      "tests": 38
     },
     "tests/lib/gates/candidate-plan.e2e.mjs": {
       "lane": "e2e",

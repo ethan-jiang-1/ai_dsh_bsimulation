@@ -719,4 +719,40 @@ test('brief render avoids double route prefix, contradictory decisions recorded,
   assert.equal(fresh.ok, true, fresh.errors.join('; '));
 });
 
+test('brief validation and renderer preserve numeric threshold including zero and reject out-of-bounds integer ask.recommended', () => {
+  // BUG-416 #1 & #2: numeric threshold (including 0 and 850) must validate on stress_test/decision_review
+  // and render as "0" instead of "not computed"
+  const runDir = freshRun({ type: 'stress_test' });
+  const brief = sampleBrief(runDir);
+  brief.change[0].threshold = 0;
+  brief.change[0].verification_step = '';
+  assert.deepEqual(validateBrief(brief, { runType: 'stress_test' }).errors, [],
+    'numeric threshold 0 must pass stress_test validation');
+  assert.deepEqual(validateBrief(brief, { runType: 'decision_review' }).errors, [],
+    'numeric threshold 0 must pass decision_review validation');
+
+  const renderedZero = renderBriefText(brief, '0'.repeat(64));
+  assert.match(renderedZero, /\|\s*0\s*\|/, 'numeric threshold 0 must render as 0, not "not computed"');
+  assert.doesNotMatch(renderedZero, /not computed/, 'numeric threshold 0 must not become "not computed"');
+
+  const brief850 = structuredClone(brief);
+  brief850.change[0].threshold = 850;
+  assert.deepEqual(validateBrief(brief850, { runType: 'stress_test' }).errors, [],
+    'numeric threshold 850 must pass stress_test validation');
+
+  // BUG-416 #3: out-of-bounds integer ask.recommended (-1, 99, options.length) must fail validation,
+  // while valid integer index 0 passes
+  const validIdx = structuredClone(brief);
+  validIdx.ask.recommended = 0;
+  assert.deepEqual(validateBrief(validIdx, { runType: 'stress_test' }).errors, [],
+    'in-bounds integer ask.recommended=0 must pass validation');
+
+  for (const badIdx of [-1, brief.ask.options.length, 99]) {
+    const oob = structuredClone(brief);
+    oob.ask.recommended = badIdx;
+    assert.match(validateBrief(oob, { runType: 'stress_test' }).errors.join('; '), /ask\.recommended/,
+      `out-of-bounds integer ask.recommended=${badIdx} must fail validation`);
+  }
+});
+
 

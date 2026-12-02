@@ -179,11 +179,11 @@ function evidenceAppendix(runDir, c) {
 
 function scenarioAppendix(runDir, c) {
   const files = caseFiles(runDir);
-  const text = caseText(files, 'scenarios/SCENARIOS.md');
-  if (text === null) return [`- ${c.notProvided}`];
+  const raw = caseText(files, 'scenarios/SCENARIOS.md');
+  if (raw === null) return [`- ${c.notProvided}`];
   let rows = [];
   try {
-    rows = unfencedText(parseDocument(text)).split('\n').filter((row) => row.trim()).slice(0, 8);
+    rows = unfencedText(parseDocument(raw)).split('\n').filter((row) => row.trim()).slice(0, 8);
   } catch {
     return [`- ${c.notProvided}`];
   }
@@ -198,13 +198,17 @@ function panelAppendix(runDir, c) {
   if (!files.exists(dir)) return [`- ${c.notProvided}`];
   const lines = [];
   for (const name of files.list(dir).filter((item) => item.endsWith('.json')).sort()) {
-    const text = caseText(files, `${dir}/${name}`);
+    const raw = caseText(files, `${dir}/${name}`);
     try {
-      const verdict = JSON.parse(text);
+      const verdict = JSON.parse(raw);
+      if (!verdict || typeof verdict !== 'object' || Array.isArray(verdict)) {
+        lines.push(`- ${name}${c.separator}${c.notProvided}`);
+        continue;
+      }
       const confidence = verdict.confidence === null || verdict.confidence === undefined
         ? c.notProvided
         : `${verdict.confidence}/5`;
-      lines.push(`- ${text(verdict.lens, name.replace(/\.json$/, ''))}${c.separator}${text(verdict.verdict, c.notProvided)}${c.paren(confidence)}${verdict.dissent_note ? ` — ${verdict.dissent_note}` : ''}`);
+      lines.push(`- ${text(verdict.lens, name.replace(/\.json$/, ''))}${c.separator}${text(verdict.verdict, c.notProvided)}${c.paren(confidence)}${verdict.dissent_note ? ` — ${scalar(verdict.dissent_note)}` : ''}`);
     } catch {
       lines.push(`- ${name}${c.separator}${c.notProvided}`);
     }
@@ -212,31 +216,48 @@ function panelAppendix(runDir, c) {
   return lines.length ? lines : [`- ${c.notProvided}`];
 }
 
+function latestLaneVerdict(files, dir) {
+  if (!files.exists(dir) || files.kind(dir) !== 'dir') return null;
+  let best = null;
+  for (const name of files.list(dir).filter((item) => /^iter-\d+$/.test(item))) {
+    const raw = caseText(files, `${dir}/${name}/VALIDATE.md`);
+    if (raw === null) continue;
+    let rawVerdict = null;
+    try {
+      rawVerdict = topHeaderValue(raw, 'validation_verdict');
+    } catch {
+      rawVerdict = null;
+    }
+    if (!rawVerdict) continue;
+    const candidate = { dir, iteration: name, verdict: rawVerdict.split(/\s+/)[0].toLowerCase() };
+    const rank = (item) => Number(item.iteration.slice(5));
+    if (!best || rank(candidate) > rank(best)) best = candidate;
+  }
+  return best;
+}
+
 function validationAppendix(runDir, c) {
   const files = caseFiles(runDir);
-  let best = null;
-  for (const lane of ['a', 'c']) {
-    const dir = `pev/${lane}`;
-    if (!files.exists(dir)) continue;
-    for (const name of files.list(dir).filter((item) => /^iter-\d+$/.test(item))) {
-      const file = `${dir}/${name}/VALIDATE.md`;
-      const text = caseText(files, file);
-      if (text === null) continue;
-      let rawVerdict = null;
-      try {
-        rawVerdict = topHeaderValue(text, 'validation_verdict');
-      } catch {
-        rawVerdict = null;
-      }
-      if (!rawVerdict) continue;
-      const candidate = { lane, iteration: name, verdict: rawVerdict.split(/\s+/)[0].toLowerCase() };
-      const rank = (item) => Number(item.iteration.slice(5));
-      if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
+  const lanes = ['pev/a', 'pev/c'];
+  if (files.exists('candidates') && files.kind('candidates') === 'dir') {
+    for (const candidate of files.list('candidates').sort()) {
+      if (/^[A-Za-z0-9_-]+$/.test(candidate)) lanes.push(`candidates/${candidate}/pev/c`);
     }
   }
-  return best
-    ? [`- ${best.iteration}${c.paren(`pev/${best.lane}`)}${c.separator}${best.verdict}`]
-    : [`- ${c.notProvided}`];
+  const lines = [];
+  for (const laneDir of lanes) {
+    const best = latestLaneVerdict(files, laneDir);
+    if (best) lines.push(`- ${best.iteration}${c.paren(best.dir)}${c.separator}${best.verdict}`);
+  }
+  return lines.length ? lines : [`- ${c.notProvided}`];
+}
+
+function recommendedLabel(ask, c) {
+  const rec = ask?.recommended;
+  if (Number.isInteger(rec) && rec >= 0 && Array.isArray(ask?.options) && rec < ask.options.length) {
+    return text(ask.options[rec]?.label, String(rec));
+  }
+  return text(rec, c.notProvided);
 }
 
 /** The FINAL label every page variant shares: a symlinked FINAL reads as absent. */
@@ -253,7 +274,11 @@ function footer(runDir, state, brief, c) {
     line('FINAL', finalLabel(runDir, c), c),
     line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
     line(c.asOf, text(state.updated_at, c.notProvided), c),
-    line(c.digest, text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest, c.notProvided)), c),
+    line(
+      c.digest,
+      text(brief?.provenance?.brief_digest, text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest, c.notProvided))),
+      c,
+    ),
   ];
 }
 
@@ -352,7 +377,7 @@ export function renderDecisionPack(runDir) {
     '',
     ...(ask.options ?? []).map((option, index) => `${index + 1}. ${text(option.label, c.notProvided)}${option.consequence ? ` — ${option.consequence}` : ''}`),
     '',
-    line(c.recommended, text(ask.recommended, c.notProvided), c),
+    line(c.recommended, recommendedLabel(ask, c), c),
     '',
     `## ${c.review}`,
     '',

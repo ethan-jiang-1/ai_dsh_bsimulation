@@ -167,6 +167,10 @@ function validateCrux(crux, runType, fail) {
   }
 }
 
+function hasFiniteOrText(value) {
+  return (typeof value === 'number' && Number.isFinite(value)) || Boolean(text(value));
+}
+
 function validateChange(change, runType, fail) {
   if (change.length === 0) fail('change', 'needs at least one row');
   const variables = new Set();
@@ -178,7 +182,7 @@ function validateChange(change, runType, fail) {
     if (variables.has(text(item.variable))) fail(`${where}.variable`, 'repeats another row');
     variables.add(text(item.variable));
     if (item.not_computed === true && !text(item.reason)) fail(`${where}.reason`, 'a not_computed row needs a reason');
-    if (runType !== 'quick_review' && !text(item.threshold) && !text(item.verification_step)) {
+    if (runType !== 'quick_review' && !hasFiniteOrText(item.threshold) && !text(item.verification_step)) {
       fail(`${where}.threshold`, 'a stress_test/decision_review row needs a threshold or a verification step');
     }
   }
@@ -253,7 +257,8 @@ function validateAsk(ask, fail) {
     || (typeof recommended === 'string' && recommended.trim() === '');
   if (!noRecommendation) {
     const labels = options.map((option) => text(option?.label));
-    if (!labels.includes(text(recommended)) && !Number.isInteger(recommended)) {
+    const validIndex = Number.isInteger(recommended) && recommended >= 0 && recommended < options.length;
+    if (!labels.includes(text(recommended)) && !validIndex) {
       fail('ask.recommended', 'must name an option label or index');
     }
   }

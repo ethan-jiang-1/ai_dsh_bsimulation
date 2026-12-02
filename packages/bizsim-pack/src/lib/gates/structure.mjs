@@ -2,6 +2,7 @@ import path from 'node:path';
 import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
 import { keyLines, parseDocument } from '../document.mjs';
+import { comparisonSet } from '../decisions.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 import { postureSummary } from '../posture.mjs';
@@ -144,7 +145,20 @@ function hasIteration(files, dir) {
   return files.list(dir).some((name) => /^iter-\d+$/.test(name));
 }
 
-function v8Required(state) {
+function structureCandidates(runDir, state) {
+  let set = null;
+  if (runDir) {
+    try {
+      set = comparisonSet(runDir);
+    } catch {
+      set = null;
+    }
+  }
+  if (set && set.length > 0 && (state.comparison_round ?? 0) >= 1) return set;
+  return state.active_candidate ? [state.active_candidate] : [];
+}
+
+function v8Required(state, runDir) {
   const required = [...V8_BASE];
   const index = PHASE_ORDER.indexOf(state.phase);
   if (index >= PHASE_ORDER.indexOf('basis')) {
@@ -166,11 +180,12 @@ function v8Required(state) {
       required.push('panel/RUBRIC.md', 'panel/brief.md', 'panel/verdicts');
     }
   }
-  if (index >= PHASE_ORDER.indexOf('candidates') && state.active_candidate) {
-    required.push(`candidates/${state.active_candidate}/PLAN.md`);
+  const candidates = structureCandidates(runDir, state);
+  if (index >= PHASE_ORDER.indexOf('candidates')) {
+    for (const candidate of candidates) required.push(`candidates/${candidate}/PLAN.md`);
   }
-  if (index >= PHASE_ORDER.indexOf('validated') && state.active_candidate) {
-    required.push(`candidates/${state.active_candidate}/pev/c`);
+  if (index >= PHASE_ORDER.indexOf('validated')) {
+    for (const candidate of candidates) required.push(`candidates/${candidate}/pev/c`);
   }
   if (state.phase === 'closed') required.push('deliverables/FINAL.md');
   return required;
@@ -186,7 +201,7 @@ export function checkStructure(runDir) {
     errors.push(`state: ${error.message}`);
   }
   const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
-  const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
+  const required = v8 ? v8Required(state, runDir) : LEGACY_REQUIRED;
   // "Exists" must mean "is a regular file": a directory (or another entry type)
   // at a required path would either crash the next read or silently pass.
   const wrongType = [];

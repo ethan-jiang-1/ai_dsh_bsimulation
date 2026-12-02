@@ -125,8 +125,11 @@ function cell(value) {
 function renderChange(brief) {
   const rows = array(brief.change).map((item) => {
     const current = item.current ?? item.baseline ?? 'not stated';
+    const threshold = (typeof item.threshold === 'number' && Number.isFinite(item.threshold))
+      ? String(item.threshold)
+      : (text(item.threshold) || 'not computed');
     const source = text(item.source) || array(item.refs).join(', ') || text(item.reason) || 'not stated';
-    return `| ${cell(item.variable)} | ${cell(current)} | ${cell(item.threshold || 'not computed')} | ${cell(item.effect)} | ${cell(item.unit)} | ${cell(item.period)} | ${cell(source)} |`;
+    return `| ${cell(item.variable)} | ${cell(current)} | ${cell(threshold)} | ${cell(item.effect)} | ${cell(item.unit)} | ${cell(item.period)} | ${cell(source)} |`;
   });
   return ['| variable | current | threshold | effect | unit | period | source |', '|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
