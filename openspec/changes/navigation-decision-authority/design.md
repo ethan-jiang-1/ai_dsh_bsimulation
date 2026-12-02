@@ -17,7 +17,7 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| `BUG-357` | `nextAction`/`phaseSkill`/`deriveCompass` on a `blocked` run or a `decision_review` `reviewed` run with `reviewRoute='candidates'` and legacy `candidateDisposition` | Advises `block_disposition block` or H2/`deliver` when the writer refuses both | `tests/lib/run/navigation.spec.mjs :: a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed` |
+| `BUG-357` | `nextAction`/`phaseSkill`/`deriveCompass` on a `blocked` run or a `decision_review` `reviewed` run with `reviewRoute='candidates'` and legacy `candidateDisposition` | Advises `block_disposition block` or H2/`deliver` when the writer refuses both | `tests/lib/run/navigation.e2e.mjs :: a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed` |
 
 1. **Acyclic single owner (`decisions.mjs` + `ledger.mjs` re-export):**
    - Move `DECISION_OPTIONS`, `DECISION_PHASES`, `dispositionPhaseRejection`, and `decisionRejection` into `packages/bizsim-pack/src/lib/decisions.mjs` and re-export them from `packages/bizsim-pack/src/lib/ledger.mjs`.

@@ -871,11 +871,7 @@
     },
     "tests/lib/run/navigation.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
-    },
-    "tests/lib/run/navigation.spec.mjs": {
-      "lane": "spec",
-      "tests": 1
+      "tests": 11
     },
     "tests/lib/run/on-demand.e2e.mjs": {
       "lane": "e2e",

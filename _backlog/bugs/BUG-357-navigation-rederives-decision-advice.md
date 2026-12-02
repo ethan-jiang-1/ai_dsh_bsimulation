@@ -27,7 +27,7 @@ fix: navigation-decision-authority
 ## 复现
 
 ```sh
-node --test --test-name-pattern="a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed" tests/lib/run/navigation.spec.mjs
+node --test --test-name-pattern="a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed" tests/lib/run/navigation.e2e.mjs
 ```
 
 ## 本该红的检查
@@ -44,12 +44,12 @@ node --test --test-name-pattern="a blocked run never advises block_disposition b
 
 ## 修好判据
 
-- 永久回归: tests/lib/run/navigation.spec.mjs :: a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed
+- 永久回归: tests/lib/run/navigation.e2e.mjs :: a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed
 - 边界: `nextAction` 的六个 phase 文案与 `phaseSkill` 的映射必须保持；resume/supersede 仍须被建议。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed" tests/lib/run/navigation.spec.mjs` -> FAIL (`AssertionError: actual 'Record block_disposition block|resume|supersede.' did not match /block_disposition\s+resume\|supersede/`)
+- 先红: `node --test --test-name-pattern="a blocked run never advises block_disposition block, and a candidates-route H2 is never advised at reviewed" tests/lib/run/navigation.e2e.mjs` -> FAIL (`AssertionError: actual 'Record block_disposition block|resume|supersede.' did not match /block_disposition\s+resume\|supersede/`)
 - 后绿: 同一命令 -> pass (1/1); `navigation.e2e.mjs`, `module-surface.spec.mjs`, `review-route.spec.mjs`, `human-control.e2e.mjs` 34/34 pass
 - 变异: `pnpm backlog:prove-red BUG-357-navigation-rederives-decision-advice`（反向补丁见下）
 
@@ -128,6 +128,6 @@ node --test --test-name-pattern="a blocked run never advises block_disposition b
 
 - 修复 change：`navigation-decision-authority`
 - 落地系统路径：`packages/bizsim-pack/src/lib/decisions.mjs`、`packages/bizsim-pack/src/lib/ledger.mjs`、`packages/bizsim-pack/src/lib/navigation.mjs`
-- 回归测试：`tests/lib/run/navigation.spec.mjs`、`tests/lib/run/navigation.e2e.mjs`、`tests/contracts/module-surface.spec.mjs`
+- 回归测试：`tests/lib/run/navigation.e2e.mjs`、`tests/lib/run/navigation.e2e.mjs`、`tests/contracts/module-surface.spec.mjs`
 - 删掉了哪份事实副本或调用者义务：删除 `navigation.mjs` 中手写的 `block|resume|supersede` 与 `reviewed` 下无条件 `candidateDisposition -> deliver/H2/closed` 判断，统一经无环的 `decisions.mjs::decisionRejection` 询问写者接受集（`ledger.mjs` 保持导出面不变）。
 - 已扫同类位置（有意留外）：`packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（`:134`）与 `packages/bizsim-pack/scripts/bsim/commands/ledger.mjs`（`:68`）在 pending `BLOCK REQUEST` 提示中仍静态打印 `block_disposition block|resume|supersede`，属 CLI 反馈提示而非 `navigation.mjs` 指南针派生，不在本 solo 卡范围内。
