@@ -85,35 +85,6 @@ node --test --test-name-pattern="brief and plan gates accept concrete English pr
    // A cell that just repeats its column name is a placeholder, not a value.
    return key !== '' && trimmed.toLowerCase() === key.toLowerCase();
  }
---- a/packages/bizsim-pack/src/lib/gates/plan.mjs
-+++ b/packages/bizsim-pack/src/lib/gates/plan.mjs
-@@ -1,6 +1,5 @@
- import path from 'node:path';
- import { caseFiles } from '../read.mjs';
--import { isPlaceholderText } from '../document.mjs';
- import { headerValue, sectionBody, sectionTable } from '../md.mjs';
- import { comparisonSet } from '../decisions.mjs';
- import { readState } from '../state.mjs';
-@@ -21,15 +20,13 @@ export const TABLES = {
-   'Dependencies And Preconditions': { level: 'candidate', columns: ['dependency', 'owner', 'needed_by', 'fallback'] },
- };
- 
--const INLINE_PLACEHOLDER = /\b(?:tbd|todo)\b/i;
--const UNKNOWN_LEAD = /^(?:unknown(?=$|\b)|未知(?=$|[\s—–\-:：,，;；.。]))/i;
--const HAS_OWNER = /(?:\bowner|负责人)\s*[:：]/i;
--const HAS_ROUTE = /(?:\broute|路径|验证路径)\s*[:：]/i;
-+const PLACEHOLDER = /(^|\b)(tbd|todo|as needed|pending|n\/a)(\b|$)/i;
- 
- function badCell(value) {
-   const text = String(value ?? '').trim();
--  if (isPlaceholderText(text)) return true;
--  if (INLINE_PLACEHOLDER.test(text)) return true;
--  if (UNKNOWN_LEAD.test(text)) return !(HAS_OWNER.test(text) && HAS_ROUTE.test(text));
-+  if (text === '' || text === '-') return true;
-+  if (PLACEHOLDER.test(text)) return true;
-+  if (/^unknown\b/i.test(text)) return !(/\bowner:/i.test(text) && /\broute:/i.test(text));
-   return false;
- }
 ```
 
 ## 修复关联

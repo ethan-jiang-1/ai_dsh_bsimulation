@@ -55,8 +55,7 @@ node --test --test-name-pattern="panel gate rejects English false unanimity, acc
 ```diff
 --- a/packages/bizsim-pack/src/lib/gates/panel.mjs
 +++ b/packages/bizsim-pack/src/lib/gates/panel.mjs
-@@ -48,16 +48,14 @@ function checkBrief(text, runId = null) {
- export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
+@@ -49,13 +49,12 @@ export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'
  
 -/** The content of one report: all real grammar section lines or a document-header key. */
 +/** The content of one report: a real grammar section or a document-header key. */
