@@ -51,7 +51,8 @@
   - BUG-337 `assert.equal(pendingHitl(...), null)` → actual `frame_run` at intake
   - BUG-355 `assert.equal(pendingBlockRequest(...), null)` → actual `'blocked: demo'`
   - BUG-354 `oracle passed a decision the writer refuses: []` 与 `oracle wrongfully rejected an acceptable legacy ask`
-- 未执行的检查: none
+- 未执行的检查:
+  - `tests/checks/release/artifact-manifest.test.mjs` 仍红：artifact 记录停在 `da6c411e`，早于本卡。在 `dd4f9bc7`（本 change 之前）的 worktree 里复跑同样红，属既有发布记录漂移，不在本卡范围；需要一次 `pnpm export-dist` 由发布动作处理。
 
 ## Deviation Register
 
