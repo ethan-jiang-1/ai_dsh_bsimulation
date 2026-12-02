@@ -61,8 +61,8 @@ function pad(size) {
   return (BLOCK - (size % BLOCK)) % BLOCK;
 }
 
-/** Write a deterministic USTAR archive. `entries` is [{path, data}] in final order. */
-export function writeTar(outFile, entries) {
+/** Build a deterministic USTAR archive buffer. `entries` is [{path, data}] in final order. */
+export function buildTar(entries) {
   const chunks = [];
   let total = 0;
   for (const entry of entries) {
@@ -74,11 +74,17 @@ export function writeTar(outFile, entries) {
     chunks.push(headerFor(entry.path, data.length), data, Buffer.alloc(pad(data.length), 0));
   }
   chunks.push(Buffer.alloc(BLOCK * 2, 0));
+  return Buffer.concat(chunks);
+}
+
+/** Write a deterministic USTAR archive. `entries` is [{path, data}] in final order. */
+export function writeTar(outFile, entries) {
+  const data = buildTar(entries);
   const file = path.resolve(outFile);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
   try {
-    fs.writeFileSync(tmp, Buffer.concat(chunks), { mode: 0o600 });
+    fs.writeFileSync(tmp, data, { mode: 0o600 });
     fs.renameSync(tmp, file);
     fs.chmodSync(file, 0o600);
   } finally {

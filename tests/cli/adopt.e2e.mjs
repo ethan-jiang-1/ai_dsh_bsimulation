@@ -63,14 +63,14 @@ test('adopt refuses an occupied target and a non-run source', () => {
 test('a failed adopt leaves a fresh workspace without runs', () => {
   const base = tmp();
   const run = makeRun(base);
-  // A file the copy filter removes makes verification fail after the run set
-  // is already created; the failed command must not leave `runs/.gitignore`.
-  fs.writeFileSync(path.join(run, '.bsim.lock'), 'held\n', 'utf8');
+  // A symlink inside the source makes copyCaseInto fail after ensureRunsDir has
+  // created `runs/.gitignore`; the failed command must roll back `runs/`.
+  fs.symlinkSync(path.join(run, 'state.json'), path.join(run, 'alias.json'));
   const ws = path.join(base, 'project');
   fs.mkdirSync(ws);
   const failed = bsim(['adopt', run, '--workspace', ws]);
   assert.equal(failed.status, 2);
-  assert.match(failed.stderr, /copy verification failed/);
+  assert.match(failed.stderr, /symlink/);
   assert.equal(fs.existsSync(path.join(ws, 'runs')), false);
   assert.ok(fs.existsSync(run), 'a failed copy keeps the source');
 

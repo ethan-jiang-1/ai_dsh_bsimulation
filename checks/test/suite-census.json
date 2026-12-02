@@ -323,7 +323,7 @@
     },
     "tests/cli/export.e2e.mjs": {
       "lane": "e2e",
-      "tests": 15
+      "tests": 16
     },
     "tests/cli/frame-decision.e2e.mjs": {
       "lane": "e2e",
@@ -599,7 +599,7 @@
     },
     "tests/lib/case/adopt.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",

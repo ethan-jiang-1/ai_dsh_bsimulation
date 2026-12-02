@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   collectCaseFiles,
+  isTransientLockName,
   transferCaseIdentity,
   withCaseMove,
   withExternalCaseOutput,
@@ -12,7 +13,7 @@ import {
 import { packIdentity } from './pack-id.mjs';
 import { parseJsonObject } from './read.mjs';
 import { readState } from './state.mjs';
-import { readTar, writeTar } from './case-tar.mjs';
+import { buildTar, readTar } from './case-tar.mjs';
 
 export const MANIFEST_NAME = 'manifest.json';
 const MANIFEST_SCHEMA = 1;
@@ -48,8 +49,13 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
   const defaultOut = path.join(path.dirname(source), `${path.basename(source)}.tar`);
   return withExternalCaseOutput(
     { caseDir: source, out, defaultOut, force, label: 'export target' },
-    (target) => {
-      const files = collectCaseFiles(source, { skipNames: SKIP_NAMES, skipSuffixes: SKIP_SUFFIX, skipNamesMatch: isSessionLogName, noHistory });
+    (_target, { write }) => {
+      const files = collectCaseFiles(source, {
+        skipNames: SKIP_NAMES,
+        skipSuffixes: SKIP_SUFFIX,
+        skipNamesMatch: (name) => isSessionLogName(name) || isTransientLockName(name),
+        noHistory,
+      });
       const manifest = {
         schema: MANIFEST_SCHEMA,
         kind: 'bizsim-case',
@@ -74,7 +80,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
       };
       const manifestData = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
       const entries = [{ path: MANIFEST_NAME, data: manifestData }, ...files];
-      const file = writeTar(target, entries);
+      const file = write(buildTar(entries));
       return { out: file, manifest, entries: entries.length };
     },
   );

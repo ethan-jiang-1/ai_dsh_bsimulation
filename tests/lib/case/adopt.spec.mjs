@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.mjs';
+import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { freshRun } from '../../helpers/run.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
 const LIB = new URL('../../../packages/bizsim-pack/src/lib/case-adopt.mjs', import.meta.url);
@@ -66,4 +69,30 @@ test('an occupied target is refused before any staging write', async () => {
   assert.throws(() => copyCaseInto(source, target), /target already exists/);
   assert.deepEqual(fs.readdirSync(runs).sort(), ['case-old']);
   assert.equal(fs.readFileSync(path.join(target, 'keep.txt'), 'utf8'), 'keep\n');
+});
+
+test('adopt and export exclude transient lock and reclaim files without failing copy verification', async () => {
+  const { copyCaseInto } = await import(LIB.href);
+  const { source, target } = fixture();
+  const transient = ['.bsim.lock', '.bsim.lock.reclaim', '.bsim.lock.stale-999-abc', '.bsim.lock.999.abc.tmp'];
+  for (const name of transient) {
+    fs.writeFileSync(path.join(source, name), '999:deadbeef\n');
+  }
+  copyCaseInto(source, target);
+  assert.ok(fs.existsSync(path.join(target, 'state.json')));
+  for (const name of transient) {
+    assert.equal(fs.existsSync(path.join(target, name)), false, `adopt leaked transient lock file ${name}`);
+  }
+
+  const runDir = freshRun();
+  for (const name of transient) {
+    fs.writeFileSync(path.join(runDir, name), '999:deadbeef\n');
+  }
+  const out = path.join(path.dirname(runDir), 'no-lock-residue.tar');
+  const exported = exportCase(runDir, { out });
+  const archivedNames = [...readTar(out).keys()];
+  for (const name of transient) {
+    assert.equal(archivedNames.includes(name), false, `export tar leaked ${name}`);
+    assert.equal(exported.manifest.files.some((f) => f.path === name), false, `export manifest leaked ${name}`);
+  }
 });

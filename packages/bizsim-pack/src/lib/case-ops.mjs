@@ -52,12 +52,22 @@ export function assertNoSymlinks(dir, { label = 'case source' } = {}) {
   }
 }
 
-/** Count regular files and total bytes below `dir`, skipping symlinks. */
-export function countRegularTree(dir) {
+/** Match `.bsim.lock` and all transient lock/reclaim/stale/temp sidecars. */
+export function isTransientLockName(name) {
+  return name === '.bsim.lock' || name.startsWith('.bsim.lock.');
+}
+
+/**
+ * Count regular files and total bytes below `dir`, skipping symlinks and excluded entries.
+ * @param {string} dir
+ * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null }} [options]
+ */
+export function countRegularTree(dir, { excluded = new Set(), excludeMatch = null } = {}) {
   let files = 0;
   let bytes = 0;
   const walk = (current) => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      if (excluded.has(entry.name) || (typeof excludeMatch === 'function' && excludeMatch(entry.name))) continue;
       if (entry.isSymbolicLink()) continue;
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) walk(full);
@@ -110,11 +120,20 @@ export function copyCaseTree(source, target, { skipNames = new Set(), skipTmp = 
   }
 }
 
-/** Copy a directory tree through an optional test seam (`cp`). */
-export function copyCaseFiltered(source, staging, { excluded = new Set(), cp = fs.cpSync } = {}) {
+/**
+ * Copy a directory tree through an optional test seam (`cp`).
+ * @param {string} source
+ * @param {string} staging
+ * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null, cp?: typeof fs.cpSync }} [options]
+ */
+export function copyCaseFiltered(source, staging, { excluded = new Set(), excludeMatch = null, cp = fs.cpSync } = {}) {
   cp(source, staging, {
     recursive: true,
-    filter: (src) => !excluded.has(path.basename(src)),
+    filter: (src) => {
+      if (src === source) return true;
+      const base = path.basename(src);
+      return !excluded.has(base) && !(typeof excludeMatch === 'function' && excludeMatch(base));
+    },
   });
 }
 
@@ -338,12 +357,29 @@ function assertNoOutputParentSymlinks(target, label) {
   }
 }
 
-function writeAtomicOutput(target, content) {
+/**
+ * @param {string} target
+ * @param {string | Buffer} content
+ * @param {{ exclusive?: boolean, existsMessage?: string | null }} [options]
+ */
+function writeAtomicOutput(target, content, { exclusive = false, existsMessage = null } = {}) {
   const parent = path.dirname(target);
   const tmp = path.join(parent, `.${path.basename(target)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
   try {
     fs.writeFileSync(tmp, content, Buffer.isBuffer(content) ? { mode: 0o600 } : { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, target);
+    fs.chmodSync(tmp, 0o600);
+    if (exclusive) {
+      try {
+        fs.linkSync(tmp, target);
+      } catch (error) {
+        if (error?.code === 'EEXIST') {
+          throw new Error(existsMessage ?? `output exists: ${target}; pass --force to replace it`);
+        }
+        throw error;
+      }
+    } else {
+      fs.renameSync(tmp, target);
+    }
   } finally {
     fs.rmSync(tmp, { force: true });
   }
@@ -353,9 +389,10 @@ function writeAtomicOutput(target, content) {
 /**
  * Shared boundary-and-atomic-write skeleton for external artifact outputs
  * (`bsim export`, `bsim pack --out`). Rejects in-case destinations, symlinked
- * parent directories, and symlinked leaves, then commits via atomic write.
+ * parent directories, and symlinked leaves, then commits via atomic write
+ * (`linkSync` when `!force && !allowOverwrite` to prevent concurrent overwrites).
  * @param {{ caseDir: string, out?: string | null, defaultOut?: string | null, force?: boolean, allowOverwrite?: boolean, label?: string }} options
- * @param {(target: string) => any} produceFn
+ * @param {(target: string, helpers: { write: (content: string | Buffer) => string }) => any} produceFn
  */
 export function withExternalCaseOutput(
   { caseDir, out = null, defaultOut = null, force = false, allowOverwrite = false, label = 'output' },
@@ -365,18 +402,21 @@ export function withExternalCaseOutput(
   const target = out ? path.resolve(out) : path.resolve(fallback);
   assertOutputOutsideCase(caseDir, target, { label });
   assertNoOutputParentSymlinks(target, label);
+  const existsMessage = `${label} exists: ${target}; pass --force to replace it`;
   const leaf = lstatOrNull(target);
   if (leaf?.isSymbolicLink()) throw new Error(`${label} is a symlink: ${target}`);
   if (leaf && !force && !allowOverwrite) {
-    throw new Error(`${label} exists: ${target}; pass --force to replace it`);
+    throw new Error(existsMessage);
   }
   if (leaf && !leaf.isFile()) {
     throw new Error(`${label} is not a regular file: ${target}`);
   }
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  const payload = produceFn(target);
+  fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+  const exclusive = !force && !allowOverwrite;
+  const write = (content) => writeAtomicOutput(target, content, { exclusive, existsMessage });
+  const payload = produceFn(target, { write });
   if (typeof payload === 'string' || Buffer.isBuffer(payload)) {
-    return writeAtomicOutput(target, payload);
+    return write(payload);
   }
   return payload;
 }

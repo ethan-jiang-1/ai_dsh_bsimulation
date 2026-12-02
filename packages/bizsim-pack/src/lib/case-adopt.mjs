@@ -3,6 +3,7 @@ import {
   assertNoSymlinks,
   copyCaseFiltered,
   countRegularTree,
+  isTransientLockName,
   pathExists,
   withStagedCaseDir,
   writeKernelFile,
@@ -23,9 +24,9 @@ export function copyCaseInto(source, target, deps = {}) {
   if (pathExists(target)) throw new Error(`target already exists: ${target}`);
   assertNoSymlinks(source, { label: 'adopt source' });
 
-  const before = countRegularTree(source);
+  const before = countRegularTree(source, { excluded: EXCLUDED, excludeMatch: isTransientLockName });
   withStagedCaseDir({ target, prefix: '.adopt-', deps }, (staging) => {
-    copyCaseFiltered(source, staging, { excluded: EXCLUDED, cp: deps.cp });
+    copyCaseFiltered(source, staging, { excluded: EXCLUDED, excludeMatch: isTransientLockName, cp: deps.cp });
     const after = countRegularTree(staging);
     if (after.files !== before.files || after.bytes !== before.bytes) {
       throw new Error(`copy verification failed (${before.files}/${before.bytes} -> ${after.files}/${after.bytes}); nothing adopted`);

@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { withExternalCaseOutput } from '../../packages/bizsim-pack/src/lib/case-ops.mjs';
 import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
-import { bsim, freshRun } from '../helpers/run.mjs';
+import { CLI, bsim, freshRun } from '../helpers/run.mjs';
 
 function withCase() {
   const runDir = freshRun();
@@ -252,4 +254,41 @@ test('export never includes a DSH session log even when one sits inside the case
   assert.equal(result.status, 0, result.stderr);
   const names = [...readTar(out).keys()];
   assert.equal(names.some((name) => /session\.v\d+\.jsonl/.test(name)), false, 'the session log stays out');
+});
+
+test('concurrent export without --force succeeds once and refuses overwrites atomically', async () => {
+  const runDir = withCase();
+  // Deterministic TOCTOU proof: if target is created after the pre-check,
+  // exclusive publication must refuse without overwriting the winner.
+  const raceOut = path.join(path.dirname(runDir), 'race-atomic.tar');
+  assert.throws(
+    () => withExternalCaseOutput(
+      { caseDir: runDir, out: raceOut, force: false, label: 'export target' },
+      (target) => {
+        fs.writeFileSync(target, 'winner-bytes');
+        return 'loser-bytes';
+      },
+    ),
+    /export target exists/,
+  );
+  assert.equal(fs.readFileSync(raceOut, 'utf8'), 'winner-bytes', 'losing writer must not overwrite winner');
+
+  // Real multi-process concurrency: 6 parallel non-force exports to the same target.
+  const out = path.join(path.dirname(runDir), 'concurrent-export.tar');
+  const spawnExport = () => {
+    const child = spawn(process.execPath, [CLI, 'export', runDir, '--out', out], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, DSH_HOME: '' },
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    return new Promise((resolve) => child.on('close', (status) => resolve({ status, stderr })));
+  };
+  const results = await Promise.all([0, 1, 2, 3, 4, 5].map(() => spawnExport()));
+  const won = results.filter((r) => r.status === 0);
+  const lost = results.filter((r) => r.status !== 0);
+  assert.equal(won.length, 1, `expected exactly 1 export winner, got ${won.length}: ${JSON.stringify(results)}`);
+  assert.equal(lost.length, 5);
+  for (const r of lost) assert.match(r.stderr, /export target exists/);
+  assert.ok(readTar(out).has('manifest.json'), 'winning export archive must be intact');
 });
