@@ -30,7 +30,7 @@ fix: locale-invariant-gate-and-placeholder-rules
 ## 复现
 
 ```sh
-node --test --test-name-pattern="sources gate resolves SRC-\* refs across CJK delimiters and backticks identically to basis gate" tests/lib/gates/bilingual-gates.spec.mjs
+node --test --test-name-pattern="sources gate resolves SRC refs across CJK delimiters and backticks identically to basis gate" tests/lib/gates/bilingual-gates.spec.mjs
 ```
 
 ## 本该红的检查
@@ -46,11 +46,11 @@ node --test --test-name-pattern="sources gate resolves SRC-\* refs across CJK de
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/bilingual-gates.spec.mjs :: sources gate resolves SRC-* refs across CJK delimiters and backticks identically to basis gate
+- 永久回归: tests/lib/gates/bilingual-gates.spec.mjs :: sources gate resolves SRC refs across CJK delimiters and backticks identically to basis gate
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="sources gate resolves SRC-\* refs across CJK delimiters and backticks identically to basis gate" tests/lib/gates/bilingual-gates.spec.mjs` -> FAIL (`B-001 source_ref "SRC-1、SRC-2" is not a SRC-* id`)
+- 先红: `node --test --test-name-pattern="sources gate resolves SRC refs across CJK delimiters and backticks identically to basis gate" tests/lib/gates/bilingual-gates.spec.mjs` -> FAIL (`B-001 source_ref "SRC-1、SRC-2" is not a SRC-* id`)
 - 后绿: 同一命令 -> pass (1/1); 11 套门禁套件 173/173 pass
 - 变异: `pnpm backlog:prove-red BUG-418-sources-gate-rejects-cjk-delimiters-and-backticks`（反向补丁见下）
 

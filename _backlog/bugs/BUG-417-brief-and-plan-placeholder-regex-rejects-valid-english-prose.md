@@ -94,7 +94,7 @@ node --test --test-name-pattern="brief and plan gates accept concrete English pr
  import { headerValue, sectionBody, sectionTable } from '../md.mjs';
  import { comparisonSet } from '../decisions.mjs';
  import { readState } from '../state.mjs';
-@@ -21,16 +20,13 @@ export const TABLES = {
+@@ -21,15 +20,13 @@ export const TABLES = {
    'Dependencies And Preconditions': { level: 'candidate', columns: ['dependency', 'owner', 'needed_by', 'fallback'] },
  };
  

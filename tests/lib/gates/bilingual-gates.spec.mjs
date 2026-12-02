@@ -217,7 +217,7 @@ test('brief and plan gates accept concrete English prose containing pending or a
   assert.equal(runGate(planRun, 'plan').ok, true, 'Chinese 未知 with 负责人：/路径： must pass');
 });
 
-test('sources gate resolves SRC-* refs across CJK delimiters and backticks identically to basis gate', () => {
+test('sources gate resolves SRC refs across CJK delimiters and backticks identically to basis gate', () => {
   // BUG-418: SRC-1、SRC-2, SRC-1，SRC-2, SRC-1；SRC-2, and `SRC-1` must pass both basis and sources gates
   const runDir = freshRun({ type: 'quick_review', language: 'zh' });
   writeBasis(runDir);
@@ -253,7 +253,7 @@ test('sources gate resolves SRC-* refs across CJK delimiters and backticks ident
   }
 });
 
-test('panel gate rejects English false unanimity, accepts Chinese support+conditional split, multi-line Consensus, and full-width colon in brief.md', () => {
+test('panel gate rejects English false unanimity, accepts Chinese support-conditional split, multi-line Consensus, and full-width colon in brief.md', () => {
   // BUG-419 #1: English false unanimity ("Unanimous approval — no split among panelists.") must fail on split verdicts
   const split3 = makePanelRun([['finance', 'support'], ['ops', 'oppose'], ['market', 'conditional']], { language: 'en' });
   writePanelMd(split3, {

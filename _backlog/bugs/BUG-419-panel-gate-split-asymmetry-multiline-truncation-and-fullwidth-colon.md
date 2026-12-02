@@ -28,7 +28,7 @@ fix: locale-invariant-gate-and-placeholder-rules
 ## 复现
 
 ```sh
-node --test --test-name-pattern="panel gate rejects English false unanimity, accepts Chinese support\+conditional split, multi-line Consensus, and full-width colon in brief\.md" tests/lib/gates/bilingual-gates.spec.mjs
+node --test --test-name-pattern="panel gate rejects English false unanimity, accepts Chinese support-conditional split, multi-line Consensus, and full-width colon in brief\.md" tests/lib/gates/bilingual-gates.spec.mjs
 ```
 
 ## 本该红的检查
@@ -44,18 +44,18 @@ node --test --test-name-pattern="panel gate rejects English false unanimity, acc
 
 ## 修好判据
 
-- 永久回归: tests/lib/gates/bilingual-gates.spec.mjs :: panel gate rejects English false unanimity, accepts Chinese support+conditional split, multi-line Consensus, and full-width colon in brief.md
+- 永久回归: tests/lib/gates/bilingual-gates.spec.mjs :: panel gate rejects English false unanimity, accepts Chinese support-conditional split, multi-line Consensus, and full-width colon in brief.md
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="panel gate rejects English false unanimity, accepts Chinese support\+conditional split, multi-line Consensus, and full-width colon in brief\.md" tests/lib/gates/bilingual-gates.spec.mjs` -> FAIL (`English false unanimity with "no split" must fail when verdicts differ`)
+- 先红: `node --test --test-name-pattern="panel gate rejects English false unanimity, accepts Chinese support-conditional split, multi-line Consensus, and full-width colon in brief\.md" tests/lib/gates/bilingual-gates.spec.mjs` -> FAIL (`English false unanimity with "no split" must fail when verdicts differ`)
 - 后绿: 同一命令 -> pass (1/1); 11 套门禁套件 173/173 pass
 - 变异: `pnpm backlog:prove-red BUG-419-panel-gate-split-asymmetry-multiline-truncation-and-fullwidth-colon`（反向补丁见下）
 
 ```diff
 --- a/packages/bizsim-pack/src/lib/gates/panel.mjs
 +++ b/packages/bizsim-pack/src/lib/gates/panel.mjs
-@@ -48,16 +48,15 @@ function checkBrief(text, runId = null) {
+@@ -48,16 +48,14 @@ function checkBrief(text, runId = null) {
  export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
  
 -/** The content of one report: all real grammar section lines or a document-header key. */
