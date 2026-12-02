@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: lock-primitive-atomic-claim
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:84d0f174-197c-4a0b-93f7-0ece0a6a365b
+review_note: independent review PASS; backlog:prove-red BUG-385-withlock-reclaim-empty-file-split-brain RED then GREEN
 ---
 
 # BUG-385: withLock/reclaimStaleLock treats newly created 0-byte claim files as stale, permitting 2 processes inside critical section simultaneously
@@ -21,12 +25,12 @@ fix: lock-primitive-atomic-claim
 
 - **trigger**：并发进程在 `.bsim.lock` 或 `.bsim.lock.reclaim` 刚被创建、尚未写入 PID 的 0 字节瞬态窗口内调用 `withLock` / `clearStaleClaim` / `reclaimStaleLock`。
 - **mechanism**：`packages/bizsim-pack/src/lib/state.mjs` 同时存在两处缺陷：(1) `isStaleToken("")` 因 `tokenPid("") === null` 立即返回 `true`，把任何 0 字节文件直接判为死锁/死 claim 并删除；(2) `withLock`（`writeFileSync(lock, token, { flag: 'wx' })`）与 `reclaimStaleLock`（`openSync(claim, 'wx')` 后 `writeSync(pid)`）都在目标路径上先创建 0 字节文件再写 token，且 `reclaimStaleLock` 的 `finally` 无条件删除 `claim` 而未校验 owner token。合法 POSIX 交错下，存活 reclaimer 的 0 字节 claim 被对端删除后，两个独立 OS 进程可同时进入 `withLock` 临界区（split-brain）。
-- **owner**：`packages/bizsim-pack/src/lib/state.mjs`（`isStaleLockFile`、`publishExclusiveFile`、`clearStaleClaim`、`reclaimStaleLock`、`withLock`）。
+- **owner**：`packages/bizsim-pack/src/lib/state.mjs`（`isStaleLockFile`、`publishExclusiveToken`、`clearStaleClaim`、`reclaimStaleLock`、`withLock`）。
 - **boundary**：
   - 超过宽限期（≥2000ms）的遗留 0 字节死锁/死 claim 文件仍可自动回收自愈；
   - 已知死亡 PID（`kill(pid, 0)` 抛 `ESRCH`）的过期锁与 claim 仍正常回收；
   - 单进程重入（`heldLocks`）与 `BSIM_LOCK_WAIT_MS` 预算拒绝保持不变。
-- **falsifier**：反向补丁撤回 `publishExclusiveFile` 与 0 字节宽限守卫，回归测试在新鲜 0 字节 claim/lock 上立即将其误删并进入临界区变红。
+- **falsifier**：反向补丁撤回 `publishExclusiveToken` 与 0 字节宽限守卫，回归测试在新鲜 0 字节 claim/lock 上立即将其误删并进入临界区变红。
 
 ## 复现
 
