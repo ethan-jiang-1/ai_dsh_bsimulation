@@ -414,9 +414,36 @@ function parseRouteErrorPayload(payload) {
   }
 }
 
-/** Observe 4xx/5xx Cockpit responses via `ctx.logger('bizsim:cockpit')` without touching request bodies. */
-function observeRouteErrors(ctx, routePath, handler) {
+/**
+ * The host's own caller decision: its trust fence and cookie/Peer check in one
+ * call (`ctx.connection.requestRejection`). A context without the service cannot
+ * authenticate anybody, which is not a licence to serve a write.
+ * @returns {number | undefined} the status to refuse with, or undefined to proceed
+ */
+function callerRefusal(ctx, req) {
+  const connection = ctx?.connection
+    ?? (typeof ctx?.get === 'function' ? ctx.get('connection') : undefined);
+  if (!connection) return 401;
+  const rejection = typeof connection.requestRejection === 'function'
+    ? connection.requestRejection(req)
+    : undefined;
+  return typeof rejection === 'number' ? rejection : undefined;
+}
+
+/**
+ * Observe 4xx/5xx Cockpit responses via `ctx.logger('bizsim:cockpit')` without touching request bodies.
+ * `isWrite` marks a route that changes product or host state: those pass the
+ * host's caller decision before any read or effect.
+ */
+function observeRouteErrors(ctx, routePath, handler, isWrite = /** @type {((req: any) => boolean) | null} */ (null)) {
   return function observedRoute(req, res) {
+    if (isWrite && isWrite(req)) {
+      const refusal = callerRefusal(ctx, req);
+      if (refusal !== undefined) {
+        send(res, refusal, { error: 'unauthorized', code: 'unauthorized' });
+        return;
+      }
+    }
     let status = 200;
     const wrappedRes = Object.create(res);
     wrappedRes.writeHead = (code, ...rest) => {
@@ -451,11 +478,11 @@ export function registerCockpitRoutes(ctx, options = {}) {
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, projectionRoute)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res)) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute, () => true) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute, (req) => String(req?.method ?? '').toUpperCase() === 'POST') }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(defaultWorkspaceConfig)) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig)) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true) }),
   ];
   return () => {
     for (const dispose of disposers) dispose();

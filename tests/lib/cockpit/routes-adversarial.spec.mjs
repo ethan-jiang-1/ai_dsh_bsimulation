@@ -12,6 +12,7 @@ function makeRouter(extras = {}) {
   const routes = new Map();
   const traceRecords = [];
   const ctx = {
+    connection: { requestRejection: () => undefined },
     webServer: {
       register: (def) => {
         routes.set(def.path, def.handler);
@@ -241,4 +242,42 @@ test('/bizsim/session/enter enforces POST, valid JSON, sessionId, and workspace 
     body: { sessionId: 's-1', run: runDir },
   });
   assert.equal(okBind.status, 200);
+});
+
+test('an unauthenticated write route is rejected by the host seam and writes nothing', async () => {
+  const { project } = makeProject();
+  // A host whose connection service refuses the caller (401). No cookie is sent.
+  const { routes } = makeRouter({ connection: { requestRejection: () => 401 } });
+  const target = path.join(project, 'new-case-slip');
+  const created = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: { project, slug: 'new-case-slip', bp: path.join(project, 'runs/case-alpha/input/BP.md') },
+  });
+  assert.equal(created.status, 401, `unauthenticated case creation returned ${created.status}`);
+  assert.equal(fs.existsSync(target), false, 'an unauthenticated request must not create a case');
+
+  const settings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    query: `workspace=${encodeURIComponent(project)}`,
+    body: { settings: { locale: 'en' } },
+  });
+  assert.equal(settings.status, 401, `unauthenticated settings write returned ${settings.status}`);
+  assert.equal(fs.existsSync(path.join(project, 'runs/_run-settings.json')), false, 'no settings file may be written');
+
+  const entered = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { sessionId: 'session-unauth-0001', workspace: project },
+  });
+  assert.equal(entered.status, 401, `unauthenticated session enter returned ${entered.status}`);
+});
+
+test('an authenticated write route still works through the seam', async () => {
+  const { project } = makeProject();
+  const { routes } = makeRouter({ connection: { requestRejection: () => undefined } });
+  const settings = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    query: `workspace=${encodeURIComponent(project)}`,
+    body: { settings: { locale: 'en' } },
+  });
+  assert.equal(settings.status, 200, settings.raw);
 });

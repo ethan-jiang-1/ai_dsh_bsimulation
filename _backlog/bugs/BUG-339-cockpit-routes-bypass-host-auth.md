@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-02
 severity: P1
-fix: none
+fix: cockpit-route-authorization
 ---
 
 # BUG-339: unauthenticated write routes create and modify product state; the documented limit covers only the read path
@@ -29,8 +29,15 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+**触发**：无 cookie 请求任意 `/bizsim/*` 写路由。
+
+**机制**：8 条路由都在 `routes.mjs::registerCockpitRoutes` 里经同一个 `observeRouteErrors(ctx, path, handler)` 注册；`ctx` 在注册时可得，但 wrapper 只做错误观测，从不调用宿主的拒绝 seam。宿主 open-in-app 在 handler 开头调 `connectionOf(ctx).requestRejection(req)`（信任栅栏 403 + cookie/Peer 401 一次做完），inspector 用 `ctx.connection.authorizeIndex`——能力就在 pack 已经拿到的 `ctx` 上，插件却只 `inject(['webServer'])`，注册骨架少了一步。
+
+**症状**：`POST /bizsim/cases/new` 201 并在任意目录建 case；`POST /bizsim/run-settings` 200 跨 home 落盘；页面 `/` 401。
+
+**边界**：带 cookie 的页面与 `probes/e2e/*` 的既有访问必须仍 200；读路由的根集合是另一个 issue（`2026-12-02-cockpit-route-run-root-set-contract`），本卡不动。
+
+**证伪**：反向补丁去掉 wrapper 里的 seam 调用，"无 cookie 必须 401 且不落盘"的回归必须红。
 
 ## 复现
 
@@ -48,23 +55,21 @@ ls <已存在的目录>/runs/_run-settings.json
 
 ## 本该红的检查
 
-- **入口**：宿主的 `requestRejection` seam 从未被 pack 的路由测试覆盖；`probes/e2e/*` 全部带 cookie 访问，没有一条"无 token 必须 401"的负例。
-- **类型/契约**：`openspec/` 没有写"`/bizsim/*` 与页面同级鉴权"，所以 gate 也无从检查（这条缺成文约束本身应进 issue）。
+- **入口**：宿主的 `requestRejection` seam 从未被 pack 的路由测试覆盖；`tests/lib/cockpit/routes-adversarial.spec.mjs` 的 fake ctx 没有 `connection`，所以每条路由都等于"无调用方"。
+- **契约**：`openspec/` 没有写"`/bizsim/*` 写路由与页面同级鉴权"，gate 也无从检查——本条在 change 的 delta 里补齐。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: solo
+- 共同契约: none: one symptom, one contract（每一个写入 `/bizsim/*` 的入口都必须先经过宿主的已认证调用方判定）
+- 同组: none
+- 不并组: BUG-351-projection-400-on-escaped-ledger-symlink: 同一模块家族，但那是读侧降级；读路由的根集合归既有 issue
+- 落地顺序: 1/1
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/routes-adversarial.spec.mjs :: an unauthenticated write route is rejected by the host seam and writes nothing
+- 边界: 带 cookie 的读写路径必须保持 200/201；`GET /bizsim/workspace` 与投影仍按文档工作。
 
 ## 红绿证据
 

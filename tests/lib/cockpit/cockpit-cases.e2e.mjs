@@ -50,7 +50,7 @@ function runRow(result, runDir) {
 
 function caseHandler(extras = {}) {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } }, ...extras });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } }, ...extras });
   assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/workspace/default', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
@@ -281,7 +281,7 @@ test('the cases route exposes the session link state per case', async () => {
 
 test('a read route distinguishes no case from a path that is not a run', async () => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const projection = routes.get('/bizsim/projection');
   const read = async (url) => {
     const req = Object.assign(Readable.from(['']), { method: 'GET', url });
@@ -305,7 +305,7 @@ test('a read route distinguishes no case from a path that is not a run', async (
 
 test('a session opened on the run set is named, not read as empty', async () => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const projection = routes.get('/bizsim/projection');
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-set-ws-'));
   const runSet = path.join(project, 'runs');
@@ -324,7 +324,7 @@ test('a session opened on the run set is named, not read as empty', async () => 
 test('the projection of a bound run is unchanged', async () => {
   const runDir = makeRun('case-gamma', 'Should we hold?');
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const req = Object.assign(Readable.from(['']), { method: 'GET', url: `/bizsim/projection?run=${encodeURIComponent(runDir)}` });
   const sink = responseSink();
   await routes.get('/bizsim/projection')(req, sink.res);
@@ -346,7 +346,7 @@ test('a run exposes the session that created it', () => {
 
 function settingsHandler() {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   return routes.get('/bizsim/run-settings');
 }
 

@@ -785,7 +785,7 @@ test('default DSH internal workspace does not trigger unreadable run-settings er
   process.env.DSH_HOME = tmpHome;
   delete process.env.BSIM_HOME;
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/run-settings');
   const b = boot({ locale: 'en' });
   const calls = [];
@@ -849,7 +849,7 @@ test('DSH Documents default-workspace and directories containing .desk/state.jso
   fs.mkdirSync(path.join(projectWithDesk, '.desk'), { recursive: true });
   fs.writeFileSync(path.join(projectWithDesk, '.desk', 'state.json'), '{"panel":"open"}');
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/run-settings');
   const b = boot({ locale: 'en' });
   const previousFetch = globalThis.fetch;
@@ -918,6 +918,7 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
     create: async (target) => ({ id: 'ws-bsim-1', path: fs.realpathSync(target), title: path.basename(target), sessionIds: [] }),
   };
   registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
     get: (name) => (name === 'workspaceRegistry' ? registry : undefined),
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
   });
@@ -1012,6 +1013,7 @@ test('SettingsTab renders profile-configured defaultWorkspaceName from GET /bizs
     create: async (target) => ({ id: 'ws-acme-1', path: fs.realpathSync(target), title: path.basename(target), sessionIds: [] }),
   };
   registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
     get: (name) => (name === 'workspaceRegistry' ? registry : undefined),
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
   }, {

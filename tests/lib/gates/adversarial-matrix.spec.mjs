@@ -99,6 +99,7 @@ test('cockpit read routes fail closed cleanly on symlinks, run sets, dir collisi
 
   const handlers = new Map();
   registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
     webServer: {
       register(route) {
         handlers.set(route.path, route.handler);

@@ -183,7 +183,7 @@ test('two process reads leave the run byte-identical', () => {
 test('the projection route serves the process document only with detail=process', () => {
   const runDir = processRun();
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const call = (url) => {
     const out = { status: 0, body: '' };
     routes.get('/bizsim/projection')({ url }, { writeHead: (status) => { out.status = status; }, end: (body) => { out.body = body; } });

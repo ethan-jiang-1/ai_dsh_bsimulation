@@ -195,6 +195,7 @@ test('unreadable runs directory EACCES fails closed across bsim list, readCases,
 
     const handlers = new Map();
     registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
       webServer: {
         register(entry) {
           handlers.set(entry.path, entry.handler);

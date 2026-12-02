@@ -84,6 +84,7 @@ function makeCtx({ registry, sessions = [], storedSessions = [], logs = [] } = {
 async function callDefaultRoute(ctx, method = 'POST', options = undefined) {
   const routes = new Map();
   registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
     ...ctx,
     webServer: {
       register: (route) => {
@@ -106,6 +107,7 @@ async function callDefaultRoute(ctx, method = 'POST', options = undefined) {
 async function callWorkspaceRoute(ctx, options = undefined) {
   const routes = new Map();
   registerCockpitRoutes({
+  connection: { requestRejection: () => undefined },
     ...ctx,
     webServer: {
       register: (route) => {

@@ -153,7 +153,7 @@ test('buildStudioDetail and detail=studio route return bounded visuals without c
     assert.deepEqual(studio.errors, []);
 
     const routes = new Map();
-    registerCockpitRoutes({ webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {}; } } });
+    registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {}; } } });
     const invoke = (url) => {
       const out = { status: 0, body: '' };
       routes.get('/bizsim/projection')({ url }, {

@@ -222,6 +222,10 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
   is why the compact surface stays the glance.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.
+- Every **write** route (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
+  `GET/POST /bizsim/run-settings`, `POST /bizsim/session/enter`) applies the host's own caller
+  decision first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers
+  with its status. A host context without that service refuses writes rather than serving them.
 - The cases home reads project workspaces registered in the DSH workspace
   registry; a new project must be registered (picker or `bsim setup`) before its
   runs appear. A run is not a workspace; no root scan. A v8 run shows the FINAL

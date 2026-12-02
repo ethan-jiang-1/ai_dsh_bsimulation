@@ -120,7 +120,7 @@ test('an unreadable FINAL is a 400, not a rejected read route', () => {
   const runDir = reviewedRun();
   fs.mkdirSync(path.join(runDir, 'deliverables/FINAL.md'), { recursive: true });
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const out = { status: 0, body: '' };
   routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}` }, {
     writeHead: (status) => { out.status = status; },
@@ -210,7 +210,7 @@ test('the cases route reads a project workspace and the startup route resolves e
   fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'case-a', run_schema_version: 10 }));
   fs.writeFileSync(path.join(run, 'RUN_RECORD.md'), '# run\n');
   const routes = new Map();
-  const dispose = registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const dispose = registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
     return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body; } } };
@@ -306,7 +306,7 @@ test('a workspace path resolves to its single run on the read routes', async () 
   fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'a', run_schema_version: 8 }));
   fs.writeFileSync(path.join(run, 'RUN_RECORD.md'), '# run\n');
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   let status = 0;
   let body = '';
   const res = { writeHead: (code) => { status = code; }, end: (payload) => { body = payload; } };
@@ -337,6 +337,7 @@ test('session/enter binds a live session to a run inside its workspace', async (
   const ctx = {
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
     get: (name) => {
+      if (name === 'connection') return { requestRejection: () => undefined };
       if (name === 'agents') return { get: (id) => (id === 's1' ? agent : null) };
       if (name === 'workingDirectory') return { set: async (target, run) => { bound = { target, run }; return run; } };
       return null;
@@ -372,6 +373,7 @@ test('session/enter answers a foreign owner with 400 and binds nothing', async (
   const ctx = {
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
     get: (name) => {
+      if (name === 'connection') return { requestRejection: () => undefined };
       if (name === 'agents') return { get: (id) => (id === 'session-second-0002' ? second : null) };
       if (name === 'workingDirectory') return { set: async (_target, run) => { bound = run; return run; } };
       return null;
@@ -401,6 +403,7 @@ test('session/enter view mode points at a foreign-owned run without taking it', 
   const ctx = {
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
     get: (name) => {
+      if (name === 'connection') return { requestRejection: () => undefined };
       if (name === 'agents') return { get: (id) => (id === 'session-second-0002' ? second : null) };
       if (name === 'workingDirectory') return { set: async (_target, run) => { bound = run; return run; } };
       return null;
@@ -444,6 +447,7 @@ test('session/enter retire mode archives blank run-bound viewers while sparing o
   const ctx = {
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
     get: (name) => {
+      if (name === 'connection') return { requestRejection: () => undefined };
       if (name === 'workspaceRegistry') {
         return {
           list: () => [{ id: 'w1', path: workspace, sessionIds: Object.keys(records) }],
@@ -521,7 +525,7 @@ test('final refuses a symlink outside the case and non-GET methods', () => {
   fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'), { force: true });
   fs.symlinkSync(outside, path.join(runDir, 'deliverables/FINAL.md'));
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
     return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body ?? ''; } } };
@@ -547,7 +551,7 @@ test('final refuses a symlinked deliverables parent directory', () => {
   fs.rmSync(path.join(runDir, 'deliverables'), { recursive: true, force: true });
   fs.symlinkSync(outside, path.join(runDir, 'deliverables'));
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
     return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body ?? ''; } } };
@@ -595,7 +599,7 @@ test('process and brief agree with the final route on a symlinked FINAL', () => 
   writeFinal(runDir);
   mutateState(runDir, (next) => { next.phase = 'closed'; });
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const call = (handler, url) => {
     const out = { status: 0, body: '' };
     handler({ url }, { writeHead: (status) => { out.status = status; }, end: (body) => { out.body = body ?? ''; } });
@@ -626,7 +630,7 @@ test('the FINAL consumers agree on an in-case symlink', () => {
   writeFinal(runDir);
   mutateState(runDir, (next) => { next.phase = 'closed'; });
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const file = path.join(runDir, 'deliverables/FINAL.md');
   const copy = path.join(runDir, 'deliverables/FINAL-real.md');
   fs.copyFileSync(file, copy);
@@ -676,6 +680,7 @@ test('session-scoped projection reads an empty 200 no-run projection for an unbo
   const ctx = {
     webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
     get: (name) => {
+      if (name === 'connection') return { requestRejection: () => undefined };
       if (name === 'agents') return { get: (id) => (id === 'session-fresh-0002' ? freshAgent : id === 'session-old-0001' ? oldAgent : null) };
       if (name === 'workingDirectory') return { get: () => effectiveDir };
       return null;

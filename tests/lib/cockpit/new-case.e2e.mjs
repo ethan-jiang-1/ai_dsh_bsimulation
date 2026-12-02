@@ -148,7 +148,7 @@ test('a failed create removes only its own empty reservation', () => withWorkspa
 
 test('a refused create leaves a fresh workspace without runs', async () => withWorkspaceAsync(async ({ workspace }) => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({
@@ -243,7 +243,7 @@ test('two concurrent same-slug creates produce exactly one committed case', asyn
 
 test('the new-case route reports the case as pending session link', async () => withWorkspaceAsync(async ({ workspace, runs }) => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-pending', bpText: BP, workspace })]), { method: 'POST' });
@@ -261,7 +261,7 @@ test('the new-case route reports the case as pending session link', async () => 
 
 test('the new-case route refuses a request without a workspace', async () => withWorkspaceAsync(async () => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-no-workspace', bpText: BP })]), { method: 'POST' });
@@ -332,7 +332,7 @@ test('createCase records zh by default, accepts en, and rejects an unknown langu
 
 test('the new-case route records the submitted English language', async () => withWorkspaceAsync(async ({ workspace }) => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-en', bpText: BP, language: 'en', workspace })]), { method: 'POST' });
@@ -348,7 +348,7 @@ test('the new-case route records the submitted English language', async () => wi
 
 test('the new-case route rejects an unknown language without creating a case', async () => withWorkspaceAsync(async ({ workspace, runs }) => {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-fr', bpText: BP, language: 'fr', workspace })]), { method: 'POST' });
@@ -398,7 +398,7 @@ test('cases/new does not write through a symlinked runs', () => withWorkspaceAsy
   fs.mkdirSync(outside);
   fs.symlinkSync(outside, path.join(workspace, 'runs'), 'dir');
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ connection: { requestRejection: () => undefined }, webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
   const handler = routes.get('/bizsim/cases/new');
   const sink = { status: 0, out: '' };
   const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-link', bpText: BP, workspace })]), { method: 'POST' });
