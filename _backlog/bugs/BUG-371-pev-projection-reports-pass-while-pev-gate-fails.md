@@ -58,7 +58,7 @@ node --test --test-name-pattern="PEV projection and process report fail when can
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ b/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -200,15 +200,8 @@ export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}
+@@ -180,10 +180,6 @@ export function selectLatestPevLane(runDir, state, errors, { maxDirs = 50 } = {}
    if (inspected.length === 0) return null;
 -  const candidateLanes = inspected.filter((entry) => entry.lane === 'c');
 -  const assessmentLanes = inspected.filter((entry) => entry.lane === 'a');

@@ -60,7 +60,7 @@ node --test --test-name-pattern="corrupt panel verdict JSON degrades reliability
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ b/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -88,16 +88,12 @@ function panelStats(runDir, errors) {
+@@ -88,22 +88,18 @@ function panelStats(runDir, errors) {
      return null;
    }
    const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
@@ -77,7 +77,7 @@ node --test --test-name-pattern="corrupt panel verdict JSON degrades reliability
      const verdict = res.value.verdict;
      const bucket = panelVerdictClass(verdict);
      if (bucket === 'support') distribution.support += 1;
-@@ -105,7 +101,7 @@ function panelStats(runDir, errors) {
+     else if (bucket === 'conditional') distribution.conditional += 1;
      else if (bucket === 'oppose') distribution.oppose += 1;
      else distribution.other += 1;
    }

@@ -57,7 +57,7 @@ node --test --test-name-pattern="superseded runs project superseded process stag
 ```diff
 --- a/packages/bizsim-pack/src/cockpit/process.mjs
 +++ b/packages/bizsim-pack/src/cockpit/process.mjs
-@@ -259,9 +259,7 @@ function phaseStates(state, hitl, exhausted = false) {
+@@ -260,8 +260,6 @@ function phaseStates(state, hitl, exhausted = false) {
      // An exhausted candidate route is terminal even when the status label was
      // never flipped: show it as blocked rather than as work in progress.
 -    // A superseded run is likewise terminal and must never render as active.
