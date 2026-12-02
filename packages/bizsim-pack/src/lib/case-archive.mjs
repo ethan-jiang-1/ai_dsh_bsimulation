@@ -11,7 +11,7 @@ import {
   writeKernelFile,
 } from './case-ops.mjs';
 import { appendCheckLog } from './ledger.mjs';
-import { readState } from './state.mjs';
+import { readState, withLock } from './state.mjs';
 
 const ARCHIVE_DIR = '.archive';
 const SIDECAR_SCHEMA = 1;
@@ -48,12 +48,10 @@ export function archiveCase(caseDir, { yes = false } = {}) {
       targetAnchor: root,
       targetLabel: 'archive destination',
     },
-    ({ source }) => {
+    ({ source }) => withLock(source, () => {
+      // Join the writer's lock instead of sampling it: the gap between "no lock
+      // file" and the rename is exactly where a writer commits half a transition.
       const state = readState(source);
-      const lockFile = path.join(source, '.bsim.lock');
-      if (pathExists(lockFile)) {
-        throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${lockFile}`);
-      }
       const archiveExisted = pathExists(archiveDir);
       ensurePrivateDir(archiveDir, 0o700);
       const base = path.basename(source);
@@ -84,8 +82,12 @@ export function archiveCase(caseDir, { yes = false } = {}) {
         if (error.message.includes('rollback failed')) throw error;
         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
       }
+      // The lock file moved with the bundle. Its owner can never clean it up at
+      // the old path, so a moved case would stay "locked" forever.
+      const carried = path.join(target, '.bsim.lock');
+      if (pathExists(carried)) removePathForce(carried);
       return { from: source, to: target, sidecar, runId: state.run_id };
-    },
+    }),
   );
 }
 

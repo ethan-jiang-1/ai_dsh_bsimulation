@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
@@ -111,4 +112,27 @@ test('an invalid lock-wait budget fails closed instead of waiting forever', () =
   const result = bsim(['session', runDir, '--id', 'session-budget-01'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: 'soon' });
   assert.notEqual(result.status, 0, 'a non-numeric budget must be refused');
   assert.match(result.stderr, /BSIM_LOCK_WAIT_MS/);
+});
+
+test('archive waits for a live writer lock and never moves a bundle under it', async () => {
+  const runDir = initViaCli();
+  const holder = hold(runDir);
+  await holder.held;
+
+  // The archive must join the writer's lock, not sample it and move on: moving
+  // the bundle inside a writer's commit splits one state transition in half.
+  const archived = bsim(['archive', runDir, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '8000' });
+  await holder.exited;
+
+  assert.equal(archived.status, 0, archived.stderr);
+  assert.equal(fs.existsSync(runDir), false, 'the case must move only after the writer released');
+  const archiveRoot = path.join(path.dirname(runDir), '.archive');
+  const moved = fs.readdirSync(archiveRoot)
+    .filter((name) => name.startsWith(path.basename(runDir)) && !name.endsWith('.json'));
+  assert.equal(moved.length, 1, `expected one archived bundle, got ${JSON.stringify(moved)}`);
+  assert.equal(
+    fs.existsSync(path.join(archiveRoot, moved[0], '.bsim.lock')),
+    false,
+    'the lock travelled with the bundle and would lock the archived case forever',
+  );
 });

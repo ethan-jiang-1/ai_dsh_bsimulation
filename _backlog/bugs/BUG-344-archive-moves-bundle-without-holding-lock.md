@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-02
 severity: P1
-fix: none
+fix: case-lock-authority
 ---
 
 # BUG-344: bsim archive only samples .bsim.lock, then renames the bundle out from under a live writer
@@ -65,19 +65,52 @@ node runtime/explore/c6-2026-12-02/repro/repro-ghost.mjs 40
 
 ## 修好判据
 
-- 永久回归: tests/cli/concurrency.e2e.mjs :: archive waits for a live writer's lock and never moves a bundle under it
+- 永久回归: tests/cli/concurrency.e2e.mjs :: archive waits for a live writer lock and never moves a bundle under it
 - 边界: `tests/lib/case/case-archive.spec.mjs` 现有的"reclaims a dead lock"语义改为"等活锁、回收死锁"；`--to`、符号链接源、目标非空的拒绝必须保持绿。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="archive waits for a live writer" tests/cli/concurrency.e2e.mjs` -> `bsim: refusing to archive a locked case; wait for bsim to finish: …/.bsim.lock`，`2 !== 0`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red <card>`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -48,10 +48,12 @@
+       targetAnchor: root,
+       targetLabel: 'archive destination',
+     },
+-    ({ source }) => withLock(source, () => {
+-      // Join the writer's lock instead of sampling it: the gap between "no lock
+-      // file" and the rename is exactly where a writer commits half a transition.
++    ({ source }) => {
+       const state = readState(source);
++      const lockFile = path.join(source, '.bsim.lock');
++      if (pathExists(lockFile)) {
++        throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${lockFile}`);
++      }
+       const archiveExisted = pathExists(archiveDir);
+       ensurePrivateDir(archiveDir, 0o700);
+       const base = path.basename(source);
+@@ -82,12 +84,8 @@
+         if (error.message.includes('rollback failed')) throw error;
+         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
+       }
+-      // The lock file moved with the bundle. Its owner can never clean it up at
+-      // the old path, so a moved case would stay "locked" forever.
+-      const carried = path.join(target, '.bsim.lock');
+-      if (pathExists(carried)) removePathForce(carried);
+       return { from: source, to: target, sidecar, runId: state.run_id };
+-    }),
++    },
+   );
+ }
+ 
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- fix change: `openspec/changes/case-lock-authority`
+- 落地: `packages/bizsim-pack/src/lib/case-archive.mjs`（`archiveCase` 的 check+rename 进入 `withLock`，并在 rename 后删除随包搬走的 `.bsim.lock`）
+- 扫过的同类位置: `restoreCase` / `purgeCase` 同样不持锁，已立 `BUG-358` 由独立 change 处理（本 change 不顺手改）

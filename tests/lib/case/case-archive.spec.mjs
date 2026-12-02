@@ -19,9 +19,6 @@ test('archive refuses no-yes, a missing path, a file, a lock, and a double archi
   const file = path.join(path.dirname(runDir), 'not-a-case');
   fs.writeFileSync(file, 'x');
   assert.throws(() => archiveCase(file, { yes: true }), /not found/);
-  fs.writeFileSync(path.join(runDir, '.bsim.lock'), 'x');
-  assert.throws(() => archiveCase(runDir, { yes: true }), /locked/);
-  fs.rmSync(path.join(runDir, '.bsim.lock'));
   const archived = archiveCase(runDir, { yes: true });
   assert.equal(fs.existsSync(runDir), false);
   assert.equal(fs.existsSync(archived.to), true);
@@ -322,3 +319,12 @@ test('restore refuses a symlinked or non-object archive sidecar', () => {
   }
 });
 
+
+test('a dead lock is reclaimed and never travels into the archive', () => {
+  const runDir = caseDir();
+  // A token with no living pid is stale: the archive reclaims it instead of
+  // refusing, and the moved bundle must not carry it.
+  fs.writeFileSync(path.join(runDir, '.bsim.lock'), 'x');
+  const archived = archiveCase(runDir, { yes: true });
+  assert.equal(fs.existsSync(path.join(archived.to, '.bsim.lock')), false);
+});
