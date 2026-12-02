@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: cockpit-route-authorization
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:36e4d23e-4fd6-4dc7-8002-c286d83f3eee
+review_note: backlog:prove-red BUG-339 RED (case creation reached the handler, 400) then GREEN (401, nothing written); review FAIL on fail-closed/test-coverage/docs, findings fixed in 3e558940 and re-proven
 ---
 
 # BUG-339: unauthenticated write routes create and modify product state; the documented limit covers only the read path

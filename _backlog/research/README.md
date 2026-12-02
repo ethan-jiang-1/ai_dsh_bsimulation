@@ -83,7 +83,11 @@ intent: <这份材料回答什么 / 为什么存在>
 
 ## 索引
 
-当前没有活跃研究题。归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
+| 名头 | 问题 | 消费者 | 材料 |
+|---|---|---|---|
+| [2026-12-02-prevention-odds/](2026-12-02-prevention-odds/README.md) | PROB（探针）、测试资产、劳动纪律三条线上，哪些前置投入能用最小成本阻止缺陷家族复发；为什么前四轮预防研究之后，12-02 仍一次漏出 20 个？ | — | — |
+
+归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）
@@ -95,7 +99,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 归档区。`2026-11-26-dsh-native-ux-ui` 与 `2026-11-25-dsh-sandbox-escalation` 也均已于 2026-11-26 定性迁入
 归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡与 `2026-11-29-test-strategy-harness-and-agent-eval` 产出的 3 张治理/评测/代谢卡全部已结归档，两题于 2026-11-29 整目录迁入归档区。`2026-11-28-bizsim-decision-workbench-ux` 的产出卡
 [bizsim-decision-studio-and-native-ux](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
-与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。引用归档材料不使研究「复活」。当前没有活跃研究题；归档题名见
+与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。引用归档材料不使研究「复活」。活跃题见上表；归档题名见
 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护
