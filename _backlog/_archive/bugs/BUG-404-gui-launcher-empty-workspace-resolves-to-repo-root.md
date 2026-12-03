@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: dev-gui-launcher-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:292ced26-f2ae-4220-a853-51ad820f433a
+review_note: C6b dev-gui-launcher-integrity verified on 99da41bc: 28/28 tests PASS, backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-404: tools/dev/gui.sh start --workspace '' silently resolves to repo root as BSIM_WORKSPACE
@@ -63,7 +67,7 @@ node runtime/explore/c4-r2-2026-12-02/repro/05-gui-launcher-edge-cases.mjs
 -  esac
    case "$workspace" in
      /*) ;;
-     *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
+     *) workspace="$(CDPATH= cd -- "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
 ```
 
 ## 修复关联

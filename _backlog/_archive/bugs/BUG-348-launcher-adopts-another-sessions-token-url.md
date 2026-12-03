@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: dev-gui-launcher-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:292ced26-f2ae-4220-a853-51ad820f433a
+review_note: C6b dev-gui-launcher-integrity verified on 99da41bc: 28/28 tests PASS, 7/7 backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-348: two launchers share runtime/gui.log, so one records the other's URL and verifies the wrong workspace

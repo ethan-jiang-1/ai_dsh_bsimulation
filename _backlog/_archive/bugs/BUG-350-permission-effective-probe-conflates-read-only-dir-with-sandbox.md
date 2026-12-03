@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: dev-gui-launcher-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:292ced26-f2ae-4220-a853-51ad820f433a
+review_note: C6b dev-gui-launcher-integrity verified on 99da41bc: 28/28 tests PASS, backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-350: permissionEffective reports caller-sandbox when the probe directory is merely read-only
