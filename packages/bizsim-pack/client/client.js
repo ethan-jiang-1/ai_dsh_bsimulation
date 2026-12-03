@@ -1530,6 +1530,8 @@ function useCases(workspaces, refresh, sessionId) {
 			return;
 		}
 		var alive = true;
+		var seq = { value: 0 };
+		var token = begin(seq, storeGeneration);
 		setView(function(current) {
 			return {
 				loading: true,
@@ -1550,7 +1552,7 @@ function useCases(workspaces, refresh, sessionId) {
 			if (!response.ok) throw new Error("cases HTTP " + response.status);
 			return response.json();
 		}).then(function(data) {
-			if (!alive) return;
+			if (!alive || !isCurrent(seq, storeGeneration, token)) return;
 			var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
 			var currentRun = data && typeof data === "object" && !Array.isArray(data) && "currentRun" in data ? typeof data.currentRun === "string" ? data.currentRun : null : void 0;
 			rows.forEach(function(ws) {
@@ -1578,7 +1580,7 @@ function useCases(workspaces, refresh, sessionId) {
 				currentRun
 			});
 		}).catch(function(error) {
-			if (!alive) return;
+			if (!alive || !isCurrent(seq, storeGeneration, token)) return;
 			setView(function(current) {
 				return {
 					loading: false,
@@ -1668,7 +1670,9 @@ function settingsSnapshot(current) {
 }
 function notifySettings(current) {
 	var next = settingsSnapshot(current);
-	for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
+	current.listeners.slice().forEach(function(fn) {
+		fn(next);
+	});
 }
 function settingsFailure(response) {
 	return response.json().catch(function() {
@@ -1682,18 +1686,19 @@ function settingsFailure(response) {
 	});
 }
 function clearReadRetry(current) {
-	if (!current || !current.retryTimer) return;
-	clearTimeout(current.retryTimer);
-	current.retryTimer = null;
+	if (current && current.retryTimer) {
+		clearTimeout(current.retryTimer);
+		current.retryTimer = null;
+	}
 }
 function scheduleReadRetry(current) {
 	if (!current || current.retryTimer || current.retryCount >= 2 || current.listeners.length === 0) return;
 	current.retryCount += 1;
-	var delay = 250 * current.retryCount;
+	var generation = settingsGeneration.value;
 	current.retryTimer = setTimeout(function() {
 		current.retryTimer = null;
-		if (current.listeners.length > 0) loadSettings(current.workspace);
-	}, delay);
+		if (generation === settingsGeneration.value && current.listeners.length > 0) loadSettings(current.workspace);
+	}, 250 * current.retryCount);
 	if (current.retryTimer && typeof current.retryTimer.unref === "function") current.retryTimer.unref();
 }
 function loadSettings(workspace) {
@@ -1828,14 +1833,18 @@ function updateSettings(workspace, next) {
 function subscribeSettings(workspace, listener) {
 	var current = settingsEntry(workspace);
 	if (!current) return function() {};
+	var active = true;
+	var generation = settingsGeneration.value;
 	current.listeners.push(listener);
 	if (!current.started || current.error && !current.loading) {
 		current.started = true;
 		loadSettings(workspace).then(function() {
+			if (!active || generation !== settingsGeneration.value || current.listeners.indexOf(listener) < 0) return;
 			listener(settingsSnapshot(current));
 		});
 	} else listener(settingsSnapshot(current));
 	return function() {
+		active = false;
 		current.listeners = current.listeners.filter(function(item) {
 			return item !== listener;
 		});
@@ -1901,19 +1910,19 @@ function settingsLocalePatch(settings, locale) {
 	return next;
 }
 function clearLocaleRetry(current) {
-	if (!current || !current.localeRetryTimer) return;
-	clearTimeout(current.localeRetryTimer);
-	current.localeRetryTimer = null;
+	if (current && current.localeRetryTimer) {
+		clearTimeout(current.localeRetryTimer);
+		current.localeRetryTimer = null;
+	}
 }
 function scheduleLocaleRetry(current, locale) {
 	if (!current || current.localeRetryTimer || current.localeRetryCount >= 2 || current.listeners.length === 0) return;
 	current.localeRetryCount += 1;
-	var delay = 500 * current.localeRetryCount;
+	var generation = settingsGeneration.value;
 	current.localeRetryTimer = setTimeout(function() {
 		current.localeRetryTimer = null;
-		if (current.localeWanted !== locale || current.listeners.length === 0) return;
-		syncSettingsLocale(current.workspace, locale);
-	}, delay);
+		if (generation === settingsGeneration.value && current.localeWanted === locale && current.listeners.length > 0) syncSettingsLocale(current.workspace, locale);
+	}, 500 * current.localeRetryCount);
 	if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === "function") current.localeRetryTimer.unref();
 }
 function syncSettingsLocale(workspace, locale) {
@@ -1940,7 +1949,9 @@ function syncSettingsLocale(workspace, locale) {
 		return;
 	}
 	current.localeSyncing = true;
+	var syncGeneration = settingsGeneration.value;
 	saveSettings(workspace, next).then(function(saved) {
+		if (syncGeneration !== settingsGeneration.value) return;
 		current.localeSyncing = false;
 		if (current.localeWanted !== locale) {
 			syncSettingsLocale(current.workspace, current.localeWanted);
@@ -2043,7 +2054,9 @@ var resolvedHostDefaultPreset;
 var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
+var quickstartGeneration = createGeneration();
 function resetQuickstartState() {
+	bump(quickstartGeneration);
 	dismissedBySession = {};
 	resolvedHostDefaultPreset = void 0;
 	hostDefaultPending = null;
@@ -2063,17 +2076,24 @@ function notifyDefaultResolved() {
 function readHostDefaultPreset(remote) {
 	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
 	if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== "function") return void 0;
-	if (!hostDefaultPending) hostDefaultPending = Promise.resolve(remote.agentPresets.list()).then(function(res) {
-		var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
-			return item && item.isDefault;
+	if (!hostDefaultPending) {
+		var generation = quickstartGeneration.value;
+		hostDefaultPending = Promise.resolve(remote.agentPresets.list()).then(function(res) {
+			if (generation !== quickstartGeneration.value) return;
+			hostDefaultPending = null;
+			var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
+				return item && item.isDefault;
+			});
+			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
+			notifyDefaultResolved();
+		}).catch(function(err) {
+			if (generation !== quickstartGeneration.value) return;
+			hostDefaultPending = null;
+			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
+			resolvedHostDefaultPreset = "";
+			notifyDefaultResolved();
 		});
-		resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
-		notifyDefaultResolved();
-	}).catch(function(err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
-		resolvedHostDefaultPreset = "";
-		notifyDefaultResolved();
-	});
+	}
 }
 var SCENARIO_KEYS = [
 	"expansion",
@@ -2463,8 +2483,13 @@ function mountEnhancements(ctx, t) {
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/actions.mjs
 var viewSessions = {};
+var activeAutoOpenCleanups = [];
+var pendingAutoOpenBySidebar = /* @__PURE__ */ new WeakMap();
 onStoreReset(function() {
 	viewSessions = {};
+	activeAutoOpenCleanups.splice(0).forEach(function(fn) {
+		fn();
+	});
 });
 function readHttpError(response) {
 	return response.json().catch(function() {
@@ -2491,11 +2516,19 @@ var AUTO_OPEN_DELAYS_MS = [
 ];
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 	if (!sidebarRight || typeof sidebarRight.openTab !== "function" || hasAutoOpenedSession(sessionId)) return;
+	var previous = pendingAutoOpenBySidebar.get(sidebarRight);
+	if (typeof previous === "function") previous();
 	var mounted = sidebarRight.mounted;
 	var dispose = null;
 	var timer = null;
 	var attemptIndex = 0;
+	var cleaned = false;
 	var cleanup = function() {
+		if (cleaned) return;
+		cleaned = true;
+		var idx = activeAutoOpenCleanups.indexOf(cleanup);
+		if (idx >= 0) activeAutoOpenCleanups.splice(idx, 1);
+		if (pendingAutoOpenBySidebar.get(sidebarRight) === cleanup) pendingAutoOpenBySidebar.delete(sidebarRight);
 		if (typeof dispose === "function") {
 			dispose();
 			dispose = null;
@@ -2505,10 +2538,13 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 			timer = null;
 		}
 	};
+	activeAutoOpenCleanups.push(cleanup);
+	pendingAutoOpenBySidebar.set(sidebarRight, cleanup);
 	var isMountedForSession = function() {
 		return !mounted || typeof mounted.getSnapshot !== "function" || mounted.getSnapshot() === sessionId;
 	};
 	var attempt = function() {
+		if (cleaned) return;
 		if (hasAutoOpenedSession(sessionId)) {
 			cleanup();
 			return;
@@ -2525,8 +2561,7 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 			return;
 		}
 		if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === "function") {
-			var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
-			attemptIndex += 1;
+			var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
 			timer = setTimeout(function() {
 				timer = null;
 				attempt();
@@ -2534,7 +2569,7 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 		} else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
 	};
 	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") dispose = mounted.subscribe(function() {
-		if (isMountedForSession()) attempt();
+		if (!cleaned && isMountedForSession()) attempt();
 	});
 	attempt();
 }
@@ -3896,11 +3931,28 @@ function Brief(props) {
 	}) : void 0;
 	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
+	var bindRetryState = React.useState(0);
+	var bindRetry = bindRetryState[0];
+	var setBindRetry = bindRetryState[1];
 	var noCase = projectionState(view).kind === "no-case";
 	React.useEffect(function() {
+		if (!noCase) {
+			bindRef.current = null;
+			return;
+		}
 		if (!props.sessionId || !cwd) return void 0;
-		if (!noCase) return void 0;
 		var alive = true;
+		var retryTimer = null;
+		var scheduleBindRetry = function() {
+			if (!alive || retryTimer !== null || typeof setTimeout !== "function") return;
+			retryTimer = setTimeout(function() {
+				retryTimer = null;
+				if (alive) setBindRetry(function(value) {
+					return value + 1;
+				});
+			}, POLL_MS);
+			if (retryTimer && typeof retryTimer.unref === "function") retryTimer.unref();
+		};
 		fetch("/bizsim/cases", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -3935,22 +3987,27 @@ function Brief(props) {
 			}).then(function(response) {
 				if (!response.ok) {
 					bindRef.current = null;
+					scheduleBindRetry();
 					return;
 				}
 				if (typeof view.reload === "function") view.reload();
 			}).catch(function() {
 				bindRef.current = null;
+				scheduleBindRetry();
 			});
 		}).catch(function() {});
 		return function() {
 			alive = false;
+			if (retryTimer !== null) {
+				clearTimeout(retryTimer);
+				retryTimer = null;
+			}
 		};
 	}, [
 		props.sessionId,
 		cwd,
 		noCase,
-		view.failure,
-		view.data
+		bindRetry
 	]);
 	var p = view.data;
 	var level = null;
@@ -5253,18 +5310,30 @@ function matchCaseDocPath(absolutePath) {
 		isFinal: FINAL_RE.test(absolutePath)
 	};
 }
-function cachedBriefText(t) {
+function normalizeRunKey(value) {
+	if (typeof value !== "string" || value === "") return null;
+	return normalizePath(value.replace(/\\/g, "/"));
+}
+function cachedBriefText(runRoot) {
+	var target = normalizeRunKey(runRoot);
+	if (!target) return null;
 	var keys = Object.keys(store);
 	for (var i = 0; i < keys.length; i += 1) {
-		var entry = store[keys[i]];
+		var key = keys[i];
+		var entry = store[key];
 		var p = entry && entry.data;
-		if (p && p.brief && p.brief.call) return [
+		if (!p || !p.brief || !p.brief.call) continue;
+		var runPath = normalizeRunKey(p.run && p.run.path);
+		var keyPath = /^session:/.test(key) ? null : normalizeRunKey(key);
+		if (runPath !== target && keyPath !== target) continue;
+		var summary = [
 			p.run && p.run.id ? p.run.id : "",
 			p.brief.call.recommendation || "",
 			p.brief.call.confidence_reason || ""
 		].filter(Boolean).join("\n");
+		if (summary) return summary;
 	}
-	return tr(t, "docActions.emptyFinal");
+	return null;
 }
 function parseFinalJson(raw) {
 	try {
@@ -5277,43 +5346,57 @@ function parseFinalJson(raw) {
 		return null;
 	}
 }
-function readFinalOnePager(runRoot, t) {
-	if (typeof fetch !== "function") return Promise.resolve(cachedBriefText(t));
+function readFinalOnePager(runRoot) {
+	if (typeof fetch !== "function") return Promise.resolve(cachedBriefText(runRoot));
 	return fetch("/bizsim/final?run=" + encodeURIComponent(runRoot), { cache: "no-store" }).then(function(response) {
 		if (!response.ok) throw new Error("final HTTP " + response.status);
 		return response.text();
 	}).then(function(raw) {
 		var trimmed = typeof raw === "string" ? raw.trim() : "";
-		if (!trimmed) return cachedBriefText(t);
+		if (!trimmed) return cachedBriefText(runRoot);
 		var obj = trimmed.charAt(0) === "{" ? parseFinalJson(raw) : null;
 		if (obj) {
-			if (typeof obj.content === "string") return obj.content;
-			if (typeof obj.markdown === "string") return obj.markdown;
-			if (typeof obj.text === "string") return obj.text;
+			if (typeof obj.content === "string") return obj.content.trim() ? obj.content : cachedBriefText(runRoot);
+			if (typeof obj.markdown === "string") return obj.markdown.trim() ? obj.markdown : cachedBriefText(runRoot);
+			if (typeof obj.text === "string") return obj.text.trim() ? obj.text : cachedBriefText(runRoot);
 		}
 		return raw;
 	}).catch(function(err) {
 		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: final read fallback", err);
-		return cachedBriefText(t);
+		return cachedBriefText(runRoot);
 	});
 }
 function CaseDocActions(props) {
 	var t = props.t || function(k) {
 		return k;
 	};
-	var statusState = React.useState("idle");
-	var copyStatus = statusState[0];
-	var setCopyStatus = statusState[1];
+	var statusState = React.useState({
+		runRoot: null,
+		status: "idle"
+	});
+	var setStatusState = statusState[1];
 	var matched = matchCaseDocPath(props && props.absolutePath);
 	if (!matched) return null;
 	var runRoot = matched.runRoot;
+	var copyStatus = statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : "idle";
 	var copyOnePager = function() {
-		readFinalOnePager(runRoot, t).then(function(body) {
-			return dshWriteClipboard(body);
-		}).then(function(ok) {
-			setCopyStatus(ok ? "copied" : "failed");
+		readFinalOnePager(runRoot).then(function(body) {
+			if (!body) {
+				setStatusState({
+					runRoot,
+					status: "empty"
+				});
+				return;
+			}
+			return Promise.resolve(dshWriteClipboard(body)).then(function(ok) {
+				setStatusState({
+					runRoot,
+					status: ok ? "copied" : "failed"
+				});
+			});
 		});
 	};
+	var copyLabelKey = copyStatus === "copied" ? "docActions.copied" : copyStatus === "empty" ? "docActions.emptyFinal" : copyStatus === "failed" ? "docActions.copyFailed" : "docActions.copyFinal";
 	return React.createElement("span", { className: "bsim-doc-actions-bar" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
@@ -5328,7 +5411,7 @@ function CaseDocActions(props) {
 		title: tr(t, "docActions.copyFinalTitle"),
 		"aria-label": tr(t, "docActions.copyFinalTitle"),
 		onClick: copyOnePager
-	}, dshIcon("IconCopyOutlineRegular", { size: 13 }), tr(t, copyStatus === "copied" ? "docActions.copied" : copyStatus === "failed" ? "docActions.copyFailed" : "docActions.copyFinal")) : null);
+	}, dshIcon("IconCopyOutlineRegular", { size: 13 }), tr(t, copyLabelKey)) : null);
 }
 
 //#endregion

@@ -37,7 +37,7 @@ import { bump, createGeneration } from './async-guard.mjs';
     }
     export function notifySettings(current) {
       var next = settingsSnapshot(current);
-      for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
+      current.listeners.slice().forEach(function (fn) { fn(next); });
     }
     export function settingsFailure(response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
@@ -49,18 +49,16 @@ import { bump, createGeneration } from './async-guard.mjs';
       });
     }
     export function clearReadRetry(current) {
-      if (!current || !current.retryTimer) return;
-      clearTimeout(current.retryTimer);
-      current.retryTimer = null;
+      if (current && current.retryTimer) { clearTimeout(current.retryTimer); current.retryTimer = null; }
     }
     export function scheduleReadRetry(current) {
       if (!current || current.retryTimer || current.retryCount >= 2 || current.listeners.length === 0) return;
       current.retryCount += 1;
-      var delay = 250 * current.retryCount;
+      var generation = settingsGeneration.value;
       current.retryTimer = setTimeout(function () {
         current.retryTimer = null;
-        if (current.listeners.length > 0) loadSettings(current.workspace);
-      }, delay);
+        if (generation === settingsGeneration.value && current.listeners.length > 0) loadSettings(current.workspace);
+      }, 250 * current.retryCount);
       if (current.retryTimer && typeof current.retryTimer.unref === 'function') current.retryTimer.unref();
     }
     export function loadSettings(workspace) {
@@ -204,14 +202,20 @@ import { bump, createGeneration } from './async-guard.mjs';
     export function subscribeSettings(workspace, listener) {
       var current = settingsEntry(workspace);
       if (!current) return function () {};
+      var active = true;
+      var generation = settingsGeneration.value;
       current.listeners.push(listener);
       if (!current.started || (current.error && !current.loading)) {
         current.started = true;
-        loadSettings(workspace).then(function () { listener(settingsSnapshot(current)); });
+        loadSettings(workspace).then(function () {
+          if (!active || generation !== settingsGeneration.value || current.listeners.indexOf(listener) < 0) return;
+          listener(settingsSnapshot(current));
+        });
       } else {
         listener(settingsSnapshot(current));
       }
       return function () {
+        active = false;
         current.listeners = current.listeners.filter(function (item) { return item !== listener; });
         if (current.listeners.length === 0) {
           current.started = false;
@@ -252,19 +256,18 @@ import { bump, createGeneration } from './async-guard.mjs';
       return next;
     }
     export function clearLocaleRetry(current) {
-      if (!current || !current.localeRetryTimer) return;
-      clearTimeout(current.localeRetryTimer);
-      current.localeRetryTimer = null;
+      if (current && current.localeRetryTimer) { clearTimeout(current.localeRetryTimer); current.localeRetryTimer = null; }
     }
     export function scheduleLocaleRetry(current, locale) {
       if (!current || current.localeRetryTimer || current.localeRetryCount >= 2 || current.listeners.length === 0) return;
       current.localeRetryCount += 1;
-      var delay = 500 * current.localeRetryCount;
+      var generation = settingsGeneration.value;
       current.localeRetryTimer = setTimeout(function () {
         current.localeRetryTimer = null;
-        if (current.localeWanted !== locale || current.listeners.length === 0) return;
-        syncSettingsLocale(current.workspace, locale);
-      }, delay);
+        if (generation === settingsGeneration.value && current.localeWanted === locale && current.listeners.length > 0) {
+          syncSettingsLocale(current.workspace, locale);
+        }
+      }, 500 * current.localeRetryCount);
       if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === 'function') current.localeRetryTimer.unref();
     }
     export function syncSettingsLocale(workspace, locale) {
@@ -293,7 +296,9 @@ import { bump, createGeneration } from './async-guard.mjs';
         return;
       }
       current.localeSyncing = true;
+      var syncGeneration = settingsGeneration.value;
       saveSettings(workspace, next).then(function (saved) {
+        if (syncGeneration !== settingsGeneration.value) return;
         current.localeSyncing = false;
         if (current.localeWanted !== locale) {
           // The human changed the interface language while this write was in

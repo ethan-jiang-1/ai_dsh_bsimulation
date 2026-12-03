@@ -411,7 +411,7 @@
     },
     "tests/contracts/cockpit-async-interleaving.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 10
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
@@ -431,7 +431,7 @@
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",

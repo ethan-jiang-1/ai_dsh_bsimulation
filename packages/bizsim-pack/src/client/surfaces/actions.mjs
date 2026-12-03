@@ -4,9 +4,12 @@ import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
 import { hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab } from '../store.mjs';
 
 var viewSessions = {};
+var activeAutoOpenCleanups = [];
+var pendingAutoOpenBySidebar = new WeakMap();
 
 onStoreReset(function () {
   viewSessions = {};
+  activeAutoOpenCleanups.splice(0).forEach(function (fn) { fn(); });
 });
 
 function readHttpError(response) {
@@ -29,54 +32,44 @@ var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
 
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
   if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+  var previous = pendingAutoOpenBySidebar.get(sidebarRight);
+  if (typeof previous === 'function') previous();
   var mounted = sidebarRight.mounted;
   var dispose = null;
   var timer = null;
   var attemptIndex = 0;
+  var cleaned = false;
   var cleanup = function () {
-    if (typeof dispose === 'function') {
-      dispose();
-      dispose = null;
-    }
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    if (cleaned) return;
+    cleaned = true;
+    var idx = activeAutoOpenCleanups.indexOf(cleanup);
+    if (idx >= 0) activeAutoOpenCleanups.splice(idx, 1);
+    if (pendingAutoOpenBySidebar.get(sidebarRight) === cleanup) pendingAutoOpenBySidebar.delete(sidebarRight);
+    if (typeof dispose === 'function') { dispose(); dispose = null; }
+    if (timer !== null) { clearTimeout(timer); timer = null; }
   };
+  activeAutoOpenCleanups.push(cleanup);
+  pendingAutoOpenBySidebar.set(sidebarRight, cleanup);
   var isMountedForSession = function () {
     return !mounted || typeof mounted.getSnapshot !== 'function' || mounted.getSnapshot() === sessionId;
   };
   var attempt = function () {
-    if (hasAutoOpenedSession(sessionId)) {
-      cleanup();
-      return;
-    }
+    if (cleaned) return;
+    if (hasAutoOpenedSession(sessionId)) { cleanup(); return; }
     if (!isMountedForSession()) {
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = null;
-      }
+      if (timer !== null) { clearTimeout(timer); timer = null; }
       return;
     }
-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
-      cleanup();
-      return;
-    }
+    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) { cleanup(); return; }
     if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
-      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex];
-      attemptIndex += 1;
-      timer = setTimeout(function () {
-        timer = null;
-        attempt();
-      }, delay);
+      var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
+      timer = setTimeout(function () { timer = null; attempt(); }, delay);
     } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
       cleanup();
     }
   };
   if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
-    dispose = mounted.subscribe(function () {
-      if (isMountedForSession()) attempt();
-    });
+    dispose = mounted.subscribe(function () { if (!cleaned && isMountedForSession()) attempt(); });
   }
   attempt();
 }

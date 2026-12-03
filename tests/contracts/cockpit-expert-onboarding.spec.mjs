@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { resetStore, store } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { entry as storeEntry, resetStore, store } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
 import { EvidenceCoverageBar } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
@@ -484,4 +484,53 @@ test('H1/H2 pending highlights brief sections, composer padding clears float, an
     evidence: { total: 6, usable: 3, conditional: 1, missing: 1, conflicting: 0 },
   });
   assert.doesNotMatch(textOf(barTree), /studio\.covConflicting 1/);
+});
+
+test('CaseDocActions cachedBriefText scopes fallback strictly to runRoot and refuses cross-case copy', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const copied = [];
+  createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    writeClipboard: async (value) => { copied.push(value); return true; },
+  });
+  storeEntry('session:case-a').data = {
+    run: { id: 'case-A', path: '/ws/runs/case-A' },
+    brief: { call: { recommendation: 'no_go', confidence_reason: 'CONFIDENTIAL CASE A REASON' } },
+  };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
+  try {
+    const propsB = {
+      t,
+      absolutePath: '/ws/runs/case-B/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    };
+    const treeB1 = renderFull(runtime.render(CaseDocActions, propsB));
+    const btnsB1 = findAll(treeB1, (n) => n.type === 'button');
+    assert.equal(btnsB1.length, 2);
+    await btnsB1[1].props.onClick();
+    await flush();
+    await flush();
+    const treeB2 = renderFull(runtime.render(CaseDocActions, propsB));
+    assert.deepEqual(copied, [], 'must never copy case-A cached brief when case-B /bizsim/final fails');
+    assert.doesNotMatch(textOf(treeB2), /docActions\.copied/, 'button must not report Copied when no case-B brief exists');
+    assert.match(textOf(treeB2), /docActions\.emptyFinal/, 'button reports emptyFinal when case-B has no cached or fetched brief');
+
+    storeEntry('session:case-b').data = {
+      run: { id: 'case-B', path: '/ws/runs/case-B/' },
+      brief: { call: { recommendation: 'go', confidence_reason: 'CASE B OWN SUMMARY' } },
+    };
+    const btnsB2 = findAll(treeB2, (n) => n.type === 'button');
+    await btnsB2[1].props.onClick();
+    await flush();
+    await flush();
+    const treeB3 = renderFull(runtime.render(CaseDocActions, propsB));
+    assert.deepEqual(copied, ['case-B\ngo\nCASE B OWN SUMMARY'], 'matching runRoot cached brief still works as case-scoped fallback');
+    assert.match(textOf(treeB3), /docActions\.copied/);
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetStore();
+  }
 });

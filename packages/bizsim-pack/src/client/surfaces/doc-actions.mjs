@@ -3,7 +3,7 @@
 import { React } from '../react.mjs';
 import { DshButton, dshIcon, dshWriteClipboard } from '../dsh-primitives.mjs';
 import { KIND } from '../constants.mjs';
-import { store } from '../store.mjs';
+import { normalizePath, store } from '../store.mjs';
 import { tr } from '../style.mjs';
 
 var CASE_PATH_RE = /([/\\]runs[/\\]case-[^/\\]+)[/\\]/;
@@ -22,20 +22,31 @@ export function matchCaseDocPath(absolutePath) {
   };
 }
 
-function cachedBriefText(t) {
+function normalizeRunKey(value) {
+  if (typeof value !== 'string' || value === '') return null;
+  return normalizePath(value.replace(/\\/g, '/'));
+}
+
+function cachedBriefText(runRoot) {
+  var target = normalizeRunKey(runRoot);
+  if (!target) return null;
   var keys = Object.keys(store);
   for (var i = 0; i < keys.length; i += 1) {
-    var entry = store[keys[i]];
+    var key = keys[i];
+    var entry = store[key];
     var p = entry && entry.data;
-    if (p && p.brief && p.brief.call) {
-      return [
-        p.run && p.run.id ? p.run.id : '',
-        p.brief.call.recommendation || '',
-        p.brief.call.confidence_reason || '',
-      ].filter(Boolean).join('\n');
-    }
+    if (!p || !p.brief || !p.brief.call) continue;
+    var runPath = normalizeRunKey(p.run && p.run.path);
+    var keyPath = /^session:/.test(key) ? null : normalizeRunKey(key);
+    if (runPath !== target && keyPath !== target) continue;
+    var summary = [
+      p.run && p.run.id ? p.run.id : '',
+      p.brief.call.recommendation || '',
+      p.brief.call.confidence_reason || '',
+    ].filter(Boolean).join('\n');
+    if (summary) return summary;
   }
-  return tr(t, 'docActions.emptyFinal');
+  return null;
 }
 
 function parseFinalJson(raw) {
@@ -52,8 +63,8 @@ function parseFinalJson(raw) {
   }
 }
 
-function readFinalOnePager(runRoot, t) {
-  if (typeof fetch !== 'function') return Promise.resolve(cachedBriefText(t));
+function readFinalOnePager(runRoot) {
+  if (typeof fetch !== 'function') return Promise.resolve(cachedBriefText(runRoot));
   return fetch('/bizsim/final?run=' + encodeURIComponent(runRoot), { cache: 'no-store' })
     .then(function (response) {
       if (!response.ok) throw new Error('final HTTP ' + response.status);
@@ -61,12 +72,12 @@ function readFinalOnePager(runRoot, t) {
     })
     .then(function (raw) {
       var trimmed = typeof raw === 'string' ? raw.trim() : '';
-      if (!trimmed) return cachedBriefText(t);
+      if (!trimmed) return cachedBriefText(runRoot);
       var obj = trimmed.charAt(0) === '{' ? parseFinalJson(raw) : null;
       if (obj) {
-        if (typeof obj.content === 'string') return obj.content;
-        if (typeof obj.markdown === 'string') return obj.markdown;
-        if (typeof obj.text === 'string') return obj.text;
+        if (typeof obj.content === 'string') return obj.content.trim() ? obj.content : cachedBriefText(runRoot);
+        if (typeof obj.markdown === 'string') return obj.markdown.trim() ? obj.markdown : cachedBriefText(runRoot);
+        if (typeof obj.text === 'string') return obj.text.trim() ? obj.text : cachedBriefText(runRoot);
       }
       return raw;
     })
@@ -74,24 +85,37 @@ function readFinalOnePager(runRoot, t) {
       if (typeof console !== 'undefined' && typeof console.warn === 'function') {
         console.warn('bizsim: final read fallback', err);
       }
-      return cachedBriefText(t);
+      return cachedBriefText(runRoot);
     });
 }
 
 export function CaseDocActions(props) {
   var t = props.t || function (k) { return k; };
-  var statusState = React.useState('idle');
-  var copyStatus = statusState[0];
-  var setCopyStatus = statusState[1];
+  var statusState = React.useState({ runRoot: null, status: 'idle' });
+  var setStatusState = statusState[1];
   var matched = matchCaseDocPath(props && props.absolutePath);
   if (!matched) return null;
   var runRoot = matched.runRoot;
+  var copyStatus = statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : 'idle';
 
   var copyOnePager = function () {
-    readFinalOnePager(runRoot, t)
-      .then(function (body) { return dshWriteClipboard(body); })
-      .then(function (ok) { setCopyStatus(ok ? 'copied' : 'failed'); });
+    readFinalOnePager(runRoot)
+      .then(function (body) {
+        if (!body) {
+          setStatusState({ runRoot: runRoot, status: 'empty' });
+          return;
+        }
+        return Promise.resolve(dshWriteClipboard(body)).then(function (ok) {
+          setStatusState({ runRoot: runRoot, status: ok ? 'copied' : 'failed' });
+        });
+      });
   };
+
+  var copyLabelKey = copyStatus === 'copied'
+    ? 'docActions.copied'
+    : (copyStatus === 'empty'
+      ? 'docActions.emptyFinal'
+      : (copyStatus === 'failed' ? 'docActions.copyFailed' : 'docActions.copyFinal'));
 
   return React.createElement('span', { className: 'bsim-doc-actions-bar' },
     props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
@@ -114,6 +138,6 @@ export function CaseDocActions(props) {
         onClick: copyOnePager,
       },
       dshIcon('IconCopyOutlineRegular', { size: 13 }),
-      tr(t, copyStatus === 'copied' ? 'docActions.copied' : (copyStatus === 'failed' ? 'docActions.copyFailed' : 'docActions.copyFinal')))
+      tr(t, copyLabelKey))
       : null);
 }

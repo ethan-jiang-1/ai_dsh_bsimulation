@@ -345,6 +345,8 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           return undefined;
         }
         var alive = true;
+        var seq = { value: 0 };
+        var token = begin(seq, storeGeneration);
         setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun }; });
         fetch('/bizsim/cases', {
           method: 'POST',
@@ -357,7 +359,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
             return response.json();
           })
           .then(function (data) {
-            if (!alive) return;
+            if (!alive || !isCurrent(seq, storeGeneration, token)) return;
             var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
             // Keep "the host answered null" (no run bound) distinct from "the host does not
             // answer currentRun at all" (a legacy projection the owner row may stand in for).
@@ -376,7 +378,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
-            if (!alive) return;
+            if (!alive || !isCurrent(seq, storeGeneration, token)) return;
             // Keep the last good rows: one failed refresh must not blank the
             // whole cases home while a single degraded row is being reported.
             setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun }; });

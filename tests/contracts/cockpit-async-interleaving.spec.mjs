@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGeneration, begin, isCurrent, bump } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { entry, load, resetStore, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { loadSettings, resetSettings, settingsEntry } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { entry, getCachedProjection, load, resetStore, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { loadSettings, resetSettings, settingsEntry, subscribeSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { Brief } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+import { QuickstartDock, resetQuickstartState, setOptionalRemote } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 
 function deferred() {
@@ -167,4 +170,205 @@ test('resetSettings drops an in-flight load that a reset cleared', async () => {
   const fresh = settingsEntry('/ws');
   assert.notEqual(fresh, oldEntry, 'resetSettings must clear the cache');
   globalThis.fetch = previous;
+});
+
+test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s projection polls', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const previous = globalThis.fetch;
+  let projCount = 0;
+  let casesCount = 0;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.startsWith('/bizsim/projection')) {
+      projCount += 1;
+      return ok({ code: 'no-run', run: null });
+    }
+    if (target === '/bizsim/cases') {
+      casesCount += 1;
+      return ok({ cases: [{ path: '/ws', isWorkspace: true, runs: [] }] });
+    }
+    return ok({});
+  };
+  try {
+    const props = {
+      t: (k) => k,
+      sessionId: 'sess-unbound',
+      useSessions: (selector) => selector({ byId: { 'sess-unbound': { cwd: '/ws' } } }),
+    };
+    await settle(runtime, Brief, props);
+    assert.equal(projCount, 1);
+    assert.equal(casesCount, 1, 'unbound Brief probes /bizsim/cases once on initial no-case transition');
+
+    for (let i = 0; i < 3; i += 1) {
+      load('session:sess-unbound');
+      await flush();
+      await settle(runtime, Brief, props);
+    }
+    assert.equal(projCount, 4, 'four projection polls completed');
+    assert.equal(casesCount, 1, 'repeated no-run projection polls must not trigger repeated POST /bizsim/cases scans');
+  } finally {
+    globalThis.fetch = previous;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('subscribeSettings suppresses late loadSettings callbacks after unsubscribe or resetSettings', async () => {
+  resetSettings();
+  const previous = globalThis.fetch;
+  const slowA = deferred();
+  const fastB = deferred();
+  globalThis.fetch = (url) => {
+    const target = String(url);
+    if (target.includes('%2Fws%2FA')) return slowA.promise;
+    return fastB.promise;
+  };
+  try {
+    let latest = null;
+    let aCalls = 0;
+    const unsubA = subscribeSettings('/ws/A', (snap) => {
+      aCalls += 1;
+      latest = { ws: '/ws/A', pace: snap.settings?.pace ?? null };
+    });
+    unsubA();
+    const unsubB = subscribeSettings('/ws/B', (snap) => {
+      latest = { ws: '/ws/B', pace: snap.settings?.pace ?? null };
+    });
+    fastB.resolve(ok({ settings: { pace: 'fast' } }));
+    await flush();
+    await flush();
+    assert.deepEqual(latest, { ws: '/ws/B', pace: 'fast' });
+
+    const aCallsBeforeSettle = aCalls;
+    slowA.resolve(ok({ settings: { pace: 'slow' } }));
+    await flush();
+    await flush();
+    assert.equal(aCalls, aCallsBeforeSettle, 'unsubscribed /ws/A listener must not fire after settle');
+    assert.deepEqual(latest, { ws: '/ws/B', pace: 'fast' }, 'late /ws/A response must not overwrite /ws/B');
+    unsubB();
+
+    const slowC = deferred();
+    globalThis.fetch = () => slowC.promise;
+    let cCallsAfterReset = 0;
+    let afterReset = false;
+    const unsubC = subscribeSettings('/ws/C', () => {
+      if (afterReset) cCallsAfterReset += 1;
+    });
+    unsubC();
+    resetSettings();
+    afterReset = true;
+    slowC.resolve(ok({ settings: { pace: 'deep' } }));
+    await flush();
+    await flush();
+    assert.equal(cCallsAfterReset, 0, 'in-flight loadSettings must not notify after unsub + resetSettings');
+  } finally {
+    globalThis.fetch = previous;
+    resetSettings();
+  }
+});
+
+test('openCase pending sidebarRight.mounted auto-open cleans up on resetStore and does not leak across dispose', async () => {
+  resetStore();
+  const previous = globalThis.fetch;
+  globalThis.fetch = async () => ok({ run: '/ws/runs/case-1', retired: [] });
+  let mountedSession = 'session-old';
+  const listeners = [];
+  const openedTabs = [];
+  const ctx = {
+    sessions: {
+      create: async () => 'session-pending',
+      list: { getSnapshot: () => ({ ids: ['session-old'], byId: { 'session-old': { id: 'session-old', blank: true, cwd: '/ws' } } }) },
+    },
+    workspaces: {
+      list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: [] }], archivedSessionIds: [] }) },
+    },
+    get: (name) => (name === 'uiWorkspace' ? { openSession: () => {} } : undefined),
+    sidebarRight: {
+      mounted: {
+        getSnapshot: () => mountedSession,
+        subscribe: (fn) => {
+          listeners.push(fn);
+          return () => {
+            const idx = listeners.indexOf(fn);
+            if (idx >= 0) listeners.splice(idx, 1);
+          };
+        },
+      },
+      openTab: (kind, opts) => openedTabs.push({ kind, opts }),
+    },
+  };
+  try {
+    await openCase(ctx, 'w1', '/ws/runs/case-1', { view: true, workspacePath: '/ws' });
+    assert.equal(listeners.length, 1, 'pending mounted watcher subscribes while session-old is mounted');
+    assert.equal(openedTabs.length, 0);
+
+    resetStore();
+    assert.equal(listeners.length, 0, 'resetStore must unsubscribe pending sidebarRight.mounted listener');
+
+    mountedSession = 'session-pending';
+    listeners.slice().forEach((fn) => fn());
+    assert.equal(openedTabs.length, 0, 'disposed auto-open watcher must never call openTab after resetStore');
+  } finally {
+    globalThis.fetch = previous;
+    resetStore();
+  }
+});
+
+test('useCases and QuickstartDock readHostDefaultPreset drop in-flight responses settled after reset', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const previous = globalThis.fetch;
+  const casesSlot = deferred();
+  globalThis.fetch = () => casesSlot.promise;
+  let captured = null;
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({ items: [{ path: '/ws' }] }),
+      subscribe: () => () => {},
+    },
+  };
+  function CasesHost(props) {
+    captured = useCases(props.workspaces, props.refresh);
+    return null;
+  }
+  try {
+    runtime.render(CasesHost, { workspaces, refresh: 0 });
+    await flush();
+    resetStore();
+    casesSlot.resolve(ok({
+      cases: [{
+        path: '/ws',
+        isWorkspace: true,
+        runs: [{ path: '/ws/runs/case-ghost', isRun: true, slug: 'case-ghost', sessionId: 'sess-ghost', ready: 'ready', pending: null }],
+      }],
+    }));
+    await flush();
+    await flush();
+    assert.equal(getCachedProjection('sess-ghost'), null, 'in-flight useCases response settled after resetStore must not repopulate passiveBySession');
+    assert.equal(captured.view.rows.length, 0, 'in-flight useCases response settled after resetStore must not update view rows');
+
+    const presetsSlot = deferred();
+    setOptionalRemote({ agentPresets: { list: () => presetsSlot.promise } });
+    resetQuickstartState();
+    presetsSlot.resolve({ ok: true, value: { presets: [{ id: 'lead', isDefault: true }] } });
+    await flush();
+    await flush();
+
+    const nonLeadRemote = { agentPresets: { list: async () => ({ ok: true, value: { presets: [{ id: 'other', isDefault: true }] } }) } };
+    const tree = runtime.render(QuickstartDock, {
+      t: (k) => k,
+      sessionId: 'sess-new',
+      session: { id: 'sess-new', blank: true, cwd: '/ws' },
+      remote: nonLeadRemote,
+      inputActions: { setDraft: () => {} },
+    });
+    assert.equal(tree, null, 'stale lead agentPresets response settled after resetQuickstartState must not poison resolvedHostDefaultPreset');
+  } finally {
+    globalThis.fetch = previous;
+    runtime.dispose();
+    resetStore();
+  }
 });

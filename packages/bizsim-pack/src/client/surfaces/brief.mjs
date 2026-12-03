@@ -1,6 +1,7 @@
 // Client module: surfaces/brief.js.
 
 import { React } from '../react.mjs';
+import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { RunSetState, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
@@ -79,13 +80,28 @@ function objectRows(value) {
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
       var bindRef = React.useRef(null);
+      var bindRetryState = React.useState(0);
+      var bindRetry = bindRetryState[0];
+      var setBindRetry = bindRetryState[1];
       // An unbound session reads as no-case either way: the new host answers a
       // 200 empty projection (BUG-329) and an old host a 404 no-run refusal.
       var noCase = projectionState(view).kind === 'no-case';
       React.useEffect(function () {
+        if (!noCase) {
+          bindRef.current = null;
+          return undefined;
+        }
         if (!props.sessionId || !cwd) return undefined;
-        if (!noCase) return undefined;
         var alive = true;
+        var retryTimer = null;
+        var scheduleBindRetry = function () {
+          if (!alive || retryTimer !== null || typeof setTimeout !== 'function') return;
+          retryTimer = setTimeout(function () {
+            retryTimer = null;
+            if (alive) setBindRetry(function (value) { return value + 1; });
+          }, POLL_MS);
+          if (retryTimer && typeof retryTimer.unref === 'function') retryTimer.unref();
+        };
         fetch('/bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -115,17 +131,28 @@ function objectRows(value) {
               cache: 'no-store',
             }).then(function (response) {
               if (!response.ok) {
-                // A refused bind is not a successful one; let the next
-                // projection poll retry instead of pinning the token forever.
+                // A refused bind is not a successful one; clear the token and
+                // retry on a bounded timer instead of repolling /bizsim/cases
+                // on every 2s unbound projection tick.
                 bindRef.current = null;
+                scheduleBindRetry();
                 return;
               }
               if (typeof view.reload === 'function') view.reload();
-            }).catch(function () { bindRef.current = null; });
+            }).catch(function () {
+              bindRef.current = null;
+              scheduleBindRetry();
+            });
           })
           .catch(function () {});
-        return function () { alive = false; };
-      }, [props.sessionId, cwd, noCase, view.failure, view.data]);
+        return function () {
+          alive = false;
+          if (retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+          }
+        };
+      }, [props.sessionId, cwd, noCase, bindRetry]);
       var p = view.data;
       var level = null;
       var readiness = null;

@@ -1,6 +1,7 @@
 // Client module: surfaces/quickstart.js.
 
 import { React } from '../react.mjs';
+import { bump, createGeneration } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { BizSimMark } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
@@ -11,8 +12,10 @@ var resolvedHostDefaultPreset;
 var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
+var quickstartGeneration = createGeneration();
 
 export function resetQuickstartState() {
+  bump(quickstartGeneration);
   dismissedBySession = {};
   resolvedHostDefaultPreset = undefined;
   hostDefaultPending = null;
@@ -38,14 +41,19 @@ function readHostDefaultPreset(remote) {
   if (resolvedHostDefaultPreset !== undefined) return resolvedHostDefaultPreset;
   if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== 'function') return undefined;
   if (!hostDefaultPending) {
+    var generation = quickstartGeneration.value;
     hostDefaultPending = Promise.resolve(remote.agentPresets.list())
       .then(function (res) {
+        if (generation !== quickstartGeneration.value) return;
+        hostDefaultPending = null;
         var presets = res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : [];
         var def = presets.find(function (item) { return item && item.isDefault; });
         resolvedHostDefaultPreset = def && def.id ? String(def.id) : '';
         notifyDefaultResolved();
       })
       .catch(function (err) {
+        if (generation !== quickstartGeneration.value) return;
+        hostDefaultPending = null;
         if (typeof console !== 'undefined' && typeof console.warn === 'function') {
           console.warn('bizsim: agentPresets default fallback', err);
         }
