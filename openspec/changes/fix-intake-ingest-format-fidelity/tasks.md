@@ -6,6 +6,7 @@
 - [x] 1.2 Fix `packages/bizsim-pack/src/lib/ingest-pdf.mjs` (`ObjStm`, per-page font CMaps, balanced `<<...>>` / `/ActualText`, `(tx, ty) Td/TD`, `Tm` y-shift, and `/Length`-respecting stream boundary so binary `0x0d`/`0x0a` bytes are never stripped)
 - [x] 1.3 Fix `packages/bizsim-pack/src/lib/ingest-ooxml.mjs` (balanced `<w:tbl>` scanning, typed `<w:br>` and non-self-closing `<a:br>`) and `packages/bizsim-pack/src/lib/ingest.mjs` (escape `|` in directory `BP.md` table)
 - [x] 1.4 Sync `checks/test/suite-census.json`, commit fix, record `## 红绿证据`, and verify `pnpm backlog:prove-red` RED -> GREEN on `BUG-430` and `BUG-431`
+- [ ] 1.5 Independent read-only review and archive
 
 ## Delivery Record
 

@@ -18,7 +18,7 @@ import { buildTar, readTar } from './case-tar.mjs';
 export const MANIFEST_NAME = 'manifest.json';
 const MANIFEST_SCHEMA = 1;
 
-const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules', 'manifest.json']);
+const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules']);
 const SKIP_SUFFIX = ['.tmp', '.tar', '.tgz'];
 
 function sha256(buffer) {
@@ -55,7 +55,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
         skipSuffixes: SKIP_SUFFIX,
         skipNamesMatch: (name) => isSessionLogName(name) || isTransientLockName(name),
         noHistory,
-      });
+      }).filter((file) => file.path !== MANIFEST_NAME);
       const manifest = {
         schema: MANIFEST_SCHEMA,
         kind: 'bizsim-case',
@@ -76,7 +76,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
           }
           : null,
         files: files.map((file) => ({ path: file.path, bytes: file.data.length, sha256: sha256(file.data) })),
-        excluded: ['session-log', ...[...SKIP_NAMES].sort(), ...SKIP_SUFFIX.map((suffix) => `*${suffix}`)],
+        excluded: ['session-log', ...[...SKIP_NAMES, MANIFEST_NAME].sort(), ...SKIP_SUFFIX.map((suffix) => `*${suffix}`)],
       };
       const manifestData = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
       const entries = [{ path: MANIFEST_NAME, data: manifestData }, ...files];

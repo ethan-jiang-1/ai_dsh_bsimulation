@@ -7124,7 +7124,7 @@ function apply(ctx) {
 	};
 	var resolveDraftAttachments = function(ids) {
 		if (!Array.isArray(ids) || ids.length === 0) return [];
-		var conv = ctx.conversation || (typeof ctx.get === "function" ? ctx.get("conversation") : void 0);
+		var conv = typeof ctx.get === "function" ? ctx.get("conversation") : ctx.conversation;
 		return conv && typeof conv.resolveDraftAttachments === "function" ? conv.resolveDraftAttachments(ids) : [];
 	};
 	var triggerImportFolder = function(opts) {

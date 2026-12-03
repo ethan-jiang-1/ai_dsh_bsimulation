@@ -230,3 +230,44 @@ test('a symlink --out inside the case is refused', () => {
   assert.equal(fs.lstatSync(dangling).isSymbolicLink(), true);
 });
 
+test('exportCase and importCase preserve input/materials/manifest.json while still excluding stray root manifest.json', () => {
+  const runDir = caseDir();
+  const materialsDir = path.join(runDir, 'input', 'materials');
+  fs.mkdirSync(path.join(materialsDir, 'raw'), { recursive: true });
+  fs.mkdirSync(path.join(materialsDir, 'extracted'), { recursive: true });
+  const materialsManifest = JSON.stringify({
+    schema: 1,
+    inboxId: '_inbox-export-test',
+    mode: 'file',
+    sourceName: 'plan.docx',
+    files: [{ relPath: 'plan.docx', format: 'docx', status: 'converted', rawRel: 'raw/01-plan.docx', extractedRel: 'extracted/01-plan.md' }],
+  }, null, 2) + '\n';
+  fs.writeFileSync(path.join(materialsDir, 'manifest.json'), materialsManifest, 'utf8');
+  fs.writeFileSync(path.join(materialsDir, 'raw', '01-plan.docx'), 'raw-bytes', 'utf8');
+  fs.writeFileSync(path.join(materialsDir, 'extracted', '01-plan.md'), '# Plan\n', 'utf8');
+  // Stray top-level manifest.json at case root must still be excluded so it cannot collide with the archive manifest
+  fs.writeFileSync(path.join(runDir, 'manifest.json'), '{"stray":true}\n', 'utf8');
+
+  const out = path.join(path.dirname(runDir), 'case-materials.tar');
+  const exported = exportCase(runDir, { out });
+  assert.ok(
+    exported.manifest.files.some((f) => f.path === 'input/materials/manifest.json'),
+    'exported manifest must include input/materials/manifest.json',
+  );
+  assert.ok(
+    !exported.manifest.files.some((f) => f.path === MANIFEST_NAME),
+    'exported manifest must never list root manifest.json',
+  );
+
+  const dest = target();
+  try {
+    importCase(out, dest);
+    const restoredPath = path.join(dest, 'input', 'materials', 'manifest.json');
+    assert.equal(fs.existsSync(restoredPath), true, 'imported case must preserve input/materials/manifest.json');
+    assert.equal(fs.readFileSync(restoredPath, 'utf8'), materialsManifest);
+    assert.equal(fs.existsSync(path.join(dest, 'manifest.json')), false, 'stray root manifest.json must not be restored');
+  } finally {
+    fs.rmSync(path.dirname(dest), { recursive: true, force: true });
+  }
+});
+

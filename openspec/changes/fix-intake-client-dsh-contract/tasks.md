@@ -9,8 +9,9 @@
 ## 2. Sighting & verification
 
 - [x] 2.1 Verify `node --test tests/contracts/cockpit-intake-concierge.spec.mjs` (11/11 PASS) and `pnpm test:client:whole` (1/1 PASS)
-- [ ] 2.2 Record `## 红绿证据` and verify `pnpm backlog:prove-red` RED then GREEN for `BUG-425`, `BUG-426`, `BUG-427`, `BUG-428`, and `BUG-429`
-- [ ] 2.3 Live isolated-GUI screenshot check (1280px dark/light + 390px narrow + native `.xlsx` attachment cue)
+- [x] 2.2 Record `## 红绿证据` and verify `pnpm backlog:prove-red` RED then GREEN for `BUG-425`, `BUG-426`, `BUG-427`, `BUG-428`, and `BUG-429`
+- [x] 2.3 Live isolated-GUI screenshot check (1280px dark/light + 390px narrow + native `.xlsx` attachment cue)
+- [ ] 2.4 Independent read-only review and archive
 
 ## Delivery Record
 
@@ -21,10 +22,10 @@
 - 选层理由: deterministic contract tests on `.spec.mjs` + whole-client vitest + live browser capture cover real DSH client composition without model keys
 - 台阶: unit/contract (.spec.mjs) + composed 66-plugin client (vitest) + live isolated DSH GUI
 - 证据等级: deterministic test
-- 实际跑了什么: `node --test tests/contracts/cockpit-intake-concierge.spec.mjs` (11/11 PASS), `pnpm test:client:whole` (1/1 PASS), `pnpm verify:fast`
+- 实际跑了什么: `node --test tests/contracts/cockpit-intake-concierge.spec.mjs` (11/11 PASS), `pnpm test:client:whole` (1/1 PASS), `pnpm backlog:prove-red` (5/5 RED->GREEN), live isolated-GUI Chrome visual check (1280px dark/light, 390px nowrap, live native `.xlsx` amber cue + 0px outer border), `pnpm verify:fast`
 - 证据坐标: `tests/contracts/cockpit-intake-concierge.spec.mjs#L455-L741`
-- 先红检查: All 5 regression tests confirmed RED before code edits
-- 未执行的检查: `pnpm backlog:prove-red` (pending commit), live GUI re-capture (scheduled after all 3 fix clusters land)
+- 先红检查: All 5 regression tests confirmed RED before code edits and under `prove-red`
+- 未执行的检查: none
 
 ## Deviation Register
 

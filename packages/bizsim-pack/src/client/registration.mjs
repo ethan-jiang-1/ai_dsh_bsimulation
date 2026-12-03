@@ -178,7 +178,7 @@ import { resetSettings } from './settings.mjs';
       };
       var resolveDraftAttachments = function (ids) {
         if (!Array.isArray(ids) || ids.length === 0) return [];
-        var conv = ctx.conversation || (typeof ctx.get === 'function' ? ctx.get('conversation') : undefined);
+        var conv = typeof ctx.get === 'function' ? ctx.get('conversation') : ctx.conversation;
         return conv && typeof conv.resolveDraftAttachments === 'function'
           ? conv.resolveDraftAttachments(ids)
           : [];

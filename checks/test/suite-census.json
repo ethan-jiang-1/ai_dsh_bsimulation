@@ -619,7 +619,7 @@
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
