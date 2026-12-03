@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: brief-pack-and-structure-gate-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:cd7fc9dd-b65c-45e4-ab3d-5b7a22f9c9da
+review_note: PASS by subagent:cd7fc9dd-b65c-45e4-ab3d-5b7a22f9c9da on 1e2c2b15; backlog:prove-red RED->GREEN PASS; 107/107 pack/brief/artifact tests + c5-test-spec PASS
 ---
 
 # BUG-415: bsim pack drops every panel verdict via shadowed text(), reads wrong brief_digest path, and drops valid integer ask.recommended
