@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-03
 type: Task
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:cd1e80b1-7252-4ec7-8f8a-7e8cf5b770ad
+review_note: Verified 113/113 tests, runtime:status/clean, and independent review PASS
 ---
 
 # Issue: Runtime directory slot contract, static gate, and cleanup routine
@@ -33,7 +37,7 @@ type: Task
 
 ## 落地关联
 
-- change: `runtime-slot-governance`
+- change: `runtime-slot-governance` (archived 2026-12-03)
 - reviewer: `subagent:cd1e80b1-7252-4ec7-8f8a-7e8cf5b770ad` (PASS; verified nested `SingletonLock`, `cockpit-shot.mjs`, `--orphans` fail-closed, `hygiene.mjs` 4-column/boundary checks, and 113/113 tests)
 - AC1: `docs/engineering/repo-hygiene.md#runtime-slot-registry`, `.gitignore`, `AGENTS.md`, `tests/checks/dev/gui-permission-mode.test.mjs`
 - AC2: `probes/e2e/cockpit-shot.mjs`, `probes/e2e/dsh-page.mjs`, `probes/e2e/session.mjs`, `probes/e2e/page-replay.mjs`, `probes/e2e/journey.mjs`, `probes/e2e/decision-signedin.mjs`, `tools/dev/acceptance-setup.mjs`, `tools/evidence/surface.mjs`
