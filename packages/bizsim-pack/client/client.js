@@ -654,9 +654,21 @@ var SURFACE_CSS = [
 	".bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }",
 	"span:has(> [data-slot=\"conversation.hero.brand.mark\"] [data-bizsim-hero-mark]) { display: contents; }",
 	"span:has(> [data-slot=\"conversation.hero.brand.mark\"] [data-bizsim-hero-mark]) + span { display: none; }",
+	".bsim-hero-brand-stack { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }",
+	".bsim-hero-brand-row { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; min-width: 0; }",
 	".bsim-hero-brand-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; color: var(--dsw-alias-label-primary); }",
-	".bsim-hero-brand-title-group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 7px; row-gap: 4px; min-width: 0; }",
+	".bsim-hero-brand-title-group { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 7px; row-gap: 4px; min-width: 0; }",
 	".bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }",
+	".bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }",
+	".bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }",
+	".bsim-intake-strip { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-intake-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }",
+	".bsim-intake-formats { flex: 1 1 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }",
+	".bsim-intake-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }",
+	".bsim-intake-cue { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.45; }",
+	".bsim-intake-cue--warn { border: 0.5px solid var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }",
+	".bsim-intake-cue--ready { border: 0.5px solid var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
+	".bsim-dock--readonly { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform); }",
 	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }",
 	STUDIO_CSS
 ].join("\n");
@@ -1071,7 +1083,7 @@ function BizSimHeroMark(props) {
 	return React.createElement("span", {
 		"data-bizsim-hero-mark": "",
 		style: { display: "contents" }
-	}, React.createElement("span", { className: "bsim-hero-brand-icon" }, React.createElement(BizSimMark, { size })), React.createElement("span", { className: "bsim-hero-brand-title-group" }, React.createElement("span", null, tr(t, "hero.headline")), React.createElement("span", { className: "bsim-hero-brand-badge" }, tr(t, "hero.badge"))));
+	}, React.createElement("span", { className: "bsim-hero-brand-stack" }, React.createElement("span", { className: "bsim-hero-brand-row" }, React.createElement("span", { className: "bsim-hero-brand-icon" }, React.createElement(BizSimMark, { size })), React.createElement("span", { className: "bsim-hero-brand-title-group" }, React.createElement("span", null, tr(t, "hero.headline")), React.createElement("span", { className: "bsim-hero-brand-badge" }, tr(t, "hero.badge")))), React.createElement("span", { className: "bsim-hero-brand-subtitle" }, tr(t, "hero.subtitle"))));
 }
 var DEFAULT_WORKSPACE_FALLBACK = "default-bsim-workspace";
 var cachedDefaultWorkspaceName = null;
@@ -2068,6 +2080,244 @@ function resetSettings() {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+var intakeBySession = {};
+var intakeListeners = [];
+function notifyIntake() {
+	intakeListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
+function resetIntakeState() {
+	intakeBySession = {};
+	intakeListeners = [];
+}
+onStoreReset(resetIntakeState);
+function getIntakeState(sessionId) {
+	if (!sessionId) return null;
+	return intakeBySession[sessionId] || null;
+}
+function clearIntakeState(sessionId) {
+	if (!sessionId || !intakeBySession[sessionId]) return;
+	delete intakeBySession[sessionId];
+	notifyIntake();
+}
+function useIntakeState(sessionId) {
+	var setTick = React.useState(0)[1];
+	React.useEffect(function() {
+		var fn = function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		};
+		intakeListeners.push(fn);
+		return function() {
+			intakeListeners = intakeListeners.filter(function(item) {
+				return item !== fn;
+			});
+		};
+	}, []);
+	return getIntakeState(sessionId);
+}
+/** Detect DSH's generic default-workspace path without hardcoding OS separators. */
+function isDshDefaultWorkspacePath(cwd) {
+	if (typeof cwd !== "string" || cwd.trim() === "") return false;
+	var parts = cwd.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
+	var leaf = parts[parts.length - 1] || "";
+	var parent = parts[parts.length - 2] || "";
+	return leaf === "default-workspace" && (parent === "deepseek-harness" || parent === "workspaces");
+}
+function intakeErrorKey(code) {
+	if (code === "no-picker") return "intake.err.noPicker";
+	if (code === "dsh-default-workspace") return "intake.err.defaultWorkspace";
+	if (code === "unsupported_standalone_excel") return "intake.err.excel";
+	if (code === "unsupported_legacy_office") return "intake.err.legacyOffice";
+	if (code === "scanned_pdf" || code === "all_scanned_pdf") return "intake.err.scannedPdf";
+	if (code === "no_readable_documents") return "intake.err.noDocs";
+	if (code === "file_limit_exceeded" || code === "total_size_exceeded" || code === "file_too_large" || code === "directory_too_deep") return "intake.err.limit";
+	if (code === "sensitive_source_path" || code === "source_contains_workspace" || code === "source_inside_run_set") return "intake.err.sensitive";
+	return "intake.err.generic";
+}
+function setSessionState(sessionId, next) {
+	if (!sessionId) return;
+	intakeBySession[sessionId] = next;
+	notifyIntake();
+}
+/**
+* Pick an external directory via DSH native `uiWorkspace.pickDirectory()`,
+* copy & convert it safely into the workspace via `POST /bizsim/intake/import`,
+* and insert only the Host-returned workspace-relative `manifestRel` into the composer.
+* @param {any} opts
+* @returns {Promise<any>}
+*/
+function importFolderForSession(opts) {
+	var ctx = opts && opts.ctx;
+	var sessionId = opts && opts.sessionId || "";
+	var workspace = opts && opts.workspace || "";
+	var inputActions = opts && opts.inputActions;
+	var t = opts && opts.t || function(k) {
+		return k;
+	};
+	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
+	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") {
+		var noPicker = {
+			ok: false,
+			code: "no-picker",
+			error: tr(t, "intake.err.noPicker")
+		};
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "no-picker",
+			errorMessage: noPicker.error
+		});
+		return Promise.resolve(noPicker);
+	}
+	if (isDshDefaultWorkspacePath(workspace)) {
+		var wsErr = {
+			ok: false,
+			code: "dsh-default-workspace",
+			error: tr(t, "intake.err.defaultWorkspace")
+		};
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "dsh-default-workspace",
+			errorMessage: wsErr.error
+		});
+		return Promise.resolve(wsErr);
+	}
+	return Promise.resolve().then(function() {
+		return uiWorkspace.pickDirectory();
+	}).then(
+		/** @returns {Promise<any>} */
+		function(picked) {
+			if (!picked || typeof picked !== "string" || picked.trim() === "") return Promise.resolve({
+				ok: false,
+				cancelled: true
+			});
+			setSessionState(sessionId, { status: "importing" });
+			if (typeof fetch !== "function") {
+				var noFetch = {
+					ok: false,
+					code: "no-fetch",
+					error: "fetch is unavailable"
+				};
+				setSessionState(sessionId, {
+					status: "error",
+					errorCode: "no-fetch",
+					errorMessage: noFetch.error
+				});
+				return Promise.resolve(noFetch);
+			}
+			return fetch("/bizsim/intake/import", {
+				method: "POST",
+				cache: "no-store",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					workspace,
+					sourcePath: picked.trim()
+				})
+			}).then(function(response) {
+				return response.json().then(function(data) {
+					return {
+						ok: response.ok,
+						status: response.status,
+						data
+					};
+				}, function() {
+					return {
+						ok: false,
+						status: response.status,
+						data: {
+							error: "HTTP " + response.status,
+							code: "http-error"
+						}
+					};
+				});
+			}).then(function(res) {
+				if (!res.ok) {
+					var code = res.data && res.data.code || "ingest-failed";
+					var message = res.data && res.data.error || "HTTP " + res.status;
+					setSessionState(sessionId, {
+						status: "error",
+						errorCode: code,
+						errorMessage: message
+					});
+					return {
+						ok: false,
+						code,
+						error: message
+					};
+				}
+				var data = res.data || {};
+				setSessionState(sessionId, {
+					status: "ready",
+					result: data
+				});
+				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
+				if (manifestRel && inputActions) {
+					var refLine = tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n";
+					if (typeof inputActions.insertText === "function") inputActions.insertText(refLine);
+					else if (typeof inputActions.setDraft === "function") inputActions.setDraft(refLine);
+				}
+				return {
+					ok: true,
+					result: data
+				};
+			});
+		}
+	).catch(function(err) {
+		var msg = err && err.message ? err.message : String(err);
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "network",
+			errorMessage: msg
+		});
+		return {
+			ok: false,
+			code: "network",
+			error: msg
+		};
+	});
+}
+/** Compact native `conversation.input.left` button for blank sessions without a bound case. */
+function ImportFolderEntry(props) {
+	var t = props.t || function(k) {
+		return k;
+	};
+	var sid = props.sessionId || props.session && (props.session.sessionId || props.session.id) || "";
+	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return sid && state && state.byId ? state.byId[sid] : null;
+	}) : null;
+	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
+	var view = useProjection(cwdKey({
+		sessionId: sid,
+		cwd
+	}, cwd));
+	var intake = useIntakeState(sid);
+	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
+	if (view && view.data && view.data.run && !view.data.error) return null;
+	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
+	if (typeof preset === "string" && preset && preset !== "lead") return null;
+	if (typeof props.onImportFolder !== "function") return null;
+	var busy = Boolean(intake && intake.status === "importing");
+	return React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		disabled: busy,
+		title: tr(t, "intake.importFolder"),
+		"aria-label": tr(t, "intake.importFolder"),
+		onClick: function() {
+			props.onImportFolder({
+				sessionId: sid,
+				workspace: cwd,
+				inputActions: props.inputActions
+			});
+		}
+	}, dshIcon("IconFolderOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/quickstart.mjs
 var dismissedBySession = {};
 var resolvedHostDefaultPreset;
@@ -2115,11 +2365,71 @@ function readHostDefaultPreset(remote) {
 		});
 	}
 }
-var SCENARIO_KEYS = [
-	"expansion",
-	"pricing",
-	"channel"
-];
+function hasExcelAttachment(attachments, draft) {
+	if (Array.isArray(attachments) && attachments.some(function(att) {
+		var name = att && (att.name || att.filename || att.fileName || att.path || "");
+		return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(name));
+	})) return true;
+	return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ""));
+}
+function hasAnyAttachment(input, hookAttCount) {
+	if (input && Array.isArray(input.attachments) && input.attachments.length > 0) return true;
+	if (input && Array.isArray(input.attachmentIds) && input.attachmentIds.length > 0) return true;
+	return typeof hookAttCount === "number" && hookAttCount > 0;
+}
+function renderCueBanner(props) {
+	var t = props.t;
+	var intake = props.intake;
+	var sid = props.sid;
+	var isDefaultWs = props.isDefaultWs;
+	var defaultWsName = props.defaultWsName;
+	if (isDefaultWs && typeof props.onUseDefaultWorkspace === "function") return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, tr(t, "intake.cue.defaultWorkspace")), React.createElement(DshButton, {
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.onUseDefaultWorkspace();
+		}
+	}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })));
+	if (intake && intake.status === "importing") return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, "intake.importing")));
+	if (intake && intake.status === "error") {
+		var errKey = intakeErrorKey(intake.errorCode);
+		var msg = errKey === "intake.err.generic" ? fill(tr(t, errKey), { detail: intake.errorMessage || "" }) : tr(t, errKey);
+		return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, msg), React.createElement("div", { className: "bsim-intake-actions" }, intake.errorCode === "dsh-default-workspace" && typeof props.onUseDefaultWorkspace === "function" ? React.createElement(DshButton, {
+			variant: "primary",
+			size: "sm",
+			onClick: function() {
+				props.onUseDefaultWorkspace();
+			}
+		}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })) : null, React.createElement(DshButton, {
+			variant: "ghost",
+			size: "sm",
+			onClick: function() {
+				clearIntakeState(sid);
+			}
+		}, tr(t, "intake.importClear"))));
+	}
+	if (intake && intake.status === "ready" && intake.result) {
+		var res = intake.result;
+		var sum = res.summary || {};
+		var parts = [fill(tr(t, "intake.importReady"), {
+			name: res.sourceName || "",
+			converted: sum.converted || 0
+		})];
+		if (sum.scannedPdf > 0) parts.push(fill(tr(t, "intake.importScanned"), { count: sum.scannedPdf }));
+		if (sum.skipped > 0) parts.push(fill(tr(t, "intake.importSkipped"), { count: sum.skipped }));
+		return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--ready" }, React.createElement("span", null, parts.join(" · ")), React.createElement(DshButton, {
+			variant: "ghost",
+			size: "sm",
+			onClick: function() {
+				clearIntakeState(sid);
+			}
+		}, tr(t, "intake.importClear")));
+	}
+	if (props.excelWarn) return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, tr(t, "intake.cue.excelWarn")));
+	if (props.hasDoc && !props.hasDraft) return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--ready" }, React.createElement("span", null, tr(t, "intake.cue.docReady")));
+	if (props.hasDraft && !props.hasDoc) return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, "intake.cue.ideaOnly")));
+	return null;
+}
 function QuickstartDock(props) {
 	var t = props.t || function(k) {
 		return k;
@@ -2132,12 +2442,21 @@ function QuickstartDock(props) {
 	var hookDraft = typeof props.useInput === "function" ? props.useInput(function(state) {
 		return state ? state.draft : void 0;
 	}) : void 0;
+	var hookAttCount = typeof props.useInput === "function" ? props.useInput(function(state) {
+		if (!state) return 0;
+		if (Array.isArray(state.attachments)) return state.attachments.length;
+		if (Array.isArray(state.attachmentIds)) return state.attachmentIds.length;
+		return 0;
+	}) : 0;
 	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
-	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd;
+	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
 	var view = useProjection(cwdKey({
 		sessionId: sid,
 		cwd
 	}, cwd));
+	var intake = useIntakeState(sid);
+	var isDefaultWs = isDshDefaultWorkspacePath(cwd);
+	var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 	React.useEffect(function() {
 		var fn = function() {
 			setTick(function(v) {
@@ -2154,8 +2473,6 @@ function QuickstartDock(props) {
 	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
 	if (sid && dismissedBySession[sid]) return null;
 	if (view && view.data && view.data.run && !view.data.error) return null;
-	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
-	if (String(draft).trim() !== "") return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	if (typeof preset === "string" && preset) {
 		if (preset !== "lead") return null;
@@ -2164,13 +2481,37 @@ function QuickstartDock(props) {
 		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
 	}
 	if (!Boolean(props.inputActions && typeof props.inputActions.setDraft === "function")) return null;
+	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
+	var hasDraft = String(draft).trim() !== "";
+	var hasDoc = hasAnyAttachment(props.input, hookAttCount) || Boolean(intake && intake.status === "ready");
+	var excelWarn = hasExcelAttachment(props.input && props.input.attachments, draft);
+	var cueNode = renderCueBanner({
+		t,
+		intake,
+		sid,
+		isDefaultWs,
+		defaultWsName,
+		onUseDefaultWorkspace: props.onUseDefaultWorkspace,
+		excelWarn,
+		hasDoc,
+		hasDraft
+	});
+	var showEmptyGuide = !hasDraft && !hasDoc && !isDefaultWs;
+	if (!cueNode && !showEmptyGuide) return null;
 	return React.createElement("section", {
-		className: "bsim-quickstart",
-		"aria-label": tr(t, "quickstart.title")
-	}, React.createElement("div", { className: "bsim-quickstart-head" }, React.createElement("span", { className: "bsim-quickstart-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, tr(t, "quickstart.title")), React.createElement("span", {
-		className: "bsim-note",
-		style: { margin: 0 }
-	}, tr(t, "quickstart.bpHint"))), React.createElement(DshButton, {
+		className: "bsim-intake-strip",
+		"aria-label": tr(t, "intake.title")
+	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-row" }, React.createElement("div", { className: "bsim-intake-formats" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.singleHint")), typeof props.onImportFolder === "function" ? React.createElement("span", null, tr(t, "intake.folderHint")) : null, typeof props.onImportFolder === "function" ? React.createElement(DshButton, {
+		variant: "outline",
+		size: "sm",
+		onClick: function() {
+			props.onImportFolder({
+				sessionId: sid,
+				workspace: cwd,
+				inputActions: props.inputActions
+			});
+		}
+	}, dshIcon("IconFolderOutlineRegular", { size: 13 }) || null, tr(t, "intake.importFolder")) : null), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		"aria-label": tr(t, "quickstart.dismiss"),
@@ -2180,17 +2521,28 @@ function QuickstartDock(props) {
 				return v + 1;
 			});
 		}
-	}, dshIcon("IconCloseOutlineRegular", { size: 14 }) || tr(t, "quickstart.dismiss"))), React.createElement("div", { className: "bsim-quickstart-pills" }, SCENARIO_KEYS.map(function(key) {
-		return React.createElement(DshButton, {
-			key,
-			variant: "outline",
-			size: "sm",
-			className: "bsim-pill",
-			onClick: function() {
-				props.inputActions.setDraft(tr(t, "quickstart.prompt." + key));
-			}
-		}, tr(t, "quickstart.pill." + key));
-	})));
+	}, dshIcon("IconCloseOutlineRegular", { size: 14 }) || tr(t, "quickstart.dismiss"))) : null, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-actions" }, React.createElement(DshButton, {
+		variant: "outline",
+		size: "sm",
+		className: "bsim-pill",
+		onClick: function() {
+			props.inputActions.setDraft(tr(t, "intake.draft.noDoc"));
+		}
+	}, tr(t, "intake.action.noDoc")), React.createElement(DshButton, {
+		variant: "outline",
+		size: "sm",
+		className: "bsim-pill",
+		onClick: function() {
+			props.inputActions.setDraft(tr(t, "intake.draft.sample"));
+		}
+	}, tr(t, "intake.action.sample")), typeof props.onOpenCases === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		className: "bsim-pill",
+		onClick: function() {
+			props.onOpenCases();
+		}
+	}, tr(t, "intake.action.sampleBrief")) : null) : null);
 }
 
 //#endregion
@@ -3018,7 +3370,10 @@ function CaseProgressDock(props) {
 	var t = props.t || function(key) {
 		return key;
 	};
-	var view = useProjection(cwdKey(props, useSessionCwd(props)));
+	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return state && state.byId ? state.byId[props.sessionId] : void 0;
+	}) : void 0;
+	var view = useProjection(cwdKey(props, hookSession ? hookSession.cwd : props.session && props.session.cwd || props.cwd));
 	useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
 	var decisionActive = useDecisionViewActive();
 	var collapsedState = React.useState(false);
@@ -3026,6 +3381,22 @@ function CaseProgressDock(props) {
 	var setCollapsed = collapsedState[1];
 	if (decisionActive || !isBizSimView(view, props)) return null;
 	var p = view.data;
+	if (Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), React.createElement("strong", null, text(p.run.id, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+		}
+	}, tr(t, "ambient.openBrief")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			props.onNewSimulation();
+		}
+	}, tr(t, "ambient.startNewSim")) : null)), React.createElement("div", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, tr(t, "ambient.readonlyHint")));
 	var steps = (p.process && Array.isArray(p.process.steps) ? p.process.steps : []).filter(function(step) {
 		return step && step.state !== "n/a";
 	});
@@ -5635,8 +6006,47 @@ function registerExpertToolViews(ctx, deps) {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs
+var ZH_INTAKE = {
+	"hero.subtitle": "把商业计划或资料文件夹交给我，自动算清账、找漏洞、出决策简报",
+	"intake.title": "商业推演幕僚接待台",
+	"intake.singleHint": "一份计划书（Word / PDF / PPT / MD / TXT）：直接拖入输入框，或点左下角 + 选文件",
+	"intake.folderHint": "多份文件组成内容：",
+	"intake.importFolder": "导入资料文件夹",
+	"intake.importFolderShort": "资料文件夹",
+	"intake.importing": "正在安全拷贝并转换资料…",
+	"intake.importReady": "已安全入库「{name}」：转换 {converted} 份可读文档",
+	"intake.importScanned": "含 {count} 份纯图扫描 PDF（需导出可选中文字版后补充）",
+	"intake.importSkipped": "跳过 {count} 份非正文文件",
+	"intake.importClear": "清除",
+	"intake.importRefPrefix": "已导入项目资料文件夹（工作区安全目录）：",
+	"intake.cue.docReady": "材料已就位 — 直接发送，我会先提炼 2–3 个关键决策角度供您确认",
+	"intake.cue.ideaOnly": "还没写文档也没关系 — 直接发送，我会问最多 3 个问题帮您整理成方案",
+	"intake.cue.excelWarn": "单张 Excel 表格缺少商业逻辑叙述，建议连同计划书放进同一文件夹点「导入资料文件夹」，或直接拖入 Word / PDF / PPT / MD / TXT",
+	"intake.cue.defaultWorkspace": "当前位于系统默认目录，切换到专属商业推演工作区后即可安全导入资料并保存案件",
+	"intake.switchWorkspace": "一键切换至 {name}",
+	"intake.action.noDoc": "还没写文档？",
+	"intake.action.sample": "用示例项目体验",
+	"intake.action.sampleBrief": "看一份成品简报",
+	"intake.draft.noDoc": "我有一个商业想法，还没有正式商业计划书。我想评估：",
+	"intake.draft.sample": "请帮我推演以下商业计划：我们计划在华东二线城市新开 10 家精品社区咖啡直营店，单店初始投入 85 万元，预计日均 240 杯、客单价 26 元、毛利率 64%、单店月固定成本 7.5 万元，目标 14 个月内回本。核心决策问题：按当前资金与单店模型，是立即铺开 10 家店，还是先开 3 家试点验证复购？",
+	"intake.err.defaultWorkspace": "请先切换到专属商业推演工作区，再导入资料文件夹。",
+	"intake.err.excel": "单张 Excel 表格不能作为独立商业计划书，请改选包含计划书文档的资料文件夹。",
+	"intake.err.legacyOffice": "暂不支持旧版 .doc / .ppt 二进制格式，请先另存为 .docx / .pptx 或 PDF。",
+	"intake.err.scannedPdf": "该 PDF 为纯图扫描件，缺少可提取文字层，请导出可选中文字版 PDF 或 Word 文档。",
+	"intake.err.noDocs": "该文件夹中没有可读的商业计划文档（支持 Word / PDF / PPT / MD / TXT）。",
+	"intake.err.limit": "文件夹超出单次导入上限（最多 30 个文件、总计 50 MB），请精简为核心商业资料目录。",
+	"intake.err.sensitive": "出于安全边界限制，无法导入系统敏感目录或推演运行目录，请选择普通项目资料文件夹。",
+	"intake.err.generic": "导入资料失败：{detail}",
+	"intake.err.noPicker": "当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。",
+	"ambient.readonlyTag": "只读查看历史案件",
+	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」",
+	"ambient.startNewSim": "开启全新商业推演"
+};
+
+//#endregion
 //#region packages/bizsim-pack/src/client/dictionaries-zh.mjs
-var ZH = {
+var ZH = Object.assign({
 	"tab.title": "BizSim",
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "简报",
@@ -6034,11 +6444,50 @@ var ZH = {
 	"docActions.emptyFinal": "暂无可复制的一页纸摘要",
 	"hero.headline": "商业推演工作台",
 	"hero.badge": "BizSim"
+}, ZH_INTAKE);
+
+//#endregion
+//#region packages/bizsim-pack/src/client/dictionaries-en-intake.mjs
+var EN_INTAKE = {
+	"hero.subtitle": "Drop a business plan or project folder — I will model the numbers, stress-test assumptions, and draft a decision brief",
+	"intake.title": "Executive Intake Desk",
+	"intake.singleHint": "Single plan (Word / PDF / PPT / MD / TXT): drop into the box or use + to attach a file",
+	"intake.folderHint": "Multiple files together:",
+	"intake.importFolder": "Import folder",
+	"intake.importFolderShort": "Folder",
+	"intake.importing": "Copying and converting files safely…",
+	"intake.importReady": "Imported \"{name}\": {converted} readable file(s) converted",
+	"intake.importScanned": "{count} scanned image-only PDF(s) need selectable text",
+	"intake.importSkipped": "{count} non-narrative file(s) skipped",
+	"intake.importClear": "Clear",
+	"intake.importRefPrefix": "Imported project folder (safe workspace copy):",
+	"intake.cue.docReady": "Material ready — hit send and I will propose 2–3 key decision angles for you",
+	"intake.cue.ideaOnly": "No document needed — send your idea and I will ask up to 3 quick questions to structure it",
+	"intake.cue.excelWarn": "A standalone Excel sheet lacks business narrative — group it with a plan document via \"Import folder\", or attach Word / PDF / PPT / MD / TXT",
+	"intake.cue.defaultWorkspace": "You are in the generic default workspace — switch to your dedicated BizSim workspace to import materials and save cases",
+	"intake.switchWorkspace": "Switch to {name}",
+	"intake.action.noDoc": "No doc yet?",
+	"intake.action.sample": "Try a sample plan",
+	"intake.action.sampleBrief": "View sample brief",
+	"intake.draft.noDoc": "I have an early business idea without a written plan yet. Here is what I want to evaluate: ",
+	"intake.draft.sample": "Please simulate this business plan: we plan to open 10 neighborhood specialty coffee stores in East China Tier-2 cities, with 850k CNY CapEx per store, 240 cups/day at 26 CNY ASP, 64% gross margin, and 75k CNY monthly fixed cost per store, targeting payback within 14 months. Decision question: should we roll out all 10 stores now or pilot 3 stores first to validate repeat rate?",
+	"intake.err.defaultWorkspace": "Switch to a dedicated BizSim workspace before importing a materials folder.",
+	"intake.err.excel": "A standalone Excel spreadsheet cannot serve as a business plan; import a folder containing a plan document instead.",
+	"intake.err.legacyOffice": "Legacy .doc / .ppt binary formats are not supported; save as .docx / .pptx or PDF first.",
+	"intake.err.scannedPdf": "This PDF is a scanned image without a text layer; export a selectable-text PDF or Word document.",
+	"intake.err.noDocs": "No readable business plan documents (.docx, .pdf, .pptx, .md, .txt) were found in that folder.",
+	"intake.err.limit": "Folder exceeds the import cap (30 files / 50 MB total); narrow it to core business materials.",
+	"intake.err.sensitive": "For workspace containment safety, sensitive system or run directories cannot be imported; choose a project materials folder.",
+	"intake.err.generic": "Folder import failed: {detail}",
+	"intake.err.noPicker": "Directory picker is unavailable here; drag a single plan file directly into the input box.",
+	"ambient.readonlyTag": "Read-only historical case",
+	"ambient.readonlyHint": "Browse the brief and process on the right, or start a fresh simulation",
+	"ambient.startNewSim": "Start new simulation"
 };
 
 //#endregion
 //#region packages/bizsim-pack/src/client/dictionaries-en.mjs
-var EN = {
+var EN = Object.assign({
 	"tab.title": "BizSim",
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "Brief",
@@ -6436,7 +6885,7 @@ var EN = {
 	"docActions.emptyFinal": "No one-pager summary available",
 	"hero.headline": "Business Simulation",
 	"hero.badge": "BizSim"
-};
+}, EN_INTAKE);
 
 //#endregion
 //#region packages/bizsim-pack/src/client/registration.mjs
@@ -6491,6 +6940,7 @@ function apply(ctx) {
 			resetStore();
 			resetSettings();
 			resetQuickstartState();
+			resetIntakeState();
 		};
 	}, "bizsim: surface styles");
 	ctx.effect(function() {
@@ -6581,26 +7031,32 @@ function apply(ctx) {
 			}, CasesNavIcon);
 		});
 	}, "bizsim-cases: sidebar panellist");
+	var startNewLeadSimulation = function() {
+		var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
+		if (uiWorkspace && typeof uiWorkspace.startSession === "function") {
+			uiWorkspace.startSession(void 0, { agentPreset: "lead" });
+			return Promise.resolve({ started: true });
+		}
+		var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
+		var firstWorkspace = (list && Array.isArray(list.items) ? list.items : [])[0] || null;
+		var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
+		if (wsId && ctx.sessions && typeof ctx.sessions.create === "function") return Promise.resolve(ctx.sessions.create({
+			workspaceId: wsId,
+			agentPreset: "lead"
+		})).then(function(sessionId) {
+			if (uiWorkspace && typeof uiWorkspace.openSession === "function") uiWorkspace.openSession(sessionId);
+			return sessionId;
+		});
+		if (uiWorkspace && typeof uiWorkspace.pickDirectory === "function") return chooseProject(ctx);
+		return Promise.reject(new Error(t("cases.noService")));
+	};
+	var triggerImportFolder = function(opts) {
+		return importFolderForSession(Object.assign({}, opts, {
+			ctx,
+			t
+		}));
+	};
 	ctx.effect(function() {
-		var onNewSimulation = function() {
-			var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-			if (uiWorkspace && typeof uiWorkspace.startSession === "function") {
-				uiWorkspace.startSession(void 0, { agentPreset: "lead" });
-				return Promise.resolve({ started: true });
-			}
-			var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
-			var firstWorkspace = (list && Array.isArray(list.items) ? list.items : [])[0] || null;
-			var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
-			if (wsId && ctx.sessions && typeof ctx.sessions.create === "function") return Promise.resolve(ctx.sessions.create({
-				workspaceId: wsId,
-				agentPreset: "lead"
-			})).then(function(sessionId) {
-				if (uiWorkspace && typeof uiWorkspace.openSession === "function") uiWorkspace.openSession(sessionId);
-				return sessionId;
-			});
-			if (uiWorkspace && typeof uiWorkspace.pickDirectory === "function") return chooseProject(ctx);
-			return Promise.reject(new Error(t("cases.noService")));
-		};
 		return ctx.slots.inject("main", function() {
 			return ctx.slots.register({
 				name: "main",
@@ -6612,7 +7068,7 @@ function apply(ctx) {
 					workspaces,
 					openCase: openSelected,
 					openDocument,
-					onNewSimulation,
+					onNewSimulation: startNewLeadSimulation,
 					onUseDefaultWorkspace: switchToDefaultWorkspace,
 					pickProject: function() {
 						return chooseProject(ctx);
@@ -6645,6 +7101,24 @@ function apply(ctx) {
 			});
 		});
 	}, "bizsim-settings: composer entry");
+	ctx.effect(function() {
+		return ctx.slots.inject("conversation.input.left", function() {
+			return ctx.slots.register({
+				name: "conversation.input.left",
+				id: "bizsim-import-folder",
+				order: 15,
+				label: function() {
+					return t("intake.importFolderShort");
+				},
+				locale: NS
+			}, function(props) {
+				return React.createElement(ImportFolderEntry, Object.assign({}, props, {
+					t,
+					onImportFolder: triggerImportFolder
+				}));
+			});
+		});
+	}, "bizsim-intake: folder import entry");
 	ctx.effect(function() {
 		return ctx.slots.inject("conversation.view", function() {
 			return ctx.slots.register({
@@ -6697,7 +7171,8 @@ function apply(ctx) {
 			}, function(props) {
 				return React.createElement(CaseProgressDock, Object.assign({}, props, {
 					t,
-					sidebarRight: ctx.sidebarRight
+					sidebarRight: ctx.sidebarRight,
+					onNewSimulation: startNewLeadSimulation
 				}));
 			});
 		});
@@ -6717,7 +7192,10 @@ function apply(ctx) {
 			}, function(props) {
 				return React.createElement(QuickstartDock, Object.assign({}, props, {
 					t,
-					resolveRemote
+					resolveRemote,
+					onImportFolder: triggerImportFolder,
+					onOpenCases: openCasesHub,
+					onUseDefaultWorkspace: switchToDefaultWorkspace
 				}));
 			});
 		});

@@ -145,6 +145,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.panellist',
     'main',
     'conversation.input.left',
+    'conversation.input.left',
     'conversation.view',
     'conversation.session.header.utilities',
     'conversation.input.dock',
@@ -439,11 +440,11 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/);
   const fetches = [...source.matchAll(/fetch\(['"]([^'"]+)['"]/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/final?run=', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace', '/bizsim/workspace/default']);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/final?run=', '/bizsim/intake/import', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace', '/bizsim/workspace/default']);
   assert.doesNotMatch(source, /\/bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose /bizsim/cases/new, dead onCreate, or createNewCase');
   assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
   assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
-  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 6);
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 7);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   // The cases request carries the bounded paths plus, when the page knows it, the
   // caller's own session id so the host can answer which run is current.
@@ -655,7 +656,7 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
   }
   for (const file of files) {
     const rel = path.relative(dir, file).split(path.sep).join('/');
-    if (rel === 'dictionaries-zh.mjs') continue;
+    if (rel === 'dictionaries-zh.mjs' || rel === 'dictionaries-zh-intake.mjs') continue;
     let text = fs.readFileSync(file, 'utf8');
     // A language name is self-described; the English dictionary carries "中文"
     // for the selector. Nothing else outside the zh dictionary may be CJK.

@@ -147,14 +147,23 @@ import { text, tr } from './style.mjs';
         { 'data-bizsim-hero-mark': '', style: { display: 'contents' } },
         React.createElement(
           'span',
-          { className: 'bsim-hero-brand-icon' },
-          React.createElement(BizSimMark, { size: size }),
-        ),
-        React.createElement(
-          'span',
-          { className: 'bsim-hero-brand-title-group' },
-          React.createElement('span', null, tr(t, 'hero.headline')),
-          React.createElement('span', { className: 'bsim-hero-brand-badge' }, tr(t, 'hero.badge')),
+          { className: 'bsim-hero-brand-stack' },
+          React.createElement(
+            'span',
+            { className: 'bsim-hero-brand-row' },
+            React.createElement(
+              'span',
+              { className: 'bsim-hero-brand-icon' },
+              React.createElement(BizSimMark, { size: size }),
+            ),
+            React.createElement(
+              'span',
+              { className: 'bsim-hero-brand-title-group' },
+              React.createElement('span', null, tr(t, 'hero.headline')),
+              React.createElement('span', { className: 'bsim-hero-brand-badge' }, tr(t, 'hero.badge')),
+            ),
+          ),
+          React.createElement('span', { className: 'bsim-hero-brand-subtitle' }, tr(t, 'hero.subtitle')),
         ),
       );
     }

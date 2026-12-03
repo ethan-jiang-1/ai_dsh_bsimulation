@@ -26,8 +26,10 @@ no tab label is a literal.
 | `react.mjs` | the React runtime seam; `createClient(react)` installs it |
 | `dsh-primitives.mjs` | optional host `@deepseek-ai/dsh-client-ui-primitives` seam + safe fallbacks & resource URI helpers |
 | `constants.mjs` | ids, kinds, limits, and the section map |
-| `dictionaries-zh.mjs` | the zh dictionary (`bizsim` namespace) |
-| `dictionaries-en.mjs` | the en dictionary; key parity is tested |
+| `dictionaries-zh.mjs` | the zh dictionary (`bizsim` namespace; merges `dictionaries-zh-intake.mjs`) |
+| `dictionaries-zh-intake.mjs` | zh Executive Concierge intake & read-only handoff strings |
+| `dictionaries-en.mjs` | the en dictionary (merges `dictionaries-en-intake.mjs`); key parity is tested |
+| `dictionaries-en-intake.mjs` | en Executive Concierge intake & read-only handoff strings |
 | `style.mjs` | style tokens and the text/tr/fill helpers |
 | `async-guard.mjs` | the latest-wins/generation controller shared by the async surfaces |
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
@@ -49,7 +51,8 @@ no tab label is a literal.
 | `surfaces/cockpit-hub.mjs` | unified right-sidebar `BizSim` `SegmentedTabs` hub |
 | `surfaces/ambient.mjs` | ambient conversation perception slots & one-shot auto-open |
 | `surfaces/tool-views.mjs` | keyed `tool.call.toolview` Live Expert Room cards (`analyst`, `critic`, `panelist`, `validator`) |
-| `surfaces/quickstart.mjs` | 4-guard `conversation.input.dock` draft-only quickstart for blank Lead sessions |
+| `surfaces/intake-actions.mjs` | `conversation.input.left` native folder import button (`pickDirectory` -> `/bizsim/intake/import`) and session intake store |
+| `surfaces/quickstart.mjs` | 4-guard `conversation.input.dock` Executive Concierge intake strip (single BP vs multi-file folder, reactive cues, draft-only/Cases actions) |
 | `surfaces/doc-actions.mjs` | path-scoped `sidebar.right.tab.document.actions` brief/copy bar for case files |
 | `enhancements.mjs` | optional runtime `ctx.inject` (`commandUi`, `shortcuts`, `remote`) |
 | `registration.mjs` | `apply` and the slot/registry contributions |

@@ -161,7 +161,7 @@ test('QuickstartDock and mountEnhancements respect Cordis inject proxy guards fo
     inputActions,
   });
   const rendered = renderFull(runtime.render(el2.type, el2.props));
-  assert.equal(findAll(rendered, (n) => n.type === 'button').length, 4, 'QuickstartDock renders 3 scenario pills + dismiss once host default Lead resolves');
+  assert.equal(findAll(rendered, (n) => n.type === 'button').length, 5, 'QuickstartDock renders import folder + dismiss + 3 concierge actions once host default Lead resolves');
 
   // Boundary: minimal host without remote.agentPresets degrades cleanly to null without throwing
   for (const cleanup of disposers.splice(0)) cleanup();
@@ -310,7 +310,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
   });
   assert.equal(ptcTree, null);
 
-  // Explicit Lead + blank + empty draft -> renders 3 scenario pills + dismiss
+  // Explicit Lead + blank + empty draft -> renders dismiss + 2 draft-only actions (noDoc, sample) when optional callbacks omitted
   const leadTree = renderFull(runtime.render(QuickstartDock, {
     t,
     sessionId: 's-lead',
@@ -319,10 +319,10 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     inputActions,
   }));
   const btns = findAll(leadTree, (n) => n.type === 'button');
-  assert.equal(btns.length, 4); // dismiss + 3 scenarios
+  assert.equal(btns.length, 3); // dismiss + noDoc + sample
   btns[1].props.onClick();
   assert.equal(drafts.length, 1);
-  assert.match(drafts[0], /^quickstart\.prompt\./);
+  assert.match(drafts[0], /^intake\.draft\./);
   assert.equal(submits, 0);
 
   // Dismiss hides dock for this session
@@ -336,7 +336,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
   }));
   assert.equal(dismissedTree, null);
 
-  // Non-empty draft -> silent null
+  // Non-empty draft -> shows calm idea-only cue (zero action buttons, zero auto-submit)
   const nonEmptyTree = renderFull(runtime.render(QuickstartDock, {
     t,
     sessionId: 's-lead-2',
@@ -344,7 +344,8 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     input: { draft: 'existing draft' },
     inputActions,
   }));
-  assert.equal(nonEmptyTree, null);
+  assert.match(textOf(nonEmptyTree), /intake\.cue\.ideaOnly/);
+  assert.equal(findAll(nonEmptyTree, (n) => n.type === 'button').length, 0);
 
   // Undefined agentPreset resolves via host remote.agentPresets.list() when default is 'lead'
   const remoteLead = {
@@ -368,7 +369,7 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     remote: remoteLead,
     inputActions,
   }));
-  assert.equal(findAll(tree2, (n) => n.type === 'button').length, 4);
+  assert.equal(findAll(tree2, (n) => n.type === 'button').length, 3);
 
   // DSH SessionSnapshot shape (`session: { sessionId, blank: true }` without `projectionValues`)
   // resolves `agentPreset` from `useSessions` or `setOptionalRemote` fallback.
@@ -386,7 +387,9 @@ test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no ca
     input: { draft: '' },
     inputActions,
   }));
-  assert.equal(findAll(snapTree, (n) => n.type === 'button').length, 4);
+  assert.equal(findAll(snapTree, (n) => n.type === 'button').length, 3);
+  snapRt.dispose();
+  runtime.dispose();
 
   // Active bound case -> silent null
   const boundRt = hooksRuntime();

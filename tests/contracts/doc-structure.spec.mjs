@@ -399,7 +399,7 @@ test('the contracts README counts the suites it lists', () => {
   const words = { twenty: 20, 'twenty-one': 21, 'twenty-two': 22, 'twenty-three': 23, 'twenty-four': 24,
     'twenty-five': 25, 'twenty-six': 26, 'twenty-seven': 27, 'twenty-eight': 28, 'twenty-nine': 29,
     thirty: 30, 'thirty-one': 31, 'thirty-two': 32, 'thirty-three': 33, 'thirty-four': 34,
-    'thirty-five': 35, 'thirty-six': 36, 'thirty-seven': 37, 'thirty-eight': 38, 'thirty-nine': 39, forty: 40, 'forty-one': 41, 'forty-two': 42, 'forty-three': 43 };
+    'thirty-five': 35, 'thirty-six': 36, 'thirty-seven': 37, 'thirty-eight': 38, 'thirty-nine': 39, forty: 40, 'forty-one': 41, 'forty-two': 42, 'forty-three': 43, 'forty-four': 44, 'forty-five': 45 };
   const stated = words[match[1].toLowerCase()];
   assert.equal(stated, suites.length, `the README says ${match[1]} but ${suites.length} spec suites exist`);
 });

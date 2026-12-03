@@ -105,3 +105,4 @@ BizSim 的目标用户是**商业管理者（非 AI / Agent 专家）**，期望
 ## 落地关联
 
 - change: `intake-ingest-and-convert` (archived 2026-12-04)
+- change: `concierge-intake-ui-and-lead-triage` (proposed)

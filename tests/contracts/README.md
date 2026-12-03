@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Forty-three `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Forty-four `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -26,6 +26,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-client.spec.mjs` | the pack declares its client bundle and package edges |
 | `cockpit-documents.spec.mjs` | the brief, decision and process documents render without a fetch or a model |
 | `cockpit-expert-onboarding.spec.mjs` | `tool.call.toolview`, 4-guard `QuickstartDock`, path-scoped `CaseDocActions`, and H1/H2 Brief highlight |
+| `cockpit-intake-concierge.spec.mjs` | `hero.subtitle`, `ImportFolderEntry` -> `/bizsim/intake/import`, reactive Executive Concierge cues, blank historical viewer handoff, and Lead 3-path intake triage |
 | `cockpit-cases-client.spec.mjs` | the Cases home refetches on a list revision and keeps its rows on a failed refresh |
 | `cockpit-async-interleaving.spec.mjs` | the four client async surfaces share one latest-wins/generation controller |
 | `cockpit-charts-whatif.spec.mjs` | strict scalar `parseEffect`, narrow-pane sensitivity CSS containment, and `what-if-calc` parity/zero-divisor bounds |

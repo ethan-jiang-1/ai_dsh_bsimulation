@@ -7,13 +7,21 @@ description: Use when a session on the project workspace has no bound case and t
 
 There is no case yet. Do not create one before the human confirms.
 
-1. Read the BP from the latest user message or attachment. Do not invent numbers;
-   list the claims, numbers, assumptions and gaps you can see.
+1. Read the submitted material from the latest user message, attachment, or workspace inbox:
+   - **Single binary attachment (`.docx` / `.pdf` / `.pptx`)**: do not read raw binary with `tool-fs`; first run
+     `node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" ingest <attachmentPath> --workspace <workspace> --json`
+     to copy and convert safely into `<workspace>/runs/_inbox-<id>/`, then read `<workspace>/runs/_inbox-<id>/manifest.json` and `BP.md`. If ingest reports `scanned_pdf`, `unsupported_standalone_excel`, or `unsupported_legacy_office`, explain calmly in plain manager language (no internal jargon) and guide the user to export selectable-text PDF/Word/Markdown or use "Import folder".
+   - **Staged workspace folder (`runs/_inbox-<id>/manifest.json`)**: read `manifest.json`, `BP.md`, and any `extracted/*.md` strictly inside `<workspace>` (never traverse external paths).
+   - **Plain text / `.md` / `.txt`**: read directly. Do not invent numbers; list the claims, numbers, assumptions, and gaps you can see.
 1b. If the BP is a manifest whose referenced body files are not in the workspace
    or the attachment store, do not search the filesystem: list exactly what is
    missing and ask the human to attach the files or paste explicit paths
    (request free-text input). Human-given absolute paths are legal inputs;
    never scan the host tree to find material yourself.
+1c. Triage the user's entry calmly in plain manager language (avoid exposing internal terms like `H0`, `SRC-1`, or `Lead` in user-facing question prose) using DSH native `ask_user_question` cards (never pass `timeout`):
+   - **Path A — Document only (no explicit decision question yet)**: summarize the business model and key numbers you read, then propose 2-3 concrete decision angles in one `ask_user_question` card (recommended angle first) so the manager confirms in one click.
+   - **Path B — Idea only (no document yet)**: ask up to 3 plain-language questions (target customer & offer, key revenue/cost numbers or budget ceiling, core decision to make — or offer an industry-benchmark bounded-assumption draft) via `ask_user_question`, synthesize a structured business plan summary for confirmation, and only then freeze it as `input/BP.md` (pure banter or non-business chatter never creates a case).
+   - **Path C — Document + decision question ready**: proceed straight to the single plain-language framing confirmation card in Step 4.
 2. Extract the decision question (one line), time horizon, success measures,
    fixed constraints, decision preferences, decision owner, non-goals, risk
    posture, and the top 3 unknowns.
@@ -58,8 +66,9 @@ There is no case yet. Do not create one before the human confirms.
 6. On confirm, create the case once, from the BP you read. **Create before
    reading any Basis, evidence, or method reference — those belong to the next
    phase; do not start Basis work in this turn:**
-   - write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed);
-   - `node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
+   - **When materials were staged via `bsim ingest` or folder import (`<workspace>/runs/_inbox-<id>`)**: pass `--inbox <workspace>/runs/_inbox-<id>` directly to `bsim init` so `input/BP.md` and `input/materials/` (`manifest.json` + `extracted/*.md`) freeze atomically into `<workspace>/runs/case-<slug>/input/` and `_inbox-<id>` is cleaned up; during Basis, register case-relative `input/materials/extracted/...` paths as `SRC-2..N` so bash-less subagents read strictly inside the case.
+   - **When starting from pasted/synthesized plain-text BP**: write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed) and pass `--bp <file>`, then remove `<workspace>/runs/_inbox-<slug>.md` after `init`.
+   - `node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" init --workspace <workspace> --slug <slug> [--inbox <workspace>/runs/_inbox-<id> | --bp <file>] --type <resolved> --question "<question>"`
      (the product CLI is not on PATH and `./bin/bsim` does not exist before `init`; do not probe with `which bsim` or `ls` — if `BSIM_PACK` is set, `$BSIM_PACK/scripts/bsim/cli.mjs` is the same CLI).
      Do not pass `--language` unless the human explicitly chose a different
      delivery language in H0; then pass `--language zh|en`. The recorded
@@ -71,7 +80,6 @@ There is no case yet. Do not create one before the human confirms.
      `bsim session` must come after this step, not before;
    - `./bin/bsim session . --id "$DSH_SESSION_ID"` (from the project root before
      entering the run directory, `<workspace>/runs/case-<slug>/bin/bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"` is equivalent);
-   - remove `<workspace>/runs/_inbox-<slug>.md`.
 7. Write the full `<run>/frame/GOAL.md` from the BP you already read (objective,
    intended outcome, SM/FC/DP rows, owner, non-goals, risk posture, and
    `## Run posture`). Do not do new research or Basis work here. The posture is

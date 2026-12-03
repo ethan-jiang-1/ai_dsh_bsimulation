@@ -1,11 +1,13 @@
 // Client module: surfaces/quickstart.js.
+// Executive Concierge intake strip on `conversation.input.dock` for blank Lead sessions.
 
 import { React } from '../react.mjs';
 import { bump, createGeneration } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
-import { BizSimMark } from '../helpers.mjs';
+import { BizSimMark, useDefaultWorkspaceName } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
-import { tr } from '../style.mjs';
+import { fill, tr } from '../style.mjs';
+import { clearIntakeState, intakeErrorKey, isDshDefaultWorkspacePath, useIntakeState } from './intake-actions.mjs';
 
 var dismissedBySession = {};
 var resolvedHostDefaultPreset;
@@ -64,7 +66,91 @@ function readHostDefaultPreset(remote) {
   return undefined;
 }
 
-var SCENARIO_KEYS = ['expansion', 'pricing', 'channel'];
+function hasExcelAttachment(attachments, draft) {
+  if (Array.isArray(attachments) && attachments.some(function (att) {
+    var name = att && (att.name || att.filename || att.fileName || att.path || '');
+    return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(name));
+  })) {
+    return true;
+  }
+  return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ''));
+}
+
+function hasAnyAttachment(input, hookAttCount) {
+  if (input && Array.isArray(input.attachments) && input.attachments.length > 0) return true;
+  if (input && Array.isArray(input.attachmentIds) && input.attachmentIds.length > 0) return true;
+  return typeof hookAttCount === 'number' && hookAttCount > 0;
+}
+
+function renderCueBanner(props) {
+  var t = props.t;
+  var intake = props.intake;
+  var sid = props.sid;
+  var isDefaultWs = props.isDefaultWs;
+  var defaultWsName = props.defaultWsName;
+
+  if (isDefaultWs && typeof props.onUseDefaultWorkspace === 'function') {
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
+      React.createElement('span', null, tr(t, 'intake.cue.defaultWorkspace')),
+      React.createElement(DshButton, {
+        variant: 'primary',
+        size: 'sm',
+        onClick: function () { props.onUseDefaultWorkspace(); },
+      }, fill(tr(t, 'intake.switchWorkspace'), { name: defaultWsName })));
+  }
+  if (intake && intake.status === 'importing') {
+    return React.createElement('div', { className: 'bsim-intake-cue' },
+      React.createElement('span', null, tr(t, 'intake.importing')));
+  }
+  if (intake && intake.status === 'error') {
+    var errKey = intakeErrorKey(intake.errorCode);
+    var msg = errKey === 'intake.err.generic'
+      ? fill(tr(t, errKey), { detail: intake.errorMessage || '' })
+      : tr(t, errKey);
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
+      React.createElement('span', null, msg),
+      React.createElement('div', { className: 'bsim-intake-actions' },
+        intake.errorCode === 'dsh-default-workspace' && typeof props.onUseDefaultWorkspace === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'primary',
+            size: 'sm',
+            onClick: function () { props.onUseDefaultWorkspace(); },
+          }, fill(tr(t, 'intake.switchWorkspace'), { name: defaultWsName }))
+          : null,
+        React.createElement(DshButton, {
+          variant: 'ghost',
+          size: 'sm',
+          onClick: function () { clearIntakeState(sid); },
+        }, tr(t, 'intake.importClear'))));
+  }
+  if (intake && intake.status === 'ready' && intake.result) {
+    var res = intake.result;
+    var sum = res.summary || {};
+    var parts = [fill(tr(t, 'intake.importReady'), { name: res.sourceName || '', converted: sum.converted || 0 })];
+    if (sum.scannedPdf > 0) parts.push(fill(tr(t, 'intake.importScanned'), { count: sum.scannedPdf }));
+    if (sum.skipped > 0) parts.push(fill(tr(t, 'intake.importSkipped'), { count: sum.skipped }));
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--ready' },
+      React.createElement('span', null, parts.join(' · ')),
+      React.createElement(DshButton, {
+        variant: 'ghost',
+        size: 'sm',
+        onClick: function () { clearIntakeState(sid); },
+      }, tr(t, 'intake.importClear')));
+  }
+  if (props.excelWarn) {
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
+      React.createElement('span', null, tr(t, 'intake.cue.excelWarn')));
+  }
+  if (props.hasDoc && !props.hasDraft) {
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--ready' },
+      React.createElement('span', null, tr(t, 'intake.cue.docReady')));
+  }
+  if (props.hasDraft && !props.hasDoc) {
+    return React.createElement('div', { className: 'bsim-intake-cue' },
+      React.createElement('span', null, tr(t, 'intake.cue.ideaOnly')));
+  }
+  return null;
+}
 
 export function QuickstartDock(props) {
   var t = props.t || function (k) { return k; };
@@ -80,12 +166,23 @@ export function QuickstartDock(props) {
   var hookDraft = typeof props.useInput === 'function'
     ? props.useInput(function (state) { return state ? state.draft : undefined; })
     : undefined;
+  var hookAttCount = typeof props.useInput === 'function'
+    ? props.useInput(function (state) {
+      if (!state) return 0;
+      if (Array.isArray(state.attachments)) return state.attachments.length;
+      if (Array.isArray(state.attachmentIds)) return state.attachmentIds.length;
+      return 0;
+    })
+    : 0;
   var hookPreset = typeof props.useProjection === 'function'
     ? props.useProjection('agentPreset')
     : undefined;
 
-  var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd;
+  var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
+  var intake = useIntakeState(sid);
+  var isDefaultWs = isDshDefaultWorkspacePath(cwd);
+  var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 
   React.useEffect(function () {
     var fn = function () { setTick(function (v) { return v + 1; }); };
@@ -99,11 +196,6 @@ export function QuickstartDock(props) {
   if (!isBlank) return null;
   if (sid && dismissedBySession[sid]) return null;
   if (view && view.data && view.data.run && !view.data.error) return null;
-
-  var draft = props.input && typeof props.input.draft === 'string'
-    ? props.input.draft
-    : (typeof hookDraft === 'string' ? hookDraft : '');
-  if (String(draft).trim() !== '') return null;
 
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
@@ -121,34 +213,80 @@ export function QuickstartDock(props) {
   var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
   if (!canDraft) return null;
 
+  var draft = props.input && typeof props.input.draft === 'string'
+    ? props.input.draft
+    : (typeof hookDraft === 'string' ? hookDraft : '');
+  var hasDraft = String(draft).trim() !== '';
+  var hasDoc = hasAnyAttachment(props.input, hookAttCount) || Boolean(intake && intake.status === 'ready');
+  var excelWarn = hasExcelAttachment(props.input && props.input.attachments, draft);
+  var cueNode = renderCueBanner({
+    t: t,
+    intake: intake,
+    sid: sid,
+    isDefaultWs: isDefaultWs,
+    defaultWsName: defaultWsName,
+    onUseDefaultWorkspace: props.onUseDefaultWorkspace,
+    excelWarn: excelWarn,
+    hasDoc: hasDoc,
+    hasDraft: hasDraft,
+  });
+
+  var showEmptyGuide = !hasDraft && !hasDoc && !isDefaultWs;
+  if (!cueNode && !showEmptyGuide) return null;
+
   return React.createElement('section', {
-    className: 'bsim-quickstart',
-    'aria-label': tr(t, 'quickstart.title'),
+    className: 'bsim-intake-strip',
+    'aria-label': tr(t, 'intake.title'),
   },
-  React.createElement('div', { className: 'bsim-quickstart-head' },
-    React.createElement('span', { className: 'bsim-quickstart-title' },
-      React.createElement(BizSimMark, { size: 14 }),
-      React.createElement('strong', null, tr(t, 'quickstart.title')),
-      React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'quickstart.bpHint'))),
-    React.createElement(DshButton, {
-      variant: 'ghost',
-      size: 'sm',
-      'aria-label': tr(t, 'quickstart.dismiss'),
-      onClick: function () {
-        if (sid) dismissedBySession[sid] = true;
-        setTick(function (v) { return v + 1; });
-      },
-    }, dshIcon('IconCloseOutlineRegular', { size: 14 }) || tr(t, 'quickstart.dismiss'))),
-  React.createElement('div', { className: 'bsim-quickstart-pills' },
-    SCENARIO_KEYS.map(function (key) {
-      return React.createElement(DshButton, {
-        key: key,
+  cueNode,
+  showEmptyGuide
+    ? React.createElement('div', { className: 'bsim-intake-row' },
+      React.createElement('div', { className: 'bsim-intake-formats' },
+        React.createElement(BizSimMark, { size: 14 }),
+        React.createElement('span', null, tr(t, 'intake.singleHint')),
+        typeof props.onImportFolder === 'function'
+          ? React.createElement('span', null, tr(t, 'intake.folderHint'))
+          : null,
+        typeof props.onImportFolder === 'function'
+          ? React.createElement(DshButton, {
+            variant: 'outline',
+            size: 'sm',
+            onClick: function () {
+              props.onImportFolder({ sessionId: sid, workspace: cwd, inputActions: props.inputActions });
+            },
+          }, dshIcon('IconFolderOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
+          : null),
+      React.createElement(DshButton, {
+        variant: 'ghost',
+        size: 'sm',
+        'aria-label': tr(t, 'quickstart.dismiss'),
+        onClick: function () {
+          if (sid) dismissedBySession[sid] = true;
+          setTick(function (v) { return v + 1; });
+        },
+      }, dshIcon('IconCloseOutlineRegular', { size: 14 }) || tr(t, 'quickstart.dismiss')))
+    : null,
+  showEmptyGuide
+    ? React.createElement('div', { className: 'bsim-intake-actions' },
+      React.createElement(DshButton, {
         variant: 'outline',
         size: 'sm',
         className: 'bsim-pill',
-        onClick: function () {
-          props.inputActions.setDraft(tr(t, 'quickstart.prompt.' + key));
-        },
-      }, tr(t, 'quickstart.pill.' + key));
-    })));
+        onClick: function () { props.inputActions.setDraft(tr(t, 'intake.draft.noDoc')); },
+      }, tr(t, 'intake.action.noDoc')),
+      React.createElement(DshButton, {
+        variant: 'outline',
+        size: 'sm',
+        className: 'bsim-pill',
+        onClick: function () { props.inputActions.setDraft(tr(t, 'intake.draft.sample')); },
+      }, tr(t, 'intake.action.sample')),
+      typeof props.onOpenCases === 'function'
+        ? React.createElement(DshButton, {
+          variant: 'ghost',
+          size: 'sm',
+          className: 'bsim-pill',
+          onClick: function () { props.onOpenCases(); },
+        }, tr(t, 'intake.action.sampleBrief'))
+        : null)
+    : null);
 }

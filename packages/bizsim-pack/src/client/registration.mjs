@@ -13,6 +13,7 @@ import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
 import { CockpitHub } from './surfaces/cockpit-hub.mjs';
 import { CaseDocActions } from './surfaces/doc-actions.mjs';
+import { ImportFolderEntry, importFolderForSession, resetIntakeState } from './surfaces/intake-actions.mjs';
 import { QuickstartDock, resetQuickstartState } from './surfaces/quickstart.mjs';
 import { SettingsEntry } from './surfaces/settings.mjs';
 import { registerExpertToolViews } from './surfaces/tool-views.mjs';
@@ -77,6 +78,7 @@ import { resetSettings } from './settings.mjs';
           resetStore();
           resetSettings();
           resetQuickstartState();
+          resetIntakeState();
         };
       }, 'bizsim: surface styles');
       ctx.effect(function () {
@@ -144,30 +146,33 @@ import { resetSettings } from './settings.mjs';
           }, CasesNavIcon);
         });
       }, 'bizsim-cases: sidebar panellist');
+      var startNewLeadSimulation = function () {
+        var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+        if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
+          uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
+          return Promise.resolve({ started: true });
+        }
+        var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+          ? workspaces.list.getSnapshot()
+          : null;
+        var items = list && Array.isArray(list.items) ? list.items : [];
+        var firstWorkspace = items[0] || null;
+        var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
+        if (wsId && ctx.sessions && typeof ctx.sessions.create === 'function') {
+          return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
+            if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+            return sessionId;
+          });
+        }
+        if (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function') {
+          return chooseProject(ctx);
+        }
+        return Promise.reject(new Error(t('cases.noService')));
+      };
+      var triggerImportFolder = function (opts) {
+        return importFolderForSession(Object.assign({}, opts, { ctx: ctx, t: t }));
+      };
       ctx.effect(function () {
-        var onNewSimulation = function () {
-          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
-          if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
-            uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
-            return Promise.resolve({ started: true });
-          }
-          var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
-            ? workspaces.list.getSnapshot()
-            : null;
-          var items = list && Array.isArray(list.items) ? list.items : [];
-          var firstWorkspace = items[0] || null;
-          var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
-          if (wsId && ctx.sessions && typeof ctx.sessions.create === 'function') {
-            return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
-              if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
-              return sessionId;
-            });
-          }
-          if (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function') {
-            return chooseProject(ctx);
-          }
-          return Promise.reject(new Error(t('cases.noService')));
-        };
         return ctx.slots.inject('main', function () {
           return ctx.slots.register({ name: 'main', key: CASES_ID }, function (props) {
             return React.createElement(Cases, Object.assign({}, props, {
@@ -176,7 +181,7 @@ import { resetSettings } from './settings.mjs';
               workspaces: workspaces,
               openCase: openSelected,
               openDocument: openDocument,
-              onNewSimulation: onNewSimulation,
+              onNewSimulation: startNewLeadSimulation,
               onUseDefaultWorkspace: switchToDefaultWorkspace,
               pickProject: function () { return chooseProject(ctx); },
             }));
@@ -203,6 +208,22 @@ import { resetSettings } from './settings.mjs';
           });
         });
       }, 'bizsim-settings: composer entry');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.input.left', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.left',
+            id: 'bizsim-import-folder',
+            order: 15,
+            label: function () { return t('intake.importFolderShort'); },
+            locale: NS,
+          }, function (props) {
+            return React.createElement(ImportFolderEntry, Object.assign({}, props, {
+              t: t,
+              onImportFolder: triggerImportFolder,
+            }));
+          });
+        });
+      }, 'bizsim-intake: folder import entry');
       ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({
@@ -249,6 +270,7 @@ import { resetSettings } from './settings.mjs';
             return React.createElement(CaseProgressDock, Object.assign({}, props, {
               t: t,
               sidebarRight: ctx.sidebarRight,
+              onNewSimulation: startNewLeadSimulation,
             }));
           });
         });
@@ -271,6 +293,9 @@ import { resetSettings } from './settings.mjs';
             return React.createElement(QuickstartDock, Object.assign({}, props, {
               t: t,
               resolveRemote: resolveRemote,
+              onImportFolder: triggerImportFolder,
+              onOpenCases: openCasesHub,
+              onUseDefaultWorkspace: switchToDefaultWorkspace,
             }));
           });
         });

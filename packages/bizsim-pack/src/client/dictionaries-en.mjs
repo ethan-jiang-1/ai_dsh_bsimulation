@@ -1,5 +1,5 @@
-// The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
-export var EN = {
+import { EN_INTAKE } from './dictionaries-en-intake.mjs';
+export var EN = Object.assign({
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'hub.brief': 'Brief',
@@ -396,4 +396,4 @@ export var EN = {
       'docActions.copyFailed': 'Failed',
       'docActions.emptyFinal': 'No one-pager summary available',
       'hero.headline': 'Business Simulation', 'hero.badge': 'BizSim',
-    };
+    }, EN_INTAKE);

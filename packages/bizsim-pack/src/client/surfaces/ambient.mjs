@@ -177,7 +177,12 @@ export function SessionHeaderChip(props) {
 
 export function CaseProgressDock(props) {
   var t = props.t || function (key) { return key; };
-  var cwd = useSessionCwd(props);
+  var hookSession = typeof props.useSessions === 'function'
+    ? props.useSessions(function (state) {
+      return state && state.byId ? state.byId[props.sessionId] : undefined;
+    })
+    : undefined;
+  var cwd = hookSession ? hookSession.cwd : (props.session && props.session.cwd) || props.cwd;
   var view = useProjection(cwdKey(props, cwd));
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
   var decisionActive = useDecisionViewActive();
@@ -186,6 +191,29 @@ export function CaseProgressDock(props) {
   var setCollapsed = collapsedState[1];
   if (decisionActive || !isBizSimView(view, props)) return null;
   var p = view.data;
+  var isBlankViewer = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
+  if (isBlankViewer) {
+    return React.createElement('div', { className: 'bsim-dock bsim-dock--readonly' },
+      React.createElement('div', { className: 'bsim-dock-head' },
+        React.createElement('span', { className: 'bsim-dock-title bsim-dock-title--nowrap' },
+          React.createElement(BizSimMark, { size: 14 }),
+          React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
+          React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title')))),
+        React.createElement('div', { className: 'bsim-dock-actions' },
+          props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+            ? React.createElement(DshButton, {
+              variant: 'ghost', size: 'sm',
+              onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+            }, tr(t, 'ambient.openBrief'))
+            : null,
+          typeof props.onNewSimulation === 'function'
+            ? React.createElement(DshButton, {
+              variant: 'primary', size: 'sm',
+              onClick: function () { props.onNewSimulation(); },
+            }, tr(t, 'ambient.startNewSim'))
+            : null)),
+      React.createElement('div', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'ambient.readonlyHint')));
+  }
   var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
   var steps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });
   var summary = callSummaryTag(t, p);

@@ -261,7 +261,7 @@ test('lead preset and pinned replay schemas enforce one durable run goal that yi
   const pinnedPrompt = readShipped('snapshots/session/lead-short/system-prompt.expected.md');
   const pinnedSchemas = JSON.parse(readShipped('snapshots/session/lead-short/tool-schemas.expected.json')).initial.map((t) => t.name);
 
-  assert.match(lead, /首个 human turn 调用 `create_goal`/);
+  assert.match(lead, /进入实质商业材料分析或立项时调用 `create_goal`/);
   assert.match(lead, /pending Ask 不推进、不写 state/);
   assert.match(lead, /update_goal complete/);
   for (const tool of ['create_goal', 'get_goal', 'update_goal', 'ask_user_question']) {

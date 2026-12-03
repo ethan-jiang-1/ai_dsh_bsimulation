@@ -1,5 +1,5 @@
-// The zh dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
-export var ZH = {
+import { ZH_INTAKE } from './dictionaries-zh-intake.mjs';
+export var ZH = Object.assign({
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'hub.brief': '简报',
@@ -396,4 +396,4 @@ export var ZH = {
       'docActions.copyFailed': '复制失败',
       'docActions.emptyFinal': '暂无可复制的一页纸摘要',
       'hero.headline': '商业推演工作台', 'hero.badge': 'BizSim',
-    };
+    }, ZH_INTAKE);
