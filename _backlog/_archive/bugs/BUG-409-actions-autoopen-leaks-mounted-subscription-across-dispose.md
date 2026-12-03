@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: client-lifecycle-and-case-scoping
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:33c1bce9-3ab2-4889-860e-2110fd0f2c06
+review_note: C7a client-lifecycle-and-case-scoping verified on ab6f9b33: 165/165 client tests PASS, backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-409: triggerAutoOpenWhenMounted leaks sidebarRight.mounted subscription on mismatch and fires openTab after dispose/resetStore
