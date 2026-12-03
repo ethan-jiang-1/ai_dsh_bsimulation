@@ -667,20 +667,27 @@ function realChildDirs(dir) {
   }
 }
 
+function sessionLogGeneration(logPath) {
+  const match = path.basename(logPath).match(LOG_NAME);
+  return match ? match[1] : null;
+}
+
 /**
  * The parent's own account of its direct children, read from the parent log.
  *
  * DSH appends one `subagent/catalog` event per local child when the child is
- * created (`@deepseek-ai/dsh-subagent`'s `establishCatalogChild`), so the parent
- * log is the authoritative, case-sized candidate set. `present` distinguishes
- * "the log carries no catalog" (legacy, bucket rule applies) from "the catalog
- * names only external children" (no local session to verify, so no fallback).
+ * created (`@deepseek-ai/dsh-subagent`'s `establishCatalogChild`), and v3->v4
+ * migration backfills historical children into `subagent/catalog`, so every DSH
+ * v4 log is catalog-authoritative: zero `subagent/catalog` events means zero
+ * children, never "scan the whole workspace bucket" (BUG-345). Only pre-catalog
+ * legacy v3 logs without any catalog events fall back to the parent's bucket.
  * External entries name a child that has no session in this home.
  */
 function readParentCatalog(dir) {
+  const log = resolveSessionLog(dir);
+  if (!log) return { ids: [], authoritative: true };
+  const isV4 = sessionLogGeneration(log) === 'v4';
   try {
-    const log = resolveSessionLog(dir);
-    if (!log) return { ids: [], present: false };
     const ids = [];
     const seen = new Set();
     let present = false;
@@ -694,28 +701,28 @@ function readParentCatalog(dir) {
       ids.push(id);
       return true;
     });
-    return { ids, present };
+    return { ids, authoritative: present || isV4 };
   } catch {
-    // An unreadable parent log cannot declare children; the caller falls back to
-    // the bucket rule and reports what it can verify.
-    return { ids: [], present: false };
+    // A corrupt v4 log stays bounded (never scans the workspace bucket); only a
+    // pre-catalog v3 log falls back to the parent's bucket.
+    return { ids: [], authoritative: isV4 };
   }
 }
 
 /**
  * The candidate child sessions of one parent, bounded to what the parent itself
- * accounts for: the child ids its own log catalogues, or — for a legacy log with
- * no catalog at all — the siblings in the parent's project bucket. A parent
- * outside this home has no candidates: the home is not this case's history, so
- * the listing never enumerates it (BUG-335 measured 4.3 GB of unrelated sessions
- * on a developer home for a single projection).
+ * accounts for: on DSH v4 (catalog-authoritative) and any log carrying
+ * `subagent/catalog`, strictly the child ids its own log catalogues; only for a
+ * pre-catalog legacy v3 log with no catalog at all, the siblings in the parent's
+ * project bucket. A parent outside this home has no candidates: the home is not
+ * this case's history, so the listing never enumerates it (BUG-335, BUG-345).
  */
 export function childSessionCandidates(parentSessionId, { sessionsDir = configuredSessionsRoot() } = {}) {
   if (typeof parentSessionId !== 'string' || parentSessionId.trim() === '' || !sessionsDir) return [];
   const parentDir = findSessionDir(parentSessionId, sessionsDir);
   if (!parentDir) return [];
   const catalog = readParentCatalog(parentDir);
-  if (catalog.present) {
+  if (catalog.authoritative) {
     const out = [];
     for (const id of catalog.ids) {
       const dir = findSessionDir(id, sessionsDir);

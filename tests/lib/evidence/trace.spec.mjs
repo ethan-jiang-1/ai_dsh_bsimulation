@@ -98,6 +98,16 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}, group 
 }
 
 
+function appendCatalogEntry(home, parentId, childId, group = '--group--') {
+  const parentLog = path.join(home, 'sessions', group, parentId, 'session.v4.jsonl');
+  if (!fs.existsSync(parentLog)) return;
+  fs.appendFileSync(
+    parentLog,
+    `${JSON.stringify({ type: 'subagent/catalog', data: { version: 0, childId, childCreatedAt: 1, mode: 'one-shot' } })}\n`,
+    'utf8',
+  );
+}
+
 function writeQuickReviewChildren(home, workspace, run) {
   writeSessionLog(home, 'session-analyst-0001', workspace, run, {
     parentSession: 'session-missing-0001', origin: 'subagent', delegationDepth: 1, agentPreset: 'analyst',
@@ -105,6 +115,8 @@ function writeQuickReviewChildren(home, workspace, run) {
   writeSessionLog(home, 'session-critic-0001', workspace, run, {
     parentSession: 'session-missing-0001', origin: 'subagent', delegationDepth: 1, agentPreset: 'critic',
   });
+  appendCatalogEntry(home, 'session-missing-0001', 'session-analyst-0001');
+  appendCatalogEntry(home, 'session-missing-0001', 'session-critic-0001');
 }
 test('trace gate rejects a session bound to another run directory', () => {
   const runDir = freshRun();
@@ -284,7 +296,7 @@ test('a catalogued child that ran in another run of the workspace is not counted
 test('trace gate rejects a role-clone child in a full run', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { catalogs: ['session-child-0002'] });
   writeSessionLog(home, 'session-child-0002', path.dirname(runDir), runDir, {
     parentSession: 'session-missing-0001',
     origin: 'subagent',
@@ -303,7 +315,9 @@ test('trace gate requires a validator child in a stress_test run', () => {
   withHome(undefined, () => attachSession(runDir, 'session-missing-0001'));
   const workspace = root;
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', workspace, runDir);
+  writeSessionLog(home, 'session-missing-0001', workspace, runDir, {
+    catalogs: ['session-analyst-0001', 'session-critic-0001', 'session-panelist-0001'],
+  });
   for (const preset of ['analyst', 'critic', 'panelist']) {
     writeSessionLog(home, `session-${preset}-0001`, workspace, runDir, {
       parentSession: 'session-missing-0001',
@@ -322,6 +336,7 @@ test('trace gate requires a validator child in a stress_test run', () => {
     delegationDepth: 1,
     agentPreset: 'validator',
   });
+  appendCatalogEntry(home, 'session-missing-0001', 'session-validator-0001');
   const withValidator = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(withValidator.ok, true, withValidator.errors.join('; '));
 });
@@ -339,7 +354,9 @@ test('trace gate requires a completed run goal at close', () => {
   assert.equal(missing.ok, false);
   assert.match(missing.errors.join('; '), /no run goal/);
 
+  const quickCatalogs = ['session-analyst-0001', 'session-critic-0001'];
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    catalogs: quickCatalogs,
     goal: { id: 'goal-1', revision: 1, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
   });
   const active = withHome(home, () => runGate(runDir, 'trace'));
@@ -347,6 +364,7 @@ test('trace gate requires a completed run goal at close', () => {
   assert.match(active.errors.join('; '), /not complete/);
 
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    catalogs: quickCatalogs,
     goal: { id: 'goal-1', revision: 2, objective: 'finish the run', phase: 'complete', maxGoalRounds: 16 },
   });
   const complete = withHome(home, () => runGate(runDir, 'trace'));
@@ -361,7 +379,9 @@ test('a blocked run with an active goal fails the trace gate', () => {
   state.status = 'blocked';
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const quickCatalogs = ['session-analyst-0001', 'session-critic-0001'];
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    catalogs: quickCatalogs,
     goal: { id: 'goal-1', revision: 1, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
   });
   writeQuickReviewChildren(home, path.dirname(runDir), runDir);
@@ -370,6 +390,7 @@ test('a blocked run with an active goal fails the trace gate', () => {
   assert.match(active.errors.join('; '), /not complete\|blocked/);
 
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    catalogs: quickCatalogs,
     goal: { id: 'goal-1', revision: 2, objective: 'finish the run', phase: 'blocked', maxGoalRounds: 16 },
   });
   const blockedGoal = withHome(home, () => runGate(runDir, 'trace'));
@@ -378,6 +399,7 @@ test('a blocked run with an active goal fails the trace gate', () => {
   state.status = 'superseded';
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    catalogs: quickCatalogs,
     goal: { id: 'goal-1', revision: 3, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
   });
   const superseded = withHome(home, () => runGate(runDir, 'trace'));

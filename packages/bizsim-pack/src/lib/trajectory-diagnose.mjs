@@ -15,9 +15,10 @@ import {
   WRITE_TOOLS,
 } from '../host/trace-log.mjs';
 import { GrammarError, parseDocument, tableRows } from './document.mjs';
-import { insidePath, packRoot } from './paths.mjs';
+import { packRoot } from './paths.mjs';
 import { caseFiles } from './read.mjs';
 import {
+  childSessionCandidates,
   classifyTurnEnd,
   findSessionDir,
   isSessionId,
@@ -575,7 +576,7 @@ function readHostEventsInWindow(home, { firstTime, lastTime, leadId, runDir }) {
   return matched;
 }
 
-/** Discover child sessions strictly from the Lead's catalog when present, else head-filtered within the Lead's bucket. */
+/** Discover child sessions from the Lead's catalog (authoritative on DSH v4), falling back via childSessionCandidates only for pre-catalog v3 logs. */
 function loadBucketTree(leadId, sessionsDir) {
   const leadDir = findSessionDir(leadId, sessionsDir);
   if (!leadDir) return { lead: null, children: [], scannedBuckets: 0 };
@@ -601,25 +602,14 @@ function loadBucketTree(leadId, sessionsDir) {
     children.sort((a, b) => (a.firstTime ?? 0) - (b.firstTime ?? 0));
     return { lead, children, scannedBuckets: 1 };
   }
-  const bucketDir = path.dirname(leadDir);
-  let entries = [];
-  try {
-    // bizsim-lint-allow no-raw-case-fs: reads only the Lead's single workspace bucket under $DSH_HOME/sessions
-    entries = fs.readdirSync(bucketDir, { withFileTypes: true });
-  } catch {
-    entries = [];
-  }
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name === leadId || !isSessionId(entry.name)) continue;
-    const childDir = path.join(bucketDir, entry.name);
-    if (!insidePath(bucketDir, childDir)) continue;
-    const childLog = resolveSessionLog(childDir);
+  for (const candidate of childSessionCandidates(leadId, { sessionsDir })) {
+    const childLog = resolveSessionLog(candidate.dir);
     if (!childLog) continue;
     try {
-      // Bounded head filter before full decompression (BUG-347).
+      // Bounded head filter before full decompression (BUG-347) for legacy v3 bucket candidates.
       const header = readSessionHeader(childLog);
       if (!header || header.parentSession !== leadId) continue;
-      const child = analyzeSession(readEvents(childLog), entry.name);
+      const child = analyzeSession(readEvents(childLog), candidate.name);
       if (child.parentSession === leadId) children.push(child);
     } catch {
       /* skip unreadable child log */

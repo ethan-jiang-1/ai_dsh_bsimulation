@@ -87,6 +87,9 @@ test('PEV gate requires a validator child when the home is readable', () => {
   assert.match(missing.errors.join('; '), /no validator child session/);
 
   writeLog(home, 'session-validator-0002', { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-0001', origin: 'subagent', delegationDepth: 1 });
+  writeLog(home, 'session-pev-0001', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: 'session-validator-0002', childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+  ]);
   const present = withHome(home, () => runGate(runDir, 'pev'));
   assert.equal(present.ok, true, present.errors.join('; '));
 });
@@ -97,7 +100,10 @@ test('PEV gate accepts bare-UUID validator child session and rejects non-validat
   const workspace = workspaceOf(runDir);
   const validatorUuid = '77d549fe-2627-47ed-8c0f-bac0a694d251';
   const analystUuid = '1dfe8a0e-c79c-4e65-94b6-527b7a532a90';
-  writeLog(home, 'session-pev-uuid-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir });
+  writeLog(home, 'session-pev-uuid-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    { type: 'subagent/catalog', data: { version: 0, childId: analystUuid, childCreatedAt: 2, mode: 'one-shot', label: 'analyst' } },
+  ]);
   writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-uuid-lead', origin: 'subagent', delegationDepth: 1 });
   writeLog(home, analystUuid, { agentPreset: 'analyst', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-uuid-lead', origin: 'subagent', delegationDepth: 1 });
   const attached = withHome(home, () => bsim(['session', runDir, '--id', 'session-pev-uuid-lead']));
@@ -133,6 +139,7 @@ test('PEV-A PLAN template placeholders round-trip cleanly and pev gate detects L
   const validatorUuid = '91a2b3c4-1111-4222-8333-444455556666';
   writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-tamper-lead', origin: 'subagent', delegationDepth: 1 });
   writeLog(home, 'session-pev-tamper-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
     { type: 'tool/call', data: { message: { name: 'read_file', input: { Path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } } } },
     { type: 'tool/call', data: { message: { name: 'bash', input: { command: 'cat pev/a/iter-1/VALIDATE.md' } } } },
   ]);
@@ -141,6 +148,7 @@ test('PEV-A PLAN template placeholders round-trip cleanly and pev gate detects L
   assert.equal(cleanReadOnly.ok, true, cleanReadOnly.errors.join('; '));
 
   writeLog(home, 'session-pev-tamper-lead', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
     { type: 'tool/call', data: { message: { name: 'edit_file', input: { Path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } } } },
   ]);
   const directEdit = withHome(home, () => runGate(runDir, 'pev'));

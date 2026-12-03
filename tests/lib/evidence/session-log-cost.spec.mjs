@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
-import { listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
-import { findWorkspaceSessions } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { childSessionCandidates, listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { findWorkspaceSessions, traceFacts } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -274,17 +274,19 @@ test('diagnoseRun skips unrelated bucket sessions via catalog and head-only head
       : mode === 'external-only'
         ? [{ type: 'subagent/catalog', data: { childId: externalId, mode: 'external', label: 'ext-only' } }]
         : [];
+    const logVersion = mode === 'no-catalog' ? 3 : 4;
+    const logFile = `session.v${logVersion}.jsonl`;
     const leadEvents = [
-      { type: 'session', version: 4, id: leadId, cwd: workspace, agentPreset: 'lead' },
+      { type: 'session', version: logVersion, id: leadId, cwd: workspace, agentPreset: 'lead' },
       { type: 'working-directory/change', data: { cwd: runDir } },
       ...catalogEvents,
       { type: 'turn/end' },
     ];
-    fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${leadEvents.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+    fs.writeFileSync(path.join(groupDir, leadId, logFile), `${leadEvents.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
 
     fs.mkdirSync(path.join(groupDir, childId), { recursive: true });
-    fs.writeFileSync(path.join(groupDir, childId, 'session.v4.jsonl'), `${[
-      { type: 'session', version: 4, id: childId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst' },
+    fs.writeFileSync(path.join(groupDir, childId, logFile), `${[
+      { type: 'session', version: logVersion, id: childId, cwd: workspace, origin: 'subagent', parentSession: leadId, agentPreset: 'analyst' },
       { type: 'turn/end' },
     ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
 
@@ -397,6 +399,102 @@ test('checkPev isolates unreadable Lead log without hiding failing lanes and sca
     } finally {
       fs.readFileSync = origReadFileSync;
     }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('v4 parent with no subagent/catalog does not scan workspace bucket while legacy v3 retains bucket fallback', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-v4-nocat-'));
+  const sessionsDir = path.join(home, 'sessions');
+  const bucketDir = path.join(sessionsDir, '--shared-workspace--');
+  const v4LeadId = 'session-v4-nocat-1';
+  const v3LeadId = 'session-v3-nocat-1';
+  const v3ChildId = '66666666-1111-4111-8111-111111111111';
+  const decoySubId = '66666666-2222-4222-8222-222222222222';
+  fs.mkdirSync(path.join(bucketDir, v4LeadId), { recursive: true });
+  fs.mkdirSync(path.join(bucketDir, v3LeadId), { recursive: true });
+  fs.mkdirSync(path.join(bucketDir, v3ChildId), { recursive: true });
+  fs.mkdirSync(path.join(bucketDir, decoySubId), { recursive: true });
+
+  // 1. DSH v4 parent with 0 subagent/catalog events (the common case when Lead spawned no children).
+  const v4LeadLog = path.join(bucketDir, v4LeadId, 'session.v4.jsonl');
+  fs.writeFileSync(v4LeadLog, `${[
+    { type: 'session', version: 4, id: v4LeadId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  // Uncatalogued sibling with matching parentSession + 40 unrelated zstd siblings in the same workspace bucket.
+  fs.writeFileSync(path.join(bucketDir, decoySubId, 'session.v4.jsonl'), `${[
+    { type: 'session', version: 4, id: decoySubId, cwd: workspace, origin: 'subagent', parentSession: v4LeadId, delegationDepth: 1, agentPreset: 'analyst' },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  const siblingLogs = new Set([path.join(bucketDir, decoySubId, 'session.v4.jsonl')]);
+  for (let i = 0; i < 40; i += 1) {
+    const id = `session-sibling-${String(i).padStart(3, '0')}`;
+    const dir = path.join(bucketDir, id);
+    fs.mkdirSync(dir, { recursive: true });
+    const log = path.join(dir, 'session.v4.jsonl.zstd');
+    const head = `${JSON.stringify({ type: 'session', version: 4, id, cwd: workspace, agentPreset: 'lead' })}\n`;
+    fs.writeFileSync(log, zlib.zstdCompressSync(Buffer.from(head)));
+    siblingLogs.add(log);
+  }
+
+  // 2. Legacy DSH v3 parent with no subagent/catalog events + genuine v3 child in the same bucket.
+  fs.writeFileSync(path.join(bucketDir, v3LeadId, 'session.v3.jsonl'), `${[
+    { type: 'session', version: 3, id: v3LeadId, cwd: workspace, agentPreset: 'lead' },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  fs.writeFileSync(path.join(bucketDir, v3ChildId, 'session.v3.jsonl'), `${[
+    { type: 'session', version: 3, id: v3ChildId, cwd: workspace, origin: 'subagent', parentSession: v3LeadId, delegationDepth: 1, agentPreset: 'validator' },
+    { type: 'subagent/descriptor', data: { label: 'legacy validator', mode: 'one-shot' } },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  mutateState(runDir, (draft) => { draft.session_id = v4LeadId; });
+
+  const origOpenSync = fs.openSync;
+  const origReadFileSync = fs.readFileSync;
+  let siblingOpens = 0;
+  fs.openSync = function wrappedOpenSync(target, ...rest) {
+    if (siblingLogs.has(String(target))) siblingOpens += 1;
+    return origOpenSync.call(this, target, ...rest);
+  };
+  fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+    if (siblingLogs.has(String(target))) siblingOpens += 1;
+    return origReadFileSync.call(this, target, ...rest);
+  };
+  try {
+    assert.deepEqual(childSessionCandidates(v4LeadId, { sessionsDir }), [],
+      'v4 parent with no subagent/catalog must return empty candidates instead of enumerating workspace bucket');
+    assert.deepEqual(listChildSubagents(v4LeadId, { sessionsDir }), []);
+    const facts = withHome(home, () => traceFacts(runDir));
+    assert.deepEqual(facts.childSessions, []);
+    const diag = diagnoseRun(runDir, { home });
+    assert.deepEqual(diag.sessions.map((s) => s.sessionId), [v4LeadId]);
+    assert.equal(siblingOpens, 0,
+      `v4 parent with no catalog must open 0 sibling logs in the workspace bucket (opened ${siblingOpens})`);
+  } finally {
+    fs.openSync = origOpenSync;
+    fs.readFileSync = origReadFileSync;
+  }
+
+  try {
+    // Legacy v3 parent without catalog still discovers its v3 child from the parent bucket.
+    const v3Listed = listChildSubagents(v3LeadId, { sessionsDir });
+    assert.deepEqual(v3Listed, [{ sessionId: v3ChildId, mode: 'one-shot', role: 'legacy validator' }]);
+    mutateState(runDir, (draft) => { draft.session_id = v3LeadId; });
+    const v3Facts = withHome(home, () => traceFacts(runDir));
+    assert.deepEqual(v3Facts.childSessions.map((c) => c.id), [v3ChildId]);
+    const v3Diag = diagnoseRun(runDir, { home });
+    assert.ok(v3Diag.sessions.some((s) => s.sessionId === v3ChildId), 'legacy v3 diagnoseRun must still find v3 child');
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

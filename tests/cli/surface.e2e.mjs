@@ -236,6 +236,8 @@ test('session link, feedback, trace, and the trace gate are wired', async () => 
   const events = [
     { type: 'session', id: 'session-test-1234', agentPreset: 'lead', cwd: workspaceOf(runDir) },
     { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'subagent/catalog', data: { version: 0, childId: 'session-analyst-1234', childCreatedAt: 1, mode: 'one-shot', label: 'analyst' } },
+    { type: 'subagent/catalog', data: { version: 0, childId: 'session-critic-1234', childCreatedAt: 2, mode: 'one-shot', label: 'critic' } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
