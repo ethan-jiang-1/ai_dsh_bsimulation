@@ -487,3 +487,140 @@ test('ingestToInbox handles multi-file directories safely: converts docs, skips 
   );
   assert.equal(extractPdfText(hexPdf).status, 'ok');
 });
+
+test('extractPdfText preserves inline Td numbers, skips marked-content dicts, breaks on Tm y-shift, isolates per-page fonts, and unpacks ObjStm', () => {
+  // 1. Inline dx 0 Td (Chrome/Skia kerning) must NOT split numbers/words across newlines;
+  //    /Span<</ActualText <FEFF8FB0> >> BDC must not corrupt text or emit stray symbols;
+  //    Tm y-shift must insert a line break.
+  const cmapF4 = 'begincmap\n4 beginbfchar\n<16> <661F>\n<3A> <667A>\n<03> <0020>\n<15> <0032>\nendbfchar\nendcmap';
+  const cmapF5 = 'begincmap\n1 beginbfchar\n<37> <2FA0>\nendbfchar\nendcmap';
+  const chromeLikeStream = [
+    'BT',
+    '/F4 22 Tf',
+    '1 0 0 -1 44 84 Tm',
+    '<16> Tj',
+    '/Span<</ActualText <FEFF8FB0> >> BDC',
+    '/F5 22 Tf',
+    '<37> Tj',
+    'EMC',
+    '/F4 22 Tf',
+    '<3A> Tj',
+    '13.2 0 Td <15> Tj',
+    '/F1 12 Tf',
+    '13.2 0 Td (026 ARR $2.4M) Tj',
+    '1 0 0 -1 44 120 Tm',
+    '(Second line margin 74% payback 9 months) Tj',
+    'ET',
+  ].join('\n');
+  const chromePdf = Buffer.from(
+    `%PDF-1.4\n` +
+    `1 0 obj\n<< /Type /Page /Resources << /Font << /F4 10 0 R /F5 11 0 R >> >> /Contents 20 0 R >>\nendobj\n` +
+    `10 0 obj\n<< /Type /Font /ToUnicode 12 0 R >>\nendobj\n` +
+    `11 0 obj\n<< /Type /Font /ToUnicode 13 0 R >>\nendobj\n` +
+    `12 0 obj\n<< /Length ${cmapF4.length} >>\nstream\n${cmapF4}\nendstream\nendobj\n` +
+    `13 0 obj\n<< /Length ${cmapF5.length} >>\nstream\n${cmapF5}\nendstream\nendobj\n` +
+    `20 0 obj\n<< /Length ${chromeLikeStream.length} >>\nstream\n${chromeLikeStream}\nendstream\nendobj\n%%EOF\n`,
+    'latin1',
+  );
+  const chromeRes = extractPdfText(chromePdf);
+  assert.equal(chromeRes.status, 'ok');
+  assert.ok(chromeRes.text.includes('2026 ARR $2.4M'), `inline Td must not split digits/words: ${JSON.stringify(chromeRes.text)}`);
+  assert.ok(chromeRes.text.includes('星辰智'), `ActualText span must yield clean CJK without corruption: ${JSON.stringify(chromeRes.text)}`);
+  assert.ok(!chromeRes.text.includes('†'), `dict hex must never corrupt glyphs: ${JSON.stringify(chromeRes.text)}`);
+  assert.ok(/\nSecond line margin 74%/.test(chromeRes.text), `Tm y-shift must insert newline: ${JSON.stringify(chromeRes.text)}`);
+
+  // 2. Two pages both using local font name /F1 with distinct ToUnicode CMaps must NOT overwrite each other
+  const cmapA = 'begincmap\n1 beginbfchar\n<01> <0041>\nendbfchar\nendcmap';
+  const cmapB = 'begincmap\n1 beginbfchar\n<01> <0042>\nendbfchar\nendcmap';
+  const p1 = 'BT /F1 12 Tf <' + '01'.repeat(24) + '> Tj ET';
+  const p2 = 'BT /F1 12 Tf <' + '01'.repeat(24) + '> Tj ET';
+  const multiFontPdf = Buffer.from(
+    `%PDF-1.4\n` +
+    `1 0 obj\n<< /Type /Page /Resources << /Font << /F1 10 0 R >> >> /Contents 20 0 R >>\nendobj\n` +
+    `2 0 obj\n<< /Type /Page /Resources << /Font << /F1 11 0 R >> >> /Contents 21 0 R >>\nendobj\n` +
+    `10 0 obj\n<< /Type /Font /ToUnicode 12 0 R >>\nendobj\n` +
+    `11 0 obj\n<< /Type /Font /ToUnicode 13 0 R >>\nendobj\n` +
+    `12 0 obj\n<< /Length ${cmapA.length} >>\nstream\n${cmapA}\nendstream\nendobj\n` +
+    `13 0 obj\n<< /Length ${cmapB.length} >>\nstream\n${cmapB}\nendstream\nendobj\n` +
+    `20 0 obj\n<< /Length ${p1.length} >>\nstream\n${p1}\nendstream\nendobj\n` +
+    `21 0 obj\n<< /Length ${p2.length} >>\nstream\n${p2}\nendstream\nendobj\n%%EOF\n`,
+    'latin1',
+  );
+  const multiRes = extractPdfText(multiFontPdf);
+  assert.equal(multiRes.status, 'ok');
+  assert.ok(multiRes.text.includes('AAAAAAAAAAAAAAAAAAAAAAAA'), `page 1 /F1 must decode to A: ${multiRes.text}`);
+  assert.ok(multiRes.text.includes('BBBBBBBBBBBBBBBBBBBBBBBB'), `page 2 /F1 must decode to B: ${multiRes.text}`);
+
+  // 3. PDF 1.5 /Type /ObjStm compressed object stream holding /Font + /Page dicts
+  const obj10 = '<< /Type /Font /Subtype /Type0 /ToUnicode 11 0 R >>';
+  const obj12 = '<< /Type /Page /Resources << /Font << /F1 10 0 R >> >> /Contents 13 0 R >>';
+  const objStmHeader = `10 0 12 ${obj10.length + 1} `;
+  const objStmComp = zlib.deflateSync(Buffer.from(`${objStmHeader}${obj10}\n${obj12}`, 'latin1'));
+  const zhCmap = 'begincmap\n2 beginbfchar\n<0041> <4E2D>\n<0042> <6587>\nendbfchar\nendcmap';
+  const objStmPage = 'BT /F1 12 Tf <' + '00410042'.repeat(22) + '> Tj ET';
+  const objStmPdf = Buffer.concat([
+    Buffer.from(`%PDF-1.5\n1 0 obj\n<< /Type /ObjStm /N 2 /First ${objStmHeader.length} /Filter /FlateDecode /Length ${objStmComp.length} >>\nstream\n`, 'latin1'),
+    objStmComp,
+    Buffer.from(`\nendstream\nendobj\n11 0 obj\n<< /Length ${zhCmap.length} >>\nstream\n${zhCmap}\nendstream\nendobj\n13 0 obj\n<< /Length ${objStmPage.length} >>\nstream\n${objStmPage}\nendstream\nendobj\n%%EOF\n`, 'latin1'),
+  ]);
+  const objStmRes = extractPdfText(objStmPdf);
+  assert.equal(objStmRes.status, 'ok');
+  assert.ok(objStmRes.text.includes('中文中文'), `ObjStm font CMap must decode CJK text: ${objStmRes.text}`);
+
+  // 4. Stream payload ending with 0x0d (\r) before \nendstream must honor /Length and not strip binary bytes
+  const rawCrPayload = Buffer.from('BT /F1 12 Tf (Trailing CR stream payload preserved cleanly with forty plus chars.) Tj ET\r', 'latin1');
+  const crPdf = Buffer.concat([
+    Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Type /Page /Contents 2 0 R >>\nendobj\n2 0 obj\n<< /Length ${rawCrPayload.length} >>\nstream\n`, 'latin1'),
+    rawCrPayload,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const crRes = extractPdfText(crPdf);
+  assert.equal(crRes.status, 'ok');
+  assert.ok(crRes.text.includes('Trailing CR stream payload preserved cleanly'));
+});
+
+test('OOXML extractor preserves nested DOCX tables and typed/PPTX line breaks, and directory BP.md escapes pipe filenames', () => {
+  // 1. Nested <w:tbl> inside a DOCX cell must not truncate subsequent outer table rows
+  const nestedDocxXml = `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+  <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Metrics</w:t></w:r></w:p>
+  <w:tbl>
+    <w:tr>
+      <w:tc><w:p><w:r><w:t>KPI</w:t></w:r></w:p></w:tc>
+      <w:tc>
+        <w:p><w:r><w:t>Breakdown:</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>SubItem</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+      </w:tc>
+    </w:tr>
+    <w:tr>
+      <w:tc><w:p><w:r><w:t>ARR</w:t></w:r></w:p></w:tc>
+      <w:tc><w:p><w:r><w:t>$5M</w:t></w:r></w:p></w:tc>
+    </w:tr>
+  </w:tbl>
+  <w:p><w:r><w:t>Gross Margin 72%</w:t><w:br w:type="textWrapping"/><w:t>Net Retention 128%</w:t></w:r></w:p>
+</w:body></w:document>`;
+  const nestedMd = extractDocxMarkdown(buildZip([{ name: 'word/document.xml', content: nestedDocxXml, method: 8 }]));
+  assert.match(nestedMd, /\|\s*ARR\s*\|\s*\$5M\s*\|/, `outer row after nested table must stay inside GFM table:\n${nestedMd}`);
+  assert.match(nestedMd, /Gross Margin 72%\nNet Retention 128%/, `typed <w:br w:type="textWrapping"/> must emit newline:\n${nestedMd}`);
+
+  // 2. PowerPoint non-self-closing <a:br><a:rPr .../></a:br> must emit newline
+  const pptxXml = `<?xml version="1.0" encoding="UTF-8"?>
+<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <p:cSld><p:spTree><p:sp><p:txBody>
+    <a:p><a:r><a:t>Revenue 2026</a:t></a:r><a:br><a:rPr lang="en-US"/></a:br><a:r><a:t>Margin 74%</a:t></a:r></a:p>
+  </p:txBody></p:sp></p:spTree></p:cSld>
+</p:sld>`;
+  const pptxRes = extractPptxMarkdown(buildZip([{ name: 'ppt/slides/slide1.xml', content: pptxXml, method: 8 }]));
+  assert.match(pptxRes.markdown, /Revenue 2026\nMargin 74%/, `PPTX <a:br><a:rPr/></a:br> must emit newline:\n${pptxRes.markdown}`);
+
+  // 3. Pipe `|` in directory filename must be escaped in assembled BP.md GFM index table
+  const root = tempDir();
+  const ws = path.join(root, 'ws');
+  const dir = path.join(root, 'pipe-pack');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '01|summary.md'), '# Summary\nRevenue plan.');
+  const ing = ingestToInbox({ workspace: ws, sourcePath: dir });
+  const bp = fs.readFileSync(path.join(ws, ing.bpRel), 'utf8');
+  assert.match(bp, /\|\s*1\s*\|\s*01\\\|summary\.md\s*\|/, `pipe in filename must be escaped in BP.md GFM table:\n${bp}`);
+});

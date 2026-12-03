@@ -240,6 +240,10 @@ function scanDirectoryEntries(rootDir, limits) {
   return { discovered, skipped };
 }
 
+function escapeGfmCell(value) {
+  return String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
 function buildDirectoryBpMarkdown(convertedFiles, warnings, maxChars) {
   const lines = [
     '# Business Plan & Project Materials (Ingested)',
@@ -250,7 +254,7 @@ function buildDirectoryBpMarkdown(convertedFiles, warnings, maxChars) {
     '',
     '| # | Source File | Format | Extracted Copy |',
     '|---|---|---|---|',
-    ...convertedFiles.map((f, idx) => `| ${idx + 1} | ${f.relPath} | ${f.format} | \`input/materials/${f.extractedRel}\` |`),
+    ...convertedFiles.map((f, idx) => `| ${idx + 1} | ${escapeGfmCell(f.relPath)} | ${f.format} | \`input/materials/${f.extractedRel}\` |`),
     '',
   ];
   if (warnings.length > 0) {

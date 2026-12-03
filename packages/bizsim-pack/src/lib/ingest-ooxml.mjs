@@ -31,7 +31,7 @@ export function decodeXmlEntities(text) {
  */
 function extractInlineText(xml, textTag, breakTag = null) {
   const tokenRe = breakTag
-    ? new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>|<${breakTag}\\s*\\/>|<w:tab\\s*\\/>`, 'g')
+    ? new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>|<${breakTag}(?:\\s[^>]*)?(?:\\/>|>[\\s\\S]*?<\\/${breakTag}>)|<w:tab(?:\\s[^>]*)?\\/>`, 'g')
     : new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>`, 'g');
   const parts = [];
   for (const match of xml.matchAll(tokenRe)) {
@@ -74,12 +74,91 @@ function renderGfmTable(rows) {
   ].join('\n');
 }
 
+function extractBalancedTags(xml, tagName) {
+  const out = [];
+  const re = new RegExp(`<(\\/?)${tagName}(?=[\\s/>])([^>]*)>`, 'g');
+  let depth = 0;
+  let start = -1;
+  let match;
+  while ((match = re.exec(xml))) {
+    const isClose = match[1] === '/';
+    const isSelfClose = !isClose && match[2].trimEnd().endsWith('/');
+    if (isSelfClose) continue;
+    if (!isClose) {
+      if (depth === 0) start = match.index;
+      depth += 1;
+    } else if (depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        out.push(xml.slice(start, re.lastIndex));
+        start = -1;
+      }
+    }
+  }
+  return out;
+}
+
+function extractTopLevelDocxBlocks(bodyXml) {
+  const blocks = [];
+  const re = /<(\/?)(w:tbl|w:p)(?=[\s/>])([^>]*)>/g;
+  let tblDepth = 0;
+  let pDepth = 0;
+  let start = -1;
+  let kind = null;
+  let match;
+  while ((match = re.exec(bodyXml))) {
+    const isClose = match[1] === '/';
+    const tag = match[2];
+    const isSelfClose = !isClose && match[3].trimEnd().endsWith('/');
+    if (isSelfClose) continue;
+    if (tag === 'w:tbl') {
+      if (!isClose) {
+        if (tblDepth === 0 && pDepth === 0) {
+          start = match.index;
+          kind = 'tbl';
+        }
+        tblDepth += 1;
+      } else if (tblDepth > 0) {
+        tblDepth -= 1;
+        if (tblDepth === 0 && kind === 'tbl' && start >= 0) {
+          blocks.push({ kind: 'tbl', xml: bodyXml.slice(start, re.lastIndex) });
+          start = -1;
+          kind = null;
+        }
+      }
+    } else if (tblDepth === 0) {
+      if (!isClose) {
+        if (pDepth === 0) {
+          start = match.index;
+          kind = 'p';
+        }
+        pDepth += 1;
+      } else if (pDepth > 0) {
+        pDepth -= 1;
+        if (pDepth === 0 && kind === 'p' && start >= 0) {
+          blocks.push({ kind: 'p', xml: bodyXml.slice(start, re.lastIndex) });
+          start = -1;
+          kind = null;
+        }
+      }
+    }
+  }
+  return blocks;
+}
+
 function parseDocxTable(tableXml) {
+  const innerStart = tableXml.indexOf('>');
+  const innerEnd = tableXml.lastIndexOf('</w:tbl>');
+  const inner = innerStart >= 0 && innerEnd > innerStart ? tableXml.slice(innerStart + 1, innerEnd) : tableXml;
   const rows = [];
-  for (const rowMatch of tableXml.matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
+  // Strip nested tables when scanning outer rows, while keeping nested table text inside their parent <w:tc>
+  for (const rowXml of extractBalancedTags(inner, 'w:tr')) {
+    const rowStart = rowXml.indexOf('>');
+    const rowEnd = rowXml.lastIndexOf('</w:tr>');
+    const rowInner = rowStart >= 0 && rowEnd > rowStart ? rowXml.slice(rowStart + 1, rowEnd) : rowXml;
     const cells = [];
-    for (const cellMatch of rowMatch[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)) {
-      const paras = [...cellMatch[1].matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)]
+    for (const cellXml of extractBalancedTags(rowInner, 'w:tc')) {
+      const paras = [...cellXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)]
         .map((p) => extractInlineText(p[1], 'w:t', 'w:br'))
         .filter(Boolean);
       cells.push(paras.join(' '));
@@ -105,17 +184,15 @@ export function extractDocxMarkdown(buf) {
   const body = bodyMatch ? bodyMatch[1] : xml;
 
   const blocks = [];
-  const blockRe = /<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
-  for (const match of body.matchAll(blockRe)) {
-    const block = match[0];
-    if (block.startsWith('<w:tbl')) {
-      const rendered = parseDocxTable(block);
+  for (const item of extractTopLevelDocxBlocks(body)) {
+    if (item.kind === 'tbl') {
+      const rendered = parseDocxTable(item.xml);
       if (rendered) blocks.push(rendered);
       continue;
     }
-    const text = extractInlineText(block, 'w:t', 'w:br');
+    const text = extractInlineText(item.xml, 'w:t', 'w:br');
     if (!text) continue;
-    const level = headingLevelOf(block);
+    const level = headingLevelOf(item.xml);
     blocks.push(level > 0 ? `${'#'.repeat(level)} ${text.replace(/\s*\n\s*/g, ' ')}` : text);
   }
   return `${blocks.join('\n\n').trim()}\n`;

@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-04
+skip_specs: true
+x-conforms-to: "run/lifecycle::Intake ingest copies and converts closed-format documents or directories into a workspace inbox"
+x-schema-rev: 3

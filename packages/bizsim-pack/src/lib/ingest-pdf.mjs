@@ -81,8 +81,15 @@ function parsePdfObjects(buf) {
       const streamStart = start + streamMatch.index + streamMatch[0].length;
       const endStreamRel = body.indexOf('endstream', streamMatch.index + streamMatch[0].length);
       if (endStreamRel > 0) {
+        const lenMatch = /\/Length\s+(\d+)(?!\s+\d+\s+R)\b/.exec(dict);
+        const declaredLen = lenMatch ? Number.parseInt(lenMatch[1], 10) : -1;
         let streamEnd = start + endStreamRel;
-        while (streamEnd > streamStart && (buf[streamEnd - 1] === 0x0a || buf[streamEnd - 1] === 0x0d)) {
+        if (declaredLen >= 0 && streamStart + declaredLen <= streamEnd) {
+          streamEnd = streamStart + declaredLen;
+        } else if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0a) {
+          streamEnd -= 1;
+          if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0d) streamEnd -= 1;
+        } else if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0d) {
           streamEnd -= 1;
         }
         try {
@@ -101,7 +108,41 @@ function parsePdfObjects(buf) {
     objects.set(id, { id, dict, stream });
     objRe.lastIndex = endIdx + 6;
   }
+  unpackObjectStreams(objects);
   return objects;
+}
+
+function unpackObjectStreams(objects) {
+  for (const obj of [...objects.values()]) {
+    if (!obj.stream || !/\/Type\s*\/ObjStm\b/.test(obj.dict)) continue;
+    const nMatch = /\/N\s+(\d+)/.exec(obj.dict);
+    const firstMatch = /\/First\s+(\d+)/.exec(obj.dict);
+    if (!nMatch || !firstMatch) continue;
+    const count = Number.parseInt(nMatch[1], 10);
+    const first = Number.parseInt(firstMatch[1], 10);
+    if (!Number.isFinite(count) || !Number.isFinite(first) || first <= 0 || first > obj.stream.length) continue;
+    const header = obj.stream.subarray(0, first).toString('latin1').trim().split(/\s+/);
+    const entries = [];
+    for (let k = 0; k < count && k * 2 + 1 < header.length; k += 1) {
+      const id = Number.parseInt(header[k * 2], 10);
+      const offset = Number.parseInt(header[k * 2 + 1], 10);
+      if (Number.isFinite(id) && Number.isFinite(offset) && offset >= 0) {
+        entries.push({ id, offset });
+      }
+    }
+    for (let k = 0; k < entries.length; k += 1) {
+      const start = first + entries[k].offset;
+      const end = k + 1 < entries.length ? first + entries[k + 1].offset : obj.stream.length;
+      if (start >= obj.stream.length || end <= start) continue;
+      if (!objects.has(entries[k].id)) {
+        objects.set(entries[k].id, {
+          id: entries[k].id,
+          dict: obj.stream.subarray(start, end).toString('latin1'),
+          stream: null,
+        });
+      }
+    }
+  }
 }
 
 function hexToUtf16String(hex) {
@@ -174,7 +215,70 @@ function buildFontCMapIndex(objects) {
       if (cmap) byFontName.set(ref[1], cmap);
     }
   }
-  return byFontName;
+  return { byObjId, byFontName };
+}
+
+function readBalancedDict(src, startIdx) {
+  let depth = 0;
+  let i = startIdx;
+  while (i < src.length) {
+    if (src[i] === '(') {
+      i = readBalancedLiteral(src, i).end;
+      continue;
+    }
+    if (src[i] === '<' && src[i + 1] === '<') {
+      depth += 1;
+      i += 2;
+      continue;
+    }
+    if (src[i] === '>' && src[i + 1] === '>') {
+      depth -= 1;
+      i += 2;
+      if (depth === 0) return { text: src.slice(startIdx, i), end: i };
+      continue;
+    }
+    i += 1;
+  }
+  return { text: src.slice(startIdx), end: src.length };
+}
+
+function resolvePageFontCMaps(pageDict, objects, byObjId) {
+  let resText = pageDict;
+  const resRef = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(pageDict);
+  if (resRef) {
+    resText = objects.get(Number.parseInt(resRef[1], 10))?.dict ?? pageDict;
+  } else {
+    const inlineRes = /\/Resources\s*<</.exec(pageDict);
+    if (inlineRes) {
+      resText = readBalancedDict(pageDict, inlineRes.index + inlineRes[0].length - 2).text;
+    }
+  }
+  let fontText = resText;
+  const fontRef = /\/Font\s+(\d+)\s+\d+\s+R/.exec(resText);
+  if (fontRef) {
+    fontText = objects.get(Number.parseInt(fontRef[1], 10))?.dict ?? resText;
+  } else {
+    const inlineFont = /\/Font\s*<</.exec(resText);
+    if (inlineFont) {
+      fontText = readBalancedDict(resText, inlineFont.index + inlineFont[0].length - 2).text;
+    }
+  }
+  const pageMap = new Map();
+  for (const ref of fontText.matchAll(/\/([A-Za-z0-9_+.-]+)\s+(\d+)\s+\d+\s+R/g)) {
+    const cmap = byObjId.get(Number.parseInt(ref[2], 10));
+    if (cmap) pageMap.set(ref[1], cmap);
+  }
+  return pageMap;
+}
+
+function resolvePageContentIds(pageDict) {
+  const single = /\/Contents\s+(\d+)\s+\d+\s+R/.exec(pageDict);
+  if (single) return [Number.parseInt(single[1], 10)];
+  const arr = /\/Contents\s*\[([^\]]+)\]/.exec(pageDict);
+  if (arr) {
+    return [...arr[1].matchAll(/(\d+)\s+\d+\s+R/g)].map((m) => Number.parseInt(m[1], 10));
+  }
+  return [];
 }
 
 function decodeHexPayload(hexRaw, cmap) {
@@ -262,73 +366,169 @@ function readBalancedLiteral(src, startIdx) {
   return { text: out, end: src.length };
 }
 
+function decodeActualTextFromDict(dictText) {
+  const hexMatch = /\/ActualText\s*<([0-9a-fA-F\s]+)>/.exec(dictText);
+  if (hexMatch) return decodeHexPayload(hexMatch[1], null);
+  const litMatch = /\/ActualText\s*\(/.exec(dictText);
+  if (litMatch) {
+    const lit = readBalancedLiteral(dictText, litMatch.index + litMatch[0].length - 1);
+    return decodeLiteralString(lit.text, null);
+  }
+  return null;
+}
+
+function findArrayEnd(src, startIdx) {
+  let i = startIdx + 1;
+  while (i < src.length) {
+    if (src[i] === '(') {
+      i = readBalancedLiteral(src, i).end;
+      continue;
+    }
+    if (src[i] === ']') return i;
+    i += 1;
+  }
+  return -1;
+}
+
+function decodeTjArray(arrBody, activeCMap, blockParts) {
+  let j = 0;
+  while (j < arrBody.length) {
+    if (arrBody[j] === '(') {
+      const lit = readBalancedLiteral(arrBody, j);
+      blockParts.push(decodeLiteralString(lit.text, activeCMap));
+      j = lit.end;
+    } else if (arrBody[j] === '<') {
+      const hexEnd = arrBody.indexOf('>', j + 1);
+      if (hexEnd < 0) break;
+      blockParts.push(decodeHexPayload(arrBody.slice(j + 1, hexEnd), activeCMap));
+      j = hexEnd + 1;
+    } else {
+      const num = /^-?\d+(?:\.\d+)?/.exec(arrBody.slice(j));
+      if (num) {
+        if (Number.parseFloat(num[0]) < -120) blockParts.push(' ');
+        j += num[0].length;
+      } else {
+        j += 1;
+      }
+    }
+  }
+}
+
+function applyTextOperator(op, state) {
+  if (op === 'T*') {
+    if (state.actualTextDepth === 0) state.blockParts.push('\n');
+  } else if (op === 'Td' || op === 'TD') {
+    const ty = state.numStack.length >= 2 ? state.numStack[state.numStack.length - 1] : 0;
+    if (state.actualTextDepth === 0 && Math.abs(ty) > 0.5) state.blockParts.push('\n');
+  } else if (op === 'Tm') {
+    if (state.numStack.length >= 6) {
+      const tmY = state.numStack[state.numStack.length - 1];
+      if (state.actualTextDepth === 0 && state.lastTmY !== null && Math.abs(tmY - state.lastTmY) > 1) {
+        state.blockParts.push('\n');
+      }
+      state.lastTmY = tmY;
+    }
+  } else if (op === 'BDC' || op === 'BMC') {
+    if (state.actualTextDepth > 0) state.actualTextDepth += 1;
+  } else if (op === 'EMC') {
+    if (state.actualTextDepth > 0) state.actualTextDepth -= 1;
+  }
+  state.numStack.length = 0;
+}
+
+function consumeTextOperand(block, i, state, activeCMap) {
+  const ch = block[i];
+  if (ch === '(') {
+    const lit = readBalancedLiteral(block, i);
+    let next = lit.end;
+    const op = /^\s*(Tj|'|")/.exec(block.slice(next));
+    if (op) {
+      next += op[0].length;
+      if (state.actualTextDepth === 0) {
+        if (op[1] === '\'' || op[1] === '"') state.blockParts.push('\n');
+        state.blockParts.push(decodeLiteralString(lit.text, activeCMap));
+      }
+    }
+    state.numStack.length = 0;
+    return next;
+  }
+  if (ch === '<') {
+    const close = block.indexOf('>', i + 1);
+    if (close < 0) return block.length;
+    const hex = block.slice(i + 1, close);
+    let next = close + 1;
+    const op = /^\s*(Tj|'|")/.exec(block.slice(next));
+    if (op) {
+      next += op[0].length;
+      if (state.actualTextDepth === 0) {
+        if (op[1] === '\'' || op[1] === '"') state.blockParts.push('\n');
+        state.blockParts.push(decodeHexPayload(hex, activeCMap));
+      }
+    }
+    state.numStack.length = 0;
+    return next;
+  }
+  const close = findArrayEnd(block, i);
+  if (close < 0) return block.length;
+  const arrBody = block.slice(i + 1, close);
+  let next = close + 1;
+  const tjOp = /^\s*TJ\b/.exec(block.slice(next));
+  if (tjOp) next += tjOp[0].length;
+  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state.blockParts);
+  state.numStack.length = 0;
+  return next;
+}
+
 function extractTextFromContentStream(content, fontCMaps) {
   const chunks = [];
   let activeCMap = null;
   for (const btMatch of content.matchAll(/\bBT\b([\s\S]*?)\bET\b/g)) {
     const block = btMatch[1];
     let i = 0;
-    const blockParts = [];
+    /** @type {{ blockParts: string[], numStack: number[], lastTmY: number | null, actualTextDepth: number }} */
+    const state = { blockParts: [], numStack: [], lastTmY: null, actualTextDepth: 0 };
     while (i < block.length) {
       const ch = block[i];
-      if (ch === '/') {
-        const tf = /^\/([A-Za-z0-9_+.-]+)\s+-?\d+(?:\.\d+)?\s+Tf\b/.exec(block.slice(i));
-        if (tf) {
-          activeCMap = fontCMaps.get(tf[1]) ?? null;
-          i += tf[0].length;
-          continue;
-        }
-        i += 1;
-      } else if (ch === '(') {
-        const lit = readBalancedLiteral(block, i);
-        i = lit.end;
-        const after = block.slice(i).trimStart();
-        if (/^(?:Tj|'|"|\s)/.test(after)) {
-          blockParts.push(decodeLiteralString(lit.text, activeCMap));
-        }
-      } else if (ch === '<' && block[i + 1] !== '<') {
-        const close = block.indexOf('>', i + 1);
-        if (close < 0) break;
-        const hex = block.slice(i + 1, close);
-        i = close + 1;
-        blockParts.push(decodeHexPayload(hex, activeCMap));
-      } else if (ch === '[') {
-        const close = block.indexOf(']', i + 1);
-        if (close < 0) break;
-        const arrBody = block.slice(i + 1, close);
-        i = close + 1;
-        let j = 0;
-        while (j < arrBody.length) {
-          if (arrBody[j] === '(') {
-            const lit = readBalancedLiteral(arrBody, j);
-            blockParts.push(decodeLiteralString(lit.text, activeCMap));
-            j = lit.end;
-          } else if (arrBody[j] === '<') {
-            const hexEnd = arrBody.indexOf('>', j + 1);
-            if (hexEnd < 0) break;
-            blockParts.push(decodeHexPayload(arrBody.slice(j + 1, hexEnd), activeCMap));
-            j = hexEnd + 1;
+      if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i += 1; continue; }
+      if (ch === '<' && block[i + 1] === '<') {
+        const dict = readBalancedDict(block, i);
+        i = dict.end;
+        state.numStack.length = 0;
+        const bdc = /^\s*BDC\b/.exec(block.slice(i));
+        if (bdc) {
+          i += bdc[0].length;
+          if (state.actualTextDepth > 0) {
+            state.actualTextDepth += 1;
           } else {
-            const num = /^-?\d+(?:\.\d+)?/.exec(arrBody.slice(j));
-            if (num) {
-              if (Number.parseFloat(num[0]) < -120) blockParts.push(' ');
-              j += num[0].length;
-            } else {
-              j += 1;
-            }
+            const actual = decodeActualTextFromDict(dict.text);
+            if (actual) { state.blockParts.push(actual); state.actualTextDepth = 1; }
           }
         }
-      } else {
-        const brk = /^(?:T\*|Td|TD)\b/.exec(block.slice(i));
-        if (brk) {
-          blockParts.push('\n');
-          i += brk[0].length;
-        } else {
-          i += 1;
-        }
+        continue;
       }
+      if (ch === '/') {
+        const tf = /^\/([A-Za-z0-9_+.-]+)\s+-?\d+(?:\.\d+)?\s+Tf\b/.exec(block.slice(i));
+        if (tf) { activeCMap = fontCMaps.get(tf[1]) ?? null; i += tf[0].length; state.numStack.length = 0; continue; }
+        const nameMatch = /^\/[A-Za-z0-9_+.-]+/.exec(block.slice(i));
+        i += nameMatch ? nameMatch[0].length : 1;
+        continue;
+      }
+      if (ch === '(' || ch === '<' || ch === '[') {
+        i = consumeTextOperand(block, i, state, activeCMap);
+        continue;
+      }
+      const numToken = /^-?(?:\d+\.?\d*|\.\d+)(?=[\s/\[\]()<>]|$)/.exec(block.slice(i));
+      if (numToken) {
+        state.numStack.push(Number.parseFloat(numToken[0]));
+        if (state.numStack.length > 6) state.numStack.shift();
+        i += numToken[0].length;
+        continue;
+      }
+      const opToken = /^(?:T\*|Td|TD|Tm|EMC|BDC|BMC|[A-Za-z*']+)/.exec(block.slice(i));
+      if (opToken) { i += opToken[0].length; applyTextOperator(opToken[0], state); continue; }
+      i += 1;
     }
-    const joined = blockParts.join('').trim();
+    const joined = state.blockParts.join('').trim();
     if (joined) chunks.push(joined);
   }
   return chunks.join('\n');
@@ -357,17 +557,35 @@ export function extractPdfText(buf) {
     return { status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 };
   }
   const objects = parsePdfObjects(buf);
-  const pageCount = Math.max(1, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length);
-  const fontCMaps = buildFontCMapIndex(objects);
+  const pageObjs = [...objects.values()].filter((obj) => /\/Type\s*\/Page\b(?!s)/.test(obj.dict));
+  const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length);
+  const { byObjId, byFontName } = buildFontCMapIndex(objects);
 
   const pieces = [];
-  for (const obj of objects.values()) {
-    if (!obj.stream) continue;
+  const visitedStreams = new Set();
+  const extractStreamObj = (obj, cmaps) => {
+    if (!obj?.stream) return;
     const raw = obj.stream.toString('latin1');
-    if (raw.includes('begincmap') || raw.includes('beginbfchar')) continue;
-    if (!/\bBT\b/.test(raw)) continue;
-    const extracted = extractTextFromContentStream(raw, fontCMaps);
+    if (raw.includes('begincmap') || raw.includes('beginbfchar')) return;
+    if (!/\bBT\b/.test(raw)) return;
+    const extracted = extractTextFromContentStream(raw, cmaps);
     if (extracted) pieces.push(extracted);
+  };
+
+  for (const page of pageObjs) {
+    const contentIds = resolvePageContentIds(page.dict);
+    if (contentIds.length === 0) continue;
+    const pageCMaps = resolvePageFontCMaps(page.dict, objects, byObjId);
+    const effectiveCMaps = pageCMaps.size > 0 ? pageCMaps : byFontName;
+    for (const cid of contentIds) {
+      if (visitedStreams.has(cid)) continue;
+      visitedStreams.add(cid);
+      extractStreamObj(objects.get(cid), effectiveCMaps);
+    }
+  }
+  for (const obj of objects.values()) {
+    if (visitedStreams.has(obj.id)) continue;
+    extractStreamObj(obj, byFontName);
   }
   const text = cleanExtractedText(pieces.join('\n\n'));
   const nonWs = text.replace(/\s+/g, '').length;
