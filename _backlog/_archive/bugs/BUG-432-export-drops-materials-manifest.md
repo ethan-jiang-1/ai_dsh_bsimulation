@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-export-preserve-materials-manifest
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-432 RED then GREEN; export/import roundtrip verified; APPROVE
 ---
 
 # BUG-432: bsim export silently drops input/materials/manifest.json via global basename SKIP_NAMES

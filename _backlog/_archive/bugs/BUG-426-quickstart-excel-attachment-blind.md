@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-intake-client-dsh-contract
 family: none
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-426-quickstart-excel-attachment-blind RED then GREEN; archived with fix-intake-client-dsh-contract
 ---
 
 # BUG-426: QuickstartDock ignores native DSH draft attachment filenames and shows ready cue for standalone Excel

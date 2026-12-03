@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-intake-client-dsh-contract
 family: none
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-428-intake-missing-folder-icon-and-narrow-wrap RED then GREEN; archived with fix-intake-client-dsh-contract
 ---
 
 # BUG-428: Folder import buttons use nonexistent DSH icon name, wrap at 390px, and double-border cue-only strip

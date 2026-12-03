@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-intake-ingest-format-fidelity
 family: none
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-431 RED then GREEN; archived with fix-intake-ingest-format-fidelity
 ---
 
 # BUG-431: OOXML extractor truncates nested DOCX tables, drops typed/PPTX line breaks, and leaves unescaped pipe in BP.md

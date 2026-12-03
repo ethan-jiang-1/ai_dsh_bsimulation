@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P0
 fix: fix-intake-ingest-format-fidelity
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-430..431 RED then GREEN; real Chrome ZH+EN BP PDF verified; APPROVE
 ---
 
 # BUG-430: Pure-Node PDF extractor corrupts Chrome/Skia text on Td/ActualText, Tm, per-page CMaps, and ObjStm

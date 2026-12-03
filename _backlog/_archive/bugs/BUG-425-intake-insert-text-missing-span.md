@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P0
 fix: fix-intake-client-dsh-contract
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:d05d00ea-e056-435d-a926-f950d1160061
+review_note: backlog:prove-red BUG-425..429 RED then GREEN; live GUI & whole-client verified; APPROVE
 ---
 
 # BUG-425: importFolderForSession calls DSH inputActions.insertText without TokenSpan
