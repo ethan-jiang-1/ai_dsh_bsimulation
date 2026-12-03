@@ -57,7 +57,7 @@ node runtime/explore/c3-r2-2026-12-02/repro/unit4-doctor-list-hostile-home.mjs
 ```diff
 --- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 +++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -199,17 +199,9 @@ export const doctor = {
+@@ -199,16 +199,8 @@ export const doctor = {
    async run({ flags }) {
      validateFlags(flags, doctor.flags);
      const home = resolveHome(flags);
@@ -77,7 +77,6 @@ node runtime/explore/c3-r2-2026-12-02/repro/unit4-doctor-list-hostile-home.mjs
 +    const allProfiles = setupProfiles(home);
      const checks = [];
      const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
- 
 ```
 
 ## 修复关联

@@ -57,7 +57,18 @@ node runtime/explore/c4-r2-2026-12-02/repro/06-workspace-path-and-basename-matri
 ```diff
 --- a/packages/bizsim-pack/src/host/default-workspace.mjs
 +++ b/packages/bizsim-pack/src/host/default-workspace.mjs
-@@ -196,12 +196,7 @@ export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
+@@ -191,20 +191,15 @@ export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
+   for (const candidate of candidates) {
+     const resolved = path.resolve(expandHome(candidate.raw));
+-    try {
+-      assertWorkspaceBoundary(canonicalPath(resolved), { packRoot: packRoot(), home });
+-    } catch {
+-      /* path inside a protected root (even missing or dangling symlink) is refused */
+-      continue;
+-    }
+     if (!isDirectoryPath(resolved)) {
+       if (!missingFallback) {
+         missingFallback = { workspace: resolved, canonical: null, source: candidate.source, exists: false };
        }
        continue;
      }
@@ -70,7 +81,6 @@ node runtime/explore/c4-r2-2026-12-02/repro/06-workspace-path-and-basename-matri
 +    return { workspace: resolved, canonical: resolved, source: candidate.source, exists: true };
    }
    return missingFallback ?? { workspace: null, canonical: null, source: null, exists: false };
- }
 ```
 
 ## 修复关联

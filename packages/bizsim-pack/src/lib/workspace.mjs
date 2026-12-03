@@ -197,6 +197,19 @@ function refuseProtected(target, { packRoot, home }) {
 }
 
 /**
+ * Refuse the filesystem root and every pack/DSH-owned protected root.
+ * @param {string} target
+ * @param {{ packRoot?: string, home?: string }} [options]
+ */
+export function assertWorkspaceBoundary(target, { packRoot, home } = {}) {
+  if (path.dirname(target) === target) {
+    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
+  }
+  refuseProtected(target, { packRoot, home });
+  return target;
+}
+
+/**
  * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
  * set or a run bundle, because every write entry passes through here.
  *
@@ -214,10 +227,7 @@ export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
   } catch (error) {
     if (!create || fs.existsSync(dir)) throw error;
     target = canonicalPath(dir);
-    if (path.dirname(target) === target) {
-      throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
-    }
-    refuseProtected(target, { packRoot, home });
+    assertWorkspaceBoundary(target, { packRoot, home });
     fs.mkdirSync(target, { recursive: true, mode: 0o700 });
     return target;
   }
@@ -233,7 +243,7 @@ export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
   }
   runSetDir(target);
   refuseRunSet(target, dir);
-  refuseProtected(target, { packRoot, home });
+  assertWorkspaceBoundary(target, { packRoot, home });
   return target;
 }
 

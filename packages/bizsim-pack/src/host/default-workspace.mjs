@@ -11,9 +11,9 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import { packRoot } from '../lib/paths.mjs';
-import { expandHome, readSetup, resolveHome } from '../lib/setup-record.mjs';
-import { assertWorkspace, isDirectoryPath } from '../lib/workspace.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { expandHome, readSetup } from '../lib/setup-record.mjs';
+import { assertWorkspace, assertWorkspaceBoundary, isDirectoryPath } from '../lib/workspace.mjs';
 
 /** Leaf directory name for BizSim's dedicated default workspace. */
 export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';
@@ -153,7 +153,7 @@ export function resolveHostHomeAndProfile(ctx, options = {}) {
   const envBsimHome = typeof env?.BSIM_HOME === 'string' && env.BSIM_HOME.trim() !== ''
     ? path.resolve(expandHome(env.BSIM_HOME.trim()))
     : null;
-  const home = explicitHome ?? ctxHome ?? envDshHome ?? envBsimHome ?? resolveHome({});
+  const home = explicitHome ?? ctxHome ?? envDshHome ?? envBsimHome ?? path.resolve(options.homedir ?? os.homedir(), '.dsh');
   const explicitProfile = typeof options.profile === 'string' && options.profile.trim() !== ''
     ? options.profile.trim()
     : null;
@@ -190,6 +190,12 @@ export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
   let missingFallback = null;
   for (const candidate of candidates) {
     const resolved = path.resolve(expandHome(candidate.raw));
+    try {
+      assertWorkspaceBoundary(canonicalPath(resolved), { packRoot: packRoot(), home });
+    } catch {
+      /* path inside a protected root (even missing or dangling symlink) is refused */
+      continue;
+    }
     if (!isDirectoryPath(resolved)) {
       if (!missingFallback) {
         missingFallback = { workspace: resolved, canonical: null, source: candidate.source, exists: false };

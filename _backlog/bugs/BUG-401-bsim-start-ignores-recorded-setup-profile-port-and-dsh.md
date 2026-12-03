@@ -57,19 +57,16 @@ node runtime/explore/c4-r2-2026-12-02/repro/03-bsim-start-workspace-and-setup-dr
 ```diff
 --- a/packages/bizsim-pack/scripts/bsim/commands/start.mjs
 +++ b/packages/bizsim-pack/scripts/bsim/commands/start.mjs
-@@ -57,10 +57,10 @@ export const start = {
-       throw new Error('BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
+@@ -65,7 +65,7 @@ export const start = {
+         throw new Error(`multiple setup records (${recorded.map((entry) => entry.profile).join(', ')}); pass --profile <name>`);
+       }
      }
-     const home = resolveHome(flags);
-     const requestedProfile = flags.profile !== undefined ? optionalText(flags, 'profile', '') : null;
-     const setup = readSetup(home, requestedProfile);
 -    const profile = requestedProfile || setup?.profile || resolveSetupProfile(home, null) || DEFAULT_PROFILE;
 -    const rawPort = flags.port !== undefined ? flags.port : (setup?.port ?? DEFAULT_PORT);
 +    const profile = requestedProfile || DEFAULT_PROFILE;
 +    const rawPort = flags.port !== undefined ? flags.port : DEFAULT_PORT;
      const port = typeof rawPort === 'number' ? rawPort : Number(rawPort);
      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be a TCP port');
- 
 ```
 
 ## 修复关联

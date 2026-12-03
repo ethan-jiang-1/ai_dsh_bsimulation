@@ -217,10 +217,16 @@ function dshHome() {
  */
 export function dshHomeRoots() {
   const roots = [];
-  const configured = dshHome();
-  if (configured) roots.push(configured);
-  const fallback = path.resolve(os.homedir(), '.dsh');
-  if (!roots.some((root) => canonicalPath(root) === canonicalPath(fallback))) roots.push(fallback);
+  const pushUnique = (candidate) => {
+    const resolved = path.resolve(candidate);
+    if (!roots.some((root) => canonicalPath(root) === canonicalPath(resolved))) {
+      roots.push(resolved);
+    }
+  };
+  for (const raw of [process.env.DSH_HOME, process.env.BSIM_HOME]) {
+    if (typeof raw === 'string' && raw.trim() !== '') pushUnique(raw.trim());
+  }
+  pushUnique(path.resolve(os.homedir(), '.dsh'));
   return roots;
 }
 

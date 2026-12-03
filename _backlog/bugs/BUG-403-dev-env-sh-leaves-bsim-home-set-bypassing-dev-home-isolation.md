@@ -55,7 +55,7 @@ node runtime/explore/c4-r2-2026-12-02/repro/04-multiprofile-and-bsim-home-splitb
 ```diff
 --- a/tools/dev/env.sh
 +++ b/tools/dev/env.sh
-@@ -17,10 +17,6 @@ unset _bsim_env_src
+@@ -17,9 +17,5 @@
  if [ -n "${DSH_HOME:-}" ] && [ "${DSH_HOME:-}" != "$_repo_root/runtime/harness-home" ]; then
    echo "tools/dev/env.sh: overriding DSH_HOME (${DSH_HOME:-} -> runtime/harness-home)" >&2
  fi
@@ -65,7 +65,6 @@ node runtime/explore/c4-r2-2026-12-02/repro/04-multiprofile-and-bsim-home-splitb
 -unset BSIM_HOME
  export DSH_HOME="$_repo_root/runtime/harness-home"
  mkdir -p "$DSH_HOME"
- 
 ```
 
 ## 修复关联

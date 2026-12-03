@@ -165,8 +165,15 @@ function resolveHostLogDir(ctx, options = {}) {
       /* fall through to env lookup */
     }
   }
+  let profileHome = '';
+  try {
+    const profileCtx = typeof ctx?.get === 'function' ? ctx.get('profileContext') : null;
+    if (typeof profileCtx?.home === 'string') profileHome = profileCtx.home.trim();
+  } catch {
+    profileHome = '';
+  }
   const env = options.env ?? process.env;
-  const rawHome = String(env.BSIM_HOME ?? '').trim() || String(env.DSH_HOME ?? '').trim();
+  const rawHome = profileHome || String(env.DSH_HOME ?? '').trim() || String(env.BSIM_HOME ?? '').trim();
   return rawHome ? path.join(path.resolve(rawHome), 'logs') : null;
 }
 
@@ -370,7 +377,14 @@ export function installRuntimeToolObserver(ctx, resolveRun) {
     const agentPreset = typeof session?.header?.agentPreset === 'string' ? session.header.agentPreset : null;
     const run = typeof resolveRun === 'function' ? resolveRun(agent) : null;
     const cwd = typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
-    const dshHome = String(process.env.BSIM_HOME ?? process.env.DSH_HOME ?? '').trim();
+    let profileHome = '';
+    try {
+      const profileCtx = typeof ctx?.get === 'function' ? ctx.get('profileContext') : null;
+      if (typeof profileCtx?.home === 'string') profileHome = profileCtx.home.trim();
+    } catch {
+      profileHome = '';
+    }
+    const dshHome = profileHome || String(process.env.DSH_HOME ?? '').trim() || String(process.env.BSIM_HOME ?? '').trim();
     const smells = detectRuntimeToolSmells(exec, result, {
       runDir: run,
       agentPreset,

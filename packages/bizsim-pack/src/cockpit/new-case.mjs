@@ -19,10 +19,10 @@ export const MAX_BP_BYTES = 1024 * 1024;
  * Create one case from manager input and initialize it through `initRun`.
  * Host-only: the client never writes the case. On any failure the partially
  * created directory and the temporary BP are removed.
- * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, language?: string, workspace?: string | null }} [options]
+ * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, language?: string, workspace?: string | null, home?: string | null }} [options]
  * @param {{ initRun?: Function }} [deps]
  */
-export function createCase({ question, slug, bpText, runType = 'decision_review', language = undefined, workspace = null } = {}, deps = {}) {
+export function createCase({ question, slug, bpText, runType = 'decision_review', language = undefined, workspace = null, home = undefined } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;
   // The question's shape is validated before `ensureRunsDir` writes anything:
   // a refused create leaves a fresh workspace unchanged (the CLI does the same
@@ -46,7 +46,8 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   if (!path.isAbsolute(trimmedWorkspace)) {
     throw new Error('workspace must be an absolute path');
   }
-  const rawHome = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
+  const explicitHome = typeof home === 'string' && home.trim() !== '' ? home.trim() : '';
+  const rawHome = explicitHome || (process.env.DSH_HOME || process.env.BSIM_HOME || '').trim();
   const resolved = assertWorkspace(path.resolve(trimmedWorkspace), {
     packRoot: packRoot(),
     home: rawHome === '' ? undefined : path.resolve(rawHome),

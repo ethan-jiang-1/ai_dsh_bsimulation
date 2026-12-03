@@ -519,13 +519,47 @@ test('GET /bizsim/workspace refuses protected BSIM_WORKSPACE and matches bootstr
       assert.equal(fs.realpathSync(route.body.workspace), fs.realpathSync(wsValid));
     }
 
-    // Without setup.json, a protected BSIM_WORKSPACE must NOT be reported as exists=true
+    // Without setup.json, a protected BSIM_WORKSPACE (existing or missing inside home) must NOT be advertised
     fs.rmSync(path.join(home, 'bizsim', 'setup.json'));
-    process.env.BSIM_WORKSPACE = wsInsideHome;
-    const routeNoSetup = await callWorkspaceRoute(makeCtx({ registry: makeRegistry().registry }));
-    assert.equal(routeNoSetup.status, 200);
-    assert.equal(routeNoSetup.body.workspace, null);
-    assert.equal(routeNoSetup.body.exists, false);
+    for (const protectedTarget of [wsInsideHome, path.join(home, 'nonexistent-inside-home')]) {
+      process.env.BSIM_WORKSPACE = protectedTarget;
+      const routeNoSetup = await callWorkspaceRoute(makeCtx({ registry: makeRegistry().registry }));
+      assert.equal(routeNoSetup.status, 200);
+      assert.equal(routeNoSetup.body.workspace, null, `must not advertise protected path ${protectedTarget}`);
+      assert.equal(routeNoSetup.body.exists, false);
+    }
+
+    // Outside missing path still reports exists=false so client can prompt user to re-select
+    const outsideMissing = path.join(root, 'missing-outside-project');
+    process.env.BSIM_WORKSPACE = outsideMissing;
+    const routeMissing = await callWorkspaceRoute(makeCtx({ registry: makeRegistry().registry }));
+    assert.equal(routeMissing.status, 200);
+    assert.equal(routeMissing.body.workspace, outsideMissing);
+    assert.equal(routeMissing.body.source, 'env');
+    assert.equal(routeMissing.body.exists, false);
+
+    // Split-brain DSH_HOME=home + BSIM_HOME=otherHome: POST /bizsim/cases/new still refuses workspace inside DSH_HOME
+    const otherHome = path.join(root, 'other-bsim-home');
+    fs.mkdirSync(otherHome, { recursive: true });
+    process.env.DSH_HOME = home;
+    process.env.BSIM_HOME = otherHome;
+    const routes = new Map();
+    registerCockpitRoutes({
+      connection: { requestRejection: () => undefined },
+      get: (n) => (n === 'profileContext' ? { name: 'bizsim', home } : undefined),
+      webServer: { register: (r) => { routes.set(r.path, r.handler); return () => {}; } },
+    });
+    const newCaseReq = Object.assign(
+      Readable.from([Buffer.from(JSON.stringify({ question: 'test?', slug: 'split', bpText: '# BP\nhello', workspace: wsInsideHome }))]),
+      { method: 'POST', url: '/bizsim/cases/new' },
+    );
+    const out = { status: 0, body: '' };
+    await routes.get('/bizsim/cases/new')(newCaseReq, {
+      writeHead: (s) => { out.status = s; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    assert.equal(out.status, 400, 'POST /bizsim/cases/new must refuse DSH_HOME child even when BSIM_HOME points elsewhere');
+    assert.match(out.body, /inside the DSH home/i);
   } finally {
     if (prevWs === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = prevWs;
     if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;

@@ -55,7 +55,7 @@ node runtime/explore/c4-r2-2026-12-02/repro/02-doctor-readonly-workspace-false-p
 ```diff
 --- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 +++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -122,12 +122,7 @@ function checkRunSetWritability(workspace, runSet, add) {
+@@ -122,11 +122,5 @@ function checkRunSetWritability(workspace, runSet, add) {
        : `${runSet} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
      return;
    }
@@ -68,8 +68,6 @@ node runtime/explore/c4-r2-2026-12-02/repro/02-doctor-readonly-workspace-false-p
 -  add('run-set', writable, writable ? runSet : `${workspace} is not writable; bsim init cannot create ${runSet}`);
 +  add('run-set', true, runSet);
  }
- 
- /** The setup-record rows: recorded home/profile must describe this home/profile. */
 ```
 
 ## 修复关联

@@ -11,6 +11,7 @@ import {
   readSetup,
   resolveHome,
   resolveSetupProfile,
+  setupProfiles,
 } from '../env.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 
@@ -58,6 +59,12 @@ export const start = {
     const home = resolveHome(flags);
     const requestedProfile = flags.profile !== undefined ? optionalText(flags, 'profile', '') : null;
     const setup = readSetup(home, requestedProfile);
+    if (!requestedProfile && !setup) {
+      const recorded = setupProfiles(home);
+      if (recorded.length > 1) {
+        throw new Error(`multiple setup records (${recorded.map((entry) => entry.profile).join(', ')}); pass --profile <name>`);
+      }
+    }
     const profile = requestedProfile || setup?.profile || resolveSetupProfile(home, null) || DEFAULT_PROFILE;
     const rawPort = flags.port !== undefined ? flags.port : (setup?.port ?? DEFAULT_PORT);
     const port = typeof rawPort === 'number' ? rawPort : Number(rawPort);
