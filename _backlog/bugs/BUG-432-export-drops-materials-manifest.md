@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-export-preserve-materials-manifest
 family: none
 ---
 
@@ -49,9 +49,24 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="exportCase and importCase preserve input/materials/manifest.json while still excluding stray root manifest.json" tests/lib/case/case-export.spec.mjs` -> `AssertionError: exported manifest must include input/materials/manifest.json`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-432-export-drops-materials-manifest`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-export.mjs
++++ b/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -18,5 +18,5 @@
+ export const MANIFEST_NAME = 'manifest.json';
+ const MANIFEST_SCHEMA = 1;
+ 
+-const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules']);
++const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules', 'manifest.json']);
+ const SKIP_SUFFIX = ['.tmp', '.tar', '.tgz'];
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-export-preserve-materials-manifest/proposal.md`
 - `packages/bizsim-pack/src/lib/case-export.mjs`
 - `tests/lib/case/case-export.spec.mjs`
