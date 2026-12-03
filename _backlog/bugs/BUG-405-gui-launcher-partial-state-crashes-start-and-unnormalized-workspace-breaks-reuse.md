@@ -56,18 +56,20 @@ node runtime/explore/c4-r2-2026-12-02/repro/05-gui-launcher-edge-cases.mjs
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -543,10 +543,8 @@
+@@ -338,6 +338,5 @@
+   GUI_PID=""
+   GUI_PORT=""
+   GUI_URL=""
+-  GUI_WORKSPACE=""
+   GUI_MODE=""
+   GUI_PERMISSION=""
+@@ -554,5 +553,3 @@
    if read_state; then
 -    if [ -n "${GUI_WORKSPACE:-}" ]; then
 -      recorded_ws="$(canonical_dir "$GUI_WORKSPACE" || printf '%s' "$GUI_WORKSPACE")"
 -    fi
 +    recorded_ws="$GUI_WORKSPACE"
      if [ "$reuse" = "1" ] && { [ -z "$port" ] || [ "$GUI_PORT" = "$port" ]; }; then
-       if [ "$workspace_set" = "0" ] && [ -n "$recorded_ws" ]; then
-         workspace="$recorded_ws"
-       fi
--      target_ws="$(canonical_dir "$workspace" || printf '%s' "$workspace")"
-+      target_ws="$workspace"
 ```
 
 ## 修复关联

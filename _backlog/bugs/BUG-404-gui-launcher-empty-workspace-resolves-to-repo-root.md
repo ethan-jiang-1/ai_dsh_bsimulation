@@ -55,7 +55,7 @@ node runtime/explore/c4-r2-2026-12-02/repro/05-gui-launcher-edge-cases.mjs
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -108,9 +108,5 @@
+@@ -108,8 +108,4 @@
  else
 -  case "$workspace" in
 -    *[![:space:]]*) ;;

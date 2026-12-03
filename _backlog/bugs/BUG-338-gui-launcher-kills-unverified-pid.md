@@ -68,7 +68,7 @@ lsof -nP -iTCP:<port> -sTCP:LISTEN 2>/dev/null                # 真实宿主仍�
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -385,7 +385,7 @@
+@@ -396,6 +396,6 @@
  healthy() {
    local jar rc
    url_port_matches "$GUI_URL" "$GUI_PORT" || return 1

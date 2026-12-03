@@ -361,6 +361,22 @@ test('gui launcher refuses to report running or kill an unrelated pid that does 
     assert.match(stop.stderr, /does not own|refusing/i);
     // Innocent process MUST still be alive!
     assert.doesNotThrow(() => process.kill(innocent.pid, 0), 'stop must not kill an unrelated PID');
+
+    // PID=1 and PID=0 must always be refused by status and stop (never kill -TERM -- -1 / -0)
+    for (const specialPid of [1, 0]) {
+      fs.writeFileSync(spoofState, [
+        `GUI_PID=${specialPid}`,
+        `GUI_PORT=${live.port}`,
+        `GUI_URL=${live.url}`,
+        `GUI_WORKSPACE=${path.join(temp, 'project')}`,
+        'GUI_GROUP=1',
+      ].join('\n') + '\n');
+      const spStatus = bash([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
+        cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
+      });
+      assert.notEqual(spStatus.status, 0, `status must refuse GUI_PID=${specialPid}`);
+      assert.equal(JSON.parse(spStatus.stdout.trim()).status, 'unhealthy');
+    }
   } finally {
     try { innocent.kill('SIGKILL'); } catch { /* already gone */ }
     bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } });
@@ -385,18 +401,20 @@ test('gui launcher stops the previous host when switching to a different workspa
   try {
     const first = bash([
       path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsA, '--port', String(port), '--json',
+      '--workspace', wsA, '--port', String(port), '--permission-mode', 'danger-full-access', '--json',
     ], { cwd: temp, env });
     assert.equal(first.status, 0, first.stderr || first.stdout);
     const hostA = JSON.parse(first.stdout.trim());
+    assert.equal(hostA.permission, 'danger-full-access');
 
     const second = bash([
       path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
-      '--workspace', wsB, '--port', String(port), '--json',
+      '--workspace', wsB, '--port', String(port), '--permission-mode', 'workspace-write', '--json',
     ], { cwd: temp, env });
     assert.equal(second.status, 0, second.stderr || second.stdout);
     const hostB = JSON.parse(second.stdout.trim());
     assert.notEqual(hostB.pid, hostA.pid);
+    assert.equal(hostB.permission, 'workspace-write', 'switching host must emit the new host permission mode, not stale GUI_PERMISSION');
 
     // Host A must have been stopped before/during switch so no orphan remains
     let aliveA = true;
@@ -449,13 +467,15 @@ test('gui launcher isolates logs per state file matches own port URL and verifie
     assert.match(outB.url, new RegExp(`http://127\\.0\\.0\\.1:${portB}/\\?token=`));
     assert.equal(fs.existsSync(path.join(temp, 'runtime/guiB.log')), true, 'second custom state must isolate its own log file');
 
-    // Host returning a different workspace from /bizsim/workspace must fail --verify even with HTTP 200
+    // Host returning a different workspace from /bizsim/workspace must fail --verify even with HTTP 200,
+    // and clean up the newly started host + state so it does not stay running/poisoned
     const badVerify = bash([
       path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
       '--workspace', wsB, '--port', String(portB), '--no-reuse', '--verify',
     ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB, BSIM_FAKE_REPORTED_WS: wsA } });
     assert.notEqual(badVerify.status, 0, '--verify must fail when /bizsim/workspace returns another workspace');
     assert.match(badVerify.stderr, /did not match requested workspace/i);
+    assert.equal(fs.existsSync(stateB), false, 'failed --verify on fresh start must clean up state file');
   } finally {
     bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } });
     bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } });
@@ -548,6 +568,19 @@ test('gui launcher survives missing GUI_WORKSPACE in partial state and reuses no
     const out3 = JSON.parse(withLink.stdout.trim());
     assert.equal(out3.status, 'reused', 'symlink to same workspace must reuse existing host');
     assert.equal(out3.pid, out1.pid);
+
+    // 3. Dead state pointing at a nonexistent GUI_WORKSPACE must fall back to default workspace when --workspace is omitted
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
+    fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=dead\nGUI_WORKSPACE=${path.join(temp, 'deleted-ws')}\n`);
+    const fallback = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--port', String(port), '--json',
+    ], { cwd: temp, env });
+    assert.equal(fallback.status, 0, `dead state with missing GUI_WORKSPACE must fall back cleanly: ${fallback.stderr}`);
+    assert.equal(
+      fs.realpathSync(JSON.parse(fallback.stdout.trim()).workspace),
+      fs.realpathSync(path.join(temp, 'runtime/default-bsim-workspace')),
+    );
   } finally {
     bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     fs.rmSync(temp, { recursive: true, force: true });

@@ -112,7 +112,7 @@ else
   esac
   case "$workspace" in
     /*) ;;
-    *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
+    *) workspace="$(CDPATH= cd -- "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
   esac
   [ -d "$workspace" ] || die "workspace is not a directory: $workspace"
 fi
@@ -188,10 +188,10 @@ validate_workspace() {
       try {
         process.stdout.write(assertWorkspace(path.resolve(rawPath), { packRoot, home }));
       } catch (error) {
-        process.stderr.write(`${error.message}\n`);
+        process.stderr.write(`tools/dev/gui.sh: ${error.message}\n`);
         process.exit(1);
       }
-    ' "$raw" "$PACK" "$DSH_HOME" 2>&1)" || { say "$out"; return 1; }
+    ' "$raw" "$PACK" "$DSH_HOME")" || return 1
     printf '%s' "$out"
     return 0
   fi
@@ -201,19 +201,19 @@ validate_workspace() {
     const rawPath = process.argv[1];
     const resolved = fs.realpathSync(path.resolve(rawPath));
     if (fs.existsSync(path.join(resolved, "state.json"))) {
-      process.stderr.write(`workspace ${rawPath} is a run bundle, not a project directory\n`);
+      process.stderr.write(`tools/dev/gui.sh: workspace ${rawPath} is a run bundle, not a project directory\n`);
       process.exit(1);
     }
     if (fs.existsSync(path.join(resolved, ".bizsim.json")) && !fs.existsSync(path.join(resolved, "runs", ".bizsim.json"))) {
-      process.stderr.write(`workspace ${rawPath} is a run set, not a project directory\n`);
+      process.stderr.write(`tools/dev/gui.sh: workspace ${rawPath} is a run set, not a project directory\n`);
       process.exit(1);
     }
     process.stdout.write(resolved);
-  ' "$raw" 2>&1)" || { say "$out"; return 1; }
+  ' "$raw")" || return 1
   printf '%s' "$out"
 }
 
-if [ "$workspace_set" = "1" ] || [ -d "$workspace" ]; then
+if [ "$workspace_set" = "1" ] || { [ -d "$workspace" ] && [ "$action" != "status" ] && [ "$action" != "stop" ]; }; then
   workspace="$(validate_workspace "$workspace")" || exit 1
 fi
 
@@ -283,16 +283,21 @@ probe_caller_reach() {
           const stat = fs.statSync(dir);
           const uid = typeof process.getuid === "function" ? process.getuid() : -1;
           const gid = typeof process.getgid === "function" ? process.getgid() : -1;
+          const groups = typeof process.getgroups === "function" ? process.getgroups() : [];
+          const inGroup = gid === stat.gid || groups.includes(stat.gid);
           const ownerNoWrite = uid === stat.uid && (stat.mode & 0o200) === 0;
-          const groupNoWrite = uid !== stat.uid && gid === stat.gid && (stat.mode & 0o020) === 0;
-          const otherNoWrite = uid !== stat.uid && gid !== stat.gid && (stat.mode & 0o002) === 0;
+          const groupNoWrite = uid !== stat.uid && inGroup && (stat.mode & 0o020) === 0;
+          const otherNoWrite = uid !== stat.uid && !inGroup && (stat.mode & 0o002) === 0;
           if (ownerNoWrite || groupNoWrite || otherNoWrite) {
             process.stdout.write("readonly");
             process.exit(0);
           }
-        } catch {}
-        process.stdout.write("sandbox");
-        process.exit(0);
+          process.stdout.write("sandbox");
+          process.exit(0);
+        } catch {
+          process.stdout.write("unknown");
+          process.exit(0);
+        }
       }
       process.stdout.write("unknown");
     }
@@ -329,6 +334,7 @@ adopt_recorded_effective() {
 }
 
 read_state() {
+  local rc=0
   GUI_PID=""
   GUI_PORT=""
   GUI_URL=""
@@ -339,8 +345,11 @@ read_state() {
   GUI_STARTED=""
   GUI_GROUP=""
   [ -f "$STATE" ] || return 1
+  set +u
   # shellcheck disable=SC1090
-  . "$STATE" 2>/dev/null || return 1
+  . "$STATE" 2>/dev/null || rc=$?
+  set -u
+  [ "$rc" -eq 0 ] || return 1
   [ -n "${GUI_PID:-}" ] && [ -n "${GUI_URL:-}" ] && [ -n "${GUI_PORT:-}" ]
 }
 
@@ -358,11 +367,13 @@ pid_owns_port() {
   case "$target_port" in
     ''|*[!0-9]*) return 1 ;;
   esac
+  [ "$target_pid" -gt 1 ] || return 1
+  [ "$target_port" -ge 1 ] && [ "$target_port" -le 65535 ] && [ "$target_port" -ne 3080 ] || return 1
   kill -0 "$target_pid" 2>/dev/null || return 1
   if command -v lsof >/dev/null 2>&1; then
     listeners="$(lsof -nP -iTCP:"$target_port" -sTCP:LISTEN -t 2>/dev/null || true)"
   elif command -v ss >/dev/null 2>&1; then
-    listeners="$(ss -ltnp "sport = :$target_port" 2>/dev/null | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' || true)"
+    listeners="$(ss -ltnp "sport = :$target_port" 2>/dev/null | grep -o 'pid=[0-9][0-9]*' | sed 's/^pid=//' || true)"
   else
     return 0
   fi
@@ -471,19 +482,19 @@ check_ready() {
 
 ensure_install() {
   local profile="$DSH_HOME/profiles/bizsim"
-  mkdir -p "$ROOT/runtime"
+  mkdir -p "$ROOT/runtime" "$(dirname "$LOG")"
   if [ ! -f "$profile/package.json" ]; then
     say "profile bizsim missing; creating it from the web template"
-    run_dsh --profile bizsim --from-default-profile web --dump-config || die "profile creation failed; see runtime/gui.log"
+    run_dsh --profile bizsim --from-default-profile web --dump-config || die "profile creation failed; see $LOG"
   fi
   if profile_ready; then return 0; fi
   say "installing the pack into the profile: dsh plugin --profile bizsim add link:packages/bizsim-pack"
-  run_dsh plugin --profile bizsim add "link:$PACK" || die "pack install failed; see runtime/gui.log"
-  profile_ready || die "pack is not a profile layer after install; see runtime/gui.log"
+  run_dsh plugin --profile bizsim add "link:$PACK" || die "pack install failed; see $LOG"
+  profile_ready || die "pack is not a profile layer after install; see $LOG"
 }
 
 emit() {
-  local status="$1" url="$2" p="$3" pid="$4" perm="${GUI_PERMISSION:-$permission_mode}"
+  local status="$1" url="$2" p="$3" pid="$4" perm="${5:-${GUI_PERMISSION:-$permission_mode}}"
   perm="${perm:-workspace-write}"
   if [ "$json" = "1" ]; then
     GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" node -e '
@@ -537,7 +548,7 @@ verify_gui() {
 }
 
 start_server() {
-  local p="$port" url="" pid i alive_fail recorded_ws="" target_ws=""
+  local p="$port" url="" pid i alive_fail recorded_ws="" target_ws="" replaced_reason=0
   if [ -z "$p" ]; then p="$DEFAULT_PORT"; fi
 
   if read_state; then
@@ -546,24 +557,29 @@ start_server() {
     fi
     if [ "$reuse" = "1" ] && { [ -z "$port" ] || [ "$GUI_PORT" = "$port" ]; }; then
       if [ "$workspace_set" = "0" ] && [ -n "$recorded_ws" ]; then
-        workspace="$recorded_ws"
+        target_ws="$recorded_ws"
+      else
+        target_ws="$(canonical_dir "$workspace" || printf '%s' "$workspace")"
       fi
-      target_ws="$(canonical_dir "$workspace" || printf '%s' "$workspace")"
       if [ -n "$recorded_ws" ] && [ "$recorded_ws" = "$target_ws" ] && healthy; then
         if [ "$force_source" = "1" ] && [ "${GUI_MODE:-source}" != "source" ]; then
           say "recorded GUI uses the built CLI; --source starts a tsx server"
+          replaced_reason=1
         else
+          workspace="$recorded_ws"
           if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" "$target_ws" || return 1; fi
           cli_mode="${GUI_MODE:-source}"
           adopt_recorded_effective
-          emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+          emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID" "${GUI_PERMISSION:-$permission_mode}"
           return 0
         fi
       fi
-      if [ -n "$recorded_ws" ] && [ "$recorded_ws" != "$target_ws" ]; then
-        say "recorded GUI points at $recorded_ws; stopping previous host before starting for $target_ws"
-      else
-        say "recorded GUI pid $GUI_PID is not answering; starting a new server"
+      if [ "$replaced_reason" = "0" ]; then
+        if [ -n "$recorded_ws" ] && [ "$recorded_ws" != "$target_ws" ]; then
+          say "recorded GUI points at $recorded_ws; stopping previous host before starting for $target_ws"
+        else
+          say "recorded GUI pid $GUI_PID is not answering; starting a new server"
+        fi
       fi
     fi
     if pid_owns_port "$GUI_PID" "$GUI_PORT"; then
@@ -660,8 +676,14 @@ start_server() {
   } >"$STATE.tmp"
   mv "$STATE.tmp" "$STATE"
 
-  if [ "$verify" = "1" ]; then verify_gui "$url" "$workspace" || return 1; fi
-  emit started "$url" "$p" "$pid"
+  if [ "$verify" = "1" ]; then
+    if ! verify_gui "$url" "$workspace"; then
+      say "stopping newly started dev GUI pid $pid after verify failure"
+      stop_gui
+      return 1
+    fi
+  fi
+  emit started "$url" "$p" "$pid" "$permission_mode"
 }
 
 status_gui() {

@@ -68,14 +68,13 @@ pnpm -s bsim doctor --workspace runtime/explore/c4-2026-12-02/a/ws/runs   # is a
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -214,6 +214,4 @@
-   printf '%s' "$out"
- }
- 
--if [ "$workspace_set" = "1" ] || [ -d "$workspace" ]; then
+@@ -216,5 +216,3 @@
+-if [ "$workspace_set" = "1" ] || { [ -d "$workspace" ] && [ "$action" != "status" ] && [ "$action" != "stop" ]; }; then
 -  workspace="$(validate_workspace "$workspace")" || exit 1
 -fi
 +true
+ 
+ # The host's DSH file policy is a launch decision, not a per-command one. It is
 ```
 
 ## 修复关联

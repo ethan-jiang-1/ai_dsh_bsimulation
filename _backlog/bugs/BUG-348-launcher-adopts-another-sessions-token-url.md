@@ -75,7 +75,7 @@ bash tools/dev/gui.sh start --port 3152 --workspace runtime/explore/c4-2026-12-0
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -42,11 +42,5 @@
+@@ -42,10 +42,4 @@
  STATE="${BSIM_GUI_STATE:-$ROOT/runtime/gui.state}"
  PERMISSION_FILE="$ROOT/runtime/dev-permission-mode"
 -if [ "$STATE" = "$ROOT/runtime/gui.state" ]; then

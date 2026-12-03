@@ -62,16 +62,15 @@ touch ~/Documents/.bsim-reach-probe 2>/dev/null || echo 'DENIED (host would inhe
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -286,7 +286,7 @@
+@@ -288,7 +288,7 @@
            const ownerNoWrite = uid === stat.uid && (stat.mode & 0o200) === 0;
-           const groupNoWrite = uid !== stat.uid && gid === stat.gid && (stat.mode & 0o020) === 0;
-           const otherNoWrite = uid !== stat.uid && gid !== stat.gid && (stat.mode & 0o002) === 0;
+           const groupNoWrite = uid !== stat.uid && inGroup && (stat.mode & 0o020) === 0;
+           const otherNoWrite = uid !== stat.uid && !inGroup && (stat.mode & 0o002) === 0;
            if (ownerNoWrite || groupNoWrite || otherNoWrite) {
 -            process.stdout.write("readonly");
 +            process.stdout.write("sandbox");
              process.exit(0);
            }
-         } catch {}
 ```
 
 ## 修复关联

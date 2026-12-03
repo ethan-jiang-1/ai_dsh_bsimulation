@@ -69,8 +69,8 @@ lsof -nP -iTCP:3144 -iTCP:3145 -sTCP:LISTEN              # 仍在监听，记录
 ```diff
 --- a/tools/dev/gui.sh
 +++ b/tools/dev/gui.sh
-@@ -566,8 +566,5 @@
-         say "recorded GUI pid $GUI_PID is not answering; starting a new server"
+@@ -582,7 +582,4 @@
+         fi
        fi
      fi
 -    if pid_owns_port "$GUI_PID" "$GUI_PORT"; then
