@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: upgrade-migration-and-smoke-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:196beb82-2b41-46ac-a275-07fbc17e3f78
+review_note: Landed in upgrade-migration-and-smoke-integrity (6f7e610c); backlog:prove-red RED->GREEN PASS; independent review PASS
 ---
 
 # BUG-361: checks/release/upgrade-smoke.mjs fails on HEAD due to .ts --dsh refusal and non-run-set migrate-case target

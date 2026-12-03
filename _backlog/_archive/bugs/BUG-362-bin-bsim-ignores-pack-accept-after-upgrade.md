@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: upgrade-migration-and-smoke-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:196beb82-2b41-46ac-a275-07fbc17e3f78
+review_note: Cluster C8 (BUG-361..367): 7/7 RED->GREEN regressions + real upgrade-smoke.mjs PASS (0.0.9->0.5.6) + 7/7 backlog:prove-red PASS + independent review PASS
 ---
 
 # BUG-362: Run-local ./bin/bsim ignores state.pack_accept.version and exits 127 after upgrade

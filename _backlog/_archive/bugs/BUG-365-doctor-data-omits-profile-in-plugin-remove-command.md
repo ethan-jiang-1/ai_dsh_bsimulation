@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: upgrade-migration-and-smoke-integrity
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:196beb82-2b41-46ac-a275-07fbc17e3f78
+review_note: Landed in upgrade-migration-and-smoke-integrity (6f7e610c); backlog:prove-red RED->GREEN PASS; independent review PASS
 ---
 
 # BUG-365: bsim doctor --data prints invalid delete command missing --profile <name>
@@ -66,7 +70,7 @@ bash runtime/explore/c9-r2-2026-12-02/repro/05-doctor-data-missing-profile-flag.
 diff --git a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 --- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 +++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -360,9 +360,9 @@ export const doctor = {
+@@ -360,8 +360,8 @@ export const doctor = {
          dataRow('run-set', runSet, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
        ] : []),
        dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
@@ -77,7 +81,6 @@ diff --git a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs b/packages/bi
 +      dataRow('pack', installed, 'installed package', 'dsh plugin remove dsh-bizsim-pack'),
        dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
      ] : null;
- 
 ```
 
 ## 修复关联
