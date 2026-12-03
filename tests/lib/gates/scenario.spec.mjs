@@ -351,3 +351,68 @@ test('scenario gate checks model formula_ref and unit, rejects not-prefixed colu
   assert.match(blankRes.errors.join('; '), /no scenario name/);
   assert.match(blankRes.errors.join('; '), /no_alternative_reason/);
 });
+
+test('scenario gate rejects mixed currencies, double-negative runway, and scaled precision-collapsing inputs', () => {
+  const runDir = freshRun();
+  const basisFile = path.join(runDir, 'basis/basis.json');
+
+  // 1. Mixed currencies: cash in EUR, monthly_burn in JPY/month (0.1 months vs real ~16 months)
+  fs.writeFileSync(basisFile, JSON.stringify({
+    schema_version: 1,
+    items: [
+      { basis_id: 'B-001', value: '100000', unit: 'EUR' },
+      { basis_id: 'B-002', value: '1000000', unit: 'JPY/month' },
+    ],
+  }, null, 2));
+  const runwayMd = FILLED
+    .replace('| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |', '| M1 | cash / burn | calc.runway.v1 | B-001, B-002 | 0.1 | months | month 1-12 |');
+  const runwayModel = {
+    schema_version: 1,
+    drivers: [],
+    scenarios: [],
+    derived: [{ metric_id: 'M1', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 0.1, unit: 'months', time_scope: 'month 1-12' }],
+  };
+  write(runDir, runwayMd, runwayModel);
+  const mixedRes = runGate(runDir, 'scenario');
+  assert.equal(mixedRes.ok, false, 'mixed currency EUR vs JPY/month must fail scenario gate');
+  assert.match(mixedRes.errors.join('; '), /mismatched input currencies/);
+
+  // 2. Negative cash and negative monthly_burn producing positive +20 months runway
+  fs.writeFileSync(basisFile, JSON.stringify({
+    schema_version: 1,
+    items: [
+      { basis_id: 'B-001', value: '-100000', unit: 'EUR' },
+      { basis_id: 'B-002', value: '-5000', unit: 'EUR/month' },
+    ],
+  }, null, 2));
+  write(
+    runDir,
+    runwayMd.replace('| 0.1 | months |', '| 20 | months |'),
+    { ...runwayModel, derived: [{ ...runwayModel.derived[0], output: 20 }] },
+  );
+  const negRes = runGate(runDir, 'scenario');
+  assert.equal(negRes.ok, false, 'negative cash / negative burn must fail scenario gate');
+  assert.match(negRes.errors.join('; '), /cash.*>= 0/);
+
+  // 3. M EUR revenue fed to calc.human_efficiency.v1 (CNY/person, decimals: 0) collapsing to 0
+  fs.writeFileSync(basisFile, JSON.stringify({
+    schema_version: 1,
+    items: [
+      { basis_id: 'B-001', value: '0.5', unit: 'M EUR' },
+      { basis_id: 'B-002', value: '800', unit: 'people' },
+    ],
+  }, null, 2));
+  write(
+    runDir,
+    FILLED.replace('| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |', '| M1 | rev / headcount | calc.human_efficiency.v1 | B-001, B-002 | 0 | CNY/person | month 1-12 |'),
+    {
+      schema_version: 1,
+      drivers: [],
+      scenarios: [],
+      derived: [{ metric_id: 'M1', formula_ref: 'calc.human_efficiency.v1', inputs: { revenue: 'B-001', headcount: 'B-002' }, output: 0, unit: 'CNY/person', time_scope: 'month 1-12' }],
+    },
+  );
+  const scaleRes = runGate(runDir, 'scenario');
+  assert.equal(scaleRes.ok, false, 'M EUR fed to calc.human_efficiency.v1 must fail scenario gate');
+  assert.match(scaleRes.errors.join('; '), /base CNY/);
+});

@@ -48,3 +48,37 @@ test('bsim calc succeeds without rewriting when derived_not_applicable_reason is
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /derived: not applicable/);
 });
+
+test('bsim calc rejects mixed currencies and negative domain inputs', () => {
+  const runDir = initViaCli('quick_review');
+  writeBasis(runDir);
+  writeScenarios(runDir);
+
+  const basisFile = path.join(runDir, 'basis/basis.json');
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  fs.writeFileSync(basisFile, JSON.stringify({
+    schema_version: 1,
+    items: [
+      { basis_id: 'B-001', value: '100000', unit: 'EUR' },
+      { basis_id: 'B-002', value: '1000000', unit: 'JPY/month' },
+    ],
+  }, null, 2));
+  const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));
+  model.derived[0].inputs = { cash: 'B-001', monthly_burn: 'B-002' };
+  fs.writeFileSync(modelFile, `${JSON.stringify(model, null, 2)}\n`, 'utf8');
+
+  const mixed = bsim(['calc', runDir]);
+  assert.equal(mixed.status, 2);
+  assert.match(mixed.stderr, /mismatched input currencies/);
+
+  fs.writeFileSync(basisFile, JSON.stringify({
+    schema_version: 1,
+    items: [
+      { basis_id: 'B-001', value: '-100000', unit: 'EUR' },
+      { basis_id: 'B-002', value: '-5000', unit: 'EUR/month' },
+    ],
+  }, null, 2));
+  const neg = bsim(['calc', runDir]);
+  assert.equal(neg.status, 2);
+  assert.match(neg.stderr, /cash.*>= 0/);
+});

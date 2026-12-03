@@ -283,7 +283,7 @@
     },
     "tests/cli/calc.e2e.mjs": {
       "lane": "e2e",
-      "tests": 3
+      "tests": 4
     },
     "tests/cli/case-creation.e2e.mjs": {
       "lane": "e2e",
@@ -307,7 +307,7 @@
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",
-      "tests": 14
+      "tests": 15
     },
     "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
       "lane": "e2e",
@@ -315,7 +315,7 @@
     },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",
-      "tests": 3
+      "tests": 4
     },
     "tests/cli/doctor.e2e.mjs": {
       "lane": "e2e",
@@ -675,7 +675,7 @@
     },
     "tests/lib/cockpit/routes-adversarial.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
@@ -779,7 +779,7 @@
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
-      "tests": 15
+      "tests": 16
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
@@ -827,7 +827,7 @@
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 10
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",

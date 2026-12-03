@@ -36,6 +36,14 @@ export var WHAT_IF_FORMULAS = {
   },
 };
 
+var WHAT_IF_DOMAIN_CHECKS = {
+  'calc.revenue.v1': function (a) { return a.customers >= 0 && a.arpu >= 0; },
+  'calc.cac.v1': function (a) { return a.spend >= 0 && a.customers > 0; },
+  'calc.ltv.v1': function (a) { return a.arpu >= 0 && a.margin >= 0 && a.margin <= 1 && a.lifetime_months >= 0; },
+  'calc.runway.v1': function (a) { return a.cash >= 0 && a.monthly_burn > 0; },
+  'calc.human_efficiency.v1': function (a) { return a.revenue >= 0 && a.headcount > 0; },
+};
+
 export function computeWhatIfMetric(formulaRef, values) {
   var formula = WHAT_IF_FORMULAS[formulaRef];
   if (!formula || !values || typeof values !== 'object' || Array.isArray(values)) return null;
@@ -50,6 +58,8 @@ export function computeWhatIfMetric(formulaRef, values) {
     if (!Number.isFinite(num)) return null;
     args[param] = num;
   }
+  var check = WHAT_IF_DOMAIN_CHECKS[formulaRef];
+  if (check && !check(args)) return null;
   var raw = formula.compute(args);
   if (!Number.isFinite(raw)) return null;
   return {

@@ -36,6 +36,116 @@ export const FORMULAS = {
   },
 };
 
+const DOMAIN_CHECKS = {
+  'calc.revenue.v1': (args) => {
+    if (args.customers < 0) return 'parameter customers must be >= 0';
+    if (args.arpu < 0) return 'parameter arpu must be >= 0';
+    return null;
+  },
+  'calc.cac.v1': (args) => {
+    if (args.spend < 0) return 'parameter spend must be >= 0';
+    if (args.customers < 0) return 'parameter customers must be > 0';
+    return null;
+  },
+  'calc.ltv.v1': (args) => {
+    if (args.arpu < 0) return 'parameter arpu must be >= 0';
+    if (args.margin < 0 || args.margin > 1) return 'parameter margin must be within 0..1';
+    if (args.lifetime_months < 0) return 'parameter lifetime_months must be >= 0';
+    return null;
+  },
+  'calc.runway.v1': (args) => {
+    if (args.cash < 0) return 'parameter cash must be >= 0';
+    if (args.monthly_burn < 0) return 'parameter monthly_burn must be > 0';
+    return null;
+  },
+  'calc.human_efficiency.v1': (args) => {
+    if (args.revenue < 0) return 'parameter revenue must be >= 0';
+    if (args.headcount < 0) return 'parameter headcount must be > 0';
+    return null;
+  },
+};
+
+/** @type {readonly [string, RegExp][]} */
+const CURRENCY_PATTERNS = [
+  ['EUR', /\bEUR\b|€|欧元/i],
+  ['JPY', /\bJPY\b|日元/i],
+  ['USD', /\bUSD\b|\$|美元/i],
+  ['GBP', /\bGBP\b|£|英镑/i],
+  ['HKD', /\bHKD\b|港币|港元/i],
+  ['SGD', /\bSGD\b|新元/i],
+  ['CHF', /\bCHF\b/i],
+  ['CNY', /\b(?:CNY|RMB)\b|人民币|(?<![美欧日港英加澳新韩台])元/i],
+];
+
+/** @type {readonly [string, RegExp][]} */
+const SCALE_PATTERNS = [
+  ['yi', /亿/],
+  ['wan', /万/],
+  ['B', /(?:^|\s)B(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:bn|billion)\b|十亿/i],
+  ['M', /(?:^|\s)M(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:mn|million)\b|百万/],
+  ['K', /(?:^|\s)[kK](?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\bthousand\b|千/],
+];
+
+const MONETARY_BASE_PIN = {
+  'calc.human_efficiency.v1': ['revenue', 'CNY'],
+  'calc.revenue.v1': ['arpu', 'EUR'],
+  'calc.cac.v1': ['spend', 'EUR'],
+  'calc.ltv.v1': ['arpu', 'EUR'],
+};
+
+function parseUnitSpec(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return { raw: '', currency: null, scale: 'base', period: null };
+  const currency = CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null;
+  const scale = SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base';
+  let period = null;
+  if (/\/\s*(?:year|yr)\b|\b(?:year|annual)\b|(?:\/|每)\s*年/i.test(text)) period = 'year';
+  else if (/\/\s*(?:quarter|qtr)\b|(?:\/|每)\s*季/i.test(text)) period = 'quarter';
+  else if (/\/\s*(?:week|wk)\b|\bweek\b|(?:\/|每)\s*周/i.test(text)) period = 'week';
+  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|每)\s*[日天]/i.test(text)) period = 'day';
+  else if (/\/\s*(?:month|mo)\b|\bmonth\b|(?:\/|每)\s*月/i.test(text)) period = 'month';
+  return { raw: text, currency, scale, period };
+}
+
+/** Extract trimmed `unit` strings keyed by `basis_id` from `basis.json` items. */
+export function basisUnits(items) {
+  const units = new Map();
+  for (const item of items ?? []) {
+    if (!item || typeof item.basis_id !== 'string') continue;
+    if (typeof item.unit === 'string' && item.unit.trim() !== '') {
+      units.set(item.basis_id, item.unit.trim());
+    }
+  }
+  return units;
+}
+
+/** Validate declared input `unit` consistency (currency, scale, and period) for a closed formula. */
+export function validateMetricUnits(formulaRef, inputUnits) {
+  if (!inputUnits || typeof inputUnits !== 'object') return;
+  if (formulaRef === 'calc.runway.v1') {
+    const cash = parseUnitSpec(inputUnits.cash);
+    const burn = parseUnitSpec(inputUnits.monthly_burn);
+    if (cash.currency && burn.currency && cash.currency !== burn.currency) {
+      throw new Error(`${formulaRef} mismatched input currencies: cash (${cash.currency}) vs monthly_burn (${burn.currency})`);
+    }
+    if (cash.raw && burn.raw && cash.scale !== burn.scale) {
+      throw new Error(`${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`);
+    }
+    if (burn.period && burn.period !== 'month' && cash.raw !== burn.raw) {
+      throw new Error(`${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`);
+    }
+    return;
+  }
+  const pinned = MONETARY_BASE_PIN[formulaRef];
+  if (!pinned) return;
+  const [param, expectedCurrency] = pinned;
+  const spec = parseUnitSpec(inputUnits[param]);
+  if (!spec.raw) return;
+  if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
+    throw new Error(`${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`);
+  }
+}
+
 const STRICT_DECIMAL = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const EN_THOUSANDS_DECIMAL = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
 
@@ -79,7 +189,7 @@ function roundMetric(value, decimals) {
  * Compute one registered formula from numeric parameter values.
  * Unknown refs, missing/extra parameters, and non-finite results are errors.
  */
-export function computeMetric(formulaRef, values) {
+export function computeMetric(formulaRef, values, options = {}) {
   const formula = FORMULAS[formulaRef];
   if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`);
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
@@ -98,6 +208,9 @@ export function computeMetric(formulaRef, values) {
     if (value === null) throw new Error(`${formulaRef} parameter ${param} is not numeric`);
     args[param] = value;
   }
+  const domainError = DOMAIN_CHECKS[formulaRef]?.(args);
+  if (domainError) throw new Error(`${formulaRef} ${domainError}`);
+  if (options?.inputUnits) validateMetricUnits(formulaRef, options.inputUnits);
   const raw = formula.compute(args);
   if (!Number.isFinite(raw)) throw new Error(`${formulaRef} did not produce a finite value`);
   return { value: roundMetric(raw, formula.decimals), raw, unit: formula.unit, decimals: formula.decimals };

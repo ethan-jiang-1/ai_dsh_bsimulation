@@ -148,3 +148,56 @@ test('numericBasisValues, computeMetric, and scenario gate reject JSON arrays an
     assert.match(outGate.errors.join('; '), /model\.json output is not numeric/);
   }
 });
+
+test('computeMetric enforces physical sign domains and unit consistency', () => {
+  // Double-negative runway or negative domain inputs must throw.
+  assert.throws(() => computeMetric('calc.runway.v1', { cash: -100000, monthly_burn: -5000 }), /cash.*>= 0/);
+  assert.throws(() => computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: -5000 }), /monthly_burn.*> 0/);
+  assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: -100, headcount: 10 }), /revenue.*>= 0/);
+  assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 100, headcount: -5 }), /headcount.*> 0/);
+  assert.throws(() => computeMetric('calc.ltv.v1', { arpu: 10, margin: 1.5, lifetime_months: 12 }), /margin.*0\.\.1/);
+
+  // Mixed currencies and incompatible burn periods must fail closed when inputUnits are provided.
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: 1000000 }, { inputUnits: { cash: 'EUR', monthly_burn: 'JPY/month' } }),
+    /mismatched input currencies/,
+  );
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: 120000 }, { inputUnits: { cash: 'EUR', monthly_burn: 'EUR/year' } }),
+    /not monthly/,
+  );
+  assert.throws(
+    () => computeMetric('calc.human_efficiency.v1', { revenue: 0.5, headcount: 800 }, { inputUnits: { revenue: 'M EUR', headcount: 'people' } }),
+    /base CNY/,
+  );
+  assert.throws(
+    () => computeMetric('calc.human_efficiency.v1', { revenue: 50, headcount: 800 }, { inputUnits: { revenue: '万元', headcount: '人' } }),
+    /base CNY/,
+  );
+  // CJK foreign currencies ('美元', '日元/月') must not misclassify as CNY or daily period.
+  assert.throws(
+    () => computeMetric('calc.human_efficiency.v1', { revenue: 200000000, headcount: 800 }, { inputUnits: { revenue: '美元', headcount: '人' } }),
+    /base CNY/,
+  );
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: 5000 }, { inputUnits: { cash: 'USD', monthly_burn: 'CNY/月' } }),
+    /mismatched input currencies/,
+  );
+  assert.equal(
+    computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: 5000 }, { inputUnits: { cash: 'USD', monthly_burn: '美元/月' } }).value,
+    20,
+  );
+  assert.equal(
+    computeMetric('calc.runway.v1', { cash: 1000000, monthly_burn: 50000 }, { inputUnits: { cash: '日元', monthly_burn: '日元/月' } }).value,
+    20,
+  );
+  // Compatible base-unit inputs still compute cleanly.
+  assert.equal(
+    computeMetric('calc.runway.v1', { cash: 100000, monthly_burn: 5000 }, { inputUnits: { cash: 'EUR', monthly_burn: 'EUR/month' } }).value,
+    20,
+  );
+  assert.equal(
+    computeMetric('calc.human_efficiency.v1', { revenue: 200000000, headcount: 800 }, { inputUnits: { revenue: 'CNY', headcount: 'people' } }).value,
+    250000,
+  );
+});

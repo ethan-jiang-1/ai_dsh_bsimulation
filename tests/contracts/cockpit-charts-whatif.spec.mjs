@@ -103,6 +103,8 @@ test('WHAT_IF_FORMULAS stays isomorphic with src/lib/calc.mjs and safely refuses
   assert.equal(computeWhatIfMetric('calc.revenue.v1', { customers: '', arpu: 100 }), null);
   assert.equal(computeWhatIfMetric('calc.revenue.v1', { customers: Infinity, arpu: 100 }), null);
   assert.equal(computeWhatIfMetric('calc.revenue.v1', { customers: NaN, arpu: 100 }), null);
+  assert.equal(computeWhatIfMetric('calc.runway.v1', { cash: -100000, monthly_burn: -5000 }), null);
+  assert.equal(computeWhatIfMetric('calc.human_efficiency.v1', { revenue: -10, headcount: 5 }), null);
   assert.equal(computeWhatIfMetric('calc.unknown.v1', { a: 1 }), null);
 });
 

@@ -1,6 +1,6 @@
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
+import { basisUnits, computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
 import { describeArtifactProblem, readJsonObject } from '../../../src/lib/read.mjs';
 import { writeAtomic } from '../../../src/lib/write.mjs';
 
@@ -35,13 +35,16 @@ export const calc = {
       return 0;
     }
     const values = numericBasisValues(basis.items);
+    const units = basisUnits(basis.items);
     for (const entry of model.derived) {
       const args = {};
+      const inputUnits = {};
       for (const [param, basisId] of Object.entries(entry.inputs ?? {})) {
         if (!values.has(basisId)) throw new Error(`${entry.metric_id} input ${basisId} is missing or non-numeric`);
         args[param] = values.get(basisId);
+        if (units.has(basisId)) inputUnits[param] = units.get(basisId);
       }
-      const result = computeMetric(entry.formula_ref, args);
+      const result = computeMetric(entry.formula_ref, args, { inputUnits });
       entry.output = result.value;
       entry.unit = result.unit;
       process.stdout.write(`${entry.metric_id} ${entry.formula_ref} = ${result.value} ${result.unit}\n`);

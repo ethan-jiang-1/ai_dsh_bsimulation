@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { computeMetric, numericBasisValues, parseStrictNumeric } from '../calc.mjs';
+import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric } from '../calc.mjs';
 import { isPlaceholderText } from '../document.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
 import { sectionContentLines, sectionTable } from '../md.mjs';
@@ -20,19 +20,21 @@ function numberFrom(value) {
   return parseStrictNumeric(value);
 }
 
-function basisValues(runDir, errors) {
+function basisInputs(runDir, errors) {
   const result = readJsonObject(runDir, 'basis/basis.json');
   const values = new Map();
+  const units = new Map();
   if (!result.ok) {
     if (result.status === 'absent') errors.push('missing basis/basis.json for the calculator');
     else errors.push(`basis.json: ${result.error?.message ?? result.status}`);
-    return values;
+    return { values, units };
   }
   for (const [basisId, value] of numericBasisValues(result.value.items)) values.set(basisId, value);
-  return values;
+  for (const [basisId, unit] of basisUnits(result.value.items)) units.set(basisId, unit);
+  return { values, units };
 }
 
-function checkDerivedRow(row, columns, entries, values, seen, errors) {
+function checkDerivedRow(row, columns, entries, basisData, seen, errors) {
   const id = row[columns.metric_id] || '(no metric_id)';
   if (seen.has(id)) errors.push(`derived metric ${id} is duplicated`);
   seen.add(id);
@@ -55,7 +57,9 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
     errors.push(`derived metric ${id} has no inputs object`);
     return;
   }
+  const { values, units } = basisData;
   const args = {};
+  const inputUnits = {};
   const refs = [];
   for (const [param, basisId] of Object.entries(inputs)) {
     if (!/^B-\d+$/.test(String(basisId))) {
@@ -68,6 +72,7 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
       continue;
     }
     args[param] = values.get(basisId);
+    if (units.has(basisId)) inputUnits[param] = units.get(basisId);
   }
   const markdownRefs = new Set(String(row[columns.input_basis_refs] ?? '').match(/B-\d+/g) ?? []);
   for (const basisId of refs) {
@@ -75,7 +80,7 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
   }
   let computed;
   try {
-    computed = computeMetric(ref, args);
+    computed = computeMetric(ref, args, { inputUnits });
   } catch (error) {
     errors.push(`derived metric ${id}: ${error.message}`);
     return;
@@ -165,10 +170,10 @@ function checkDerivedV6(runDir, text, errors) {
     return;
   }
   const entries = new Map((model?.derived ?? []).map((entry) => [entry.metric_id, entry]));
-  const values = basisValues(runDir, errors);
+  const basisData = basisInputs(runDir, errors);
   const seen = new Set();
 
-  for (const row of rows) checkDerivedRow(row, columns, entries, values, seen, errors);
+  for (const row of rows) checkDerivedRow(row, columns, entries, basisData, seen, errors);
   for (const id of entries.keys()) {
     if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`);
   }
