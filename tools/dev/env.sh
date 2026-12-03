@@ -17,6 +17,10 @@ unset _bsim_env_src
 if [ -n "${DSH_HOME:-}" ] && [ "${DSH_HOME:-}" != "$_repo_root/runtime/harness-home" ]; then
   echo "tools/dev/env.sh: overriding DSH_HOME (${DSH_HOME:-} -> runtime/harness-home)" >&2
 fi
+if [ -n "${BSIM_HOME:-}" ]; then
+  echo "tools/dev/env.sh: unsetting BSIM_HOME (${BSIM_HOME:-}) so runtime/harness-home stays isolated" >&2
+fi
+unset BSIM_HOME
 export DSH_HOME="$_repo_root/runtime/harness-home"
 mkdir -p "$DSH_HOME"
 

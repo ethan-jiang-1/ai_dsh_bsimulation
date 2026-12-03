@@ -102,27 +102,41 @@ function dataRow(id, file, owner, deletion) {
   return { id, path: file, exists: fs.existsSync(file), mode: modeOf(file), owner, delete: deletion };
 }
 
-function writableParent(dir) {
-  let probe = fs.existsSync(dir) ? dir : path.dirname(dir);
-  for (;;) {
-    try {
-      fs.accessSync(probe, fs.constants.W_OK);
-      return true;
-    } catch (error) {
-      const parent = path.dirname(probe);
-      if (parent === probe) {
-        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES' || error?.code === 'EROFS') {
-          return false;
-        }
-        throw error;
-      }
-      probe = parent;
+function isWritableDir(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK | fs.constants.X_OK);
+    return true;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES' || error?.code === 'EPERM' || error?.code === 'EROFS') {
+      return false;
     }
+    throw error;
   }
 }
 
+function checkRunSetWritability(workspace, runSet, add) {
+  const runsStat = lstatOf(runSet);
+  if (runsStat && !runsStat.isDirectory()) {
+    add('run-set', false, runsStat.isSymbolicLink()
+      ? `${runSet} is a symlink; the run set must be a real directory inside the workspace`
+      : `${runSet} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
+    return;
+  }
+  if (runsStat?.isDirectory()) {
+    const writable = isWritableDir(runSet);
+    add('run-set', writable, writable ? runSet : `${runSet} is not writable; bsim init cannot write cases there`);
+    return;
+  }
+  const writable = isDirectory(workspace) && isWritableDir(workspace);
+  add('run-set', writable, writable ? runSet : `${workspace} is not writable; bsim init cannot create ${runSet}`);
+}
+
 /** The setup-record rows: recorded home/profile must describe this home/profile. */
-function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
+function setupRecordChecks({ setup, setupError, home, profile, allProfiles, add }) {
+  if (setupError) {
+    add('setup-record', false, setupError, 'error');
+    return;
+  }
   const sameTree = (left, right) => {
     try {
       return fs.realpathSync(left) === fs.realpathSync(right);
@@ -185,9 +199,17 @@ export const doctor = {
   async run({ flags }) {
     validateFlags(flags, doctor.flags);
     const home = resolveHome(flags);
-    const setup = readSetup(home, flags.profile);
-    const profile = flags.profile ?? setup?.profile ?? resolveSetupProfile(home, null) ?? DEFAULT_PROFILE;
-    const allProfiles = setupProfiles(home);
+    let setup = null;
+    let allProfiles = [];
+    let setupError = null;
+    let profile = flags.profile ?? DEFAULT_PROFILE;
+    try {
+      setup = readSetup(home, flags.profile);
+      profile = flags.profile ?? setup?.profile ?? resolveSetupProfile(home, null) ?? DEFAULT_PROFILE;
+      allProfiles = setupProfiles(home);
+    } catch (error) {
+      setupError = error.message;
+    }
     const checks = [];
     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
 
@@ -202,7 +224,7 @@ export const doctor = {
     const version = dshVersion(invocation);
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
 
-    setupRecordChecks({ setup, home, profile, allProfiles, add });
+    setupRecordChecks({ setup, setupError, home, profile, allProfiles, add });
 
     const dir = profileDir(home, profile);
     let manifest = null;
@@ -306,14 +328,7 @@ export const doctor = {
       }
     } else {
       add('workspace', isDirectory(workspace), workspace);
-      const runsStat = lstatOf(runSet);
-      if (runsStat && !runsStat.isDirectory()) {
-        add('run-set', false, runsStat.isSymbolicLink()
-          ? `${runSet} is a symlink; the run set must be a real directory inside the workspace`
-          : `${runSet} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
-      } else {
-        add('run-set', isDirectory(runSet) || writableParent(runSet), runSet);
-      }
+      checkRunSetWritability(workspace, runSet, add);
       const forbidden = [
         ['pack', currentPack().root],
         ['profile', profileDir(home, profile)],

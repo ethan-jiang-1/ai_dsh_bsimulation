@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { tempDir } from '../helpers/paths.mjs';
-import { bsim } from '../helpers/run.mjs';
+import { CLI, BP, bsim } from '../helpers/run.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 function tmp() {
   return tempDir('bsim-doctor-');
@@ -80,4 +82,82 @@ test('doctor checks .credentials.yaml owner-only permissions and no longer claim
     assert.match(String(ownerById.get('credentials')?.detail ?? ''), /0o600/);
   }
   assert.equal(ownerRes.stdout.includes(secret), false);
+});
+
+test('corrupt unreadable or directory setup.json reports structured doctor JSON FAIL and allows list ancestor fallback', () => {
+  const { root, home, workspace } = homeWithRecord();
+  const runDir = path.join(workspace, 'runs', 'case-alpha');
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  const setupFile = path.join(home, 'bizsim', 'setup.json');
+  const modes = [
+    {
+      label: 'truncated',
+      apply: () => fs.writeFileSync(setupFile, '{broken', 'utf8'),
+      cleanup: () => fs.rmSync(setupFile, { force: true }),
+    },
+    ...(process.platform !== 'win32' && (typeof process.getuid !== 'function' || process.getuid() !== 0) ? [{
+      label: 'chmod000',
+      apply: () => { fs.writeFileSync(setupFile, '{}', 'utf8'); fs.chmodSync(setupFile, 0o000); },
+      cleanup: () => { fs.chmodSync(setupFile, 0o600); fs.rmSync(setupFile, { force: true }); },
+    }] : []),
+    {
+      label: 'directory',
+      apply: () => { fs.rmSync(setupFile, { recursive: true, force: true }); fs.mkdirSync(setupFile); },
+      cleanup: () => fs.rmSync(setupFile, { recursive: true, force: true }),
+    },
+  ];
+  for (const variant of modes) {
+    variant.apply();
+    try {
+      const doc = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', workspace], { DSH_HOME: home });
+      assert.equal(doc.status, 1, `doctor ${variant.label} must exit 1 with structured JSON, got ${doc.status}: ${doc.stderr}`);
+      const payload = JSON.parse(doc.stdout);
+      assert.equal(payload.ok, false);
+      const row = payload.checks.find((check) => check.id === 'setup-record');
+      assert.ok(row && row.ok === false && row.level === 'error', `doctor ${variant.label} must report setup-record error`);
+      assert.match(row.detail, /invalid setup\.json/);
+
+      const listed = spawnSync(process.execPath, [CLI, 'list', '--json'], {
+        cwd: workspace,
+        encoding: 'utf8',
+        env: { ...process.env, DSH_HOME: home, BSIM_WORKSPACE: '', BSIM_HOME: '' },
+      });
+      assert.equal(listed.status, 0, `list from valid workspace under ${variant.label} setup.json must fall back to ancestor: ${listed.stderr}`);
+      const rows = JSON.parse(listed.stdout);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].run_id, 'case-alpha');
+    } finally {
+      variant.cleanup();
+    }
+  }
+});
+
+test('doctor fails run-set writability on read-only workspace and read-only runs directory', {
+  skip: process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0),
+}, () => {
+  const { root, home } = homeWithRecord();
+  const roWs = path.join(root, 'ro-workspace');
+  fs.mkdirSync(roWs, { recursive: true });
+  fs.chmodSync(roWs, 0o555);
+  try {
+    const res1 = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', roWs], { DSH_HOME: home });
+    const checks1 = new Map(JSON.parse(res1.stdout).checks.map((c) => [c.id, c]));
+    assert.equal(checks1.get('run-set')?.ok, false, 'read-only workspace without runs/ must fail run-set writability');
+    assert.match(String(checks1.get('run-set')?.detail ?? ''), /not writable/i);
+  } finally {
+    fs.chmodSync(roWs, 0o755);
+  }
+
+  const rwWs = path.join(root, 'rw-workspace');
+  const roRuns = path.join(rwWs, 'runs');
+  fs.mkdirSync(roRuns, { recursive: true });
+  fs.chmodSync(roRuns, 0o555);
+  try {
+    const res2 = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', rwWs], { DSH_HOME: home });
+    const checks2 = new Map(JSON.parse(res2.stdout).checks.map((c) => [c.id, c]));
+    assert.equal(checks2.get('run-set')?.ok, false, 'read-only runs/ directory must fail run-set writability');
+    assert.match(String(checks2.get('run-set')?.detail ?? ''), /not writable/i);
+  } finally {
+    fs.chmodSync(roRuns, 0o755);
+  }
 });

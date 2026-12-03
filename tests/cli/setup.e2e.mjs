@@ -411,7 +411,7 @@ test('doctor rejects corrupt setup.json and an invalid port', async () => {
   fs.writeFileSync(setupFile(home), '{nope}\n');
   const corrupt = await runCliInProcess(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.notEqual(corrupt.status, 0);
-  assert.match(corrupt.stderr, /invalid setup\.json/);
+  assert.match(corrupt.stdout, /FAIL setup-record:.*invalid setup\.json/);
 
   const clean = temp();
   const port = await runCliInProcess(['doctor', '--home', clean.home, '--workspace', clean.workspace, '--dsh', clean.dsh, '--port', 'nope']);

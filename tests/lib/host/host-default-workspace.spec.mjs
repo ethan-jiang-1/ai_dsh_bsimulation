@@ -406,3 +406,129 @@ test('profile Cordis config customizes default workspace leaf name across bootst
   assert.equal(badPost.status, 400);
   assert.equal(badPost.body.code, 'invalid-default-workspace-name');
 });
+
+test('multi-profile host reads its own profileContext setup workspace without cross-reading bizsim', async () => {
+  const root = tempDir('bsim-multiprofile-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const wsBizsim = path.join(root, 'ws-bizsim');
+  const wsCustom = path.join(root, 'ws-custom');
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.mkdirSync(docs, { recursive: true });
+  fs.mkdirSync(wsBizsim, { recursive: true });
+  fs.mkdirSync(wsCustom, { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
+    schema: 2,
+    profiles: {
+      bizsim: {
+        home, profile: 'bizsim', installSpec: 'already-installed', port: 3132,
+        workspace: { path: wsBizsim },
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+      'custom-bizsim': {
+        home, profile: 'custom-bizsim', installSpec: 'already-installed', port: 3199,
+        workspace: { path: wsCustom },
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+    },
+  }));
+
+  const makeProfileCtx = (name, registry) => {
+    const base = makeCtx({ registry });
+    return {
+      ...base,
+      get: (svc) => (svc === 'profileContext' ? { name, home } : base.get(svc)),
+    };
+  };
+
+  const prevWs = process.env.BSIM_WORKSPACE;
+  const prevDsh = process.env.DSH_HOME;
+  const prevBsim = process.env.BSIM_HOME;
+  delete process.env.BSIM_WORKSPACE;
+  process.env.DSH_HOME = home;
+  delete process.env.BSIM_HOME;
+  try {
+    // 1. custom-bizsim profile reads wsCustom in both bootstrapDefaultWorkspace and GET /bizsim/workspace
+    const regCustom = makeRegistry();
+    const ctxCustom = makeProfileCtx('custom-bizsim', regCustom.registry);
+    const booted = await bootstrapDefaultWorkspace(ctxCustom, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs } });
+    assert.equal(booted.reason, 'bootstrapped');
+    assert.equal(booted.source, 'setup');
+    assert.equal(fs.realpathSync(booted.workspace.path), fs.realpathSync(wsCustom));
+
+    const routeRes = await callWorkspaceRoute(ctxCustom);
+    assert.equal(routeRes.status, 200);
+    assert.equal(routeRes.body.source, 'setup');
+    assert.equal(routeRes.body.exists, true);
+    assert.equal(fs.realpathSync(routeRes.body.workspace), fs.realpathSync(wsCustom));
+
+    // 2. An unrecorded profile must NOT cross-read bizsim's workspace
+    const regUnrec = makeRegistry();
+    const ctxUnrec = makeProfileCtx('other-profile', regUnrec.registry);
+    const routeUnrec = await callWorkspaceRoute(ctxUnrec);
+    assert.equal(routeUnrec.status, 200);
+    assert.equal(routeUnrec.body.workspace, null);
+    assert.equal(routeUnrec.body.exists, false);
+  } finally {
+    if (prevWs === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = prevWs;
+    if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+    if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
+  }
+});
+
+test('GET /bizsim/workspace refuses protected BSIM_WORKSPACE and matches bootstrapDefaultWorkspace', async () => {
+  const root = tempDir('bsim-protected-ws-route-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  const wsValid = path.join(root, 'ws-setup-valid');
+  const wsInsideHome = path.join(home, 'inside-home-ws');
+  const runSet = path.join(wsValid, 'runs');
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.mkdirSync(docs, { recursive: true });
+  fs.mkdirSync(runSet, { recursive: true });
+  fs.writeFileSync(path.join(runSet, '.bizsim.json'), '{}');
+  fs.mkdirSync(wsInsideHome, { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
+    schema: 2,
+    profiles: {
+      bizsim: {
+        home, profile: 'bizsim', installSpec: 'already-installed', port: 3132,
+        workspace: { path: wsValid },
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+    },
+  }));
+
+  const prevWs = process.env.BSIM_WORKSPACE;
+  const prevDsh = process.env.DSH_HOME;
+  const prevBsim = process.env.BSIM_HOME;
+  process.env.DSH_HOME = home;
+  delete process.env.BSIM_HOME;
+  try {
+    for (const refusedCandidate of [wsInsideHome, runSet]) {
+      process.env.BSIM_WORKSPACE = refusedCandidate;
+      const reg = makeRegistry();
+      const ctx = makeCtx({ registry: reg.registry });
+      const booted = await bootstrapDefaultWorkspace(ctx, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs, BSIM_WORKSPACE: refusedCandidate }, home });
+      const route = await callWorkspaceRoute(ctx);
+      assert.equal(booted.source, 'setup');
+      assert.equal(fs.realpathSync(booted.workspace.path), fs.realpathSync(wsValid));
+      assert.equal(route.status, 200);
+      assert.equal(route.body.source, 'setup', `GET /bizsim/workspace must skip refused candidate ${refusedCandidate} and fall back to setup`);
+      assert.equal(route.body.exists, true);
+      assert.equal(fs.realpathSync(route.body.workspace), fs.realpathSync(wsValid));
+    }
+
+    // Without setup.json, a protected BSIM_WORKSPACE must NOT be reported as exists=true
+    fs.rmSync(path.join(home, 'bizsim', 'setup.json'));
+    process.env.BSIM_WORKSPACE = wsInsideHome;
+    const routeNoSetup = await callWorkspaceRoute(makeCtx({ registry: makeRegistry().registry }));
+    assert.equal(routeNoSetup.status, 200);
+    assert.equal(routeNoSetup.body.workspace, null);
+    assert.equal(routeNoSetup.body.exists, false);
+  } finally {
+    if (prevWs === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = prevWs;
+    if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+    if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
+  }
+});

@@ -168,6 +168,72 @@ test('tools/dev/env.sh sources cleanly in bash and zsh without mutating caller s
   }
 });
 
+test('dev env.sh unsets BSIM_HOME and host home resolution avoids cross-home split-brain', async (t) => {
+  if (process.platform === 'win32') {
+    t.skip('POSIX shell check');
+    return;
+  }
+  const envScript = path.join(ROOT, 'tools/dev/env.sh');
+  const expectedHome = path.join(ROOT, 'runtime/harness-home');
+  for (const shell of ['bash', 'zsh']) {
+    if (!has(shell)) continue;
+    const res = spawnSync(
+      shell,
+      ['-uc', `. "${envScript}" >/dev/null && printf '%s|%s' "$DSH_HOME" "\${BSIM_HOME:-UNSET}"`],
+      { cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: '/tmp/other-dsh', BSIM_HOME: '/tmp/other-bsim' } },
+    );
+    assert.equal(res.status, 0, `${shell} -uc with preset BSIM_HOME failed: ${res.stderr}`);
+    assert.equal(res.stdout, `${expectedHome}|UNSET`, `${shell} env.sh must override DSH_HOME and unset BSIM_HOME`);
+  }
+
+  // Host home resolution: when DSH_HOME=homeA and BSIM_HOME=homeB, host must stay on homeA (no cross-home split-brain)
+  const { bootstrapDefaultWorkspace } = await import('../../../packages/bizsim-pack/src/host/default-workspace.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-splitbrain-'));
+  try {
+    const homeA = path.join(root, 'home-a');
+    const homeB = path.join(root, 'home-b');
+    const wsA = path.join(root, 'ws-a');
+    const wsB = path.join(root, 'ws-b');
+    const docs = path.join(root, 'docs');
+    fs.mkdirSync(path.join(homeA, 'bizsim'), { recursive: true });
+    fs.mkdirSync(path.join(homeB, 'bizsim'), { recursive: true });
+    fs.mkdirSync(wsA, { recursive: true });
+    fs.mkdirSync(wsB, { recursive: true });
+    fs.mkdirSync(docs, { recursive: true });
+    fs.writeFileSync(path.join(homeA, 'bizsim', 'setup.json'), JSON.stringify({
+      schema: 2,
+      profiles: {
+        bizsim: {
+          home: homeA, profile: 'bizsim', installSpec: 'already-installed', port: 3132,
+          workspace: { path: wsA },
+          pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+        },
+      },
+    }));
+    fs.writeFileSync(path.join(homeB, 'bizsim', 'setup.json'), JSON.stringify({
+      schema: 2,
+      profiles: {
+        bizsim: {
+          home: homeB, profile: 'bizsim', installSpec: 'already-installed', port: 3132,
+          workspace: { path: wsB },
+          pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+        },
+      },
+    }));
+    const items = [];
+    const registry = {
+      archivedSessionIds: [],
+      list: () => items,
+      create: async (p) => { const e = { id: 'ws-1', path: fs.realpathSync(p), title: path.basename(p) }; items.push(e); return e; },
+    };
+    const ctx = { get: (n) => (n === 'workspaceRegistry' ? registry : n === 'profileContext' ? { name: 'bizsim', home: homeA } : undefined) };
+    const booted = await bootstrapDefaultWorkspace(ctx, { env: { DSH_HOME: homeA, BSIM_HOME: homeB, BSIM_DOCUMENTS_DIR: docs } });
+    assert.equal(fs.realpathSync(booted.workspace.path), fs.realpathSync(wsA), 'host must use DSH_HOME/profileContext.home (homeA), never BSIM_HOME (homeB)');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('resolveInstalledDshBin finds PATH dsh while skipping directories and checkout shims, and live docs carry no type -P bashism', async () => {
   const { resolveInstalledDshBin } = await import('../../../checks/release/smoke-run.mjs');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dsh-path-'));

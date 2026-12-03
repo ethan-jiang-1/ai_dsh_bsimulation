@@ -229,9 +229,13 @@ test('the cases route reads a project workspace and the startup route resolves e
   assert.equal(body.cases[1].legacyRun, true);
 
   const previousHome = process.env.BSIM_HOME;
+  const previousDshHome = process.env.DSH_HOME;
   const previousWorkspace = process.env.BSIM_WORKSPACE;
+  const isolatedHome = path.join(base, 'home');
+  fs.mkdirSync(isolatedHome, { recursive: true });
   try {
-    process.env.BSIM_HOME = base;
+    process.env.DSH_HOME = isolatedHome;
+    delete process.env.BSIM_HOME;
     process.env.BSIM_WORKSPACE = ws;
     const env = response();
     routes.get('/bizsim/workspace')({ method: 'GET', url: '/bizsim/workspace' }, env.res);
@@ -243,6 +247,7 @@ test('the cases route reads a project workspace and the startup route resolves e
     assert.deepEqual(JSON.parse(none.out.body), { workspace: null, source: null, exists: false, defaultWorkspaceName: 'default-bsim-workspace' });
   } finally {
     if (previousHome === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = previousHome;
+    if (previousDshHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = previousDshHome;
     if (previousWorkspace === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = previousWorkspace;
   }
   dispose();

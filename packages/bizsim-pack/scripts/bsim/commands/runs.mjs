@@ -33,17 +33,19 @@ export function resolveWorkspace({ explicit = null } = {}) {
   const home = path.resolve(expandHome(
     (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim() || path.join(os.homedir(), '.dsh'),
   ));
+  let setupError = null;
   if (process.env.BSIM_HOME || process.env.DSH_HOME) {
     let entries = [];
+    let record = null;
     try {
       entries = setupProfiles(home);
-    } catch {
-      entries = [];
+      if (entries.length <= 1) record = readSetup(home);
+    } catch (error) {
+      setupError = error;
     }
     if (entries.length > 1) {
       throw new Error(`multiple setup records (${entries.map((entry) => entry.profile).join(', ')}); pass --workspace <project directory>`);
     }
-    const record = readSetup(home);
     if (record?.workspace?.path) return workspaceAt(record.workspace.path, `setup:${record.profile}`);
     if (record?.casesRoot) {
       throw new Error('the setup record still points at a legacy casesRoot; rerun bsim setup --workspace <project directory>');
@@ -59,6 +61,7 @@ export function resolveWorkspace({ explicit = null } = {}) {
     if (parent === dir) break;
     dir = parent;
   }
+  if (setupError) throw setupError;
   throw new Error('no workspace resolved; pass --workspace <dir> or set BSIM_WORKSPACE');
 }
 

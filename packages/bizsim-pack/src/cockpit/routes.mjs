@@ -3,12 +3,16 @@ import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
 import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
-import { ensureDefaultBsimWorkspace, resolveDefaultWorkspaceDirName } from '../host/default-workspace.mjs';
+import {
+  ensureDefaultBsimWorkspace,
+  resolveConfiguredStartupWorkspace,
+  resolveDefaultWorkspaceDirName,
+  resolveHostHomeAndProfile,
+} from '../host/default-workspace.mjs';
 import { emitHostTrace } from '../host/trace-log.mjs';
-import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
+import { enterSession, resolveRunForSession } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
-import { readSetup, resolveHome } from '../lib/setup-record.mjs';
 import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
 import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
@@ -275,20 +279,17 @@ async function newCaseRoute(req, res) {
  * env or `setup.json`; this route is the bridge. It never creates a directory.
  * @param {{ directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } | undefined} [defaultWorkspaceConfig]
  */
-function workspaceRoute(defaultWorkspaceConfig = undefined) {
+function workspaceRoute(ctx, defaultWorkspaceConfig = undefined) {
   return function workspaceHandler(req, res) {
     if (req.method !== undefined && req.method !== 'GET') {
       send(res, 405, { error: 'GET required' });
       return;
     }
-    let record = null;
-    try {
-      record = readSetup(resolveHome({}));
-    } catch {
-      record = null;
-    }
-    const resolved = resolveStartupWorkspace({ env: process.env.BSIM_WORKSPACE, record });
-    const exists = Boolean(resolved.workspace) && isDirectoryPath(resolved.workspace);
+    const { workspace, source, exists } = resolveConfiguredStartupWorkspace(ctx, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    });
+    const resolved = { workspace, source };
     try {
       const defaultWorkspaceName = resolveDefaultWorkspaceDirName({
         directoryName: defaultWorkspaceConfig?.directoryName,
@@ -306,15 +307,15 @@ function workspaceRoute(defaultWorkspaceConfig = undefined) {
   };
 }
 
-function workspaceOfRequest(url, payload) {
+function workspaceOfRequest(ctx, url, payload) {
   const raw = payload?.workspace ?? url.searchParams.get('workspace');
   if (typeof raw !== 'string' || raw.trim() === '') throw new Error('workspace is required');
   const trimmed = raw.trim();
   if (!path.isAbsolute(trimmed)) throw new Error('workspace must be an absolute path');
-  const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
+  const { home } = resolveHostHomeAndProfile(ctx);
   return assertWorkspace(path.resolve(trimmed), {
     packRoot: packRoot(),
-    home: home === '' ? undefined : path.resolve(home),
+    home,
   });
 }
 
@@ -345,61 +346,63 @@ function isDshDefaultWorkspace(raw) {
 }
 
 /** Workspace-level run settings: one bounded read/write route, no run file. */
-async function runSettingsRoute(req, res) {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  if (req.method === undefined || req.method === 'GET') {
-    try {
-      if (isDshDefaultWorkspace(url.searchParams.get('workspace'))) {
-        send(res, 200, { settings: null, code: 'dsh-default-workspace' });
-        return;
+function runSettingsRoute(ctx) {
+  return async function runSettingsHandler(req, res) {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (req.method === undefined || req.method === 'GET') {
+      try {
+        if (isDshDefaultWorkspace(url.searchParams.get('workspace'))) {
+          send(res, 200, { settings: null, code: 'dsh-default-workspace' });
+          return;
+        }
+        const workspace = workspaceOfRequest(ctx, url, null);
+        const result = readRunSettingsResult(workspace);
+        if (!result.ok) {
+          send(res, 500, { error: result.error, code: result.code });
+          return;
+        }
+        send(res, 200, { settings: result.settings });
+      } catch (error) {
+        send(res, 400, { error: error.message });
       }
-      const workspace = workspaceOfRequest(url, null);
-      const result = readRunSettingsResult(workspace);
-      if (!result.ok) {
-        send(res, 500, { error: result.error, code: result.code });
-        return;
-      }
-      send(res, 200, { settings: result.settings });
-    } catch (error) {
-      send(res, 400, { error: error.message });
-    }
-    return;
-  }
-  if (req.method !== 'POST') {
-    send(res, 405, { error: 'GET or POST required' });
-    return;
-  }
-  let payload;
-  try {
-    payload = await readJsonBody(req, 64 * 1024);
-  } catch (error) {
-    send(res, 400, { error: error.message });
-    return;
-  }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)
-    || !payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
-    send(res, 400, { error: 'settings must be an object', code: 'invalid-settings-payload' });
-    return;
-  }
-  try {
-    const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace');
-    if (isDshDefaultWorkspace(rawWorkspace)) {
-      send(res, 400, {
-        error: 'DSH default workspace does not store BizSim run settings; switch to a BizSim workspace first',
-        code: 'dsh-default-workspace',
-      });
       return;
     }
-    const workspace = workspaceOfRequest(url, payload);
-    send(res, 200, { settings: writeRunSettings(workspace, payload.settings) });
-  } catch (error) {
-    // A refused settings write keeps its machine code and field so the client
-    // can point at the group instead of showing a generic failure.
-    const body = { error: error.message };
-    if (typeof error?.code === 'string') body.code = error.code;
-    if (typeof error?.field === 'string') body.field = error.field;
-    send(res, error?.code === 'settings-unreadable' ? 500 : 400, body);
-  }
+    if (req.method !== 'POST') {
+      send(res, 405, { error: 'GET or POST required' });
+      return;
+    }
+    let payload;
+    try {
+      payload = await readJsonBody(req, 64 * 1024);
+    } catch (error) {
+      send(res, 400, { error: error.message });
+      return;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+      || !payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
+      send(res, 400, { error: 'settings must be an object', code: 'invalid-settings-payload' });
+      return;
+    }
+    try {
+      const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace');
+      if (isDshDefaultWorkspace(rawWorkspace)) {
+        send(res, 400, {
+          error: 'DSH default workspace does not store BizSim run settings; switch to a BizSim workspace first',
+          code: 'dsh-default-workspace',
+        });
+        return;
+      }
+      const workspace = workspaceOfRequest(ctx, url, payload);
+      send(res, 200, { settings: writeRunSettings(workspace, payload.settings) });
+    } catch (error) {
+      // A refused settings write keeps its machine code and field so the client
+      // can point at the group instead of showing a generic failure.
+      const body = { error: error.message };
+      if (typeof error?.code === 'string') body.code = error.code;
+      if (typeof error?.field === 'string') body.field = error.field;
+      send(res, error?.code === 'settings-unreadable' ? 500 : 400, body);
+    }
+  };
 }
 
 /**
@@ -514,8 +517,8 @@ export function registerCockpitRoutes(ctx, options = {}) {
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute, () => true) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute, (req) => String(req?.method ?? '').toUpperCase() === 'POST') }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(defaultWorkspaceConfig)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute(ctx), (req) => String(req?.method ?? '').toUpperCase() === 'POST') }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true) }),
   ];

@@ -131,41 +131,79 @@ export function defaultBsimWorkspacePath(options = {}) {
   return path.join(resolveDocumentsDir(options), 'deepseek-harness', leaf);
 }
 
-/** Effective DSH home for boundary checks (options.home > env > ~/.dsh). */
-function effectiveHome(options) {
-  if (typeof options.home === 'string' && options.home.trim() !== '') {
-    return path.resolve(expandHome(options.home.trim()));
-  }
+/**
+ * Authoritative DSH home and profile name inside a running host.
+ * Precedence for home: explicit `options.home` -> `ctx.get('profileContext').home`
+ * -> `env.DSH_HOME` -> `env.BSIM_HOME` -> `~/.dsh`. Inside a booted host,
+ * `DSH_HOME` / `profileContext.home` always outranks ambient `BSIM_HOME` so
+ * the plugin reads the same home DSH writes storages into (BUG-403).
+ */
+export function resolveHostHomeAndProfile(ctx, options = {}) {
+  const profileCtx = hostService(ctx, 'profileContext');
   const env = options.env ?? process.env;
-  const raw = (env.BSIM_HOME || '').trim() || (env.DSH_HOME || '').trim();
-  return raw !== '' ? path.resolve(expandHome(raw)) : resolveHome({});
+  const explicitHome = typeof options.home === 'string' && options.home.trim() !== ''
+    ? path.resolve(expandHome(options.home.trim()))
+    : null;
+  const ctxHome = typeof profileCtx?.home === 'string' && profileCtx.home.trim() !== ''
+    ? path.resolve(expandHome(profileCtx.home.trim()))
+    : null;
+  const envDshHome = typeof env?.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
+    ? path.resolve(expandHome(env.DSH_HOME.trim()))
+    : null;
+  const envBsimHome = typeof env?.BSIM_HOME === 'string' && env.BSIM_HOME.trim() !== ''
+    ? path.resolve(expandHome(env.BSIM_HOME.trim()))
+    : null;
+  const home = explicitHome ?? ctxHome ?? envDshHome ?? envBsimHome ?? resolveHome({});
+  const explicitProfile = typeof options.profile === 'string' && options.profile.trim() !== ''
+    ? options.profile.trim()
+    : null;
+  const ctxProfile = typeof profileCtx?.name === 'string' && profileCtx.name.trim() !== ''
+    ? profileCtx.name.trim()
+    : null;
+  return { home, profile: explicitProfile ?? ctxProfile };
 }
 
-/** Resolve an existing valid startup workspace from env or setup.json, or null. */
-function configuredStartupWorkspace(env, home) {
+/**
+ * Single-owner startup workspace resolver shared by `bootstrapDefaultWorkspace`
+ * and `GET /bizsim/workspace`. Validates every existing candidate through
+ * `assertWorkspace` so protected roots, run sets, and run bundles are never
+ * advertised as usable workspaces (`BUG-406`), and scopes `setup.json` reads to
+ * the host's own running profile (`BUG-402`).
+ * @param {any} ctx
+ * @param {{ env?: Record<string, string | undefined>, home?: string, profile?: string | null }} [options]
+ */
+export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
+  const env = options.env ?? process.env;
+  const { home, profile } = resolveHostHomeAndProfile(ctx, options);
   const candidates = [];
-  if (typeof env.BSIM_WORKSPACE === 'string' && env.BSIM_WORKSPACE.trim() !== '') {
+  if (typeof env?.BSIM_WORKSPACE === 'string' && env.BSIM_WORKSPACE.trim() !== '') {
     candidates.push({ raw: env.BSIM_WORKSPACE.trim(), source: 'env' });
   }
   try {
-    const record = readSetup(home);
+    const record = readSetup(home, profile ?? undefined);
     if (typeof record?.workspace?.path === 'string' && record.workspace.path.trim() !== '') {
       candidates.push({ raw: record.workspace.path.trim(), source: 'setup' });
     }
   } catch {
     /* unreadable setup.json falls back to default-bsim-workspace */
   }
+  let missingFallback = null;
   for (const candidate of candidates) {
-    const resolved = path.resolve(candidate.raw);
-    if (!isDirectoryPath(resolved)) continue;
+    const resolved = path.resolve(expandHome(candidate.raw));
+    if (!isDirectoryPath(resolved)) {
+      if (!missingFallback) {
+        missingFallback = { workspace: resolved, canonical: null, source: candidate.source, exists: false };
+      }
+      continue;
+    }
     try {
-      const valid = assertWorkspace(resolved, { packRoot: packRoot(), home });
-      return { path: valid, source: candidate.source };
+      const canonical = assertWorkspace(resolved, { packRoot: packRoot(), home });
+      return { workspace: resolved, canonical, source: candidate.source, exists: true };
     } catch {
-      /* invalid startup workspace candidate is skipped in favor of next valid option */
+      /* invalid/protected startup workspace candidate is skipped in favor of next valid option */
     }
   }
-  return null;
+  return missingFallback ?? { workspace: null, canonical: null, source: null, exists: false };
 }
 
 /** True when the DSH home already has any workspace or session history. */
@@ -197,7 +235,7 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
   if (!registry || typeof registry.create !== 'function') {
     throw Object.assign(new Error('workspaceRegistry service is unavailable'), { code: 'workspace-registry-unavailable', status: 503 });
   }
-  const home = effectiveHome(options);
+  const { home } = resolveHostHomeAndProfile(ctx, options);
   const leaf = resolveDefaultWorkspaceDirName(options);
   const candidate = defaultBsimWorkspacePath({ ...options, directoryName: leaf });
   const target = assertWorkspace(candidate, { packRoot: packRoot(), home, create: true });
@@ -240,8 +278,11 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
   if (!registry || (typeof registry.create !== 'function' && typeof registry.initializeDefault !== 'function')) {
     return { workspace: null, source: null, reason: 'no-registry' };
   }
-  const home = effectiveHome(options);
-  const configured = configuredStartupWorkspace(env, home);
+  const { home } = resolveHostHomeAndProfile(ctx, options);
+  const resolvedStartup = resolveConfiguredStartupWorkspace(ctx, { ...options, env, home });
+  const configured = resolvedStartup.exists && resolvedStartup.canonical
+    ? { path: resolvedStartup.canonical, source: resolvedStartup.source }
+    : null;
 
   if (await hasExistingHostHistory(ctx, registry)) {
     // An explicit launch workspace is an operator instruction, not a default. A dev

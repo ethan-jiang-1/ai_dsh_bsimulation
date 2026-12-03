@@ -43,7 +43,7 @@
     },
     "tests/checks/dev/fresh-start.test.mjs": {
       "lane": "checks",
-      "tests": 11
+      "tests": 12
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
@@ -311,7 +311,7 @@
     },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",
-      "tests": 1
+      "tests": 3
     },
     "tests/cli/doctor.e2e.mjs": {
       "lane": "e2e",
@@ -363,7 +363,7 @@
     },
     "tests/cli/start.e2e.mjs": {
       "lane": "e2e",
-      "tests": 6
+      "tests": 8
     },
     "tests/cli/surface.e2e.mjs": {
       "lane": "e2e",
@@ -795,7 +795,7 @@
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 8
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",

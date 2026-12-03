@@ -82,3 +82,86 @@ test('start refuses a profile that carries both Agent Teams owners', () => {
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /selects both dsh-bizsim-pack and @deepseek-ai\/dsh-experimental-agent-team-profile/);
 });
+
+test('start refuses run-set run-bundle and protected workspaces and scrubs ambient BSIM_WORKSPACE', () => {
+  const home = tmp();
+  const ws = workspaceWithRun();
+  const runSet = path.join(ws, 'runs');
+  const runBundle = path.join(ws, 'runs', 'case-a');
+  const insideHome = path.join(home, 'ws-in-home');
+  fs.mkdirSync(insideHome, { recursive: true });
+
+  // 1. Explicit run set, run bundle, and protected DSH_HOME child must exit non-zero (never silently drop to null)
+  const rsRes = bsim(['start', '--home', home, '--workspace', runSet, '--dry-run']);
+  assert.notEqual(rsRes.status, 0, 'start --workspace <runSet> must fail');
+  assert.match(rsRes.stderr, /run set/i);
+
+  const rbRes = bsim(['start', '--home', home, '--workspace', runBundle, '--dry-run']);
+  assert.notEqual(rbRes.status, 0, 'start --workspace <runBundle> must fail');
+  assert.match(rbRes.stderr, /run bundle/i);
+
+  const homeWsRes = bsim(['start', '--home', home, '--workspace', insideHome, '--dry-run']);
+  assert.notEqual(homeWsRes.status, 0, 'start --workspace <DSH_HOME/child> must fail');
+  assert.match(homeWsRes.stderr, /inside the DSH home/i);
+
+  const packWsRes = bsim(['start', '--home', home, '--workspace', path.resolve('packages/bizsim-pack'), '--dry-run']);
+  assert.notEqual(packWsRes.status, 0, 'start --workspace <packRoot> must fail');
+  assert.match(packWsRes.stderr, /inside the pack/i);
+
+  // 2. When workspace resolves to null (e.g. invalid ambient BSIM_WORKSPACE), child env must NOT inherit BSIM_WORKSPACE
+  const marker = path.join(home, 'seen-ws.txt');
+  const fake = path.join(home, 'fake-dsh-env.sh');
+  fs.writeFileSync(fake, `#!/bin/sh\nprintf 'WS=<%s>' "\${BSIM_WORKSPACE:-}" > "${marker}"\nexit 0\n`);
+  fs.chmodSync(fake, 0o755);
+  const spawned = bsim(['start', '--home', home, '--dsh', fake, '--port', '3212'], {
+    BSIM_WORKSPACE: insideHome,
+  });
+  assert.equal(spawned.status, 0, spawned.stderr);
+  assert.equal(fs.readFileSync(marker, 'utf8'), 'WS=<>', 'child dsh must not inherit refused ambient BSIM_WORKSPACE');
+});
+
+test('start honors sole custom profile port and dsh invocation recorded in setup.json', () => {
+  const home = tmp();
+  const ws = workspaceWithRun();
+  const customDsh = path.join(home, 'custom-dsh.mjs');
+  fs.writeFileSync(customDsh, '#!/usr/bin/env node\nprocess.exit(0);\n');
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
+    schema: 2,
+    profiles: {
+      'custom-bizsim': {
+        home,
+        profile: 'custom-bizsim',
+        installSpec: 'already-installed',
+        port: 3199,
+        dsh: customDsh,
+        dshArgs: [customDsh],
+        workspace: { path: ws },
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+    },
+  }, null, 2));
+
+  const planned = bsim(['start', '--home', home, '--dry-run']);
+  assert.equal(planned.status, 0, planned.stderr);
+  const out = JSON.parse(planned.stdout);
+  assert.equal(out.profile, 'custom-bizsim');
+  assert.equal(out.port, 3199);
+  assert.equal(out.workspace, fs.realpathSync(ws));
+  assert.equal(out.file, process.execPath);
+  assert.equal(out.args[0], customDsh);
+
+  // Explicit --profile still inherits recorded port and dsh unless overridden
+  const explicitProfile = bsim(['start', '--home', home, '--profile', 'custom-bizsim', '--dry-run']);
+  assert.equal(explicitProfile.status, 0, explicitProfile.stderr);
+  const out2 = JSON.parse(explicitProfile.stdout);
+  assert.equal(out2.port, 3199);
+  assert.equal(out2.args[0], customDsh);
+
+  // Explicit --port and --dsh still win over setup.json
+  const override = bsim(['start', '--home', home, '--port', '3222', '--dsh', 'dsh', '--dry-run']);
+  assert.equal(override.status, 0, override.stderr);
+  const out3 = JSON.parse(override.stdout);
+  assert.equal(out3.port, 3222);
+  assert.equal(out3.file, 'dsh');
+});
