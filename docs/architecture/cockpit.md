@@ -221,8 +221,17 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
   bound BizSim session, after which the right-sidebar layout stays user-owned.
 - The Decision view is a tab next to Chat; it replaces chat while reading, which
   is why the compact surface stays the glance.
-- The host route is a local dev read path and validates only a run bundle; it is
-  not an authenticated multi-tenant API.
+- **Read-route root set & threat model**: `/bizsim/*` read routes (`/bizsim/projection`,
+  `/bizsim/final`, `POST /bizsim/cases`, `GET /bizsim/run-settings`,
+  `GET /bizsim/workspace`) run on a **single-user localhost** host (loopback
+  only; no multi-tenant isolation or remote caller model). Read routes accept
+  any local absolute directory that satisfies `isRunDir` (`state.json` and
+  `RUN_RECORD.md` directly inside it, including standalone runs or cross-home
+  bundles outside the DSH workspace registry), while rejecting relative paths
+  and non-bundle directories (`not-a-run`) and keeping every artifact read
+  contained inside the canonical run root (`G17`/`G18`). Every **write** route
+  stays stricter (host caller auth + `assertWorkspace` / `enterSession`
+  containment).
 - Every **write** (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
   `POST /bizsim/run-settings`, `POST /bizsim/session/enter`) applies the host's own caller decision
   first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers with its

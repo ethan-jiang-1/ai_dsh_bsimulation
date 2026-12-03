@@ -567,3 +567,54 @@ test('/bizsim/run-settings and /bizsim/cases/new require absolute workspace and 
   assert.equal(getDefault.status, 200);
   assert.equal(getDefault.json?.code, 'dsh-default-workspace');
 });
+
+test('/bizsim/* read routes accept unregistered local run bundles under localhost single-user model and reject non-bundle or relative paths', async () => {
+  const { root, runDir } = makeProject();
+  const { routes } = makeRouter();
+
+  // 1. Unregistered local run bundle outside any DSH workspace registry is readable read-only.
+  const outsideRuns = path.join(root, 'other-home-ws', 'runs', 'case-standalone');
+  initRun({ runDir: outsideRuns, bpPath: BP, runType: 'quick_review' });
+  fs.mkdirSync(path.join(outsideRuns, 'deliverables'), { recursive: true });
+  fs.writeFileSync(path.join(outsideRuns, 'deliverables/FINAL.md'), '# Standalone Final\n', 'utf8');
+
+  const proj = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent(outsideRuns)}`,
+  });
+  assert.equal(proj.status, 200, `unregistered local run bundle must be readable: ${proj.raw}`);
+  assert.equal(proj.json?.run?.id, 'case-standalone');
+
+  const fin = await callRoute(routes, '/bizsim/final', {
+    query: `run=${encodeURIComponent(outsideRuns)}`,
+  });
+  assert.equal(fin.status, 200);
+  assert.match(fin.raw, /# Standalone Final/);
+
+  // 2. Relative paths and plain directories missing RUN_RECORD.md or state.json are refused (404 not-a-run).
+  const relativeProj = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent('relative/case-dir')}`,
+  });
+  assert.equal(relativeProj.status, 404);
+  assert.equal(relativeProj.json?.code, 'not-a-run');
+
+  const incomplete = path.join(root, 'not-a-bundle');
+  fs.mkdirSync(incomplete, { recursive: true });
+  fs.writeFileSync(path.join(incomplete, 'state.json'), JSON.stringify({ run_id: 'fake' }), 'utf8');
+  const missingRecordProj = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent(incomplete)}`,
+  });
+  assert.equal(missingRecordProj.status, 404);
+  assert.equal(missingRecordProj.json?.code, 'not-a-run');
+
+  const missingRecordFinal = await callRoute(routes, '/bizsim/final', {
+    query: `run=${encodeURIComponent(incomplete)}`,
+  });
+  assert.equal(missingRecordFinal.status, 404);
+  assert.equal(missingRecordFinal.json?.code, 'not-a-run');
+
+  // 3. Control: original project bundle still reads 200.
+  const okProj = await callRoute(routes, '/bizsim/projection', {
+    query: `run=${encodeURIComponent(runDir)}`,
+  });
+  assert.equal(okProj.status, 200);
+});
