@@ -1,7 +1,11 @@
 ---
-status: 推敲中
+status: 已结
 opened: 2026-12-02
 type: Task
+review: agent
+reviewed: 2026-12-03
+reviewer: agent:owner
+review_note: C1-C9 R1+R2 completed, BUG-337..424 all fixed and archived, 5 contract issues split out, 3 tooling recommendations landed; 0-change campaign closeout.
 ---
 
 # Issue: 探索式找 BUG：风险排序与 SBTM 章程（交给多个 Agent 执行）
@@ -418,8 +422,16 @@ type: Task
   2. **继续留在 `runtime/explore/` 或随修复下沉为 `.spec.mjs`/`.e2e.mjs`**：C1/C2/C3/C4/C6/C7/C8 的一次性构造脚本按 RE-03 第 6 章漏斗在修复各卡时下沉到最低层确定性测试，不直接接入 PR 门禁。
 
 ## Change map
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 探索会话本身不改产品；工具要不要入库等第一轮复盘后再定。
-- not_split_because: 还没有任何 change；第一轮复盘后再决定拆分。
-- landing_order: 先跑 C1–C3 会话 → 复盘 → 再决定工具入库的 change。
+- why_this_many: none: R1+R2 全部 9 章程（C1–C9）已执行完毕，产出的 88 张 BUG 卡（BUG-337–BUG-424）已全部修复归档，5 项契约缺口已各自拆出独立 issue；复盘建议的 Cordis 严格代理测试（BUG-368）、upgrade-smoke（BUG-361）与 consistency 补盲（BUG-375）均已入库，C5 SSE mock 留存 runtime/explore/ 不预建冗余抽象。
+- not_split_because: 本卡是探索战役统筹卡，不直接承载产品变更。
+- landing_order: none
+
+## 落地关联
+
+- change: none (探索战役已完结；工具入库建议中 3 项已随 BUG-361/368/375 落地，C5 mock 暂留本地按 simple-reliable-control 原则不预建单消费者框架)
+- AC1: `_backlog/_archive/issues/2026-12-02-exploratory-bug-hunt-charters.md` (`## 会话记录` R1+R2 全部 C1–C9 覆盖，证据包位于 `runtime/explore/c1..c9-*/`)
+- AC2: `_backlog/_archive/bugs/` (`BUG-337`–`BUG-424` 共 88 张全部建卡并已修归档；契约问题已分拆至 `_backlog/issues/2026-12-02-*` 与 `2026-12-03-*`)
+- AC3: `_backlog/_archive/issues/2026-12-02-exploratory-bug-hunt-charters.md` (`## 会话记录` 18 行逐一对应 `runtime/explore/` 证据包与归档卡号)
+- AC4: `checks/gates/vendor.mjs` (`vendor/dsh` 只读无脏改，隔离 `DSH_HOME`，无削弱断言)

@@ -18,7 +18,7 @@ intent: 把 2026-12-02 探索波次的缺陷按"家族 / 复写的事实 / 本�
 - **本该红的检查**：用 `openspec/methods/bug-fix.md` Step 3 的六分类
   （space / execution / type / entry / assertion / visibility）；一卡两面的取主类，副类在
   §3 说明。分类是判断，不是脚本输出；可复算项在 §6 给出命令。
-- **证据来源**：逐卡读 `## 症状` / `## 根因` / `## 本该红的检查`；`_backlog/issues/2026-12-02-exploratory-bug-hunt-charters.md`
+- **证据来源**：逐卡读 `## 症状` / `## 根因` / `## 本该红的检查`；`_backlog/_archive/issues/2026-12-02-exploratory-bug-hunt-charters.md`
   的 306–336 根因分类；`probes/analyze/escape-rate.mjs --json`；`checks/mutants/baseline.json`；
   `checks/quality/coverage-baseline.json`。
 
