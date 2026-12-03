@@ -2,84 +2,70 @@
 // Executive Concierge intake strip on `conversation.input.dock` for blank Lead sessions.
 
 import { React } from '../react.mjs';
-import { bump, createGeneration } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { BizSimMark, useDefaultWorkspaceName } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
 import { fill, tr } from '../style.mjs';
-import { clearIntakeState, intakeErrorKey, isDshDefaultWorkspacePath, useIntakeState } from './intake-actions.mjs';
+import {
+  clearIntakeState,
+  intakeErrorKey,
+  isDshDefaultWorkspacePath,
+  readHostDefaultPreset,
+  resetIntakeState,
+  setIntakeError,
+  setOptionalRemote as setIntakeOptionalRemote,
+  subscribeHostDefaultPreset,
+  useIntakeState,
+} from './intake-actions.mjs';
 
 var dismissedBySession = {};
-var resolvedHostDefaultPreset;
-var hostDefaultPending = null;
-var hostDefaultListeners = [];
-var optionalRemote = null;
-var quickstartGeneration = createGeneration();
 
 export function resetQuickstartState() {
-  bump(quickstartGeneration);
   dismissedBySession = {};
-  resolvedHostDefaultPreset = undefined;
-  hostDefaultPending = null;
-  hostDefaultListeners = [];
-  optionalRemote = null;
+  resetIntakeState();
 }
 
 export function setOptionalRemote(remote) {
-  optionalRemote = remote || null;
-  if (optionalRemote && resolvedHostDefaultPreset === undefined) {
-    readHostDefaultPreset(optionalRemote);
-  }
+  setIntakeOptionalRemote(remote);
 }
 
 onStoreReset(resetQuickstartState);
 
-function notifyDefaultResolved() {
-  var list = hostDefaultListeners.slice();
-  list.forEach(function (fn) { fn(); });
-}
-
-function readHostDefaultPreset(remote) {
-  if (resolvedHostDefaultPreset !== undefined) return resolvedHostDefaultPreset;
-  if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== 'function') return undefined;
-  if (!hostDefaultPending) {
-    var generation = quickstartGeneration.value;
-    hostDefaultPending = Promise.resolve(remote.agentPresets.list())
-      .then(function (res) {
-        if (generation !== quickstartGeneration.value) return;
-        hostDefaultPending = null;
-        var presets = res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : [];
-        var def = presets.find(function (item) { return item && item.isDefault; });
-        resolvedHostDefaultPreset = def && def.id ? String(def.id) : '';
-        notifyDefaultResolved();
-      })
-      .catch(function (err) {
-        if (generation !== quickstartGeneration.value) return;
-        hostDefaultPending = null;
-        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-          console.warn('bizsim: agentPresets default fallback', err);
-        }
-        resolvedHostDefaultPreset = '';
-        notifyDefaultResolved();
-      });
-  }
-  return undefined;
+function attachmentName(att) {
+  if (!att || typeof att !== 'object') return '';
+  if (att.file && typeof att.file.name === 'string') return att.file.name;
+  return att.name || att.filename || att.fileName || att.path || '';
 }
 
 function hasExcelAttachment(attachments, draft) {
   if (Array.isArray(attachments) && attachments.some(function (att) {
-    var name = att && (att.name || att.filename || att.fileName || att.path || '');
-    return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(name));
+    return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(attachmentName(att)));
   })) {
     return true;
   }
   return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ''));
 }
 
-function hasAnyAttachment(input, hookAttCount) {
+function hasAnyAttachment(input, resolvedAttachments, hookAttCount) {
+  if (Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0) return true;
   if (input && Array.isArray(input.attachments) && input.attachments.length > 0) return true;
   if (input && Array.isArray(input.attachmentIds) && input.attachmentIds.length > 0) return true;
   return typeof hookAttCount === 'number' && hookAttCount > 0;
+}
+
+function triggerWorkspaceSwitch(sid, onUseDefaultWorkspace) {
+  if (typeof onUseDefaultWorkspace !== 'function') return;
+  try {
+    Promise.resolve(onUseDefaultWorkspace())
+      .then(function () { clearIntakeState(sid); })
+      .catch(function (err) {
+        var msg = err && err.message ? err.message : String(err);
+        setIntakeError(sid, 'workspace-switch', msg);
+      });
+  } catch (err) {
+    var msg = err && err.message ? err.message : String(err);
+    setIntakeError(sid, 'workspace-switch', msg);
+  }
 }
 
 function renderCueBanner(props) {
@@ -89,15 +75,6 @@ function renderCueBanner(props) {
   var isDefaultWs = props.isDefaultWs;
   var defaultWsName = props.defaultWsName;
 
-  if (isDefaultWs && typeof props.onUseDefaultWorkspace === 'function') {
-    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
-      React.createElement('span', null, tr(t, 'intake.cue.defaultWorkspace')),
-      React.createElement(DshButton, {
-        variant: 'primary',
-        size: 'sm',
-        onClick: function () { props.onUseDefaultWorkspace(); },
-      }, fill(tr(t, 'intake.switchWorkspace'), { name: defaultWsName })));
-  }
   if (intake && intake.status === 'importing') {
     return React.createElement('div', { className: 'bsim-intake-cue' },
       React.createElement('span', null, tr(t, 'intake.importing')));
@@ -107,14 +84,16 @@ function renderCueBanner(props) {
     var msg = errKey === 'intake.err.generic'
       ? fill(tr(t, errKey), { detail: intake.errorMessage || '' })
       : tr(t, errKey);
+    var showSwitch = (intake.errorCode === 'dsh-default-workspace' || isDefaultWs)
+      && typeof props.onUseDefaultWorkspace === 'function';
     return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
       React.createElement('span', null, msg),
       React.createElement('div', { className: 'bsim-intake-actions' },
-        intake.errorCode === 'dsh-default-workspace' && typeof props.onUseDefaultWorkspace === 'function'
+        showSwitch
           ? React.createElement(DshButton, {
             variant: 'primary',
             size: 'sm',
-            onClick: function () { props.onUseDefaultWorkspace(); },
+            onClick: function () { triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace); },
           }, fill(tr(t, 'intake.switchWorkspace'), { name: defaultWsName }))
           : null,
         React.createElement(DshButton, {
@@ -122,6 +101,15 @@ function renderCueBanner(props) {
           size: 'sm',
           onClick: function () { clearIntakeState(sid); },
         }, tr(t, 'intake.importClear'))));
+  }
+  if (isDefaultWs && typeof props.onUseDefaultWorkspace === 'function') {
+    return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
+      React.createElement('span', null, tr(t, 'intake.cue.defaultWorkspace')),
+      React.createElement(DshButton, {
+        variant: 'primary',
+        size: 'sm',
+        onClick: function () { triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace); },
+      }, fill(tr(t, 'intake.switchWorkspace'), { name: defaultWsName })));
   }
   if (intake && intake.status === 'ready' && intake.result) {
     var res = intake.result;
@@ -137,6 +125,7 @@ function renderCueBanner(props) {
         onClick: function () { clearIntakeState(sid); },
       }, tr(t, 'intake.importClear')));
   }
+  if (props.dismissed) return null;
   if (props.excelWarn) {
     return React.createElement('div', { className: 'bsim-intake-cue bsim-intake-cue--warn' },
       React.createElement('span', null, tr(t, 'intake.cue.excelWarn')));
@@ -166,14 +155,16 @@ export function QuickstartDock(props) {
   var hookDraft = typeof props.useInput === 'function'
     ? props.useInput(function (state) { return state ? state.draft : undefined; })
     : undefined;
-  var hookAttCount = typeof props.useInput === 'function'
+  var hookAttIds = typeof props.useInput === 'function'
     ? props.useInput(function (state) {
-      if (!state) return 0;
-      if (Array.isArray(state.attachments)) return state.attachments.length;
-      if (Array.isArray(state.attachmentIds)) return state.attachmentIds.length;
-      return 0;
+      return state && Array.isArray(state.attachmentIds) ? state.attachmentIds : null;
     })
-    : 0;
+    : null;
+  var hookAttList = typeof props.useInput === 'function'
+    ? props.useInput(function (state) {
+      return state && Array.isArray(state.attachments) ? state.attachments : null;
+    })
+    : null;
   var hookPreset = typeof props.useProjection === 'function'
     ? props.useProjection('agentPreset')
     : undefined;
@@ -185,16 +176,13 @@ export function QuickstartDock(props) {
   var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 
   React.useEffect(function () {
-    var fn = function () { setTick(function (v) { return v + 1; }); };
-    hostDefaultListeners.push(fn);
-    return function () {
-      hostDefaultListeners = hostDefaultListeners.filter(function (item) { return item !== fn; });
-    };
+    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
   }, []);
 
   var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
   if (!isBlank) return null;
-  if (sid && dismissedBySession[sid]) return null;
+  var dismissed = Boolean(sid && dismissedBySession[sid]);
+  if (dismissed && !intake && !isDefaultWs) return null;
   if (view && view.data && view.data.run && !view.data.error) return null;
 
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
@@ -203,7 +191,7 @@ export function QuickstartDock(props) {
   if (typeof preset === 'string' && preset) {
     if (preset !== 'lead') return null;
   } else {
-    var remote = props.remote || (typeof props.resolveRemote === 'function' ? props.resolveRemote() : null) || optionalRemote;
+    var remote = props.remote || (typeof props.resolveRemote === 'function' ? props.resolveRemote() : null);
     var hostDef = props.hostDefaultPreset !== undefined
       ? props.hostDefaultPreset
       : readHostDefaultPreset(remote);
@@ -216,13 +204,22 @@ export function QuickstartDock(props) {
   var draft = props.input && typeof props.input.draft === 'string'
     ? props.input.draft
     : (typeof hookDraft === 'string' ? hookDraft : '');
+  var resolvedAttachments = null;
+  if (Array.isArray(hookAttIds) && hookAttIds.length > 0 && typeof props.resolveDraftAttachments === 'function') {
+    resolvedAttachments = props.resolveDraftAttachments(hookAttIds);
+  }
+  var effectiveAttachments = (Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0)
+    ? resolvedAttachments
+    : (props.input && Array.isArray(props.input.attachments) ? props.input.attachments : hookAttList);
+  var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : (Array.isArray(hookAttList) ? hookAttList.length : 0);
   var hasDraft = String(draft).trim() !== '';
-  var hasDoc = hasAnyAttachment(props.input, hookAttCount) || Boolean(intake && intake.status === 'ready');
-  var excelWarn = hasExcelAttachment(props.input && props.input.attachments, draft);
+  var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === 'ready');
+  var excelWarn = hasExcelAttachment(effectiveAttachments, draft);
   var cueNode = renderCueBanner({
     t: t,
     intake: intake,
     sid: sid,
+    dismissed: dismissed,
     isDefaultWs: isDefaultWs,
     defaultWsName: defaultWsName,
     onUseDefaultWorkspace: props.onUseDefaultWorkspace,
@@ -231,11 +228,11 @@ export function QuickstartDock(props) {
     hasDraft: hasDraft,
   });
 
-  var showEmptyGuide = !hasDraft && !hasDoc && !isDefaultWs;
+  var showEmptyGuide = !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
   if (!cueNode && !showEmptyGuide) return null;
 
   return React.createElement('section', {
-    className: 'bsim-intake-strip',
+    className: showEmptyGuide ? 'bsim-intake-strip' : 'bsim-intake-strip bsim-intake-strip--cue-only',
     'aria-label': tr(t, 'intake.title'),
   },
   cueNode,
@@ -254,7 +251,7 @@ export function QuickstartDock(props) {
             onClick: function () {
               props.onImportFolder({ sessionId: sid, workspace: cwd, inputActions: props.inputActions });
             },
-          }, dshIcon('IconFolderOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
+          }, dshIcon('IconFolderOpenOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
           : null),
       React.createElement(DshButton, {
         variant: 'ghost',

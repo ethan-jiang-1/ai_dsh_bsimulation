@@ -169,6 +169,20 @@ import { resetSettings } from './settings.mjs';
         }
         return Promise.reject(new Error(t('cases.noService')));
       };
+      var resolveHostRemote = function () {
+        if (typeof ctx.get !== 'function') return undefined;
+        var agentPresets = ctx.get('remote.agentPresets');
+        return agentPresets && typeof agentPresets.list === 'function'
+          ? { agentPresets: agentPresets }
+          : undefined;
+      };
+      var resolveDraftAttachments = function (ids) {
+        if (!Array.isArray(ids) || ids.length === 0) return [];
+        var conv = ctx.conversation || (typeof ctx.get === 'function' ? ctx.get('conversation') : undefined);
+        return conv && typeof conv.resolveDraftAttachments === 'function'
+          ? conv.resolveDraftAttachments(ids)
+          : [];
+      };
       var triggerImportFolder = function (opts) {
         return importFolderForSession(Object.assign({}, opts, { ctx: ctx, t: t }));
       };
@@ -219,6 +233,7 @@ import { resetSettings } from './settings.mjs';
           }, function (props) {
             return React.createElement(ImportFolderEntry, Object.assign({}, props, {
               t: t,
+              resolveRemote: resolveHostRemote,
               onImportFolder: triggerImportFolder,
             }));
           });
@@ -276,13 +291,6 @@ import { resetSettings } from './settings.mjs';
         });
       }, 'bizsim: input dock');
       ctx.effect(function () {
-        var resolveRemote = function () {
-          if (typeof ctx.get !== 'function') return undefined;
-          var agentPresets = ctx.get('remote.agentPresets');
-          return agentPresets && typeof agentPresets.list === 'function'
-            ? { agentPresets: agentPresets }
-            : undefined;
-        };
         return ctx.slots.inject('conversation.input.dock', function () {
           return ctx.slots.register({
             name: 'conversation.input.dock',
@@ -292,7 +300,8 @@ import { resetSettings } from './settings.mjs';
           }, function (props) {
             return React.createElement(QuickstartDock, Object.assign({}, props, {
               t: t,
-              resolveRemote: resolveRemote,
+              resolveRemote: resolveHostRemote,
+              resolveDraftAttachments: resolveDraftAttachments,
               onImportFolder: triggerImportFolder,
               onOpenCases: openCasesHub,
               onUseDefaultWorkspace: switchToDefaultWorkspace,

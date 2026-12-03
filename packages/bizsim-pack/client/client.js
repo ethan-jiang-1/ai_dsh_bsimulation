@@ -649,7 +649,8 @@ var SURFACE_CSS = [
 	".bsim-row-hover { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1); }",
 	".bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	".bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }",
-	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; }",
+	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; }",
+	".bsim-toolbar-entry { white-space: nowrap; flex-shrink: 0; }",
 	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
 	".bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }",
 	"span:has(> [data-slot=\"conversation.hero.brand.mark\"] [data-bizsim-hero-mark]) { display: contents; }",
@@ -662,6 +663,7 @@ var SURFACE_CSS = [
 	".bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }",
 	".bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }",
 	".bsim-intake-strip { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-intake-strip--cue-only { border: 0; padding: 0; background: transparent; }",
 	".bsim-intake-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }",
 	".bsim-intake-formats { flex: 1 1 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }",
 	".bsim-intake-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }",
@@ -2083,14 +2085,74 @@ function resetSettings() {
 //#region packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
 var intakeBySession = {};
 var intakeListeners = [];
+var resolvedHostDefaultPreset;
+var hostDefaultPending = null;
+var hostDefaultListeners = [];
+var optionalRemote = null;
+var hostDefaultGeneration = createGeneration();
 function notifyIntake() {
 	intakeListeners.slice().forEach(function(fn) {
 		fn();
 	});
 }
+function notifyHostDefaultResolved() {
+	hostDefaultListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
 function resetIntakeState() {
+	bump(hostDefaultGeneration);
 	intakeBySession = {};
 	intakeListeners = [];
+	resolvedHostDefaultPreset = void 0;
+	hostDefaultPending = null;
+	hostDefaultListeners = [];
+	optionalRemote = null;
+}
+function setOptionalRemote$1(remote) {
+	optionalRemote = remote || null;
+	if (optionalRemote && resolvedHostDefaultPreset === void 0) readHostDefaultPreset(optionalRemote);
+}
+function subscribeHostDefaultPreset(fn) {
+	if (typeof fn !== "function") return function() {};
+	hostDefaultListeners.push(fn);
+	return function() {
+		hostDefaultListeners = hostDefaultListeners.filter(function(item) {
+			return item !== fn;
+		});
+	};
+}
+function readHostDefaultPreset(remote) {
+	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
+	var target = remote || optionalRemote;
+	if (!target || !target.agentPresets || typeof target.agentPresets.list !== "function") return void 0;
+	if (!hostDefaultPending) {
+		var generation = hostDefaultGeneration.value;
+		hostDefaultPending = Promise.resolve(target.agentPresets.list()).then(function(res) {
+			if (generation !== hostDefaultGeneration.value) return;
+			hostDefaultPending = null;
+			var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
+				return item && item.isDefault;
+			});
+			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
+			notifyHostDefaultResolved();
+		}).catch(function(err) {
+			if (generation !== hostDefaultGeneration.value) return;
+			hostDefaultPending = null;
+			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
+			resolvedHostDefaultPreset = "";
+			notifyHostDefaultResolved();
+		});
+	}
+}
+function setIntakeError(sessionId, code, message) {
+	if (!sessionId) return;
+	intakeBySession[sessionId] = {
+		status: "error",
+		errorCode: code || "generic",
+		errorMessage: message || ""
+	};
+	notifyIntake();
 }
 onStoreReset(resetIntakeState);
 function getIntakeState(sessionId) {
@@ -2142,6 +2204,19 @@ function setSessionState(sessionId, next) {
 	if (!sessionId) return;
 	intakeBySession[sessionId] = next;
 	notifyIntake();
+}
+function insertReferenceIntoComposer(inputActions, refLine) {
+	if (!inputActions || !refLine) return;
+	if (typeof inputActions.insertText === "function") {
+		if (typeof inputActions.captureInsertion === "function") {
+			var span = inputActions.captureInsertion();
+			if (span && inputActions.insertText(refLine, span) !== false) return;
+		} else if (inputActions.insertText.length <= 1) {
+			inputActions.insertText(refLine);
+			return;
+		}
+	}
+	if (typeof inputActions.setDraft === "function") inputActions.setDraft(refLine);
 }
 /**
 * Pick an external directory via DSH native `uiWorkspace.pickDirectory()`,
@@ -2254,11 +2329,7 @@ function importFolderForSession(opts) {
 					result: data
 				});
 				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
-				if (manifestRel && inputActions) {
-					var refLine = tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n";
-					if (typeof inputActions.insertText === "function") inputActions.insertText(refLine);
-					else if (typeof inputActions.setDraft === "function") inputActions.setDraft(refLine);
-				}
+				if (manifestRel && inputActions) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
 				return {
 					ok: true,
 					result: data
@@ -2284,6 +2355,7 @@ function ImportFolderEntry(props) {
 	var t = props.t || function(k) {
 		return k;
 	};
+	var setTick = React.useState(0)[1];
 	var sid = props.sessionId || props.session && (props.session.sessionId || props.session.id) || "";
 	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
 		return sid && state && state.byId ? state.byId[sid] : null;
@@ -2295,15 +2367,28 @@ function ImportFolderEntry(props) {
 		cwd
 	}, cwd));
 	var intake = useIntakeState(sid);
+	React.useEffect(function() {
+		return subscribeHostDefaultPreset(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+	}, []);
 	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
 	if (view && view.data && view.data.run && !view.data.error) return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
-	if (typeof preset === "string" && preset && preset !== "lead") return null;
+	if (typeof preset === "string" && preset) {
+		if (preset !== "lead") return null;
+	} else if (props.hostDefaultPreset !== void 0 || props.remote || typeof props.resolveRemote === "function") {
+		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
+		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
+	}
 	if (typeof props.onImportFolder !== "function") return null;
 	var busy = Boolean(intake && intake.status === "importing");
 	return React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
+		className: "bsim-toolbar-entry",
 		disabled: busy,
 		title: tr(t, "intake.importFolder"),
 		"aria-label": tr(t, "intake.importFolder"),
@@ -2314,68 +2399,48 @@ function ImportFolderEntry(props) {
 				inputActions: props.inputActions
 			});
 		}
-	}, dshIcon("IconFolderOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
+	}, dshIcon("IconFolderOpenOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
 }
 
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/quickstart.mjs
 var dismissedBySession = {};
-var resolvedHostDefaultPreset;
-var hostDefaultPending = null;
-var hostDefaultListeners = [];
-var optionalRemote = null;
-var quickstartGeneration = createGeneration();
 function resetQuickstartState() {
-	bump(quickstartGeneration);
 	dismissedBySession = {};
-	resolvedHostDefaultPreset = void 0;
-	hostDefaultPending = null;
-	hostDefaultListeners = [];
-	optionalRemote = null;
+	resetIntakeState();
 }
 function setOptionalRemote(remote) {
-	optionalRemote = remote || null;
-	if (optionalRemote && resolvedHostDefaultPreset === void 0) readHostDefaultPreset(optionalRemote);
+	setOptionalRemote$1(remote);
 }
 onStoreReset(resetQuickstartState);
-function notifyDefaultResolved() {
-	hostDefaultListeners.slice().forEach(function(fn) {
-		fn();
-	});
-}
-function readHostDefaultPreset(remote) {
-	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
-	if (!remote || !remote.agentPresets || typeof remote.agentPresets.list !== "function") return void 0;
-	if (!hostDefaultPending) {
-		var generation = quickstartGeneration.value;
-		hostDefaultPending = Promise.resolve(remote.agentPresets.list()).then(function(res) {
-			if (generation !== quickstartGeneration.value) return;
-			hostDefaultPending = null;
-			var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
-				return item && item.isDefault;
-			});
-			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
-			notifyDefaultResolved();
-		}).catch(function(err) {
-			if (generation !== quickstartGeneration.value) return;
-			hostDefaultPending = null;
-			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
-			resolvedHostDefaultPreset = "";
-			notifyDefaultResolved();
-		});
-	}
+function attachmentName(att) {
+	if (!att || typeof att !== "object") return "";
+	if (att.file && typeof att.file.name === "string") return att.file.name;
+	return att.name || att.filename || att.fileName || att.path || "";
 }
 function hasExcelAttachment(attachments, draft) {
 	if (Array.isArray(attachments) && attachments.some(function(att) {
-		var name = att && (att.name || att.filename || att.fileName || att.path || "");
-		return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(name));
+		return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(attachmentName(att)));
 	})) return true;
 	return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ""));
 }
-function hasAnyAttachment(input, hookAttCount) {
+function hasAnyAttachment(input, resolvedAttachments, hookAttCount) {
+	if (Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0) return true;
 	if (input && Array.isArray(input.attachments) && input.attachments.length > 0) return true;
 	if (input && Array.isArray(input.attachmentIds) && input.attachmentIds.length > 0) return true;
 	return typeof hookAttCount === "number" && hookAttCount > 0;
+}
+function triggerWorkspaceSwitch(sid, onUseDefaultWorkspace) {
+	if (typeof onUseDefaultWorkspace !== "function") return;
+	try {
+		Promise.resolve(onUseDefaultWorkspace()).then(function() {
+			clearIntakeState(sid);
+		}).catch(function(err) {
+			setIntakeError(sid, "workspace-switch", err && err.message ? err.message : String(err));
+		});
+	} catch (err) {
+		setIntakeError(sid, "workspace-switch", err && err.message ? err.message : String(err));
+	}
 }
 function renderCueBanner(props) {
 	var t = props.t;
@@ -2383,22 +2448,16 @@ function renderCueBanner(props) {
 	var sid = props.sid;
 	var isDefaultWs = props.isDefaultWs;
 	var defaultWsName = props.defaultWsName;
-	if (isDefaultWs && typeof props.onUseDefaultWorkspace === "function") return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, tr(t, "intake.cue.defaultWorkspace")), React.createElement(DshButton, {
-		variant: "primary",
-		size: "sm",
-		onClick: function() {
-			props.onUseDefaultWorkspace();
-		}
-	}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })));
 	if (intake && intake.status === "importing") return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, "intake.importing")));
 	if (intake && intake.status === "error") {
 		var errKey = intakeErrorKey(intake.errorCode);
 		var msg = errKey === "intake.err.generic" ? fill(tr(t, errKey), { detail: intake.errorMessage || "" }) : tr(t, errKey);
-		return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, msg), React.createElement("div", { className: "bsim-intake-actions" }, intake.errorCode === "dsh-default-workspace" && typeof props.onUseDefaultWorkspace === "function" ? React.createElement(DshButton, {
+		var showSwitch = (intake.errorCode === "dsh-default-workspace" || isDefaultWs) && typeof props.onUseDefaultWorkspace === "function";
+		return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, msg), React.createElement("div", { className: "bsim-intake-actions" }, showSwitch ? React.createElement(DshButton, {
 			variant: "primary",
 			size: "sm",
 			onClick: function() {
-				props.onUseDefaultWorkspace();
+				triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace);
 			}
 		}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })) : null, React.createElement(DshButton, {
 			variant: "ghost",
@@ -2408,6 +2467,13 @@ function renderCueBanner(props) {
 			}
 		}, tr(t, "intake.importClear"))));
 	}
+	if (isDefaultWs && typeof props.onUseDefaultWorkspace === "function") return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, tr(t, "intake.cue.defaultWorkspace")), React.createElement(DshButton, {
+		variant: "primary",
+		size: "sm",
+		onClick: function() {
+			triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace);
+		}
+	}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })));
 	if (intake && intake.status === "ready" && intake.result) {
 		var res = intake.result;
 		var sum = res.summary || {};
@@ -2425,6 +2491,7 @@ function renderCueBanner(props) {
 			}
 		}, tr(t, "intake.importClear")));
 	}
+	if (props.dismissed) return null;
 	if (props.excelWarn) return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--warn" }, React.createElement("span", null, tr(t, "intake.cue.excelWarn")));
 	if (props.hasDoc && !props.hasDraft) return React.createElement("div", { className: "bsim-intake-cue bsim-intake-cue--ready" }, React.createElement("span", null, tr(t, "intake.cue.docReady")));
 	if (props.hasDraft && !props.hasDoc) return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, "intake.cue.ideaOnly")));
@@ -2442,12 +2509,12 @@ function QuickstartDock(props) {
 	var hookDraft = typeof props.useInput === "function" ? props.useInput(function(state) {
 		return state ? state.draft : void 0;
 	}) : void 0;
-	var hookAttCount = typeof props.useInput === "function" ? props.useInput(function(state) {
-		if (!state) return 0;
-		if (Array.isArray(state.attachments)) return state.attachments.length;
-		if (Array.isArray(state.attachmentIds)) return state.attachmentIds.length;
-		return 0;
-	}) : 0;
+	var hookAttIds = typeof props.useInput === "function" ? props.useInput(function(state) {
+		return state && Array.isArray(state.attachmentIds) ? state.attachmentIds : null;
+	}) : null;
+	var hookAttList = typeof props.useInput === "function" ? props.useInput(function(state) {
+		return state && Array.isArray(state.attachments) ? state.attachments : null;
+	}) : null;
 	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
 	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
 	var view = useProjection(cwdKey({
@@ -2458,37 +2525,37 @@ function QuickstartDock(props) {
 	var isDefaultWs = isDshDefaultWorkspacePath(cwd);
 	var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 	React.useEffect(function() {
-		var fn = function() {
+		return subscribeHostDefaultPreset(function() {
 			setTick(function(v) {
 				return v + 1;
 			});
-		};
-		hostDefaultListeners.push(fn);
-		return function() {
-			hostDefaultListeners = hostDefaultListeners.filter(function(item) {
-				return item !== fn;
-			});
-		};
+		});
 	}, []);
 	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
-	if (sid && dismissedBySession[sid]) return null;
+	var dismissed = Boolean(sid && dismissedBySession[sid]);
+	if (dismissed && !intake && !isDefaultWs) return null;
 	if (view && view.data && view.data.run && !view.data.error) return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	if (typeof preset === "string" && preset) {
 		if (preset !== "lead") return null;
 	} else {
-		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null) || optionalRemote;
+		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
 		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
 	}
 	if (!Boolean(props.inputActions && typeof props.inputActions.setDraft === "function")) return null;
 	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
+	var resolvedAttachments = null;
+	if (Array.isArray(hookAttIds) && hookAttIds.length > 0 && typeof props.resolveDraftAttachments === "function") resolvedAttachments = props.resolveDraftAttachments(hookAttIds);
+	var effectiveAttachments = Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0 ? resolvedAttachments : props.input && Array.isArray(props.input.attachments) ? props.input.attachments : hookAttList;
+	var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : Array.isArray(hookAttList) ? hookAttList.length : 0;
 	var hasDraft = String(draft).trim() !== "";
-	var hasDoc = hasAnyAttachment(props.input, hookAttCount) || Boolean(intake && intake.status === "ready");
-	var excelWarn = hasExcelAttachment(props.input && props.input.attachments, draft);
+	var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === "ready");
+	var excelWarn = hasExcelAttachment(effectiveAttachments, draft);
 	var cueNode = renderCueBanner({
 		t,
 		intake,
 		sid,
+		dismissed,
 		isDefaultWs,
 		defaultWsName,
 		onUseDefaultWorkspace: props.onUseDefaultWorkspace,
@@ -2496,10 +2563,10 @@ function QuickstartDock(props) {
 		hasDoc,
 		hasDraft
 	});
-	var showEmptyGuide = !hasDraft && !hasDoc && !isDefaultWs;
+	var showEmptyGuide = !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
 	if (!cueNode && !showEmptyGuide) return null;
 	return React.createElement("section", {
-		className: "bsim-intake-strip",
+		className: showEmptyGuide ? "bsim-intake-strip" : "bsim-intake-strip bsim-intake-strip--cue-only",
 		"aria-label": tr(t, "intake.title")
 	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-row" }, React.createElement("div", { className: "bsim-intake-formats" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.singleHint")), typeof props.onImportFolder === "function" ? React.createElement("span", null, tr(t, "intake.folderHint")) : null, typeof props.onImportFolder === "function" ? React.createElement(DshButton, {
 		variant: "outline",
@@ -2511,7 +2578,7 @@ function QuickstartDock(props) {
 				inputActions: props.inputActions
 			});
 		}
-	}, dshIcon("IconFolderOutlineRegular", { size: 13 }) || null, tr(t, "intake.importFolder")) : null), React.createElement(DshButton, {
+	}, dshIcon("IconFolderOpenOutlineRegular", { size: 13 }) || null, tr(t, "intake.importFolder")) : null), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		"aria-label": tr(t, "quickstart.dismiss"),
@@ -7050,6 +7117,16 @@ function apply(ctx) {
 		if (uiWorkspace && typeof uiWorkspace.pickDirectory === "function") return chooseProject(ctx);
 		return Promise.reject(new Error(t("cases.noService")));
 	};
+	var resolveHostRemote = function() {
+		if (typeof ctx.get !== "function") return void 0;
+		var agentPresets = ctx.get("remote.agentPresets");
+		return agentPresets && typeof agentPresets.list === "function" ? { agentPresets } : void 0;
+	};
+	var resolveDraftAttachments = function(ids) {
+		if (!Array.isArray(ids) || ids.length === 0) return [];
+		var conv = ctx.conversation || (typeof ctx.get === "function" ? ctx.get("conversation") : void 0);
+		return conv && typeof conv.resolveDraftAttachments === "function" ? conv.resolveDraftAttachments(ids) : [];
+	};
 	var triggerImportFolder = function(opts) {
 		return importFolderForSession(Object.assign({}, opts, {
 			ctx,
@@ -7114,6 +7191,7 @@ function apply(ctx) {
 			}, function(props) {
 				return React.createElement(ImportFolderEntry, Object.assign({}, props, {
 					t,
+					resolveRemote: resolveHostRemote,
 					onImportFolder: triggerImportFolder
 				}));
 			});
@@ -7178,11 +7256,6 @@ function apply(ctx) {
 		});
 	}, "bizsim: input dock");
 	ctx.effect(function() {
-		var resolveRemote = function() {
-			if (typeof ctx.get !== "function") return void 0;
-			var agentPresets = ctx.get("remote.agentPresets");
-			return agentPresets && typeof agentPresets.list === "function" ? { agentPresets } : void 0;
-		};
 		return ctx.slots.inject("conversation.input.dock", function() {
 			return ctx.slots.register({
 				name: "conversation.input.dock",
@@ -7192,7 +7265,8 @@ function apply(ctx) {
 			}, function(props) {
 				return React.createElement(QuickstartDock, Object.assign({}, props, {
 					t,
-					resolveRemote,
+					resolveRemote: resolveHostRemote,
+					resolveDraftAttachments,
 					onImportFolder: triggerImportFolder,
 					onOpenCases: openCasesHub,
 					onUseDefaultWorkspace: switchToDefaultWorkspace

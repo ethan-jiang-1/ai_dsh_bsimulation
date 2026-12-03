@@ -9,7 +9,7 @@ import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
-import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
+import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { hooksRuntime } from '../helpers/client-hooks.mjs';
 import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
@@ -450,4 +450,292 @@ test('Lead preset & start skill support substantive-intake goal start, bsim inge
   assert.match(start, /ask_user_question/);
   assert.match(start, /2[–-]3|2-3/);
   assert.match(start, /3 (?:plain-language )?questions|最多 3 个/);
+});
+
+test('importFolderForSession passes TokenSpan from captureInsertion to DSH insertText and falls back to setDraft when rejected', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 201,
+      async json() {
+        return {
+          inboxId: '_inbox-span',
+          inboxRel: 'runs/_inbox-span',
+          manifestRel: 'runs/_inbox-span/manifest.json',
+          bpRel: 'runs/_inbox-span/BP.md',
+          mode: 'directory',
+          sourceName: 'bp-pack',
+          summary: { total: 1, converted: 1, scannedPdf: 0, skipped: 0 },
+          warnings: [],
+          files: [],
+        };
+      },
+    });
+    const ctx = { get: (name) => (name === 'uiWorkspace' ? { pickDirectory: async () => '/ext/bp-pack' } : null) };
+    const inserted = [];
+    const drafts = [];
+    // Real DSH InputFacade.insertText(text, span) reads span.draftRev and throws if span is undefined!
+    const dshInputActions = {
+      captureInsertion: () => ({ start: 0, end: 0, draftRev: 7 }),
+      insertText: (text, span) => {
+        if (span.draftRev !== 7) return false;
+        inserted.push({ text, span });
+        return true;
+      },
+      setDraft: (text) => drafts.push(text),
+    };
+    const res = await importFolderForSession({
+      ctx,
+      sessionId: 's-span-ok',
+      workspace: '/ws/bizsim',
+      inputActions: dshInputActions,
+      t: (k) => ZH[k] ?? k,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(getIntakeState('s-span-ok')?.status, 'ready');
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0].span.draftRev, 7);
+    assert.match(inserted[0].text, /runs\/_inbox-span\/manifest\.json/);
+    assert.equal(drafts.length, 0);
+
+    // When insertText rejects (stale rev -> returns false), fall back cleanly to setDraft
+    const rejectedDrafts = [];
+    const staleActions = {
+      captureInsertion: () => ({ start: 0, end: 0, draftRev: 1 }),
+      insertText: (_text, span) => {
+        if (typeof span?.draftRev !== 'number') throw new TypeError('missing span.draftRev');
+        return false;
+      },
+      setDraft: (text) => rejectedDrafts.push(text),
+    };
+    const resFallback = await importFolderForSession({
+      ctx,
+      sessionId: 's-span-fallback',
+      workspace: '/ws/bizsim',
+      inputActions: staleActions,
+      t: (k) => ZH[k] ?? k,
+    });
+    assert.equal(resFallback.ok, true);
+    assert.equal(getIntakeState('s-span-fallback')?.status, 'ready');
+    assert.equal(rejectedDrafts.length, 1);
+    assert.match(rejectedDrafts[0], /runs\/_inbox-span\/manifest\.json/);
+  } finally {
+    globalThis.fetch = origFetch;
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to show Excel warning instead of docReady', () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag' }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const inputActions = { setDraft: () => {} };
+    const excelTree = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-dsh-xlsx',
+      session: { id: 's-dsh-xlsx', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      useInput: (sel) => sel({ draft: '', attachmentIds: ['att-xlsx-1'] }),
+      resolveDraftAttachments: (ids) => ids.map((id) => ({ kind: 'file', id, file: { name: 'budget-2026.xlsx' } })),
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    assert.match(textOf(excelTree), /Excel/);
+    assert.doesNotMatch(textOf(excelTree), /材料已就位/);
+
+    // Boundary: PDF resolved via attachmentIds still shows docReady cue
+    const pdfTree = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-dsh-pdf',
+      session: { id: 's-dsh-pdf', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      useInput: (sel) => sel({ draft: '', attachmentIds: ['att-pdf-1'] }),
+      resolveDraftAttachments: (ids) => ids.map((id) => ({ kind: 'file', id, file: { name: 'business-plan.pdf' } })),
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    assert.match(textOf(pdfTree), /材料已就位|2–3 个关键决策角度/);
+  } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('QuickstartDock still renders folder import feedback cues after idle guide is dismissed', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag' }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const inputActions = { setDraft: () => {} };
+    const baseProps = {
+      t,
+      sessionId: 's-dismiss-fb',
+      session: { id: 's-dismiss-fb', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      input: { draft: '' },
+      inputActions,
+      onImportFolder: () => {},
+    };
+    const initial = renderFull(runtime.render(QuickstartDock, baseProps));
+    const dismissBtn = findAll(initial, (n) => n.type === 'button' && n.props?.['aria-label'] === ZH['quickstart.dismiss'])[0];
+    assert.ok(dismissBtn);
+    dismissBtn.props.onClick();
+
+    // Idle state after dismiss stays hidden
+    assert.equal(renderFull(runtime.render(QuickstartDock, baseProps)), null);
+
+    // Triggering folder import from ImportFolderEntry must surface error/ready cue despite dismiss!
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 400,
+      async json() { return { code: 'all_scanned_pdf', error: 'scanned pdf' }; },
+    });
+    const ctx = { get: (name) => (name === 'uiWorkspace' ? { pickDirectory: async () => '/ext/scans' } : null) };
+    await importFolderForSession({ ctx, sessionId: 's-dismiss-fb', workspace: '/ws/bizsim', inputActions, t });
+
+    const afterErr = renderFull(runtime.render(QuickstartDock, baseProps));
+    assert.ok(afterErr, 'folder import error cue must stay visible even after idle guide was dismissed');
+    assert.match(textOf(afterErr), /扫描件|PDF/);
+    // Idle empty-guide row remains hidden
+    assert.equal(findAll(afterErr, (n) => n.props?.className === 'bsim-intake-row').length, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, nowrap toolbar class, and cue-only container without double border', () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  try {
+    const usedIcons = [];
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', className: props.className, 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag' }, props.children),
+      IconFolderOpenOutlineRegular: (props) => {
+        usedIcons.push('IconFolderOpenOutlineRegular');
+        return runtime.React.createElement('svg', { 'data-icon': 'folder-open', width: props?.size });
+      },
+      IconCloseOutlineRegular: () => runtime.React.createElement('svg', { 'data-icon': 'close' }),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const inputActions = { setDraft: () => {} };
+
+    const emptyTree = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-icons',
+      session: { id: 's-icons', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      input: { draft: '' },
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    const entryTree = renderFull(runtime.render(ImportFolderEntry, {
+      t,
+      sessionId: 's-icons',
+      session: { id: 's-icons', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    assert.equal(findAll(emptyTree, (n) => n.props?.['data-icon'] === 'folder-open').length, 1, 'QuickstartDock must render valid DSH folder icon');
+    assert.equal(findAll(entryTree, (n) => n.props?.['data-icon'] === 'folder-open').length, 1, 'ImportFolderEntry must render valid DSH folder icon');
+    assert.match(String(entryTree?.props?.className ?? ''), /\bbsim-toolbar-entry\b/);
+
+    // Cue-only QuickstartDock uses cue-only modifier so it does not double-border
+    const cueOnlyTree = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-cue-only',
+      session: { id: 's-cue-only', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      input: { draft: '我想开连锁餐饮' },
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    assert.match(String(cueOnlyTree?.props?.className ?? ''), /\bbsim-intake-strip--cue-only\b/);
+    const shellSrc = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/shell.mjs'), 'utf8');
+    assert.match(shellSrc, /\.bsim-toolbar-entry\b[^}]*white-space:\s*nowrap/);
+    assert.match(shellSrc, /\.bsim-intake-strip--cue-only\b[^}]*border:\s*0/);
+  } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('ImportFolderEntry enforces host default preset gate and QuickstartDock surfaces rejected workspace switch errors', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag' }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const inputActions = { setDraft: () => {} };
+
+    // Blank session with no explicit preset on a non-Lead host default must NOT render ImportFolderEntry
+    const hiddenEntry = renderFull(runtime.render(ImportFolderEntry, {
+      t,
+      sessionId: 's-nonlead-default',
+      session: { id: 's-nonlead-default', blank: true, cwd: '/ws/bizsim' },
+      hostDefaultPreset: 'analyst',
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    assert.equal(hiddenEntry, null, 'ImportFolderEntry must stay hidden when host default preset is not lead');
+
+    // Rejected onUseDefaultWorkspace must be caught and recorded in session intake state without unhandled rejection
+    let unhandled = 0;
+    const onUnhandled = () => { unhandled += 1; };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const wsTree = renderFull(runtime.render(QuickstartDock, {
+        t,
+        sessionId: 's-ws-fail',
+        session: { id: 's-ws-fail', blank: true, cwd: '/ext/deepseek-harness/default-workspace', projectionValues: { agentPreset: 'lead' } },
+        input: { draft: '' },
+        inputActions,
+        onUseDefaultWorkspace: () => Promise.reject(new Error('workspace creation denied')),
+      }));
+      const switchBtn = findAll(wsTree, (n) => n.type === 'button')[0];
+      assert.ok(switchBtn);
+      switchBtn.props.onClick();
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(unhandled, 0, 'rejected workspace switch must not cause unhandledRejection');
+      assert.equal(getIntakeState('s-ws-fail')?.status, 'error');
+      assert.match(String(getIntakeState('s-ws-fail')?.errorMessage ?? ''), /workspace creation denied/);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
 });

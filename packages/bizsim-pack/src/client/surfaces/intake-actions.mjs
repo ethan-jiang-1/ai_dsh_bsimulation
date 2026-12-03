@@ -2,21 +2,90 @@
 // Session-scoped folder import state + DSH native pickDirectory() -> POST /bizsim/intake/import bridge.
 
 import { React } from '../react.mjs';
+import { bump, createGeneration } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
 
 var intakeBySession = {};
 var intakeListeners = [];
+var resolvedHostDefaultPreset;
+var hostDefaultPending = null;
+var hostDefaultListeners = [];
+var optionalRemote = null;
+var hostDefaultGeneration = createGeneration();
 
 function notifyIntake() {
   var list = intakeListeners.slice();
   list.forEach(function (fn) { fn(); });
 }
 
+function notifyHostDefaultResolved() {
+  var list = hostDefaultListeners.slice();
+  list.forEach(function (fn) { fn(); });
+}
+
 export function resetIntakeState() {
+  bump(hostDefaultGeneration);
   intakeBySession = {};
   intakeListeners = [];
+  resolvedHostDefaultPreset = undefined;
+  hostDefaultPending = null;
+  hostDefaultListeners = [];
+  optionalRemote = null;
+}
+
+export function setOptionalRemote(remote) {
+  optionalRemote = remote || null;
+  if (optionalRemote && resolvedHostDefaultPreset === undefined) {
+    readHostDefaultPreset(optionalRemote);
+  }
+}
+
+export function subscribeHostDefaultPreset(fn) {
+  if (typeof fn !== 'function') return function () {};
+  hostDefaultListeners.push(fn);
+  return function () {
+    hostDefaultListeners = hostDefaultListeners.filter(function (item) { return item !== fn; });
+  };
+}
+
+export function readHostDefaultPreset(remote) {
+  if (resolvedHostDefaultPreset !== undefined) return resolvedHostDefaultPreset;
+  var target = remote || optionalRemote;
+  if (!target || !target.agentPresets || typeof target.agentPresets.list !== 'function') return undefined;
+  if (!hostDefaultPending) {
+    var generation = hostDefaultGeneration.value;
+    hostDefaultPending = Promise.resolve(target.agentPresets.list())
+      .then(function (res) {
+        if (generation !== hostDefaultGeneration.value) return;
+        hostDefaultPending = null;
+        var presets = res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : [];
+        var def = presets.find(function (item) { return item && item.isDefault; });
+        resolvedHostDefaultPreset = def && def.id ? String(def.id) : '';
+        notifyHostDefaultResolved();
+      })
+      .catch(function (err) {
+        if (generation !== hostDefaultGeneration.value) return;
+        hostDefaultPending = null;
+        if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+          console.warn('bizsim: agentPresets default fallback', err);
+        }
+        resolvedHostDefaultPreset = '';
+        notifyHostDefaultResolved();
+      });
+  }
+  return undefined;
+}
+
+export function setIntakeError(sessionId, code, message) {
+  if (!sessionId) return;
+  intakeBySession[sessionId] = {
+    status: 'error',
+    errorCode: code || 'generic',
+    errorMessage: message || '',
+  };
+  notifyIntake();
 }
 
 onStoreReset(resetIntakeState);
@@ -74,6 +143,22 @@ function setSessionState(sessionId, next) {
   if (!sessionId) return;
   intakeBySession[sessionId] = next;
   notifyIntake();
+}
+
+function insertReferenceIntoComposer(inputActions, refLine) {
+  if (!inputActions || !refLine) return;
+  if (typeof inputActions.insertText === 'function') {
+    if (typeof inputActions.captureInsertion === 'function') {
+      var span = inputActions.captureInsertion();
+      if (span && inputActions.insertText(refLine, span) !== false) return;
+    } else if (inputActions.insertText.length <= 1) {
+      inputActions.insertText(refLine);
+      return;
+    }
+  }
+  if (typeof inputActions.setDraft === 'function') {
+    inputActions.setDraft(refLine);
+  }
 }
 
 /**
@@ -138,11 +223,7 @@ export function importFolderForSession(opts) {
           var manifestRel = typeof data.manifestRel === 'string' ? data.manifestRel : '';
           if (manifestRel && inputActions) {
             var refLine = tr(t, 'intake.importRefPrefix') + ' ' + manifestRel + '\n';
-            if (typeof inputActions.insertText === 'function') {
-              inputActions.insertText(refLine);
-            } else if (typeof inputActions.setDraft === 'function') {
-              inputActions.setDraft(refLine);
-            }
+            insertReferenceIntoComposer(inputActions, refLine);
           }
           return { ok: true, result: data };
         });
@@ -157,6 +238,8 @@ export function importFolderForSession(opts) {
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
 export function ImportFolderEntry(props) {
   var t = props.t || function (k) { return k; };
+  var tickState = React.useState(0);
+  var setTick = tickState[1];
   var sid = props.sessionId || (props.session && (props.session.sessionId || props.session.id)) || '';
   var hookSession = typeof props.useSessions === 'function'
     ? props.useSessions(function (state) {
@@ -170,19 +253,30 @@ export function ImportFolderEntry(props) {
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
   var intake = useIntakeState(sid);
 
+  React.useEffect(function () {
+    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+  }, []);
+
   var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
   if (!isBlank) return null;
   if (view && view.data && view.data.run && !view.data.error) return null;
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
-  if (typeof preset === 'string' && preset && preset !== 'lead') return null;
+  if (typeof preset === 'string' && preset) {
+    if (preset !== 'lead') return null;
+  } else if (props.hostDefaultPreset !== undefined || props.remote || typeof props.resolveRemote === 'function') {
+    var remote = props.remote || (typeof props.resolveRemote === 'function' ? props.resolveRemote() : null);
+    var hostDef = props.hostDefaultPreset !== undefined ? props.hostDefaultPreset : readHostDefaultPreset(remote);
+    if (hostDef !== 'lead') return null;
+  }
   if (typeof props.onImportFolder !== 'function') return null;
 
   var busy = Boolean(intake && intake.status === 'importing');
   return React.createElement(DshButton, {
     variant: 'ghost',
     size: 'sm',
+    className: 'bsim-toolbar-entry',
     disabled: busy,
     title: tr(t, 'intake.importFolder'),
     'aria-label': tr(t, 'intake.importFolder'),
@@ -194,6 +288,6 @@ export function ImportFolderEntry(props) {
       });
     },
   },
-  dshIcon('IconFolderOutlineRegular', { size: 14 }) || null,
+  dshIcon('IconFolderOpenOutlineRegular', { size: 14 }) || null,
   React.createElement('span', null, tr(t, busy ? 'intake.importing' : 'intake.importFolderShort')));
 }
