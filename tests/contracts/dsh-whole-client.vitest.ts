@@ -239,6 +239,18 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
 
       const initialText = document.body.textContent ?? '';
       expect(initialText).toContain('BizSim');
+      // Blank-session Hero mounts BizSimHeroMark in conversation.hero.brand.mark and injects the sibling hide rule,
+      // while sidebar brand slots keep BizSimMark + BizSim without hero headline leakage.
+      const sidebarMarkSlot = document.querySelector('[data-slot="sidebar.brand.mark"]');
+      const sidebarNameSlot = document.querySelector('[data-slot="sidebar.brand.name"]');
+      expect(sidebarMarkSlot?.querySelector('[data-bizsim-hero-mark]')).toBeNull();
+      expect(sidebarNameSlot?.textContent ?? '').toBe('BizSim');
+      const heroSlot = document.querySelector('[data-slot="conversation.hero.brand.mark"]');
+      expect(heroSlot).toBeTruthy();
+      expect(heroSlot?.querySelector('[data-bizsim-hero-mark]')).toBeTruthy();
+      expect(heroSlot?.textContent ?? '').toContain('Business Simulation');
+      const surfaceStyle = document.getElementById('bizsim-surface')?.textContent ?? '';
+      expect(surfaceStyle).toContain('[data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]');
       // None of the 4 disabled UI chrome entries appear in the sidebar DOM.
       expect(initialText).not.toContain('Plugins');
       expect(initialText).not.toContain('Automations');
@@ -254,6 +266,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         4000,
         'Chinese locale DOM update (案件)',
       );
+      expect(document.querySelector('[data-slot="conversation.hero.brand.mark"]')?.textContent ?? '').toContain('商业推演工作台');
       expect(ctx.locale.bind('bizsim')('brief.title')).toBe('决策简报');
       const zhText = document.body.textContent ?? '';
       expect(zhText).not.toContain('brief.title');

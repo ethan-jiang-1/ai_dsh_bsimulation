@@ -38,7 +38,7 @@ no tab label is a literal.
 | `settings.mjs` | run-settings cache, save queue, locale handoff |
 | `primitives.mjs` | small components shared by the surfaces |
 | `shell.mjs` | `CockpitShell`, `SHELL`, and the surface CSS |
-| `helpers.mjs` | time, ask fold, tone, brand marks |
+| `helpers.mjs` | time, ask fold, tone, sidebar & hero brand marks (`BizSimHeroMark`) |
 | `surfaces/brief.mjs` | Brief surface, humanized `briefNotReady`, and Decision Studio re-exports |
 | `surfaces/charts.mjs` | token-native SVG sensitivity tornado, coverage bar, expert spectrum, and `HoverCard` chips |
 | `surfaces/decision-studio.mjs` | multi-column Decision Studio main view and local read-only What-If lab |

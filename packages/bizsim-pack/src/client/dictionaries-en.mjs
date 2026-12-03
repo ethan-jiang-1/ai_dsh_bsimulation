@@ -395,4 +395,5 @@ export var EN = {
       'docActions.copied': 'Copied',
       'docActions.copyFailed': 'Failed',
       'docActions.emptyFinal': 'No one-pager summary available',
+      'hero.headline': 'Business Simulation', 'hero.badge': 'BizSim',
     };

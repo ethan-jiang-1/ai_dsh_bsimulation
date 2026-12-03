@@ -6,6 +6,12 @@ and the tarball name.
 
 ## Unreleased
 
+- **The blank-session hero displays BizSim's bilingual headline and badge.**
+  `conversation.hero.brand.mark` mounts `BizSimHeroMark` (`商业推演工作台` /
+  `Business Simulation` + `BizSim`), while `[data-slot="conversation.hero.brand.mark"]`
+  anchor CSS hides DSH's adjacent default `探索未至之境 预览版` (`Into the Unknown`
+  `Preview`) without modifying `vendor/dsh`. Unloading restores the host fallback.
+  Card: `2026-12-03-hero-brand-headline`.
 - **The conversation opens in compact work details.** The bundle sets the
   `ui-chat` row's `transcriptView: compact` as a base, the same layer as the
   Chinese locale base: completed Turns fold, step titles show no command or path

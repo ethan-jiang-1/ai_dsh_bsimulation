@@ -91,7 +91,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d94"></a>D94 | User owns profile; setup records it (D97) | [h](decision-homes.md#d94) |
 | <a id="d95"></a>D95 | Data card: one fact per row; single authority | [h](decision-homes.md#d95) |
 | <a id="d96"></a>D96 | Five gates, three tracks; frontmatter state | [h](decision-homes.md#d96) |
-| <a id="d97"></a>D97 | Setup creates bare web profile if missing, needs pack | [h](decision-homes.md#d97) |
+| <a id="d97"></a>D97 | Setup creates bare web profile, needs pack | [h](decision-homes.md#d97) |
 | <a id="d98"></a>D98 | Bounded tested `engines.dsh` range | [h](decision-homes.md#d98) |
 | <a id="d99"></a>D99 | Host owns patch; only `uninstall --legacy-rows` | [h](decision-homes.md#d99) |
 | <a id="d100"></a>D100 | Official Agent Teams refused; no AT rows | [h](decision-homes.md#d100) |
@@ -104,15 +104,15 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d109"></a>D109 | `pack-install` proves install; trace takes `gate:` | [h](decision-homes.md#d109) |
 | <a id="d110"></a>D110 | No unused locals/params; prefix `_name` | [h](decision-homes.md#d110) |
 | <a id="d111"></a>D111 | Host pin rc.5; `engines.dsh` follows | [h](decision-homes.md#d111) |
-| <a id="d112"></a>D112 | Native launch order; `gui.sh` adds no 4th path | [h](decision-homes.md#d112) |
-| <a id="d113"></a>D113 | Root README = product entry; manual = complete | [h](decision-homes.md#d113) |
-| <a id="d114"></a>D114 | R&D = L0–L3; L4 human walkthrough = release | [h](decision-homes.md#d114) |
-| <a id="d115"></a>D115 | Fixed subagent tools (depth 1); no AT rows | [h](decision-homes.md#d115) |
-| <a id="d116"></a>D116 | One run goal on turn 1; publish/H0-stop ends | [h](decision-homes.md#d116) |
-| <a id="d117"></a>D117 | Bundle sets `locale.preference: zh`; user wins | [h](decision-homes.md#d117) |
-| <a id="d118"></a>D118 | Run records `zh`/`en`; headings stay English | [h](decision-homes.md#d118) |
-| <a id="d119"></a>D119 | `state.session_id` records creating session | [h](decision-homes.md#d119) |
-| <a id="d120"></a>D120 | `--language` > run-settings `locale` > `zh` | [h](decision-homes.md#d120) |
+| <a id="d112"></a>D112 | Native launch order; `gui.sh` adds no 4th | [h](decision-homes.md#d112) |
+| <a id="d113"></a>D113 | Root README = entry; manual = complete | [h](decision-homes.md#d113) |
+| <a id="d114"></a>D114 | R&D = L0–L3; L4 walkthrough = release | [h](decision-homes.md#d114) |
+| <a id="d115"></a>D115 | Fixed subagent tools (depth 1); no AT | [h](decision-homes.md#d115) |
+| <a id="d116"></a>D116 | One goal on turn 1; publish/H0-stop ends | [h](decision-homes.md#d116) |
+| <a id="d117"></a>D117 | Bundle `locale.preference: zh`; user wins | [h](decision-homes.md#d117) |
+| <a id="d118"></a>D118 | Run records `zh`/`en`; headings stay en | [h](decision-homes.md#d118) |
+| <a id="d119"></a>D119 | `state.session_id` tracks creating session | [h](decision-homes.md#d119) |
+| <a id="d120"></a>D120 | `--language` > run-settings > `zh` | [h](decision-homes.md#d120) |
 | <a id="d121"></a>D121 | Single `POSTURE_MAP`; `custom` = enum + note | [h](decision-homes.md#d121) |
 | <a id="d122"></a>D122 | `session_id` owns run; new driver = new case | [h](decision-homes.md#d122) |
 | <a id="d123"></a>D123 | H0 human stop completes goal without a case | [h](decision-homes.md#d123) |
@@ -123,7 +123,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d128"></a>D128 | Client is ES module graph; `client.js` built | [h](decision-homes.md#d128) |
 | <a id="d129"></a>D129 | Non-overlapping suffixes; `.test.mjs` in checks | [h](decision-homes.md#d129) |
 | <a id="d130"></a>D130 | Model-visible surface = tarball snapshot | [h](decision-homes.md#d130) |
-| <a id="d131"></a>D131 | P0/P1 answer `本该红的检查` + named regression | [h](decision-homes.md#d131) |
+| <a id="d131"></a>D131 | P0/P1 need `本该红的检查` + regression | [h](decision-homes.md#d131) |
 | <a id="d132"></a>D132 | Per-file uncovered ledger ratchets down only | [h](decision-homes.md#d132) |
 | <a id="d133"></a>D133 | Lane SSOT = `testing.md` + `lanes.mjs` | [h](decision-homes.md#d133) |
 | <a id="d134"></a>D134 | Projected Lead fixture replayed keylessly | [h](decision-homes.md#d134) |
@@ -134,16 +134,17 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d139"></a>D139 | Fail-closed grammar + contained writes G17–G20 | [h](decision-homes.md#d139) |
 | <a id="d141"></a>D141 | Faces: `checks`=judge, `probes`=show, `tools`=act | [h](decision-homes.md#d141) |
 | <a id="d142"></a>D142 | Surface positioning + redirect ledger gated | [h](decision-homes.md#d142) |
-| <a id="d143"></a>D143 | Entries have shebangs; one writer per artifact | [h](decision-homes.md#d143) |
-| <a id="d144"></a>D144 | Fresh home inherits missing creds once | [h](decision-homes.md#d144) |
+| <a id="d143"></a>D143 | Entries have shebangs; 1 writer/artifact | [h](decision-homes.md#d143) |
+| <a id="d144"></a>D144 | Fresh home inherits missing creds | [h](decision-homes.md#d144) |
 | <a id="d145"></a>D145 | One UI entry: new session + pasted BP | [h](decision-homes.md#d145) |
-| <a id="d146"></a>D146 | 4-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
-| <a id="d147"></a>D147 | Profile Cordis config sets default workspace | [h](decision-homes.md#d147) |
-| <a id="d148"></a>D148 | Explore top; demote defense to real DSH seam | [h](decision-homes.md#d148) |
-| <a id="d149"></a>D149 | 5-rung ladder; changes log failure/lane/rung | [h](decision-homes.md#d149) |
+| <a id="d146"></a>D146 | 4-quadrant `docs/`; methods in `openspec/` | [h](decision-homes.md#d146) |
+| <a id="d147"></a>D147 | Profile config sets default workspace | [h](decision-homes.md#d147) |
+| <a id="d148"></a>D148 | Explore top; demote to real DSH seam | [h](decision-homes.md#d148) |
+| <a id="d149"></a>D149 | 5-rung ladder; changes log failure/lane | [h](decision-homes.md#d149) |
 | <a id="d150"></a>D150 | 5-domain 17-cap specs, 0-ratchet | [h](decision-homes.md#d150) |
-| <a id="d151"></a>D151 | Bundle sets `ui-chat: compact`; profile/user wins | [h](decision-homes.md#d151) |
-| <a id="d152"></a>D152 | Capability catalog lives at `openspec/CAPABILITIES.md` | [h](decision-homes.md#d152) |
+| <a id="d151"></a>D151 | Bundle sets `ui-chat: compact`; user wins | [h](decision-homes.md#d151) |
+| <a id="d152"></a>D152 | Catalog lives at `openspec/CAPABILITIES.md` | [h](decision-homes.md#d152) |
+| <a id="d153"></a>D153 | Hero uses `conversation.hero.brand.mark` + CSS | [h](decision-homes.md#d153) |
 
 ## Superseded / Void
 

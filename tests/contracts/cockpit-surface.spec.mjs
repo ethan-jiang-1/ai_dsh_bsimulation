@@ -145,6 +145,10 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.equal(TOKENS?.text?.color, 'var(--dsw-alias-label-primary)', 'style.mjs text token uses --dsw-alias-label-primary');
   assert.match(css, /\.bsim-turn-card\s*\{/);
   assert.match(css, /\.bsim-pace-menu\s*\{/);
+  assert.match(css, /span:has\(\s*>\s*\[data-slot="conversation\.hero\.brand\.mark"\]\s+\[data-bizsim-hero-mark\]\)\s*\{[^}]*display:\s*contents/);
+  assert.match(css, /span:has\(\s*>\s*\[data-slot="conversation\.hero\.brand\.mark"\]\s+\[data-bizsim-hero-mark\]\)\s*\+\s*span\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.bsim-hero-brand-title-group\s*\{/);
+  assert.match(css, /\.bsim-hero-brand-badge\s*\{[^}]*border-radius:\s*999px[^}]*corner-shape:\s*round/s);
   assert.match(source, /bizsim-surface/);
   assert.match(source, /id=.bizsim-surface.|bizsim-surface/);
 });

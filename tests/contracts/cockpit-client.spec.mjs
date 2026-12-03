@@ -243,10 +243,12 @@ test('the client identifies the pack in the sidebar without owning the document 
   assert.deepEqual(brands.map((entry) => entry.name), ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.brand.mark']);
   assert.deepEqual(brands.map((entry) => entry.priority), [-1, -1, -1], 'npm release hosts register their brand at priority 0; shadow it explicitly');
   assert.equal(textOf(b.registration('sidebar.brand.name').component()), 'BizSim');
-  const heroMark = b.registration('conversation.hero.brand.mark').component({ size: 34, className: 'host-hero-fish' });
-  assert.equal(heroMark.type, 'svg');
-  assert.equal(heroMark.props.width, 34);
-  assert.equal(heroMark.props.className, 'host-hero-fish');
+  const heroMark = expand(b.registration('conversation.hero.brand.mark').component({ size: 34, className: 'host-hero-fish' }));
+  assert.equal(heroMark.props['data-bizsim-hero-mark'], '');
+  const heroSvg = findNode(heroMark, (node) => node.type === 'svg');
+  assert.equal(heroSvg.type, 'svg');
+  assert.equal(heroSvg.props.width, 34);
+  assert.equal(heroSvg.props.className, undefined, 'hero compass omits fish-swim class');
   assert.equal(b.registrations.some((entry) => String(entry.name).startsWith('conversation.hero.') && entry.name !== 'conversation.hero.brand.mark'), false);
   assert.match(b.source, /currentColor/);
   assert.doesNotMatch(b.source, /document\.title/);
@@ -673,6 +675,34 @@ test('locale JSON is display metadata while the client dictionaries hold the UI 
   }
   assert.equal(dict.zh['cases.title'], '案件');
   assert.equal(dict.en['cases.title'], 'Cases');
+  assert.equal(dict.zh['hero.headline'], '商业推演工作台');
+  assert.equal(dict.en['hero.headline'], 'Business Simulation');
+  assert.equal(dict.zh['hero.badge'], 'BizSim');
+  assert.equal(dict.en['hero.badge'], 'BizSim');
+});
+
+test('conversation.hero.brand.mark renders BizSimMark and localized hero title/badge while sidebar.brand.mark stays mark-only', () => {
+  for (const [locale, expectedTitle] of [['zh', '商业推演工作台'], ['en', 'Business Simulation']]) {
+    const b = boot(locale);
+    const sidebarMark = b.registration('sidebar.brand.mark');
+    const heroMark = b.registration('conversation.hero.brand.mark');
+    assert.ok(sidebarMark && heroMark);
+    const sidebarTree = expand(sidebarMark.component({ size: 24 }));
+    assert.equal(sidebarTree.type, 'svg');
+    assert.equal(textOf(sidebarTree), '');
+
+    const heroTree = expand(heroMark.component({ size: 34, className: 'host-fish' }));
+    assert.equal(heroTree.props['data-bizsim-hero-mark'], '');
+    assert.equal(heroTree.props.style?.display, 'contents');
+    const heroSvg = findNode(heroTree, (node) => node.type === 'svg');
+    assert.ok(heroSvg, 'hero mark still renders BizSimMark svg');
+    assert.equal(heroSvg.props.width, 34);
+    assert.equal(heroSvg.props.className, undefined, 'hero compass omits fish-swim class');
+    const heroText = textOf(heroTree, { separator: ' ' });
+    assert.match(heroText, new RegExp(expectedTitle));
+    assert.match(heroText, /\bBizSim\b/);
+    b.disposeAll();
+  }
 });
 
 test('the bundle binds a run by the session id, not by option labels', () => {

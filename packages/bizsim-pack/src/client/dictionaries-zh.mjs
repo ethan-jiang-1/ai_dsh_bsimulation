@@ -395,4 +395,5 @@ export var ZH = {
       'docActions.copied': '已复制',
       'docActions.copyFailed': '复制失败',
       'docActions.emptyFinal': '暂无可复制的一页纸摘要',
+      'hero.headline': '商业推演工作台', 'hero.badge': 'BizSim',
     };

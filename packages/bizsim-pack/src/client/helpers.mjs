@@ -134,6 +134,31 @@ import { text, tr } from './style.mjs';
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
 
+    /**
+     * Blank-session Hero occupant: renders the BizSim mark and bilingual
+     * headline/badge while CSS anchored on `[data-slot="conversation.hero.brand.mark"]`
+     * hides DSH's adjacent default headline without modifying `vendor/dsh`.
+     */
+    export function BizSimHeroMark(props) {
+      var t = props && props.t;
+      var size = props && props.size ? props.size : 34;
+      return React.createElement(
+        'span',
+        { 'data-bizsim-hero-mark': '', style: { display: 'contents' } },
+        React.createElement(
+          'span',
+          { className: 'bsim-hero-brand-icon' },
+          React.createElement(BizSimMark, { size: size }),
+        ),
+        React.createElement(
+          'span',
+          { className: 'bsim-hero-brand-title-group' },
+          React.createElement('span', null, tr(t, 'hero.headline')),
+          React.createElement('span', { className: 'bsim-hero-brand-badge' }, tr(t, 'hero.badge')),
+        ),
+      );
+    }
+
     var DEFAULT_WORKSPACE_FALLBACK = 'default-bsim-workspace';
     var cachedDefaultWorkspaceName = null;
     var defaultWorkspaceNameRequest = null;

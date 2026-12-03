@@ -236,6 +236,11 @@ export var SHELL = {
       '.bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; }',
       '.bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }',
       '.bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }',
+      'span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) { display: contents; }',
+      'span:has(> [data-slot="conversation.hero.brand.mark"] [data-bizsim-hero-mark]) + span { display: none; }',
+      '.bsim-hero-brand-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; color: var(--dsw-alias-label-primary); }',
+      '.bsim-hero-brand-title-group { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 7px; row-gap: 4px; min-width: 0; }',
+      '.bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
       STUDIO_CSS,
     ].join('\n');

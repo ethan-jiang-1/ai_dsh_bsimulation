@@ -4,7 +4,7 @@ import { React } from './react.mjs';
 import { openCaseDocument } from './dsh-primitives.mjs';
 import { CASES_ID, ID, KIND, NS, VIEW_ID } from './constants.mjs';
 import { mountEnhancements } from './enhancements.mjs';
-import { BizSimMark, BizSimName } from './helpers.mjs';
+import { BizSimHeroMark, BizSimMark, BizSimName } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
 import { chooseProject, installViewerReuseGuard, openCase, useDefaultBsimWorkspace } from './surfaces/actions.mjs';
@@ -91,7 +91,9 @@ import { resetSettings } from './settings.mjs';
       }, 'bizsim: brand name');
       ctx.effect(function () {
         return ctx.slots.inject('conversation.hero.brand.mark', function () {
-          return ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: -1 }, BizSimMark);
+          return ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: -1 }, function (props) {
+            return React.createElement(BizSimHeroMark, Object.assign({}, props, { t: t }));
+          });
         });
       }, 'bizsim: hero brand mark');
       ctx.effect(function () {
