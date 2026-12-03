@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: home-profile-doctor-and-start-alignment
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:3afefeca-8e47-41fd-8543-e1dd92e24f46
+review_note: PASS by subagent:3afefeca-8e47-41fd-8543-e1dd92e24f46 on 416eb110; backlog:prove-red RED->GREEN PASS
 ---
 
 # BUG-397: Corrupt, unreadable, or directory setup.json crashes bsim doctor --json (exit 2 empty stdout) and bsim list --json inside a valid workspace

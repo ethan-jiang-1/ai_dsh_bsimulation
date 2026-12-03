@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: home-profile-doctor-and-start-alignment
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:3afefeca-8e47-41fd-8543-e1dd92e24f46
+review_note: PASS by subagent:3afefeca-8e47-41fd-8543-e1dd92e24f46 on 416eb110; backlog:prove-red RED->GREEN PASS
 ---
 
 # BUG-406: GET /bizsim/workspace reports protected BSIM_WORKSPACE inside DSH_HOME as exists=true while bootstrapDefaultWorkspace refuses it
@@ -57,7 +61,7 @@ node runtime/explore/c4-r2-2026-12-02/repro/06-workspace-path-and-basename-matri
 ```diff
 --- a/packages/bizsim-pack/src/host/default-workspace.mjs
 +++ b/packages/bizsim-pack/src/host/default-workspace.mjs
-@@ -191,20 +191,15 @@ export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
+@@ -191,22 +191,11 @@ export function resolveConfiguredStartupWorkspace(ctx, options = {}) {
    for (const candidate of candidates) {
      const resolved = path.resolve(expandHome(candidate.raw));
 -    try {
