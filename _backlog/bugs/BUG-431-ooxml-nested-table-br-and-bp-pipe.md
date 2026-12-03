@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-intake-ingest-format-fidelity
 family: none
 ---
 
@@ -55,10 +55,26 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="OOXML extractor preserves nested DOCX tables and typed/PPTX line breaks, and directory BP.md escapes pipe filenames" tests/lib/run/ingest.spec.mjs` -> `AssertionError: outer row after nested table spilled outside GFM table & typed/PPTX <br> dropped`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-431-ooxml-nested-table-br-and-bp-pipe`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/lib/ingest-ooxml.mjs
++++ b/packages/bizsim-pack/src/lib/ingest-ooxml.mjs
+@@ -31,6 +31,6 @@
+  */
+ function extractInlineText(xml, textTag, breakTag = null) {
+   const tokenRe = breakTag
+-    ? new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>|<${breakTag}(?:\\s[^>]*)?(?:\\/>|>[\\s\\S]*?<\\/${breakTag}>)|<w:tab(?:\\s[^>]*)?\\/>`, 'g')
++    ? new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>|<${breakTag}\\s*\\/>|<w:tab\\s*\\/>`, 'g')
+     : new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>`, 'g');
+   const parts = [];
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-ingest-format-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-ooxml.mjs`
 - `packages/bizsim-pack/src/lib/ingest.mjs`
 - `tests/lib/run/ingest.spec.mjs`

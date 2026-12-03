@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P0
-fix: none
+fix: fix-intake-ingest-format-fidelity
 family: none
 ---
 
@@ -61,9 +61,33 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="extractPdfText preserves inline Td numbers, skips marked-content dicts, breaks on Tm y-shift, isolates per-page fonts, and unpacks ObjStm" tests/lib/run/ingest.spec.mjs` -> `AssertionError: inline Td splits digits / ActualText corrupts / Tm concatenates / per-page F1 collides / ObjStm drops CMap`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-430-pdf-extractor-corrupts-chrome-text-and-cmaps`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/lib/ingest-pdf.mjs
++++ b/packages/bizsim-pack/src/lib/ingest-pdf.mjs
+@@ -418,14 +418,10 @@
+   if (op === 'T*') {
+     if (state.actualTextDepth === 0) state.blockParts.push('\n');
+   } else if (op === 'Td' || op === 'TD') {
+-    const ty = state.numStack.length >= 2 ? state.numStack[state.numStack.length - 1] : 0;
+-    if (state.actualTextDepth === 0 && Math.abs(ty) > 0.5) state.blockParts.push('\n');
++    state.blockParts.push('\n');
+   } else if (op === 'Tm') {
+     if (state.numStack.length >= 6) {
+       const tmY = state.numStack[state.numStack.length - 1];
+-      if (state.actualTextDepth === 0 && state.lastTmY !== null && Math.abs(tmY - state.lastTmY) > 1) {
+-        state.blockParts.push('\n');
+-      }
+       state.lastTmY = tmY;
+     }
+   } else if (op === 'BDC' || op === 'BMC') {
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-ingest-format-fidelity/proposal.md`
 - `packages/bizsim-pack/src/lib/ingest-pdf.mjs`
 - `tests/lib/run/ingest.spec.mjs`
