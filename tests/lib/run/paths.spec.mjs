@@ -183,5 +183,27 @@ test('writeAtomic fails cleanly on file root, blocked subdir, and unreadable arc
     } finally {
       fs.chmodSync(archiveDir, 0o755);
     }
+
+    const origLstat = fs.lstatSync;
+    const origReaddir = fs.readdirSync;
+    fs.lstatSync = (target, ...args) => {
+      if (String(target) === archiveDir) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origLstat(target, ...args);
+    };
+    try {
+      assert.throws(() => archivedReplacementHint(path.join(root, 'ws', 'runs', 'case-gone')), /EIO/);
+    } finally {
+      fs.lstatSync = origLstat;
+    }
+
+    fs.readdirSync = (target, ...args) => {
+      if (String(target) === archiveDir) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origReaddir(target, ...args);
+    };
+    try {
+      assert.throws(() => archivedReplacementHint(path.join(root, 'ws', 'runs', 'case-gone')), /EIO/);
+    } finally {
+      fs.readdirSync = origReaddir;
+    }
   }
 });
