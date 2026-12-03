@@ -80,6 +80,7 @@ function objectRows(value) {
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
       var bindRef = React.useRef(null);
+      var bindAttemptsRef = React.useRef({ scope: '', count: 0 });
       var bindRetryState = React.useState(0);
       var bindRetry = bindRetryState[0];
       var setBindRetry = bindRetryState[1];
@@ -87,15 +88,22 @@ function objectRows(value) {
       // 200 empty projection (BUG-329) and an old host a 404 no-run refusal.
       var noCase = projectionState(view).kind === 'no-case';
       React.useEffect(function () {
+        var scope = (props.sessionId || '') + '|' + (cwd || '');
         if (!noCase) {
           bindRef.current = null;
+          bindAttemptsRef.current = { scope: scope, count: 0 };
           return undefined;
+        }
+        if (bindAttemptsRef.current.scope !== scope) {
+          bindAttemptsRef.current = { scope: scope, count: 0 };
         }
         if (!props.sessionId || !cwd) return undefined;
         var alive = true;
         var retryTimer = null;
         var scheduleBindRetry = function () {
           if (!alive || retryTimer !== null || typeof setTimeout !== 'function') return;
+          if (bindAttemptsRef.current.scope !== scope || bindAttemptsRef.current.count >= 3) return;
+          bindAttemptsRef.current.count += 1;
           retryTimer = setTimeout(function () {
             retryTimer = null;
             if (alive) setBindRetry(function (value) { return value + 1; });
@@ -131,17 +139,16 @@ function objectRows(value) {
               cache: 'no-store',
             }).then(function (response) {
               if (!response.ok) {
-                // A refused bind is not a successful one; clear the token and
-                // retry on a bounded timer instead of repolling /bizsim/cases
-                // on every 2s unbound projection tick.
-                bindRef.current = null;
-                scheduleBindRetry();
+                // A refused bind is not a successful one; clear only our token
+                // and retry up to the bounded cap instead of repolling every 2s.
+                if (bindRef.current === token) bindRef.current = null;
+                if (alive) scheduleBindRetry();
                 return;
               }
-              if (typeof view.reload === 'function') view.reload();
+              if (alive && typeof view.reload === 'function') view.reload();
             }).catch(function () {
-              bindRef.current = null;
-              scheduleBindRetry();
+              if (bindRef.current === token) bindRef.current = null;
+              if (alive) scheduleBindRetry();
             });
           })
           .catch(function () {});

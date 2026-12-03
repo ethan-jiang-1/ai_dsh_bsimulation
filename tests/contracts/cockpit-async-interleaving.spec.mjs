@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGeneration, begin, isCurrent, bump } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { entry, getCachedProjection, load, resetStore, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { loadSettings, resetSettings, settingsEntry, subscribeSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { entry, getCachedProjection, load, markAutoOpenedSession, resetStore, store, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { loadSettings, resetSettings, saveSettings, settingsEntry, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { Brief } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import { QuickstartDock, resetQuickstartState, setOptionalRemote } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
@@ -213,6 +213,47 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
     runtime.dispose();
     resetStore();
   }
+
+  // Unmounting while POST /bizsim/session/enter is in flight must not reload stale projection.
+  const rt2 = hooksRuntime();
+  setReact(rt2.React);
+  resetStore();
+  const enterSlot = deferred();
+  let staleReloads = 0;
+  globalThis.fetch = (url) => {
+    const target = String(url);
+    if (target.startsWith('/bizsim/projection')) {
+      staleReloads += 1;
+      return Promise.resolve(ok({ code: 'no-run', run: null }));
+    }
+    if (target === '/bizsim/cases') {
+      return Promise.resolve(ok({
+        cases: [{ path: '/ws', isWorkspace: true, runs: [{ isRun: true, path: '/ws/runs/c1', sessionId: 'sess-unmount' }] }],
+      }));
+    }
+    if (target === '/bizsim/session/enter') return enterSlot.promise;
+    return Promise.resolve(ok({}));
+  };
+  try {
+    const props2 = {
+      t: (k) => k,
+      sessionId: 'sess-unmount',
+      useSessions: (selector) => selector({ byId: { 'sess-unmount': { cwd: '/ws' } } }),
+    };
+    await settle(rt2, Brief, props2);
+    const loadsBeforeUnmount = staleReloads;
+    rt2.dispose();
+    resetStore();
+    enterSlot.resolve(ok({}));
+    await flush();
+    await flush();
+    assert.equal(staleReloads, loadsBeforeUnmount, 'in-flight session/enter settling after unmount/reset must not trigger stale view.reload()');
+    assert.equal(store['session:sess-unmount'], undefined, 'reset store must not be repopulated by stale session/enter reload');
+  } finally {
+    globalThis.fetch = previous;
+    rt2.dispose();
+    resetStore();
+  }
 });
 
 test('subscribeSettings suppresses late loadSettings callbacks after unsubscribe or resetSettings', async () => {
@@ -263,6 +304,45 @@ test('subscribeSettings suppresses late loadSettings callbacks after unsubscribe
     await flush();
     await flush();
     assert.equal(cCallsAfterReset, 0, 'in-flight loadSettings must not notify after unsub + resetSettings');
+
+    // Queued saveSettings after resetSettings must not issue a stale POST.
+    const postUrls = [];
+    const postBodies = [];
+    globalThis.fetch = (url, opts) => {
+      postUrls.push(String(url));
+      if (opts?.body) postBodies.push(JSON.parse(opts.body));
+      return Promise.resolve(ok({ settings: { pace: 'fast', locale: 'en' } }));
+    };
+    resetSettings();
+    const savePromise = saveSettings('/ws/D', { pace: 'fast', locale: 'en' });
+    resetSettings();
+    await savePromise;
+    await flush();
+    assert.equal(postUrls.length, 0, 'queued saveSettings after resetSettings must not POST /bizsim/run-settings');
+
+    // syncSettingsLocale settling after last unsubscribe + new subscribe must not overwrite en -> zh.
+    const syncSlot = deferred();
+    let syncPosts = 0;
+    globalThis.fetch = (url, opts) => {
+      if (opts?.method === 'POST') {
+        syncPosts += 1;
+        postBodies.push(JSON.parse(opts.body));
+        return syncSlot.promise;
+      }
+      return Promise.resolve(ok({ settings: { pace: 'auto', locale: 'zh' } }));
+    };
+    const off1 = subscribeSettings('/ws/E', () => {});
+    await flush();
+    await flush();
+    syncSettingsLocale('/ws/E', 'en');
+    await flush();
+    off1();
+    const off2 = subscribeSettings('/ws/E', () => {});
+    syncSlot.resolve(ok({ settings: { pace: 'auto', locale: 'en' } }));
+    await flush();
+    await flush();
+    assert.equal(syncPosts, 1, 'unsubscribing during syncSettingsLocale must not fire a second POST overwriting en back to zh');
+    off2();
   } finally {
     globalThis.fetch = previous;
     resetSettings();
@@ -310,6 +390,18 @@ test('openCase pending sidebarRight.mounted auto-open cleans up on resetStore an
     mountedSession = 'session-pending';
     listeners.slice().forEach((fn) => fn());
     assert.equal(openedTabs.length, 0, 'disposed auto-open watcher must never call openTab after resetStore');
+
+    // Switching on the same sidebarRight to an already-auto-opened session cleans up the prior watcher.
+    mountedSession = 'session-old';
+    await openCase(ctx, 'w1', '/ws/runs/case-1', { view: true, workspacePath: '/ws' });
+    assert.equal(listeners.length, 1);
+    markAutoOpenedSession('session-already');
+    const ctx2 = {
+      ...ctx,
+      sessions: { ...ctx.sessions, create: async () => 'session-already' },
+    };
+    await openCase(ctx2, 'w1', '/ws/runs/case-2', { view: true, workspacePath: '/ws' });
+    assert.equal(listeners.length, 0, 'superseding openCase on same sidebarRight cleans up prior watcher even when new session is already auto-opened');
   } finally {
     globalThis.fetch = previous;
     resetStore();

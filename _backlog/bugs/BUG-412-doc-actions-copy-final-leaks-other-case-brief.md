@@ -55,7 +55,7 @@ node runtime/explore/c8-r2-2026-12-02/repro/wave1b-docactions-and-copy.mjs
 ```diff
 --- a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
 +++ b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
-@@ -36,6 +36,4 @@
+@@ -36,6 +36,3 @@
      if (!p || !p.brief || !p.brief.call) continue;
 -    var runPath = normalizeRunKey(p.run && p.run.path);
 -    var keyPath = /^session:/.test(key) ? null : normalizeRunKey(key);

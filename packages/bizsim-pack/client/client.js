@@ -1756,6 +1756,7 @@ function saveSettings(workspace, next) {
 	current.saveError = null;
 	notifySettings(current);
 	var request = function() {
+		if (generation !== settingsGeneration.value) return null;
 		return fetch("/bizsim/run-settings", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
@@ -1953,6 +1954,7 @@ function syncSettingsLocale(workspace, locale) {
 	saveSettings(workspace, next).then(function(saved) {
 		if (syncGeneration !== settingsGeneration.value) return;
 		current.localeSyncing = false;
+		if (current.listeners.length === 0 || !current.localeWanted) return;
 		if (current.localeWanted !== locale) {
 			syncSettingsLocale(current.workspace, current.localeWanted);
 			return;
@@ -2515,9 +2517,10 @@ var AUTO_OPEN_DELAYS_MS = [
 	800
 ];
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
-	if (!sidebarRight || typeof sidebarRight.openTab !== "function" || hasAutoOpenedSession(sessionId)) return;
+	if (!sidebarRight || typeof sidebarRight.openTab !== "function") return;
 	var previous = pendingAutoOpenBySidebar.get(sidebarRight);
 	if (typeof previous === "function") previous();
+	if (hasAutoOpenedSession(sessionId)) return;
 	var mounted = sidebarRight.mounted;
 	var dispose = null;
 	var timer = null;
@@ -2566,11 +2569,17 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 				timer = null;
 				attempt();
 			}, delay);
-		} else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
+		} else if (timer === null && attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
 	};
-	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") dispose = mounted.subscribe(function() {
-		if (!cleaned && isMountedForSession()) attempt();
-	});
+	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") {
+		dispose = mounted.subscribe(function() {
+			if (!cleaned && isMountedForSession()) attempt();
+		});
+		if (cleaned && typeof dispose === "function") {
+			dispose();
+			dispose = null;
+		}
+	}
 	attempt();
 }
 function activateCaseSession(ctx, sessionId, runPath) {
@@ -3931,20 +3940,35 @@ function Brief(props) {
 	}) : void 0;
 	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
+	var bindAttemptsRef = React.useRef({
+		scope: "",
+		count: 0
+	});
 	var bindRetryState = React.useState(0);
 	var bindRetry = bindRetryState[0];
 	var setBindRetry = bindRetryState[1];
 	var noCase = projectionState(view).kind === "no-case";
 	React.useEffect(function() {
+		var scope = (props.sessionId || "") + "|" + (cwd || "");
 		if (!noCase) {
 			bindRef.current = null;
+			bindAttemptsRef.current = {
+				scope,
+				count: 0
+			};
 			return;
 		}
+		if (bindAttemptsRef.current.scope !== scope) bindAttemptsRef.current = {
+			scope,
+			count: 0
+		};
 		if (!props.sessionId || !cwd) return void 0;
 		var alive = true;
 		var retryTimer = null;
 		var scheduleBindRetry = function() {
 			if (!alive || retryTimer !== null || typeof setTimeout !== "function") return;
+			if (bindAttemptsRef.current.scope !== scope || bindAttemptsRef.current.count >= 3) return;
+			bindAttemptsRef.current.count += 1;
 			retryTimer = setTimeout(function() {
 				retryTimer = null;
 				if (alive) setBindRetry(function(value) {
@@ -3986,14 +4010,14 @@ function Brief(props) {
 				cache: "no-store"
 			}).then(function(response) {
 				if (!response.ok) {
-					bindRef.current = null;
-					scheduleBindRetry();
+					if (bindRef.current === token) bindRef.current = null;
+					if (alive) scheduleBindRetry();
 					return;
 				}
-				if (typeof view.reload === "function") view.reload();
+				if (alive && typeof view.reload === "function") view.reload();
 			}).catch(function() {
-				bindRef.current = null;
-				scheduleBindRetry();
+				if (bindRef.current === token) bindRef.current = null;
+				if (alive) scheduleBindRetry();
 			});
 		}).catch(function() {});
 		return function() {

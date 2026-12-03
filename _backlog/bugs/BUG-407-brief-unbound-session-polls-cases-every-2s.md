@@ -57,14 +57,11 @@ node runtime/explore/c8-r2-2026-12-02/repro/wave3-polling-longhistory.mjs
 ```diff
 --- a/packages/bizsim-pack/src/client/surfaces/brief.mjs
 +++ b/packages/bizsim-pack/src/client/surfaces/brief.mjs
-@@ -148,5 +148,5 @@
-           if (retryTimer !== null) {
-             clearTimeout(retryTimer);
-             retryTimer = null;
-           }
+@@ -161,3 +161,3 @@
          };
 -      }, [props.sessionId, cwd, noCase, bindRetry]);
 +      }, [props.sessionId, cwd, noCase, view.failure, view.data]);
+       var p = view.data;
 ```
 
 ## 修复关联

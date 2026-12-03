@@ -16,7 +16,7 @@
 ## Delivery Record
 
 - 外部行为: 未绑定会话打开 `Brief` 不再每 2 秒触发全工作区 `POST /bizsim/cases`（被拒绑定仍通过受控 `bindRetry` 重试）；`subscribeSettings` 退订或 `resetSettings()` 后不再唤醒旧监听器；`resetStore()` 立即清理挂起中的 `sidebarRight.mounted` 自动打开订阅与定时器；`useCases` 与 `QuickstartDock` 的在途异步响应在 reset 后静默丢弃；`CaseDocActions` 复制一页纸严格按规范化 `runRoot` 匹配本案缓存，无匹配时不写剪贴板并显示 `docActions.emptyFinal`。
-- 影响面: `packages/bizsim-pack/src/client/surfaces/brief.mjs`, `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/store.mjs`, `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`, `packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/cockpit-async-interleaving.spec.mjs`, `tests/contracts/cockpit-expert-onboarding.spec.mjs`, `tests/contracts/cockpit-first-screen.spec.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/client/surfaces/brief.mjs`, `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/store.mjs`, `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`, `packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/cockpit-async-interleaving.spec.mjs`, `tests/contracts/cockpit-expert-onboarding.spec.mjs`, `tests/contracts/cockpit-first-screen.spec.mjs`, `checks/test/suite-census.json`, `checks/gates/hygiene.mjs`, `checks/gates/index.mjs`, `tools/dev/README.md`, `tools/dev/acceptance-setup.mjs`, `tools/dev/runtime-clean.mjs`, `tools/evidence/surface.mjs`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: client-async-lifecycle / dispose-leak / cross-case-cache-leak (F9a)
@@ -29,4 +29,4 @@
 
 ## Deviation Register
 
-- none: landed as scoped with all client source modules <= 400 lines and `vendor/dsh` untouched.
+- Interleaved branch commit `d4fe9a9d` (`2026-12-03-runtime-slot-governance`) landed between `0f674548` and C7a closeout, so `checks/gates/{hygiene,index}.mjs` and `tools/{dev/README.md,dev/acceptance-setup.mjs,dev/runtime-clean.mjs,evidence/surface.mjs}` appear in `0f674548..HEAD` and are listed in `影响面` for gate reconciliation while owned exclusively by `2026-12-03-runtime-slot-governance`. All C7a edits remain scoped to `packages/bizsim-pack/src/client/` and `tests/contracts/`, with all client source modules <= 400 lines and `vendor/dsh` untouched.

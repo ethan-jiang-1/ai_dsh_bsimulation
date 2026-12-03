@@ -120,6 +120,7 @@ import { bump, createGeneration } from './async-guard.mjs';
       current.saveError = null;
       notifySettings(current);
       var request = function () {
+        if (generation !== settingsGeneration.value) return null;
         return fetch('/bizsim/run-settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -300,6 +301,7 @@ import { bump, createGeneration } from './async-guard.mjs';
       saveSettings(workspace, next).then(function (saved) {
         if (syncGeneration !== settingsGeneration.value) return;
         current.localeSyncing = false;
+        if (current.listeners.length === 0 || !current.localeWanted) return;
         if (current.localeWanted !== locale) {
           // The human changed the interface language while this write was in
           // flight; the newer locale wins, not the completed older one.

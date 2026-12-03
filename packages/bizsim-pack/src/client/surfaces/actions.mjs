@@ -31,9 +31,10 @@ function liveLinkedSessionId(sessions, listed, options) {
 var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
 
 function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
-  if (!sidebarRight || typeof sidebarRight.openTab !== 'function' || hasAutoOpenedSession(sessionId)) return;
+  if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return;
   var previous = pendingAutoOpenBySidebar.get(sidebarRight);
   if (typeof previous === 'function') previous();
+  if (hasAutoOpenedSession(sessionId)) return;
   var mounted = sidebarRight.mounted;
   var dispose = null;
   var timer = null;
@@ -64,12 +65,13 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
     if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
       var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
       timer = setTimeout(function () { timer = null; attempt(); }, delay);
-    } else if (attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
+    } else if (timer === null && attemptIndex >= AUTO_OPEN_DELAYS_MS.length) {
       cleanup();
     }
   };
   if (typeof mounted === 'object' && mounted !== null && typeof mounted.subscribe === 'function') {
     dispose = mounted.subscribe(function () { if (!cleaned && isMountedForSession()) attempt(); });
+    if (cleaned && typeof dispose === 'function') { dispose(); dispose = null; }
   }
   attempt();
 }
