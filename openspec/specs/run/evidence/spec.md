@@ -76,12 +76,22 @@ Multi-role trajectory diagnosis (`diagnoseRun` / `diagnoseExportZip`) SHALL anal
 
 ### Requirement: Child-session discovery is bounded by the parent session
 
-Session-log child discovery SHALL take its candidate set from the parent session's own record — the child ids named by its `subagent/catalog` events, or the parent's session bucket when the log carries no catalog — and SHALL NOT enumerate the sessions home. A parent session absent from the home SHALL yield no discovered children; the frozen trace summary and any subagents recorded in state remain available to the projection.
+Session-log child discovery SHALL take its candidate set from the parent session's own record and SHALL NOT enumerate the sessions home. On DSH format v4 parent logs, `subagent/catalog` events SHALL be authoritative (zero catalog events yields no candidates without scanning the parent's workspace bucket). Only pre-catalog legacy DSH v3 logs carrying no catalog events MAY fall back to the parent's workspace bucket. An absent or logless parent SHALL yield no discovered children.
 
 #### Scenario: Catalogue-bound discovery ignores the rest of the home
 
 - **WHEN** a home holds one parent whose catalog names one child, plus a matching uncatalogued sibling and a matching child in another bucket
 - **THEN** only the catalogued child is listed, and an unrelated bucket that cannot be read does not fail the discovery
+
+#### Scenario: A childless DSH v4 parent opens zero sibling logs in its workspace bucket
+
+- **WHEN** a DSH v4 parent session carries no `subagent/catalog` events inside a workspace bucket containing many sibling sessions
+- **THEN** child discovery returns no candidates and opens zero sibling logs in the bucket across trace, subagent listing, and trajectory diagnosis
+
+#### Scenario: A pre-catalog legacy DSH v3 parent retains single-bucket fallback
+
+- **WHEN** a legacy DSH v3 parent session carries no `subagent/catalog` events alongside a v3 child session in the same workspace bucket
+- **THEN** child discovery falls back to the parent's single workspace bucket and finds that v3 child without scanning unrelated buckets
 
 #### Scenario: A catalogued child in another bucket is found by id
 

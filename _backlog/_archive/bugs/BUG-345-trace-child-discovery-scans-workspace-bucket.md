@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P1
 fix: v4-catalog-authoritative-child-discovery
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:964a0003-c3c2-4831-aaeb-9f004d52ccab
+review_note: BUG-345 (ef4c8f7b): DSH v4 catalog-authoritative child discovery + run/evidence spec delta; backlog:prove-red RED->GREEN PASS; independent review PASS
 ---
 
 # BUG-345: bsim trace --json scans every session in the workspace bucket when the parent has no subagent/catalog frame
