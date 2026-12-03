@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { tempDir } from '../helpers/paths.mjs';
+import { at, tempDir } from '../helpers/paths.mjs';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}, cwd = undefined) {
@@ -104,7 +104,7 @@ test('start refuses run-set run-bundle and protected workspaces and scrubs ambie
   assert.notEqual(homeWsRes.status, 0, 'start --workspace <DSH_HOME/child> must fail');
   assert.match(homeWsRes.stderr, /inside the DSH home/i);
 
-  const packWsRes = bsim(['start', '--home', home, '--workspace', path.resolve('packages/bizsim-pack'), '--dry-run']);
+  const packWsRes = bsim(['start', '--home', home, '--workspace', at('packages/bizsim-pack'), '--dry-run']);
   assert.notEqual(packWsRes.status, 0, 'start --workspace <packRoot> must fail');
   assert.match(packWsRes.stderr, /inside the pack/i);
 
