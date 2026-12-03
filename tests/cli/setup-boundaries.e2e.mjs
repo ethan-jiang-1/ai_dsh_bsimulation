@@ -21,18 +21,30 @@ test('a refused --create leaves the protected root untouched', () => {
   assert.deepEqual(fs.readdirSync(home), [], 'a refused setup wrote into the protected home');
 });
 
-test('an allowed --create creates the workspace before the profile check', () => {
+test('a failed profile or missing-pack check leaves no created workspace', () => {
   const base = tmp();
   const home = path.join(base, 'home');
   const workspace = path.join(base, 'project');
   const fakeDsh = path.join(base, 'fake-dsh');
   fs.writeFileSync(fakeDsh, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo 0.2.1-rc.2; exit 0; fi\nexit 0\n', 'utf8');
   fs.chmodSync(fakeDsh, 0o755);
-  // The fake host passes the preflight but creates no profile: this isolates the
-  // ordering under test (create after the preflight, before the profile check).
-  const result = bsim(['setup', '--home', home, '--workspace', workspace, '--create', '--dsh', fakeDsh], { DSH_HOME: '', DSH_BIN: '' });
-  assert.notEqual(result.status, 0);
-  assert.ok(fs.existsSync(workspace), 'an allowed --create did not create the workspace');
+  // 1. Fake host creates no profile -> fails without leaving workspace on disk.
+  const noProfile = bsim(['setup', '--home', home, '--workspace', workspace, '--create', '--dsh', fakeDsh], { DSH_HOME: '', DSH_BIN: '' });
+  assert.notEqual(noProfile.status, 0);
+  assert.equal(fs.existsSync(workspace), false, 'failed profile check must not leave the created workspace');
+
+  // 2. Web profile exists without dsh-bizsim-pack -> fails without leaving workspace on disk.
+  const profDir = path.join(home, 'profiles', 'bizsim');
+  fs.mkdirSync(profDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(profDir, 'package.json'),
+    JSON.stringify({ name: 'bizsim-profile', dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app'] } }, dependencies: {} }),
+    'utf8',
+  );
+  const missingPack = bsim(['setup', '--home', home, '--workspace', workspace, '--create', '--dsh', fakeDsh], { DSH_HOME: '', DSH_BIN: '' });
+  assert.notEqual(missingPack.status, 0);
+  assert.match(missingPack.stderr, /pack is not a profile layer/);
+  assert.equal(fs.existsSync(workspace), false, 'missing-pack setup failure must not leave the created workspace');
 });
 
 test('a failed dsh preflight leaves no created workspace', () => {

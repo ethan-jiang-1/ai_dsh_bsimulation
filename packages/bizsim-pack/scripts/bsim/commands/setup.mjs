@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, validateFlags } from '../args.mjs';
-import { assertWorkspace } from '../workspace.mjs';
+import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.mjs';
+import { canonicalPath } from '../../../src/lib/paths.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
 import {
   DEFAULT_PORT,
@@ -151,16 +152,27 @@ export const setup = {
     const version = dshVersion(invocation);
     if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
     let wsTarget = null;
+    let wsCandidate = null;
     if (requestedWorkspace !== null && requestedWorkspace !== undefined) {
       if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') throw new Error('missing --workspace <dir>');
       const candidate = path.resolve(requestedWorkspace);
-      // Boundary checks run before `--create` makes the directory: a refused
-      // setup must not leave a workspace inside the home or the pack.
-      wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: flags.create === true });
+      let lstat = null;
+      try {
+        lstat = fs.lstatSync(candidate);
+      } catch {
+        lstat = null;
+      }
+      if (flags.create === true && lstat === null) {
+        // Boundary checks run before touching home or creating anything: a failed
+        // profile/pack check must not leave a created workspace behind.
+        wsCandidate = assertWorkspaceBoundary(canonicalPath(candidate), { packRoot: pack.root, home });
+      } else {
+        wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: false });
+      }
     }
 
     ensureDirectory(home, 'home');
-    const env = { ...process.env, DSH_HOME: home, ...(wsTarget ? { BSIM_WORKSPACE: wsTarget } : {}) };
+    const env = { ...process.env, DSH_HOME: home, ...(wsTarget || wsCandidate ? { BSIM_WORKSPACE: wsTarget ?? wsCandidate } : {}) };
     const { manifest } = ensureWebProfile(invocation, home, profile, env);
     const bundles = profileBundles(manifest);
     if (bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile')) {
@@ -200,6 +212,9 @@ export const setup = {
     const skillRoot = skillRootCheck(profileDir(home, profile));
     if (!skillRoot.ok) {
       throw new Error(`installed pack has no preset skills: ${skillRoot.detail}; reinstall ${PACK_NAME} in the profile`);
+    }
+    if (wsCandidate) {
+      wsTarget = assertWorkspace(wsCandidate, { packRoot: pack.root, home, create: true });
     }
 
     const record = {
