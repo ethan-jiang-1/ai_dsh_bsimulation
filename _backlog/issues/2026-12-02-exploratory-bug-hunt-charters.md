@@ -385,6 +385,15 @@ type: Task
 | 2026-12-02 | C7 门禁领域硬编码 | subagent C7 | ~80min | BUG-341、BUG-342、BUG-343 | 2 条 + 6 项设计如此 | `runtime/explore/c7-2026-12-02/` | `brief` 语言轴未做；CNY/JPY 无成文指引（文档缺口） |
 | 2026-12-02 | C8 客户端 UI | subagent C8 | ~50min（叫停） | BUG-352 | 4 条明确误报 | `runtime/explore/c8-2026-12-02/` | 窄屏/切换/CJK 均为负面结论；长历史轮询未测 |
 | 2026-12-02 | C9 安装升级迁移 | subagent C9 | ~20min（叫停） | 无（0 候选；6 个单元未执行） | 1 条（子串 grep） | `runtime/explore/c9-2026-12-02/` | 0.5.5 tarball 不含 `client/client.js`；升级链仍无证据 |
+| 2026-12-03 | C9 安装升级迁移（R2） | subagent C9-R2 | ~19min | BUG-361（探针）、BUG-362、BUG-363、BUG-364、BUG-365、BUG-366、BUG-367；issue `2026-12-03-local-tarball-upgrade-deleted-tarball-contract`、`2026-12-03-setup-create-spec-vs-test-contradiction` | 9 条假设已排除 | `runtime/explore/c9-r2-2026-12-02/` | 全部 6 单元补齐（含 `0.5.3→0.5.6` / `0.5.5→0.5.6` / `0.5.6→0.5.7` / `c378491b→HEAD`）；无残留进程 |
+| 2026-12-03 | C1 投影↔state↔CLI（R2） | subagent C1-R2 | ~25min | **BUG-368（P0 回归）**、BUG-369、BUG-370、BUG-371、BUG-372、BUG-373、BUG-374；探针缺陷 BUG-375 | 6 条假设已排除 | `runtime/explore/c1-r2-2026-12-02/` | 31 案全矩阵 + 真实 Headless Chrome CDP 补齐；BUG-337 半修/BUG-354 仍有盲区；另记 `brief.mjs:46` 读不存在的 `p.run.phase` |
+| 2026-12-03 | C5 模型故障注入（R2） | subagent C5-R2 | ~26min | **BUG-368（交叉实证）**、BUG-376、BUG-377、BUG-378 | 7 条假设已排除（含 C5-1 vendor 侧行为） | `runtime/explore/c5-r2-2026-12-02/` | 可控 SSE mock 打通 Lead+4 子代理全阶段 mid-turn 故障注入；DSH v4 `turn/end.data.reason.kind` 影子契约坐实 |
+| 2026-12-03 | C2 路由路径边界（R2） | subagent C2-R2 | ~19min | **BUG-368（三线实证）**、BUG-379、BUG-380、BUG-381、BUG-382、BUG-383 | 全部 URL 规范化/头伪造绕过与 canary 泄漏均排除（138 例 0 泄漏） | `runtime/explore/c2-r2-2026-12-02/` | 补齐 `session/enter` 包含性、`POST run-settings` symlink 覆写、`detail=process/studio` 6 产物 G18 与相对路径核验 |
+| 2026-12-03 | C6 并发多入口（R2） | subagent C6-R2 | ~18min | BUG-384、**BUG-385（锁 split-brain）**、BUG-386、BUG-387、BUG-388、BUG-389、BUG-390、BUG-391 | BUG-344 持锁核心（0/30）、`publish×6`（1/6）、`rerun×4`（1/4）、活宿主并发读（0/97 错）均通过 | `runtime/explore/c6-r2-2026-12-02/` | 挖出 `withLock` 0-byte claim 双进临界区、`research` 全无锁、`advance` 锁外 `writeCurrent` 与 `archive` 幽灵目录 |
+| 2026-12-03 | C3 脏/大/坏 home（R2） | subagent C3-R2 | ~20min | BUG-392、BUG-393、BUG-394、BUG-395、BUG-396、BUG-397 | 7 条假设已排除（N=5000 下 `brief`/`structure`/`doctor`/`list`/`cases` 平稳） | `runtime/explore/c3-r2-2026-12-02/` | 挖出 `sessions/` EACCES/ENOTDIR 打崩 `detail=process` 400、`BSIM_HOME` 脑裂绕过 `bsim session`、4-lane `pev` 8× 重复解压与 `session-link` 热路径解压风暴 |
+| 2026-12-03 | C4 启动器/多 home（R2） | subagent C4-R2 | ~18min | BUG-398、BUG-399、BUG-400、BUG-401、BUG-402、BUG-403、BUG-404、BUG-405、BUG-406 | 空格/CJK 路径、双 home 凭据隔离、symlink 去重等均通过 | `runtime/explore/c4-r2-2026-12-02/` | 挖出 `credentials.enabled=false` 无效、只读工作区 `doctor` 误绿、`env.sh` 漏 unset `BSIM_HOME`、多 profile 串读 `bizsim` 与 `gui.sh` 空路径落仓库根 |
+| 2026-12-03 | C8 客户端 UI（R2） | subagent C8-R2 | ~35min | BUG-407、BUG-408、BUG-409、BUG-410、BUG-411、**BUG-412（跨案剪贴板串写）**、BUG-413、BUG-414 | 窄屏 320–768px、StrictMode 双挂载、在线 `zh↔en` 切换、已绑定长历史轮询与 30 轮 tab 切换均通过 | `runtime/explore/c8-r2-2026-12-02/` | 补齐长历史/未绑定 2s `POST /bizsim/cases` 风暴、dispose 后异步回填、三面板 HTTP 500 泄漏与跨案剪贴板串写 |
+| 2026-12-03 | C7 门禁领域硬编码（R2） | subagent C7-R2 | ~21min | BUG-415、BUG-416、BUG-417、BUG-418、BUG-419、BUG-420、BUG-421、BUG-422、BUG-423、BUG-424；issue `2026-12-03-calc-unit-consistency-and-sign-domain-contract` | 6 非 SaaS 行业、7 币种 FX 缩放闭环、1/2/4/5/7 档情景与 3/5/7 席评审均通过（822 次 CLI 调用） | `runtime/explore/c7-r2-2026-12-02/` | 补齐 `brief`/`pack` 语言轴、多候选 `structure`/`pack` 漏检、`calc` 数组强转与 `scenario` `not_<column>` 反模式 |
 
 ### 第一轮复盘（2026-12-02）
 
@@ -392,6 +401,21 @@ type: Task
 - **共同病因**：① reader 未复刻 writer 的接受条件（337/353/355）；② "报告的事实 ≠ 权威"（338/340/348/349/350）；③ 会话日志读取无界或容错粒度不一致（345/346/347/356）；④ 门禁/解析只对英文与 en 数值格式成立（341/342/343）。
 - **工具价值**：`probes/e2e/consistency.mjs` 在本次四例真不一致上全绿（BUG-354），不能作为唯一 oracle；`bsim` CLI + `state.json` + 直接 import 读取器是最可靠的组合。
 - **不建议入库**：一次性生成器（脏 home、状态组合、故障注入）先留在 `runtime/explore/`，等修复轮验证价值后再走 change 进 `probes/`。
+
+### 第二轮复盘（2026-12-03，全量 C1–C9）
+
+- **总产出**：9/9 章程全部跑满，单写者串行落卡 **64 张新 BUG 卡（`BUG-361`–`BUG-424`，含 2 张探针/门禁缺陷 `BUG-361`/`BUG-375`）+ 3 张新 Issue 卡**（`local-tarball-upgrade-deleted-tarball-contract`、`setup-create-spec-vs-test-contradiction`、`calc-unit-consistency-and-sign-domain-contract`），全零重复，无源码改动、无残留进程。
+- **命中分布**：C9（7 bug + 2 issue）、C1（8 bug，含 P0 回归）、C5（3 新 bug + 交叉证实 BUG-368）、C2（5 bug + 三线证实 BUG-368）、C6（8 bug）、C3（6 bug）、C4（9 bug）、C8（8 bug）、C7（10 bug + 1 issue）——**9/9 章程 100% 命中真缺陷**。
+- **六类跨章程系统性根因**：
+  1. **测试与真实运行时脱节（影子契约 / 假 `ctx`）**：`BUG-368`（单测用假 JS `ctx` 掩盖真实 Cordis 严格代理上 `connection` 未 `inject`，令 4 条写路由全挂 400）；`BUG-376` / `BUG-378`（3 份单测全手写 DSH v4 永不发出的假事件 `turn/failed` / `turn/aborted`，令 `trace` 门禁对全部 8 类模型崩溃及 4 子代理崩溃完全失明）。
+  2. **锁与并发边界缺口**：`BUG-385`（`withLock` 0-byte claim 致 2 OS 进程 split-brain 同进临界区）、`BUG-384`（`bsim research` 全无锁致 `DEC`/`SRC` 重复与跨文件矛盾）、`BUG-386`（`advance` 锁外 `writeCurrent` 56.7% 打红 `structure`）、`BUG-387`（锁外/锁后写者 85% 重建归档幽灵目录挡住 `restore`）、`BUG-388`/`389`/`390`/`391`。
+  3. **写侧与读侧/路由侧不对称**：`BUG-369`/`370`/`371`/`373`/`374`（投影与 CLI/门禁在 `stop`/`exhausted-at-candidates`/`pev`/`superseded`/`revise` 失步）；`BUG-379`/`380`/`381`/`382`/`383`（`session/enter` 绑归档/嵌套/legacy、`POST run-settings` 覆写 symlink、6 产物 G18 崩溃）；`BUG-377`（损坏 panel JSON 报 `ok`）。
+  4. **跨版本与真实用户安装环境盲区**：`BUG-361`（官方预发布 `upgrade-smoke` 自身已坏）、`BUG-362`（`./bin/bsim` 忽略 `pack_accept` 升级后恒 exit 127）、`BUG-363`/`364`/`365`/`366`/`367`（unversioned 崩溃、0.5.3 schema 10 语言误报、`doctor --data` 缺 `--profile`、泄漏仓内路径）。
+  5. **多 home / 多 profile / `BSIM_HOME` 环境分裂**：`BUG-393`（`session-log` 忽略 `BSIM_HOME` 致 `bsim session` 绕过校验）、`BUG-398`（`credentials.enabled=false` 无效）、`BUG-399`/`400`/`401`/`402`/`403`/`404`/`405`/`406`（只读工作区 `doctor` 误绿、`env.sh` 漏 unset `BSIM_HOME`、多 profile 串读 `bizsim`、`gui.sh` 空路径落仓库根）。
+  6. **客户端生命周期/数据串写与门禁中英/基数不对称**：`BUG-412`（跨案剪贴板串写并提示已复制）、`BUG-407`（未绑定会话每 2s 全盘扫描 `cases`）、`BUG-408`/`409`/`410`/`411`/`413`/`414`；`BUG-415`（`pack.mjs` 局部遮蔽 `text()` 吞掉全部 panel verdict）、`BUG-416`–`BUG-424`（`calc` 数组强转 `[10,20]->1020`、`scenario` 命中 `not_<column>` 反模式、多候选 `structure` 跳过 `PLAN.md`/`pev/c`、`FINAL` 漏检 CJK 文件名）。
+- **工具入库建议（供人裁决）**：
+  1. **建议晋级进 `checks/` 或 `probes/`**：① **真实 Cordis 严格代理写路由冒烟**（防 `BUG-368` / `BUG-321` 类假 `ctx` 复发）；② **C5 可编程 keyless `/v1/messages` SSE mock 驱动**（`runtime/explore/c5-r2-2026-12-02/repro/{mock-llm,harness}.mjs`，专打真 DSH v4 事件日志）；③ **修复并纳管 `checks/release/upgrade-smoke.mjs`（BUG-361）** 与 **补盲 `probes/e2e/consistency.mjs`（BUG-375）**。
+  2. **继续留在 `runtime/explore/` 或随修复下沉为 `.spec.mjs`/`.e2e.mjs`**：C1/C2/C3/C4/C6/C7/C8 的一次性构造脚本按 RE-03 第 6 章漏斗在修复各卡时下沉到最低层确定性测试，不直接接入 PR 门禁。
 
 ## Change map
 - change_count: pending
