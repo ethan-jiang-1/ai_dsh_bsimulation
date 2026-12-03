@@ -24,6 +24,7 @@ import {
   qualifiesAsWorkspace,
 } from '../lib/workspace.mjs';
 import { readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
+import { ingestToInbox } from '../lib/ingest.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
@@ -282,7 +283,7 @@ function newCaseRoute(ctx, defaultWorkspaceConfig = undefined) {
   };
 }
 
-/** Register the pack's eight routes (four read-only, three write, one settings pair) on the host webserver. */
+/** Register the pack's nine routes (four read-only, four write, one settings pair) on the host webserver. */
 /**
  * Read-only startup workspace lookup. The client cannot read the host process
  * env or `setup.json`; this route is the bridge. It never creates a directory.
@@ -553,12 +554,73 @@ export function registerCockpitRoutes(ctx, options = {}) {
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace/default', handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/intake/import', handler: observeRouteErrors(ctx, '/bizsim/intake/import', intakeImportRoute(ctx, defaultWorkspaceConfig), () => true) }),
   ];
   return () => {
     for (const dispose of disposers) dispose();
   };
 }
 
+
+/**
+ * @param {any} ctx
+ * @param {{ directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } | undefined} [defaultWorkspaceConfig]
+ */
+function intakeImportRoute(ctx, defaultWorkspaceConfig = undefined) {
+  return async function intakeImport(req, res) {
+    if (req.method !== undefined && req.method !== 'POST') {
+      send(res, 405, { error: 'POST required', code: 'method-not-allowed' });
+      return;
+    }
+    let payload;
+    try {
+      payload = await readJsonBody(req, 64 * 1024);
+    } catch (error) {
+      send(res, 400, { error: error.message, code: 'invalid-json' });
+      return;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      send(res, 400, { error: 'expected a JSON object', code: 'invalid-payload' });
+      return;
+    }
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace');
+    const { home } = resolveHostHomeAndProfile(ctx, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    });
+    if (isDshDefaultWorkspace(rawWorkspace, home)) {
+      send(res, 400, {
+        error: 'DSH default workspace cannot store BizSim intake materials; switch to a BizSim workspace first',
+        code: 'dsh-default-workspace',
+      });
+      return;
+    }
+    let workspace;
+    try {
+      workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig);
+    } catch (error) {
+      send(res, 400, { error: error.message, code: 'invalid-workspace' });
+      return;
+    }
+    if (typeof payload.sourcePath !== 'string' || payload.sourcePath.trim() === '' || !path.isAbsolute(payload.sourcePath.trim())) {
+      send(res, 400, { error: 'sourcePath must be an absolute path', code: 'invalid_source_path' });
+      return;
+    }
+    try {
+      const result = ingestToInbox({
+        workspace,
+        sourcePath: payload.sourcePath.trim(),
+        home,
+      });
+      send(res, 201, result);
+    } catch (error) {
+      const body = { error: error?.message ?? String(error), code: typeof error?.code === 'string' ? error.code : 'ingest-failed' };
+      if (error?.details !== undefined) body.details = error.details;
+      send(res, 400, body);
+    }
+  };
+}
 
 /**
  * Host write path for one session binding. The session id travels in the body so

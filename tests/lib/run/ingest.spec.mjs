@@ -1,0 +1,489 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.mjs';
+import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.mjs';
+import { extractDocxMarkdown, extractPptxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.mjs';
+import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.mjs';
+
+function tempDir(prefix = 'bsim-ingest-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    crc ^= buf[i];
+    for (let j = 0; j < 8; j += 1) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Build a valid ZIP archive buffer (Stored or Deflate) for deterministic OOXML tests. */
+function buildZip(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const { name, content, method = 8 } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const raw = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+    const compressed = method === 8 ? zlib.deflateRawSync(raw) : raw;
+    const crc = crc32(raw);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    localParts.push(local, nameBuf, compressed);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    centralParts.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + compressed.length;
+  }
+  const centralSize = centralParts.reduce((sum, b) => sum + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, ...centralParts, eocd]);
+}
+
+function sampleDocxBuffer() {
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:r><w:t>Regional Fresh Mart Expansion Plan</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t>Target 12 community stores in Tier-2 cities &amp; achieve breakeven in 14 months.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading2"/></w:pPr>
+      <w:r><w:t>Unit Economics</w:t></w:r>
+    </w:p>
+    <w:tbl>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>Value</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>CapEx per store</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>1.8M CNY</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+  </w:body>
+</w:document>`;
+  return buildZip([{ name: 'word/document.xml', content: xml, method: 8 }]);
+}
+
+function samplePptxBuffer() {
+  // Deliberately order slide2 BEFORE slide1 in presentation.xml to verify true order!
+  const pres = `<?xml version="1.0" encoding="UTF-8"?>
+<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <p:sldIdLst>
+    <p:sldId id="256" r:id="rId2"/>
+    <p:sldId id="257" r:id="rId1"/>
+  </p:sldIdLst>
+</p:presentation>`;
+  const rels = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+</Relationships>`;
+  const slide2 = `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Executive Summary First</a:t></a:r></a:p><a:p><a:r><a:t>Gross margin 32% with direct sourcing.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>
+</p:sld>`;
+  const slide1 = `<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Financial Forecast Second</a:t></a:r></a:p><a:p><a:r><a:t>Year 1 revenue 24M CNY.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>
+</p:sld>`;
+  const slide2Rels = `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdN1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide2.xml"/>
+</Relationships>`;
+  const notes2 = `<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>CEO note: stress-test supply chain lead time.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>
+</p:notes>`;
+  return buildZip([
+    { name: 'ppt/presentation.xml', content: pres, method: 8 },
+    { name: 'ppt/_rels/presentation.xml.rels', content: rels, method: 0 },
+    { name: 'ppt/slides/slide1.xml', content: slide1, method: 8 },
+    { name: 'ppt/slides/slide2.xml', content: slide2, method: 8 },
+    { name: 'ppt/slides/_rels/slide2.xml.rels', content: slide2Rels, method: 8 },
+    { name: 'ppt/notesSlides/notesSlide2.xml', content: notes2, method: 8 },
+  ]);
+}
+
+function buildFlatePdf({ textOps, cmap = null, pages = 1, encrypt = false }) {
+  const parts = ['%PDF-1.4\n'];
+  const contentCompressed = zlib.deflateSync(Buffer.from(textOps, 'latin1'));
+  const objects = [];
+  objects.push(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
+  const pageRefs = Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(' ');
+  objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageRefs}] /Count ${pages} >>\nendobj\n`);
+  const contentId = 3 + pages;
+  const fontId = contentId + 1;
+  const cmapId = fontId + 1;
+  for (let i = 0; i < pages; i += 1) {
+    objects.push(
+      `${3 + i} 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`,
+    );
+  }
+  const contentObj = Buffer.concat([
+    Buffer.from(`${contentId} 0 obj\n<< /Length ${contentCompressed.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+    contentCompressed,
+    Buffer.from('\nendstream\nendobj\n', 'latin1'),
+  ]);
+  const fontDict = cmap
+    ? `${fontId} 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /TestCJK /ToUnicode ${cmapId} 0 R >>\nendobj\n`
+    : `${fontId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`;
+  const buffers = [
+    Buffer.from(parts[0], 'latin1'),
+    ...objects.map((o) => Buffer.from(o, 'latin1')),
+    contentObj,
+    Buffer.from(fontDict, 'latin1'),
+  ];
+  if (cmap) {
+    const cmapCompressed = zlib.deflateSync(Buffer.from(cmap, 'latin1'));
+    buffers.push(
+      Buffer.from(`${cmapId} 0 obj\n<< /Length ${cmapCompressed.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+      cmapCompressed,
+      Buffer.from('\nendstream\nendobj\n', 'latin1'),
+    );
+  }
+  const trailer = encrypt
+    ? `trailer\n<< /Root 1 0 R /Encrypt 99 0 R >>\n%%EOF\n`
+    : `trailer\n<< /Root 1 0 R >>\n%%EOF\n`;
+  buffers.push(Buffer.from(trailer, 'latin1'));
+  return Buffer.concat(buffers);
+}
+
+test('extractDocxMarkdown preserves headings, paragraphs, XML entities, and GFM tables', () => {
+  const md = extractDocxMarkdown(sampleDocxBuffer());
+  assert.match(md, /^# Regional Fresh Mart Expansion Plan/m);
+  assert.match(md, /Tier-2 cities & achieve breakeven in 14 months/);
+  assert.match(md, /^## Unit Economics/m);
+  assert.match(md, /\|\s*Metric\s*\|\s*Value\s*\|/);
+  assert.match(md, /\|\s*CapEx per store\s*\|\s*1\.8M CNY\s*\|/);
+});
+
+test('extractPptxMarkdown respects presentation.xml slide order and includes speaker notes', () => {
+  const { markdown, slideCount } = extractPptxMarkdown(samplePptxBuffer());
+  assert.equal(slideCount, 2);
+  const firstIdx = markdown.indexOf('Executive Summary First');
+  const secondIdx = markdown.indexOf('Financial Forecast Second');
+  assert.ok(firstIdx > 0 && secondIdx > firstIdx, `expected slide2 before slide1:\n${markdown}`);
+  assert.match(markdown, /CEO note: stress-test supply chain lead time/);
+});
+
+test('extractPdfText decodes FlateDecode ASCII, CJK ToUnicode CMaps, scanned PDFs, and encrypted PDFs', () => {
+  const asciiPdf = buildFlatePdf({
+    textOps: 'BT /F1 12 Tf 72 720 Td (B2B SaaS Business Plan: ARR target 18M CNY with 78% gross margin and 115% NDR.) Tj ET',
+  });
+  const asciiRes = extractPdfText(asciiPdf);
+  assert.equal(asciiRes.status, 'ok');
+  assert.match(asciiRes.text, /B2B SaaS Business Plan: ARR target 18M CNY/);
+
+  // CJK ToUnicode CMap test: 商业计划书扩张方案目标营收两千万元毛利率百分之六十
+  const cjkPhrase = '商业计划书：华东区域社区生鲜扩张方案，首批十家门店单店投入一百八十万元，预计十四个月回本，毛利率三十二个百分点，现金流健康。';
+  const bfcharLines = [...cjkPhrase].map((ch, idx) => {
+    const cid = (idx + 1).toString(16).padStart(4, '0').toUpperCase();
+    const uni = ch.codePointAt(0).toString(16).padStart(4, '0').toUpperCase();
+    return `<${cid}> <${uni}>`;
+  });
+  const hexStream = [...cjkPhrase].map((_, idx) => (idx + 1).toString(16).padStart(4, '0').toUpperCase()).join('');
+  const cmap = `begincmap\n${bfcharLines.length} beginbfchar\n${bfcharLines.join('\n')}\nendbfchar\nendcmap\n`;
+  const cjkPdf = buildFlatePdf({
+    textOps: `BT /F1 12 Tf <${hexStream}> Tj ET`,
+    cmap,
+  });
+  const cjkRes = extractPdfText(cjkPdf);
+  assert.equal(cjkRes.status, 'ok');
+  assert.ok(cjkRes.text.includes('华东区域社区生鲜扩张方案'), `CJK text missing: ${cjkRes.text}`);
+
+  const scannedPdf = buildFlatePdf({ textOps: 'q 500 0 0 700 0 0 cm /Im1 Do Q', pages: 3 });
+  const scannedRes = extractPdfText(scannedPdf);
+  assert.equal(scannedRes.status, 'scanned_pdf');
+  assert.equal(scannedRes.pageCount, 3);
+
+  const encryptedPdf = buildFlatePdf({ textOps: 'BT (secret) Tj ET', encrypt: true });
+  const encRes = extractPdfText(encryptedPdf);
+  assert.equal(encRes.status, 'encrypted_pdf');
+});
+
+test('readZipEntries refuses corrupt archives, traversal entries, and uncompressed size bombs', () => {
+  assert.throws(() => readZipEntries(Buffer.from('not a zip')), (err) => err.code === 'corrupt_archive');
+  const traversal = buildZip([{ name: '../escape.xml', content: 'x', method: 0 }]);
+  assert.throws(() => readZipEntries(traversal), (err) => err.code === 'corrupt_archive');
+  const bomb = buildZip([{ name: 'word/document.xml', content: 'A'.repeat(2048), method: 8 }]);
+  assert.throws(
+    () => readZipEntries(bomb, { maxEntryBytes: 512 }),
+    (err) => err.code === 'corrupt_archive',
+  );
+});
+
+test('ingestToInbox stages standalone DOCX/PPTX/PDF/MD into workspace runs/_inbox-* and refuses Excel, legacy Office, scanned PDF, and binary MD', () => {
+  const root = tempDir();
+  const ws = path.join(root, 'workspace');
+  const ext = path.join(root, 'external');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(ext, { recursive: true });
+
+  const docxFile = path.join(ext, 'plan.docx');
+  fs.writeFileSync(docxFile, sampleDocxBuffer());
+  const docxBefore = fs.readFileSync(docxFile);
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: docxFile });
+  assert.match(res.inboxRel, /^runs\/_inbox-/);
+  assert.equal(res.summary.converted, 1);
+  assert.equal(res.summary.scannedPdf, 0);
+  assert.equal(Buffer.compare(fs.readFileSync(docxFile), docxBefore), 0, 'source must never be mutated');
+  const bpContent = fs.readFileSync(path.join(ws, res.bpRel), 'utf8');
+  assert.match(bpContent, /Regional Fresh Mart Expansion Plan/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ws, res.manifestRel), 'utf8'));
+  assert.equal(manifest.schema, 1);
+  assert.equal(manifest.mode, 'file');
+  assert.equal(manifest.files.length, 1);
+  assert.ok(!JSON.stringify(manifest).includes(ext), 'manifest must never leak host external absolute path');
+
+  // Standalone Excel refused with typed code and no residue
+  const xlsxFile = path.join(ext, 'finance.xlsx');
+  fs.writeFileSync(xlsxFile, 'fake-xlsx');
+  const beforeRuns = fs.readdirSync(path.join(ws, 'runs'));
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: xlsxFile }),
+    (err) => err.code === 'unsupported_standalone_excel',
+  );
+  assert.deepEqual(fs.readdirSync(path.join(ws, 'runs')), beforeRuns, 'refused ingest must leave zero inbox residue');
+
+  // Legacy .doc / .ppt refused
+  const legacyDoc = path.join(ext, 'old.doc');
+  fs.writeFileSync(legacyDoc, 'legacy');
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: legacyDoc }),
+    (err) => err.code === 'unsupported_legacy_office',
+  );
+
+  // Standalone scanned PDF refused
+  const scanPdf = path.join(ext, 'scan.pdf');
+  fs.writeFileSync(scanPdf, buildFlatePdf({ textOps: 'q Q', pages: 2 }));
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: scanPdf }),
+    (err) => err.code === 'scanned_pdf',
+  );
+
+  // Binary NUL byte in .md refused
+  const nulMd = path.join(ext, 'bad.md');
+  fs.writeFileSync(nulMd, Buffer.from([0x23, 0x20, 0x00, 0x50, 0x4b]));
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: nulMd }),
+    (err) => err.code === 'binary_bp',
+  );
+  assert.throws(() => assertSafeTextBpBuffer(sampleDocxBuffer(), 'plan.docx'), (err) => err.code === 'binary_bp');
+});
+
+test('ingestToInbox handles multi-file directories safely: converts docs, skips Excel/symlinks, flags scanned PDFs, and enforces caps & sensitive roots', () => {
+  const root = tempDir();
+  const ws = path.join(root, 'workspace');
+  const folder = path.join(root, 'project-pack');
+  const secretFile = path.join(root, 'outside-secret.txt');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(path.join(folder, 'sub'), { recursive: true });
+  fs.writeFileSync(secretFile, 'TOP SECRET OUTSIDE');
+
+  fs.writeFileSync(path.join(folder, '01-bp.docx'), sampleDocxBuffer());
+  fs.writeFileSync(path.join(folder, '02-deck.pptx'), samplePptxBuffer());
+  fs.writeFileSync(path.join(folder, 'sub', '03-notes.md'), '# Channel Strategy\nDirect sales + partner resellers.');
+  fs.writeFileSync(path.join(folder, '04-scan.pdf'), buildFlatePdf({ textOps: 'q Q', pages: 2 }));
+  fs.writeFileSync(path.join(folder, '05-model.xlsx'), 'not-standalone');
+  fs.writeFileSync(path.join(folder, '.DS_Store'), 'junk');
+  fs.symlinkSync(secretFile, path.join(folder, 'escape.md'));
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder });
+  assert.equal(res.summary.converted, 3);
+  assert.equal(res.summary.scannedPdf, 1);
+  assert.ok(res.summary.skipped >= 2);
+  const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8');
+  assert.match(bp, /Regional Fresh Mart Expansion Plan/);
+  assert.match(bp, /Executive Summary First/);
+  assert.match(bp, /Channel Strategy/);
+  assert.ok(!bp.includes('TOP SECRET OUTSIDE'), 'escaping symlink content must never enter inbox');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ws, res.manifestRel), 'utf8'));
+  assert.ok(manifest.files.some((f) => f.status === 'scanned_pdf' && f.relPath === '04-scan.pdf'));
+  assert.ok(manifest.files.some((f) => f.status === 'skipped' && f.reason === 'symlink_skipped'));
+  assert.ok(manifest.files.some((f) => f.status === 'skipped' && f.reason === 'unsupported_format'));
+  assert.ok(!JSON.stringify(manifest).includes(root), 'manifest must not leak host absolute root');
+
+  // Sensitive root refusal (DSH home)
+  const fakeHome = path.join(root, 'dsh-home');
+  fs.mkdirSync(fakeHome, { recursive: true });
+  fs.writeFileSync(path.join(fakeHome, 'note.md'), 'hello');
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: fakeHome, home: fakeHome }),
+    (err) => err.code === 'sensitive_source_path',
+  );
+
+  // File count cap refusal
+  const bigFolder = path.join(root, 'too-many');
+  fs.mkdirSync(bigFolder, { recursive: true });
+  for (let i = 0; i < 4; i += 1) fs.writeFileSync(path.join(bigFolder, `f${i}.md`), `doc ${i}`);
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: bigFolder, limits: { ...INGEST_LIMITS, maxFiles: 3 } }),
+    (err) => err.code === 'file_limit_exceeded',
+  );
+
+  // Directory with only Excel files fails cleanly with no_readable_documents
+  const excelOnly = path.join(root, 'excel-only');
+  fs.mkdirSync(excelOnly, { recursive: true });
+  fs.writeFileSync(path.join(excelOnly, 'a.xlsx'), '1');
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: excelOnly }),
+    (err) => err.code === 'no_readable_documents',
+  );
+
+  // Directory with only scanned PDFs fails cleanly with all_scanned_pdf
+  const scanOnly = path.join(root, 'scan-only');
+  fs.mkdirSync(scanOnly, { recursive: true });
+  fs.writeFileSync(path.join(scanOnly, 'scan.pdf'), buildFlatePdf({ textOps: 'q Q', pages: 1 }));
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: scanOnly }),
+    (err) => err.code === 'all_scanned_pdf',
+  );
+
+  // Total byte cap refusal
+  const byteCapDir = path.join(root, 'byte-cap');
+  fs.mkdirSync(byteCapDir, { recursive: true });
+  fs.writeFileSync(path.join(byteCapDir, 'a.md'), 'A'.repeat(200));
+  fs.writeFileSync(path.join(byteCapDir, 'b.md'), 'B'.repeat(200));
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: byteCapDir, limits: { ...INGEST_LIMITS, maxTotalBytes: 250 } }),
+    (err) => err.code === 'total_size_exceeded',
+  );
+
+  // DSH attachment single file inside <DSH_HOME>/attachments/ is allowed (while other DSH_HOME paths stay refused)
+  const attDir = path.join(fakeHome, 'attachments', 'v1', 'files');
+  fs.mkdirSync(attDir, { recursive: true });
+  const attFile = path.join(attDir, 'uploaded.docx');
+  fs.writeFileSync(attFile, sampleDocxBuffer());
+  const attRes = ingestToInbox({ workspace: ws, sourcePath: attFile, home: fakeHome });
+  assert.equal(attRes.summary.converted, 1);
+
+  // Corrupt DOCX/PPTX/PDF fault-injection
+  assert.throws(() => extractDocxMarkdown(buildZip([{ name: 'other.xml', content: '<x/>', method: 0 }])), (err) => err.code === 'corrupt_archive');
+  assert.throws(() => extractPptxMarkdown(buildZip([{ name: 'other.xml', content: '<x/>', method: 0 }])), (err) => err.code === 'corrupt_archive');
+  assert.throws(() => extractPdfText(Buffer.from('not-a-pdf')), (err) => err.code === 'corrupt_pdf');
+
+  // PDF TJ kerning array + beginbfrange CMap (>= 40 chars so text-density threshold passes)
+  const rangeCmap = 'begincmap\n1 beginbfrange\n<0001> <0003> <0041>\nendbfrange\nendcmap\n';
+  const tjPdf = buildFlatePdf({
+    textOps: `BT /F1 12 Tf [<0001> -200 <00020003> -200 <${'000100020003'.repeat(16)}>] TJ ET`,
+    cmap: rangeCmap,
+  });
+  const tjRes = extractPdfText(tjPdf);
+  assert.equal(tjRes.status, 'ok');
+  assert.ok(tjRes.text.includes('A BC'), `expected kerning space in TJ output: ${tjRes.text}`);
+
+  // Non-UTF-8 binary payload without NUL bytes fails closed (strict UTF-8)
+  const badUtf8 = Buffer.from([0x80, 0x81, 0xff, 0xfe, 0x41, 0x42]);
+  assert.throws(() => assertSafeTextBpBuffer(badUtf8, 'bad-utf8.txt'), (err) => err.code === 'binary_bp');
+
+  // Symlinked source root pointing into sensitive root & dangling symlink fail closed
+  const linkToSensitive = path.join(root, 'link-to-home');
+  fs.symlinkSync(fakeHome, linkToSensitive);
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: linkToSensitive, home: fakeHome }),
+    (err) => err.code === 'sensitive_source_path',
+  );
+  const danglingLink = path.join(root, 'dangling.md');
+  fs.symlinkSync(path.join(root, 'does-not-exist.md'), danglingLink);
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: danglingLink }),
+    (err) => err.code === 'source_not_found' && !err.message.includes(root),
+  );
+
+  // Source containing workspace or source inside workspace/runs refuses (anti-self-ingest)
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: root }),
+    (err) => err.code === 'source_contains_workspace',
+  );
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: path.join(ws, 'runs') }),
+    (err) => err.code === 'source_inside_run_set',
+  );
+
+  // Fresh workspace refusal cleans up newly created runs/ dir
+  const virginWs = path.join(root, 'virgin-ws');
+  fs.mkdirSync(virginWs, { recursive: true });
+  assert.throws(
+    () => ingestToInbox({ workspace: virginWs, sourcePath: excelOnly }),
+    (err) => err.code === 'no_readable_documents',
+  );
+  assert.equal(fs.existsSync(path.join(virginWs, 'runs')), false, 'refused ingest must remove newly-created empty runs/');
+
+  // Multi-file directory skips corrupt docx alongside valid md & enforces maxAssembledChars truncation
+  const mixedCorrupt = path.join(root, 'mixed-corrupt');
+  fs.mkdirSync(mixedCorrupt, { recursive: true });
+  fs.writeFileSync(path.join(mixedCorrupt, '01-good.md'), `# Plan\n${'Detail sentence. '.repeat(40)}`);
+  fs.writeFileSync(path.join(mixedCorrupt, '02-corrupt.docx'), 'not-a-zip');
+  const mixedRes = ingestToInbox({ workspace: ws, sourcePath: mixedCorrupt, limits: { ...INGEST_LIMITS, maxAssembledChars: 450 } });
+  assert.equal(mixedRes.summary.converted, 1);
+  assert.equal(mixedRes.summary.skipped, 1);
+  assert.match(fs.readFileSync(path.join(ws, mixedRes.bpRel), 'utf8'), /Truncated/);
+
+  // Out-of-range XML numeric entity must not throw RangeError
+  const oddXml = `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Safe &#x110000; &#999999999; text</w:t></w:r></w:p></w:body></w:document>`;
+  const oddDocx = buildZip([{ name: 'word/document.xml', content: oddXml, method: 0 }]);
+  assert.match(extractDocxMarkdown(oddDocx), /Safe &#x110000; &#999999999; text/);
+
+  // ZIP limits: maxEntries & maxTotalBytes
+  const twoEntryZip = buildZip([
+    { name: 'a.txt', content: 'A'.repeat(200), method: 0 },
+    { name: 'b.txt', content: 'B'.repeat(200), method: 0 },
+  ]);
+  assert.throws(() => readZipEntries(twoEntryZip, { maxEntries: 1 }), (err) => err.code === 'corrupt_archive');
+  assert.throws(() => readZipEntries(twoEntryZip, { maxTotalBytes: 300 }), (err) => err.code === 'corrupt_archive');
+
+  // PDF ASCIIHexDecode & ASCII85Decode stream decoding
+  const hexOps = Buffer.from('BT /F1 12 Tf (ASCIIHex business plan text exceeding forty non-whitespace characters.) Tj ET', 'latin1').toString('hex');
+  const hexPdf = Buffer.from(
+    `%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nendobj\n2 0 obj\n<< /Filter /ASCIIHexDecode /Length ${hexOps.length} >>\nstream\n${hexOps}\nendstream\nendobj\n%%EOF`,
+    'latin1',
+  );
+  assert.equal(extractPdfText(hexPdf).status, 'ok');
+});

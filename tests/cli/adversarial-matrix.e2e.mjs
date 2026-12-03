@@ -33,6 +33,10 @@ test('auto-enumerated CLI COMMANDS reject hostile targets without touching outsi
   /** Explicit hostile test vector per registered CLI command. Adding a command requires classifying it here. */
   const HOSTILE_VECTORS = {
     init: [['init', '--workspace', path.join(world.ambientHome, 'sessions')]],
+    ingest: [
+      ['ingest', world.ambientHome, '--workspace', freshWs],
+      ['ingest', world.outsideDir, '--workspace', world.runsSymlinkWs],
+    ],
     setup: [['setup', '--workspace', path.join(world.ambientHome, 'sessions'), '--home', emptyHome]],
     doctor: [['doctor', '--home', emptyHome, '--no-port']],
     clean: [['clean', '--yes']],

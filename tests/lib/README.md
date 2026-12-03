@@ -11,14 +11,14 @@ the group that owns the behavior, then register it here and in
 
 | Dir | Suites | Owns |
 |---|---|---|
-| `run/` | `state`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route` | phases, state writer, route, run settings, containment, HITL routing, rerun |
+| `run/` | `state`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route`, `ingest` | phases, state writer, route, run settings, containment, HITL routing, rerun, intake ingest & conversion |
 | `gates/` | `gates`, `artifact-gates`, `adversarial-matrix`, `bilingual-gates`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources` | run gates and artifact contracts |
 | `case/` | `pack-id`, `shipped-surface`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-log-cost`, `session-adapter`, `replay`, `present-receipt`, `trajectory-diagnose`, `trajectory-interrupted` | trace, log adapter (including what a lookup pays to read), replay, portable receipt, multi-role trajectory diagnosis |
 | `method/` | `document`, `md`, `read`, `calc`, `research` | the artifact grammar, read containment/result contract, the formula registry, approved research |
 | `host/` | `host-apply`, `host-credentials`, `host-default-workspace`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-trace-log`, `host-workspace`, `dsh-agent-loop-host` | host-half wiring, real DSH AgentLoop turn hooks, native trace logging/exporter, default workspace bootstrap, and credential inheritance |
-| `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `consistency-oracle`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence |
+| `cockpit/` | `cockpit`, `cockpit-blocked`, `cockpit-cases`, `cockpit-process`, `consistency-oracle`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier`, `routes-adversarial`, `intake-import` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry, adversarial route/disk persistence, intake import route |
 
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.

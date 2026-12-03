@@ -282,6 +282,7 @@ test('host plugin mounts all 8 /bizsim/* routes on a real Cordis Context and unr
     '/bizsim/workspace',
     '/bizsim/workspace/default',
     '/bizsim/session/enter',
+    '/bizsim/intake/import',
   ];
   assert.deepEqual([...routes.keys()].sort(), expectedRoutes.slice().sort());
 

@@ -21,7 +21,7 @@ behavior, then follow its imports; do not read all of `src/`.
 
 | Group | Modules | Owns |
 |---|---|---|
-| `run` | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `posture.mjs`, `run-settings.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs`, `navigation.mjs`, `run-question.mjs` | phases, one writer, decisions, init, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
+| `run` | `state.mjs`, `check.mjs`, `init.mjs`, `ingest.mjs`, `ingest-zip.mjs`, `ingest-ooxml.mjs`, `ingest-pdf.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `posture.mjs`, `run-settings.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs`, `navigation.mjs`, `run-question.mjs` | phases, one writer, decisions, init, intake ingest & OOXML/PDF extraction, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
 | `gates` | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
 | `case` | `pack-id.mjs`, `compat.mjs`, `case-create.mjs`, `case-ops.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, shared case operation skeletons, staged adopt, export/import, archive |
 | `delivery` | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
@@ -36,7 +36,7 @@ one file uses twice.
 
 | Dir | Role |
 |---|---|
-| `cockpit/` | `projection.mjs` (read model), `routes.mjs` (eight routes: four read-only + three write + settings), `cases.mjs`, `process.mjs`, `studio.mjs`, `basis-counts.mjs` |
+| `cockpit/` | `projection.mjs` (read model), `routes.mjs` (nine routes: four read-only + four write + settings), `cases.mjs`, `process.mjs`, `studio.mjs`, `basis-counts.mjs` |
 | `hitl/` | `answers.mjs` (run-scoped H0 answers), `egress.mjs` (restricted/secret source guard) |
 | `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer), `workspace.mjs` (resolves and binds the session's run bundle), `default-workspace.mjs` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.mjs` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.mjs` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |
 

@@ -39,8 +39,8 @@ test('the README keeps the port and first-screen facts honest', () => {
 
 test('the code maps agree with the registered routes and tabs', () => {
   const routeCount = (routes.match(/ctx\.webServer\.register\(/g) ?? []).length;
-  assert.equal(routeCount, 8, 'routes.mjs must register eight routes');
-  assert.match(srcReadme, /eight routes: four read-only \+ three write \+ settings/);
+  assert.equal(routeCount, 9, 'routes.mjs must register nine routes');
+  assert.match(srcReadme, /nine routes: four read-only \+ four write \+ settings/);
   assert.match(clientReadme, /one unified right-sidebar tab/);
   assert.match(clientReadme, /sidebar\.panellist/);
   assert.doesNotMatch(clientReadme, /no write control/);

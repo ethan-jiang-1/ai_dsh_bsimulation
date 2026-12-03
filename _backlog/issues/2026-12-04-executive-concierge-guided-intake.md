@@ -102,5 +102,6 @@ BizSim 的目标用户是**商业管理者（非 AI / Agent 专家）**，期望
 - not_split_because: 未把共享内核 `bsim ingest` 与薄委托路由 `/bizsim/intake/import` 拆成两变，避免单一转换契约被割裂测试；也未按 UI 按钮再细拆，保持 2 个高内聚变更。
 - landing_order: intake-ingest-and-convert → concierge-intake-ui-and-lead-triage
 
+## 落地关联
 
-
+- change: `intake-ingest-and-convert` (proposed)

@@ -50,13 +50,15 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.mjs` registers eight routes: four read-only —
+`src/cockpit/routes.mjs` registers nine routes: four read-only —
 `/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
 bounded `bizsim-studio/1` visual data via `src/cockpit/studio.mjs`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
-setup record → null) — plus three write routes, `POST /bizsim/cases/new`,
-`POST /bizsim/workspace/default`, and `POST /bizsim/session/enter`, and
+setup record → null) — plus four write routes, `POST /bizsim/cases/new`,
+`POST /bizsim/workspace/default`, `POST /bizsim/session/enter`, and
+`POST /bizsim/intake/import` (stages external local files or multi-file folders
+read-only into `<workspace>/runs/_inbox-<id>/` via the shared ingest kernel), and
 `GET/POST /bizsim/run-settings` (one
 workspace-level `runs/_run-settings.json`, no run file; it carries the three
 run defaults plus the `locale` the client observed, which `bsim init` reads when
@@ -233,7 +235,8 @@ Copy is Chinese prose with English identifiers; the boundary is owned by
   stays stricter (host caller auth + `assertWorkspace` / `enterSession`
   containment).
 - Every **write** (`POST /bizsim/cases/new`, `POST /bizsim/workspace/default`,
-  `POST /bizsim/run-settings`, `POST /bizsim/session/enter`) applies the host's own caller decision
+  `POST /bizsim/run-settings`, `POST /bizsim/session/enter`,
+  `POST /bizsim/intake/import`) applies the host's own caller decision
   first (`ctx.connection.requestRejection`: trust fence plus login cookie) and answers with its
   status; `GET /bizsim/run-settings` is a read. A host context without a callable
   `requestRejection` refuses writes rather than serving them.

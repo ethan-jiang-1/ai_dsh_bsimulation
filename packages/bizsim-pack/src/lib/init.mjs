@@ -6,6 +6,8 @@ import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.mjs';
 import { sectionBody } from './md.mjs';
+import { parseJsonObject } from './read.mjs';
+import { assertContainedInbox, assertSafeTextBpBuffer } from './ingest.mjs';
 
 function isDirEmpty(dir) {
   // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
@@ -97,9 +99,54 @@ function writeBpSource(runDir, state, source) {
   fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
 }
 
-export function initRun({ runDir, bpPath, runType, language, languageSource = null, question = 'TBD in H0.' }) {
+function copyInboxMaterials(inboxDir, staging) {
+  const materialsDir = path.join(staging, 'input/materials');
+  // bizsim-lint-allow no-raw-case-fs: creates input/materials inside isolated init staging dir
+  fs.mkdirSync(materialsDir, { recursive: true });
+  // bizsim-lint-allow no-raw-case-fs: freezes manifest.json into isolated init staging dir
+  fs.copyFileSync(path.join(inboxDir, 'manifest.json'), path.join(materialsDir, 'manifest.json'));
+  const extractedSrc = path.join(inboxDir, 'extracted');
+  // bizsim-lint-allow no-raw-case-fs: checks extracted/ directory inside validated staged inbox
+  if (fs.existsSync(extractedSrc) && fs.statSync(extractedSrc).isDirectory()) {
+    // bizsim-lint-allow no-raw-case-fs: freezes converted Markdown copies inside isolated init staging dir
+    fs.cpSync(extractedSrc, path.join(materialsDir, 'extracted'), { recursive: true, force: false });
+  }
+}
+
+function readInboxSourceName(inboxDir) {
+  try {
+    // bizsim-lint-allow no-raw-case-fs: reads validated inbox manifest.json for sourceName provenance
+    const raw = fs.readFileSync(path.join(inboxDir, 'manifest.json'), 'utf8');
+    const parsed = parseJsonObject(raw, 'manifest.json');
+    if (parsed.ok && typeof parsed.value.sourceName === 'string') {
+      const cleaned = path.basename(parsed.value.sourceName.trim().replaceAll('\\', '/'));
+      if (cleaned !== '' && cleaned !== '.' && cleaned !== '..' && !/[\\/]/.test(cleaned)) {
+        return cleaned;
+      }
+    }
+  } catch {
+    // Fall back to BP.md basename below.
+  }
+  return 'BP.md';
+}
+
+/**
+ * @param {{ runDir: string, bpPath?: string | null, inboxDir?: string | null, runType: string, language?: string, languageSource?: string | null, question?: string }} options
+ */
+export function initRun({ runDir, bpPath = null, inboxDir = null, runType, language, languageSource = null, question = 'TBD in H0.' }) {
   const dir = path.resolve(runDir);
-  const bp = path.resolve(bpPath);
+  const usingBp = typeof bpPath === 'string' && bpPath.trim() !== '';
+  const usingInbox = typeof inboxDir === 'string' && inboxDir.trim() !== '';
+  if (usingBp && usingInbox) {
+    throw new Error('initRun accepts either bpPath or inboxDir, not both');
+  }
+  if (!usingBp && !usingInbox) {
+    throw new Error('initRun requires either bpPath or inboxDir');
+  }
+  const resolvedInbox = usingInbox
+    ? assertContainedInbox(path.dirname(path.dirname(dir)), /** @type {string} */ (inboxDir))
+    : null;
+  const bp = resolvedInbox ? path.join(resolvedInbox, 'BP.md') : path.resolve(/** @type {string} */ (bpPath));
   // Validate every input before the first write: a usage typo must not leave a
   // half-initialized directory that refuses a retry.
   if (!RUN_TYPES.includes(runType)) {
@@ -121,8 +168,8 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }
-  // bizsim-lint-allow no-raw-case-fs: reads external --bp input file
-  const bpText = fs.readFileSync(bp, 'utf8');
+  // bizsim-lint-allow no-raw-case-fs: reads external --bp or staged inbox BP.md bytes
+  const bpText = assertSafeTextBpBuffer(fs.readFileSync(bp), path.basename(bp));
   const bpSha = sha256(bpText);
   const parent = path.dirname(dir);
   // bizsim-lint-allow no-raw-case-fs: creates parent runs/ dir before staging new case
@@ -151,6 +198,7 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
     writeRunCli(staging);
     // bizsim-lint-allow no-raw-case-fs: freezes input/BP.md inside isolated init staging dir
     fs.writeFileSync(path.join(staging, 'input/BP.md'), bpText, 'utf8');
+    if (resolvedInbox) copyInboxMaterials(resolvedInbox, staging);
 
     const state = newState({
       runId: path.basename(dir),
@@ -160,7 +208,7 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
       createdWith: `dsh-bizsim-pack@${packVersion()}`,
     });
     writeStateAtomic(staging, state);
-    writeBpSource(staging, state, bp);
+    writeBpSource(staging, state, resolvedInbox ? readInboxSourceName(resolvedInbox) : bp);
     writeRunMd(staging, state, question);
     writeRunRecord(staging, state);
     writeCurrent(staging, state);
@@ -186,6 +234,10 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
     }
     // bizsim-lint-allow no-raw-case-fs: atomic commit of initialized bundle
     fs.renameSync(staging, dir);
+    if (resolvedInbox) {
+      // bizsim-lint-allow no-raw-case-fs: removes consumed staged inbox after atomic case commit
+      fs.rmSync(resolvedInbox, { recursive: true, force: true });
+    }
     return state;
   } catch (error) {
     // bizsim-lint-allow no-raw-case-fs: cleans up init staging directory on failure

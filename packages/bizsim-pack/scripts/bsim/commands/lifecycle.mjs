@@ -22,14 +22,16 @@ import {
   writeRunSetMarker,
 } from '../../../src/lib/case-create.mjs';
 import { assertWorkspace, runSetDir } from '../workspace.mjs';
+import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.mjs';
 
 export const init = {
-  usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
+  usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
   positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <project dir>' },
     slug: { type: 'string' },
     bp: { type: 'string' },
+    inbox: { type: 'string' },
     type: { type: 'string' },
     language: { type: 'string' },
     question: { type: 'string' },
@@ -44,16 +46,31 @@ export const init = {
     });
     // Validate every input before the first write: a usage typo must not leave
     // a run set (or a marker) in the user's project.
-    const bpPath = path.resolve(requireText(flags, 'bp'));
-    // bizsim-lint-allow no-raw-case-fs: validates user-supplied external --bp input file before initRun
-    if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
-    // Readability is part of the precheck: the real read happens in initRun,
-    // after the run set would already exist.
-    try {
-      // bizsim-lint-allow no-raw-case-fs: validates external --bp readability before creating runs/
-      fs.accessSync(bpPath, fs.constants.R_OK);
-    } catch (error) {
-      throw new Error(`BP is not readable: ${bpPath} (${error.code ?? error.message})`);
+    const rawBp = optionalText(flags, 'bp', null);
+    const rawInbox = optionalText(flags, 'inbox', null);
+    if (rawBp && rawInbox) {
+      throw new Error('pass either --bp or --inbox, not both');
+    }
+    if (!rawBp && !rawInbox) {
+      throw new Error('missing --bp <path> or --inbox <dir>');
+    }
+    let bpPath = null;
+    let inboxDir = null;
+    if (rawInbox) {
+      inboxDir = assertContainedInbox(workspace, rawInbox);
+    } else {
+      bpPath = path.resolve(rawBp);
+      // bizsim-lint-allow no-raw-case-fs: validates user-supplied external --bp input file before initRun
+      if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
+      // Readability and text-safety are part of the precheck before creating runs/.
+      let bpBytes;
+      try {
+        // bizsim-lint-allow no-raw-case-fs: validates external --bp readability and binary safety before creating runs/
+        bpBytes = fs.readFileSync(bpPath);
+      } catch (error) {
+        throw new Error(`BP is not readable: ${bpPath} (${error.code ?? error.message})`);
+      }
+      assertSafeTextBpBuffer(bpBytes, path.basename(bpPath));
     }
     const runType = assertRunType(requireText(flags, 'type'));
     // The explicit flag, then the interface locale the cockpit recorded in the
@@ -79,6 +96,7 @@ export const init = {
     const state = initRun({
       runDir,
       bpPath,
+      inboxDir,
       runType,
       language: delivery.language,
       languageSource: /** @type {any} */ (delivery.source),

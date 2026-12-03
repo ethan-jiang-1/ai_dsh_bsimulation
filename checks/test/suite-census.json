@@ -333,6 +333,10 @@
       "lane": "e2e",
       "tests": 5
     },
+    "tests/cli/ingest-init.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/cli/init-workspace.e2e.mjs": {
       "lane": "e2e",
       "tests": 10
@@ -661,6 +665,10 @@
       "lane": "spec",
       "tests": 11
     },
+    "tests/lib/cockpit/intake-import.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
       "tests": 22
@@ -868,6 +876,10 @@
     "tests/lib/run/human-control.e2e.mjs": {
       "lane": "e2e",
       "tests": 11
+    },
+    "tests/lib/run/ingest.spec.mjs": {
+      "lane": "spec",
+      "tests": 6
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

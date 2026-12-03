@@ -21,6 +21,7 @@ always named after the verb**. This table is that mapping.
 | `clean.mjs` | clean |
 | `compat.mjs` | accept-pack |
 | `doctor.mjs` | doctor |
+| `ingest.mjs` | ingest |
 | `migrate.mjs` | migrate-case |
 | `pack.mjs` | pack |
 | `rerun.mjs` | rerun |
