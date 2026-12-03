@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-02
 type: Task
 ---
@@ -123,3 +123,8 @@ type: Task
 | probe-evidence-rule | skip_specs | 被引用的探针带 committed known-bad fixture；AC 里的 "or" 在 review 被拦 | 删掉 fixture，引用被标红 |
 | family-oracle-pilot | skip_specs | `consistency` CLI、F3 字节计数、F4 metamorphic 对在反向补丁下红 | 撤掉字节计数或探针判定，spec 红 |
 | defect-family-ledger | skip_specs | `escape-rate --families` 打印 family/owner/asset；census 在 `verify:fast` 边界红 | 去掉 `family` 映射，卡变成 unmapped |
+
+## 落地关联
+
+- change: `probe-evidence-rule` (archived 2026-12-03)
+- AC1: `openspec/methods/bug-fix.md` (Step 8) + `docs/engineering/testing.md` + `openspec/schemas/bizsim/templates/tasks.md` (`openspec:check` + `doc-contract.spec.mjs` + `openspec-flow.test.mjs` 99/99 pass)

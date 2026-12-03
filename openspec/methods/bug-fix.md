@@ -346,6 +346,9 @@ Review is a guard, not a state; the level comes from the change
 - is the same mechanism swept, with live siblings either fixed or carded?
 - did any spec, gate, or test get bent to accept the behavior?
 - is the diff the fix, or does it smuggle a refactor or a feature?
+- if a probe is cited as evidence, does it carry a committed `known-bad` fixture proving it goes red (a probe born inside the fix is never the sole E2E proof)?
+- do ACs require `"X and Y"` across every affected face rather than hiding a blind spot behind `"X or Y"`?
+- does `Delivery Record.未执行的检查` list every required suite that was skipped (`none` only when all required suites actually ran)?
 
 For a cluster, also:
 

@@ -23,7 +23,7 @@
 - 实际跑了什么:
 - 证据坐标:
 - 先红检查:
-- 未执行的检查:
+- 未执行的检查: <!-- `none` ONLY when all required suites actually ran; otherwise list every unrun required suite explicitly -->
 
 ## Deviation Register
 
