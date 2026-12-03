@@ -17,7 +17,7 @@ type: Task
 
 ## 当前情况
 
-- `calc.mjs`（`numericBasisValues`）与 `scenario.mjs`（`basisValues`）从未读取 `basis.json` 的 `item.unit`，也未对 `cash >= 0` / `monthly_burn > 0` / `customers > 0` 等定义域做校验。
+- 前置 `BUG-421`/`BUG-422`（`2026-12-03-calc-numeric-strictness-and-scenario-gate`）已合入严格数字解析与表头/名称校验，但 `calc.mjs`（`numericBasisValues`/`computeMetric`）与 `scenario.mjs`（`basisValues`）仍未读取 `basis.json` 的 `item.unit`，也未校验 `cash >= 0` / `monthly_burn > 0` / `customers > 0` / `headcount > 0` 等定义域或大单位精度归零。
 - 复现脚本：`runtime/explore/c7-r2-2026-12-02/repro/03-currency-numeric-calc.mjs`；证据：`runtime/explore/c7-r2-2026-12-02/evidence/03-currency-numeric/{c2-mixed-currency-runway,c2-neg-cash-neg-burn,c2-millions-precision-collapse}.json`。
 
 ## 未决问题

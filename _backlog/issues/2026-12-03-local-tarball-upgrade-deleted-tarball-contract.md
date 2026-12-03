@@ -23,7 +23,7 @@ dsh: plugin command failed; diagnostics: .../pnpm.log
 
 ## 当前情况
 
-- `_dist/安装手册.md` §八、`docs/distribution/contract.md`、`packages/bizsim-pack/README.md` 均未提示"删除旧本地 `.tgz` 后需先 `remove` 再 `add`"。
+- `_dist/安装手册.md` §八已在 `6f7e610c`（`BUG-361..367`）补充“升级前保留旧 tarball 与 run 备份。”，但 `_dist/安装手册.md`、`docs/distribution/contract.md`、`packages/bizsim-pack/README.md` 仍未给出“旧本地 `.tgz` 已被删除时需先 `remove` 再 `add`”的恢复步骤。
 - `bsim doctor` 未检查 `profiles/<profile>/package.json` 中 `file:` 指向的本地 `.tgz` 是否仍存在。
 - 复现脚本：`runtime/explore/c9-r2-2026-12-02/repro/07-deleted-old-tarball-upgrade-fail.sh`；证据：`runtime/explore/c9-r2-2026-12-02/evidence/repro-07-deleted-old-tarball-upgrade-fail.sh.log`。
 

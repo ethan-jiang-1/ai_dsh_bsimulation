@@ -14,28 +14,23 @@ type: Task
 
 **期望结果**。把"哪些根可被路由接受"写成契约，并与威胁模型一致。三选一（见「方案与取舍」）：
 
-1. 明确写"本机任意 run bundle 可读"并给出威胁模型（localhost、单用户、不做多租户）——零代码改动，只补文档与一条负例测试；
-2. 限定为"DSH workspace registry 中已注册的工作区 + 当前会话绑定的 run"——需要改 `runFrom`/`run-settings` 的接受判据，并处理"单 run 会话"路径；
-3. 保留宽松读、收紧写：写路由只接受已注册工作区。
+1. 明确写"localhost 单用户本机任意合法 `isRunDir` run bundle 可读"并给出威胁模型（localhost、单用户、不做多租户），写侧继续保持严格的鉴权 + `assertWorkspace` + `enterSession` 约束；
+2. 把读路由也限定为"DSH workspace registry 中已注册的工作区 + 当前会话绑定的 run"——需要处理独立"单 run 会话"与非 registry 书签兼容性。
 
 ## 当前情况
 
-- 实现：`packages/bizsim-pack/src/cockpit/routes.mjs::runFrom` 只做 `isDirectoryPath` + `hasDirectStateFile` + `isRunDir`；`/bizsim/final`、`/bizsim/run-settings`、`/bizsim/cases` 各自复用同一套路径参数。
-- 成文：`docs/architecture/cockpit.md`（"Every run path must be an absolute directory with `state.json` and `RUN_RECORD.md`"）——它描述的是**格式**，不是**根集合**；同文件 Limits 只说 "local dev read path … not an authenticated multi-tenant API"。
-- 证据：`runtime/explore/c2-2026-12-02/evidence/{11,12,13,14,40,41,117}`（跨 home 读 200；无 cookie 下同样成立）。
-- 相关但不同：鉴权缺口本身按成文限制归 BUG-339（只主张写侧）；本卡只讨论"根集合"这条契约。
+- 写侧现状（已在 `BUG-339` / `BUG-368` / `BUG-379` / `BUG-380` / `BUG-383` / `BUG-406` 修复归档）：所有写路由（`POST /bizsim/cases/new`、`POST /bizsim/run-settings`、`POST /bizsim/workspace/default`、`POST /bizsim/session/enter`）均已执行 `callerRefusal` 鉴权，并经 `assertWorkspace` / `enterSession` 拒绝相对路径、保护根、DSH `default-workspace`、归档/嵌套/legacy cwd 案件及 symlink 覆写。
+- 读侧现状：`packages/bizsim-pack/src/cockpit/routes.mjs::runFrom` 对 `/bizsim/projection?run=<绝对路径>` 与 `/bizsim/final?run=...` 仍只检查 `isDirectoryPath` + `hasDirectStateFile` + `isRunDir`（产物读取受 `G17`/`G18` 约束），不要求 `run` 位于 DSH workspace registry 内；`POST /bizsim/cases` 只读客户端传入的 `paths`。
+- 成文：`docs/architecture/cockpit.md`（"Every run path must be an absolute directory with `state.json` and `RUN_RECORD.md`"）描述的是**格式**而非**根集合**，也未明确写出 localhost 单用户读路径威胁模型；`openspec/specs/cockpit/projection/spec.md` 只写了 `Read routes keep the documented local-dev behaviour`。
+- 证据：`runtime/explore/c2-2026-12-02/evidence/{11,12,13,14,40,41,117}`（跨 home 读 200）。
 
 ## 未决问题
 
-1. 产品是否接受"本机任意 run bundle 可读"？若接受，是否需要在 `docs/architecture/cockpit.md` 的 Limits 里写明，并补一条"非本机调用不可达"的威胁模型？
-2. 收紧到 registry 是否会破坏"单 run 会话"（`resolveRunForSession` 从 cwd 解析）？需要先枚举客户端实际会传哪些 `run` 值（`packages/bizsim-pack/src/client/store.mjs` 传 session cwd；`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs` 传 runRoot）。
-3. 写路由（`cases/new`、`run-settings`、`workspace/default`）是否应该比读路由更严？
+1. 读路由允许的根集合取向：在保留写侧已收紧边界的前提下，明确将读侧成文契约定义为"localhost 单用户本机任意合法 `isRunDir` run bundle 可读（受 `G17`/`G18` containment 保护）"，还是强行限制为仅 DSH workspace registry 已注册工作区？
 
 ## 下一步
 
-- [ ] 人回答未决问题 1（决定是补文档还是改实现）。
-- [ ] 若补文档：在 `docs/architecture/cockpit.md` 写"接受的根集合 + 威胁模型"，并加一条负例测试（registry 外路径的行为）。
-- [ ] 若改实现：先写红测（跨 home `?run=` 必须拒绝），走 bug-fix。
+- [ ] 选定读侧契约（推荐方案 3：保留本机单用户读路径并写入 `docs/architecture/cockpit.md` + `cockpit/projection/spec.md` 威胁模型与负例测试，维持写侧严格校验）。
 
 ## 方案与取舍
 

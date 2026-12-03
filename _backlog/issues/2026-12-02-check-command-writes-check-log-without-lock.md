@@ -21,8 +21,8 @@ type: Task
 
 - 证据：`runtime/explore/c6-2026-12-02/evidence/lock-budget/lock-budget.json` → `partialWrites`（另一进程持锁期间 `logs/checks.md` 1→2 行，exit 0）。
 - owner 初判：`packages/bizsim-pack/src/lib/ledger.mjs::appendCheckLog` + `scripts/bsim/commands/check.mjs`。
-- 成文出处：`bsim --help` 的 "Checkers are read-only"；`AGENTS.md` 的 "One state writer" 只说 `state.json` 归 `bsim`，没有覆盖 audit row。
-- 该行是 `bsim check` 的可见副作用，`probes/e2e/consistency.mjs` 与 journey 都不检查它。
+- 成文出处：`packages/bizsim-pack/scripts/bsim/cli.mjs:33` 的 `"Checkers are read-only."`；`AGENTS.md` 的 "One state writer" 只说 `state.json` 归 `bsim`。
+- 最新基线注：`withLock` 原子抢占（`BUG-385`）与其余全部写者（`archive`/`restore`/`purge`/`research`/`advance`/`accept-pack`/`block`，`BUG-358/360/384/386/388/389`）均已在 2026-12-03 加锁收口；当前 `bsim check` 失败追加 `logs/checks.md` 是全库唯一仍未持 `.bsim.lock` 的 run 文件写入路径。
 
 ## 未决问题
 
