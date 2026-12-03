@@ -23,14 +23,18 @@ const viaNode = (branch, cli, note = '') => {
   process.exit(result.status ?? 1);
 };
 
-/** The pack version this case records in state.json (write-once). */
-function recordedVersion() {
+/** The pack version(s) this case accepts in state.json: pack_accept overrides created_with once accepted. */
+function recordedVersions() {
   try {
     const state = JSON.parse(fs.readFileSync(path.resolve(here, '..', 'state.json'), 'utf8'));
+    const versions = [];
+    const accepted = typeof state?.pack_accept?.version === 'string' ? state.pack_accept.version.trim() : '';
+    if (accepted) versions.push(accepted);
     const match = /^dsh-bizsim-pack@(\S+)$/.exec(String(state?.created_with ?? ''));
-    return match ? match[1] : null;
+    if (match && !versions.includes(match[1])) versions.push(match[1]);
+    return versions;
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -70,15 +74,25 @@ if (explicit) {
   viaNode('BSIM_PACK', cli);
 }
 
-const recorded = recordedVersion();
+const recorded = recordedVersions();
 const packs = installedPacks();
-if (recorded) {
-  const exact = packs.find((pack) => pack.version === recorded);
-  if (exact) {
-    viaNode('INSTALLED_PACK', path.join(exact.dir, 'scripts/bsim/cli.mjs'), ` recorded=dsh-bizsim-pack@${recorded}`);
+if (recorded.length > 0) {
+  let matched = null;
+  let matchedVersion = null;
+  for (const version of recorded) {
+    const exact = packs.find((pack) => pack.version === version);
+    if (exact) {
+      matched = exact;
+      matchedVersion = version;
+      break;
+    }
+  }
+  if (matched) {
+    viaNode('INSTALLED_PACK', path.join(matched.dir, 'scripts/bsim/cli.mjs'), ` recorded=dsh-bizsim-pack@${matchedVersion}`);
   } else if (packs.length > 0) {
     const found = packs.map((pack) => `${pack.name}@${pack.version ?? 'unknown'}`).join(', ');
-    fail(`case records dsh-bizsim-pack@${recorded}, but DSH_HOME has ${found}; install the recorded pack or set BSIM_PACK`);
+    const expected = recorded.map((version) => `dsh-bizsim-pack@${version}`).join(' or ');
+    fail(`case records ${expected}, but DSH_HOME has ${found}; install the recorded pack or set BSIM_PACK`);
   }
 } else if (packs.length > 0) {
   // A legacy/imported case records no version: `bizsim` first, then by name.

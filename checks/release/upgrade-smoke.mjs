@@ -29,6 +29,16 @@ if (refIndex >= 0 && (!historicalRef || historicalRef.startsWith('--'))) {
 }
 
 const run = makeRunner(root);
+const dshWrapper = process.env.DSH_BIN || (() => {
+  const wrapper = path.join(tmp, 'dsh.mjs');
+  const vendorCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
+  fs.writeFileSync(
+    wrapper,
+    `#!/usr/bin/env node\nimport { spawnSync } from 'node:child_process';\nconst result = spawnSync(process.execPath, ['--import', 'tsx/esm', ${JSON.stringify(vendorCli)}, ...process.argv.slice(2)], { stdio: 'inherit' });\nprocess.exit(result.status ?? 1);\n`,
+    'utf8',
+  );
+  return wrapper;
+})();
 
 function result(file, args, env = {}, cwd = root) {
   return spawnSync(file, args, {
@@ -118,7 +128,7 @@ try {
   const doctorWorkspace = workspace;
   const doctor = run(process.execPath, [
     cli, 'doctor', '--home', home, '--profile', 'bizsim', '--workspace', doctorWorkspace, '--no-port',
-    '--dsh', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'),
+    '--dsh', dshWrapper,
   ]);
   if (!/doctor: PASS/.test(doctor)) throw new Error(`doctor after upgrade did not PASS:\n${doctor}`);
 
@@ -148,12 +158,17 @@ try {
     throw new Error('accept-pack did not unblock the old case');
   }
 
-  const migrated = path.join(cases, 'case-migrated');
+  const migrated = path.join(workspace, 'runs', 'case-migrated');
   run(process.execPath, [cli, 'migrate-case', oldCase, migrated]);
   const migratedState = JSON.parse(fs.readFileSync(path.join(migrated, 'state.json'), 'utf8'));
   if (migratedState.run_id !== 'case-migrated') throw new Error('migrated case has the wrong run_id');
   if (migratedState.session_id !== null) throw new Error('migrated case kept the old session');
   if (migratedState.migrated_from?.run_id !== 'case-old') throw new Error('migrated case lost provenance');
+  const migratedStatus = result(process.execPath, [cli, 'status', migrated]);
+  if (migratedStatus.status !== 0) throw new Error(`migrated case status failed: ${migratedStatus.stderr}`);
+  if (/run manual does not match the pack/.test(migratedStatus.stderr)) {
+    throw new Error(`migrated case emitted manual drift warning: ${migratedStatus.stderr}`);
+  }
 
   const newCase = path.join(workspace, 'runs', 'case-new');
   run(process.execPath, [cli, 'init', '--workspace', workspace, '--slug', 'new', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);

@@ -141,3 +141,22 @@ test('checkRelease routes a stale carrier through the release gate on a fixture 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('upgrade-smoke uses non-ts --dsh wrapper and migrates inside workspace runs/', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'checks/release/upgrade-smoke.mjs'), 'utf8');
+  assert.doesNotMatch(
+    source,
+    /['"]--dsh['"],\s*path\.join\([^)]*bin\.ts['"]\)/,
+    'upgrade-smoke must not pass a .ts source CLI directly to --dsh',
+  );
+  assert.doesNotMatch(
+    source,
+    /const\s+migrated\s*=\s*path\.join\(\s*cases\s*,\s*['"]case-migrated['"]\s*\)/,
+    'upgrade-smoke must migrate into <workspace>/runs/case-migrated, not directly under cases/',
+  );
+  assert.match(
+    source,
+    /const\s+migrated\s*=\s*path\.join\(\s*workspace\s*,\s*['"]runs['"]\s*,\s*['"]case-migrated['"]\s*\)/,
+    'upgrade-smoke must target path.join(workspace, "runs", "case-migrated")',
+  );
+});

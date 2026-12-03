@@ -298,3 +298,20 @@ test('setup writes only inside its declared home roots', () => {
     );
   }
 });
+
+test('doctor --data delete hints include --profile <name> for default and custom profiles', () => {
+  const { dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace, ['--profile', 'bizsim']).status, 0);
+  const defRes = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port', '--data', '--json']);
+  assert.equal(defRes.status, 0, defRes.stderr);
+  const defData = JSON.parse(defRes.stdout).data;
+  assert.match(defData.find((r) => r.id === 'profile').delete, /dsh plugin --profile bizsim remove dsh-bizsim-pack/);
+  assert.match(defData.find((r) => r.id === 'pack').delete, /dsh plugin --profile bizsim remove dsh-bizsim-pack/);
+
+  assert.equal(setup(dsh, home, workspace, ['--profile', 'analyst']).status, 0);
+  const customRes = bsim(['doctor', '--home', home, '--profile', 'analyst', '--dsh', dsh, '--no-port', '--data', '--json']);
+  assert.equal(customRes.status, 0, customRes.stderr);
+  const customData = JSON.parse(customRes.stdout).data;
+  assert.match(customData.find((r) => r.id === 'profile').delete, /dsh plugin --profile analyst remove dsh-bizsim-pack/);
+  assert.match(customData.find((r) => r.id === 'pack').delete, /dsh plugin --profile analyst remove dsh-bizsim-pack/);
+});

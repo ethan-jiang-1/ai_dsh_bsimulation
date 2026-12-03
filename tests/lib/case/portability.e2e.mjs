@@ -146,3 +146,12 @@ test('bin/bsim skips itself and finds the next bsim on PATH', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /external-bsim/);
 });
+
+test('describeManualDrift warning never leaks checkout-relative packages/bizsim-pack/scaffold path', () => {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'AGENTS.md'), '# STALE MANUAL\n', 'utf8');
+  const status = bsim(['status', runDir]);
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stderr, /run manual does not match the pack/);
+  assert.doesNotMatch(status.stderr, /packages\/bizsim-pack\/scaffold/, `manual drift warning leaked checkout path: ${status.stderr}`);
+});

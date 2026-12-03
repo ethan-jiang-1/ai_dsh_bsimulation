@@ -161,3 +161,27 @@ test('--which reads no run and creates no file', { skip: !posix }, () => {
   resolve(run, 'mjs', { bsimPack: PACK });
   assert.deepEqual(fs.readdirSync(run).sort(), before);
 });
+
+test('run-local bin/bsim honors state.pack_accept.version after upgrade without BSIM_PACK', { skip: !posix }, () => {
+  const { root, run } = repoShapedRun();
+  const stub = stubBin(root);
+  const home = path.join(root, 'home');
+  const statePath = path.join(run, 'state.json');
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  state.created_with = 'dsh-bizsim-pack@0.5.6';
+  state.agent_pack = { ...state.agent_pack, version: '0.5.6' };
+  state.pack_accept = { version: '0.5.7', digest: 'a'.repeat(64), accepted_at: '2026-12-03T00:00:00.000Z' };
+  fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
+
+  const upgraded = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
+  fs.mkdirSync(path.join(upgraded, 'scripts/bsim'), { recursive: true });
+  fs.writeFileSync(path.join(upgraded, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.5.7' }));
+  fs.writeFileSync(path.join(upgraded, 'scripts/bsim/cli.mjs'), '#!/usr/bin/env node\n');
+
+  for (const resolver of ['shell', 'mjs']) {
+    const resolved = resolve(run, resolver, { pathPrefix: stub, dshHome: home });
+    assert.equal(resolved.branch, 'INSTALLED_PACK', `${resolver} must resolve accepted pack version`);
+    assert.equal(resolved.recorded, 'dsh-bizsim-pack@0.5.7', `${resolver} names accepted pack version`);
+    assert.equal(fs.realpathSync(resolved.cli), fs.realpathSync(path.join(upgraded, 'scripts/bsim/cli.mjs')));
+  }
+});

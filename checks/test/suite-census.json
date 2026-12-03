@@ -203,7 +203,7 @@
     },
     "tests/checks/release/install-literals.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/release/manual-facts.test.mjs": {
       "lane": "checks",
@@ -347,7 +347,7 @@
     },
     "tests/cli/resolver.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 9
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",
@@ -359,7 +359,7 @@
     },
     "tests/cli/setup-data.e2e.mjs": {
       "lane": "e2e",
-      "tests": 15
+      "tests": 16
     },
     "tests/cli/setup.e2e.mjs": {
       "lane": "e2e",
@@ -619,7 +619,7 @@
     },
     "tests/lib/case/compat.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 12
     },
     "tests/lib/case/pack-id.spec.mjs": {
       "lane": "spec",
@@ -627,7 +627,7 @@
     },
     "tests/lib/case/portability.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/case/shipped-surface.e2e.mjs": {
       "lane": "e2e",
@@ -759,7 +759,7 @@
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",

@@ -15,7 +15,7 @@ function isDirEmpty(dir) {
 }
 
 /** Create a run-local `bin/bsim` resolver: the case records its pack, the resolver finds it. */
-function writeRunCli(runDir) {
+export function writeRunCli(runDir) {
   const binDir = path.join(runDir, 'bin');
   // bizsim-lint-allow no-raw-case-fs: creates bin/ in isolated init staging dir
   fs.mkdirSync(binDir, { recursive: true });
@@ -233,7 +233,7 @@ export function writeRunRecord(runDir, state) {
   const template = fs.readFileSync(file, 'utf8');
   const text = template
     .replaceAll('{{RUN_ID}}', state.run_id)
-    .replaceAll('{{RUN_SCHEMA_VERSION}}', String(state.run_schema_version))
+    .replaceAll('{{RUN_SCHEMA_VERSION}}', Number.isInteger(state.run_schema_version) ? String(state.run_schema_version) : 'legacy')
     .replaceAll('{{CREATED_WITH}}', state.created_with)
     .replaceAll('{{AGENT_PACK_NAME}}', state.agent_pack.name)
     .replaceAll('{{AGENT_PACK_VERSION}}', state.agent_pack.version)

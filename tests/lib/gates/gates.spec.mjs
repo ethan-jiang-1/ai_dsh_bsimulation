@@ -113,3 +113,37 @@ test('checkPanel accepts Chinese split/dissent consensus phrasing when verdicts 
   assert.match(tplText, /<!--\s*bizsim:brief:start\s*-->/);
   assert.match(tplText, /<!--\s*bizsim:brief:end\s*-->/);
 });
+
+test('structure gate allows pre-v11 schema-10 compass without language line while enforcing v11 language', () => {
+  const mkCase = (slug) => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-struct-v10-')), 'runs', slug);
+    initRun({ runDir: dir, bpPath: bp, runType: 'quick_review' });
+    return dir;
+  };
+  const runDir = mkCase('case-v10');
+  const statePath = path.join(runDir, 'state.json');
+  const currentPath = path.join(runDir, 'CURRENT.md');
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  state.run_schema_version = 10;
+  delete state.language;
+  fs.writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+
+  const recordPath = path.join(runDir, 'RUN_RECORD.md');
+  fs.writeFileSync(recordPath, fs.readFileSync(recordPath, 'utf8').replace(/(\|\s*run_schema_version\s*\|\s*)\d+(\s*\|)/, '$110$2'), 'utf8');
+
+  const compassWithoutLang = fs.readFileSync(currentPath, 'utf8')
+    .replace(/^- language:.*\n/m, '')
+    .replace(/^- schema:.*$/m, '- schema: 10');
+  fs.writeFileSync(currentPath, compassWithoutLang, 'utf8');
+
+  const preV11 = runGate(runDir, 'structure');
+  assert.equal(preV11.ok, true, `pre-v11 schema-10 case without - language: line must pass structure: ${preV11.errors.join('; ')}`);
+
+  // v11+ case without - language: line must still fail closed.
+  const v11Dir = mkCase('case-v11');
+  const v11Current = path.join(v11Dir, 'CURRENT.md');
+  fs.writeFileSync(v11Current, fs.readFileSync(v11Current, 'utf8').replace(/^- language:.*\n/m, ''), 'utf8');
+  const v11Result = runGate(v11Dir, 'structure');
+  assert.equal(v11Result.ok, false, 'v11 case missing - language: line must still fail structure');
+  assert.match(v11Result.errors.join('; '), /language mismatch/);
+});

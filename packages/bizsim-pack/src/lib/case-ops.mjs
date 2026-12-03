@@ -105,17 +105,22 @@ export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes =
   return entries;
 }
 
-/** Copy regular files from `source` to `target`, skipping excluded names and failing on symlinks. */
-export function copyCaseTree(source, target, { skipNames = new Set(), skipTmp = false } = {}) {
+/** Copy regular files from `source` to `target`, skipping excluded names and failing on symlinks.
+ * @param {string} source
+ * @param {string} target
+ * @param {{ skipNames?: Set<string>, skipTmp?: boolean, skipNamesMatch?: ((name: string) => boolean) | null }} [options]
+ */
+export function copyCaseTree(source, target, { skipNames = new Set(), skipTmp = false, skipNamesMatch = null } = {}) {
   fs.mkdirSync(target, { recursive: true });
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     if (skipNames.has(entry.name) || (skipTmp && entry.name.endsWith('.tmp'))) continue;
+    if (typeof skipNamesMatch === 'function' && skipNamesMatch(entry.name)) continue;
     const from = path.join(source, entry.name);
     const to = path.join(target, entry.name);
     if (entry.isSymbolicLink()) {
       throw new Error(`the source contains a symlink (${path.relative(source, from)}); replace it with a regular file and retry`);
     }
-    if (entry.isDirectory()) copyCaseTree(from, to, { skipNames, skipTmp });
+    if (entry.isDirectory()) copyCaseTree(from, to, { skipNames, skipTmp, skipNamesMatch });
     else if (entry.isFile()) fs.copyFileSync(from, to);
   }
 }
@@ -442,10 +447,9 @@ export function transferCaseIdentity(
     session_id: null,
   };
   if (!bumpMeta) return transferred;
-  return {
+  const next = {
     ...transferred,
     run_id: runId,
-    run_schema_version: state.run_schema_version,
     created_with: `${currentPack.name}@${currentPack.version}`,
     agent_pack: currentPack,
     pack_accept: null,
@@ -453,4 +457,7 @@ export function transferCaseIdentity(
     updated_at: at,
     revision: state.revision + 1,
   };
+  if (state.run_schema_version !== undefined) next.run_schema_version = state.run_schema_version;
+  else delete next.run_schema_version;
+  return next;
 }

@@ -4,7 +4,7 @@ import { packRoot } from './paths.mjs';
 import { readTextResult } from './read.mjs';
 
 /** The four root run-facing docs `bsim init` copies into a bundle. */
-const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
+export const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
 
 /** The reference files copied into a new run; old runs never had them. */
 /**
@@ -75,5 +75,5 @@ export function describeManualDrift(runDir) {
   if (stale.length > 0) parts.push(`stale ${stale.join(', ')}`);
   if (missing.length > 0) parts.push(`missing ${missing.join(', ')}`);
   if (unreadable.length > 0) parts.push(`unreadable ${unreadable.join(', ')}`);
-  return `run manual does not match the pack (${parts.join('; ')}); compare packages/bizsim-pack/scaffold before trusting this run`;
+  return `run manual does not match the pack (${parts.join('; ')}); compare the installed pack's scaffold/ manual or migrate the case before trusting this run`;
 }

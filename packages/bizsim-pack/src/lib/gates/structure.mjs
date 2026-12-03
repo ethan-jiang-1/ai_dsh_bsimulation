@@ -101,6 +101,9 @@ function compassErrors(compass, state, runDir) {
   for (const [field, value] of expected) {
     const actual = compassValue(compass, field);
     if (actual === null && !versioned) continue;
+    // Delivery language was introduced in run schema v11; pre-v11 cases without
+    // a recorded language legitimately omit `- language:` in CURRENT.md.
+    if (actual === null && field === 'language' && state.run_schema_version < 11 && state.language === undefined) continue;
     if (actual !== String(value)) {
       errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`);
     }

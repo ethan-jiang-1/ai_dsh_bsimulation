@@ -3,6 +3,8 @@ import { statusOf, validateFlags } from '../args.mjs';
 import {
   copyCaseTree,
   copyKernelFile,
+  isTransientLockName,
+  pathExists,
   transferCaseIdentity,
   withCaseMove,
   withStagedCaseDir,
@@ -10,10 +12,11 @@ import {
 } from '../../../src/lib/case-ops.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { MANUAL_FILES, referenceFiles } from '../../../src/lib/manual.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { templateDir } from '../../../src/lib/paths.mjs';
-import { writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
+import { packRoot, templateDir } from '../../../src/lib/paths.mjs';
+import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
 
 const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock']);
@@ -64,7 +67,7 @@ export const migrateCase = {
         return withStagedCaseDir(
           { target, prefix: `.${path.basename(target)}.migrate-`, replaceEmptyTarget: targetExists },
           (staging) => {
-            copyCaseTree(source, staging, { skipNames: SKIP, skipTmp: true });
+            copyCaseTree(source, staging, { skipNames: SKIP, skipTmp: true, skipNamesMatch: isTransientLockName });
             writeKernelFile(
               path.join(staging, 'logs/migration.json'),
               `${JSON.stringify({ schema: 1, migrated_from: source, migrated_at: new Date().toISOString() }, null, 2)}\n`,
@@ -72,6 +75,20 @@ export const migrateCase = {
             );
             for (const name of ['RUN.md', 'RUN_RECORD.md']) {
               copyKernelFile(path.join(templateDir(), name), path.join(staging, name));
+            }
+            for (const name of MANUAL_FILES) {
+              const from = path.join(packRoot(), 'scaffold', name);
+              if (pathExists(from)) copyKernelFile(from, path.join(staging, name));
+            }
+            if (pathExists(path.join(staging, 'reference/PHASES.md'))) {
+              for (const name of referenceFiles()) {
+                copyKernelFile(path.join(templateDir(), 'reference', name), path.join(staging, 'reference', name));
+              }
+            }
+            writeRunCli(staging);
+            for (const name of ['bsim.mjs', 'bsim.cmd']) {
+              const from = path.join(templateDir(), 'bin', name);
+              if (pathExists(from)) copyKernelFile(from, path.join(staging, 'bin', name));
             }
             writeStateAtomic(staging, next);
             writeRunMd(staging, next, readQuestion(source));

@@ -166,3 +166,45 @@ test('accept-pack accepts an unversioned legacy state and records a null schema'
   assert.equal(state.pack_accept.schema, null);
   assert.equal(state.pack_accept.previous_digest, null);
 });
+
+test('migrate-case migrates an unversioned legacy case cleanly and records legacy schema in RUN_RECORD.md', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    delete state.run_schema_version;
+    delete state.created_with;
+    delete state.agent_pack;
+    state.pack_accept = null;
+  });
+  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true });
+  const target = path.join(path.dirname(runDir), 'case-unversioned-migrated');
+  const migrated = bsim(['migrate-case', runDir, target]);
+  assert.equal(migrated.status, 0, `migrate-case must not crash on unversioned legacy case: ${migrated.stderr}`);
+  const state = readState(target);
+  assert.equal('run_schema_version' in state, false, 'unversioned legacy case stays unversioned without undefined key');
+  const recordText = fs.readFileSync(path.join(target, 'RUN_RECORD.md'), 'utf8');
+  assert.doesNotMatch(recordText, /\|\s*run_schema_version\s*\|\s*undefined\s*\|/);
+  assert.match(recordText, /\|\s*run_schema_version\s*\|\s*legacy\s*\|/);
+  const recGate = bsim(['check', target, '--gate', 'record']);
+  assert.equal(recGate.status, 0, recGate.stdout + recGate.stderr);
+});
+
+test('migrate-case omits transient lock reclaim files and refreshes pack manuals and bin/bsim resolvers', () => {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, '.bsim.lock.reclaim'), '99999:stale', 'utf8');
+  fs.writeFileSync(path.join(runDir, '.bsim.lock.stale-123'), '99999:stale', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'AGENTS.md'), '# OLD PACK AGENTS\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'reference/PHASES.md'), '# OLD PACK PHASES\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'bin/bsim.mjs'), '// OLD RESOLVER\n', 'utf8');
+
+  const target = path.join(path.dirname(runDir), 'case-clean-migrated');
+  const migrated = bsim(['migrate-case', runDir, target]);
+  assert.equal(migrated.status, 0, migrated.stderr);
+  assert.equal(fs.existsSync(path.join(target, '.bsim.lock.reclaim')), false, 'must not copy .bsim.lock.reclaim');
+  assert.equal(fs.existsSync(path.join(target, '.bsim.lock.stale-123')), false, 'must not copy .bsim.lock.stale-*');
+  assert.notEqual(fs.readFileSync(path.join(target, 'AGENTS.md'), 'utf8'), '# OLD PACK AGENTS\n', 'AGENTS.md must refresh to current pack');
+  assert.notEqual(fs.readFileSync(path.join(target, 'reference/PHASES.md'), 'utf8'), '# OLD PACK PHASES\n', 'reference manuals must refresh to current pack');
+  assert.notEqual(fs.readFileSync(path.join(target, 'bin/bsim.mjs'), 'utf8'), '// OLD RESOLVER\n', 'bin/bsim.mjs must refresh to current pack');
+  const st = bsim(['status', target]);
+  assert.equal(st.status, 0, st.stderr);
+  assert.doesNotMatch(st.stderr, /run manual does not match the pack/, `migrated case must not emit manual drift warning: ${st.stderr}`);
+});

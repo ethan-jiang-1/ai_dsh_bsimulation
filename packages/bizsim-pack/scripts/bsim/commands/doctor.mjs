@@ -360,9 +360,9 @@ export const doctor = {
         dataRow('run-set', runSet, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
       ] : []),
       dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
-      dataRow('profile', dir, 'DSH profile', 'dsh plugin remove dsh-bizsim-pack; the profile stays'),
+      dataRow('profile', dir, 'DSH profile', `dsh plugin --profile ${profile} remove dsh-bizsim-pack; the profile stays`),
       dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; the user owns this file', 'edit the profile patch; the product writes no rows'),
-      dataRow('pack', installed, 'installed package', 'dsh plugin remove dsh-bizsim-pack'),
+      dataRow('pack', installed, 'installed package', `dsh plugin --profile ${profile} remove dsh-bizsim-pack`),
       dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
     ] : null;
 
