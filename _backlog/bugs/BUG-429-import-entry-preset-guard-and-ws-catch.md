@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-intake-client-dsh-contract
 family: none
 ---
 
@@ -52,10 +52,30 @@ P2 边界与异常注入检查面：未对 `ImportFolderEntry` 施加与 `Quicks
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="ImportFolderEntry enforces host default preset gate and QuickstartDock surfaces rejected workspace switch errors" tests/contracts/cockpit-intake-concierge.spec.mjs` -> `AssertionError: ImportFolderEntry must stay hidden when host default preset is not lead`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-429-import-entry-preset-guard-and-ws-catch`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+@@ -264,10 +264,4 @@
+     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
+     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
+-  if (typeof preset === 'string' && preset) {
+-    if (preset !== 'lead') return null;
+-  } else if (props.hostDefaultPreset !== undefined || props.remote || typeof props.resolveRemote === 'function') {
+-    var remote = props.remote || (typeof props.resolveRemote === 'function' ? props.resolveRemote() : null);
+-    var hostDef = props.hostDefaultPreset !== undefined ? props.hostDefaultPreset : readHostDefaultPreset(remote);
+-    if (hostDef !== 'lead') return null;
+-  }
++  if (typeof preset === 'string' && preset && preset !== 'lead') return null;
+   if (typeof props.onImportFolder !== 'function') return null;
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/registration.mjs`

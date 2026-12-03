@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-intake-client-dsh-contract
 family: none
 ---
 
@@ -48,10 +48,33 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to show Excel warning instead of docReady" tests/contracts/cockpit-intake-concierge.spec.mjs` -> `AssertionError: Input '材料已就位...' did not match /Excel/`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-426-quickstart-excel-attachment-blind`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+@@ -207,12 +207,9 @@
+   var resolvedAttachments = null;
+   if (Array.isArray(hookAttIds) && hookAttIds.length > 0 && typeof props.resolveDraftAttachments === 'function') {
+-    resolvedAttachments = props.resolveDraftAttachments(hookAttIds);
++    resolvedAttachments = null;
+   }
+-  var effectiveAttachments = (Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0)
+-    ? resolvedAttachments
+-    : (props.input && Array.isArray(props.input.attachments) ? props.input.attachments : hookAttList);
+   var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : (Array.isArray(hookAttList) ? hookAttList.length : 0);
+   var hasDraft = String(draft).trim() !== '';
+   var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === 'ready');
+-  var excelWarn = hasExcelAttachment(effectiveAttachments, draft);
++  var excelWarn = hasExcelAttachment(props.input && props.input.attachments, draft);
+   var cueNode = renderCueBanner({
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/registration.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`

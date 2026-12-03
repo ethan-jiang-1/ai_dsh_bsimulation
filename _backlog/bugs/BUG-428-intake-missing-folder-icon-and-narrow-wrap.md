@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-intake-client-dsh-contract
 family: none
 ---
 
@@ -53,10 +53,35 @@ P2 视觉与图标名检查面：原单元测试未校验 `dshIcon` 参数名是
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="folder import entries use valid DSH IconFolderOpenOutlineRegular icon, nowrap toolbar class, and cue-only container without double border" tests/contracts/cockpit-intake-concierge.spec.mjs` -> `AssertionError: QuickstartDock must render valid DSH folder icon (0 !== 1)`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-428-intake-missing-folder-icon-and-narrow-wrap`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+@@ -232,7 +232,7 @@
+   if (!cueNode && !showEmptyGuide) return null;
+ 
+   return React.createElement('section', {
+-    className: showEmptyGuide ? 'bsim-intake-strip' : 'bsim-intake-strip bsim-intake-strip--cue-only',
++    className: 'bsim-intake-strip',
+     'aria-label': tr(t, 'intake.title'),
+   },
+   cueNode,
+@@ -251,6 +251,6 @@
+             onClick: function () {
+               props.onImportFolder({ sessionId: sid, workspace: cwd, inputActions: props.inputActions });
+             },
+-          }, dshIcon('IconFolderOpenOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
++          }, dshIcon('IconFolderOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
+           : null),
+       React.createElement(DshButton, {
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `packages/bizsim-pack/src/client/shell.mjs`

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P0
-fix: none
+fix: fix-intake-client-dsh-contract
 family: none
 ---
 
@@ -49,9 +49,30 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="importFolderForSession passes TokenSpan from captureInsertion to DSH insertText and falls back to setDraft when rejected" tests/contracts/cockpit-intake-concierge.spec.mjs` -> `AssertionError: false !== true` (`insertText` threw `TypeError: Cannot read properties of undefined (reading 'draftRev')`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-425-intake-insert-text-missing-span`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+@@ -222,7 +222,11 @@
+           var manifestRel = typeof data.manifestRel === 'string' ? data.manifestRel : '';
+           if (manifestRel && inputActions) {
+             var refLine = tr(t, 'intake.importRefPrefix') + ' ' + manifestRel + '\n';
+-            insertReferenceIntoComposer(inputActions, refLine);
++            if (typeof inputActions.insertText === 'function') {
++              inputActions.insertText(refLine);
++            } else if (typeof inputActions.setDraft === 'function') {
++              inputActions.setDraft(refLine);
++            }
+           }
+           return { ok: true, result: data };
+         });
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`

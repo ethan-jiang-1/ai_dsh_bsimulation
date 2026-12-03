@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-intake-client-dsh-contract
 family: none
 ---
 
@@ -46,9 +46,24 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时填写 -->
+- 先红: `node --test --test-name-pattern="QuickstartDock still renders folder import feedback cues after idle guide is dismissed" tests/contracts/cockpit-intake-concierge.spec.mjs` -> `AssertionError: folder import error cue must stay visible even after idle guide was dismissed`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-427-quickstart-dismiss-hides-folder-feedback`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+@@ -182,5 +182,5 @@
+   var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
+   if (!isBlank) return null;
+   var dismissed = Boolean(sid && dismissedBySession[sid]);
+-  if (dismissed && !intake && !isDefaultWs) return null;
++  if (dismissed) return null;
+   if (view && view.data && view.data.run && !view.data.error) return null;
+```
 
 ## 修复关联
 
+- `openspec/changes/fix-intake-client-dsh-contract/proposal.md`
 - `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
 - `tests/contracts/cockpit-intake-concierge.spec.mjs`
