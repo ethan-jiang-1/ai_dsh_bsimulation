@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: dev-gui-launcher-integrity
 ---
 
 # BUG-338: dev GUI launcher reports and kills a recorded pid it never verified is the host
@@ -20,8 +20,10 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+- **trigger**：`runtime/gui.state`（或 `BSIM_GUI_STATE`）中记录的 `GUI_PID` 已被回收为无关进程（如 `sleep`），而 `GUI_PORT` 由另一宿主进程监听，用户运行 `gui.sh status` 或 `gui.sh stop`。
+- **mechanism**：`tools/dev/gui.sh` 的 `healthy()` 仅执行 `kill -0 "$GUI_PID"` 加 `curl "$GUI_URL"`，从未核验 `GUI_PID`（或其进程组/子进程）是否真正监听 `GUI_PORT`；`stop_gui()` 亦不校验归属即直接向 `GUI_PID`（或 `-$GUI_PID`）发 `SIGTERM`/`SIGKILL`。
+- **symptom**：`status --json` 将无关 PID 报告为 `running`，`stop` 杀死无关进程并删除 state，真实宿主继续孤立运行。
+- **boundary**：真实由 `gui.sh` 启动的宿主（含 `built`/`external` 直接 `node` 进程与 `source` 模式下 `pnpm` 派生的同进程组子进程）仍必须正常 `running`/`reused`/`stop`。
 
 ## 复现
 
@@ -48,31 +50,37 @@ lsof -nP -iTCP:<port> -sTCP:LISTEN 2>/dev/null                # 真实宿主仍�
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `tools/dev/gui.sh` 的 state/log/pid/port/workspace 四元组与 caller reach 探针必须锚定真实进程归属、每会话日志隔离、单宿主切换与 `assertWorkspace` 合法性（Family F8）
+- 同组: BUG-348, BUG-338, BUG-340, BUG-349, BUG-350, BUG-404, BUG-405
+- 不并组: BUG-397/399/400/401/402/403/406（CLI/host/env.sh 契约，已在 C6a 归档）
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/checks/dev/fresh-start.test.mjs :: gui launcher refuses to report running or kill an unrelated pid that does not own the recorded port
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="gui launcher refuses to report running or kill an unrelated pid that does not own the recorded port" tests/checks/dev/fresh-start.test.mjs` -> FAIL (`status must fail when GUI_PID does not own GUI_PORT: actual 0`)
+- 后绿: 同一命令 -> pass (1/1); `fresh-start.test.mjs` + `gui-permission-mode.test.mjs` 28/28 pass
+- 变异: `pnpm backlog:prove-red BUG-338-gui-launcher-kills-unverified-pid`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -385,7 +385,7 @@
+ healthy() {
+   local jar rc
+   url_port_matches "$GUI_URL" "$GUI_PORT" || return 1
+-  pid_owns_port "$GUI_PID" "$GUI_PORT" || return 1
++  kill -0 "$GUI_PID" 2>/dev/null || return 1
+   jar="$(mktemp "${TMPDIR:-/tmp}/bsim-gui.XXXXXX")" || return 1
+   curl -fsSL --max-time 6 -c "$jar" -b "$jar" -o /dev/null "$GUI_URL" 2>/dev/null
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 修复 change：`dev-gui-launcher-integrity`
+- 落地系统路径：`tools/dev/gui.sh`
+- 回归测试：`tests/checks/dev/fresh-start.test.mjs`
+- 删掉了哪份事实副本或调用者义务：`healthy()` 与 `stop_gui()` 通过 `pid_owns_port` 核验进程/进程组对 `GUI_PORT` 的真实监听归属，不再凭裸 `kill -0` 报告存活或向无关 PID 发信号。

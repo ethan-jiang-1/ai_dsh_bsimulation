@@ -72,23 +72,54 @@ test('the dev launcher defaults workspace to runtime/default-bsim-workspace inst
   assert.match(script, /workspace="\$ROOT\/runtime\/default-bsim-workspace"/);
 });
 
-test('a confined caller is named instead of being reported as the requested mode', { skip: asRoot && 'root ignores directory modes' }, () => {
-  const dir = probeDir(0o500);
+test('a confined caller is named instead of being reported as the requested mode', () => {
+  const dir = probeDir(0o700);
   try {
-    const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
+    const result = gui(['check', '--permission-mode', 'danger-full-access'], {
+      BSIM_GUI_PROBE_DIR: dir,
+      BSIM_GUI_CALLER_SANDBOX: '1',
+    });
     assert.match(result.stdout, /permission: danger-full-access/);
     assert.match(result.stdout, /permission-effective: caller-sandbox/,
-      'the caller cannot write outside its own sandbox, so the host will inherit that reach');
+      'a sandboxed caller must be reported as caller-sandbox even when probe dir is writable');
   } finally {
-    fs.chmodSync(dir, 0o700);
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('probe distinguishes read-only probe directory from caller sandbox', { skip: asRoot && 'root ignores directory modes' }, () => {
+  const roDir = probeDir(0o555);
+  const rwDir = probeDir(0o700);
+  try {
+    // 1. Read-only probe directory (0555) on an unconfined caller -> unknown, NOT caller-sandbox
+    const roRes = gui(['check', '--permission-mode', 'danger-full-access'], {
+      BSIM_GUI_PROBE_DIR: roDir,
+      BSIM_GUI_CALLER_SANDBOX: '0',
+    });
+    assert.match(roRes.stdout, /permission-effective: unknown/,
+      'a read-only probe directory must report unknown rather than misdiagnosing caller-sandbox');
+    assert.doesNotMatch(roRes.stdout, /permission-effective: caller-sandbox/);
+
+    // 2. Confined caller with a writable probe directory -> caller-sandbox (no overclaim)
+    const sandboxRes = gui(['check', '--permission-mode', 'danger-full-access'], {
+      BSIM_GUI_PROBE_DIR: rwDir,
+      BSIM_GUI_CALLER_SANDBOX: '1',
+    });
+    assert.match(sandboxRes.stdout, /permission-effective: caller-sandbox/);
+  } finally {
+    fs.chmodSync(roDir, 0o700);
+    fs.rmSync(roDir, { recursive: true, force: true });
+    fs.rmSync(rwDir, { recursive: true, force: true });
   }
 });
 
 test('a caller that can write outside its workspace reports the mode as delivered', () => {
   const dir = probeDir(0o700);
   try {
-    const result = gui(['check', '--permission-mode', 'danger-full-access'], { BSIM_GUI_PROBE_DIR: dir });
+    const result = gui(['check', '--permission-mode', 'danger-full-access'], {
+      BSIM_GUI_PROBE_DIR: dir,
+      BSIM_GUI_CALLER_SANDBOX: '0',
+    });
     assert.match(result.stdout, /permission: danger-full-access/);
     assert.doesNotMatch(result.stdout, /permission-effective: caller-sandbox/);
   } finally {

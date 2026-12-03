@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { ROOT } from '../../helpers/run.mjs';
 import { writeCensus } from '../../../checks/test/lanes.mjs';
 
@@ -88,7 +88,7 @@ if (args.includes('--port')) {
     const url = String(req.url || '/').split('?')[0];
     if (url === '/bizsim/workspace') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ workspace: process.env.BSIM_WORKSPACE || process.cwd() }));
+      res.end(JSON.stringify({ workspace: process.env.BSIM_FAKE_REPORTED_WS || process.env.BSIM_WORKSPACE || process.cwd() }));
       return;
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -313,6 +313,241 @@ test('a fresh clone can check, start and verify through an installed dsh', async
 
     const stop = bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     assert.equal(stop.status, 0, stop.stderr || stop.stdout);
+  } finally {
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('gui launcher refuses to report running or kill an unrelated pid that does not own the recorded port', async (t) => {
+  if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('lsof')) {
+    t.skip('needs bash, curl, and lsof');
+    return;
+  }
+  const { temp, fake } = freshRoot();
+  const pack = path.join(temp, 'packages/bizsim-pack');
+  const port = await freePort();
+  const realState = path.join(temp, 'runtime/real.state');
+  const spoofState = path.join(temp, 'runtime/spoof.state');
+  const env = { ...process.env, BSIM_TEST_PACK: pack };
+  const innocent = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  try {
+    const started = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', path.join(temp, 'project'), '--port', String(port), '--no-reuse', '--json',
+    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } });
+    assert.equal(started.status, 0, started.stderr || started.stdout);
+    const live = JSON.parse(started.stdout.trim());
+
+    // Forge a state pointing at the live port/URL but an unrelated alive PID
+    fs.writeFileSync(spoofState, [
+      `GUI_PID=${innocent.pid}`,
+      `GUI_PORT=${live.port}`,
+      `GUI_URL=${live.url}`,
+      `GUI_WORKSPACE=${path.join(temp, 'project')}`,
+      'GUI_GROUP=1',
+    ].join('\n') + '\n');
+
+    const status = bash([path.join(temp, 'tools/dev/gui.sh'), 'status', '--json'], {
+      cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
+    });
+    assert.notEqual(status.status, 0, 'status must fail when GUI_PID does not own GUI_PORT');
+    assert.equal(JSON.parse(status.stdout.trim()).status, 'unhealthy');
+
+    const stop = bash([path.join(temp, 'tools/dev/gui.sh'), 'stop'], {
+      cwd: temp, env: { ...env, BSIM_GUI_STATE: spoofState },
+    });
+    assert.equal(stop.status, 0, stop.stderr);
+    assert.match(stop.stderr, /does not own|refusing/i);
+    // Innocent process MUST still be alive!
+    assert.doesNotThrow(() => process.kill(innocent.pid, 0), 'stop must not kill an unrelated PID');
+  } finally {
+    try { innocent.kill('SIGKILL'); } catch { /* already gone */ }
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: realState } });
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('gui launcher stops the previous host when switching to a different workspace', async (t) => {
+  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+    t.skip('needs bash and curl');
+    return;
+  }
+  const { temp, fake } = freshRoot();
+  const pack = path.join(temp, 'packages/bizsim-pack');
+  const wsA = path.join(temp, 'ws-a');
+  const wsB = path.join(temp, 'ws-b');
+  fs.mkdirSync(wsA, { recursive: true });
+  fs.mkdirSync(wsB, { recursive: true });
+  const stateFile = path.join(temp, 'runtime/switch.state');
+  const port = await freePort();
+  const env = { ...process.env, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile };
+  try {
+    const first = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsA, '--port', String(port), '--json',
+    ], { cwd: temp, env });
+    assert.equal(first.status, 0, first.stderr || first.stdout);
+    const hostA = JSON.parse(first.stdout.trim());
+
+    const second = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsB, '--port', String(port), '--json',
+    ], { cwd: temp, env });
+    assert.equal(second.status, 0, second.stderr || second.stdout);
+    const hostB = JSON.parse(second.stdout.trim());
+    assert.notEqual(hostB.pid, hostA.pid);
+
+    // Host A must have been stopped before/during switch so no orphan remains
+    let aliveA = true;
+    try { process.kill(hostA.pid, 0); } catch { aliveA = false; }
+    assert.equal(aliveA, false, `previous host pid ${hostA.pid} must be stopped on workspace switch`);
+  } finally {
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('gui launcher isolates logs per state file matches own port URL and verifies requested workspace', async (t) => {
+  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+    t.skip('needs bash and curl');
+    return;
+  }
+  const { temp, fake } = freshRoot();
+  const pack = path.join(temp, 'packages/bizsim-pack');
+  const wsA = path.join(temp, 'ws-a');
+  const wsB = path.join(temp, 'ws-b');
+  fs.mkdirSync(wsA, { recursive: true });
+  fs.mkdirSync(wsB, { recursive: true });
+  const stateA = path.join(temp, 'runtime/guiA.state');
+  const stateB = path.join(temp, 'runtime/guiB.state');
+  const portA = await freePort();
+  const portB = portA + 1;
+  const env = { ...process.env, BSIM_TEST_PACK: pack };
+  try {
+    // Seed shared runtime/gui.log with a decoy token URL for portA before starting B
+    fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'runtime/gui.log'), `http://127.0.0.1:${portA}/?token=decoy-other-session\n`);
+
+    const startA = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsA, '--port', String(portA), '--verify', '--json',
+    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } });
+    assert.equal(startA.status, 0, startA.stderr || startA.stdout);
+    const outA = JSON.parse(startA.stdout.trim());
+    assert.equal(outA.port, portA);
+    assert.match(outA.url, new RegExp(`http://127\\.0\\.0\\.1:${portA}/\\?token=`));
+    assert.equal(fs.existsSync(path.join(temp, 'runtime/guiA.log')), true, 'custom state must isolate its log file');
+
+    const startB = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsB, '--port', String(portB), '--verify', '--json',
+    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } });
+    assert.equal(startB.status, 0, startB.stderr || startB.stdout);
+    const outB = JSON.parse(startB.stdout.trim());
+    assert.equal(outB.port, portB);
+    assert.match(outB.url, new RegExp(`http://127\\.0\\.0\\.1:${portB}/\\?token=`));
+    assert.equal(fs.existsSync(path.join(temp, 'runtime/guiB.log')), true, 'second custom state must isolate its own log file');
+
+    // Host returning a different workspace from /bizsim/workspace must fail --verify even with HTTP 200
+    const badVerify = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsB, '--port', String(portB), '--no-reuse', '--verify',
+    ], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB, BSIM_FAKE_REPORTED_WS: wsA } });
+    assert.notEqual(badVerify.status, 0, '--verify must fail when /bizsim/workspace returns another workspace');
+    assert.match(badVerify.stderr, /did not match requested workspace/i);
+  } finally {
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateA } });
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env: { ...env, BSIM_GUI_STATE: stateB } });
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('gui launcher refuses run sets run bundles and protected roots as workspace', (t) => {
+  if (process.platform === 'win32' || !has('bash')) {
+    t.skip('needs bash');
+    return;
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-ws-guard-'));
+  try {
+    const ws = path.join(tmp, 'proj');
+    const runSet = path.join(ws, 'runs');
+    const runBundle = path.join(runSet, 'case-x');
+    fs.mkdirSync(runBundle, { recursive: true });
+    fs.writeFileSync(path.join(runSet, '.bizsim.json'), '{}');
+    fs.writeFileSync(path.join(runBundle, 'state.json'), '{"run_id":"case-x"}');
+
+    for (const [label, target, pattern] of [
+      ['run-set', runSet, /run set/i],
+      ['run-bundle', runBundle, /run bundle/i],
+      ['pack-root', path.join(ROOT, 'packages/bizsim-pack'), /inside the pack/i],
+    ]) {
+      const res = bash([path.join(ROOT, 'tools/dev/gui.sh'), 'check', '--workspace', target], { cwd: ROOT });
+      assert.notEqual(res.status, 0, `gui.sh check must refuse ${label}`);
+      assert.match(res.stderr, pattern);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('gui launcher rejects empty workspace argument instead of resolving to repo root', (t) => {
+  if (process.platform === 'win32' || !has('bash')) {
+    t.skip('needs bash');
+    return;
+  }
+  const empty = bash([path.join(ROOT, 'tools/dev/gui.sh'), 'check', '--workspace', ''], { cwd: ROOT });
+  assert.notEqual(empty.status, 0, 'empty --workspace must be rejected');
+  assert.match(empty.stderr, /empty|needs a value/i);
+
+  const blank = bash([path.join(ROOT, 'tools/dev/gui.sh'), 'check', '--workspace', '   '], { cwd: ROOT });
+  assert.notEqual(blank.status, 0, 'whitespace-only --workspace must be rejected');
+});
+
+test('gui launcher survives missing GUI_WORKSPACE in partial state and reuses normalized workspace paths', async (t) => {
+  if (process.platform === 'win32' || !has('bash') || !has('curl')) {
+    t.skip('needs bash and curl');
+    return;
+  }
+  const { temp, fake } = freshRoot();
+  const pack = path.join(temp, 'packages/bizsim-pack');
+  const ws = path.join(temp, 'ws-real');
+  const wsLink = path.join(temp, 'ws-link');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.symlinkSync(ws, wsLink, 'dir');
+  const stateFile = path.join(temp, 'runtime/norm.state');
+  const port = await freePort();
+  const env = { ...process.env, BSIM_TEST_PACK: pack, BSIM_GUI_STATE: stateFile };
+  try {
+    // 1. Partial state file without GUI_WORKSPACE must not crash with unbound variable under set -u
+    fs.mkdirSync(path.join(temp, 'runtime'), { recursive: true });
+    fs.writeFileSync(stateFile, `GUI_PID=999999\nGUI_PORT=${port}\nGUI_URL=http://127.0.0.1:${port}/?token=old\n`);
+    const started = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', ws, '--port', String(port), '--json',
+    ], { cwd: temp, env });
+    assert.equal(started.status, 0, `partial state must not crash: ${started.stderr}`);
+    const out1 = JSON.parse(started.stdout.trim());
+    assert.equal(out1.status, 'started');
+
+    // 2. Trailing slash and symlink to the same workspace must REUSE the running host
+    const withSlash = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', `${ws}/`, '--json',
+    ], { cwd: temp, env });
+    assert.equal(withSlash.status, 0, withSlash.stderr);
+    const out2 = JSON.parse(withSlash.stdout.trim());
+    assert.equal(out2.status, 'reused', 'trailing slash must reuse existing host');
+    assert.equal(out2.pid, out1.pid);
+
+    const withLink = bash([
+      path.join(temp, 'tools/dev/gui.sh'), 'start', '--dsh-bin', fake,
+      '--workspace', wsLink, '--json',
+    ], { cwd: temp, env });
+    assert.equal(withLink.status, 0, withLink.stderr);
+    const out3 = JSON.parse(withLink.stdout.trim());
+    assert.equal(out3.status, 'reused', 'symlink to same workspace must reuse existing host');
+    assert.equal(out3.pid, out1.pid);
   } finally {
     bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     fs.rmSync(temp, { recursive: true, force: true });

@@ -41,7 +41,13 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="${BSIM_GUI_STATE:-$ROOT/runtime/gui.state}"
 PERMISSION_FILE="$ROOT/runtime/dev-permission-mode"
-LOG="$ROOT/runtime/gui.log"
+if [ "$STATE" = "$ROOT/runtime/gui.state" ]; then
+  LOG="$ROOT/runtime/gui.log"
+elif [ "${STATE%.state}" != "$STATE" ]; then
+  LOG="${STATE%.state}.log"
+else
+  LOG="${STATE}.log"
+fi
 DEFAULT_PORT=3132
 MAX_PORT=3162
 PACK="$ROOT/packages/bizsim-pack"
@@ -101,6 +107,10 @@ if [ "$workspace_set" = "0" ]; then
   fi
 else
   case "$workspace" in
+    *[![:space:]]*) ;;
+    *) die "--workspace must not be empty" ;;
+  esac
+  case "$workspace" in
     /*) ;;
     *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
   esac
@@ -153,7 +163,59 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 # Data plane: the isolated dev home. Code plane: pnpm's pinned source CLI.
 # shellcheck source=tools/dev/env.sh
 . "$ROOT/tools/dev/env.sh" >/dev/null 2>&1 || die "tools/dev/env.sh failed; see tools/dev/README.md"
-mkdir -p "$ROOT/runtime"
+mkdir -p "$ROOT/runtime" "$(dirname "$STATE")" "$(dirname "$LOG")"
+
+canonical_dir() {
+  node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const raw = process.argv[1];
+    if (!raw || raw.trim() === "") process.exit(1);
+    const resolved = path.resolve(raw);
+    try { process.stdout.write(fs.realpathSync(resolved)); }
+    catch { process.stdout.write(resolved); }
+  ' "$1" 2>/dev/null
+}
+
+validate_workspace() {
+  local raw="$1" out=""
+  if [ -f "$PACK/src/lib/workspace.mjs" ]; then
+    out="$(node --input-type=module -e '
+      import path from "node:path";
+      import { pathToFileURL } from "node:url";
+      const [rawPath, packRoot, home] = process.argv.slice(1);
+      const { assertWorkspace } = await import(pathToFileURL(path.join(packRoot, "src/lib/workspace.mjs")).href);
+      try {
+        process.stdout.write(assertWorkspace(path.resolve(rawPath), { packRoot, home }));
+      } catch (error) {
+        process.stderr.write(`${error.message}\n`);
+        process.exit(1);
+      }
+    ' "$raw" "$PACK" "$DSH_HOME" 2>&1)" || { say "$out"; return 1; }
+    printf '%s' "$out"
+    return 0
+  fi
+  out="$(node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const rawPath = process.argv[1];
+    const resolved = fs.realpathSync(path.resolve(rawPath));
+    if (fs.existsSync(path.join(resolved, "state.json"))) {
+      process.stderr.write(`workspace ${rawPath} is a run bundle, not a project directory\n`);
+      process.exit(1);
+    }
+    if (fs.existsSync(path.join(resolved, ".bizsim.json")) && !fs.existsSync(path.join(resolved, "runs", ".bizsim.json"))) {
+      process.stderr.write(`workspace ${rawPath} is a run set, not a project directory\n`);
+      process.exit(1);
+    }
+    process.stdout.write(resolved);
+  ' "$raw" 2>&1)" || { say "$out"; return 1; }
+  printf '%s' "$out"
+}
+
+if [ "$workspace_set" = "1" ] || [ -d "$workspace" ]; then
+  workspace="$(validate_workspace "$workspace")" || exit 1
+fi
 
 # The host's DSH file policy is a launch decision, not a per-command one. It is
 # explicit here because this machine's outer sandbox cannot host seatbelt: the
@@ -179,20 +241,74 @@ export DSH_PERMISSION_MODE="$permission_mode"
 permission_effective=""
 caller_sandbox=""
 probe_caller_reach() {
-  local dir="${BSIM_GUI_PROBE_DIR:-${HOME:-}}" file
+  local dir="${BSIM_GUI_PROBE_DIR:-${HOME:-}}" probe_state=""
+  if [ "${BSIM_GUI_CALLER_SANDBOX:-}" = "1" ]; then
+    caller_sandbox="caller-sandbox"
+    permission_effective="$caller_sandbox"
+    return 0
+  fi
+  if [ -z "${BSIM_GUI_CALLER_SANDBOX:-}" ] && [ "$(uname -s 2>/dev/null || true)" = "Darwin" ] && command -v sandbox-exec >/dev/null 2>&1; then
+    sandbox-exec -p '(version 1)(allow default)' /bin/echo ok >/dev/null 2>&1
+    if [ "$?" = "71" ]; then
+      caller_sandbox="caller-sandbox"
+      permission_effective="$caller_sandbox"
+      return 0
+    fi
+  fi
   if [ -z "$dir" ] || [ ! -d "$dir" ]; then
     permission_effective="unknown"
     return 0
   fi
-  file="$dir/.bsim-gui-probe.$$"
-
-  if ( : >"$file" ) 2>/dev/null; then
-    rm -f "$file" 2>/dev/null
-    permission_effective="$permission_mode"
-    return 0
-  fi
-  caller_sandbox="caller-sandbox"
-  permission_effective="$caller_sandbox"
+  probe_state="$(node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const dir = process.argv[1];
+    const file = path.join(dir, `.bsim-gui-probe.${process.pid}.${Math.random().toString(36).slice(2)}`);
+    try {
+      const fd = fs.openSync(file, "wx", 0o600);
+      fs.closeSync(fd);
+      try { fs.unlinkSync(file); } catch {}
+      process.stdout.write("writable");
+    } catch (error) {
+      if (error && error.code === "EPERM") {
+        process.stdout.write("sandbox");
+        process.exit(0);
+      }
+      if (error && error.code === "EROFS") {
+        process.stdout.write("readonly");
+        process.exit(0);
+      }
+      if (error && error.code === "EACCES") {
+        try {
+          const stat = fs.statSync(dir);
+          const uid = typeof process.getuid === "function" ? process.getuid() : -1;
+          const gid = typeof process.getgid === "function" ? process.getgid() : -1;
+          const ownerNoWrite = uid === stat.uid && (stat.mode & 0o200) === 0;
+          const groupNoWrite = uid !== stat.uid && gid === stat.gid && (stat.mode & 0o020) === 0;
+          const otherNoWrite = uid !== stat.uid && gid !== stat.gid && (stat.mode & 0o002) === 0;
+          if (ownerNoWrite || groupNoWrite || otherNoWrite) {
+            process.stdout.write("readonly");
+            process.exit(0);
+          }
+        } catch {}
+        process.stdout.write("sandbox");
+        process.exit(0);
+      }
+      process.stdout.write("unknown");
+    }
+  ' "$dir" 2>/dev/null || printf 'unknown')"
+  case "$probe_state" in
+    writable)
+      permission_effective="$permission_mode"
+      ;;
+    sandbox)
+      caller_sandbox="caller-sandbox"
+      permission_effective="$caller_sandbox"
+      ;;
+    *)
+      permission_effective="unknown"
+      ;;
+  esac
 }
 case "$action" in
   start|restart|check) probe_caller_reach ;;
@@ -213,15 +329,63 @@ adopt_recorded_effective() {
 }
 
 read_state() {
+  GUI_PID=""
+  GUI_PORT=""
+  GUI_URL=""
+  GUI_WORKSPACE=""
+  GUI_MODE=""
+  GUI_PERMISSION=""
+  GUI_PERMISSION_EFFECTIVE=""
+  GUI_STARTED=""
+  GUI_GROUP=""
   [ -f "$STATE" ] || return 1
   # shellcheck disable=SC1090
   . "$STATE" 2>/dev/null || return 1
   [ -n "${GUI_PID:-}" ] && [ -n "${GUI_URL:-}" ] && [ -n "${GUI_PORT:-}" ]
 }
 
+url_port_matches() {
+  local url="$1" expected_port="$2" found=""
+  found="$(printf '%s' "$url" | sed -n 's#^http://127\.0\.0\.1:\([0-9][0-9]*\)/.*#\1#p')"
+  [ -n "$found" ] && [ "$found" = "$expected_port" ]
+}
+
+pid_owns_port() {
+  local target_pid="$1" target_port="$2" listeners="" lpid="" pgid="" cur="" hops=0
+  case "$target_pid" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  case "$target_port" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  kill -0 "$target_pid" 2>/dev/null || return 1
+  if command -v lsof >/dev/null 2>&1; then
+    listeners="$(lsof -nP -iTCP:"$target_port" -sTCP:LISTEN -t 2>/dev/null || true)"
+  elif command -v ss >/dev/null 2>&1; then
+    listeners="$(ss -ltnp "sport = :$target_port" 2>/dev/null | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' || true)"
+  else
+    return 0
+  fi
+  [ -n "$listeners" ] || return 1
+  for lpid in $listeners; do
+    if [ "$lpid" = "$target_pid" ]; then return 0; fi
+    pgid="$(ps -o pgid= -p "$lpid" 2>/dev/null | tr -d '[:space:]')"
+    if [ -n "$pgid" ] && [ "$pgid" = "$target_pid" ]; then return 0; fi
+    cur="$lpid"
+    hops=0
+    while [ "$hops" -lt 8 ] && [ -n "$cur" ] && [ "$cur" != "1" ] && [ "$cur" != "0" ]; do
+      cur="$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d '[:space:]')"
+      if [ "$cur" = "$target_pid" ]; then return 0; fi
+      hops=$((hops + 1))
+    done
+  done
+  return 1
+}
+
 healthy() {
   local jar rc
-  kill -0 "$GUI_PID" 2>/dev/null || return 1
+  url_port_matches "$GUI_URL" "$GUI_PORT" || return 1
+  pid_owns_port "$GUI_PID" "$GUI_PORT" || return 1
   jar="$(mktemp "${TMPDIR:-/tmp}/bsim-gui.XXXXXX")" || return 1
   curl -fsSL --max-time 6 -c "$jar" -b "$jar" -o /dev/null "$GUI_URL" 2>/dev/null
   rc=$?
@@ -346,46 +510,64 @@ emit() {
 }
 
 verify_gui() {
-  local url="$1" base jar page ws
+  local url="$1" expected_ws="${2:-$workspace}" base jar page ws
   base="${url%%\?*}"
   jar="$(mktemp "${TMPDIR:-/tmp}/bsim-gui.XXXXXX")" || return 1
   page="$(curl -sSL --max-time 10 -c "$jar" -b "$jar" -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)"
   ws="$(curl -sSL --max-time 10 -c "$jar" -b "$jar" "${base}bizsim/workspace" 2>/dev/null)"
   rm -f "$jar"
   [ "$page" = "200" ] || { say "verify failed: page returned HTTP ${page:-000}"; return 1; }
-  case "$ws" in
-    *'"workspace"'*) ;;
-    *) say "verify failed: /bizsim/workspace did not return a workspace"; return 1 ;;
-  esac
+  if ! node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const [raw, want] = process.argv.slice(1);
+    const body = JSON.parse(raw);
+    if (!body || typeof body.workspace !== "string" || body.workspace.trim() === "") process.exit(1);
+    const norm = (p) => {
+      const r = path.resolve(p);
+      try { return fs.realpathSync(r); } catch { return r; }
+    };
+    if (want && norm(body.workspace) !== norm(want)) process.exit(2);
+  ' "$ws" "$expected_ws" 2>/dev/null; then
+    say "verify failed: /bizsim/workspace did not match requested workspace ($expected_ws)"
+    return 1
+  fi
   say "verify: page 200; /bizsim/workspace ok"
   return 0
 }
 
 start_server() {
-  local p="$port" url="" pid i alive_fail
+  local p="$port" url="" pid i alive_fail recorded_ws="" target_ws=""
   if [ -z "$p" ]; then p="$DEFAULT_PORT"; fi
 
-  if [ "$reuse" = "1" ] && read_state; then
-    if [ -z "$port" ] || [ "$GUI_PORT" = "$port" ]; then
-      if [ "$workspace_set" = "0" ]; then
-        workspace="$GUI_WORKSPACE"
+  if read_state; then
+    if [ -n "${GUI_WORKSPACE:-}" ]; then
+      recorded_ws="$(canonical_dir "$GUI_WORKSPACE" || printf '%s' "$GUI_WORKSPACE")"
+    fi
+    if [ "$reuse" = "1" ] && { [ -z "$port" ] || [ "$GUI_PORT" = "$port" ]; }; then
+      if [ "$workspace_set" = "0" ] && [ -n "$recorded_ws" ]; then
+        workspace="$recorded_ws"
       fi
-      if [ "$GUI_WORKSPACE" = "$workspace" ] && healthy; then
+      target_ws="$(canonical_dir "$workspace" || printf '%s' "$workspace")"
+      if [ -n "$recorded_ws" ] && [ "$recorded_ws" = "$target_ws" ] && healthy; then
         if [ "$force_source" = "1" ] && [ "${GUI_MODE:-source}" != "source" ]; then
           say "recorded GUI uses the built CLI; --source starts a tsx server"
         else
-          if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
+          if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" "$target_ws" || return 1; fi
           cli_mode="${GUI_MODE:-source}"
           adopt_recorded_effective
           emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
           return 0
         fi
       fi
-      if [ "$GUI_WORKSPACE" != "$workspace" ]; then
-        say "recorded GUI points at $GUI_WORKSPACE; starting a new server for $workspace"
+      if [ -n "$recorded_ws" ] && [ "$recorded_ws" != "$target_ws" ]; then
+        say "recorded GUI points at $recorded_ws; stopping previous host before starting for $target_ws"
       else
         say "recorded GUI pid $GUI_PID is not answering; starting a new server"
       fi
+    fi
+    if pid_owns_port "$GUI_PID" "$GUI_PORT"; then
+      stop_gui
     fi
   fi
 
@@ -445,7 +627,7 @@ start_server() {
   i=0
   alive_fail=0
   while [ "$i" -lt 600 ]; do
-    url="$(grep -o 'http://127\.0\.0\.1:[0-9]\{1,5\}/?token=[A-Za-z0-9_-]*' "$LOG" 2>/dev/null | tail -1)"
+    url="$(grep -o "http://127\.0\.0\.1:${p}/?token=[A-Za-z0-9_-]*" "$LOG" 2>/dev/null | tail -1)"
     if [ -n "$url" ]; then break; fi
     if kill -0 "$pid" 2>/dev/null; then
       alive_fail=0
@@ -453,7 +635,7 @@ start_server() {
       alive_fail=$((alive_fail + 1))
       if [ "$alive_fail" -ge 50 ]; then
         tail -n 20 "$LOG" >&2 2>/dev/null
-        die "the dev GUI exited before printing its URL; see runtime/gui.log"
+        die "the dev GUI exited before printing its URL; see $LOG"
       fi
     fi
     sleep 0.1
@@ -461,10 +643,10 @@ start_server() {
   done
   if [ -z "$url" ]; then
     tail -n 20 "$LOG" >&2 2>/dev/null
-    die "timed out waiting for the token URL (60s); see runtime/gui.log"
+    die "timed out waiting for the token URL (60s); see $LOG"
   fi
 
-  mkdir -p "$ROOT/runtime"
+  mkdir -p "$(dirname "$STATE")"
   {
     printf 'GUI_PID=%s\n' "$pid"
     printf 'GUI_PORT=%s\n' "$p"
@@ -478,7 +660,7 @@ start_server() {
   } >"$STATE.tmp"
   mv "$STATE.tmp" "$STATE"
 
-  if [ "$verify" = "1" ]; then verify_gui "$url" || return 1; fi
+  if [ "$verify" = "1" ]; then verify_gui "$url" "$workspace" || return 1; fi
   emit started "$url" "$p" "$pid"
 }
 
@@ -508,6 +690,11 @@ stop_gui() {
   fi
   pid="$GUI_PID"
   if kill -0 "$pid" 2>/dev/null; then
+    if ! pid_owns_port "$pid" "$GUI_PORT"; then
+      rm -f "$STATE"
+      say "recorded pid $pid does not own port $GUI_PORT; refusing to signal unrelated process"
+      return 0
+    fi
     if [ "${GUI_GROUP:-0}" = "1" ]; then
       kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
     else

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: dev-gui-launcher-integrity
 ---
 
 # BUG-350: permissionEffective reports caller-sandbox when the probe directory is merely read-only
@@ -18,7 +18,10 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：(1) `BSIM_GUI_PROBE_DIR` 指向本身 POSIX 只读（如 `0555`/`0500`）的目录；或 (2) 在外层 macOS seatbelt 沙箱内运行时 `BSIM_GUI_PROBE_DIR` 指向调用方可写的临时目录（如 `/tmp/...`）。
+- **mechanism**：`tools/dev/gui.sh::probe_caller_reach` 仅用 `( : >"$file" ) 2>/dev/null` 二元判断成败：把只读目录的 `EACCES` 误判为 `caller-sandbox`，且在可写目录成功时未检查外层 macOS 沙箱（`sandbox-exec` 嵌套返回 71）便将请求模式误报为有效 reach。
+- **symptom**：只读探针目录被错报成 `caller-sandbox`，而处于外层沙箱的调用方在可写探针目录下被夸大报告为 `danger-full-access`。
+- **boundary**：未受限调用方配合可写探针目录仍报告请求的 `$permission_mode`；历史 `gui.state` 中的 `GUI_PERMISSION_EFFECTIVE` 仍由 `status`/`reuse` 原样读取不重测。
 
 ## 复现
 
@@ -41,25 +44,39 @@ touch ~/Documents/.bsim-reach-probe 2>/dev/null || echo 'DENIED (host would inhe
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `tools/dev/gui.sh` 的 state/log/pid/port/workspace 四元组与 caller reach 探针必须锚定真实进程归属、每会话日志隔离、单宿主切换与 `assertWorkspace` 合法性（Family F8）
+- 同组: BUG-348, BUG-338, BUG-340, BUG-349, BUG-350, BUG-404, BUG-405
+- 不并组: BUG-397/399/400/401/402/403/406（CLI/host/env.sh 契约，已在 C6a 归档）
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/checks/dev/gui-permission-mode.test.mjs :: probe distinguishes read-only probe directory from caller sandbox
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="probe distinguishes read-only probe directory from caller sandbox" tests/checks/dev/gui-permission-mode.test.mjs` -> FAIL (`expected /permission-effective: unknown/, got caller-sandbox`)
+- 后绿: 同一命令 -> pass (1/1); `gui-permission-mode.test.mjs` 10/10 pass
+- 变异: `pnpm backlog:prove-red BUG-350-permission-effective-probe-conflates-read-only-dir-with-sandbox`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -286,7 +286,7 @@
+           const ownerNoWrite = uid === stat.uid && (stat.mode & 0o200) === 0;
+           const groupNoWrite = uid !== stat.uid && gid === stat.gid && (stat.mode & 0o020) === 0;
+           const otherNoWrite = uid !== stat.uid && gid !== stat.gid && (stat.mode & 0o002) === 0;
+           if (ownerNoWrite || groupNoWrite || otherNoWrite) {
+-            process.stdout.write("readonly");
++            process.stdout.write("sandbox");
+             process.exit(0);
+           }
+         } catch {}
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`dev-gui-launcher-integrity`
+- 落地系统路径：`tools/dev/gui.sh`
+- 回归测试：`tests/checks/dev/gui-permission-mode.test.mjs`
+- 删掉了哪份事实副本或调用者义务：`probe_caller_reach` 结合 macOS `sandbox-exec` 嵌套探测与 errno/POSIX 权限位分类，将只读探针目录报为 `unknown`、真实沙箱报为 `caller-sandbox`。

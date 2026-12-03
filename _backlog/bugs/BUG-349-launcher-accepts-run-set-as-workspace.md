@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: dev-gui-launcher-integrity
 ---
 
 # BUG-349: gui.sh accepts and reports a run set or run bundle as a workspace that the host refuses to register
@@ -26,7 +26,10 @@ fix: none
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：向 `tools/dev/gui.sh` 传入 `<ws>/runs`（run set）、`<ws>/runs/case-x`（run bundle）或受保护目录作为 `--workspace`。
+- **mechanism**：`tools/dev/gui.sh` 仅检查 `[ -d "$workspace" ]`，未复用产品单一真相源 `packages/bizsim-pack/src/lib/workspace.mjs::assertWorkspace`。
+- **symptom**：`gui.sh --check` / `start` 接受并报告该目录为合法 workspace，而宿主 `bootstrapDefaultWorkspace` 与 `bsim doctor`/`init` 拒绝它。
+- **boundary**：合法项目目录（含相对路径、符号链接与默认 `runtime/default-bsim-workspace`）以及无 `src/lib/workspace.mjs` 的最小 `freshRoot` 测试夹具仍必须正常通过。
 
 ## 复现
 
@@ -47,25 +50,37 @@ pnpm -s bsim doctor --workspace runtime/explore/c4-2026-12-02/a/ws/runs   # is a
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `tools/dev/gui.sh` 的 state/log/pid/port/workspace 四元组与 caller reach 探针必须锚定真实进程归属、每会话日志隔离、单宿主切换与 `assertWorkspace` 合法性（Family F8）
+- 同组: BUG-348, BUG-338, BUG-340, BUG-349, BUG-350, BUG-404, BUG-405
+- 不并组: BUG-397/399/400/401/402/403/406（CLI/host/env.sh 契约，已在 C6a 归档）
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/checks/dev/fresh-start.test.mjs :: gui launcher refuses run sets run bundles and protected roots as workspace
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="gui launcher refuses run sets run bundles and protected roots as workspace" tests/checks/dev/fresh-start.test.mjs` -> FAIL (`gui.sh check must refuse run-set: actual 0`)
+- 后绿: 同一命令 -> pass (1/1); `fresh-start.test.mjs` + `gui-permission-mode.test.mjs` 28/28 pass
+- 变异: `pnpm backlog:prove-red BUG-349-launcher-accepts-run-set-as-workspace`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -214,6 +214,4 @@
+   printf '%s' "$out"
+ }
+ 
+-if [ "$workspace_set" = "1" ] || [ -d "$workspace" ]; then
+-  workspace="$(validate_workspace "$workspace")" || exit 1
+-fi
++true
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`dev-gui-launcher-integrity`
+- 落地系统路径：`tools/dev/gui.sh`
+- 回归测试：`tests/checks/dev/fresh-start.test.mjs`
+- 删掉了哪份事实副本或调用者义务：`tools/dev/gui.sh::validate_workspace` 直接复用 `packages/bizsim-pack/src/lib/workspace.mjs::assertWorkspace`，统一拒绝 run set、run bundle 与受保护根。

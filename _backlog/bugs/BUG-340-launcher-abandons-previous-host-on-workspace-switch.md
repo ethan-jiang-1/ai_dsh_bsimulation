@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: dev-gui-launcher-integrity
 ---
 
 # BUG-340: switching --workspace starts a second host, overwrites the only record, and leaves the old host running
@@ -25,8 +25,10 @@ lsof → 3144 与 3145 仍在 LISTEN，state 已删除
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+- **trigger**：已有健康 dev 宿主记录在 `STATE` 中，用户使用不同的 `--workspace`（或 `--no-reuse` / 不同 `--port` / `--source` 不匹配）再次执行 `tools/dev/gui.sh start`。
+- **mechanism**：`tools/dev/gui.sh::start_server` 检测到不可复用后仅打印提示并直接启动第二个宿主、覆盖唯一 `STATE` 文件，未先停止此前由本 `STATE` 记录且归属有效的旧宿主。
+- **symptom**：同一 dev home 上残留多个无人管理的并发宿主进程，`stop` 只能停最后一个。
+- **boundary**：当新旧 workspace 规范化后一致且满足复用条件时仍必须 `reused` 原宿主不重启；当旧 `GUI_PID` 不归属 `GUI_PORT`（`BUG-338`）时绝不误杀无关进程。
 
 ## 复现
 
@@ -49,31 +51,37 @@ lsof -nP -iTCP:3144 -iTCP:3145 -sTCP:LISTEN              # 仍在监听，记录
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `tools/dev/gui.sh` 的 state/log/pid/port/workspace 四元组与 caller reach 探针必须锚定真实进程归属、每会话日志隔离、单宿主切换与 `assertWorkspace` 合法性（Family F8）
+- 同组: BUG-348, BUG-338, BUG-340, BUG-349, BUG-350, BUG-404, BUG-405
+- 不并组: BUG-397/399/400/401/402/403/406（CLI/host/env.sh 契约，已在 C6a 归档）
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/checks/dev/fresh-start.test.mjs :: gui launcher stops the previous host when switching to a different workspace
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="gui launcher stops the previous host when switching to a different workspace" tests/checks/dev/fresh-start.test.mjs` -> FAIL (`previous host pid must be stopped on workspace switch: true !== false`)
+- 后绿: 同一命令 -> pass (1/1); `fresh-start.test.mjs` + `gui-permission-mode.test.mjs` 28/28 pass
+- 变异: `pnpm backlog:prove-red BUG-340-launcher-abandons-previous-host-on-workspace-switch`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -566,8 +566,5 @@
+         say "recorded GUI pid $GUI_PID is not answering; starting a new server"
+       fi
+     fi
+-    if pid_owns_port "$GUI_PID" "$GUI_PORT"; then
+-      stop_gui
+-    fi
+   fi
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 修复 change：`dev-gui-launcher-integrity`
+- 落地系统路径：`tools/dev/gui.sh`
+- 回归测试：`tests/checks/dev/fresh-start.test.mjs`
+- 删掉了哪份事实副本或调用者义务：`start_server()` 在切换工作区或 `--no-reuse` 起新宿主前先停止此前归属有效的旧宿主，不再遗留孤儿进程。

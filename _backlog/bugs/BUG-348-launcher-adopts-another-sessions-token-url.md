@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P1
-fix: none
+fix: dev-gui-launcher-integrity
 ---
 
 # BUG-348: two launchers share runtime/gui.log, so one records the other's URL and verifies the wrong workspace
@@ -32,7 +32,10 @@ lsof:       78749 监听 3152；3151 属于 A 的 78753
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：两个独立 `BSIM_GUI_STATE` 启动器并发执行 `tools/dev/gui.sh start`，或 `--verify` 核验目标宿主。
+- **mechanism**：(1) `tools/dev/gui.sh` 硬编码全局共享日志 `LOG="$ROOT/runtime/gui.log"` 并用泛化端口正则 `http://127\.0\.0\.1:[0-9]{1,5}/?token=...` 从共享日志抓 URL，导致后发启动器截断日志并采纳另一宿主的端口/URL；(2) `verify_gui` 仅检查 `/bizsim/workspace` 包含 `"workspace"` 字串，未比对返回的工作区路径是否匹配本次请求的 `$workspace`。
+- **symptom**：`STATE` 中的 `GUI_PORT`/`GUI_PID` 与 `GUI_URL` 指向不同宿主，`--verify` 误报通过。
+- **boundary**：默认 `STATE=$ROOT/runtime/gui.state` 仍写 `$ROOT/runtime/gui.log`；自定义 `BSIM_GUI_STATE` 派生独立同目录 `.log` 并仅匹配本启动器所选端口 `:${p}/?token=`。
 
 ## 复现
 
@@ -54,25 +57,41 @@ bash tools/dev/gui.sh start --port 3152 --workspace runtime/explore/c4-2026-12-0
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `tools/dev/gui.sh` 的 state/log/pid/port/workspace 四元组与 caller reach 探针必须锚定真实进程归属、每会话日志隔离、单宿主切换与 `assertWorkspace` 合法性（Family F8）
+- 同组: BUG-348, BUG-338, BUG-340, BUG-349, BUG-350, BUG-404, BUG-405
+- 不并组: BUG-397/399/400/401/402/403/406（CLI/host/env.sh 契约，已在 C6a 归档）
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/checks/dev/fresh-start.test.mjs :: gui launcher isolates logs per state file matches own port URL and verifies requested workspace
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="gui launcher isolates logs per state file matches own port URL and verifies requested workspace" tests/checks/dev/fresh-start.test.mjs` -> FAIL (`custom state must isolate its log file: false !== true`)
+- 后绿: 同一命令 -> pass (1/1); `fresh-start.test.mjs` + `gui-permission-mode.test.mjs` 28/28 pass
+- 变异: `pnpm backlog:prove-red BUG-348-launcher-adopts-another-sessions-token-url`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/tools/dev/gui.sh
++++ b/tools/dev/gui.sh
+@@ -42,11 +42,5 @@
+ STATE="${BSIM_GUI_STATE:-$ROOT/runtime/gui.state}"
+ PERMISSION_FILE="$ROOT/runtime/dev-permission-mode"
+-if [ "$STATE" = "$ROOT/runtime/gui.state" ]; then
+-  LOG="$ROOT/runtime/gui.log"
+-elif [ "${STATE%.state}" != "$STATE" ]; then
+-  LOG="${STATE%.state}.log"
+-else
+-  LOG="${STATE}.log"
+-fi
++LOG="$ROOT/runtime/gui.log"
+ DEFAULT_PORT=3132
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`dev-gui-launcher-integrity`
+- 落地系统路径：`tools/dev/gui.sh`
+- 回归测试：`tests/checks/dev/fresh-start.test.mjs`
+- 删掉了哪份事实副本或调用者义务：`BSIM_GUI_STATE` 派生独立 `.log`，URL 抓取锚定所选端口 `:${p}/?token=`，且 `verify_gui` 校验 `/bizsim/workspace` 与请求工作区规范化路径一致。
