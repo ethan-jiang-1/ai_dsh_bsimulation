@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { validateFlags } from '../args.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
 import {
@@ -183,6 +184,23 @@ function checkCredentialsStore(home, add) {
   add('credentials', true, `${octal} (owner-only)`);
 }
 
+function localDepTarget(spec, baseDir) {
+  if (typeof spec !== 'string') return null;
+  if (spec.startsWith('file://')) {
+    try {
+      return fileURLToPath(spec);
+    } catch (error) {
+      if (error?.code === 'ERR_INVALID_URL' || error?.code === 'ERR_INVALID_FILE_URL_PATH') return null;
+      throw error;
+    }
+  }
+  const prefix = spec.startsWith('file:') ? 'file:' : spec.startsWith('link:') ? 'link:' : null;
+  if (!prefix) return null;
+  const raw = spec.slice(prefix.length).trim();
+  if (!raw) return null;
+  return path.isAbsolute(raw) ? raw : path.resolve(baseDir, raw);
+}
+
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   positionalMax: 0,
@@ -251,6 +269,17 @@ export const doctor = {
     }
     const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
     add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
+    if (dependency) {
+      const depSpec = manifest.dependencies['dsh-bizsim-pack'];
+      const sourceTarget = localDepTarget(depSpec, dir);
+      if (sourceTarget !== null) {
+        const exists = fs.existsSync(sourceTarget);
+        add('pack-source', exists, exists
+          ? depSpec
+          : `profile dependency ${depSpec} is missing on disk; if upgrading, run \`dsh plugin --profile ${profile} remove dsh-bizsim-pack\` before adding the new tarball`,
+          'warning');
+      }
+    }
     // Every preset points skill-filesystem at
     // <profile>/node_modules/dsh-bizsim-pack/presets/<role>/skills/. The host
     // only warns when that directory is empty, so a broken install still mounts

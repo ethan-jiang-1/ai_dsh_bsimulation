@@ -161,3 +161,27 @@ test('doctor fails run-set writability on read-only workspace and read-only runs
     fs.chmodSync(roRuns, 0o755);
   }
 });
+
+test('doctor warns with remove-before-add guidance when file: tarball dependency is missing on disk', () => {
+  const { root, home, workspace } = homeWithRecord();
+  const profileDir = path.join(home, 'profiles', 'bizsim');
+  fs.mkdirSync(profileDir, { recursive: true });
+  const tgzPath = path.join(root, 'dsh-bizsim-pack-0.5.5.tgz');
+  fs.writeFileSync(tgzPath, 'placeholder', 'utf8');
+  fs.writeFileSync(path.join(profileDir, 'package.json'), JSON.stringify({
+    name: 'bizsim-profile',
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app', 'dsh-bizsim-pack'] } },
+    dependencies: { 'dsh-bizsim-pack': `file:${tgzPath}` },
+  }), 'utf8');
+
+  const present = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', workspace], { DSH_HOME: home });
+  const presentMap = new Map(JSON.parse(present.stdout).checks.map((c) => [c.id, c]));
+  assert.equal(presentMap.get('pack-source')?.ok, true, 'existing file: tarball must pass pack-source');
+
+  fs.unlinkSync(tgzPath);
+  const missing = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', workspace], { DSH_HOME: home });
+  const missingMap = new Map(JSON.parse(missing.stdout).checks.map((c) => [c.id, c]));
+  const warn = missingMap.get('pack-source');
+  assert.ok(warn && warn.ok === false && warn.level === 'warning', `expected warning pack-source, got ${JSON.stringify(warn)}`);
+  assert.match(String(warn.detail ?? ''), /dsh plugin --profile bizsim remove dsh-bizsim-pack/);
+});

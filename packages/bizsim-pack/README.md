@@ -206,6 +206,11 @@ node "$DSH_HOME/profiles/<p>/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" 
 DSH_HOME=<profile-home> dsh plugin --profile <p> remove dsh-bizsim-pack
 ```
 
+If the previously installed local `.tgz` (`file:...`) was deleted from disk and
+`dsh plugin add` fails with `ENOENT` (or `bsim doctor` warns `pack-source`), run
+`dsh plugin --profile <p> remove dsh-bizsim-pack` first (cases, sessions, and
+profile patches stay intact), then `dsh plugin --profile <p> add file:<new-tarball>`.
+
 `bsim uninstall` deletes the deployment record only; it does not edit a profile
 patch and touches no case, run, or session file. A 0.3.x profile needs
 `--legacy-rows` once to remove the four rows 0.3.x wrote; an edited row is named

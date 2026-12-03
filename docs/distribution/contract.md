@@ -61,6 +61,7 @@ dsh --profile bizsim --dump-config        # contains the BizSim rows
 dsh --profile bizsim --port 3132           # boot; no `did not activate`
 
 # 4. upgrade: stop, install the new artifact, start; rollback = reinstall the old one
+#    (if an old local tarball recorded as `file:` was deleted and `add` hits ENOENT, run `remove` then `add <new.tgz>`)
 # 5. uninstall: remove the package; the run data stays
 dsh plugin --profile bizsim remove dsh-bizsim-pack
 ```
