@@ -146,7 +146,7 @@ import { fill, tr } from '../style.mjs';
       } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
       } else if (view.error) {
-        body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, view.error);
+        body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.error'));
       } else if (!settings) {
         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.entryUnread', tr(t, 'settings.entry')));
       } else {

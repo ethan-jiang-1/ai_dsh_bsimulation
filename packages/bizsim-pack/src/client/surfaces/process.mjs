@@ -61,7 +61,7 @@ export function ProcessTab(props) {
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
-        body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
+        body = React.createElement(StateBox, { error: true }, tr(t, 'process.error'));
       } else {
         body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
@@ -180,11 +180,13 @@ export function ProcessTab(props) {
               React.createElement(Tag, { tone: d.pev.verdict === 'pass' ? 'success' : 'danger' }, tr(t, 'process.verdict.' + d.pev.verdict, d.pev.verdict || '—')),
               React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
                 d.pev.iteration + ' · ' + tr(t, 'process.findings') + ' ' + d.pev.findings.total
-                + ' (' + d.pev.findings.minor + ' minor / ' + d.pev.findings.major + ' major / ' + d.pev.findings.critical + ' critical)')),
+                + ' (' + d.pev.findings.minor + ' ' + tr(t, 'process.minor', 'minor')
+                + ' / ' + d.pev.findings.major + ' ' + tr(t, 'process.major', 'major')
+                + ' / ' + d.pev.findings.critical + ' ' + tr(t, 'process.critical', 'critical') + ')')),
             d.pev.items && d.pev.items.length
               ? React.createElement('div', { style: { marginTop: 6 } }, d.pev.items.map(function (item) {
                 return React.createElement(Paragraph, { key: item.id, muted: true },
-                  item.id + ' ' + item.severity + ' — ' + item.summary);
+                  item.id + ' ' + tr(t, 'process.' + item.severity, item.severity) + ' — ' + item.summary);
               }))
               : null)
           : null,

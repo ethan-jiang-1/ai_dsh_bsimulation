@@ -9,6 +9,10 @@ import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/ro
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { BasisRefChip } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
+import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
+import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
@@ -338,4 +342,82 @@ test('buildStudioDetail derives readable basis label fallback and strips Markdow
   assert.doesNotMatch(studio.scenarios[0].delta, /\*\*|__|`/);
   assert.match(studio.scenarios[0].delta, /轻资产/);
   assert.equal(studio.scenarios[0].human_owner, 'founder');
+});
+
+test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities localize cleanly in zh and en', () => {
+  const runtime = hooksRuntime();
+  const expandSync = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expandSync);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expandSync(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expandSync) };
+  };
+  createClient(runtime.React, {
+    HoverCard: (props) => runtime.React.createElement('span', {}, props.anchor, props.content),
+    HoverCardGroup: (props) => runtime.React.createElement('div', {}, props.children),
+  });
+  const trFrom = (dict) => (key) => (Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key);
+
+  const p = {
+    run: { id: 'case-i18n', path: '/ws/runs/case-i18n', as_of: '2026-12-03T00:00:00Z' },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+      crux: [],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [{ gap: 'B2B 续约率缺失', critical: true, owner: '分析师', route: '访谈', due: '下周' }],
+      ask: { question: '批准试点？', options: [] },
+      instrument: { not_done: '' },
+    },
+    process: { steps: [] },
+    provenance: { sources: [] },
+    reliability: { evidence: { total: 1, usable: 1, conditional: 0, missing: 0, conflicting: 0 } },
+    audit: { dids: 0, decisions: 0 },
+    final: { exists: false },
+  };
+  const d = {
+    scope: { kind: 'human', counts: { user: 1, operator: 0 } },
+    phases: [],
+    gates: [],
+    verdicts: [],
+    pev: {
+      iteration: 'PEV-1',
+      verdict: 'fail',
+      findings: { total: 4, minor: 1, major: 2, critical: 1 },
+      items: [
+        { id: 'F-1', severity: 'critical', summary: '高风险缺口' },
+        { id: 'F-2', severity: 'major', summary: '口径偏差' },
+        { id: 'F-3', severity: 'minor', summary: '措辞不清' },
+      ],
+    },
+    hitl: [],
+    checks: { total: 0, shown: 0, rows: [] },
+  };
+
+  const zhT = trFrom(ZH);
+  const enT = trFrom(EN);
+
+  const zhStudioText = textOf(expandSync(decisionDocument({ t: zhT, p, studio: {}, locale: () => 'zh' })));
+  assert.doesNotMatch(zhStudioText, /\(critical\)/, `Decision Studio zh must not render raw (critical): ${zhStudioText}`);
+  assert.match(zhStudioText, /\(关键\)/);
+
+  for (const [mat, zhLabel, enLabel] of [
+    ['decision_critical', '决定性', 'Decision-critical'],
+    ['scenario_material', '情景关键', 'Scenario-material'],
+    ['supporting', '支撑性', 'Supporting'],
+  ]) {
+    const basisMap = { 'B-1': { id: 'B-1', label: 'Cash', value: '100', status: 'usable', materiality: mat } };
+    const zhChip = textOf(expandSync(BasisRefChip({ t: zhT, refId: 'B-1', basisMap, sourceMap: {} })));
+    const enChip = textOf(expandSync(BasisRefChip({ t: enT, refId: 'B-1', basisMap, sourceMap: {} })));
+    assert.ok(!zhChip.includes(mat) && zhChip.includes(zhLabel), `BasisRefChip zh must translate ${mat} -> ${zhLabel}, got: ${zhChip}`);
+    assert.ok(!enChip.includes(mat) && enChip.includes(enLabel), `BasisRefChip en must translate ${mat} -> ${enLabel}, got: ${enChip}`);
+  }
+
+  const zhProcText = textOf(expandSync(processDocument({ t: zhT, p, d, locale: () => 'zh' })));
+  assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/, `Process PEV zh must not render raw English severities: ${zhProcText}`);
+  assert.match(zhProcText, /1 轻微 \/ 2 重要 \/ 1 关键/);
+  assert.match(zhProcText, /F-1 关键 —/);
 });

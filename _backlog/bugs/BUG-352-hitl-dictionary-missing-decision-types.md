@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-02
 severity: P2
-fix: none
+fix: cockpit-ui-state-routing-and-bilingual-copy
 ---
 
 # BUG-352: decision cards render raw protocol ids (candidate_selection, block_disposition) in both locales
@@ -29,7 +29,10 @@ DECISION_OPTIONS 还缺：select, build_alternatives, block, resume, supersede
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号； -->
+- **trigger**：Brief / Process / ambient chip 渲染 `DECISION_TYPES` 或 `DECISION_OPTIONS` 中的动态词典键（`'hitl.' + type`、`'hitl.option.' + option`）。
+- **mechanism**：`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs` 缺少 `research_approve`、`block_disposition`、`candidate_selection` 三个决策类型键以及 `select`、`build_alternatives`、`block`、`resume`、`supersede` 五个选项键，导致 `tr(t, key, fallback)` 直接回退显示裸协议 ID。
+- **symptom**：中英文界面均直接暴露 `candidate_selection`、`block_disposition`、`select`、`block` 等裸下划线枚举值。
+- **boundary**：与 `packages/bizsim-pack/src/lib/decisions.mjs::DECISION_OPTIONS` 唯一事实源对齐，所有决策类型与选项在 `zh` 与 `en` 词典中保持 100% 完备且与协议枚举文本不同。
 
 ## 复现
 
@@ -48,25 +51,35 @@ grep -n "DECISION_TYPES = \|DECISION_OPTIONS = " packages/bizsim-pack/src/lib/le
 
 ## 修复编组
 
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: 客户端所有 UI 视图状态路由（`projectionState`/`legacy`）、双语词典完整度与错误文案本地化均以唯一协议枚举与统一分类器为源（Family F9b）
+- 同组: BUG-352, BUG-372, BUG-411, BUG-413, BUG-414
+- 不并组: BUG-407/408/409/410/412（C7a：客户端异步生命周期与缓存隔离，已归档）
 
 ## 修好判据
 
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: bilingual hitl dictionaries cover every DECISION_TYPES and DECISION_OPTIONS member from decisions.mjs
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="bilingual hitl dictionaries cover every DECISION_TYPES and DECISION_OPTIONS member from decisions.mjs" tests/contracts/cockpit-client.spec.mjs` -> FAIL (`ZH missing hitl.research_approve`)
+- 后绿: 同一命令 -> pass (1/1); 客户端契约 170/170 + `pnpm test:bilingual` 126/126 pass
+- 变异: `pnpm backlog:prove-red BUG-352-hitl-dictionary-missing-decision-types`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/dictionaries-zh.mjs
++++ b/packages/bizsim-pack/src/client/dictionaries-zh.mjs
+@@ -224,6 +224,3 @@
+       'hitl.review_route': '路线选择',
+-      'hitl.research_approve': '研究批准',
+-      'hitl.block_disposition': '阻塞处置',
+-      'hitl.candidate_selection': '候选方案选择',
+       'hitl.candidate_disposition': '采纳决定',
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+- 修复 change：`cockpit-ui-state-routing-and-bilingual-copy`
+- 落地系统路径：`packages/bizsim-pack/src/client/dictionaries-zh.mjs`、`packages/bizsim-pack/src/client/dictionaries-en.mjs`、`packages/bizsim-pack/client/client.js`
+- 回归测试：`tests/contracts/cockpit-client.spec.mjs`
+- 删掉了哪份事实副本或调用者义务：新增以 `packages/bizsim-pack/src/lib/decisions.mjs::DECISION_OPTIONS` 为单源的双语完整度测试，彻底消灭 `hitl.*` 动态键遗漏。

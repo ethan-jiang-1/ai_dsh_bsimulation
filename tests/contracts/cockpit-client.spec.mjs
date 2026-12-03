@@ -15,6 +15,14 @@ import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/cli
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
+import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
+import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
+import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
 const BUNDLE = at('packages/bizsim-pack/client/client.js');
@@ -566,8 +574,9 @@ test('a 200 empty projection reads as no-case and the session stays a passive mi
 test('the cockpit panels never print an HTTP status or a raw error body', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.doesNotMatch(source, /projection HTTP/, 'the client still builds a status string');
-  assert.doesNotMatch(source, /['"]brief\.error['"]\) \+ \(/, 'a panel still concatenates the raw error');
-  for (const key of ['brief.noCase', 'brief.noCaseHint', 'brief.runSet', 'brief.runSetHint']) {
+  assert.doesNotMatch(source, /['"](?:brief|process|cases)\.error['"]\) \+/, 'a panel still concatenates the raw error');
+  assert.doesNotMatch(source, /bsim-state--error['"]\s*\},\s*view\.error\b/, 'SettingsTab still prints raw view.error');
+  for (const key of ['brief.noCase', 'brief.noCaseHint', 'brief.runSet', 'brief.runSetHint', 'settings.error']) {
     const definitions = [...source.matchAll(new RegExp(`^\\s*['"]${key.replaceAll('.', '\\.')}['"]:`, 'gm'))].length;
     assert.equal(definitions, 2, `${key} must exist in both dictionaries`);
   }
@@ -576,9 +585,9 @@ test('the cockpit panels never print an HTTP status or a raw error body', () => 
 test('every cockpit panel has the no-case branch wired', () => {
   // Structural on purpose: the fake React keeps a component's initial hooks, so a
   // delivered failure state is not reachable in a pure render. This pins that all
-  // three panels consult the classifier; the classifier itself is tested above.
+  // cockpit projection panels consult the classifier; the classifier itself is tested above.
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const panels = ['function Brief(props)', 'function DecisionView(props)', 'function ProcessTab(props)'];
+  const panels = ['function Brief(props)', 'function DecisionView(props)', 'function ProcessTab(props)', 'function CaseDetailPane(props)'];
   for (const panel of panels) {
     const start = source.indexOf(panel);
     assert.ok(start >= 0, `missing ${panel}`);
@@ -3190,4 +3199,109 @@ test('DshButton call sites avoid bsim-button override, Settings uses card radios
     runtime.dispose();
     resetStore();
   }
+});
+
+test('bilingual hitl dictionaries cover every DECISION_TYPES and DECISION_OPTIONS member from decisions.mjs', () => {
+  const types = Object.keys(DECISION_OPTIONS);
+  const options = [...new Set(Object.values(DECISION_OPTIONS).flat())];
+  for (const type of types) {
+    const key = `hitl.${type}`;
+    assert.equal(typeof ZH[key], 'string', `ZH missing ${key}`);
+    assert.equal(typeof EN[key], 'string', `EN missing ${key}`);
+    assert.ok(ZH[key].trim().length > 0 && !ZH[key].includes('_'), `ZH[${key}] must be localized copy, got ${ZH[key]}`);
+    assert.ok(EN[key].trim().length > 0 && !EN[key].includes('_'), `EN[${key}] must be localized copy, got ${EN[key]}`);
+  }
+  for (const option of options) {
+    const key = `hitl.option.${option}`;
+    assert.equal(typeof ZH[key], 'string', `ZH missing ${key}`);
+    assert.equal(typeof EN[key], 'string', `EN missing ${key}`);
+    assert.ok(ZH[key].trim().length > 0 && !ZH[key].includes('_'), `ZH[${key}] must be localized copy, got ${ZH[key]}`);
+    assert.ok(EN[key].trim().length > 0 && !EN[key].includes('_'), `EN[${key}] must be localized copy, got ${EN[key]}`);
+  }
+});
+
+test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on server failure', async () => {
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
+      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    }
+    const nextProps = node.props && node.props.children !== undefined ? { ...node.props, children: expand(node.props.children) } : node.props;
+    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
+  };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes('detail=process')) return { ok: false, status: 500, json: async () => ({}) };
+    if (target.startsWith('/bizsim/projection')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-1', path: '/ws/runs/case-1', as_of: '2026-12-03T00:00:00Z' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [] },
+          process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+          ask: { hitl: null },
+          final: { exists: false },
+        }),
+      };
+    }
+    return { ok: false, status: 500, json: async () => ({}) };
+  };
+  for (const [locale, dict] of [['zh', ZH], ['en', EN]]) {
+    const t = (key) => (Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key);
+    const rtProcess = hooksRuntime();
+    const rtSettings = hooksRuntime();
+    const rtCases = hooksRuntime();
+    resetStore();
+    resetSettings();
+    try {
+      setReact(rtProcess.React);
+      const procTree = expand(await settle(rtProcess, ProcessTab, {
+        t,
+        locale: () => locale,
+        sessionId: 's-500',
+        useSessions: (sel) => sel({ byId: { 's-500': { cwd: '/ws' } } }),
+      }));
+      const procText = textOf(procTree, { separator: ' ', props: true });
+      assert.doesNotMatch(procText, /\bHTTP\s*500\b|process HTTP/i, `ProcessTab (${locale}) leaked HTTP status: ${procText}`);
+      assert.ok(procText.includes(dict['process.error']), `ProcessTab (${locale}) should show localized process.error`);
+
+      setReact(rtSettings.React);
+      const setTree = expand(await settle(rtSettings, SettingsTab, {
+        t,
+        locale: () => locale,
+        sessionId: 's-500',
+        useSessions: (sel) => sel({ byId: { 's-500': { cwd: '/ws' } } }),
+      }));
+      const setText = textOf(setTree, { separator: ' ', props: true });
+      assert.doesNotMatch(setText, /\bHTTP\s*500\b|settings HTTP/i, `SettingsTab (${locale}) leaked HTTP status: ${setText}`);
+
+      setReact(rtCases.React);
+      const casesTree = expand(await settle(rtCases, Cases, {
+        t,
+        locale: () => locale,
+        sessionId: 's-500',
+        workspaces: {
+          list: {
+            getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', error: null }),
+            subscribe: () => () => {},
+          },
+        },
+      }));
+      const casesText = textOf(casesTree, { separator: ' ', props: true });
+      assert.doesNotMatch(casesText, /\bHTTP\s*500\b|cases HTTP/i, `Cases (${locale}) leaked HTTP status: ${casesText}`);
+      assert.ok(casesText.includes(dict['cases.error']), `Cases (${locale}) should show localized cases.error`);
+    } finally {
+      rtProcess.dispose();
+      rtSettings.dispose();
+      rtCases.dispose();
+      resetStore();
+      resetSettings();
+    }
+  }
+  globalThis.fetch = prevFetch;
 });

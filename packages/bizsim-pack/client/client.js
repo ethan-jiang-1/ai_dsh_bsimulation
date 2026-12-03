@@ -3189,7 +3189,7 @@ function BasisRefChip(props) {
 	}, refId);
 	if (!item && !src) return chip;
 	var statusLabel = item && item.status ? tr(t, "studio.status." + item.status, item.status) : null;
-	var card = React.createElement("div", { className: "bsim-hc" }, React.createElement("div", { className: "bsim-hc-head" }, React.createElement("strong", null, refId + (item && item.label ? " · " + item.label : "")), statusLabel ? React.createElement(Tag, { tone: statusTone(item.status) }, statusLabel) : null), item && (item.value || item.unit) ? React.createElement("div", { className: "bsim-hc-val" }, text(item.value, "") + (item.unit ? " " + item.unit : "") + (item.scope ? " · " + item.scope : "")) : null, React.createElement("div", { className: "bsim-hc-meta" }, src ? React.createElement("div", null, tr(t, "view.source") + ": " + src.id + (src.locator ? " (" + src.locator + ")" : "")) : null, item && item.materiality ? React.createElement("div", null, tr(t, "studio.materiality") + ": " + item.materiality) : null));
+	var card = React.createElement("div", { className: "bsim-hc" }, React.createElement("div", { className: "bsim-hc-head" }, React.createElement("strong", null, refId + (item && item.label ? " · " + item.label : "")), statusLabel ? React.createElement(Tag, { tone: statusTone(item.status) }, statusLabel) : null), item && (item.value || item.unit) ? React.createElement("div", { className: "bsim-hc-val" }, text(item.value, "") + (item.unit ? " " + item.unit : "") + (item.scope ? " · " + item.scope : "")) : null, React.createElement("div", { className: "bsim-hc-meta" }, src ? React.createElement("div", null, tr(t, "view.source") + ": " + src.id + (src.locator ? " (" + src.locator + ")" : "")) : null, item && item.materiality ? React.createElement("div", null, tr(t, "studio.materiality") + ": " + tr(t, "studio.materiality." + item.materiality, item.materiality)) : null));
 	return React.createElement(DshHoverCard, {
 		anchor: chip,
 		content: card,
@@ -3761,7 +3761,7 @@ function decisionDocument(props) {
 		runPath,
 		openDocument: props.openDocument
 	}), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.gaps") }, (b.gaps || []).length ? (b.gaps || []).map(function(item, idx) {
-		return React.createElement(Paragraph, { key: "gap-" + idx }, text(item.gap, "") + (item.critical ? " (critical)" : "") + " — " + text(item.owner, "") + " / " + text(item.route, "") + " / " + text(item.due, ""));
+		return React.createElement(Paragraph, { key: "gap-" + idx }, text(item.gap, "") + (item.critical ? " (" + tr(t, "process.critical", "critical") + ")" : "") + " — " + text(item.owner, "") + " / " + text(item.route, "") + " / " + text(item.due, ""));
 	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none"))), React.createElement(Section, { title: tr(t, "view.instrument") }, React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, tr(t, "view.none")))))), React.createElement("div", { className: "bsim-studio-grid-2" }, React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement("div", {
 		className: "bsim-card-title",
 		style: { marginBottom: 8 }
@@ -4322,7 +4322,19 @@ function CaseDetailPane(props) {
 	var view = useProjection(selected ? selected.row.path : null);
 	if (!selected) return null;
 	var p = view.data;
-	var body = view.loading && !p ? React.createElement(Skeleton, null) : view.error && !p ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "brief.unreadable")) : !p ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question)) : p.readiness && p.readiness.state === "not_ready" ? briefNotReady({
+	var state = projectionState(view);
+	var body = view.loading && !p ? React.createElement(Skeleton, null) : state.kind === "run-set" ? React.createElement(RunSetState, {
+		t,
+		workspace: state.workspace,
+		runSet: selected.row.path
+	}) : state.kind === "no-case" ? React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint"))) : !p ? React.createElement(StateBox, { error: true }, tr(t, "brief.error")) : p.legacy ? React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+		cwd: selected.row.path,
+		sessionId: null,
+		runPath: p.run ? p.run.path : selected.row.path,
+		finalExists: Boolean(p.final && p.final.exists === true),
+		openDocument: props.openDocument,
+		label: tr(t, "brief.final")
+	})) : p.readiness && p.readiness.state === "not_ready" ? briefNotReady({
 		t,
 		p,
 		cwd: selected.row.path,
@@ -4540,9 +4552,9 @@ function Cases(props) {
 		}, React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, headBar, content)));
 	};
 	if (!props.workspaces) return wrapMaster(React.createElement(StateBox, { error: true }, tr(t, "cases.noService")));
-	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + workspaceError, retryButton)));
+	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
 	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
-	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error") + ": " + view.error, retryButton)));
+	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
 	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: {
 		marginTop: 8,
 		display: "flex",
@@ -4582,12 +4594,15 @@ function Cases(props) {
 		onClick: function() {
 			if (picking.busy || typeof props.pickProject !== "function") return;
 			var guard = pickGuardRef.current;
+			var clearTimer = function() {
+				if (guard.timer) {
+					clearTimeout(guard.timer);
+					guard.timer = null;
+				}
+			};
 			guard.seq += 1;
 			var activeSeq = guard.seq;
-			if (guard.timer) {
-				clearTimeout(guard.timer);
-				guard.timer = null;
-			}
+			clearTimer();
 			var timeoutMs = typeof props.pickTimeoutMs === "number" && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 1e4;
 			var settled = false;
 			setPicking({
@@ -4612,10 +4627,7 @@ function Cases(props) {
 			Promise.resolve().then(function() {
 				return props.pickProject();
 			}).then(function(picked) {
-				if (guard.timer && guard.seq === activeSeq) {
-					clearTimeout(guard.timer);
-					guard.timer = null;
-				}
+				if (guard.seq === activeSeq) clearTimer();
 				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
 				settled = true;
 				setPicking(function(prev) {
@@ -4628,10 +4640,7 @@ function Cases(props) {
 				});
 				if (picked) retry();
 			}).catch(function(error) {
-				if (guard.timer && guard.seq === activeSeq) {
-					clearTimeout(guard.timer);
-					guard.timer = null;
-				}
+				if (guard.seq === activeSeq) clearTimer();
 				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
 				settled = true;
 				setPicking(function(prev) {
@@ -4723,7 +4732,7 @@ function Cases(props) {
 	})), React.createElement("div", { className: "bsim-search-row" }, React.createElement(hasDshPrimitives() || PRIMITIVES && isHostPrimitive(PRIMITIVES.Input) ? DshInput : "input", searchProps)), view.error ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }
-	}, tr(t, "cases.error") + ": " + view.error, retryButton) : null, opening.error ? React.createElement("div", {
+	}, tr(t, "cases.error"), retryButton) : null, opening.error ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }
 	}, tr(t, "cases.openFailed") + ": " + opening.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null, filtered.length === 0 ? React.createElement(StateBox, null, tr(t, "cases.noMatches")) : null, renderGroup("needsYou", tr(t, "cases.needsYou"), groups.needsYou), renderGroup("active", tr(t, "cases.active"), groups.active), renderGroup("closed", tr(t, "cases.closed"), groups.closed)));
@@ -4801,7 +4810,7 @@ function ProcessTab(props) {
 		label: tr(t, "brief.final")
 	}));
 	else if (detail.loading && !d) body = React.createElement(Skeleton, null);
-	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error") + (detail.error ? ": " + detail.error : ""));
+	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error"));
 	else body = processDocument({
 		t,
 		p,
@@ -4921,11 +4930,11 @@ function processDocument(props) {
 	} }, React.createElement(Tag, { tone: d.pev.verdict === "pass" ? "success" : "danger" }, tr(t, "process.verdict." + d.pev.verdict, d.pev.verdict || "—")), React.createElement("span", {
 		className: "bsim-note",
 		style: { margin: 0 }
-	}, d.pev.iteration + " · " + tr(t, "process.findings") + " " + d.pev.findings.total + " (" + d.pev.findings.minor + " minor / " + d.pev.findings.major + " major / " + d.pev.findings.critical + " critical)")), d.pev.items && d.pev.items.length ? React.createElement("div", { style: { marginTop: 6 } }, d.pev.items.map(function(item) {
+	}, d.pev.iteration + " · " + tr(t, "process.findings") + " " + d.pev.findings.total + " (" + d.pev.findings.minor + " " + tr(t, "process.minor", "minor") + " / " + d.pev.findings.major + " " + tr(t, "process.major", "major") + " / " + d.pev.findings.critical + " " + tr(t, "process.critical", "critical") + ")")), d.pev.items && d.pev.items.length ? React.createElement("div", { style: { marginTop: 6 } }, d.pev.items.map(function(item) {
 		return React.createElement(Paragraph, {
 			key: item.id,
 			muted: true
-		}, item.id + " " + item.severity + " — " + item.summary);
+		}, item.id + " " + tr(t, "process." + item.severity, item.severity) + " — " + item.summary);
 	})) : null) : null, d.hitl && d.hitl.length ? React.createElement(Section, { title: tr(t, "process.hitl") }, d.hitl.map(function(row) {
 		return React.createElement(Row, {
 			key: row.id,
@@ -5089,7 +5098,7 @@ function SettingsTab(props) {
 		onClick: switchToDefault
 	}, switching.busy ? tr(t, "settings.switchingWorkspace") : fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }))) : null, switching.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switching.error) : null);
 	else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
-	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, view.error);
+	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.error"));
 	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
 	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
 		t,
@@ -5787,6 +5796,8 @@ var ZH = {
 	"process.verdict.pass": "通过",
 	"process.verdict.fail": "未通过",
 	"process.verdict.human_review_required": "需人工",
+	"process.minor": "轻微",
+	"process.major": "重要",
 	"process.critical": "关键",
 	"process.verdict.missing": "未跑",
 	"verdict.support": "支持",
@@ -5811,6 +5822,9 @@ var ZH = {
 	"brief.noHuman": "无需你操作",
 	"hitl.frame_run": "立项确认",
 	"hitl.review_route": "路线选择",
+	"hitl.research_approve": "研究批准",
+	"hitl.block_disposition": "阻塞处置",
+	"hitl.candidate_selection": "候选方案选择",
 	"hitl.candidate_disposition": "采纳决定",
 	"hitl.blocked": "已阻塞，待人工复核",
 	"hitl.option.confirm": "确认",
@@ -5818,6 +5832,11 @@ var ZH = {
 	"hitl.option.finalize": "继续采纳",
 	"hitl.option.candidates": "先看候选",
 	"hitl.option.stop": "停",
+	"hitl.option.select": "选定",
+	"hitl.option.build_alternatives": "生成备选",
+	"hitl.option.block": "阻塞",
+	"hitl.option.resume": "恢复",
+	"hitl.option.supersede": "替代",
 	"hitl.option.adopt": "采纳",
 	"hitl.option.revise": "修订",
 	"hitl.option.alternative": "选替代",
@@ -5864,6 +5883,7 @@ var ZH = {
 	"settings.saved": "已保存",
 	"settings.saving": "保存中…",
 	"settings.saveFailed": "保存失败",
+	"settings.error": "暂时读不到设置，请稍后重试",
 	"settings.noWorkspace": "没有工作区",
 	"settings.dshDefaultWorkspace": "当前位于 DSH 通用默认工作区，无法保存 BizSim 推演设置与界面语言。",
 	"settings.useDefaultBsimWorkspace": "使用 {name}",
@@ -5921,6 +5941,9 @@ var ZH = {
 	"studio.status.stale": "过期",
 	"studio.status.excluded": "已排除",
 	"studio.materiality": "重要度",
+	"studio.materiality.decision_critical": "决定性",
+	"studio.materiality.scenario_material": "情景关键",
+	"studio.materiality.supporting": "支撑性",
 	"studio.notComputed": "未重算",
 	"studio.panelTitle": "独立专家评审团",
 	"studio.panelSupport": "支持",
@@ -6173,6 +6196,8 @@ var EN = {
 	"process.verdict.pass": "passed",
 	"process.verdict.fail": "failed",
 	"process.verdict.human_review_required": "needs a human",
+	"process.minor": "minor",
+	"process.major": "major",
 	"process.critical": "critical",
 	"process.verdict.missing": "not run",
 	"verdict.support": "Support",
@@ -6197,6 +6222,9 @@ var EN = {
 	"brief.noHuman": "No action needed from you",
 	"hitl.frame_run": "framing",
 	"hitl.review_route": "route choice",
+	"hitl.research_approve": "research approval",
+	"hitl.block_disposition": "block disposition",
+	"hitl.candidate_selection": "candidate selection",
 	"hitl.candidate_disposition": "adoption",
 	"hitl.blocked": "Blocked, needs human review",
 	"hitl.option.confirm": "Confirm",
@@ -6204,6 +6232,11 @@ var EN = {
 	"hitl.option.finalize": "Finalize",
 	"hitl.option.candidates": "Candidates",
 	"hitl.option.stop": "Stop",
+	"hitl.option.select": "Select",
+	"hitl.option.build_alternatives": "Build alternatives",
+	"hitl.option.block": "Block",
+	"hitl.option.resume": "Resume",
+	"hitl.option.supersede": "Supersede",
 	"hitl.option.adopt": "Adopt",
 	"hitl.option.revise": "Revise",
 	"hitl.option.alternative": "Alternative",
@@ -6250,6 +6283,7 @@ var EN = {
 	"settings.saved": "Saved",
 	"settings.saving": "Saving…",
 	"settings.saveFailed": "Save failed",
+	"settings.error": "Settings are not available right now; try again",
 	"settings.noWorkspace": "No workspace",
 	"settings.dshDefaultWorkspace": "This session is in DSH generic default-workspace, so BizSim run settings and interface language handoff are unavailable here.",
 	"settings.useDefaultBsimWorkspace": "Use {name}",
@@ -6307,6 +6341,9 @@ var EN = {
 	"studio.status.stale": "Stale",
 	"studio.status.excluded": "Excluded",
 	"studio.materiality": "Materiality",
+	"studio.materiality.decision_critical": "Decision-critical",
+	"studio.materiality.scenario_material": "Scenario-material",
+	"studio.materiality.supporting": "Supporting",
 	"studio.notComputed": "Not computed",
 	"studio.panelTitle": "Independent expert panel",
 	"studio.panelSupport": "Support",

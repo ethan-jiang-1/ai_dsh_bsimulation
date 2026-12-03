@@ -419,7 +419,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 16
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
@@ -427,7 +427,7 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 62
+      "tests": 64
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -451,7 +451,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",

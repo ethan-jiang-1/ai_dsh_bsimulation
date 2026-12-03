@@ -82,7 +82,7 @@ export function BasisRefChip(props) {
       : null,
     React.createElement('div', { className: 'bsim-hc-meta' },
       src ? React.createElement('div', null, tr(t, 'view.source') + ': ' + src.id + (src.locator ? ' (' + src.locator + ')' : '')) : null,
-      item && item.materiality ? React.createElement('div', null, tr(t, 'studio.materiality') + ': ' + item.materiality) : null));
+      item && item.materiality ? React.createElement('div', null, tr(t, 'studio.materiality') + ': ' + tr(t, 'studio.materiality.' + item.materiality, item.materiality)) : null));
   return React.createElement(DshHoverCard, {
     anchor: chip,
     content: card,

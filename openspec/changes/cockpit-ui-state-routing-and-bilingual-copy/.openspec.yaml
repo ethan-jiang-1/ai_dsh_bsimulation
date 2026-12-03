@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-03
+skip_specs: true
+x-conforms-to: "cockpit/ui::Every cockpit string is bilingual and key-complete"
+x-schema-rev: 3

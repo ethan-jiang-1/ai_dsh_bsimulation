@@ -5,6 +5,9 @@ import { loadClientBundle } from '../helpers/client-bundle.mjs';
 import { CASES_ID } from '../../packages/bizsim-pack/src/client/constants.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
+import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
 
 // The Cases home is client state: these mount the surface with the hook runtime
 // and a fake fetch, so they are contracts (a fake React runtime is not an e2e
@@ -888,6 +891,173 @@ test('Cases empty state renders profile-configured defaultWorkspaceName from GET
   } finally {
     globalThis.fetch = previousFetch;
     runtime.dispose();
+  }
+});
+
+test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead of empty briefDocument', async () => {
+  const findAll = (node, predicate, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
+    if (predicate(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
+    return out;
+  };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-legacy-reviewed', isRun: true, slug: 'case-legacy-reviewed',
+              question: 'Legacy Q', phase: 'reviewed', updatedAt: '2026-11-10T00:00:00Z',
+              ready: 'legacy', session: 'unlinked', sessionId: null, pending: null, error: null,
+            }],
+          }],
+        }),
+      };
+    }
+    if (target.startsWith('/bizsim/projection?run=')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-legacy-reviewed', path: '/ws/runs/case-legacy-reviewed', as_of: '2026-11-10T00:00:00Z' },
+          legacy: true,
+          readiness: { state: 'legacy' },
+          brief: null,
+          final: { exists: true },
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+      subscribe: () => () => {},
+    },
+  };
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  try {
+    const props = { sessionId: 's1', t: (k) => k, locale: () => 'en', workspaces };
+    const first = await settle(runtime, Cases, props);
+    const card = findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0];
+    card.props.onSelect('/ws/runs/case-legacy-reviewed');
+    const selectedTree = await settle(runtime, Cases, props);
+    const detailEl = findAll(selectedTree, (n) => typeof n.type === 'function' && n.type.name === 'CaseDetailPane')[0];
+    const detail = expand(await settle(runtime, detailEl.type, detailEl.props));
+    const dumped = JSON.stringify(detail);
+    assert.match(dumped, /brief\.legacy/, 'legacy run in CaseDetailPane must render brief.legacy state');
+    assert.match(dumped, /\/bizsim\/final\?run=/, 'legacy run in CaseDetailPane must offer FINAL link');
+    assert.doesNotMatch(dumped, /bsim-doc|brief\.noAgainst|brief\.noGaps/, 'legacy run must not fall through into empty briefDocument');
+  } finally {
+    runtime.dispose();
+    resetStore();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, and 200 no-run via projectionState', async () => {
+  const findAll = (node, predicate, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
+    if (predicate(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
+    return out;
+  };
+  const prevFetch = globalThis.fetch;
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const renderCaseWithProjection = async (slug, projectionResponse) => {
+    const runPath = `/ws/runs/${slug}`;
+    globalThis.fetch = async (url) => {
+      const target = String(url);
+      if (target === '/bizsim/cases') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            cases: [{
+              path: '/ws',
+              isWorkspace: true,
+              runs: [{
+                path: runPath, isRun: true, slug,
+                question: 'Q', phase: 'reviewed', updatedAt: '2026-12-03T00:00:00Z',
+                ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null,
+              }],
+            }],
+          }),
+        };
+      }
+      if (target.startsWith('/bizsim/projection?run=')) return projectionResponse();
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    const runtime = hooksRuntime();
+    setReact(runtime.React);
+    resetStore();
+    const workspaces = {
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+        subscribe: () => () => {},
+      },
+    };
+    try {
+      const props = { sessionId: 's1', t: (k) => k, locale: () => 'en', workspaces };
+      const first = await settle(runtime, Cases, props);
+      const card = findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0];
+      card.props.onSelect(runPath);
+      const selectedTree = await settle(runtime, Cases, props);
+      const detailEl = findAll(selectedTree, (n) => typeof n.type === 'function' && n.type.name === 'CaseDetailPane')[0];
+      return JSON.stringify(expand(await settle(runtime, detailEl.type, detailEl.props)));
+    } finally {
+      runtime.dispose();
+      resetStore();
+    }
+  };
+  try {
+    const http500 = await renderCaseWithProjection('case-500', () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }) }));
+    assert.match(http500, /brief\.error/, 'HTTP 500 must render brief.error');
+    assert.doesNotMatch(http500, /brief\.unreadable/, 'HTTP 500 must not be mislabeled brief.unreadable');
+
+    const corruptJson = await renderCaseWithProjection('case-badjson', () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token'); } }));
+    assert.match(corruptJson, /brief\.error/, 'corrupt JSON must render brief.error');
+    assert.doesNotMatch(corruptJson, /brief\.unreadable/, 'corrupt JSON must not be mislabeled brief.unreadable');
+
+    const runSet = await renderCaseWithProjection('case-runset', () => ({ ok: false, status: 400, json: async () => ({ code: 'run-set-as-workspace', workspace: '/ws' }) }));
+    assert.match(runSet, /brief\.runSet/, 'run-set-as-workspace must render RunSetState (brief.runSet)');
+    assert.doesNotMatch(runSet, /brief\.unreadable/, 'run-set-as-workspace must not be mislabeled brief.unreadable');
+
+    const noRun = await renderCaseWithProjection('case-norun', () => ({ ok: true, status: 200, json: async () => ({ code: 'no-run', run: null }) }));
+    assert.match(noRun, /brief\.noCase/, '200 no-run must render brief.noCase');
+    assert.doesNotMatch(noRun, /bsim-doc|brief\.noAgainst/, '200 no-run must not fall through into empty briefDocument');
+  } finally {
+    globalThis.fetch = prevFetch;
   }
 });
 

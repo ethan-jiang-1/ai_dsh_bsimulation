@@ -211,7 +211,7 @@ export function decisionDocument(props) {
           (b.gaps || []).length
             ? (b.gaps || []).map(function (item, idx) {
               return React.createElement(Paragraph, { key: 'gap-' + idx },
-                text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, ''));
+                text(item.gap, '') + (item.critical ? ' (' + tr(t, 'process.critical', 'critical') + ')' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, ''));
             })
             : React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'))),
         React.createElement(Section, { title: tr(t, 'view.instrument') },

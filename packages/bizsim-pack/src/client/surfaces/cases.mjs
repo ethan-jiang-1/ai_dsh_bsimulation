@@ -3,8 +3,8 @@
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
-import { BizSimMark, localeOf, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
-import { Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
+import { BizSimMark, RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
+import { FinalLink, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
 import { fill, text, tr } from '../style.mjs';
 import { briefDocument, briefNotReady } from './brief.mjs';
@@ -89,15 +89,22 @@ function CaseDetailPane(props) {
   var view = useProjection(key);
   if (!selected) return null;
   var p = view.data;
+  var state = projectionState(view);
   var body = view.loading && !p
     ? React.createElement(Skeleton, null)
-    : view.error && !p
-      ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.unreadable'))
-      : !p
-        ? React.createElement(StateBox, null, caseQuestion(t, selected.row.question))
-        : p.readiness && p.readiness.state === 'not_ready'
-          ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument })
-          : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
+    : state.kind === 'run-set'
+      ? React.createElement(RunSetState, { t: t, workspace: state.workspace, runSet: selected.row.path })
+      : state.kind === 'no-case'
+        ? React.createElement(StateBox, null, React.createElement('div', null, tr(t, 'brief.noCase')), React.createElement('div', null, tr(t, 'brief.noCaseHint')))
+        : !p
+          ? React.createElement(StateBox, { error: true }, tr(t, 'brief.error'))
+          : p.legacy
+            ? React.createElement(StateBox, null,
+              React.createElement('div', null, tr(t, 'brief.legacy')),
+              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: null, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
+            : p.readiness && p.readiness.state === 'not_ready'
+              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument })
+              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
@@ -198,10 +205,7 @@ export function Cases(props) {
     guard.mounted = true;
     return function () {
       guard.mounted = false;
-      if (guard.timer) {
-        clearTimeout(guard.timer);
-        guard.timer = null;
-      }
+      if (guard.timer) { clearTimeout(guard.timer); guard.timer = null; }
     };
   }, []);
   var retry = function () { setRefresh(refresh + 1); };
@@ -255,9 +259,9 @@ export function Cases(props) {
       React.createElement('div', { className: 'bsim-cases-inner' }, headBar, content)));
   };
   if (!props.workspaces) return wrapMaster(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
-  if (workspaceError) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + workspaceError, retryButton)));
+  if (workspaceError) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)));
   if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
-  if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton)));
+  if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)));
   if (joined.cases.length === 0) {
     return wrapMaster(React.createElement('div', null,
       React.createElement(StateBox, null, tr(t, 'cases.empty')),
@@ -286,52 +290,31 @@ export function Cases(props) {
           onClick: function () {
             if (picking.busy || typeof props.pickProject !== 'function') return;
             var guard = pickGuardRef.current;
+            var clearTimer = function () { if (guard.timer) { clearTimeout(guard.timer); guard.timer = null; } };
             guard.seq += 1;
             var activeSeq = guard.seq;
-            if (guard.timer) {
-              clearTimeout(guard.timer);
-              guard.timer = null;
-            }
-            var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0
-              ? props.pickTimeoutMs
-              : 10000;
+            clearTimer();
+            var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 10000;
             var settled = false;
             setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
             guard.timer = setTimeout(function () {
               if (settled || !guard.mounted || guard.seq !== activeSeq) return;
               settled = true;
               guard.timer = null;
-              setPicking(function (prev) {
-                return { busy: false, error: tr(t, 'cases.pickUnavailable'), canceled: false, workspace: prev.workspace };
-              });
+              setPicking(function (prev) { return { busy: false, error: tr(t, 'cases.pickUnavailable'), canceled: false, workspace: prev.workspace }; });
             }, timeoutMs);
-            Promise.resolve().then(function () {
-              return props.pickProject();
-            }).then(function (picked) {
-              if (guard.timer && guard.seq === activeSeq) {
-                clearTimeout(guard.timer);
-                guard.timer = null;
-              }
+            Promise.resolve().then(function () { return props.pickProject(); }).then(function (picked) {
+              if (guard.seq === activeSeq) clearTimer();
               if (settled || !guard.mounted || guard.seq !== activeSeq) return;
               settled = true;
-              setPicking(function (prev) {
-                return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace };
-              });
+              setPicking(function (prev) { return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace }; });
               if (picked) retry();
             }).catch(function (error) {
-              if (guard.timer && guard.seq === activeSeq) {
-                clearTimeout(guard.timer);
-                guard.timer = null;
-              }
+              if (guard.seq === activeSeq) clearTimer();
               if (settled || !guard.mounted || guard.seq !== activeSeq) return;
               settled = true;
               setPicking(function (prev) {
-                return {
-                  busy: false,
-                  error: error && error.message ? error.message : String(error),
-                  canceled: false,
-                  workspace: prev.workspace,
-                };
+                return { busy: false, error: error && error.message ? error.message : String(error), canceled: false, workspace: prev.workspace };
               });
             });
           },
@@ -379,7 +362,7 @@ export function Cases(props) {
         return React.createElement('button', { key: pair[0], type: 'button', 'aria-pressed': active, className: 'bsim-filter-pill' + (active ? ' bsim-filter-pill--active' : ''), onClick: function () { setFilter(pair[0]); } }, tr(t, pair[1]));
       })),
       React.createElement('div', { className: 'bsim-search-row' }, React.createElement(hasDshPrimitives() || (PRIMITIVES && isHostPrimitive(PRIMITIVES.Input)) ? DshInput : 'input', searchProps)),
-      view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error') + ': ' + view.error, retryButton) : null,
+      view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error'), retryButton) : null,
       opening.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error) : null,
       joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
       filtered.length === 0 ? React.createElement(StateBox, null, tr(t, 'cases.noMatches')) : null,
