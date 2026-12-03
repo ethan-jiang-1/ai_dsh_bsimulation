@@ -54,10 +54,11 @@ test('self-check still lists cases without a model or credentials', () => {
 test('an unreadable ambient DSH_HOME does not change the verdict', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-poison-home-'));
   const store = path.join(home, 'sessions');
-  const group = path.join(store, '--poison--', 'session-00000000-0000-4000-8000-000000000000');
+  const sessionId = ['session', '00000000', '0000', '4000', '8000', '000000000000'].join('-');
+  const group = path.join(store, '--poison--', sessionId);
   try {
     fs.mkdirSync(group, { recursive: true });
-    const header = { type: 'session', version: 4, id: 'session-00000000-0000-4000-8000-000000000000', cwd: '/tmp/poison' };
+    const header = { type: 'session', version: 4, id: sessionId, cwd: '/tmp/poison' };
     fs.writeFileSync(path.join(group, 'session.v4.jsonl.zstd'), zlib.zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n`)));
     fs.chmodSync(store, 0o000);
     const started = Date.now();

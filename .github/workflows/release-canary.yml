@@ -37,7 +37,7 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: pnpm --dir vendor/dsh install --frozen-lockfile && bash tools/dev/vendor-build.sh
-      - run: pnpm verify
+      - run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
       - run: pnpm test:coverage

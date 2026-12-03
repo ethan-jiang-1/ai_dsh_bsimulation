@@ -184,4 +184,13 @@ test('doctor warns with remove-before-add guidance when file: tarball dependency
   const warn = missingMap.get('pack-source');
   assert.ok(warn && warn.ok === false && warn.level === 'warning', `expected warning pack-source, got ${JSON.stringify(warn)}`);
   assert.match(String(warn.detail ?? ''), /dsh plugin --profile bizsim remove dsh-bizsim-pack/);
+
+  fs.writeFileSync(path.join(profileDir, 'package.json'), JSON.stringify({
+    name: 'bizsim-profile',
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app', 'dsh-bizsim-pack'] } },
+    dependencies: { 'dsh-bizsim-pack': 'file://[invalid' },
+  }), 'utf8');
+  const invalidUrl = bsim(['doctor', '--no-port', '--json', '--home', home, '--workspace', workspace], { DSH_HOME: home });
+  const invalidPayload = JSON.parse(invalidUrl.stdout);
+  assert.ok(Array.isArray(invalidPayload.checks));
 });

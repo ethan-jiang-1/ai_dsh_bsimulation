@@ -124,14 +124,14 @@ built loader, so a fresh clone without the vendor build stops with the runner's
 `vendor build missing` hint. Build once:
 
 ```sh
-pnpm --dir vendor/dsh install
+CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
 bash tools/dev/vendor-build.sh
 ```
 
 `bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
 The page probe uses the same `PATH` resolution automatically:
 `node probes/e2e/dsh-page.mjs` (or pass `--dsh-bin /path/to/dsh`).
-The source build is a known blocker on some toolchains; see
+For the build details and `--dsh-bin` fallback when the vendored Web build is skipped, see
 [tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
 
 ```sh

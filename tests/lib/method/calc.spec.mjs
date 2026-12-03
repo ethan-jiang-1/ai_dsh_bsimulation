@@ -201,3 +201,11 @@ test('computeMetric enforces physical sign domains and unit consistency', () => 
     250000,
   );
 });
+
+test('computeMetric rejects mismatched input unit scales and non-object parameters', () => {
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 10 }, { inputUnits: { cash: 'USD', monthly_burn: 'kUSD/month' } }),
+    /mismatched input unit scales/,
+  );
+  assert.throws(() => computeMetric('calc.runway.v1', []), /parameters must be an object/);
+});

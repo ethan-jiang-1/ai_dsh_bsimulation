@@ -307,3 +307,39 @@ test('installSessionLink skips subagent UUIDs, deduplicates pending warnings, an
   withHome(home3, () => attachSession(run3, giantLeadId));
   assert.equal(readState(run3).session_id, giantLeadId, 'attachSession must link using bounded head metadata without full decompression');
 });
+
+test('installSessionLink tolerates failing workingDirectory/logger and detaches on dispose', () => {
+  const { workspace, run, home } = project();
+  writeSessionLog(home, 'session-link-fail-1', workspace, run);
+  const { handlers } = harness();
+  const badCtx = {
+    logger: {
+      warn: () => {
+        throw new Error('logger broken');
+      },
+    },
+    get: () => {
+      throw new Error('wd broken');
+    },
+  };
+  let disposed = 0;
+  const dispose = installSessionLink({
+    ...badCtx,
+    on: (event, handler) => {
+      handlers.set(event, handler);
+      return () => {
+        disposed += 1;
+      };
+    },
+  });
+  withHome(home, () => {
+    assert.doesNotThrow(() => handlers.get('session/event')({ header: { id: 'session-link-missing', cwd: workspace } }, { type: 'turn/start' }));
+    assert.doesNotThrow(() => handlers.get('session/created')({ header: { id: 'session-link-fail-1', cwd: '/wrong/workspace' } }));
+    mutateState(run, (draft) => {
+      draft.session_id = 'session-other-owner';
+    });
+    assert.doesNotThrow(() => handlers.get('session/created')({ header: { id: 'session-link-refused-1', cwd: workspace } }));
+  });
+  dispose();
+  assert.equal(disposed, 2);
+});

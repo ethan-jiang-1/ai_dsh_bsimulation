@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
@@ -744,5 +744,65 @@ test('trace gate rejects crashed, stalled, and zero-output child subagents inste
   } finally {
     fs.rmSync(stalled.home, { recursive: true, force: true });
     fs.rmSync(stalled.root, { recursive: true, force: true });
+  }
+});
+
+test('traceRun renders active goal details and findWorkspaceSessions skips corrupt logs safely', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-goal-'));
+  try {
+    writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+      goal: { phase: 'complete', objective: 'Deliver governed decision brief', roundsStarted: 1, maxGoalRounds: 4 },
+    });
+    const text = withHome(home, () => traceRun(runDir));
+    assert.match(text, /- objective: Deliver governed decision brief/);
+    assert.match(text, /- phase: complete/);
+    assert.match(text, /- rounds: \d+\/4/);
+
+    const badZstdDir = path.join(home, 'sessions', '--grp--', 'session-corrupt-zstd-1');
+    fs.mkdirSync(badZstdDir, { recursive: true });
+    fs.writeFileSync(path.join(badZstdDir, 'session.v4.jsonl.zstd'), 'not-zstd');
+
+    const badPermDir = path.join(home, 'sessions', '--grp--', 'session-unreadable-1');
+    fs.mkdirSync(badPermDir, { recursive: true });
+    const badPermLog = path.join(badPermDir, 'session.v4.jsonl');
+    fs.writeFileSync(badPermLog, '{"type":"session"}\n', 'utf8');
+    const nonRoot = process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0;
+    if (nonRoot) fs.chmodSync(badPermLog, 0o000);
+    try {
+      const found = withHome(home, () => findWorkspaceSessions(runDir, { includeUnreadable: true }));
+      assert.ok(found.some((entry) => entry.id === 'session-missing-0001'));
+      assert.equal(found.some((entry) => entry.id === 'session-corrupt-zstd-1'), false);
+      const hidden = withHome(home, () => findWorkspaceSessions(runDir));
+      assert.ok(hidden.some((entry) => entry.id === 'session-missing-0001'));
+    } finally {
+      if (nonRoot) fs.chmodSync(badPermLog, 0o644);
+    }
+
+    const origReaddir = fs.readdirSync;
+    const eioGroup = path.join(home, 'sessions', '--eio--');
+    fs.mkdirSync(eioGroup, { recursive: true });
+    fs.readdirSync = (target, ...args) => {
+      if (String(target) === eioGroup) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origReaddir(target, ...args);
+    };
+    try {
+      assert.throws(() => withHome(home, () => findWorkspaceSessions(runDir)), /EIO/);
+    } finally {
+      fs.readdirSync = origReaddir;
+    }
+
+    const decFile = path.join(runDir, 'decisions', 'DECISIONS.md');
+    const decText = fs.readFileSync(decFile, 'utf8');
+    fs.rmSync(decFile);
+    fs.mkdirSync(decFile, { recursive: true });
+    try {
+      assert.throws(() => withHome(home, () => traceRun(runDir)), /EISDIR/);
+    } finally {
+      fs.rmSync(decFile, { recursive: true, force: true });
+      fs.writeFileSync(decFile, decText, 'utf8');
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

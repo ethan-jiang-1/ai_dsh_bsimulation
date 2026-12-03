@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { newState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, newState, readState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../../helpers/paths.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lock-internals-'));
@@ -272,5 +274,56 @@ test('fresh 0-byte claim or lock is never unlinked as stale and never exposes a 
     if (prevWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS;
     else process.env.BSIM_LOCK_WAIT_MS = prevWait;
     for (const d of [dirA, dirB, dirC, dirD]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
+
+test('readState handles concurrent read disappearance and mutateState uses default staleMessage', () => {
+  const root = tempDir();
+  const runDir = path.join(root, 'runs', 'case-stale');
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+
+  assert.throws(
+    () => mutateState(runDir, () => {}, { expect: () => false }),
+    /run state changed since it was read/,
+  );
+
+  const stateFile = path.join(runDir, 'state.json');
+  const origReadFileSync = fs.readFileSync;
+  const restoreRead = patchFs({
+    readFileSync: (target, ...args) => {
+      if (String(target) === stateFile) {
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }
+      return origReadFileSync(target, ...args);
+    },
+  });
+  try {
+    assert.throws(() => readState(runDir), /state\.json missing/);
+  } finally {
+    restoreRead();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+
+  const claimDir = tempDir();
+  const lockFile = path.join(claimDir, '.bsim.lock');
+  const claimFile = path.join(claimDir, '.bsim.lock.reclaim');
+  fs.writeFileSync(lockFile, '999999:dead0002\n');
+  fs.writeFileSync(claimFile, '999999:dead0003\n');
+  const origRename = fs.renameSync;
+  let tripped = false;
+  const restoreRename = patchFs({
+    renameSync: (from, to) => {
+      if (!tripped && String(from) === claimFile) {
+        tripped = true;
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }
+      return origRename(from, to);
+    },
+  });
+  try {
+    withLock(claimDir, () => {});
+  } finally {
+    restoreRename();
+    fs.rmSync(claimDir, { recursive: true, force: true });
   }
 });

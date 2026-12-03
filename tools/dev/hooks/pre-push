@@ -5,6 +5,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 
-pnpm verify
-pnpm test
+pnpm verify --strict-warnings
+pnpm test:coverage
 pnpm test:mutants

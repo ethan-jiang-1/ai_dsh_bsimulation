@@ -8,23 +8,6 @@ import { isRunDir, pendingHitl } from './projection.mjs';
 /** The client-side workspace bound the cases route accepts. */
 export const MAX_CASE_PATHS = 50;
 
-function emptyCase(pathValue) {
-  return {
-    path: pathValue,
-    isRun: false,
-    slug: null,
-    question: null,
-    phase: null,
-    status: null,
-    updatedAt: null,
-    ready: null,
-    recommendation: null,
-    pending: null,
-    sessionId: null,
-    error: null,
-  };
-}
-
 /** The derived readiness state & optional call recommendation, or nulls when unreadable. */
 function briefMetaOf(runDir) {
   try {
@@ -43,17 +26,12 @@ function briefMetaOf(runDir) {
 }
 
 /**
- * Read one posted workspace path as a case row. Only an absolute run directory
- * is read; every other input is denied as a row, never thrown. The row keeps
- * the projection's readiness state (`ready`, `ready_with_gaps`, `not_ready`,
- * `legacy`) under `ready`, and an unreadable ledger degrades this row (with
- * `error`) instead of rejecting the whole cases request.
+ * Read one workspace run directory as a case row. `readWorkspace` pre-filters
+ * entries with `isRunDir` and handles workspace-level `isRunDir`; an unreadable
+ * ledger degrades this row (with `error`) instead of rejecting the whole cases request.
  */
 function readCase(pathValue) {
-  if (typeof pathValue !== 'string') return emptyCase(null);
-  if (!path.isAbsolute(pathValue)) return emptyCase(pathValue);
   const runDir = path.resolve(pathValue);
-  if (!isRunDir(runDir)) return emptyCase(runDir);
   let state = null;
   let error = null;
   try {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { enterSession, isRunDir, resolveRunForSession, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { enterSession, isRunDir, resolveRunForSession, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
@@ -310,6 +310,35 @@ test('unbound fresh session in single-run workspace does not project unrelated s
   const resolvedBound = resolveRunForSession(fresh, { workingDirectory: { get: () => boundOther }, allowSingle: false });
   assert.equal(resolvedBound.run, boundOther, 'explicit workingDirectory binding still resolves');
   assert.equal(resolvedBound.source, 'binding');
+});
+
+test('resolveStartupWorkspace prefers env and returns null when unconfigured', () => {
+  assert.deepEqual(resolveStartupWorkspace({ env: '/tmp/custom-ws' }), { workspace: path.resolve('/tmp/custom-ws'), source: 'env' });
+  assert.deepEqual(resolveStartupWorkspace({}), { workspace: null, source: null });
+});
+
+test('workspace resolution degrades ELOOP cwd via canonicalOrNull and rethrows unexpected fs errors in runsIn', () => {
+  const dir = tmp();
+  const loopA = path.join(dir, 'loop-a');
+  const loopB = path.join(dir, 'loop-b');
+  fs.symlinkSync(loopB, loopA);
+  fs.symlinkSync(loopA, loopB);
+  const res = resolveRunForSession({ header: { cwd: loopA } }, {});
+  assert.equal(res.run, undefined);
+
+  const ws = tmp();
+  const runsDir = path.join(ws, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const origReaddir = fs.readdirSync;
+  fs.readdirSync = (target, ...args) => {
+    if (String(target) === runsDir) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+    return origReaddir(target, ...args);
+  };
+  try {
+    assert.throws(() => resolveRunForSession({ header: { cwd: ws } }, {}), /EIO/);
+  } finally {
+    fs.readdirSync = origReaddir;
+  }
 });
 
 

@@ -438,3 +438,38 @@ test('closeout refuses to archive when skip_specs touches src/ or Delivery Recor
   );
   assert.equal(archived, false);
 });
+
+test('closeout aborts on structureFn failure and surfaces pack settlement guidance when pack files moved', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-guard', { klass: 'contract' });
+  write(root, 'openspec/specs/cockpit/projection/spec.md', '# Spec\n\n### Requirement: Single host projection store stays read-only and race-safe\n\nOk.\n');
+  write(root, 'openspec/changes/change-guard/.openspec.yaml', 'schema: bizsim\nskip_specs: true\nx-conforms-to: "cockpit/projection::Single host projection store stays read-only and race-safe"\n');
+  write(root, 'openspec/changes/change-guard/tasks.md', '# Tasks\n\n- [x] 1.1 x\n\n## Delivery Record\n\n- 影响面: `packages/bizsim-pack/src/cockpit/cases.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`\n- 证据坐标: `tests/lib/cockpit/cockpit-cases.e2e.mjs` PASS\n');
+
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-guard',
+      skipSpecs: true,
+      changedFiles: ['packages/bizsim-pack/src/cockpit/cases.mjs', 'tests/lib/cockpit/cockpit-cases.e2e.mjs'],
+      gateFn: gateOk,
+      structureFn: () => ({ ok: false, errors: ['hygiene: suite census drifted'] }),
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /hygiene: suite census drifted/,
+  );
+  assert.equal(archived, false, 'failing structure check must abort before archive');
+
+  const ok = closeout(root, {
+    id: 'change-guard',
+    skipSpecs: true,
+    changedFiles: ['packages/bizsim-pack/src/cockpit/cases.mjs', 'tests/lib/cockpit/cockpit-cases.e2e.mjs'],
+    gateFn: gateOk,
+    structureFn: () => ({ ok: true, errors: [] }),
+    indexFn: noIndex,
+    archiveFn: (r, id) => archiveChange(r, id, '2026-12-03'),
+  });
+  assert.match(String(ok.settlementNotice ?? ''), /export-dist/);
+  assert.match(String(ok.settlementNotice ?? ''), /test:mutants --record-baseline/);
+});

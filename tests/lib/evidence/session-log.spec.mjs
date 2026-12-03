@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { childSessionCandidates, describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.mjs';
@@ -595,5 +595,70 @@ test('findWorkspaceSessions skips looping symlink and unreadable session groups 
     assert.equal(found[0].id, goodId);
   } finally {
     if (nonRoot) fs.chmodSync(lockedGroup, 0o700);
+  }
+});
+
+test('session-log skips corrupt head lines, tolerates non-text content shapes, skips corrupt child logs, and rethrows EIO errors', () => {
+  const mixedLog = tempFile('mixed.v4.jsonl');
+  fs.writeFileSync(mixedLog, [
+    JSON.stringify({ type: 'session', id: 's-mixed', agentPreset: 'lead' }),
+    '{corrupt-json',
+    JSON.stringify({ type: 'assistant/message', data: { message: { content: 42 } } }),
+    JSON.stringify({ type: 'assistant/message', data: { message: { content: { extra: true } } } }),
+    JSON.stringify({ type: 'turn/end' }),
+  ].join('\n') + '\n', 'utf8');
+  const mixedSummary = summarizeSessionLog(mixedLog);
+  assert.equal(mixedSummary.turnEnded, true);
+  assert.equal(mixedSummary.lastAssistant, '');
+
+  const subHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bad-child-'));
+  const group = path.join(subHome, 'sessions', '--grp--');
+  const parentId = 'session-parent-badchild-1';
+  const childId = '77d549fe-2627-47ed-8c0f-000000000099';
+  fs.mkdirSync(path.join(group, parentId), { recursive: true });
+  fs.mkdirSync(path.join(group, childId), { recursive: true });
+  fs.writeFileSync(path.join(group, parentId, 'session.v4.jsonl'), [
+    JSON.stringify({ type: 'session', id: parentId, cwd: '/tmp/ws' }),
+    JSON.stringify({ type: 'subagent/catalog', data: { childId, mode: 'local' } }),
+  ].join('\n') + '\n', 'utf8');
+  fs.writeFileSync(path.join(group, childId, 'session.v4.jsonl.zstd'), 'not zstd');
+  const listed = listChildSubagents(parentId, { sessionsDir: path.join(subHome, 'sessions') });
+  assert.deepEqual(listed, [], 'corrupt child zstd log is skipped cleanly');
+
+  const v3Group = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-v3-eio-'));
+  const v3Bucket = path.join(v3Group, '--bkt--');
+  const v3Parent = path.join(v3Bucket, 'session-v3-1');
+  fs.mkdirSync(v3Parent, { recursive: true });
+  fs.writeFileSync(path.join(v3Parent, 'session.v3.jsonl'), `${JSON.stringify({ type: 'session', id: 'session-v3-1' })}\n`, 'utf8');
+
+  const origStat = fs.statSync;
+  const origReaddir = fs.readdirSync;
+  try {
+    fs.statSync = (target, ...args) => {
+      if (String(target).endsWith('session.v4.jsonl.zstd')) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origStat(target, ...args);
+    };
+    assert.throws(() => resolveSessionLog(path.join(group, parentId)), /EIO/);
+    fs.statSync = origStat;
+
+    const emptyLogDir = path.join(group, 'session-only-v5');
+    fs.mkdirSync(emptyLogDir, { recursive: true });
+    fs.readdirSync = (target, ...args) => {
+      if (String(target) === emptyLogDir) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origReaddir(target, ...args);
+    };
+    assert.throws(() => findSessionDir('session-only-v5', path.join(subHome, 'sessions')), /EIO/);
+    fs.readdirSync = origReaddir;
+
+    fs.readdirSync = (target, ...args) => {
+      if (String(target) === v3Bucket && args[0]?.withFileTypes) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      return origReaddir(target, ...args);
+    };
+    assert.throws(() => childSessionCandidates('session-v3-1', { sessionsDir: v3Group }), /EIO/);
+  } finally {
+    fs.statSync = origStat;
+    fs.readdirSync = origReaddir;
+    fs.rmSync(subHome, { recursive: true, force: true });
+    fs.rmSync(v3Group, { recursive: true, force: true });
   }
 });

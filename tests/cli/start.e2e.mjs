@@ -165,3 +165,33 @@ test('start honors sole custom profile port and dsh invocation recorded in setup
   assert.equal(out3.port, 3222);
   assert.equal(out3.file, 'dsh');
 });
+
+test('start rejects invalid --workspace and ambiguous setup records without --profile', () => {
+  const emptyWs = bsim(['start', '--workspace', '', '--dry-run']);
+  assert.notEqual(emptyWs.status, 0);
+
+  const home = tmp();
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim', 'setup.json'), JSON.stringify({
+    schema: 2,
+    profiles: {
+      alpha: {
+        home,
+        profile: 'alpha',
+        installSpec: 'already-installed',
+        port: 3201,
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+      beta: {
+        home,
+        profile: 'beta',
+        installSpec: 'already-installed',
+        port: 3202,
+        pack: { name: 'dsh-bizsim-pack', version: '0.5.6', digest: 'a'.repeat(64) },
+      },
+    },
+  }), 'utf8');
+  const multi = bsim(['start', '--home', home, '--dry-run']);
+  assert.notEqual(multi.status, 0);
+  assert.match(multi.stderr, /multiple setup records/);
+});

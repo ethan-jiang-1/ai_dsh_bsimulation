@@ -90,12 +90,12 @@ CI=true pnpm --pm-on-fail=ignore --dir vendor/dsh --filter @deepseek-ai/dsh-web-
 ```
 
 `CI=true` makes the vendored root postinstall skip lefthook; the submodule's
-`core.worktree` config is incompatible with worktree-local hooks. The client
-bundle step currently fails on `ui-sidebar-documentpreview` and
-`ui-sidebar-terminal` in this environment (rolldown "Missing field `code`"). This
-is a known blocker for a fresh Web build. If it is blocked, launch with the
-installed DSH (`--dsh-bin`); the page then comes from that installation, not from
-`vendor/dsh`.
+`core.worktree` config is incompatible with worktree-local hooks. `vendor-build.sh`
+uses the vendored `tsdown 0.22.2` to avoid root `tsdown 0.22.14` rolldown errors
+(`Missing field code` on `ui-sidebar-documentpreview` / `ui-sidebar-terminal` /
+`inspector`) and build all host/client artifacts cleanly. If you want to skip
+the local Web build on a fresh clone, launch with an installed DSH (`--dsh-bin dsh`);
+the page then comes from that installation, not from `vendor/dsh`.
 
 Do **not** copy `<dsh>/lib/client.js` from the global DSH install:
 `docs/engineering/dev-environment.md` lists that as interference. If a Web build is

@@ -39,3 +39,28 @@ test('the verify entry writes a report that names crashes and its own finish tim
   const index = fs.readFileSync(path.join(ROOT, 'checks/gates/index.mjs'), 'utf8');
   assert.match(index, /gate crashed/, 'the aggregator converts a throw into a result');
 });
+
+test('verify --strict-warnings turns warnings into failure and summary surfaces warning count', async () => {
+  const { evaluateVerifyOutcome, formatVerifySummary } = await import('../../../checks/verify/verify.mjs');
+  assert.equal(typeof evaluateVerifyOutcome, 'function');
+  assert.equal(typeof formatVerifySummary, 'function');
+
+  const warned = {
+    ok: true,
+    results: [{ name: 'hygiene', ok: true }, { name: 'terms', ok: true }],
+    errors: [],
+    warnings: ['hygiene: synthetic warning'],
+    skipped: [],
+  };
+  const relaxed = evaluateVerifyOutcome(warned, { argv: [], env: {} });
+  assert.equal(relaxed.ok, true);
+  assert.match(formatVerifySummary(warned, relaxed, 'runtime/reports/verify/r.json'), /1 warning\(s\)/);
+
+  const strictFlag = evaluateVerifyOutcome(warned, { argv: ['--strict-warnings'], env: {} });
+  assert.equal(strictFlag.ok, false);
+  assert.equal(strictFlag.warningFailure, true);
+  assert.match(formatVerifySummary(warned, strictFlag, 'runtime/reports/verify/r.json'), /strict warning/);
+
+  const strictEnv = evaluateVerifyOutcome(warned, { argv: [], env: { VERIFY_STRICT_WARNINGS: '1' } });
+  assert.equal(strictEnv.ok, false);
+});

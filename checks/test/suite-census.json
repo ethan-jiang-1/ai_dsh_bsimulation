@@ -143,7 +143,7 @@
     },
     "tests/checks/openspec/archive-change.test.mjs": {
       "lane": "checks",
-      "tests": 12
+      "tests": 13
     },
     "tests/checks/openspec/archive-index.test.mjs": {
       "lane": "checks",
@@ -263,7 +263,7 @@
     },
     "tests/checks/verify/verify-entry.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 4
     },
     "tests/cli/adopt.e2e.mjs": {
       "lane": "e2e",
@@ -367,7 +367,7 @@
     },
     "tests/cli/start.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 9
     },
     "tests/cli/surface.e2e.mjs": {
       "lane": "e2e",
@@ -703,7 +703,7 @@
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
-      "tests": 25
+      "tests": 26
     },
     "tests/lib/evidence/trace-run.spec.mjs": {
       "lane": "spec",
@@ -711,7 +711,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 35
+      "tests": 36
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
@@ -791,7 +791,7 @@
     },
     "tests/lib/host/host-apply.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 3
     },
     "tests/lib/host/host-credentials.spec.mjs": {
       "lane": "spec",
@@ -815,7 +815,7 @@
     },
     "tests/lib/host/host-session-link.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/host/host-trace-log.spec.mjs": {
       "lane": "spec",
@@ -823,11 +823,11 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 18
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
@@ -875,7 +875,7 @@
     },
     "tests/lib/run/lock-internals.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/run/navigation.e2e.mjs": {
       "lane": "e2e",
@@ -887,7 +887,7 @@
     },
     "tests/lib/run/paths.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/run/permissions.spec.mjs": {
       "lane": "spec",

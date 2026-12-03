@@ -31,7 +31,7 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 ```sh
 git submodule update --init --recursive && pnpm install
 source tools/dev/env.sh            # bash/zsh: DSH_HOME=runtime/harness-home; bare dsh intercepted
-pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh  # once on fresh clone before pnpm test
+CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh  # once on fresh clone before pnpm test
 pnpm verify / verify:fast / test / test:spec / openspec:check
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr + runtime/logs/<label>.log on fail
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory
@@ -50,5 +50,5 @@ pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per 
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).
 - **No notes layer.** Decisions live in `openspec/changes/<id>/design.md` + one-line [decisions.md](docs/reference/decisions.md).
-- **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`verify:fast` per commit, full pre-push/CI; `pack-install` in `verify`). Test lanes by suffix: `.spec.mjs` / `.e2e.mjs` / `.entry.mjs` / `tests/checks/**/*.test.mjs` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`.
+- **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`verify:fast` per commit; full `verify --strict-warnings` + `test:coverage` + `test:mutants` pre-push/CI; `pack-install` in `verify`). Test lanes by suffix: `.spec.mjs` / `.e2e.mjs` / `.entry.mjs` / `tests/checks/**/*.test.mjs` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive `catch`/guard branches must ship with fault-injection tests (or remove dead alternatives); when `packages/bizsim-pack/**` moved, settle cleanly (`commit -> pnpm export-dist && pnpm test:mutants --record-baseline -> commit baseline`).
 - **Report only checks actually run.** Never infer model behavior from static checks; status: [README](README.md#status).

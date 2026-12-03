@@ -27,6 +27,9 @@ import {
   skipSpecsRuntimeErrors,
 } from '../../checks/gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
+import { checkHygiene } from '../../checks/gates/hygiene.mjs';
+import { checkLedgerRouting } from '../../checks/gates/ledger-routing.mjs';
+import { checkTerms } from '../../checks/gates/terms.mjs';
 import { statusAuditErrors } from '../../checks/gates/archive-status.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
 import { namedChangesOf, readCard, reviewErrors } from '../backlog/card.mjs';
@@ -67,6 +70,21 @@ function carriedCards(root, changeId) {
   return out;
 }
 
+function defaultStructureCheck(root) {
+  const checks = [
+    ['hygiene', checkHygiene(root)],
+    ['terms', checkTerms(root)],
+    ['ledger-routing', checkLedgerRouting(root)],
+  ];
+  const errors = [];
+  for (const [name, out] of checks) {
+    if (out?.ok === false) {
+      for (const err of out.errors ?? []) errors.push(`${name}: ${err}`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function closeout(root, {
   id,
   skipSpecs = false,
@@ -79,6 +97,7 @@ export function closeout(root, {
   date = null,
   now = new Date(),
   gateFn = checkOpenSpec,
+  structureFn = undefined,
   archiveFn = defaultArchive,
   indexFn = defaultIndex,
   reviewFn = reviewErrors,
@@ -126,6 +145,13 @@ export function closeout(root, {
   const gate = gateFn(root);
   if (!gate.ok) throw new Error(`repository gate failed: ${(gate.errors ?? []).join('; ')}`);
 
+  const runStructure = structureFn === undefined ? (gateFn === checkOpenSpec ? defaultStructureCheck : null) : structureFn;
+  if (runStructure) {
+    const structure = runStructure(root);
+    if (!structure?.ok) throw new Error(`repository structure failed: ${(structure?.errors ?? []).join('; ')}`);
+  }
+
+  let settlementNotice = null;
   if (activeChange) {
     assertNoOpenTasks(root, id);
     const activeDir = path.join(root, 'openspec/changes', id);
@@ -143,6 +169,9 @@ export function closeout(root, {
     }
     const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true, root });
     if (impactErrors.length > 0) throw new Error(`cannot archive ${id}: ${impactErrors.join('; ')}`);
+    if ((diffFiles ?? []).some((file) => String(file).startsWith('packages/bizsim-pack/'))) {
+      settlementNotice = 'pack changed: verify `pnpm test:coverage && pnpm posttest:coverage`, commit cleanly, then run `pnpm export-dist && pnpm test:mutants --record-baseline`';
+    }
     archiveFn(root, id, { skipSpecs });
     indexFn(root);
     const statusFile = path.join(root, 'openspec/changes/archive/STATUS.md');
@@ -190,7 +219,7 @@ export function closeout(root, {
       linkCard(root, { id: issue, change: id, date: today });
     }
   }
-  return { id, issue, closed: Boolean(close) };
+  return { id, issue, closed: Boolean(close), settlementNotice };
 }
 
 function main() {
@@ -220,6 +249,7 @@ function main() {
       note: flag('--note'),
     });
     process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}${result.already ? ' (already archived)' : ''}\n`);
+    if (result.settlementNotice) process.stdout.write(`note: ${result.settlementNotice}\n`);
   } catch (error) {
     process.stderr.write(`openspec:archive: ${error.message}\n`);
     process.exitCode = 2;

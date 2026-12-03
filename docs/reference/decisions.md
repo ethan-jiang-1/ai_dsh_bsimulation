@@ -8,82 +8,82 @@ One route per row; rationale in its [home](decision-homes.md).
 
 | ID | One-line decision | Home |
 |---|---|---|
-| <a id="d1"></a>D1 | DSH is the skeleton; `vendor/dsh` pinned (rc.5) | [h](decision-homes.md#d1) |
-| <a id="d2"></a>D2 | One publish unit: `packages/bizsim-pack` | [h](decision-homes.md#d2) |
+| <a id="d1"></a>D1 | DSH skeleton; `vendor/dsh` rc.5 | [h](decision-homes.md#d1) |
+| <a id="d2"></a>D2 | Single pack: `packages/bizsim-pack` | [h](decision-homes.md#d2) |
 | <a id="d3"></a>D3 | Roster: lead/analyst/critic/panelist/validator | [h](decision-homes.md#d3) |
-| <a id="d5"></a>D5 | PEV v2: assessment + candidate lanes; no self-check | [h](decision-homes.md#d5) |
-| <a id="d6"></a>D6 | No `notes/` or `_backlog/plans/`; `openspec/methods/` | [h](decision-homes.md#d6) |
-| <a id="d7"></a>D7 | `bsim` is sole state writer; run vs repo gates | [h](decision-homes.md#d7) |
-| <a id="d8"></a>D8 | Calculator is separate from Basis | [h](decision-homes.md#d8) |
-| <a id="d9"></a>D9 | Fewest changes; split at capability/landing seams | [h](decision-homes.md#d9) |
-| <a id="d10"></a>D10 | Isolated `DSH_HOME`; `~/.dsh`/`3080` read-only | [h](decision-homes.md#d10) |
-| <a id="d11"></a>D11 | Headless H0 reads `ANSWERS.json`; H1/H2 stay human | [h](decision-homes.md#d11) |
+| <a id="d5"></a>D5 | PEV v2: assessment/candidate; no self-check | [h](decision-homes.md#d5) |
+| <a id="d6"></a>D6 | No `notes/`/`plans/`; `openspec/methods/` | [h](decision-homes.md#d6) |
+| <a id="d7"></a>D7 | `bsim` sole writer; run vs repo gates | [h](decision-homes.md#d7) |
+| <a id="d8"></a>D8 | Calculator separate from Basis | [h](decision-homes.md#d8) |
+| <a id="d9"></a>D9 | Minimal diff; split at capability seams | [h](decision-homes.md#d9) |
+| <a id="d10"></a>D10 | Isolated `DSH_HOME`; `~/.dsh`/`3080` untouched | [h](decision-homes.md#d10) |
+| <a id="d11"></a>D11 | Headless H0 `ANSWERS.json`; H1/H2 human | [h](decision-homes.md#d11) |
 | <a id="d12"></a>D12 | FINAL gated on H2 `candidate_disposition` | [h](decision-homes.md#d12) |
-| <a id="d13"></a>D13 | `@fission-ai/openspec` pinned; strict check | [h](decision-homes.md#d13) |
-| <a id="d14"></a>D14 | H2 only at `reviewed`/`validated`; closed refuses | [h](decision-homes.md#d14) |
-| <a id="d15"></a>D15 | Trace gate: completed turn + provable cwd/preset | [h](decision-homes.md#d15) |
-| <a id="d16"></a>D16 | `basis.json` is source; conflicts stay human | [h](decision-homes.md#d16) |
-| <a id="d17"></a>D17 | Numbers in `## Derived Metrics`; base-only states why | [h](decision-homes.md#d17) |
-| <a id="d18"></a>D18 | FINAL cites `DEC-*`; panel brief cites `B-*` | [h](decision-homes.md#d18) |
-| <a id="d19"></a>D19 | Brief-only v1; advisory/retro gated on triggers | [h](decision-homes.md#d19) |
-| <a id="d21"></a>D21 | H0 `GOAL.md`: confirm, basis, route review | [h](decision-homes.md#d21) |
-| <a id="d22"></a>D22 | Evidence names iter/digest; PEV sees active | [h](decision-homes.md#d22) |
-| <a id="d23"></a>D23 | D-IDs carry settlement; FINAL cites settled | [h](decision-homes.md#d23) |
-| <a id="d24"></a>D24 | Closed `formula_ref`; calc writes, gate checks | [h](decision-homes.md#d24) |
-| <a id="d25"></a>D25 | Plans set `plan_level`; `validated` needs matrix | [h](decision-homes.md#d25) |
-| <a id="d26"></a>D26 | Block is human-routed; rerun returns to basis | [h](decision-homes.md#d26) |
-| <a id="d27"></a>D27 | Approved exact-URL fetch; reference-only | [h](decision-homes.md#d27) |
-| <a id="d28"></a>D28 | Cockpit: read-only projection/tab; no writes | [h](decision-homes.md#d28) |
+| <a id="d13"></a>D13 | `@fission-ai/openspec` pinned; strict | [h](decision-homes.md#d13) |
+| <a id="d14"></a>D14 | H2 at `reviewed`/`validated`; closed refuses | [h](decision-homes.md#d14) |
+| <a id="d15"></a>D15 | Trace gate: turn + provable cwd/preset | [h](decision-homes.md#d15) |
+| <a id="d16"></a>D16 | `basis.json` source; conflicts stay human | [h](decision-homes.md#d16) |
+| <a id="d17"></a>D17 | Numbers in `## Derived Metrics`; base warns | [h](decision-homes.md#d17) |
+| <a id="d18"></a>D18 | FINAL cites `DEC-*`; brief cites `B-*` | [h](decision-homes.md#d18) |
+| <a id="d19"></a>D19 | Brief v1; advisory/retro trigger-gated | [h](decision-homes.md#d19) |
+| <a id="d21"></a>D21 | H0 `GOAL.md`: confirm, basis, review | [h](decision-homes.md#d21) |
+| <a id="d22"></a>D22 | Evidence names iter/digest; PEV active | [h](decision-homes.md#d22) |
+| <a id="d23"></a>D23 | D-IDs track settlement; FINAL settled | [h](decision-homes.md#d23) |
+| <a id="d24"></a>D24 | Closed `formula_ref`; calc writes, checks | [h](decision-homes.md#d24) |
+| <a id="d25"></a>D25 | Plans set `plan_level`; matrix validated | [h](decision-homes.md#d25) |
+| <a id="d26"></a>D26 | Block human-routed; rerun returns basis | [h](decision-homes.md#d26) |
+| <a id="d27"></a>D27 | Exact-URL fetch; reference-only | [h](decision-homes.md#d27) |
+| <a id="d28"></a>D28 | Cockpit: read-only tab; zero writes | [h](decision-homes.md#d28) |
 | <a id="d29"></a>D29 | One projection, two native surfaces | [h](decision-homes.md#d29) |
-| <a id="d30"></a>D30 | `DECISION.json` sole brief source; CLI renders | [h](decision-homes.md#d30) |
-| <a id="d32"></a>D32 | One case = one dir; `runs/` is run set | [h](decision-homes.md#d32) |
+| <a id="d30"></a>D30 | `DECISION.json` brief source; CLI renders | [h](decision-homes.md#d30) |
+| <a id="d32"></a>D32 | One case = one dir; `runs/` = run set | [h](decision-homes.md#d32) |
 | <a id="d33"></a>D33 | `case-<slug>`; `_*` meta; legacy kept | [h](decision-homes.md#d33) |
-| <a id="d34"></a>D34 | Derived `CURRENT.md` compass; no `CASE.md` | [h](decision-homes.md#d34) |
+| <a id="d34"></a>D34 | Derived `CURRENT.md`; no `CASE.md` | [h](decision-homes.md#d34) |
 | <a id="d35"></a>D35 | Manual = router + `reference/`; shims stay | [h](decision-homes.md#d35) |
 | <a id="d37"></a>D37 | v8 starts L0; `structure` phase-aware | [h](decision-homes.md#d37) |
 | <a id="d38"></a>D38 | v9 brief boundary; v8 legacy kept | [h](decision-homes.md#d38) |
-| <a id="d39"></a>D39 | One projection/store; cond poll; no scan | [h](decision-homes.md#d39) |
-| <a id="d40"></a>D40 | No view selector; `Decision` tab sole path | [h](decision-homes.md#d40) |
+| <a id="d39"></a>D39 | One store; cond poll; no root scan | [h](decision-homes.md#d39) |
+| <a id="d40"></a>D40 | No selector; `Decision` tab sole path | [h](decision-homes.md#d40) |
 | <a id="d41"></a>D41 | Brand via sidebar slots; host untouched | [h](decision-homes.md#d41) |
-| <a id="d44"></a>D44 | Closed formula registry; CNY efficiency | [h](decision-homes.md#d44) |
-| <a id="d45"></a>D45 | Basis digest v2; readiness by header | [h](decision-homes.md#d45) |
-| <a id="d46"></a>D46 | `config.yaml` prompt input; E2E tested | [h](decision-homes.md#d46) |
-| <a id="d47"></a>D47 | `contract \| protected`; protected has D-row | [h](decision-homes.md#d47) |
+| <a id="d44"></a>D44 | Closed formulas; CNY human efficiency | [h](decision-homes.md#d44) |
+| <a id="d45"></a>D45 | Basis digest v2; header readiness | [h](decision-homes.md#d45) |
+| <a id="d46"></a>D46 | `config.yaml` input; E2E tested | [h](decision-homes.md#d46) |
+| <a id="d47"></a>D47 | `contract \| protected`; protected = D-row | [h](decision-homes.md#d47) |
 | <a id="d48"></a>D48 | Project schema owns shape; `openspec:new` | [h](decision-homes.md#d48) |
 | <a id="d49"></a>D49 | Max 2 capabilities, 4 A+M requirements | [h](decision-homes.md#d49) |
 | <a id="d50"></a>D50 | `INDEX.md` generated by `openspec:index` | [h](decision-homes.md#d50) |
-| <a id="d51"></a>D51 | Shape v2 active-only; archived v1 not re-graded | [h](decision-homes.md#d51) |
+| <a id="d51"></a>D51 | Shape v2 active-only; v1 exempt | [h](decision-homes.md#d51) |
 | <a id="d52"></a>D52 | Map state pending/0/1/N + `carried_by` | [h](decision-homes.md#d52) |
-| <a id="d53"></a>D53 | Capability map is gated process contract | [h](decision-homes.md#d53) |
-| <a id="d54"></a>D54 | Cap A/M at 4 and total A+M+R blocks at 6 | [h](decision-homes.md#d54) |
-| <a id="d55"></a>D55 | `openspec:archive` checks, archives, indexes, links | [h](decision-homes.md#d55) |
+| <a id="d53"></a>D53 | Capability map = gated contract | [h](decision-homes.md#d53) |
+| <a id="d54"></a>D54 | Cap A/M at 4, total A+M+R at 6 | [h](decision-homes.md#d54) |
+| <a id="d55"></a>D55 | `openspec:archive` checks, indexes, links | [h](decision-homes.md#d55) |
 | <a id="d56"></a>D56 | Tab body scrolls via `CockpitShell`; host clips | [h](decision-homes.md#d56) |
 | <a id="d57"></a>D57 | Optional `ui-primitives` adapter; token CSS | [h](decision-homes.md#d57) |
 | <a id="d58"></a>D58 | `pnpm pack` tarball; `engines.dsh` sole range | [h](decision-homes.md#d58) |
-| <a id="d59"></a>D59 | Pack identity fail-closed; compatibility = schema | [h](decision-homes.md#d59) |
+| <a id="d59"></a>D59 | Pack identity fail-closed; compat = schema | [h](decision-homes.md#d59) |
 | <a id="d60"></a>D60 | Standalone L2: setup records home/web profile | [h](decision-homes.md#d60) |
-| <a id="d61"></a>D61 | First-use workspace under `<home>/workspace-documents` | [h](decision-homes.md#d61) |
+| <a id="d61"></a>D61 | First-use ws under `<home>/workspace-documents` | [h](decision-homes.md#d61) |
 | <a id="d62"></a>D62 | Conformance follows FAQ 24; exceptions named | [h](decision-homes.md#d62) |
 | <a id="d64"></a>D64 | `_dist/` = tarball + manual; version gated | [h](decision-homes.md#d64) |
 | <a id="d65"></a>D65 | Polite guest: no global preset/tools; locale D117 | [h](decision-homes.md#d65) |
 | <a id="d68"></a>D68 | Log-first; receipt reconciles by seq/id | [h](decision-homes.md#d68) |
-| <a id="d69"></a>D69 | Compatibility = schema/gate set, not digest | [h](decision-homes.md#d69) |
+| <a id="d69"></a>D69 | Compat = schema/gate set, not digest | [h](decision-homes.md#d69) |
 | <a id="d70"></a>D70 | `setup.json` schema-2 per-profile registry | [h](decision-homes.md#d70) |
-| <a id="d72"></a>D72 | One session-log adapter; unknown gen fails loud | [h](decision-homes.md#d72) |
+| <a id="d72"></a>D72 | One session-log adapter; unknown gen fails | [h](decision-homes.md#d72) |
 | <a id="d73"></a>D73 | USTAR export; archive moves; purge audited | [h](decision-homes.md#d73) |
 | <a id="d74"></a>D74 | `tests/lib` flat: one file per seam | [h](decision-homes.md#d74) |
 | <a id="d75"></a>D75 | Capabilities follow behavior, not doc size | [h](decision-homes.md#d75) |
-| <a id="d76"></a>D76 | Receipt is evidence only when session log absent | [h](decision-homes.md#d76) |
-| <a id="d77"></a>D77 | User methods: case snapshot or profile skill row | [h](decision-homes.md#d77) |
+| <a id="d76"></a>D76 | Receipt is evidence only if log absent | [h](decision-homes.md#d76) |
+| <a id="d77"></a>D77 | User methods: case snapshot or profile skill | [h](decision-homes.md#d77) |
 | <a id="d78"></a>D78 | `behaviorDigest` pack-level; composition T-020 | [h](decision-homes.md#d78) |
-| <a id="d79"></a>D79 | Default zh output, en IDs; D118 per-run language | [h](decision-homes.md#d79) |
+| <a id="d79"></a>D79 | Default zh output, en IDs; D118 per-run lang | [h](decision-homes.md#d79) |
 | <a id="d81"></a>D81 | Land entry → checkpoints → candidate PEV | [h](decision-homes.md#d81) |
 | <a id="d82"></a>D82 | Readiness needs confirmed intent + acceptance | [h](decision-homes.md#d82) |
 | <a id="d83"></a>D83 | Entry hardening only; no parallel create route | [h](decision-homes.md#d83) |
 | <a id="d84"></a>D84 | Checkpoints: persist question, H0, Basis | [h](decision-homes.md#d84) |
 | <a id="d85"></a>D85 | Candidate PEV: per-plan history, retries, block | [h](decision-homes.md#d85) |
 | <a id="d86"></a>D86 | `STATUS.md` hand-written; `openspec:check` audits | [h](decision-homes.md#d86) |
-| <a id="d87"></a>D87 | Research shelf shape checked live and archived | [h](decision-homes.md#d87) |
+| <a id="d87"></a>D87 | Research shelf shape checked live & archived | [h](decision-homes.md#d87) |
 | <a id="d89"></a>D89 | Run at `<workspace>/runs/case-<slug>` | [h](decision-homes.md#d89) |
 | <a id="d90"></a>D90 | Session on workspace, bound to run | [h](decision-homes.md#d90) |
 | <a id="d92"></a>D92 | Host owns install: profile, plugin add, launch | [h](decision-homes.md#d92) |
@@ -91,13 +91,13 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d94"></a>D94 | User owns profile; setup records it (D97) | [h](decision-homes.md#d94) |
 | <a id="d95"></a>D95 | Data card: one fact per row; single authority | [h](decision-homes.md#d95) |
 | <a id="d96"></a>D96 | Five gates, three tracks; frontmatter state | [h](decision-homes.md#d96) |
-| <a id="d97"></a>D97 | Setup may create bare web profile, needs pack | [h](decision-homes.md#d97) |
+| <a id="d97"></a>D97 | Setup creates bare web profile if missing, needs pack | [h](decision-homes.md#d97) |
 | <a id="d98"></a>D98 | Bounded tested `engines.dsh` range | [h](decision-homes.md#d98) |
 | <a id="d99"></a>D99 | Host owns patch; only `uninstall --legacy-rows` | [h](decision-homes.md#d99) |
 | <a id="d100"></a>D100 | Official Agent Teams refused; no AT rows | [h](decision-homes.md#d100) |
 | <a id="d101"></a>D101 | Closed run freezes trace; fallback without log | [h](decision-homes.md#d101) |
 | <a id="d102"></a>D102 | Single home for case-input rules; validate first | [h](decision-homes.md#d102) |
-| <a id="d103"></a>D103 | `checkJs` + strict subset; runtime validators win | [h](decision-homes.md#d103) |
+| <a id="d103"></a>D103 | `checkJs` + strict subset; runtime checks win | [h](decision-homes.md#d103) |
 | <a id="d104"></a>D104 | Function complexity ≤40; allowlist shrinks only | [h](decision-homes.md#d104) |
 | <a id="d107"></a>D107 | Commit runs `verify:fast`; push/CI run full | [h](decision-homes.md#d107) |
 | <a id="d108"></a>D108 | Per-file, new-file, and branch coverage floors | [h](decision-homes.md#d108) |
@@ -108,7 +108,7 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d113"></a>D113 | Root README = product entry; manual = complete | [h](decision-homes.md#d113) |
 | <a id="d114"></a>D114 | R&D = L0–L3; L4 human walkthrough = release | [h](decision-homes.md#d114) |
 | <a id="d115"></a>D115 | Fixed subagent tools (depth 1); no AT rows | [h](decision-homes.md#d115) |
-| <a id="d116"></a>D116 | One run goal on first turn; publish/H0-stop ends | [h](decision-homes.md#d116) |
+| <a id="d116"></a>D116 | One run goal on turn 1; publish/H0-stop ends | [h](decision-homes.md#d116) |
 | <a id="d117"></a>D117 | Bundle sets `locale.preference: zh`; user wins | [h](decision-homes.md#d117) |
 | <a id="d118"></a>D118 | Run records `zh`/`en`; headings stay English | [h](decision-homes.md#d118) |
 | <a id="d119"></a>D119 | `state.session_id` records creating session | [h](decision-homes.md#d119) |
@@ -139,11 +139,11 @@ One route per row; rationale in its [home](decision-homes.md).
 | <a id="d145"></a>D145 | One UI entry: new session + pasted BP | [h](decision-homes.md#d145) |
 | <a id="d146"></a>D146 | 4-quadrant `docs/`; methods/triggers in `openspec/` | [h](decision-homes.md#d146) |
 | <a id="d147"></a>D147 | Profile Cordis config sets default workspace | [h](decision-homes.md#d147) |
-| <a id="d148"></a>D148 | Explore E2E top; demote defense to real DSH seam | [h](decision-homes.md#d148) |
-| <a id="d149"></a>D149 | Five-rung evidence ladder; each change records failure class, lane reason, rung | [h](decision-homes.md#d149) |
-| <a id="d150"></a>D150 | 5-domain 17-cap nested specs (`platform`/`agent`/`run`/`artifacts`/`cockpit`), 0-ratchet | [h](decision-homes.md#d150) |
-| <a id="d151"></a>D151 | Bundle sets `ui-chat.transcriptView: compact` like the locale base; the Settings row (profile patch) wins | [h](decision-homes.md#d151) |
-| <a id="d152"></a>D152 | Capability catalog + choose/create procedure live at `openspec/CAPABILITIES.md`; entry chain points there | [h](decision-homes.md#d152) |
+| <a id="d148"></a>D148 | Explore top; demote defense to real DSH seam | [h](decision-homes.md#d148) |
+| <a id="d149"></a>D149 | 5-rung ladder; changes log failure/lane/rung | [h](decision-homes.md#d149) |
+| <a id="d150"></a>D150 | 5-domain 17-cap specs, 0-ratchet | [h](decision-homes.md#d150) |
+| <a id="d151"></a>D151 | Bundle sets `ui-chat: compact`; profile/user wins | [h](decision-homes.md#d151) |
+| <a id="d152"></a>D152 | Capability catalog lives at `openspec/CAPABILITIES.md` | [h](decision-homes.md#d152) |
 
 ## Superseded / Void
 

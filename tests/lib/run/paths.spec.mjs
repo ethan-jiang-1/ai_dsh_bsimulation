@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { insidePath, assertCaseTarget, assertContainedPath } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { insidePath, assertCaseTarget, assertContainedPath, archivedReplacementHint } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
@@ -152,4 +152,36 @@ test('assertContainedPath rejects a non-string and a NUL-bearing target', () => 
   assert.throws(() => assertContainedPath(root, 42), /G17|not a path/);
   assert.throws(() => assertContainedPath(root, 'a\0b'), /G17|not a path/);
   assert.doesNotThrow(() => assertContainedPath(root, 'a/b.md'));
+});
+
+test('writeAtomic fails cleanly on file root, blocked subdir, and unreadable archive lookup', () => {
+  const root = tempDir('bsim-write-err-');
+  const notDir = path.join(root, 'regular-file');
+  fs.writeFileSync(notDir, 'x', 'utf8');
+  assert.throws(() => writeAtomic(notDir, 'a.md', 'y'), /case root is not a directory/);
+
+  const caseDir = path.join(root, 'ws', 'runs', 'case-a');
+  fs.mkdirSync(caseDir, { recursive: true });
+  fs.writeFileSync(path.join(caseDir, 'blocker'), 'x', 'utf8');
+  assert.throws(() => writeAtomic(caseDir, 'blocker/sub/a.md', 'y'), /case root directory does not exist/);
+
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const roCase = path.join(root, 'ws', 'runs', 'case-ro');
+    fs.mkdirSync(roCase, { recursive: true });
+    fs.chmodSync(roCase, 0o555);
+    try {
+      assert.throws(() => writeAtomic(roCase, 'sub/a.md', 'y'));
+    } finally {
+      fs.chmodSync(roCase, 0o755);
+    }
+
+    const archiveDir = path.join(root, 'ws', 'runs', '.archive');
+    fs.mkdirSync(archiveDir, { recursive: true });
+    fs.chmodSync(archiveDir, 0o000);
+    try {
+      assert.equal(archivedReplacementHint(path.join(root, 'ws', 'runs', 'case-gone')), null);
+    } finally {
+      fs.chmodSync(archiveDir, 0o755);
+    }
+  }
 });

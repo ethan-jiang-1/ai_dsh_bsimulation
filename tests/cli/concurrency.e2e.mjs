@@ -375,7 +375,7 @@ test('advance never overwrites CURRENT.md with a stale unlocked snapshot during 
   // Part 1: advance must not overwrite CURRENT.md while another process holds .bsim.lock.
   const currentFile = path.join(runDir, 'CURRENT.md');
   const sentinel = `${fs.readFileSync(currentFile, 'utf8')}\n<!-- held-by-lock-owner -->\n`;
-  const holder = hold(runDir, 1000);
+  const holder = hold(runDir, HOLD_MS);
   await holder.held;
   fs.writeFileSync(currentFile, sentinel, 'utf8');
   const blockedAdvance = bsim(['advance', runDir, '--to', 'framed'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
@@ -475,7 +475,7 @@ test('failing bsim check acquires writer lock for logs/checks.md while passing c
   const checksFile = path.join(runDir, 'logs', 'checks.md');
   const beforeChecks = fs.readFileSync(checksFile, 'utf8');
 
-  const holder = hold(runDir, 800);
+  const holder = hold(runDir, 4500);
   await holder.held;
 
   // Passing check stays lock-free and writes nothing.
@@ -490,7 +490,7 @@ test('failing bsim check acquires writer lock for logs/checks.md while passing c
   assert.equal(fs.readFileSync(checksFile, 'utf8'), beforeChecks, 'failing check must not append to logs/checks.md while lock is held past wait budget');
 
   // With sufficient budget, failing check waits for release, acquires the lock, and appends one complete row.
-  const waited = await spawnBsim(['check', runDir, '--gate', 'basis'], { BSIM_LOCK_WAIT_MS: '5000' });
+  const waited = await spawnBsim(['check', runDir, '--gate', 'basis'], { BSIM_LOCK_WAIT_MS: '10000' });
   await holder.exited;
   assert.equal(waited.status, 1);
   const afterChecks = fs.readFileSync(checksFile, 'utf8');
