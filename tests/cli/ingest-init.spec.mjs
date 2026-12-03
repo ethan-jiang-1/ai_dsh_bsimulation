@@ -152,6 +152,22 @@ test('bsim init rejects mutually exclusive --bp + --inbox and rejects uncontaine
     /inbox/i,
   );
   assert.ok(fs.existsSync(outside), 'refused direct initRun must never delete uncontained inboxDir');
+  assert.throws(
+    () => initRun({ runDir: path.join(ws, 'runs', 'case-both'), bpPath: bpFile, inboxDir: outside, runType: 'quick_review' }),
+    /either bpPath or inboxDir/i,
+  );
+  assert.throws(
+    () => initRun({ runDir: path.join(ws, 'runs', 'case-neither'), runType: 'quick_review' }),
+    /requires either bpPath or inboxDir/i,
+  );
+  // Inbox manifest without sourceName falls back cleanly to BP.md
+  const noNameInbox = path.join(ws, 'runs', '_inbox-noname');
+  fs.mkdirSync(noNameInbox, { recursive: true });
+  fs.writeFileSync(path.join(noNameInbox, 'BP.md'), '# Fallback Name Plan\n');
+  fs.writeFileSync(path.join(noNameInbox, 'manifest.json'), JSON.stringify({ schema: 1, files: [] }));
+  initRun({ runDir: path.join(ws, 'runs', 'case-noname'), inboxDir: noNameInbox, runType: 'quick_review', language: 'en' });
+  const srcMeta = JSON.parse(fs.readFileSync(path.join(ws, 'runs', 'case-noname', 'input', 'BP.source.json'), 'utf8'));
+  assert.equal(srcMeta.name, 'BP.md');
 
   // Corrupt manifest.json in inbox fails BEFORE writing .bizsim.json in a clean workspace
   const cleanWs = path.join(root, 'clean-ws');

@@ -566,6 +566,39 @@ test('QuickstartDock resolves DSH attachmentIds via resolveDraftAttachments to s
       onImportFolder: () => {},
     }));
     assert.match(textOf(pdfTree), /材料已就位|2–3 个关键决策角度/);
+
+    // Verify registration.mjs wires QuickstartDock using safe ctx.get('conversation') (never touching uninjected ctx.conversation)
+    const registered = [];
+    const strictCtx = {
+      locale: { bind: () => t, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      effect: (fn) => { const d = fn(); return d; },
+      slots: {
+        inject: (_name, fn) => fn(),
+        register: (meta, comp) => { registered.push({ meta, comp }); return () => {}; },
+      },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {}, openResource: () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [] }) } },
+      get: (key) => (key === 'conversation'
+        ? { resolveDraftAttachments: (ids) => ids.map((id) => ({ kind: 'file', id, file: { name: 'via-ctx.xlsx' } })) }
+        : undefined),
+      get conversation() { throw new Error('must not touch uninjected ctx.conversation directly'); },
+    };
+    const plugin = createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', null, props.children),
+    });
+    plugin.apply(strictCtx);
+    const qsEntry = registered.find((r) => r.meta?.id === 'bizsim-quickstart');
+    assert.ok(qsEntry, 'registration must register bizsim-quickstart');
+    const wiredTree = renderFull(runtime.render(qsEntry.comp, {
+      sessionId: 's-wired-xlsx',
+      session: { id: 's-wired-xlsx', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      useInput: (sel) => sel({ draft: '', attachmentIds: ['att-ctx-1'] }),
+      inputActions,
+    }));
+    assert.match(textOf(wiredTree), /Excel/);
   } finally {
     runtime.dispose();
     resetIntakeState();

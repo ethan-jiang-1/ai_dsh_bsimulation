@@ -15,7 +15,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/archive.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/brief.mjs": {
       "maxUncovered": 2
@@ -38,11 +38,14 @@
     "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
       "maxUncovered": 3
     },
-    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/ingest.mjs": {
       "maxUncovered": 9
     },
+    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
+      "maxUncovered": 2
+    },
     "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs": {
-      "maxUncovered": 6
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
       "maxUncovered": 2
@@ -69,7 +72,7 @@
       "maxUncovered": 8
     },
     "packages/bizsim-pack/scripts/bsim/env.mjs": {
-      "maxUncovered": 14
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/scripts/bsim/profile-patch.mjs": {
       "maxUncovered": 12
@@ -81,13 +84,13 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/cases.mjs": {
-      "maxUncovered": 18
+      "maxUncovered": 10
     },
     "packages/bizsim-pack/src/cockpit/new-case.mjs": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/process.mjs": {
-      "maxUncovered": 13
+      "maxUncovered": 10
     },
     "packages/bizsim-pack/src/cockpit/projection.mjs": {
       "maxUncovered": 11
@@ -96,7 +99,7 @@
       "maxUncovered": 40
     },
     "packages/bizsim-pack/src/cockpit/studio.mjs": {
-      "maxUncovered": 9
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/hitl/answers.mjs": {
       "maxUncovered": 2
@@ -108,7 +111,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/host/default-workspace.mjs": {
-      "maxUncovered": 22
+      "maxUncovered": 17
     },
     "packages/bizsim-pack/src/host/receipts.mjs": {
       "maxUncovered": 4
@@ -129,7 +132,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/brief-readiness.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/brief-render.mjs": {
       "maxUncovered": 2
@@ -224,6 +227,18 @@
     "packages/bizsim-pack/src/lib/gates/trace.mjs": {
       "maxUncovered": 2
     },
+    "packages/bizsim-pack/src/lib/ingest-ooxml.mjs": {
+      "maxUncovered": 21
+    },
+    "packages/bizsim-pack/src/lib/ingest-pdf.mjs": {
+      "maxUncovered": 108
+    },
+    "packages/bizsim-pack/src/lib/ingest-zip.mjs": {
+      "maxUncovered": 13
+    },
+    "packages/bizsim-pack/src/lib/ingest.mjs": {
+      "maxUncovered": 57
+    },
     "packages/bizsim-pack/src/lib/init.mjs": {
       "maxUncovered": 4
     },
@@ -279,10 +294,10 @@
       "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/trace.mjs": {
-      "maxUncovered": 14
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/trajectory-diagnose.mjs": {
-      "maxUncovered": 42
+      "maxUncovered": 30
     },
     "packages/bizsim-pack/src/lib/value.mjs": {
       "maxUncovered": 2
@@ -321,7 +336,13 @@
       "packages/bizsim-pack/src/client/constants.mjs": {
         "maxUncovered": 5
       },
+      "packages/bizsim-pack/src/client/dictionaries-en-intake.mjs": {
+        "maxUncovered": 5
+      },
       "packages/bizsim-pack/src/client/dictionaries-en.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs": {
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/dictionaries-zh.mjs": {
@@ -349,13 +370,13 @@
         "maxUncovered": 17
       },
       "packages/bizsim-pack/src/client/settings.mjs": {
-        "maxUncovered": 17
+        "maxUncovered": 14
       },
       "packages/bizsim-pack/src/client/shell.mjs": {
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/store.mjs": {
-        "maxUncovered": 16
+        "maxUncovered": 15
       },
       "packages/bizsim-pack/src/client/studio-store.mjs": {
         "maxUncovered": 8
@@ -367,16 +388,16 @@
         "maxUncovered": 6
       },
       "packages/bizsim-pack/src/client/surfaces/actions.mjs": {
-        "maxUncovered": 37
+        "maxUncovered": 31
       },
       "packages/bizsim-pack/src/client/surfaces/ambient.mjs": {
         "maxUncovered": 9
       },
       "packages/bizsim-pack/src/client/surfaces/brief.mjs": {
-        "maxUncovered": 49
+        "maxUncovered": 30
       },
       "packages/bizsim-pack/src/client/surfaces/cases.mjs": {
-        "maxUncovered": 22
+        "maxUncovered": 17
       },
       "packages/bizsim-pack/src/client/surfaces/charts.mjs": {
         "maxUncovered": 8
@@ -388,7 +409,10 @@
         "maxUncovered": 21
       },
       "packages/bizsim-pack/src/client/surfaces/doc-actions.mjs": {
-        "maxUncovered": 33
+        "maxUncovered": 14
+      },
+      "packages/bizsim-pack/src/client/surfaces/intake-actions.mjs": {
+        "maxUncovered": 29
       },
       "packages/bizsim-pack/src/client/surfaces/process.mjs": {
         "maxUncovered": 17
