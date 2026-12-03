@@ -185,8 +185,10 @@ export function ProcessTab(props) {
                 + ' / ' + d.pev.findings.critical + ' ' + tr(t, 'process.critical', 'critical') + ')')),
             d.pev.items && d.pev.items.length
               ? React.createElement('div', { style: { marginTop: 6 } }, d.pev.items.map(function (item) {
+                var sev = item && item.severity ? String(item.severity) : '';
+                var sevLabel = sev ? tr(t, 'process.' + sev.toLowerCase(), sev) : '';
                 return React.createElement(Paragraph, { key: item.id, muted: true },
-                  item.id + ' ' + tr(t, 'process.' + item.severity, item.severity) + ' — ' + item.summary);
+                  item.id + ' ' + sevLabel + ' — ' + item.summary);
               }))
               : null)
           : null,

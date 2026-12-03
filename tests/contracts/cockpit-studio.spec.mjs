@@ -388,9 +388,10 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
       verdict: 'fail',
       findings: { total: 4, minor: 1, major: 2, critical: 1 },
       items: [
-        { id: 'F-1', severity: 'critical', summary: '高风险缺口' },
-        { id: 'F-2', severity: 'major', summary: '口径偏差' },
-        { id: 'F-3', severity: 'minor', summary: '措辞不清' },
+        { id: 'F-1', severity: 'CRITICAL', summary: '高风险缺口' },
+        { id: 'F-2', severity: 'MAJOR', summary: '口径偏差' },
+        { id: 'F-3', severity: 'MINOR', summary: '措辞不清' },
+        { id: 'F-4', severity: 'CUSTOM_NOTE', summary: '未知级别保留回退' },
       ],
     },
     hitl: [],
@@ -417,7 +418,10 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
   }
 
   const zhProcText = textOf(expandSync(processDocument({ t: zhT, p, d, locale: () => 'zh' })));
-  assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/, `Process PEV zh must not render raw English severities: ${zhProcText}`);
+  assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`);
   assert.match(zhProcText, /1 轻微 \/ 2 重要 \/ 1 关键/);
   assert.match(zhProcText, /F-1 关键 —/);
+  assert.match(zhProcText, /F-2 重要 —/);
+  assert.match(zhProcText, /F-3 轻微 —/);
+  assert.match(zhProcText, /F-4 CUSTOM_NOTE —/);
 });

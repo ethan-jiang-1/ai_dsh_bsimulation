@@ -4931,10 +4931,12 @@ function processDocument(props) {
 		className: "bsim-note",
 		style: { margin: 0 }
 	}, d.pev.iteration + " · " + tr(t, "process.findings") + " " + d.pev.findings.total + " (" + d.pev.findings.minor + " " + tr(t, "process.minor", "minor") + " / " + d.pev.findings.major + " " + tr(t, "process.major", "major") + " / " + d.pev.findings.critical + " " + tr(t, "process.critical", "critical") + ")")), d.pev.items && d.pev.items.length ? React.createElement("div", { style: { marginTop: 6 } }, d.pev.items.map(function(item) {
+		var sev = item && item.severity ? String(item.severity) : "";
+		var sevLabel = sev ? tr(t, "process." + sev.toLowerCase(), sev) : "";
 		return React.createElement(Paragraph, {
 			key: item.id,
 			muted: true
-		}, item.id + " " + tr(t, "process." + item.severity, item.severity) + " — " + item.summary);
+		}, item.id + " " + sevLabel + " — " + item.summary);
 	})) : null) : null, d.hitl && d.hitl.length ? React.createElement(Section, { title: tr(t, "process.hitl") }, d.hitl.map(function(row) {
 		return React.createElement(Row, {
 			key: row.id,

@@ -3279,6 +3279,7 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
       }));
       const setText = textOf(setTree, { separator: ' ', props: true });
       assert.doesNotMatch(setText, /\bHTTP\s*500\b|settings HTTP/i, `SettingsTab (${locale}) leaked HTTP status: ${setText}`);
+      assert.ok(setText.includes(dict['settings.error']), `SettingsTab (${locale}) should show localized settings.error`);
 
       setReact(rtCases.React);
       const casesTree = expand(await settle(rtCases, Cases, {
