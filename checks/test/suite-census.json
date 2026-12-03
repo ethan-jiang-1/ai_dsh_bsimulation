@@ -11,7 +11,7 @@
     },
     "tests/checks/analyze/escape-rate.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 4
     },
     "tests/checks/analyze/run-audit.test.mjs": {
       "lane": "checks",
@@ -119,7 +119,7 @@
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 50
+      "tests": 51
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",

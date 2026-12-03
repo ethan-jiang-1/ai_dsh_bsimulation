@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git, walk } from './lib.mjs';
+import { censusErrors } from '../test/lanes.mjs';
 
 const LOCAL_DIRS = [
   /^runtime\//,
@@ -256,6 +257,10 @@ export function checkHygiene(root) {
     } catch {
       errors.push('package.json is not valid JSON');
     }
+  }
+
+  if (exists(path.join(root, 'checks/test/suite-census.json')) || exists(path.join(root, 'tests'))) {
+    errors.push(...censusErrors(root));
   }
 
   // Runtime slot checks ran above from docs/engineering/repo-hygiene.md.

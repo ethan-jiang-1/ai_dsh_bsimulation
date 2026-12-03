@@ -20,7 +20,7 @@ Non-authoritative intent; `openspec` owns the contract. Read the named card;
 
 ## Frontmatter is the state
 
-`status` + `opened`; issue `type`; bug `severity` + `fix`; `blocked_by` only at
+`status` + `opened`; issue `type`; bug `severity` + `fix` + `family` (`<rule-slug>` or `none`); `blocked_by` only at
 `需要人`; at close `review` (`agent|user|skipped`), `reviewed`, `reviewer`,
 `review_note` (required when skipped). `backlog:move` is the only writer.
 Archived cards keep the old header; the gate enforces live cards only.

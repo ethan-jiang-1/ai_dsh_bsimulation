@@ -3,6 +3,7 @@ status: 调查中
 opened: {{date}}
 severity: {{severity}}
 fix: none
+family: none
 ---
 
 # BUG-{{id}}: {{title}}

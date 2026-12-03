@@ -151,3 +151,79 @@ test('escape-rate CLI exits 0 on text/--json/--help and exits 2 on bad flags', (
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /unknown argument: --bogus/);
 });
+
+test('escape-rate --families aggregates frontmatter family, static ledger mapping, and unmapped cards', () => {
+  const root = tempRoot();
+  write(root, 'probes/analyze/defect-families.json', JSON.stringify({
+    schema: 1,
+    families: {
+      'projection-writer-sync': {
+        label: 'F1',
+        owner: 'projection.mjs',
+        asset: 'consistency-oracle.spec.mjs',
+        status: 'seeded',
+      },
+    },
+    bugs: {
+      'BUG-337': 'projection-writer-sync',
+    },
+  }));
+  write(root, '_backlog/_archive/bugs/BUG-337-superseded.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-12-02',
+    'severity: P1',
+    'fix: fix-337',
+    '---',
+    '',
+    '# BUG-337: superseded hitl',
+  ].join('\n'));
+  write(root, '_backlog/bugs/BUG-900-live-family.md', [
+    '---',
+    'status: 修就绪',
+    'opened: 2026-12-03',
+    'severity: P1',
+    'fix: none',
+    'family: bounded-session-scan',
+    '---',
+    '',
+    '# BUG-900: live family bug',
+  ].join('\n'));
+  write(root, '_backlog/bugs/BUG-901-unmapped.md', [
+    '---',
+    'status: 调查中',
+    'opened: 2026-12-03',
+    'severity: P2',
+    'fix: none',
+    'family: none',
+    '---',
+    '',
+    '# BUG-901: unmapped bug',
+  ].join('\n'));
+
+  const report = analyzeBugEscapes(root, { days: 7, now: '2026-12-03' });
+  assert.equal(report.all.families.mapped, 2);
+  assert.equal(report.all.families.unmapped, 1);
+  assert.deepEqual(
+    report.all.families.byFamily.map((f) => [f.family, f.count, f.openCount]),
+    [
+      ['bounded-session-scan', 1, 1],
+      ['projection-writer-sync', 1, 0],
+    ],
+  );
+  const f1 = report.all.families.byFamily.find((f) => f.family === 'projection-writer-sync');
+  assert.equal(f1.owner, 'projection.mjs');
+  assert.equal(f1.asset, 'consistency-oracle.spec.mjs');
+
+  const text = formatEscapeReport(report, { showFamilies: true });
+  assert.match(text, /- defect families: mapped=2 unmapped=1/);
+  assert.match(text, /projection-writer-sync: count=1 open=0 status=seeded owner=projection\.mjs/);
+
+  const liveReport = analyzeBugEscapes(ROOT, { days: 30, now: '2026-12-03' });
+  assert.ok(liveReport.all.families.mapped >= 88, `expected >= 88 mapped R1/R2 bugs, got ${liveReport.all.families.mapped}`);
+
+  let stdout = '';
+  const status = runCli(['--families', '--now', '2026-12-03'], { stdout: { write: (c) => { stdout += c; } }, stderr: { write() {} } });
+  assert.equal(status, 0);
+  assert.match(stdout, /- defect families:/);
+});

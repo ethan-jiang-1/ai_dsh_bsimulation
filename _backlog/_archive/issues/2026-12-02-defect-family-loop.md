@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-02
 type: Task
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:f01f6b7d-c11a-4380-892d-0205476b2a77
+review_note: APPROVE: family ledger + escape-rate --families + hygiene censusErrors verified (tests/checks 97/97, full test spec/e2e/entry 100% pass, verify:fast PASS)
 ---
 
 # Issue: 把预防的单位从防线/文件换成缺陷家族：账本、种子与证据纪律
@@ -128,5 +132,8 @@ type: Task
 
 - change: `probe-evidence-rule` (archived 2026-12-03)
 - change: `family-oracle-pilot` (archived 2026-12-03)
+- change: `defect-family-ledger` (archived 2026-12-03)
 - AC1: `openspec/methods/bug-fix.md` (Step 8) + `docs/engineering/testing.md` + `openspec/schemas/bizsim/templates/tasks.md` (`openspec:check` + `doc-contract.spec.mjs` + `openspec-flow.test.mjs` 99/99 pass)
 - AC2: `tests/fixtures/consistency-known-bad/` + `tests/lib/cockpit/consistency-oracle.spec.mjs` + `tests/lib/cockpit/cockpit.e2e.mjs` + `tests/lib/evidence/session-log-cost.spec.mjs` + `tests/lib/gates/bilingual-gates.spec.mjs` (64/64 pass)
+- AC3: `tools/backlog/templates/bug.md` (`family`) + `_backlog/AGENTS.md` + `probes/analyze/defect-families.json` + `probes/analyze/escape-rate.mjs` (`--families`) + `checks/gates/hygiene.mjs` (`censusErrors`) + `tests/checks/analyze/escape-rate.test.mjs` + `tests/checks/gates/repo-gates.test.mjs` (97/97 pass, `verify:fast` PASS)
+- AC4: 0 edits to `vendor/dsh/`, 0 new gate files, 0 duplicate backlog state ledgers; `openspec:check` PASS, independent subagent reviews on `family-oracle-pilot` and `defect-family-ledger`

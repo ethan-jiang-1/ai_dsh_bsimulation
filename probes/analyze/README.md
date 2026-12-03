@@ -75,13 +75,16 @@ report green.
 ## Defect escape attribution
 
 ```sh
-pnpm probe:escape-rate -- [--days 30] [--json]
+pnpm probe:escape-rate -- [--days 30] [--families] [--json]
 ```
 
 Read-only (`show` surface). Scans `_backlog/_archive/bugs/` and live
 `_backlog/bugs/` to report total denominator, severity share, `本该红的检查`
 coverage, escaped barriers, and `- 永久回归:` lane distribution across all
-history and the recent window. Always exits 0 unless CLI arguments are invalid.
+history and the recent window. `--families` prints the defect-family ledger
+computed from live `family` frontmatter and the committed static mapping in
+`defect-families.json` for historical waves (`BUG-337..BUG-424`, with barriers
+kept as a secondary axis). Always exits 0 unless CLI arguments are invalid.
 
 ## Model surface and KV-Cache hygiene
 

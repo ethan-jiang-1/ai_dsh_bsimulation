@@ -13,7 +13,7 @@ review_note: APPROVE WITH CHANGES；M1–M8 已落（计数、AC 里的 or、账
 > 消费者：用户委托（2026-12-02「先做透 research，再 raise 一个 issue」）；下游 [2026-12-02-defect-family-loop](../../issues/2026-12-02-defect-family-loop.md)
 > 产出的卡：[2026-12-02-defect-family-loop](../../issues/2026-12-02-defect-family-loop.md)
 > 结论：四轮五份预防把「完成」变诚实了，但没有把「家族」变成资产——账本按防线、变异体按文件、覆盖率按行数、先红检查按卡、单拥有者按写者；下一笔押「家族账本 + 机制种子 + 证据独立性」，上限 2–3 个 agent-day；F2a/F6 单开或随 fix，不塞进 pilot。
-> 归档：—
+> 归档：2026-12-03
 
 ## 材料
 

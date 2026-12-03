@@ -796,3 +796,36 @@ test('docs-links gate discovers superseded requirements under nested domain/capa
   assert.deepEqual(checkDocsLinks(root), { ok: true, errors: [] });
 });
 
+test('hygiene gate enforces suite-census alignment when tests/ or suite-census.json exist', () => {
+  const root = tempRoot();
+  write(root, 'AGENTS.md', 'Portable by default\n');
+  write(root, '.gitattributes', '* text=auto\n*.sh text eol=lf\n');
+  write(root, 'package.json', JSON.stringify({ packageManager: 'pnpm@10.0.0', engines: { node: '24.x', pnpm: '10.x' }, scripts: {} }));
+  write(root, 'tools/ok.mjs', 'export const ok = true;\n');
+  write(root, 'probes/ok.mjs', 'export const ok = true;\n');
+  write(root, 'checks/ok.mjs', 'export const ok = true;\n');
+  write(root, 'docs/engineering/repo-hygiene.md', [
+    '# Repo hygiene',
+    '',
+    '## Runtime slot registry',
+    '',
+    '| Slot | Class | Owner | Retention |',
+    '|---|---|---|---|',
+    '| `cache/` | `disposable` | `probes/e2e` | wipe |',
+    '',
+  ].join('\n'));
+  write(root, 'tests/sample.spec.mjs', "import test from 'node:test';\ntest('a', () => {});\n");
+  write(root, 'checks/test/suite-census.json', JSON.stringify({
+    schema: 2,
+    suites: {
+      'tests/sample.spec.mjs': { lane: 'spec', tests: 1 },
+    },
+  }, null, 2));
+
+  assert.deepEqual(checkHygiene(root).errors, []);
+
+  // Drift: adding an unregistered test case makes checkHygiene fail
+  write(root, 'tests/sample.spec.mjs', "import test from 'node:test';\ntest('a', () => {});\ntest('b', () => {});\n");
+  expectError(checkHygiene(root), /suite test count changed: tests\/sample\.spec\.mjs/, 'hygiene census drift');
+});
+

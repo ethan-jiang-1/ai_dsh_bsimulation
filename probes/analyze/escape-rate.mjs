@@ -18,6 +18,29 @@ import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 
 const DEFAULT_DAYS = 30;
 const SEVERITY_ORDER = ['P0', 'P1', 'P2', 'P3', 'unknown'];
+const FAMILY_LEDGER_REL = 'probes/analyze/defect-families.json';
+
+function loadFamilyLedger(root) {
+  const file = path.join(root, FAMILY_LEDGER_REL);
+  if (!fs.existsSync(file)) return { families: {}, bugs: {} };
+  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return {
+    families: parsed?.families && typeof parsed.families === 'object' ? parsed.families : {},
+    bugs: parsed?.bugs && typeof parsed.bugs === 'object' ? parsed.bugs : {},
+  };
+}
+
+function resolveFamily(raw, bugId, ledger) {
+  const value = String(raw ?? '').replaceAll('`', '').trim();
+  if (value && !/^<.*>$/.test(value) && !['none', 'unassigned', 'null'].includes(value.toLowerCase())) {
+    return value;
+  }
+  const key = bugId.match(/^(BUG-\d+)/)?.[1];
+  if (key && typeof ledger.bugs[key] === 'string' && ledger.bugs[key].trim()) {
+    return ledger.bugs[key].trim();
+  }
+  return 'unmapped';
+}
 
 function normalizeSeverity(raw) {
   const value = String(raw ?? '').trim().toUpperCase();
@@ -77,7 +100,7 @@ function hasNonEmptySection(text, name) {
   });
 }
 
-function parseBugRecord(filePath, archived) {
+function parseBugRecord(filePath, archived, ledger = { families: {}, bugs: {} }) {
   const text = fs.readFileSync(filePath, 'utf8');
   const parsed = parseFrontmatter(text);
   const legacy = parsed ? null : parseHeader(text);
@@ -92,6 +115,7 @@ function parseBugRecord(filePath, archived) {
   const lane = classifyLane(regression);
   const mentionsMutant = /\bM\d+\b|checks\/mutants|backlog:prove-red/i.test(text);
   const id = path.basename(filePath, '.md');
+  const family = resolveFamily(parsed?.data?.family, id, ledger);
   return {
     id,
     archived,
@@ -99,6 +123,7 @@ function parseBugRecord(filePath, archived) {
     severity,
     opened,
     fix,
+    family,
     hasShouldRed,
     barrier: classifyBarrier(shouldRed),
     hasPermanentRegression: Boolean(regression && !regression.direct && regression.file),
@@ -109,12 +134,40 @@ function parseBugRecord(filePath, archived) {
   };
 }
 
+function summarizeFamilies(records, familyDefs = {}) {
+  const buckets = new Map();
+  let mapped = 0;
+  let unmapped = 0;
+  for (const r of records) {
+    if (r.family === 'unmapped') {
+      unmapped += 1;
+      continue;
+    }
+    mapped += 1;
+    const def = familyDefs[r.family] ?? {};
+    const entry = buckets.get(r.family) ?? {
+      family: r.family,
+      label: def.label ?? r.family,
+      count: 0,
+      openCount: 0,
+      owner: def.owner ?? '-',
+      asset: def.asset ?? (r.regressionFile || '-'),
+      status: def.status ?? 'live',
+    };
+    entry.count += 1;
+    if (r.status !== '已修' && r.status !== '不修') entry.openCount += 1;
+    buckets.set(r.family, entry);
+  }
+  const byFamily = [...buckets.values()].sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
+  return { mapped, unmapped, byFamily };
+}
+
 function pct(part, total) {
   if (!total) return 0;
   return Number(((part / total) * 100).toFixed(1));
 }
 
-function summarizeRecords(records) {
+function summarizeRecords(records, familyDefs = {}) {
   const total = records.length;
   const archived = records.filter((r) => r.archived).length;
   const live = total - archived;
@@ -169,6 +222,7 @@ function summarizeRecords(records) {
     },
     lanes: byLane,
     barriers: byBarrier,
+    families: summarizeFamilies(records, familyDefs),
     topPrefixes,
     unattributedHigh,
   };
@@ -176,16 +230,17 @@ function summarizeRecords(records) {
 
 /**
  * Scan `_backlog/_archive/bugs/` and `_backlog/bugs/` read-only and compute
- * severity, escaped-barrier, and regression-lane distributions.
+ * severity, escaped-barrier, defect-family, and regression-lane distributions.
  */
 export function analyzeBugEscapes(root = repoRoot(), { days = DEFAULT_DAYS, now = localDate() } = {}) {
+  const ledger = loadFamilyLedger(root);
   const records = [];
   for (const [rel, archived] of [['_backlog/_archive/bugs', true], ['_backlog/bugs', false]]) {
     const dir = path.join(root, rel);
     if (!fs.existsSync(dir)) continue;
     for (const name of fs.readdirSync(dir).sort()) {
       if (!name.endsWith('.md') || name === 'README.md') continue;
-      records.push(parseBugRecord(path.join(dir, name), archived));
+      records.push(parseBugRecord(path.join(dir, name), archived, ledger));
     }
   }
 
@@ -199,12 +254,12 @@ export function analyzeBugEscapes(root = repoRoot(), { days = DEFAULT_DAYS, now 
     schema: 'bizsim-escape-rate/1',
     now,
     windowDays: days,
-    all: summarizeRecords(records),
-    recent: summarizeRecords(recentRecords),
+    all: summarizeRecords(records, ledger.families),
+    recent: summarizeRecords(recentRecords, ledger.families),
   };
 }
 
-function formatWindow(label, summary) {
+function formatWindow(label, summary, { showFamilies = false } = {}) {
   const lines = [
     `## ${label}`,
     `- total: ${summary.total} (archived: ${summary.archived}, live: ${summary.live}) | P0/P1: ${summary.p0p1} (${summary.p0p1SharePct}%)`,
@@ -217,6 +272,12 @@ function formatWindow(label, summary) {
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
   if (barriers) lines.push(`- escaped barriers: ${barriers}`);
+  if (showFamilies && summary.families) {
+    lines.push(`- defect families: mapped=${summary.families.mapped} unmapped=${summary.families.unmapped}`);
+    for (const f of summary.families.byFamily) {
+      lines.push(`  - ${f.family}: count=${f.count} open=${f.openCount} status=${f.status} owner=${f.owner} asset=${f.asset}`);
+    }
+  }
   if (summary.topPrefixes.length > 0) {
     lines.push(`- top target suites: ${summary.topPrefixes.map((p) => `${p.prefix}:${p.count}`).join(', ')}`);
   }
@@ -225,23 +286,24 @@ function formatWindow(label, summary) {
 }
 
 /** Format human-readable defect escape attribution report. */
-export function formatEscapeReport(report) {
+export function formatEscapeReport(report, { showFamilies = false } = {}) {
   const lines = [
     `# Defect Escape Attribution Ledger (as of ${report.now})`,
     '',
-    ...formatWindow('All History', report.all),
+    ...formatWindow('All History', report.all, { showFamilies }),
     '',
-    ...formatWindow(`Recent ${report.windowDays} Days`, report.recent),
+    ...formatWindow(`Recent ${report.windowDays} Days`, report.recent, { showFamilies }),
   ];
   return `${lines.join('\n')}\n`;
 }
 
 function parseCliArgs(argv) {
   const normalized = argv[0] === '--' ? argv.slice(1) : argv;
-  const out = { json: false, help: false, days: DEFAULT_DAYS, now: localDate() };
+  const out = { json: false, help: false, families: false, days: DEFAULT_DAYS, now: localDate() };
   for (let i = 0; i < normalized.length; i += 1) {
     const arg = normalized[i];
     if (arg === '--json') out.json = true;
+    else if (arg === '--families') out.families = true;
     else if (arg === '--help' || arg === '-h') out.help = true;
     else if (arg === '--days') {
       const val = Number(normalized[i + 1]);
@@ -272,11 +334,11 @@ export function runCli(argv = process.argv.slice(2), io = { stdout: process.stdo
     return 2;
   }
   if (opts.help) {
-    io.stdout.write('usage: node probes/analyze/escape-rate.mjs [--days <N>] [--now YYYY-MM-DD] [--json]\n');
+    io.stdout.write('usage: node probes/analyze/escape-rate.mjs [--days <N>] [--now YYYY-MM-DD] [--families] [--json]\n');
     return 0;
   }
   const report = analyzeBugEscapes(repoRoot(), { days: opts.days, now: opts.now });
-  io.stdout.write(opts.json ? `${JSON.stringify(report, null, 2)}\n` : formatEscapeReport(report));
+  io.stdout.write(opts.json ? `${JSON.stringify(report, null, 2)}\n` : formatEscapeReport(report, { showFamilies: opts.families }));
   return 0;
 }
 
