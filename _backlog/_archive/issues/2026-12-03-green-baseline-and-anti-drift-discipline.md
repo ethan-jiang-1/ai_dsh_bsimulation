@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-03
 type: Task
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:27eff27d-4fe8-4dd2-ac42-05f2231dae11
+review_note: AC1: pnpm verify --strict-warnings PASS (23 gates, 0 warnings); AC2: pnpm test:coverage + pnpm posttest:coverage PASS (host 96, client 31); AC3: pnpm export-dist + pnpm test:mutants --record-baseline PASS (54/54 killed); AC4: pnpm test:client:whole, pnpm test:page, pnpm probe:eval -- --self-check, pnpm handoff --json PASS; AC5: verify --strict-warnings, pre-push test:coverage parity, archive-change structureFn & settlementNotice, AGENTS/dev-loop landed
 ---
 
 # Issue: 全绿基线回归与防绿转黄/红工程劳动纪律
@@ -115,4 +119,4 @@ type: Task
 
 ## 落地关联
 
-- change: `green-baseline-and-anti-drift` (proposed)
+- change: `green-baseline-and-anti-drift` (archived 2026-12-03)
