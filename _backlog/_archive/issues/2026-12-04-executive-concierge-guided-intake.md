@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-04
 type: Feature
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:f8bfb96a-0ebf-49d9-8850-49813c7d0640
+review_note: AC1: tests/lib/run/ingest.spec.mjs + packages/bizsim-pack/src/lib/ingest*.mjs; AC2: tests/cli/ingest-init.spec.mjs + tests/lib/cockpit/intake-import.spec.mjs; AC3: tests/contracts/cockpit-intake-concierge.spec.mjs + packages/bizsim-pack/src/client/surfaces/intake-actions.mjs; AC4: tests/contracts/cockpit-client.spec.mjs + packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs + packages/bizsim-pack/src/client/dictionaries-en-intake.mjs; AC5: tests/contracts/cockpit-intake-concierge.spec.mjs + packages/bizsim-pack/src/client/surfaces/ambient.mjs + packages/bizsim-pack/src/client/surfaces/quickstart.mjs; AC6: packages/bizsim-pack/presets/lead/preset.patch.yml + packages/bizsim-pack/presets/lead/skills/start/SKILL.md + tests/contracts/presets.spec.mjs + tests/contracts/carrier-consistency.spec.mjs; AC7: tests/contracts/client-modules.spec.mjs + pnpm test:client:whole + runtime/screenshots/concierge-light-1280.png + runtime/screenshots/concierge-dark-1280.png + runtime/screenshots/concierge-narrow-960.png
 ---
 
 # Issue: 面向管理者的商业推演幕僚接待台（Guided Intake UX）与多格式材料安全入库转换
@@ -105,4 +109,4 @@ BizSim 的目标用户是**商业管理者（非 AI / Agent 专家）**，期望
 ## 落地关联
 
 - change: `intake-ingest-and-convert` (archived 2026-12-04)
-- change: `concierge-intake-ui-and-lead-triage` (proposed)
+- change: `concierge-intake-ui-and-lead-triage` (archived 2026-12-04)

@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-03-guided-intake-ux/](2026-12-03-guided-intake-ux/README.md) | 如何在 DSH 空白会话与启动入口清晰传达 BizSim 的商业材料输入契约（PDF/Word/MD/本地子目录/粘贴方案 + 决策问题），通过 UI/UX 防呆设计阻止新用户乱输入并引导正确启动？ | [2026-12-04-executive-concierge-guided-intake.md](../issues/2026-12-04-executive-concierge-guided-intake.md) | [guided-intake-ux.md](2026-12-03-guided-intake-ux/guided-intake-ux.md) + `ux/`（5 方案原型，推荐 E） |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

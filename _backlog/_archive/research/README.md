@@ -59,10 +59,11 @@
 | [bizsim-harness-gap/](bizsim-harness-gap/README.md) · Research program: BizSim-on-DSH vs the old Harness | 旧 Harness 的能力图谱与 BizSim-on-DSH 的差距在哪，按什么顺序补？ | 6 份 | [00-index](../../../docs/00-index.md) | 2026-10-23 |
 | [2026-11-13-test-asset-fence/](2026-11-13-test-asset-fence/README.md) · 测试资产围栏 — 成本分级、真入口与 e2e 政策 | 测试资产该更新/补充/淘汰什么，才能让缺陷主要在快的单元与集成层被抓住？ | 2 份 | [test-hermetic-home](../bugs/BUG-049-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md) | 2026-11-13 |
 
-## Cockpit 与管理者面（16）
+## Cockpit 与管理者面（17）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-03-guided-intake-ux/](2026-12-03-guided-intake-ux/README.md) · 面向管理者的商业推演幕僚接待台（Guided Intake UX）与多格式材料安全入库转换 | 如何在 DSH 空白会话与启动入口清晰传达 BizSim 的商业材料输入契约（Word/PDF/PPT/MD/TXT 与多文件资料文件夹），通过 100% DSH 原生槽位与安全入库转换引导管理者无痛启动？ | 1 份 + `ux/`（5 方案原型，Final Variant E） | [executive-concierge-guided-intake](../issues/2026-12-04-executive-concierge-guided-intake.md)（已结） | 2026-12-04 |
 | [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) · BizSim 决策工作台 UX/UI 深度调研与 DSH 原生能力实验 | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | 3 份 + 交互原型 | [bizsim-decision-studio-and-native-ux](../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)（已结） | 2026-12-02 |
 | [2026-11-26-dsh-native-ux-ui/](2026-11-26-dsh-native-ux-ui/README.md) · DSH 原生能力深挖与 BizSim 体验/UI 跃升 | 如何不魔改 DSH、严格站在 DSH 原生扩展面上，把 BizSim 的体验与 UI 拉高到旗舰级商业决策工作台，并在 DSH 后续版本升级时自然继承宿主能力？ | 4 份 | [cockpit-native-ux-elevation](../issues/2026-11-26-cockpit-native-ux-elevation.md) | 2026-11-26 |
 | [2026-10-23-cockpit-v1/](2026-10-23-cockpit-v1/README.md) · Cockpit v1 evidence — 2026-10-23 | Cockpit v1 的只读投影在真实页面上成立吗？ | 1 份 | [cockpit-v2-decision-surface](../issues/2026-10-23-cockpit-v2-decision-surface.md) | 2026-10-29 |
