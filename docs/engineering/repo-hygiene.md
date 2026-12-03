@@ -94,6 +94,9 @@ the platform default as one branch among several.
 
 - tracked files under local runtime paths (`runtime/`, `runs/`, `.dsh/`,
   `.agents/`, `.pi/`, `node_modules/`, caches);
+- unregistered top-level `runtime/<slot>` targets in `tools/`, `probes/`, `checks/`,
+  or `package.json` (must be listed in `## Runtime slot registry` below), and
+  Chrome profiles defaulting under `runtime/e2e/` instead of `runtime/cache/`;
 - logs, tarballs, `*.tsbuildinfo`, archives (`*.zip`, `*.sqlite`, `*.pdf`, …),
   env files, and credentials;
 - images outside `snapshots/visual/`, `docs/assets/`, `_backlog/`, and the pack
@@ -117,21 +120,59 @@ the pre-commit hook, and pre-push runs the full `pnpm verify` + `pnpm test` +
 `pnpm test:mutants`, so
 the feedback arrives before the remote — not in a later cleanup pass.
 
+## Runtime slot registry
+
+`runtime/` is 100% gitignored (no tracked placeholders or rules live inside it).
+The `hygiene` gate parses the table below as the single source of truth for
+allowed `runtime/<slot>` targets in `tools/`, `probes/`, `checks/`, and
+`package.json`. Never create a new top-level slot or drop ad-hoc scripts directly
+under `runtime/`: route one-off scripts and scratch dirs to `runtime/tmp/<topic>/`,
+browser profiles and caches to `runtime/cache/`, non-default workspaces to
+`runtime/workspaces/<name>/`, and exploration bundles to
+`runtime/explore/<topic>-<YYYY-MM-DD>/`.
+
+| Slot | Class | Owner | Retention |
+|---|---|---|---|
+| `harness-home/` | `persistent` | `tools/dev/env.sh`, `tools/dev/headless.sh` | Never auto-delete (`DSH_HOME`, profiles, sessions, credentials) |
+| `default-bsim-workspace/` | `workspace` | `tools/dev/gui.sh`, `probes/e2e/consistency.mjs` | Never auto-delete (default dev run set) |
+| `smoke-workspace/` | `workspace` | `tools/dev/headless.sh` / smoke runs | Local smoke workspace; never auto-delete if holding cases |
+| `dev-permission-mode` | `persistent` | `tools/dev/env.sh`, `tools/dev/gui.sh`, `tools/dev/headless.sh` | Local host file-policy override; never auto-delete |
+| `gui.state` | `session` | `tools/dev/gui.sh`, `probes/e2e/journey.mjs` | Recorded dev GUI PID/URL; never auto-delete while GUI runs |
+| `gui.log` | `rolling` | `tools/dev/gui.sh` | Dev GUI stdout/stderr log; protected while GUI PID is live |
+| `workspaces/` | `workspace` | `tools/dev/acceptance-setup.mjs`, `probes/e2e/journey.mjs`, `probes/e2e/decision-signedin.mjs` | Non-default workspaces and local fixtures (`acceptance/`, `e2e-operator/`, `e2e-fixtures/`, `page-decision/`); manual delete only |
+| `reports/` | `rolling` | `checks/verify/verify.mjs`, `checks/test/run.mjs`, `checks/mutants/run.mjs`, `tools/evidence/surface.mjs` | Keep failed verify reports + latest 10 successful ones (`pruneReports`) |
+| `logs/` | `rolling` | `tools/dev/run-silent.sh` | Keep recent 7 days (up to 40 newest logs); older logs are safe to prune |
+| `e2e/` | `evidence` | `probes/e2e/*` | Screenshots and JSON reports only (never Chrome profiles); prune uncited runs manually |
+| `evals/` | `evidence` | `probes/eval/run.mjs` | Local L3.5 eval reports; prune older unreferenced runs |
+| `explore/` | `task` | bug-hunt / exploration charters (`<topic>-<YYYY-MM-DD>/`) | Keep `SESSION.md`, `repro/`, `evidence/` while live; `--strip-explore-homes` drops heavy simulated `home/` trees |
+| `cache/` | `disposable` | `probes/e2e/*` (`chrome/*`), local caches | **100% disposable**; safe to wipe whenever no probe is running |
+| `tmp/` | `disposable` | `tools/backlog/prove-red.mjs`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
+| `archive/` | `archive` | manual operator moves | Retired local data moved out of tracked paths; never auto-delete |
+
 ## Reclaiming local runtime
 
-`runtime/e2e/` holds probe screenshots and logs; `runtime/reports/verify/` keeps
-every failed report and the latest ten successful ones (the writer prunes the
-rest). Both are local and gitignored: delete e2e output when no note cites it.
+Chrome profiles belong in `runtime/cache/chrome/`, never inside `runtime/e2e/`.
+`runtime/reports/verify/` keeps every failed report and the latest ten
+successful ones (the writer prunes the rest).
+
+Inspect and reclaim local residue with the repo routine rather than ad-hoc
+`rm -rf`:
+
+```sh
+pnpm runtime:status
+pnpm runtime:clean              # dry-run preview
+pnpm runtime:clean -- --apply   # wipe cache/, stale tmp/ (>7d), and old logs/
+```
+
 The repo's own dev run set is `runtime/default-bsim-workspace/runs/` (gitignored,
-not tracked). Never delete a workspace's `runs/` (product data) or tracked
-`_backlog` evidence; a run or a session log is not dev residue.
+not tracked). Never delete a workspace's `runs/` (product data), `harness-home/`,
+or tracked `_backlog` evidence; a run or a session log is not dev residue.
 
 ## Recovering a local file
 
-The evidence notes stayed; their run residue moved to
-`runtime/evidence-local/` on this machine. A clone will not have it by design —
-regenerate with the probe or with a fresh run. Do not restore it with
-`git add -f`.
+Run residue referenced by older notes stays local under `runtime/` and is not
+tracked. A clone will not have it by design — regenerate with the probe or with
+a fresh run. Do not restore it with `git add -f`.
 
 ## See also
 

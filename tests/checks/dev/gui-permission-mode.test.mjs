@@ -58,10 +58,10 @@ test('the launcher documents the flag, the local file, and the four modes', () =
   assert.match(result.stdout, /danger-full-access/);
 });
 
-test('the persisted mode file lives under the gitignored runtime tree', () => {
+test('the persisted mode file lives under the fully gitignored runtime tree', () => {
   const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
-  assert.match(ignore, /^runtime\/\*$/m, 'runtime/ must stay ignored');
-  assert.match(ignore, /^!runtime\/harness-home\/$/m, 'the tracked dev-home markers stay explicit');
+  assert.match(ignore, /^runtime\/$/m, 'runtime/ must be ignored as a whole');
+  assert.doesNotMatch(ignore, /^!runtime\//m, 'no tracked exceptions inside runtime/');
 });
 
 test('the dev launcher defaults workspace to runtime/default-bsim-workspace instead of repo root', () => {

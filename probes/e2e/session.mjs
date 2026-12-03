@@ -59,7 +59,7 @@ const sessionTitle = flag('--session', null);
 const timeoutMs = Number(flag('--timeout-ms', '180000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
 const chromeBin = flag('--chrome', defaultChrome());
-const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/chrome'));
+const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/cache/chrome/session'));
 const profile = flag('--profile', 'bizsim');
 // An installed (e.g. npm) dsh lets the probe exercise the release build rather
 // than the vendored source launcher. --no-overlays drops the dev-only patches.
@@ -248,6 +248,7 @@ try {
   report.url = url.replace(/token=[^&]+/, 'token=***');
 
   log('starting headless Chrome');
+  fs.mkdirSync(chromeProfile, { recursive: true });
   chrome = spawnGroup(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
     `--user-data-dir=${chromeProfile}`,

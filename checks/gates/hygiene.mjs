@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, git } from './lib.mjs';
+import { exists, git, walk } from './lib.mjs';
 
 const LOCAL_DIRS = [
   /^runtime\//,
@@ -47,18 +47,128 @@ const IMAGE_ALLOWED = [
 ];
 const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/;
 
-// Tracked placeholders: the gitignore keeps these so the local directories
-// exist after a clone. They carry no run data.
-const LOCAL_ALLOWED = new Set([
-  'runtime/README.md',
-  'runtime/harness-home/.gitkeep',
-  'runtime/smoke-workspace/.gitkeep',
-]);
-
 const TEXT = /\.(md|mjs|js|ts|json|jsonl|ya?ml|sh|txt)$/;
+const CODE_FILE = /\.(mjs|js|ts|sh)$/;
 const HOME_PATH = /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\/;
 const SESSION_ID = /session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/;
 const MAX_TRACKED_BYTES = 1024 * 1024;
+const VALID_SLOT_CLASSES = new Set([
+  'persistent', 'workspace', 'session', 'rolling', 'evidence', 'task', 'disposable', 'archive',
+]);
+
+/**
+ * Parse the `## Runtime slot registry` table from `docs/engineering/repo-hygiene.md`.
+ * Fail-closed: missing heading, malformed delimiter, invalid class, or empty
+ * table produces errors instead of silently allowing arbitrary slots.
+ */
+export function parseRuntimeSlots(text) {
+  const lines = String(text ?? '').split('\n');
+  const start = lines.findIndex((line) => /^##\s+Runtime slot registry\s*$/i.test(line.trim()));
+  if (start < 0) return { slots: new Map(), errors: ['docs/engineering/repo-hygiene.md missing "## Runtime slot registry"'] };
+
+  const tableLines = [];
+  let inFence = false;
+  for (const raw of lines.slice(start + 1)) {
+    const trimmed = raw.trim();
+    if (/^(?:`{3,}|~{3,})/.test(trimmed)) { inFence = !inFence; continue; }
+    if (inFence) continue;
+    if (/^##\s+/.test(trimmed)) break;
+    if (trimmed.startsWith('|')) tableLines.push(trimmed);
+    else if (tableLines.length > 0) break;
+  }
+  if (tableLines.length < 3) return { slots: new Map(), errors: ['docs/engineering/repo-hygiene.md runtime slot table is empty or incomplete'] };
+
+  const splitRow = (line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  const header = splitRow(tableLines[0]);
+  const delim = splitRow(tableLines[1]);
+  const expectedHeader = ['Slot', 'Class', 'Owner', 'Retention'];
+  const headerValid = header.length === 4 && expectedHeader.every((col, idx) => header[idx] === col);
+  if (!headerValid || delim.length !== 4 || !delim.every((c) => /^:?-{3,}:?$/.test(c))) {
+    return { slots: new Map(), errors: ['docs/engineering/repo-hygiene.md runtime slot table must have `| Slot | Class | Owner | Retention |`'] };
+  }
+
+  const slots = new Map();
+  const errors = [];
+  for (const rowLine of tableLines.slice(2)) {
+    const cells = splitRow(rowLine);
+    if (cells.length !== 4 || cells.some((c) => c === '')) {
+      errors.push(`docs/engineering/repo-hygiene.md runtime slot row malformed: ${rowLine}`);
+      continue;
+    }
+    const rawSlot = cells[0].replaceAll('`', '').trim();
+    const isDir = rawSlot.endsWith('/');
+    const name = rawSlot.replace(/\/+$/, '');
+    const slotClass = cells[1].replaceAll('`', '').trim();
+    if (!name || name.includes('/')) {
+      errors.push(`docs/engineering/repo-hygiene.md invalid top-level runtime slot name: ${cells[0]}`);
+      continue;
+    }
+    if (!VALID_SLOT_CLASSES.has(slotClass)) {
+      errors.push(`docs/engineering/repo-hygiene.md runtime slot "${name}" has unknown class "${slotClass}"`);
+      continue;
+    }
+    if (slots.has(name)) {
+      errors.push(`docs/engineering/repo-hygiene.md repeats runtime slot "${name}"`);
+      continue;
+    }
+    slots.set(name, { name, isDir, slotClass, owner: cells[2], retention: cells[3] });
+  }
+  if (slots.size === 0) errors.push('docs/engineering/repo-hygiene.md runtime slot table declared zero slots');
+  return { slots, errors };
+}
+
+function scanTextForRuntimeSlots(rel, text, allowedSlots, errors) {
+  const lines = String(text ?? '').split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    for (const match of line.matchAll(/(?:^|[^A-Za-z0-9_.-])runtime\/([A-Za-z0-9._-]+)/g)) {
+      const slot = match[1].replace(/\.+$/, '');
+      if (!slot || allowedSlots.has(slot)) continue;
+      errors.push(`${rel}:${i + 1}: unregistered runtime slot "${slot}" (register in docs/engineering/repo-hygiene.md or use runtime/tmp/, runtime/cache/, runtime/workspaces/)`);
+      break;
+    }
+    if (rel.startsWith('probes/e2e/') && (
+      /--chrome-profile[^\n]*runtime\/e2e\b/.test(line)
+      || /['"]runtime\/e2e['"][^\n]*['"]chrome-/.test(line)
+      || /\bruntime\/e2e\/(?:chrome|replay-chrome)/.test(line)
+    )) {
+      errors.push(`${rel}:${i + 1}: Chrome profiles must default under runtime/cache/chrome/, not runtime/e2e/`);
+    }
+  }
+}
+
+/**
+ * Verify that `tools/`, `probes/`, `checks/`, and `package.json` only target
+ * top-level `runtime/<slot>` directories/files registered in
+ * `docs/engineering/repo-hygiene.md`, and that E2E probes keep Chrome profiles
+ * under `runtime/cache/`.
+ */
+export function runtimeSlotViolations(root, allowedSlots) {
+  const errors = [];
+  for (const dir of ['tools', 'probes', 'checks']) {
+    const files = walk(path.join(root, dir)).filter((file) => CODE_FILE.test(file));
+    if (files.length === 0) {
+      errors.push(`${dir}/: no code files found (a missing or empty scan root must fail, not pass)`);
+      continue;
+    }
+    for (const file of files) {
+      const rel = path.relative(root, file).split(path.sep).join('/');
+      scanTextForRuntimeSlots(rel, fs.readFileSync(file, 'utf8'), allowedSlots, errors);
+    }
+  }
+  const pkgFile = path.join(root, 'package.json');
+  if (exists(pkgFile)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+      for (const [name, script] of Object.entries(pkg.scripts ?? {})) {
+        scanTextForRuntimeSlots(`package.json#scripts.${name}`, String(script), allowedSlots, errors);
+      }
+    } catch {
+      // package.json parse error is already reported by checkHygiene
+    }
+  }
+  return errors;
+}
 
 /**
  * Classify tracked paths. Pure: the caller supplies `git ls-files` output and
@@ -68,7 +178,7 @@ export function hygieneViolations(files, { largeFiles = [] } = {}) {
   const errors = [];
   for (const rel of files) {
     if (rel === 'vendor/dsh') continue; // gitlink, not tracked content
-    if (LOCAL_DIRS.some((re) => re.test(rel)) && !LOCAL_ALLOWED.has(rel)) {
+    if (LOCAL_DIRS.some((re) => re.test(rel))) {
       errors.push(`${rel}: local runtime path must not be tracked`);
     }
     if (BUILD_OUTPUT.some((re) => re.test(rel))) {
@@ -114,7 +224,15 @@ export function checkHygiene(root) {
   const errors = [];
   const warnings = [];
   const guide = path.join(root, 'docs/engineering/repo-hygiene.md');
-  if (!exists(guide)) errors.push('missing docs/engineering/repo-hygiene.md');
+  if (!exists(guide)) {
+    errors.push('missing docs/engineering/repo-hygiene.md');
+  } else {
+    const parsed = parseRuntimeSlots(fs.readFileSync(guide, 'utf8'));
+    errors.push(...parsed.errors);
+    if (parsed.slots.size > 0 && ['tools', 'probes', 'checks'].some((d) => exists(path.join(root, d)))) {
+      errors.push(...runtimeSlotViolations(root, parsed.slots));
+    }
+  }
   const agents = path.join(root, 'AGENTS.md');
   if (!exists(agents) || !fs.readFileSync(agents, 'utf8').includes('Portable by default')) {
     errors.push('AGENTS.md missing "Portable by default" rule');
@@ -140,6 +258,7 @@ export function checkHygiene(root) {
     }
   }
 
+  // Runtime slot checks ran above from docs/engineering/repo-hygiene.md.
   if (!exists(path.join(root, '.git'))) {
     return { ok: errors.length === 0, errors, warnings: ['no .git; tracked-file scan skipped'] };
   }

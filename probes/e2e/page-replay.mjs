@@ -46,7 +46,7 @@ const skipSessionClick = has('--no-session-click');
 const newSession = has('--new-session');
 const explicitHome = flag('--dsh-home', null);
 const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home');
-const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/replay-chrome'));
+const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/cache/chrome/replay'));
 const replayReport = flag('--replay', null);
 if (replayReport) {
   const report = JSON.parse(fs.readFileSync(path.resolve(replayReport), 'utf8'));
@@ -219,6 +219,7 @@ try {
   const url = await waitForServer(server);
   report.url = url.replace(/token=[^&]+/, 'token=***');
 
+  fs.mkdirSync(chromeProfile, { recursive: true });
   chrome = spawnGroup(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
     `--user-data-dir=${chromeProfile}`, `--remote-debugging-port=${cdpPort}`, 'about:blank',

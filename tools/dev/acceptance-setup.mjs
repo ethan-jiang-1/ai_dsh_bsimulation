@@ -27,7 +27,7 @@ const flag = (name, fallback) => {
   return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
 };
 const slug = flag('--slug', 'acceptance');
-const workspace = process.env.BSIM_WORKSPACE ? path.resolve(process.env.BSIM_WORKSPACE) : path.join(ROOT, 'runtime/acceptance-workspace');
+const workspace = process.env.BSIM_WORKSPACE ? path.resolve(process.env.BSIM_WORKSPACE) : path.join(ROOT, 'runtime/workspaces/acceptance');
 fs.mkdirSync(workspace, { recursive: true });
 process.env.BSIM_WORKSPACE = workspace;
 

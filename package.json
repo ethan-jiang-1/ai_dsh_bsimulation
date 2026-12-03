@@ -39,6 +39,8 @@
     "posttest:coverage": "node checks/verify/coverage.mjs && node checks/verify/coverage.mjs --client --lcov runtime/reports/test/lcov.info",
     "posttest:coverage:client": "node checks/verify/coverage.mjs --client",
     "dev:gui": "bash tools/dev/gui.sh",
+    "runtime:status": "node tools/dev/runtime-clean.mjs --status",
+    "runtime:clean": "node tools/dev/runtime-clean.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "build:client": "node tools/build/client.mjs",

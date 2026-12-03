@@ -7,7 +7,13 @@ import { checkDocsLinks } from './docs-links.mjs';
 import { checkDocMaps } from './doc-maps.mjs';
 import { checkDocumentOnly } from './document-only.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
-import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
+import {
+  checkHygiene,
+  hygieneViolations,
+  localMarkdownLinks,
+  parseRuntimeSlots,
+  runtimeSlotViolations,
+} from './hygiene.mjs';
 import { checkLedgerRouting } from './ledger-routing.mjs';
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
@@ -50,6 +56,8 @@ export {
   checkRelease,
   hygieneViolations,
   localMarkdownLinks,
+  parseRuntimeSlots,
+  runtimeSlotViolations,
   distManualProblems,
   releaseViolations,
 };

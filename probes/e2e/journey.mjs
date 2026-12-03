@@ -14,10 +14,10 @@
  *
  * Usage:
  *   node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
- *     --workspace runtime/e2e-operator/project --out runtime/e2e/journey
+ *     --workspace runtime/workspaces/e2e-operator/project --out runtime/e2e/journey
  *
  * The fixtures are created by `--fixtures` from the local
- * `runtime/e2e-fixtures/` set (see `--help`); they are not tracked evidence.
+ * `runtime/workspaces/e2e-fixtures/` set (see `--help`); they are not tracked evidence.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -41,12 +41,12 @@ if (has('--help')) {
   --url <token-url>        GUI URL; defaults to runtime/gui.state's GUI_URL
   --cdp <endpoint>         Chrome DevTools endpoint (default http://127.0.0.1:9333)
   --workspace <dir>        project workspace with the fixture runs
-                           (default runtime/e2e-operator/project)
+                           (default runtime/workspaces/e2e-operator/project)
   --out <dir>              report and screenshots (default runtime/e2e/journey)
   --only <J1,J3>           run a subset
   --strict                 fail on a known defect too
   --fixtures               create the fixture runs under <workspace>/runs from
-                           runtime/e2e-fixtures/ (gitignored; create locally)
+                           runtime/workspaces/e2e-fixtures/ (gitignored; create locally)
   --fixtures-from <dir>    with --fixtures: import the fixture sources from any
                            directory of case bundles (a previous workspace's runs)
                            and derive the blocked fixture through the product CLI
@@ -67,7 +67,7 @@ function guiUrlFromState() {
 
 const url = flag('--url') ?? guiUrlFromState();
 const cdpBase = flag('--cdp', 'http://127.0.0.1:9333');
-const workspace = path.resolve(flag('--workspace', 'runtime/e2e-operator/project'));
+const workspace = path.resolve(flag('--workspace', 'runtime/workspaces/e2e-operator/project'));
 const outDir = path.resolve(flag('--out', 'runtime/e2e/journey'));
 const timeoutMs = Number(flag('--timeout-ms', '20000'));
 const only = new Set((flag('--only', '') || '').split(',').map((value) => value.trim()).filter(Boolean));
@@ -79,10 +79,10 @@ if (!url) {
 
 // ---------------------------------------------------------------------------
 // Fixtures: copy real runs and mutate only the input state each journey needs.
-// The source run set is local and gitignored under runtime/e2e-fixtures/; a
+// The source run set is local and gitignored under runtime/workspaces/e2e-fixtures/; a
 // fresh clone must create its own.
 // ---------------------------------------------------------------------------
-const FIXTURE_ROOT = path.join(ROOT, 'runtime/e2e-fixtures');
+const FIXTURE_ROOT = path.join(ROOT, 'runtime/workspaces/e2e-fixtures');
 function copyDir(from, to) {
   fs.rmSync(to, { recursive: true, force: true });
   fs.cpSync(from, to, { recursive: true });
@@ -143,7 +143,7 @@ function makeFixtures() {
   copyDir(intake, path.join(runs, 'case-notready'));
   fs.rmSync(path.join(runs, 'case-notready/assessment/DECISION.json'), { force: true });
   copyDir(rich, path.join(runs, 'case-symlink'));
-  const outside = path.join(ROOT, 'runtime/e2e-quality/outside');
+  const outside = path.join(ROOT, 'runtime/tmp/e2e-quality/outside');
   fs.mkdirSync(outside, { recursive: true });
   fs.writeFileSync(path.join(outside, 'FINAL.md'), '# OUTSIDE FINAL\n\nThis file lives outside the case.\n');
   fs.rmSync(path.join(runs, 'case-symlink/deliverables'), { recursive: true, force: true });
@@ -829,9 +829,10 @@ const journeys = [
     async run(result) {
       const base = path.join(workspace, 'runs/case-reviewed');
       const dir = path.join(workspace, 'runs/case-brief-symlink');
-      const outside = path.join(ROOT, 'runtime/e2e-quality/brief-outside-journey.json');
+      const outside = path.join(ROOT, 'runtime/tmp/e2e-quality/brief-outside-journey.json');
       fs.rmSync(dir, { recursive: true, force: true });
       fs.cpSync(base, dir, { recursive: true });
+      fs.mkdirSync(path.dirname(outside), { recursive: true });
       fs.copyFileSync(path.join(dir, 'assessment/DECISION.json'), outside);
       fs.rmSync(path.join(dir, 'assessment/DECISION.json'));
       fs.symlinkSync(outside, path.join(dir, 'assessment/DECISION.json'));
@@ -853,7 +854,7 @@ const journeys = [
     id: 'J18',
     name: 'workspace-runs-symlink',
     async run(result) {
-      const ws = path.join(ROOT, 'runtime/e2e-quality/journey-leak-ws');
+      const ws = path.join(ROOT, 'runtime/tmp/e2e-quality/journey-leak-ws');
       fs.rmSync(ws, { recursive: true, force: true });
       fs.mkdirSync(ws, { recursive: true });
       fs.symlinkSync(path.join(workspace, 'runs'), path.join(ws, 'runs'));

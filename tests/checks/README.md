@@ -23,7 +23,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 |---|---|---|
 | `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `escape-rate`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-move`, `backlog-new`, `prove-red` |
-| `dev/` | `tools/dev/` | `dev-headless`, `fresh-start`, `gui-permission-mode`, `run-silent` |
+| `dev/` | `tools/dev/` | `dev-headless`, `fresh-start`, `gui-permission-mode`, `run-silent`, `runtime-clean` |
 | `e2e/` | `probes/e2e/` | `e2e-preflight`, `probe-report`, `probes-ia` |
 | `eval/` | `probes/eval/` | `eval-oracle`, `eval-runner`, `eval-self-check`, `eval-stats` |
 | `gates/` | `checks/gates/` | `baseline-guard`, `complexity`, `dependency-direction`, `document-only`, `framework`, `ledger-routing`, `openspec-flow`, `readme-limitations`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `terms` |

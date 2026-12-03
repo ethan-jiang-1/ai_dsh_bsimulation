@@ -25,7 +25,7 @@ const flag = (name, fallback) => {
   return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
 };
 const home = path.resolve(flag('--dsh-home', path.join(ROOT, 'runtime/harness-home')));
-const workspace = path.resolve(flag('--workspace', path.join(ROOT, 'runtime/page-decision/project')));
+const workspace = path.resolve(flag('--workspace', path.join(ROOT, 'runtime/workspaces/page-decision/project')));
 // Its own output directory: this probe and dsh-page both wrap page-replay, and
 // a shared default would leave one overwritable report.json for two verdicts.
 const out = path.resolve(flag('--out', 'runtime/e2e/decision/replay.png'));

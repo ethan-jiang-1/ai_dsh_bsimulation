@@ -53,6 +53,10 @@
       "lane": "checks",
       "tests": 4
     },
+    "tests/checks/dev/runtime-clean.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
       "tests": 4
@@ -115,7 +119,7 @@
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 49
+      "tests": 50
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",

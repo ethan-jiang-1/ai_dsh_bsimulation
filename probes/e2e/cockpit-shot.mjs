@@ -104,6 +104,7 @@ async function cdpTargets(port_) {
   return response.json();
 }
 
+let profileDir = null;
 try {
   console.log('step: ports');
   if (!(await portFree(port))) throw new Error(`port ${port} busy`);
@@ -122,7 +123,9 @@ try {
   // A fresh profile per run: a reused one restores the previous window, its
   // open BizSim tab, and an already-open sidebar, which makes every selector
   // below depend on the last run instead of on the page.
-  const profileDir = fs.mkdtempSync(path.join(ROOT, 'runtime/e2e', 'chrome-shot-'));
+  const chromeRoot = path.join(ROOT, 'runtime/cache/chrome');
+  fs.mkdirSync(chromeRoot, { recursive: true });
+  profileDir = fs.mkdtempSync(path.join(chromeRoot, 'shot-'));
   const chrome = launch(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
     '--disable-extensions', '--disable-component-extensions-with-background-pages',
@@ -501,4 +504,5 @@ try {
 } finally {
   stopAll();
   clearTimeout(budget);
+  if (profileDir) fs.rmSync(profileDir, { recursive: true, force: true });
 }

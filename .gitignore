@@ -19,14 +19,7 @@ packages/bizsim-pack/lib/
 packages/bizsim-pack/**/*.tsbuildinfo
 
 # Dev home and product run data (never tracked; the repo root is not a workspace)
-runtime/*
-!runtime/README.md
-!runtime/harness-home/
-!runtime/smoke-workspace/
-runtime/harness-home/*
-!runtime/harness-home/.gitkeep
-runtime/smoke-workspace/*
-!runtime/smoke-workspace/.gitkeep
+runtime/
 # A workspace's run set is product data; the dev run set lives under runtime/.
 runs/*
 

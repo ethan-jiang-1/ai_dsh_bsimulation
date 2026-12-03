@@ -37,6 +37,7 @@ bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr +
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory
 pnpm backlog:status / backlog:new / backlog:move / openspec:new / openspec:archive
 pnpm dev:gui / tools/dev/gui.sh --dsh-bin dsh / export-dist / handoff / bsim --help
+pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per docs/engineering/repo-hygiene.md slots
 ```
 
 ## Rules

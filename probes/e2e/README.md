@@ -118,11 +118,11 @@ filed bug.
 
 ```sh
 node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
-  --workspace runtime/e2e-operator/project --out runtime/e2e/journey
+  --workspace runtime/workspaces/e2e-operator/project --out runtime/e2e/journey
 ```
 
 `--fixtures` builds the local fixture runs under `<workspace>/runs` from the
-untracked `runtime/e2e-fixtures/` source set (create it locally; the error names
+untracked `runtime/workspaces/e2e-fixtures/` source set (create it locally; the error names
 the expected directories). This is a controlled observation, not a keyless gate:
 it sends no model turn and writes no run file.
 
@@ -192,7 +192,7 @@ pnpm test:page:decision
 ```
 
 `decision-signedin.mjs` uses a signed-in dev home (`runtime/harness-home` by default) and the
-project workspace `runtime/page-decision/project`; it creates a fixture case,
+project workspace `runtime/workspaces/page-decision/project`; it creates a fixture case,
 opens the real page's BizSim tab, binds the live session to the run, and
 requires the rendered `.bsim-doc` to carry the decision call. It needs provider
 credentials, so it is a controlled observation, never a keyless gate. Pass

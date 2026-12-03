@@ -103,7 +103,9 @@ function writeSession(home, project, caseDir) {
 
 function main() {
   const temporaryRoot = !explicitHome;
-  const root = explicitHome ? path.dirname(path.resolve(explicitHome)) : fs.mkdtempSync(path.join(ROOT, 'runtime/p3a-'));
+  const tmpRoot = path.join(ROOT, 'runtime/tmp');
+  if (temporaryRoot) fs.mkdirSync(tmpRoot, { recursive: true });
+  const root = explicitHome ? path.dirname(path.resolve(explicitHome)) : fs.mkdtempSync(path.join(tmpRoot, 'p3a-'));
   const home = explicitHome ? path.resolve(explicitHome) : path.join(root, 'home');
   const project = explicitWorkspace ? path.resolve(explicitWorkspace) : path.join(root, 'cases');
   const caseDir = path.join(project, 'runs', 'case-fixture');

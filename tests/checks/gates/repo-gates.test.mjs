@@ -18,7 +18,9 @@ import {
   distManualProblems,
   hygieneViolations,
   localMarkdownLinks,
+  parseRuntimeSlots,
   releaseViolations,
+  runtimeSlotViolations,
 } from '../../../checks/gates/index.mjs';
 import { tempDir, tempRoot, write } from '../../helpers/paths.mjs';
 
@@ -516,6 +518,7 @@ test('a missing maintenance scan root is a gate error, not an empty pass', () =>
 test('hygiene gate rejects tracked local data and run residue', () => {
   const errors = hygieneViolations([
     'runs/case-x/state.json',
+    'runtime/README.md',
     'runtime/harness-home/sessions/x.jsonl',
     '_backlog/research/evidence/2026-10-25-check/state.snapshot.json',
     '_backlog/research/evidence/2026-10-25-check/run.log',
@@ -533,6 +536,7 @@ test('hygiene gate rejects tracked local data and run residue', () => {
   ]);
   const joined = errors.join('\n');
   assert.match(joined, /runs\/case-x\/state\.json/);
+  assert.match(joined, /runtime\/README\.md/);
   assert.match(joined, /runtime\/harness-home/);
   assert.match(joined, /state\.snapshot\.json/);
   assert.match(joined, /run\.log/);
@@ -592,6 +596,43 @@ test('hygiene gate finds links into local run data', () => {
   );
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[README](../README.md)'), []);
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[web](https://example.com/runs/x)'), []);
+});
+
+test('hygiene gate parses runtime slot registry from repo-hygiene fail-closed and rejects unregistered slots or e2e chrome defaults', () => {
+  const missingHeading = parseRuntimeSlots('# Repo hygiene\n');
+  assert.ok(missingHeading.errors.length > 0);
+  const emptyTable = parseRuntimeSlots('# Repo hygiene\n\n## Runtime slot registry\n\nno table here\n');
+  assert.ok(emptyTable.errors.length > 0);
+
+  const root = tempRoot();
+  write(root, 'docs/engineering/repo-hygiene.md', [
+    '# Repo hygiene',
+    '',
+    '## Runtime slot registry',
+    '',
+    '| Slot | Class | Owner | Retention |',
+    '|---|---|---|---|',
+    '| `cache/` | `disposable` | `probes/e2e` | wipe |',
+    '| `tmp/` | `disposable` | `tools/backlog` | ttl |',
+    '| `e2e/` | `evidence` | `probes/e2e` | manual |',
+    '',
+  ].join('\n'));
+  write(root, 'tools/dev/ok.mjs', "const dir = 'runtime/tmp/run';\nconst prefix = 'foo-runtime/ignored';\n");
+  write(root, 'probes/e2e/ok.mjs', "const profile = 'runtime/cache/chrome/shot';\n");
+  write(root, 'checks/gates/ok.mjs', "const p = 'runtime/e2e/report.json';\n");
+  write(root, 'package.json', JSON.stringify({ scripts: { ok: 'node tools/dev/ok.mjs' } }));
+
+  const parsed = parseRuntimeSlots(fs.readFileSync(path.join(root, 'docs/engineering/repo-hygiene.md'), 'utf8'));
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(runtimeSlotViolations(root, parsed.slots), []);
+
+  write(root, 'tools/dev/bad.mjs', "const stray = 'runtime/wild-slot/out';\n");
+  write(root, 'probes/e2e/bad.mjs', "const chromeProfile = flag('--chrome-profile', 'runtime/e2e/replay-chrome');\nconst dir = 'runtime/e2e/chrome-shot';\n");
+  write(root, 'package.json', JSON.stringify({ scripts: { bad: 'echo runtime/ad-hoc-script' } }));
+  const bad = runtimeSlotViolations(root, parsed.slots).join('\n');
+  assert.match(bad, /unregistered runtime slot "wild-slot"/);
+  assert.match(bad, /unregistered runtime slot "ad-hoc-script"/);
+  assert.match(bad, /Chrome profiles must default under runtime\/cache\/chrome/);
 });
 
 test('dist manual pins version, tarball name, digest, and host baseline', () => {
