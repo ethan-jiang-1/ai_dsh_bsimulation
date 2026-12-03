@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-03
 severity: P2
 fix: cockpit-ui-state-routing-and-bilingual-copy
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:631155ee-b3b3-4daa-a18f-a6a36a94fcec
+review_note: C7b cockpit-ui-state-routing-and-bilingual-copy verified on 30a41ea0: 170/170 client tests + 126/126 bilingual tests PASS, backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-414: CaseDetailPane omits projectionState(view), mislabeling HTTP 500/corrupt JSON as brief.unreadable and rendering empty brief on no-run

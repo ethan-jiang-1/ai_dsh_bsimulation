@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-02
 severity: P2
 fix: cockpit-ui-state-routing-and-bilingual-copy
+review: agent
+reviewed: 2026-12-03
+reviewer: subagent:631155ee-b3b3-4daa-a18f-a6a36a94fcec
+review_note: C7b cockpit-ui-state-routing-and-bilingual-copy verified on 30a41ea0: 170/170 client tests + 126/126 bilingual tests PASS, 5/5 backlog:prove-red RED->GREEN PASS, verify:fast 21/21 PASS, independent read-only review PASS
 ---
 
 # BUG-352: decision cards render raw protocol ids (candidate_selection, block_disposition) in both locales
@@ -69,7 +73,7 @@ grep -n "DECISION_TYPES = \|DECISION_OPTIONS = " packages/bizsim-pack/src/lib/le
 ```diff
 --- a/packages/bizsim-pack/src/client/dictionaries-zh.mjs
 +++ b/packages/bizsim-pack/src/client/dictionaries-zh.mjs
-@@ -224,6 +224,3 @@
+@@ -226,5 +226,2 @@
        'hitl.review_route': '路线选择',
 -      'hitl.research_approve': '研究批准',
 -      'hitl.block_disposition': '阻塞处置',
