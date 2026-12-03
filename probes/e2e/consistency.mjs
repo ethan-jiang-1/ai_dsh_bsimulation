@@ -208,7 +208,7 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
   return problems;
 }
 
-function judge(runDir) {
+export function judge(runDir) {
   const name = path.basename(runDir);
   let state;
   try {

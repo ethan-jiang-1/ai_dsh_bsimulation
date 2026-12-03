@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,7 @@ import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
+import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 
@@ -708,6 +709,27 @@ test('session-scoped projection reads an empty 200 no-run projection for an unbo
   effectiveDir = runDir;
   const bound = call('/bizsim/projection?session=session-fresh-0002');
   assert.equal(bound.status, 200);
+});
+
+test('consistency probe exits 1 with failing === 1 on tests/fixtures/consistency-known-bad', () => {
+  const res = spawnSync(
+    process.execPath,
+    [
+      path.join(ROOT, 'probes/e2e/consistency.mjs'),
+      '--workspace',
+      path.join(ROOT, 'tests/fixtures/consistency-known-bad'),
+      '--json',
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(res.status, 1, `probe must exit 1 on known-bad workspace; stderr=${res.stderr}`);
+  const report = JSON.parse(res.stdout);
+  assert.equal(report.cases.length, 3);
+  assert.equal(report.failing, 1);
+  const byName = Object.fromEntries(report.cases.map((item) => [item.name, item]));
+  assert.deepEqual(byName['case-clean'].problems, []);
+  assert.deepEqual(byName['case-superseded'].problems, []);
+  assert.ok(byName['case-bad'].problems.length > 0);
 });
 
 

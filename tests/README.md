@@ -16,6 +16,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)); `snapshot-replay.mjs` boots the real host and replays one committed session fixture keylessly |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
+| `fixtures/consistency-known-bad/` | portable 3-case workspace fixture (`case-clean`, `case-superseded`, `case-bad`) proving `probes/e2e/consistency.mjs` flags bad cases (`failing: 1`, `exit 1`) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/session/` | synthetic session-log fixtures that exercise the keyless trace **reader** only (`lead-l1.v4.jsonl`); recorded-session replay input lives in `snapshots/session/`, not here |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |

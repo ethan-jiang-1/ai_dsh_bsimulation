@@ -7,7 +7,10 @@ import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import {
+  defaultBasisRow,
+  defaultDecisionRow,
   freshRun,
+  syncEvidenceHeaders,
   writeAssessment,
   writeBasis,
   writeCandidate,
@@ -406,4 +409,103 @@ test('final gate validates CJK evidence filenames and ignores TBD/TODO inside fe
   fs.writeFileSync(finalPath, unfencedTbd, 'utf8');
   const unfencedRes = runGate(runDir, 'final');
   assert.equal(unfencedRes.ok, false, 'unfenced TBD in FINAL must still fail');
+});
+
+test('metamorphic EN/EUR and ZH/CNY full runs behave identically across frame, basis, sources, assessment, panel, and final gates', () => {
+  const variants = [
+    {
+      label: 'en-EUR',
+      language: 'en',
+      currency: 'EUR',
+      basisUnit: 'EUR/seat/year',
+      objective: 'Decide whether the European annual seat plan holds at 120 EUR.',
+      claim: 'Annual seat pricing holds at 120 EUR.',
+      consensus: 'All three seats agree on conditional approval.',
+      conditions: 'Verify Q3 churn stays below 8 percent.',
+      unanswered: 'Confirm annual enterprise support cap.',
+      finalBody: 'The EUR expansion plan depends on maintaining 120 EUR seat pricing.',
+    },
+    {
+      label: 'zh-CNY',
+      language: 'zh',
+      currency: 'CNY',
+      basisUnit: 'CNY/seat/year',
+      objective: '判断中国区年付席位 120 CNY 方案是否成立。',
+      claim: '席位年费口径可维持在 120 CNY。',
+      consensus: '三席一致有条件支持推进。',
+      conditions: '第三季度核验客户流失率低于 8%。',
+      unanswered: '确认企业大客户交付人天上限。',
+      finalBody: '人民币扩张方案依赖维持 120 CNY 席位定价口径。',
+    },
+  ];
+
+  const resultsByVariant = [];
+  for (const variant of variants) {
+    const runDir = makePanelRun(
+      [['finance', 'conditional'], ['ops', 'conditional'], ['market', 'conditional']],
+      { language: variant.language },
+    );
+    writeFrame(runDir);
+    const goalPath = path.join(runDir, 'frame/GOAL.md');
+    fs.writeFileSync(
+      goalPath,
+      fs.readFileSync(goalPath, 'utf8').replace('Decide whether the plan holds.', variant.objective),
+      'utf8',
+    );
+    appendDecision(runDir, { type: 'frame_run', option: 'confirm' });
+
+    const basisRow = defaultBasisRow('B-001');
+    basisRow[5] = variant.basisUnit;
+    writeBasis(runDir, [basisRow]);
+
+    writeScenarios(runDir);
+    const scenariosPath = path.join(runDir, 'scenarios/SCENARIOS.md');
+    fs.writeFileSync(
+      scenariosPath,
+      fs.readFileSync(scenariosPath, 'utf8').replace('| EUR |', `| ${variant.currency} |`),
+      'utf8',
+    );
+
+    const decisionRow = defaultDecisionRow('D-001');
+    decisionRow[1] = variant.claim;
+    writeAssessment(runDir, [decisionRow]);
+
+    writePanelMd(runDir, {
+      consensus: variant.consensus,
+      dissent: 'none',
+      conditions: variant.conditions,
+      unanswered: variant.unanswered,
+    });
+
+    mutateState(runDir, (s) => { s.phase = 'reviewed'; });
+    appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+    writeFinal(runDir, { body: variant.finalBody });
+    syncEvidenceHeaders(runDir);
+
+    const gates = ['frame', 'basis', 'sources', 'assessment', 'panel', 'final'];
+    const passMatrix = Object.fromEntries(gates.map((gate) => [gate, runGate(runDir, gate)]));
+    for (const gate of gates) {
+      assert.equal(passMatrix[gate].ok, true,
+        `${variant.label} ${gate} gate must pass: ${passMatrix[gate].errors.join('; ')}`);
+    }
+
+    // Inject the same structural defect (placeholder in FINAL ## Red team) into both variants
+    const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+    fs.writeFileSync(
+      finalPath,
+      fs.readFileSync(finalPath, 'utf8').replace('## Red team\n\n', '## Red team\n\nTBD\n\n'),
+      'utf8',
+    );
+    const failFinal = runGate(runDir, 'final');
+    assert.equal(failFinal.ok, false, `${variant.label} must flip final gate to fail when TBD is injected`);
+    resultsByVariant.push({ label: variant.label, passAll: gates.every((g) => passMatrix[g].ok), failFinal: failFinal.ok });
+  }
+
+  assert.deepEqual(
+    resultsByVariant.map(({ passAll, failFinal }) => ({ passAll, failFinal })),
+    [
+      { passAll: true, failFinal: false },
+      { passAll: true, failFinal: false },
+    ],
+  );
 });

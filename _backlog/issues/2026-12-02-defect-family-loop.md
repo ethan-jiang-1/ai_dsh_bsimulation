@@ -127,4 +127,6 @@ type: Task
 ## 落地关联
 
 - change: `probe-evidence-rule` (archived 2026-12-03)
+- change: `family-oracle-pilot` (archived 2026-12-03)
 - AC1: `openspec/methods/bug-fix.md` (Step 8) + `docs/engineering/testing.md` + `openspec/schemas/bizsim/templates/tasks.md` (`openspec:check` + `doc-contract.spec.mjs` + `openspec-flow.test.mjs` 99/99 pass)
+- AC2: `tests/fixtures/consistency-known-bad/` + `tests/lib/cockpit/consistency-oracle.spec.mjs` + `tests/lib/cockpit/cockpit.e2e.mjs` + `tests/lib/evidence/session-log-cost.spec.mjs` + `tests/lib/gates/bilingual-gates.spec.mjs` (64/64 pass)

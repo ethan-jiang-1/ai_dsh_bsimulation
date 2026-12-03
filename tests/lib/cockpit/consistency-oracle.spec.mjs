@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { oracleProblems } from '../../../probes/e2e/consistency.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
+import { BP, ROOT } from '../../helpers/paths.mjs';
 
 function makeRun(name, runType = 'decision_review') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-oracle-'));
@@ -127,4 +127,16 @@ test('the oracle catches stop contradiction, exhausted-at-candidates, PEV/panel 
     process: { refusals: [] },
   });
   assert.ok(revProblems.some((p) => /frame_run|revise|missing.*hitl/i.test(p)), JSON.stringify(revProblems));
+});
+
+test('judge accepts clean/superseded fixture cases and fails case-bad in consistency-known-bad', () => {
+  const runsDir = path.join(ROOT, 'tests/fixtures/consistency-known-bad/runs');
+  const names = fs.readdirSync(runsDir).filter((name) => name.startsWith('case-')).sort();
+  assert.deepEqual(names, ['case-bad', 'case-clean', 'case-superseded']);
+  const judged = Object.fromEntries(names.map((name) => [name, judge(path.join(runsDir, name))]));
+  assert.deepEqual(judged['case-clean'].problems, [], `case-clean must pass: ${JSON.stringify(judged['case-clean'])}`);
+  assert.deepEqual(judged['case-superseded'].problems, [], `case-superseded must pass: ${JSON.stringify(judged['case-superseded'])}`);
+  assert.ok(judged['case-bad'].problems.length > 0, 'case-bad must fail judge()');
+  const failing = names.filter((name) => judged[name].problems.length > 0);
+  assert.deepEqual(failing, ['case-bad']);
 });

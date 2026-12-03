@@ -69,6 +69,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-12-03-family-oracle-pilot` — process-only test/probe pilot (defect-family-loop 2/3): exported `judge` in `probes/e2e/consistency.mjs`, committed portable `tests/fixtures/consistency-known-bad/` (`failing: 1`, `exit 1`) documented in `tests/README.md`, added deterministic `fs.readSync` `N=10` vs `N=100` bounded-read proof in `session-log-cost.spec.mjs`, and added EN/EUR↔ZH/CNY metamorphic 6-gate parity in `bilingual-gates.spec.mjs`. No spec delta.
 - `2026-12-03-probe-evidence-rule` — process-only evidence discipline (defect-family-loop 1/3): added committed `known-bad` probe fixture independence, AC `"X and Y"` conjunction rule, and strict `未执行的检查` reporting across `openspec/methods/bug-fix.md`, `docs/engineering/testing.md`, and `openspec/schemas/bizsim/templates/tasks.md`. No spec delta.
 - `2026-12-03-setup-create-after-preflight` — aligned `setup.mjs` and `tests/cli/setup-boundaries.e2e.mjs` with `platform/deployment::Setup validates the profile and records an installed deployment`: runs read-only `assertWorkspaceBoundary` before touching `home` and defers `assertWorkspace(..., { create: true })` until profile, `dsh-bizsim-pack`, `cli.mjs`, and preset `SKILL.md` preflight checks pass. No spec delta.
 

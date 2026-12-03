@@ -499,3 +499,98 @@ test('v4 parent with no subagent/catalog does not scan workspace bucket while le
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('findWorkspaceSessions keeps fs.readSync bytesRead bounded per large zstd log across N=10 and N=100', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const tailFrame = zlib.zstdCompressSync(crypto.randomBytes(1500 * 1024));
+  const expectedPerLogCap = 256 * 1024; // META_HEAD_BYTES in session-log.mjs
+
+  const measureScan = (decoyCount) => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-read-scale-${decoyCount}-`));
+    const bucketDir = path.join(home, 'sessions', '--shared-workspace--');
+    const decoyLogs = new Set();
+    let totalDecoyFileBytes = 0;
+
+    try {
+      const targetId = `session-target-${decoyCount}`;
+      const targetDir = path.join(bucketDir, targetId);
+      fs.mkdirSync(targetDir, { recursive: true });
+      const targetHead = [
+        { type: 'session', version: 4, id: targetId, cwd: workspace, agentPreset: 'lead' },
+        { type: 'working-directory/change', data: { cwd: runDir } },
+        { type: 'turn/end' },
+      ].map((event) => JSON.stringify(event)).join('\n') + '\n';
+      fs.writeFileSync(path.join(targetDir, 'session.v4.jsonl.zstd'), zlib.zstdCompressSync(Buffer.from(targetHead)));
+
+      for (let i = 0; i < decoyCount; i += 1) {
+        const id = `session-decoy-${decoyCount}-${String(i).padStart(3, '0')}`;
+        const dir = path.join(bucketDir, id);
+        fs.mkdirSync(dir, { recursive: true });
+        const logPath = path.join(dir, 'session.v4.jsonl.zstd');
+        const headFrame = zlib.zstdCompressSync(Buffer.from(
+          `${[
+            { type: 'session', version: 4, id, cwd: `/tmp/unrelated-workspace-${i}` },
+            { type: 'turn/end' },
+          ].map((event) => JSON.stringify(event)).join('\n')}\n`,
+        ));
+        const payload = Buffer.concat([headFrame, tailFrame]);
+        fs.writeFileSync(logPath, payload);
+        decoyLogs.add(logPath);
+        totalDecoyFileBytes += payload.length;
+      }
+
+      const fdToPath = new Map();
+      let decoyBytesRead = 0;
+      let decoyFileReadSyncCalls = 0;
+      const origOpenSync = fs.openSync;
+      const origCloseSync = fs.closeSync;
+      const origReadSync = fs.readSync;
+      const origReadFileSync = fs.readFileSync;
+
+      fs.openSync = function wrappedOpenSync(target, ...rest) {
+        const fd = origOpenSync.call(this, target, ...rest);
+        if (decoyLogs.has(String(target))) fdToPath.set(fd, String(target));
+        return fd;
+      };
+      fs.closeSync = function wrappedCloseSync(fd) {
+        fdToPath.delete(fd);
+        return origCloseSync.call(this, fd);
+      };
+      fs.readSync = function wrappedReadSync(fd, ...rest) {
+        const read = origReadSync.call(this, fd, ...rest);
+        if (fdToPath.has(fd)) decoyBytesRead += read;
+        return read;
+      };
+      fs.readFileSync = function wrappedReadFileSync(target, ...rest) {
+        if (decoyLogs.has(String(target))) decoyFileReadSyncCalls += 1;
+        return origReadFileSync.call(this, target, ...rest);
+      };
+
+      try {
+        const matches = withHome(home, () => findWorkspaceSessions(runDir));
+        assert.deepEqual(matches.map((item) => item.id), [targetId]);
+      } finally {
+        fs.openSync = origOpenSync;
+        fs.closeSync = origCloseSync;
+        fs.readSync = origReadSync;
+        fs.readFileSync = origReadFileSync;
+      }
+
+      return { decoyFileReadSyncCalls, decoyBytesRead, totalDecoyFileBytes, perLogBytes: decoyBytesRead / decoyCount };
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  };
+
+  const small = measureScan(10);
+  const large = measureScan(100);
+  assert.equal(small.decoyFileReadSyncCalls, 0, 'must not call readFileSync on decoy zstd logs');
+  assert.equal(large.decoyFileReadSyncCalls, 0, 'must not call readFileSync on decoy zstd logs');
+  assert.ok(small.perLogBytes <= expectedPerLogCap, `N=10 per-log bytesRead ${small.perLogBytes} exceeded cap ${expectedPerLogCap}`);
+  assert.ok(large.perLogBytes <= expectedPerLogCap, `N=100 per-log bytesRead ${large.perLogBytes} exceeded cap ${expectedPerLogCap}`);
+  assert.ok(large.decoyBytesRead < large.totalDecoyFileBytes * 0.25,
+    `N=100 must skip trailing zstd frames (read=${large.decoyBytesRead} vs fileBytes=${large.totalDecoyFileBytes})`);
+  assert.ok(Math.abs(large.perLogBytes - small.perLogBytes) <= 4096,
+    `per-log read budget must stay O(1) across N=10 (${small.perLogBytes}) and N=100 (${large.perLogBytes})`);
+});
