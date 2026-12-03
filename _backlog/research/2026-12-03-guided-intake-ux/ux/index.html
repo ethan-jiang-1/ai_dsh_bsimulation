@@ -1,0 +1,1877 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BizSim 启动引导与体验原型工作台（5 方案对比 · 含 E 幕僚接待台）</title>
+  <link rel="stylesheet" href="./dsh-shell.css" />
+</head>
+<body data-ds-dark-theme="true">
+  <!--
+    UI Prototype (throwaway, per prototype/UI.md):
+    "Four structurally different guided-intake UI variants (A/B/C/D) for BizSim blank-session Hero,
+     switchable via ?variant=A|B|C|D and the floating bottom bar, rendered inside a faithful DSH shell."
+  -->
+
+  <!-- PROTOTYPE LAB BAR: Simulate real mistake scenarios across all 4 variants -->
+  <div class="proto-lab-bar" id="protoLabBar">
+    <span class="proto-lab-badge">UX PROTOTYPE LAB</span>
+    <span class="proto-lab-label">测试场景：</span>
+    <div class="proto-lab-chips" id="scenarioChips"></div>
+    <div class="proto-lab-right">
+      <button class="proto-chip" id="btnToggleTheme" type="button">切换亮色</button>
+      <button class="proto-chip" id="btnToggleCockpit" type="button">右侧 Cockpit</button>
+      <button class="proto-chip" id="btnOpenCompare" type="button">5 方案对比与 DSH 边界</button>
+    </div>
+  </div>
+
+  <!-- FAITHFUL DSH 3-PANE SHELL -->
+  <div class="dsh-app" id="dshApp">
+    <!-- Left Sidebar -->
+    <aside class="dsh-sidebar">
+      <div class="dsh-sb-brand">
+        <span class="dsh-sb-brand-left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"/>
+            <path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/>
+            <circle cx="12" cy="12" r="1.1" fill="currentColor"/>
+          </svg>
+          <span>BizSim</span>
+        </span>
+        <span class="bsim-muted" title="侧栏折叠">◫</span>
+      </div>
+
+      <button class="dsh-sb-new" type="button" id="btnSidebarNew">+ 新会话</button>
+
+      <div class="dsh-sb-nav-item">
+        <span>◎</span>
+        <span>案件</span>
+        <span class="bsim-muted" style="margin-left:auto;">8</span>
+      </div>
+
+      <div class="dsh-sb-section">
+        <span>工作区</span>
+        <span>⌕  ⊞</span>
+      </div>
+
+      <div class="dsh-sb-ws">
+        <span style="color:var(--dsw-alias-state-business-primary);">📁</span>
+        <span id="sbWorkspaceName">default-bsim-workspace</span>
+      </div>
+      <div class="dsh-sb-session">
+        <span id="sbSessionTitle">新会话</span>
+        <span id="sbSessionTag"></span>
+      </div>
+
+      <div class="dsh-sb-foot">
+        <div><strong>当前原型：</strong><span id="sbVariantName">A</span></div>
+        <div id="sbDshSlotNote">挂载槽位：conversation.input.dock</div>
+      </div>
+    </aside>
+
+    <!-- Center Hero Main Panel -->
+    <main class="dsh-main" id="dropTargetRoot">
+      <div class="dsh-main-topbar">
+        <span id="topbarBreadcrumb">default-bsim-workspace / 新会话</span>
+        <span id="topbarStatusPill"></span>
+      </div>
+
+      <div class="dsh-main-scroll">
+        <div class="dsh-hero-stack">
+          <!-- Shipped BizSim Hero Brand Mark (hidden in Variant E takeover) -->
+          <div class="bsim-hero-head" id="defaultHeroHead">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"/>
+              <path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/>
+              <circle cx="12" cy="12" r="1.1" fill="currentColor"/>
+            </svg>
+            <span>商业推演工作台</span>
+            <span class="bsim-hero-badge">BizSim</span>
+          </div>
+
+          <!-- DSH Hero Workspace & Agent Preset Row -->
+          <div class="dsh-hero-ws-row" id="heroWsRow"></div>
+
+          <!-- Environment / Legacy Case-Rich Guard (appears only in abnormal scenarios) -->
+          <div id="envGuardSlot"></div>
+
+          <!-- ACTIVE VARIANT MOUNT (A / B / C / D / E) -->
+          <div id="variantMount"></div>
+
+          <!-- NATIVE DSH COMPOSER CARD (shown in A, B, D, and in C/E when user switches to free-chat) -->
+          <div id="nativeComposerWrap"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right BizSim Cockpit Panel (context density check) -->
+    <aside class="dsh-cockpit" id="dshCockpit">
+      <div class="dsh-cockpit-head">
+        <span>BizSim 决策简报</span>
+        <span class="bsim-tag bsim-tag--neutral" id="cockpitStateTag">等待立项</span>
+      </div>
+      <div class="dsh-cockpit-body" id="cockpitBody"></div>
+    </aside>
+  </div>
+
+  <!-- FLOATING PROTOTYPE SWITCHER (per prototype/UI.md) -->
+  <div class="proto-switcher" role="navigation" aria-label="原型方案切换">
+    <button class="proto-sw-btn" id="swPrev" type="button" title="上一个方案 (←)">←</button>
+    <div id="swPills" style="display:flex;align-items:center;gap:4px;"></div>
+    <button class="proto-sw-btn" id="swNext" type="button" title="下一个方案 (→)">→</button>
+    <span class="proto-sw-sep"></span>
+    <span class="bsim-mono" style="color:#94a3b8;padding:0 4px;">←/→ 切换</span>
+  </div>
+
+  <!-- MODAL ROOT -->
+  <div id="modalRoot"></div>
+
+  <!-- Hidden real file input so user can even pick real local files -->
+  <input type="file" id="hiddenFileInput" multiple style="display:none" />
+
+<script>
+(function () {
+  'use strict';
+
+  var VARIANTS = [
+    {
+      id: 'A',
+      short: 'A · 双槽准备台',
+      name: 'Variant A：双槽位准备台（Two-Slot Staging Dock）',
+      slot: 'conversation.input.dock（输入框正上方）',
+      fease: '100% 零改 vendor/dsh（需配合 /bizsim/intake/* 轻量预检路由）',
+      summary: '在原生输入框上方并列展示「① 商业材料（文件/目录/粘贴）」与「② 决策问题与档位」，带 0/2→2/2 就绪度指示；不隐藏原生聊天框，结构与速度均衡。'
+    },
+    {
+      id: 'B',
+      short: 'B · 投递优先画布',
+      name: 'Variant B：文件优先投递画布（Document-First Canvas）',
+      slot: 'conversation.input.dock（空态展开画布 → 装料后收折为资料包条）',
+      fease: '100% 零改 vendor/dsh（装料前弱化下方原生框，装料后自动聚焦）',
+      summary: 'NotebookLM 式视觉层级反转：先给大面积投递画布讲清 PDF/Word/MD/本地子目录/无文档速写 4 条路；一旦放入材料立即收折为紧凑「资料包摘要条」并引导提问。'
+    },
+    {
+      id: 'C',
+      short: 'C · 3步防呆向导',
+      name: 'Variant C：3 步防呆向导（Control Poka-Yoke Wizard）',
+      slot: 'conversation.input.dock 接管态（右上角可一键切回自由对话）',
+      fease: '零改 vendor/dsh 可做折叠/接管态，但原生框若完全隐藏需权衡老手习惯',
+      summary: '最强防呆（Control Poka-Yoke）：Step 1 选材料并标注主 BP/补充材料 → Step 2 填拍板问题与约束 → Step 3 预检总览确认启动；缺必要项时显式禁用启动并写明原因。'
+    },
+    {
+      id: 'D',
+      short: 'D · 极简契约护栏',
+      name: 'Variant D：极简契约护栏 + 实时教练（Minimal Coach Rail）',
+      slot: 'conversation.input.dock（单行/双行极简条）',
+      fease: '100% 零改 vendor/dsh，侵入最小、窄屏压力最低',
+      summary: '最大限度保留 DSH 极简对话美学：输入框上方仅放一条紧凑「输入契约条 + 选文件/关联子目录/试跑示例」直达键；用户打字偏离或漏料时，护栏条实时变色给出上下文纠偏。'
+    },
+    {
+      id: 'E',
+      short: 'E · 原生幕僚台 ★',
+      name: 'Variant E（Final）：DSH 原生幕僚接待台（零自造轮子）',
+      slot: 'hero.brand.mark（副标题）+ input.dock（引导带）+ input.left（选资料夹）+ 原生 InputBar / pickDirectory / ui-user-questions',
+      fease: '100% 复用 DSH 原生组件与机制，零改 vendor/dsh，零自定义输入框/上传服务/假弹窗',
+      summary: '完整保留 DSH 原生 InputBar、附件上传轨、@引用、模型切换与原生目录选择器（uiWorkspace.pickDirectory）；空白态用零黑话幕僚引导带承接；只有文档/只有想法/两者齐备三条路均直接由 Lead 走 DSH 原生 ask_user_question 交互卡接住；成品简报复用原生右栏 Cockpit！'
+    }
+  ];
+
+  var SCENARIOS = [
+    { id: 'clean', label: '① 正常空白会话', warn: false },
+    { id: 'onlydoc', label: '② 只有BP没写问题', warn: false },
+    { id: 'blankchat', label: '③ 无材料只说想法', warn: true },
+    { id: 'caserich', label: '④ 痛点：case-rich 残留', warn: true },
+    { id: 'badenv', label: '⑤ 工作区/预设错位', warn: true },
+    { id: 'scannedpdf', label: '⑥ 扫描版 PDF', warn: true },
+    { id: 'excelonly', label: '⑦ 踩坑：单传 Excel', warn: true },
+    { id: 'webfolder', label: '⑧ Web 拖入文件夹', warn: true },
+    { id: 'ready', label: '⑨ 就绪：多文件资料夹已入库', warn: false }
+  ];
+
+  var DEPTH_OPTIONS = [
+    { id: 'auto', label: '智能判断', badge: '推荐', desc: '顾问根据材料完整度与决策风险自动匹配深度' },
+    { id: 'fast', label: '快速评审', badge: '半天内', desc: '直奔核心漏洞与关键判断，适合初筛方向' },
+    { id: 'medium', label: '压力测试', badge: '评审团+红队', desc: '多视角专家独立质询 + 反方攻防，适合重大投入' },
+    { id: 'slow', label: '深度尽调', badge: '含备选方案', desc: '生成对比备选方案并独立复核，适合投委会/董事会拍板' }
+  ];
+
+  var SAMPLE_DIR_FILES = [
+    { id: 'dir-1', name: '华东咖啡拓店商业计划书_v3.docx', ext: 'docx', size: '1.8 MB', kind: 'extract', status: 'extractable', note: 'Word 文档 · 自动转为可读 Markdown（约 18 页）', humanNote: 'Word · 已转可读内容（18 页）', isMain: true, selected: true },
+    { id: 'dir-2', name: '华东拓店路演演示稿.pptx', ext: 'pptx', size: '4.6 MB', kind: 'extract', status: 'extractable', note: 'PPT 演示稿 · 自动提取 22 页正文与演讲备注', humanNote: 'PPT · 已转可读内容（22 页）', isMain: false, selected: true },
+    { id: 'dir-3', name: '竞品调研与选址人流纪要.md', ext: 'md', size: '36 KB', kind: 'native', status: 'native', note: 'Markdown 纯文本 · 原生直读', humanNote: 'MD · 纯文本直读', isMain: false, selected: true },
+    { id: 'dir-4', name: '门店效果图_参考.pdf', ext: 'pdf', size: '12.4 MB', kind: 'scanned', status: 'scanned', note: '疑似纯图扫描件 · 无可选文字层，已跳过并提示', humanNote: '纯图扫描件 · 缺文字层', isMain: false, selected: false }
+  ];
+
+  var QUESTION_SUGGESTIONS = [
+    { tag: '市场扩张', text: '是否应在 Q3 投入 600 万启动华东 8 家直营门店扩张？' },
+    { tag: '定价毛利', text: '将核心套餐提价 15% 是否能在不明显损毁复购率的前提下改善单店回收期？' },
+    { tag: '现金流底线', text: '若客流低于预期 30%，当前现金储备能否撑过 18 个月而不触发资金链断裂？' }
+  ];
+
+  function readVariantFromUrl() {
+    try {
+      var p = new URLSearchParams(window.location.search).get('variant');
+      if (p && ['A', 'B', 'C', 'D', 'E'].indexOf(p.toUpperCase()) >= 0) return p.toUpperCase();
+    } catch (e) {}
+    return 'E';
+  }
+
+  var initialVariant = readVariantFromUrl();
+
+  var state = {
+    variant: initialVariant,
+    scenario: 'clean',
+    dark: true,
+    cockpitOpen: initialVariant !== 'E',
+
+    // Environment state
+    workspace: 'default-bsim-workspace',
+    workspaceBad: false,
+    preset: 'lead',
+    boundCase: null, // e.g., 'case-rich'
+
+    // Intake payload state
+    sourceMode: 'file', // 'file' | 'folder' | 'paste' | 'sketch'
+    folderPath: '',
+    files: [], // { id, name, ext, size, status: 'native'|'extractable'|'scanned'|'unsupported', note, humanNote, isMain }
+    pastedBp: '',
+    question: '',
+    constraint: '',
+    pace: 'auto', // 'auto' | 'fast' | 'medium' | 'slow'
+
+    // Composer / UX state
+    draft: '',
+    webFolderTrapBanner: false,
+    wizardStep: 1,
+    wizardFreeChat: false,
+    dragging: false,
+
+    // Variant E (100% DSH-native Final) state
+    veActiveQuestionCard: false,
+    veSampleBriefInCockpit: false,
+    veInboxRel: '', // e.g., 'runs/_inbox-20261204-a1b2' when external folder copied into workspace
+    veHealedNotice: false,
+    veIdleHint: false,
+    veSampleCups: 150,
+    veSampleCapex: 65,
+
+    // Modals: null | 'dirPicker' | 'sketch' | 'submitPreview' | 'conciergeTurn' | 'sampleBrief' | 'compare'
+    modal: null,
+    sketchDraft: { idea: '', numbers: '', worry: '' },
+    dirDraft: SAMPLE_DIR_FILES.map(function (f) { return Object.assign({}, f); }),
+    lastSubmission: null
+  };
+
+  function hasMaterial() {
+    var usableFiles = state.files.filter(function (f) { return f.status !== 'excel_only' && f.status !== 'unsupported'; });
+    return usableFiles.length > 0 || state.pastedBp.trim().length >= 30 || state.folderPath.trim() !== '' || state.veInboxRel !== '';
+  }
+
+  function hasScannedWarning() {
+    return state.files.some(function (f) { return f.status === 'scanned' || f.status === 'unsupported' || f.status === 'excel_only'; });
+  }
+
+  function effectiveQuestion() {
+    if (state.question.trim()) return state.question.trim();
+    if (state.draft.trim()) return state.draft.trim();
+    return '';
+  }
+
+  function hasQuestion() {
+    return effectiveQuestion().length >= 6;
+  }
+
+  function readinessScore() {
+    return (hasMaterial() ? 1 : 0) + (hasQuestion() ? 1 : 0);
+  }
+
+  function mainBpFile() {
+    var main = state.files.find(function (f) { return f.isMain; });
+    return main || state.files[0] || null;
+  }
+
+  function applyScenario(id) {
+    state.scenario = id;
+    state.workspace = 'default-bsim-workspace';
+    state.workspaceBad = false;
+    state.preset = 'lead';
+    state.boundCase = null;
+    state.sourceMode = 'file';
+    state.folderPath = '';
+    state.files = [];
+    state.pastedBp = '';
+    state.question = '';
+    state.constraint = '';
+    state.draft = '';
+    state.webFolderTrapBanner = false;
+    state.wizardStep = 1;
+    state.wizardFreeChat = false;
+    state.veActiveQuestionCard = false;
+    state.veSampleBriefInCockpit = false;
+    state.veInboxRel = '';
+    state.veHealedNotice = false;
+    state.veIdleHint = false;
+
+    if (id === 'onlydoc') {
+      state.files = [Object.assign({}, SAMPLE_DIR_FILES[0])];
+    } else if (id === 'caserich') {
+      state.boundCase = 'case-rich';
+    } else if (id === 'badenv') {
+      state.workspace = 'default-workspace (DSH通用)';
+      state.workspaceBad = true;
+      state.preset = 'analyst';
+      state.veHealedNotice = true;
+    } else if (id === 'blankchat') {
+      state.draft = '帮我分析一下开个咖啡店，有没有前景？';
+    } else if (id === 'scannedpdf') {
+      state.files = [{
+        id: 'f-scan',
+        name: '2026_咖啡店BP_扫描版.pdf',
+        ext: 'pdf',
+        size: '14.2 MB',
+        status: 'scanned',
+        note: '检测到扫描/纯图 PDF（文字层 < 2%），无法可靠提取数字',
+        humanNote: '纯图扫描件 · 缺文字层',
+        isMain: true
+      }];
+      state.draft = '帮我看看这份商业计划书能不能投';
+      state.question = '帮我看看这份商业计划书能不能投';
+    } else if (id === 'excelonly') {
+      state.files = [{
+        id: 'f-xlsx',
+        name: '2026_门店财务测算表.xlsx',
+        ext: 'xlsx',
+        size: '380 KB',
+        status: 'excel_only',
+        note: 'Excel 表格不作为独立商业计划书输入，请补充 Word / PDF / PPT / MD / TXT 文档',
+        humanNote: '表格文件 · 不能单独作为商业计划书',
+        isMain: true
+      }];
+      state.draft = '帮我看看这个财务表能不能投';
+    } else if (id === 'webfolder') {
+      state.webFolderTrapBanner = true;
+      state.sourceMode = 'folder';
+    } else if (id === 'ready') {
+      state.sourceMode = 'folder';
+      state.folderPath = '~/Documents/华东咖啡拓店资料包';
+      state.veInboxRel = 'runs/_inbox-20261204-a1b2';
+      state.files = SAMPLE_DIR_FILES.filter(function (f) { return f.selected; }).map(function (f) { return Object.assign({}, f); });
+      state.question = '是否应在 Q3 投入 600 万启动华东 8 家直营门店扩张？';
+      state.constraint = '现金储备不低于 200 万，单店回收期 ≤ 18 个月';
+      state.draft = '基于已导入资料包（runs/_inbox-20261204-a1b2/manifest.json）：' + state.question;
+      state.wizardStep = 3;
+    }
+    if (state.variant === 'E') {
+      state.cockpitOpen = id === 'caserich';
+    }
+    render();
+  }
+
+  function setVariant(v) {
+    state.variant = v;
+    state.veActiveQuestionCard = false;
+    state.veIdleHint = false;
+    state.cockpitOpen = v === 'E' ? (Boolean(state.boundCase) || state.veSampleBriefInCockpit) : true;
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.set('variant', v);
+      window.history.replaceState(null, '', u.toString());
+    } catch (e) {}
+    render();
+  }
+
+  function classifyFileName(name, sizeBytes) {
+    var lower = String(name || '').toLowerCase();
+    var ext = lower.indexOf('.') >= 0 ? lower.split('.').pop() : 'txt';
+    var sizeText = sizeBytes ? (sizeBytes > 1048576 ? (sizeBytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(sizeBytes / 1024)) + ' KB') : '128 KB';
+    if (['md', 'txt'].indexOf(ext) >= 0) {
+      return { ext: ext, size: sizeText, status: 'native', note: '纯文本 · 原生直读（无需转换）', humanNote: '纯文本 · 原生直读' };
+    }
+    if (ext === 'pdf') {
+      var looksScan = lower.indexOf('扫描') >= 0 || lower.indexOf('scan') >= 0;
+      return looksScan
+        ? { ext: 'pdf', size: sizeText, status: 'scanned', note: '疑似纯图扫描版 PDF · 缺文字层，建议导出可复制版或补充摘要', humanNote: '纯图扫描件 · 缺文字层' }
+        : { ext: 'pdf', size: sizeText, status: 'extractable', note: 'PDF 文档 · 发送后自动复制进推演空间并提取文字层', humanNote: 'PDF · 自动转为可读内容' };
+    }
+    if (['docx', 'pptx'].indexOf(ext) >= 0) {
+      var kindLabel = ext === 'pptx' ? 'PPT 演示稿' : 'Word 文档';
+      return { ext: ext, size: sizeText, status: 'extractable', note: kindLabel + ' · 自动复制进推演空间并转为结构化 Markdown', humanNote: kindLabel + ' · 自动转为可读内容' };
+    }
+    if (['xlsx', 'xls', 'csv'].indexOf(ext) >= 0) {
+      return { ext: ext, size: sizeText, status: 'excel_only', note: '表格文件不适合单独作为商业计划书，请补充 Word / PDF / PPT / MD / TXT 文档', humanNote: '表格文件 · 不能单独作为商业计划书' };
+    }
+    if (['doc', 'ppt'].indexOf(ext) >= 0) {
+      return { ext: ext, size: sizeText, status: 'unsupported', note: '旧版二进制 Office 格式（.' + ext + '），请先另存为 .' + ext + 'x 或 PDF', humanNote: '旧版格式 · 请另存为 ' + ext + 'x 或 PDF' };
+    }
+    return { ext: ext, size: sizeText, status: 'unsupported', note: '独立文件支持 Word (.docx) / PDF / PPT (.pptx) / MD / TXT', humanNote: '暂不支持此格式作为独立 BP' };
+  }
+
+  function addFileEntry(name, sizeBytes) {
+    var meta = classifyFileName(name, sizeBytes);
+    var entry = Object.assign({
+      id: 'f-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6),
+      name: name,
+      isMain: state.files.length === 0
+    }, meta);
+    state.files.push(entry);
+    state.webFolderTrapBanner = false;
+    state.veIdleHint = false;
+    render();
+  }
+
+  function addSampleBp() {
+    state.files = [
+      { id: 'sample-1', name: '华东精品咖啡8店扩张计划书.docx', ext: 'docx', size: '1.6 MB', status: 'extractable', note: '内置示例 BP · 含营收、单店模型与 36 个月现金流假设', humanNote: '已读懂 · 约 16 页', isMain: true }
+    ];
+    state.question = '是否应在 Q3 投入 600 万启动华东 8 家直营门店扩张？';
+    state.draft = state.question;
+    state.webFolderTrapBanner = false;
+    state.veIdleHint = false;
+    if (state.variant === 'C') state.wizardStep = 2;
+    render();
+  }
+
+  function removeFile(id) {
+    state.files = state.files.filter(function (f) { return f.id !== id; });
+    if (state.files.length && !state.files.some(function (f) { return f.isMain; })) {
+      state.files[0].isMain = true;
+    }
+    render();
+  }
+
+  function setMainFile(id) {
+    state.files.forEach(function (f) { f.isMain = f.id === id; });
+    render();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function statusBadgeHtml(file) {
+    if (file.status === 'native') return '<span class="bsim-tag bsim-tag--success">原生直读</span>';
+    if (file.status === 'extractable') return '<span class="bsim-tag bsim-tag--info">自动提取</span>';
+    if (file.status === 'scanned') return '<span class="bsim-tag bsim-tag--warn">疑似扫描件</span>';
+    return '<span class="bsim-tag bsim-tag--danger">格式受限</span>';
+  }
+
+  function renderFileChips(allowPromoteMain) {
+    if (!state.files.length) return '';
+    return state.files.map(function (f) {
+      var cls = 'bsim-file-chip' + (f.status === 'scanned' || f.status === 'unsupported' ? ' bsim-file-chip--warn' : '') + (f.isMain ? ' bsim-file-chip--main' : '');
+      return '<span class="' + cls + '" title="' + escapeHtml(f.note) + '">' +
+        (f.isMain ? '<span class="bsim-tag bsim-tag--info" style="height:17px;padding:0 5px;">主BP</span>' :
+          (allowPromoteMain ? '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" style="padding:0 4px;font-size:10.5px;" data-action="set-main" data-id="' + f.id + '">设为主BP</button>' : '<span class="bsim-muted">补充</span>')) +
+        '<span>' + escapeHtml(f.name) + '</span>' +
+        '<span class="bsim-muted">' + escapeHtml(f.size) + '</span>' +
+        statusBadgeHtml(f) +
+        '<button class="bsim-file-remove" type="button" data-action="remove-file" data-id="' + f.id + '" title="移除">×</button>' +
+      '</span>';
+    }).join('');
+  }
+
+  function renderScannedOrFolderAlert() {
+    var html = '';
+    if (state.webFolderTrapBanner) {
+      html += '<div class="bsim-env-guard" style="margin-top:4px;">' +
+        '<div class="bsim-env-guard-text"><span>📂</span><span><strong>浏览器拦截了文件夹拖拽</strong> — Web 模式下不能直接拖文件夹，请改用「选择本地资料目录」浏览，或把文件夹路径粘贴进来（完整支持多文件子目录）。</span></div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="open-dir-picker">选择本地资料目录</button>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="dismiss-folder-trap">知道了</button>' +
+        '</div>' +
+      '</div>';
+    }
+    var bad = state.files.find(function (f) { return f.status === 'scanned' || f.status === 'unsupported'; });
+    if (bad) {
+      html += '<div class="bsim-env-guard" style="margin-top:4px;">' +
+        '<div class="bsim-env-guard-text"><span>⚠️</span><span><strong>' + escapeHtml(bad.name) + '</strong>：' + escapeHtml(bad.note) + '</span></div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="open-sketch">补充关键数字摘要</button>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="replace-with-md">换用可读 MD/DOCX</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return html;
+  }
+
+  function triggerSubmit(sourceLabel) {
+    var matOk = hasMaterial();
+    var qOk = hasQuestion();
+    var warnings = [];
+    if (state.workspaceBad) warnings.push('当前位于 DSH 通用默认工作区，推演设置将无法持久化');
+    if (state.preset !== 'lead') warnings.push('当前预设为 ' + state.preset + '，缺少 BizSim Lead 立项工作流');
+    if (state.boundCase) warnings.push('当前空白会话仍绑定在历史案件 ' + state.boundCase + ' 上');
+    if (!matOk) warnings.push('未附带任何商业材料（PDF / DOCX / MD / 子目录 / 粘贴方案）');
+    if (!qOk) warnings.push('未明确单行核心决策问题');
+    if (hasScannedWarning()) warnings.push('存在扫描版 PDF 或受限格式文件，建议先补文字摘要');
+
+    state.lastSubmission = {
+      sourceLabel: sourceLabel,
+      variant: state.variant,
+      ready: matOk && qOk && !state.workspaceBad && state.preset === 'lead' && !state.boundCase,
+      warnings: warnings,
+      mainBp: mainBpFile() ? mainBpFile().name : (state.pastedBp.trim() ? '粘贴的商业方案正文（' + state.pastedBp.trim().length + ' 字）' : '无'),
+      supporting: state.files.filter(function (f) { return !f.isMain; }).map(function (f) { return f.name; }),
+      folderPath: state.folderPath || '—',
+      question: effectiveQuestion() || '（空）',
+      constraint: state.constraint || '（待 H0 补充）',
+      pace: state.pace
+    };
+    state.modal = 'submitPreview';
+    render();
+  }
+
+  /* ==================== VARIANT RENDERERS ==================== */
+
+  function renderVariantA() {
+    var score = readinessScore();
+    var scoreTag = score === 2
+      ? '<span class="bsim-tag bsim-tag--success">就绪 2/2 · 可启动 H0 立项</span>'
+      : (score === 1
+        ? '<span class="bsim-tag bsim-tag--warn">就绪 1/2 · ' + (hasMaterial() ? '还差一句决策问题' : '还差商业材料') + '</span>'
+        : '<span class="bsim-tag bsim-tag--neutral">准备 0/2 · 材料 + 问题</span>');
+
+    var leftBody = '';
+    if (state.sourceMode === 'file') {
+      leftBody =
+        '<div class="va-drop-mini' + (state.dragging ? ' va-drop-mini--drag' : '') + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<span style="font-size:12px;">拖入或选择 BP 文件 <span class="bsim-muted">PDF · Word · MD · Excel · PPT</span></span>' +
+            '<div style="display:flex;gap:5px;">' +
+              '<button class="bsim-btn bsim-btn--sm" data-action="pick-real-file">选择文件…</button>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="add-mock-docx">+ 模拟 Word</button>' +
+            '</div>' +
+          '</div>' +
+          (state.files.length ? '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;">' + renderFileChips(true) + '</div>' : '<div class="bsim-muted">支持一次选多份；系统会自动区分主 BP（SRC-1）与补充资料（SRC-2..N）</div>') +
+        '</div>';
+    } else if (state.sourceMode === 'folder') {
+      leftBody =
+        '<div class="va-drop-mini">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<span style="font-size:12px;">关联本地多文件资料子目录（BP + 财报 + 调研）</span>' +
+            '<button class="bsim-btn bsim-btn--accent-outline bsim-btn--sm" data-action="open-dir-picker">浏览本地目录…</button>' +
+          '</div>' +
+          (state.folderPath
+            ? '<div class="bsim-mono" style="color:var(--dsw-alias-state-business-primary);">📁 ' + escapeHtml(state.folderPath) + '（已选 ' + state.files.length + ' 份）</div>'
+            : '<div class="bsim-muted">Web 端拖文件夹会被浏览器拦截，用「浏览本地目录」或直接粘贴路径即可读取整目录。</div>') +
+          (state.files.length ? '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + renderFileChips(true) + '</div>' : '') +
+        '</div>';
+    } else {
+      leftBody =
+        '<textarea class="va-input" rows="3" data-bind="pastedBp" placeholder="直接粘贴商业计划摘要、核心商业模式、营收/成本数字与现状（至少 30 字）…">' + escapeHtml(state.pastedBp) + '</textarea>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+          '<span class="bsim-muted">已输入 ' + state.pastedBp.trim().length + ' 字</span>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="open-sketch">没写文档？用 3 问速写模板 →</button>' +
+        '</div>';
+    }
+
+    return '<section class="va-dock" aria-label="双槽位准备台">' +
+      '<div class="va-head">' +
+        '<div class="va-head-left">' +
+          '<span>启动商业推演 · 准备两项输入</span>' +
+          scoreTag +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="load-sample">试跑示例 BP</button>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="open-sketch">无文档速写</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="va-grid">' +
+        '<div class="va-col">' +
+          '<div class="va-col-title">' +
+            '<span><span class="bsim-dot ' + (hasMaterial() ? 'bsim-dot--ok' : 'bsim-dot--idle') + '"></span> ① 商业材料（必填）</span>' +
+            '<div class="va-tabs">' +
+              '<button class="va-tab' + (state.sourceMode === 'file' ? ' va-tab--active' : '') + '" data-action="set-source-mode" data-mode="file">单/多文件</button>' +
+              '<button class="va-tab' + (state.sourceMode === 'folder' ? ' va-tab--active' : '') + '" data-action="set-source-mode" data-mode="folder">资料子目录</button>' +
+              '<button class="va-tab' + (state.sourceMode === 'paste' ? ' va-tab--active' : '') + '" data-action="set-source-mode" data-mode="paste">粘贴正文</button>' +
+            '</div>' +
+          '</div>' +
+          leftBody +
+          renderScannedOrFolderAlert() +
+        '</div>' +
+        '<div class="va-col">' +
+          '<div class="va-col-title">' +
+            '<span><span class="bsim-dot ' + (hasQuestion() ? 'bsim-dot--ok' : 'bsim-dot--idle') + '"></span> ② 你要拍板的问题（必填）</span>' +
+            '<span class="bsim-muted">单行清晰问题</span>' +
+          '</div>' +
+          '<input class="va-input" type="text" data-bind="question" value="' + escapeHtml(state.question) + '" placeholder="例如：是否应在 Q3 投入 600 万启动华东扩张？" />' +
+          '<div class="va-pills">' +
+            QUESTION_SUGGESTIONS.map(function (q, idx) {
+              return '<button class="va-pill" type="button" data-action="pick-question" data-idx="' + idx + '">' + escapeHtml(q.tag) + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;">' +
+            '<span class="bsim-muted">产出：决策简报 + 专家评审 + What-If</span>' +
+            '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="submit-intake"' + (readinessScore() < 2 ? ' title="尚缺必要项，点击可查看防呆校验"' : '') + '>装入并开始推演 →</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderVariantB() {
+    var matReady = hasMaterial();
+    if (!matReady) {
+      return '<section class="vb-canvas' + (state.dragging ? ' vb-canvas--drag' : '') + '" aria-label="商业资料投递画布">' +
+        '<div class="vb-lead">' +
+          '<h2>先放入你要推敲的商业材料</h2>' +
+          '<div class="bsim-muted">BizSim 不是闲聊问答框——放入商业计划、财务测算或项目资料后，Lead 会基于证据做情景模拟、红队质疑与专家评审。</div>' +
+        '</div>' +
+        '<div class="vb-entry-grid">' +
+          '<button class="vb-entry-card" type="button" data-action="pick-real-file">' +
+            '<span class="vb-entry-icon">📄</span>' +
+            '<span class="vb-entry-title">PDF / Word / PPT / Excel</span>' +
+            '<span class="vb-entry-desc">拖拽或点选单/多份外部文档，系统自动预检并提取文本层</span>' +
+          '</button>' +
+          '<button class="vb-entry-card" type="button" data-action="add-mock-md">' +
+            '<span class="vb-entry-icon">📝</span>' +
+            '<span class="vb-entry-title">Markdown / 纯文本</span>' +
+            '<span class="vb-entry-desc">原生无损直读，最适合精准引用数据与条款（推荐）</span>' +
+          '</button>' +
+          '<button class="vb-entry-card" type="button" data-action="open-dir-picker">' +
+            '<span class="vb-entry-icon">📁</span>' +
+            '<span class="vb-entry-title">本地资料子目录</span>' +
+            '<span class="vb-entry-desc">浏览包含 BP + 财务表 + 调研的整个文件夹（Web 同样可用）</span>' +
+          '</button>' +
+          '<button class="vb-entry-card" type="button" data-action="open-sketch">' +
+            '<span class="vb-entry-icon">✏️</span>' +
+            '<span class="vb-entry-title">还没有现成文档</span>' +
+            '<span class="vb-entry-desc">粘贴方案正文，或用 3 个问题快速生成可推演商业摘要</span>' +
+          '</button>' +
+        '</div>' +
+        renderScannedOrFolderAlert() +
+        (state.draft.trim() && !matReady
+          ? '<div class="bsim-env-guard">' +
+              '<div class="bsim-env-guard-text"><span>💡</span><span>检测到你在下方输入了想法，但<strong>还没有任何商业材料</strong>。直接发送会导致推演缺少依据。</span></div>' +
+              '<div style="display:flex;gap:6px;"><button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="open-sketch">用 3 问补全摘要</button><button class="bsim-btn bsim-btn--sm" data-action="load-sample">先用示例 BP</button></div>' +
+            '</div>'
+          : '') +
+        '<div class="vb-footer-note">' +
+          '<span>提示：支持将任意单个文件直接拖入本窗口 · 仅在你的本地工作区运行</span>' +
+          '<button class="bsim-btn bsim-btn--accent-outline bsim-btn--sm" type="button" data-action="load-sample">没有手头材料？加载示例 BP 体验 →</button>' +
+        '</div>' +
+      '</section>';
+    }
+
+    // Collapsed Source Pack Bar once material is loaded!
+    return '<section class="vb-pack" aria-label="已装入资料包">' +
+      '<div class="vb-pack-head">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<span class="bsim-tag bsim-tag--success">✓ 资料包已装入</span>' +
+          (state.folderPath ? '<span class="bsim-mono">📁 ' + escapeHtml(state.folderPath) + '</span>' : '') +
+          (state.pastedBp.trim() ? '<span class="bsim-tag bsim-tag--neutral">粘贴方案 · ' + state.pastedBp.trim().length + ' 字</span>' : '') +
+        '</div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="pick-real-file">+ 追加文件</button>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="open-dir-picker">换目录</button>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="clear-materials">清空重选</button>' +
+        '</div>' +
+      '</div>' +
+      (state.files.length ? '<div class="vb-pack-list">' + renderFileChips(true) + '</div>' : '') +
+      renderScannedOrFolderAlert() +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:0.5px solid var(--dsw-alias-border-l1);">' +
+        '<span style="font-size:12px;">' + (hasQuestion() ? '🟢 <strong>材料与问题均已齐备</strong>，按下方发送键即启动 H0 立项确认。' : '👉 <strong>下一步：</strong>在下方输入框写一句你想拍板的决策问题（或点选右方快捷问题）：') + '</span>' +
+        (!hasQuestion() ? '<div class="va-pills">' + QUESTION_SUGGESTIONS.map(function (q, idx) {
+          return '<button class="va-pill" type="button" data-action="pick-question" data-idx="' + idx + '">' + escapeHtml(q.tag) + '</button>';
+        }).join('') + '</div>' : '') +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderVariantC() {
+    if (state.wizardFreeChat) {
+      return '<div class="vd-rail">' +
+        '<div class="vd-top">' +
+          '<span style="font-size:12px;">当前为<strong>老手自由对话模式</strong>（请确保消息内含 BP 附件/路径与核心决策问题）</span>' +
+          '<button class="bsim-btn bsim-btn--accent-outline bsim-btn--sm" data-action="toggle-wizard-free">切回 3 步防呆向导</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var step = state.wizardStep;
+    var matOk = hasMaterial();
+    var qOk = hasQuestion();
+    var bodyHtml = '';
+
+    if (step === 1) {
+      bodyHtml =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div><strong>第 1 步：指定本次推演的商业材料</strong><div class="bsim-muted">先选定来源，避免对话中途找不到资料或误读二进制文件</div></div>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="load-sample">加载示例 BP</button>' +
+        '</div>' +
+        '<div class="vc-source-grid">' +
+          '<button class="vc-source-opt' + (state.sourceMode === 'file' ? ' vc-source-opt--active' : '') + '" data-action="wizard-pick-source" data-mode="file">' +
+            '<strong>📄 上传外部文档（单/多文件）</strong>' +
+            '<span class="bsim-muted">支持 PDF / Word / PPT / Excel / Markdown / TXT</span>' +
+          '</button>' +
+          '<button class="vc-source-opt' + (state.sourceMode === 'folder' ? ' vc-source-opt--active' : '') + '" data-action="wizard-pick-source" data-mode="folder">' +
+            '<strong>📁 关联本地资料子目录（Data Room）</strong>' +
+            '<span class="bsim-muted">指定含多份资料的文件夹，勾选主 BP 与补充材料</span>' +
+          '</button>' +
+          '<button class="vc-source-opt' + (state.sourceMode === 'paste' ? ' vc-source-opt--active' : '') + '" data-action="wizard-pick-source" data-mode="paste">' +
+            '<strong>📋 直接粘贴商业方案正文</strong>' +
+            '<span class="bsim-muted">适合已有大纲、飞书/Notion 文本直接粘贴</span>' +
+          '</button>' +
+          '<button class="vc-source-opt' + (state.sourceMode === 'sketch' ? ' vc-source-opt--active' : '') + '" data-action="open-sketch">' +
+            '<strong>🧭 没有现成文档 · 3 问速写</strong>' +
+            '<span class="bsim-muted">用 30 秒填商业模式 / 核心数字 / 最大顾虑，自动成稿</span>' +
+          '</button>' +
+        '</div>' +
+        (state.sourceMode === 'paste'
+          ? '<textarea class="va-input" rows="4" data-bind="pastedBp" placeholder="在此粘贴商业计划正文（至少 30 字）…">' + escapeHtml(state.pastedBp) + '</textarea>'
+          : '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              (state.sourceMode === 'folder'
+                ? '<button class="bsim-btn bsim-btn--accent-outline" data-action="open-dir-picker">📁 选择并勾选子目录文件…</button>'
+                : '<button class="bsim-btn bsim-btn--accent-outline" data-action="pick-real-file">📄 选择本机文件…</button><button class="bsim-btn" data-action="add-mock-docx">+ 模拟添加 BP.docx</button><button class="bsim-btn" data-action="add-mock-scan">+ 模拟扫描版 PDF</button>') +
+            '</div>') +
+        (state.files.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + renderFileChips(true) + '</div>' : '') +
+        renderScannedOrFolderAlert();
+    } else if (step === 2) {
+      bodyHtml =
+        '<div><strong>第 2 步：明确你想拍板的决策问题</strong><div class="bsim-muted">BizSim 会围绕这 1 句话构建情景、红队反驳与决策建议</div></div>' +
+        '<input class="va-input" type="text" data-bind="question" value="' + escapeHtml(state.question) + '" placeholder="单行决策问题，例如：是否应在 Q3 投入 600 万启动华东扩张？" />' +
+        '<div class="va-pills">' +
+          '<span class="bsim-muted" style="align-self:center;">常见模板：</span>' +
+          QUESTION_SUGGESTIONS.map(function (q, idx) {
+            return '<button class="va-pill" type="button" data-action="pick-question" data-idx="' + idx + '">' + escapeHtml(q.tag) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+          '<label style="display:grid;gap:4px;font-size:12px;"><span>核心底线 / 约束（可选）</span>' +
+            '<input class="va-input" type="text" data-bind="constraint" value="' + escapeHtml(state.constraint) + '" placeholder="如：现金储备≥200万，回收期≤18个月" /></label>' +
+          '<label style="display:grid;gap:4px;font-size:12px;"><span>推演档位</span>' +
+            '<select class="va-input" data-bind="pace">' +
+              '<option value="auto"' + (state.pace === 'auto' ? ' selected' : '') + '>自动（由 Lead 按 BP 复杂度判断）</option>' +
+              '<option value="fast"' + (state.pace === 'fast' ? ' selected' : '') + '>快速评审（直接出判断）</option>' +
+              '<option value="medium"' + (state.pace === 'medium' ? ' selected' : '') + '>压力测试（含评审团 + 红队）</option>' +
+              '<option value="slow"' + (state.pace === 'slow' ? ' selected' : '') + '>决策评审（含候选方案 + 独立验证）</option>' +
+            '</select></label>' +
+        '</div>';
+    } else {
+      var allGreen = matOk && qOk && !state.workspaceBad && state.preset === 'lead' && !state.boundCase;
+      bodyHtml =
+        '<div><strong>第 3 步：启动前防呆预检</strong><div class="bsim-muted">确认交给 Lead 的结构化简报包无缺失，点击后立即生成 H0 立项卡</div></div>' +
+        '<div class="vc-check-list">' +
+          '<div class="vc-check-row"><span>① 运行环境（工作区 / 角色预设）</span>' +
+            (!state.workspaceBad && state.preset === 'lead' && !state.boundCase
+              ? '<span class="bsim-tag bsim-tag--success">通过 · ' + escapeHtml(state.workspace) + ' / lead</span>'
+              : '<span class="bsim-tag bsim-tag--warn">需先在顶部一键修复</span>') +
+          '</div>' +
+          '<div class="vc-check-row"><span>② 主商业材料（SRC-1）</span>' +
+            (matOk
+              ? '<span class="bsim-tag bsim-tag--success">' + escapeHtml(mainBpFile() ? mainBpFile().name : '粘贴正文 ' + state.pastedBp.trim().length + ' 字') + '</span>'
+              : '<span class="bsim-tag bsim-tag--danger">缺失 · 请返回第 1 步添加</span>') +
+          '</div>' +
+          '<div class="vc-check-row"><span>③ 补充材料（SRC-2..N）</span>' +
+            '<span class="bsim-muted">' + (state.files.length > 1 ? (state.files.length - 1) + ' 份补充文件' : '无（单份主 BP 即可）') + '</span>' +
+          '</div>' +
+          '<div class="vc-check-row"><span>④ 核心决策问题</span>' +
+            (qOk
+              ? '<span class="bsim-tag bsim-tag--success" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(effectiveQuestion()) + '</span>'
+              : '<span class="bsim-tag bsim-tag--danger">缺失 · 请返回第 2 步填写</span>') +
+          '</div>' +
+          '<div class="vc-check-row"><span>⑤ 格式可读性</span>' +
+            (hasScannedWarning()
+              ? '<span class="bsim-tag bsim-tag--warn">含扫描件 / 受限格式（建议补文字摘要）</span>'
+              : '<span class="bsim-tag bsim-tag--success">全部可读 / 可自动提取</span>') +
+          '</div>' +
+        '</div>' +
+        (allGreen ? '' : '<div class="bsim-muted" style="color:var(--dsw-alias-state-warn-label);">防呆保护已生效：请先补齐红色/黄色检查项再启动，避免推演中途卡死。</div>');
+    }
+
+    var canStart = matOk && qOk && !state.workspaceBad && state.preset === 'lead' && !state.boundCase;
+    return '<section class="vc-wizard" aria-label="3 步防呆向导">' +
+      '<div class="vc-stepper">' +
+        '<div class="vc-steps">' +
+          '<button class="vc-step-btn' + (step === 1 ? ' vc-step-btn--active' : (matOk ? ' vc-step-btn--done' : '')) + '" data-action="wizard-step" data-step="1">' + (matOk ? '✓' : '1') + ' 商业材料</button>' +
+          '<span class="bsim-muted">→</span>' +
+          '<button class="vc-step-btn' + (step === 2 ? ' vc-step-btn--active' : (qOk ? ' vc-step-btn--done' : '')) + '" data-action="wizard-step" data-step="2">' + (qOk ? '✓' : '2') + ' 决策问题</button>' +
+          '<span class="bsim-muted">→</span>' +
+          '<button class="vc-step-btn' + (step === 3 ? ' vc-step-btn--active' : '') + '" data-action="wizard-step" data-step="3">3 预检启动</button>' +
+        '</div>' +
+        '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="toggle-wizard-free">老手：直接自由对话</button>' +
+      '</div>' +
+      '<div class="vc-body">' + bodyHtml + '</div>' +
+      '<div class="vc-foot">' +
+        '<div>' + (step > 1 ? '<button class="bsim-btn" data-action="wizard-step" data-step="' + (step - 1) + '">← 上一步</button>' : '<span class="bsim-muted">防呆模式：未满足最低输入时锁定启动</span>') + '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          (step < 3
+            ? '<button class="bsim-btn bsim-btn--primary" data-action="wizard-step" data-step="' + (step + 1) + '"' + (step === 1 && !matOk ? ' disabled title="请先选择或粘贴至少一份商业材料"' : '') + '>下一步 →</button>'
+            : '<button class="bsim-btn bsim-btn--primary" data-action="submit-intake"' + (!canStart ? ' disabled title="存在未通过的防呆检查项"' : '') + '>确认并启动推演 →</button>') +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderVariantD() {
+    var matOk = hasMaterial();
+    var qOk = hasQuestion();
+    var typedWithoutMaterial = state.draft.trim().length > 0 && !matOk;
+    var matWithoutQuestion = matOk && !qOk;
+
+    var railCls = 'vd-rail';
+    if (typedWithoutMaterial || hasScannedWarning() || state.webFolderTrapBanner) railCls += ' vd-rail--warn';
+    else if (matOk && qOk) railCls += ' vd-rail--ready';
+
+    var coachHtml = '';
+    if (typedWithoutMaterial) {
+      coachHtml = '<div class="vd-coach-row">' +
+        '<span>⚠️ <strong>未检测到商业材料</strong> — 仅凭一句话无法可靠测算，建议附 BP 文件/目录，或用 30 秒补全关键数字。</span>' +
+        '<div style="display:flex;gap:5px;">' +
+          '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="open-sketch">3 问速写摘要</button>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="pick-real-file">附 BP 文件</button>' +
+        '</div>' +
+      '</div>';
+    } else if (matWithoutQuestion) {
+      coachHtml = '<div class="vd-coach-row">' +
+        '<span>💡 <strong>已收到材料</strong>，还差一句想拍板的问题（否则 Lead 只能猜测你想评估什么）：</span>' +
+        '<div class="va-pills">' + QUESTION_SUGGESTIONS.map(function (q, idx) {
+          return '<button class="va-pill" type="button" data-action="pick-question" data-idx="' + idx + '">' + escapeHtml(q.tag) + '</button>';
+        }).join('') + '</div>' +
+      '</div>';
+    } else if (matOk && qOk && !hasScannedWarning()) {
+      coachHtml = '<div class="vd-coach-row">' +
+        '<span>✓ <strong>材料与决策问题已就绪</strong> — 发送后 Lead 会先出示 H0 立项确认卡，确认后再正式开跑。</span>' +
+        '<span class="bsim-muted">' + (state.folderPath ? '📁 ' + escapeHtml(state.folderPath) : state.files.length + ' 份材料') + '</span>' +
+      '</div>';
+    }
+
+    return '<section class="' + railCls + '" aria-label="极简输入契约护栏">' +
+      '<div class="vd-top">' +
+        '<div class="vd-contract">' +
+          '<span class="bsim-tag ' + (matOk ? 'bsim-tag--success' : 'bsim-tag--neutral') + '">' + (matOk ? '✓' : '①') + ' 商业材料</span>' +
+          '<span class="bsim-muted">+</span>' +
+          '<span class="bsim-tag ' + (qOk ? 'bsim-tag--success' : 'bsim-tag--neutral') + '">' + (qOk ? '✓' : '②') + ' 决策问题</span>' +
+          '<span class="bsim-muted">支持 PDF · Word · MD · Excel · 本地子目录</span>' +
+        '</div>' +
+        '<div class="vd-actions">' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="pick-real-file">+ 选文件</button>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="open-dir-picker">📁 关联子目录</button>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="open-sketch">无文档速写</button>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="load-sample">试跑示例</button>' +
+        '</div>' +
+      '</div>' +
+      (state.files.length ? '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + renderFileChips(false) + '</div>' : '') +
+      coachHtml +
+      renderScannedOrFolderAlert() +
+    '</section>';
+  }
+
+  function veCtaMeta() {
+    var mat = hasMaterial();
+    var q = hasQuestion();
+    if (mat && q) return { mode: 'full', label: '材料与问题已就绪 — 按发送键即开始推演' };
+    if (mat && !q) return { mode: 'doc_only', label: '已收到材料 — 直接按发送也行，顾问读完后会用原生选择卡给你 3 个拍板切入点' };
+    if (!mat && q) return { mode: 'idea_only', label: '没带文档也能直接发 — 顾问会用原生问答卡先问 3 个大白话问题帮你理清数字' };
+    return { mode: 'empty', label: '单份计划书（Word / PDF / PPT / MD / TXT）直接拖进窗口 · 多份文件组成内容请点「导入资料文件夹」' };
+  }
+
+  function renderNativeFileCards() {
+    if (!state.files.length) return '';
+    return state.files.map(function (f) {
+      var warn = f.status === 'scanned' || f.status === 'unsupported' || f.status === 'excel_only';
+      var sub = f.status === 'excel_only'
+        ? (f.size + ' · 表格不能单独作为 BP')
+        : (f.status === 'scanned'
+          ? (f.size + ' · 疑似纯图扫描件')
+          : (f.status === 'extractable'
+            ? (f.size + ' · 自动转可读内容并复制进推演空间')
+            : (f.size + ' · 纯文本直读')));
+      return '<div class="dsh-file-card' + (warn ? ' dsh-file-card--warn' : '') + '" title="' + escapeHtml(f.humanNote || f.note) + '">' +
+        '<span>' + (warn ? '⚠️' : '📄') + '</span>' +
+        '<div class="dsh-file-card-meta">' +
+          '<span class="dsh-file-card-name">' + escapeHtml(f.name) + '</span>' +
+          '<span class="dsh-file-card-sub">' + escapeHtml(sub) + '</span>' +
+        '</div>' +
+        '<button class="bsim-file-remove" type="button" data-action="remove-file" data-id="' + f.id + '" title="移除">×</button>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderVeNativeDockInner() {
+    if (state.webFolderTrapBanner) {
+      return '<div class="ve-native-dock ve-native-dock--info">' +
+        '<div class="ve-native-dock-row">' +
+          '<span class="ve-native-cue"><span>📁</span><span><strong>浏览器限制直接拖拽文件夹</strong> — 点右侧用 DSH 原生目录选择器导入整个资料文件夹（自动安全复制到推演空间，不改原文件）</span></span>' +
+          '<div class="ve-native-chips">' +
+            '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="open-dir-picker">导入资料文件夹</button>' +
+            '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="dismiss-folder-trap">收起</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var excelFile = state.files.find(function (f) { return f.status === 'excel_only'; });
+    if (excelFile) {
+      return '<div class="ve-native-dock ve-native-dock--warn">' +
+        '<div class="ve-native-dock-row">' +
+          '<span class="ve-native-cue"><span>📊</span><span><strong>' + escapeHtml(excelFile.name) + '</strong> 是纯表格，缺少商业背景与逻辑叙述，不能单独作为商业计划书。请补一份 <strong>Word / PDF / PPT / MD / TXT</strong> 计划书，或直接打字说明项目情况。</span></span>' +
+          '<div class="ve-native-chips">' +
+            '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="replace-with-md">换一份 Word 计划书</button>' +
+            '<button class="bsim-btn bsim-btn--sm" data-action="ve-fill-nodoc">改用口述起步</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var bad = state.files.find(function (f) { return f.status === 'scanned' || f.status === 'unsupported'; });
+    if (bad) {
+      return '<div class="ve-native-dock ve-native-dock--warn">' +
+        '<div class="ve-native-dock-row">' +
+          '<span class="ve-native-cue"><span>💡</span><span><strong>' + escapeHtml(bad.name) + '</strong> 看起来是纯图扫描件（缺少可选文字层），建议导出可编辑 PDF/Word，或发送后顺手补几行核心数字。</span></span>' +
+          '<div class="ve-native-chips">' +
+            '<button class="bsim-btn bsim-btn--sm" data-action="replace-with-md">换一份可编辑版</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var inboxBanner = state.veInboxRel
+      ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;border-radius:10px;background:var(--dsw-alias-bg-base);border:0.5px solid var(--dsw-alias-border-l2);font-size:11.5px;">' +
+          '<span>✅ <strong>多文件资料夹已安全复制到推演空间</strong>（<code class="bsim-mono">' + escapeHtml(state.veInboxRel) + '/</code>，原目录不受影响）：Word×1 · PPT×1 · MD×1 已转为可读内容，1 份纯图 PDF 已跳过提示</span>' +
+          '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="clear-materials">清空重选</button>' +
+        '</div>'
+      : '';
+
+    var cta = veCtaMeta();
+    var dockCls = 've-native-dock' + (cta.mode === 'doc_only' || cta.mode === 'full' ? ' ve-native-dock--info' : '');
+    return '<div class="' + dockCls + '">' +
+      '<div class="ve-native-dock-row">' +
+        '<span class="ve-native-cue">' +
+          '<span class="bsim-dot ' + (cta.mode === 'empty' ? 'bsim-dot--info' : 'bsim-dot--ok') + '"></span>' +
+          '<span>' + escapeHtml(cta.label) + '</span>' +
+        '</span>' +
+        (state.veIdleHint ? '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="load-sample">一键装入示例项目</button>' : '') +
+      '</div>' +
+      inboxBanner +
+      '<div class="ve-native-chips">' +
+        '<button class="ve-native-chip" type="button" data-action="open-dir-picker">📁 导入资料文件夹（多文件）</button>' +
+        '<button class="ve-native-chip" type="button" data-action="ve-fill-nodoc">💬 还没写文档？</button>' +
+        '<button class="ve-native-chip" type="button" data-action="load-sample">⚡ 用示例项目体验</button>' +
+        '<button class="ve-native-chip ve-native-chip--subtle" type="button" data-action="ve-open-cockpit-sample">👀 看一份成品简报（原生右栏）</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderDshNativeQuestionCard() {
+    var cta = veCtaMeta();
+    if (cta.mode === 'doc_only') {
+      var docName = mainBpFile() ? mainBpFile().name : '你的商业材料';
+      return '<section class="dsh-uq-card" aria-label="DSH 原生 ask_user_question 交互卡">' +
+        '<div class="dsh-uq-head">' +
+          '<span class="dsh-uq-title">我已将《' + escapeHtml(docName) + '》复制到推演空间并转为可读内容，你想先围绕哪个问题拍板？</span>' +
+          '<span class="bsim-tag bsim-tag--info">DSH 原生 ui-user-questions 卡片</span>' +
+        '</div>' +
+        '<div class="dsh-uq-lead">材料里最关键的分歧在单店回本速度和 600 万现金安全垫。点选下面任意一个切入点，或直接在底部写你的问题：</div>' +
+        '<div class="dsh-uq-options">' +
+          QUESTION_SUGGESTIONS.map(function (q, idx) {
+            return '<button class="dsh-uq-opt" type="button" data-action="ve-pick-angle" data-idx="' + idx + '">' +
+              '<div><div style="font-weight:600;font-size:12.5px;">' + (idx + 1) + '. ' + escapeHtml(q.tag) + (idx === 0 ? ' <span class="bsim-tag bsim-tag--info" style="height:17px;margin-left:4px;">推荐</span>' : '') + '</div>' +
+              '<div class="bsim-muted" style="margin-top:2px;">' + escapeHtml(q.text) + '</div></div>' +
+              '<span class="bsim-muted">选择 →</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="dsh-uq-foot">' +
+          '<span class="bsim-muted">原生机制：Lead 调 ask_user_question 自动接管 conversation.composer，零自定义前端弹窗</span>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="ve-close-uq">← 返回空白态继续体验</button>' +
+        '</div>' +
+      '</section>';
+    }
+
+    if (cta.mode === 'idea_only') {
+      return '<section class="dsh-uq-card" aria-label="DSH 原生 ask_user_question 交互卡">' +
+        '<div class="dsh-uq-head">' +
+          '<span class="dsh-uq-title">已接住你的想法——不用先写长文档，先对齐这 3 项数字即可开算</span>' +
+          '<span class="bsim-tag bsim-tag--success">DSH 原生 ui-user-questions 卡片</span>' +
+        '</div>' +
+        '<div class="dsh-uq-lead">围绕「<strong>' + escapeHtml(effectiveQuestion()) + '</strong>」，你可以快速补几行数字，或者直接让我先按行业基准粗算一版：</div>' +
+        '<div class="vc-check-list">' +
+          '<div class="vc-check-row"><span>1. 计划投入多少资金？期望多久回本？</span><span class="bsim-muted">如 65 万 / 18 个月</span></div>' +
+          '<div class="vc-check-row"><span>2. 客群、客单价和大致毛利率是多少？</span><span class="bsim-muted">如 26 元 / 72%</span></div>' +
+          '<div class="vc-check-row"><span>3. 房租与人工这类月固定成本大概多少？</span><span class="bsim-muted">如 5.2 万/月</span></div>' +
+        '</div>' +
+        '<div class="dsh-uq-foot">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="ve-apply-benchmark">按行业基准先粗算一版（标注有界假设）</button>' +
+            '<button class="bsim-btn bsim-btn--sm" data-action="ve-close-uq">← 返回空白态</button>' +
+          '</div>' +
+          '<span class="bsim-muted">Lead 首轮暂不启动长时 Goal，问清后再立项</span>' +
+        '</div>' +
+      '</section>';
+    }
+
+    return '<section class="dsh-uq-card" aria-label="DSH 原生推演方案确认卡">' +
+      '<div class="dsh-uq-head">' +
+        '<span class="dsh-uq-title">✓ 请用 5 秒确认本次商业推演方案</span>' +
+        '<span class="bsim-tag bsim-tag--success">DSH 原生 ui-user-questions · 人话确认卡</span>' +
+      '</div>' +
+      '<div class="vc-check-list">' +
+        '<div class="vc-check-row"><span class="bsim-muted">本次拍板问题</span><strong style="text-align:right;max-width:420px;">' + escapeHtml(effectiveQuestion()) + '</strong></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">商业材料</span><span>' + escapeHtml(mainBpFile() ? mainBpFile().name + (state.files.length > 1 ? ' + ' + (state.files.length - 1) + ' 份补充参考' : '') : (state.folderPath || '方案摘要')) + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">推演深度</span><span>' + escapeHtml(state.pace === 'auto' ? '智能判断（压力测试 · 专家团 + 红队）' : state.pace) + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">你将拿到</span><span>一页纸决策简报 + 专家反方质疑 + 原生 What-If 试算</span></div>' +
+      '</div>' +
+      '<div class="dsh-uq-foot">' +
+        '<div style="display:flex;gap:6px;">' +
+          '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="ve-open-cockpit-sample">确认并查看成品简报效果 →</button>' +
+          '<button class="bsim-btn bsim-btn--sm" data-action="ve-close-uq">← 返回空白态</button>' +
+        '</div>' +
+        '<span class="bsim-muted">底层照常记录 H0 与 BP 冻结，面向管理者零内部黑话</span>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderVariantE() {
+    var topHtml =
+      '<div class="ve-hero">' +
+        '<div class="ve-hero-title">' +
+          '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+            '<circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"/>' +
+            '<path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/>' +
+            '<circle cx="12" cy="12" r="1.1" fill="currentColor"/>' +
+          '</svg>' +
+          '<span>商业推演顾问</span>' +
+          '<span class="bsim-hero-badge">BizSim</span>' +
+        '</div>' +
+        '<p class="ve-hero-sub">拖入一份商业计划（Word / PDF / PPT / MD / TXT），或导入包含多份材料的资料文件夹——帮你算清账、找漏洞、出决策简报。</p>' +
+      '</div>';
+
+    if (state.boundCase) {
+      return topHtml +
+        '<div class="ve-history-card">' +
+          '<div class="ve-history-head">' +
+            '<div>' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">' +
+                '<span class="bsim-tag bsim-tag--warn">正在查看历史案件 · 有条件进入</span>' +
+                '<span class="bsim-muted">右侧原生 Cockpit 已展开完整简报</span>' +
+              '</div>' +
+              '<h2 class="ve-history-title">华东 8 店直营扩张可行性评估（' + escapeHtml(state.boundCase) + '）</h2>' +
+              '<div class="bsim-muted">修复截图痛点：历史只读会话不再用进度条盖住新建引导，直接分流为查看历史或开启全新推演。</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ve-history-actions">' +
+            '<button class="ve-cta" type="button" data-action="fix-env">+ 开启全新商业推演</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var envHealHtml = '';
+    if (state.workspaceBad || state.preset !== 'lead') {
+      envHealHtml = '<div class="ve-heal-toast">' +
+        '<span>🛡️ <strong>当前不在 BizSim 专属推演空间</strong>（点击一键自动切回默认空间与推演顾问，无需手动配置）</span>' +
+        '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="fix-env">一键准备好推演空间</button>' +
+      '</div>';
+    } else if (state.veHealedNotice) {
+      envHealHtml = '<div class="ve-heal-toast">' +
+        '<span>✓ <strong>已自动切回 BizSim 专属推演空间</strong>（复用已有默认空间与 lead 预设）</span>' +
+        '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="ve-dismiss-healed">知道了</button>' +
+      '</div>';
+    }
+
+    if (state.veActiveQuestionCard) {
+      return topHtml + envHealHtml;
+    }
+
+    return topHtml + envHealHtml + '<div id="veNativeDockSlot">' + renderVeNativeDockInner() + '</div>';
+  }
+
+  /* ==================== NATIVE COMPOSER & SHELL RENDERERS ==================== */
+
+  function renderHeroWsRow() {
+    var wsCls = 'dsh-chip' + (state.workspaceBad ? ' dsh-chip--warn' : '');
+    var presetCls = 'dsh-chip' + (state.preset !== 'lead' ? ' dsh-chip--warn' : '');
+    return '<div class="dsh-hero-ws-left">' +
+        '<button class="' + wsCls + '" type="button" data-action="fix-env">📁 ' + escapeHtml(state.workspace) + ' ▾</button>' +
+        '<button class="' + presetCls + '" type="button" data-action="fix-env">🧭 预设：' + escapeHtml(state.preset) + ' ▾</button>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        '<span class="bsim-muted">conversation.hero.options 槽位：</span>' +
+        '<span class="bsim-tag bsim-tag--neutral">档位 · ' + escapeHtml(state.pace === 'auto' ? '自动' : state.pace) + '</span>' +
+      '</div>';
+  }
+
+  function renderEnvGuard() {
+    var items = [];
+    if (state.boundCase) {
+      items.push(
+        '<div class="bsim-env-guard">' +
+          '<div class="bsim-env-guard-text">' +
+            '<span>🧭</span>' +
+            '<span><strong>当前「新会话」仍绑定在历史案件 <code>' + escapeHtml(state.boundCase) + '</code> 上</strong>（复现截图痛点：这会导致顶部被历史进度条占满、新建引导被遮蔽）。</span>' +
+          '</div>' +
+          '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="fix-env">开启全新空白推演</button>' +
+        '</div>'
+      );
+    }
+    if (state.workspaceBad || state.preset !== 'lead') {
+      items.push(
+        '<div class="bsim-env-guard">' +
+          '<div class="bsim-env-guard-text">' +
+            '<span>🛡️</span>' +
+            '<span><strong>启动环境未就绪：</strong>' +
+              (state.workspaceBad ? '当前在 DSH 通用默认工作区（无法保存 BizSim 设置）；' : '') +
+              (state.preset !== 'lead' ? '当前预设是内部子角色 <code>' + escapeHtml(state.preset) + '</code>（非主控 <code>lead</code>）。' : '') +
+            '</span>' +
+          '</div>' +
+          '<button class="bsim-btn bsim-btn--primary bsim-btn--sm" data-action="fix-env">一键切回 BizSim 工作区 + Lead</button>' +
+        '</div>'
+      );
+    }
+    return items.join('');
+  }
+
+  function renderNativeComposer() {
+    if (state.variant === 'E' && state.boundCase) {
+      return '';
+    }
+    if (state.variant === 'E' && state.veActiveQuestionCard) {
+      return renderDshNativeQuestionCard();
+    }
+    if (state.variant === 'C' && !state.wizardFreeChat) {
+      return '<div style="text-align:center;font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding-top:4px;">' +
+        '原生 DSH 输入框在向导模式下已折叠（保留草稿态）· 如需直接聊天可点右上角「老手：直接自由对话」' +
+      '</div>';
+    }
+
+    var isE = state.variant === 'E';
+    var dim = state.variant === 'B' && !hasMaterial();
+    var showAttachInComposer = (isE || (state.variant !== 'A' && state.variant !== 'B' && state.variant !== 'D')) && state.files.length > 0;
+    var placeholder = isE
+      ? '描述你想要构建的内容, / 调用指令（DSH 原生输入框 · 支持直接拖入文件或 @引用）'
+      : '描述你想要构建的内容, / 调用指令（DSH 原生占位符 · 零改 vendor/dsh 时无法覆盖）';
+
+    var composerHtml =
+      '<div class="dsh-composer' + (dim ? ' dsh-composer--dim' : '') + (state.dragging ? ' dsh-composer--drag' : '') + '" style="position:relative;">' +
+        (isE && state.dragging ? '<div class="dsh-drop-overlay"><span>📄 松手上传至 DSH 原生附件轨</span><span style="font-size:12px;font-weight:400;">原生 ui-attachment DropOverlay · 独立计划书支持 Word / PDF / PPT / MD / TXT</span></div>' : '') +
+        (showAttachInComposer ? '<div class="dsh-composer-attachments">' + (isE ? renderNativeFileCards() : renderFileChips(false)) + '</div>' : '') +
+        '<textarea id="nativeDraftInput" data-bind="draft" placeholder="' + escapeHtml(placeholder) + '">' + escapeHtml(state.draft) + '</textarea>' +
+        '<div class="dsh-composer-toolbar">' +
+          '<div class="dsh-composer-tools-left">' +
+            '<button class="dsh-plus-btn" type="button" data-action="pick-real-file" title="DSH 原生 + 按钮（+ → 文件 上传文档）">+</button>' +
+            '<button class="dsh-tool-pill" type="button">🛡️ 完全权限 ▾</button>' +
+            '<button class="dsh-tool-pill" type="button">⚙️ 设置 · ' + escapeHtml(state.pace === 'auto' ? '自动' : state.pace) + '</button>' +
+            (isE ? '<button class="dsh-tool-pill" type="button" data-action="open-dir-picker" title="conversation.input.left 原生扩展：选目录并自动安全复制到推演空间">📁 导入资料文件夹</button>' : '') +
+          '</div>' +
+          '<div class="dsh-composer-tools-right">' +
+            '<button class="dsh-tool-pill" type="button">DeepSeek Reasoner ▾</button>' +
+            '<button class="dsh-send-btn" type="button" data-action="' + (isE ? 've-submit' : 'submit-intake') + '" title="' + (isE ? '发送（进入 DSH 原生顾问回复/交互卡）' : '发送并查看提交校验') + '">↑</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    if (isE) {
+      composerHtml += '<div class="vd-below-strip">' +
+        '<span>🔒 外部文档/文件夹会自动复制到本推演空间并转换（防越界、不改原文件）· 单文件支持 Word / PDF / PPT / MD / TXT</span>' +
+        '<span>产出：决策简报 · 专家团 · What-If</span>' +
+      '</div>';
+    } else if (state.variant === 'D') {
+      composerHtml += '<div class="vd-below-strip">' +
+        '<span>小贴士：单个文件可直接拖入窗口；多文件子目录请点上方「关联子目录」或在输入框粘贴目录路径</span>' +
+        '<span>产出：决策简报 · 独立评审 · What-If</span>' +
+      '</div>';
+    }
+    return composerHtml;
+  }
+
+  function renderCockpit() {
+    var tag = document.getElementById('cockpitStateTag');
+    var body = document.getElementById('cockpitBody');
+    if (state.boundCase || (state.variant === 'E' && state.veSampleBriefInCockpit)) {
+      var cups = state.veSampleCups;
+      var capex = state.veSampleCapex;
+      var monthlyProfit = Math.round((cups * 26 * 30 * 0.72 - 52000) / 1000) / 10;
+      var payback = monthlyProfit > 0.5 ? (capex / monthlyProfit).toFixed(1) : '> 36';
+      var cashBuffer = Math.round(600 - capex * 8 + monthlyProfit * 8 * 6);
+      var cashTone = cashBuffer >= 200 ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-error-primary)';
+
+      tag.textContent = state.boundCase ? '历史只读：' + state.boundCase : '示例成品 · 原生右栏';
+      tag.className = 'bsim-tag bsim-tag--warn';
+      body.innerHTML =
+        '<div class="ve-brief-hero" style="padding:10px 12px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+            '<span class="bsim-tag bsim-tag--warn">建议：有条件进入</span>' +
+            (state.veSampleBriefInCockpit ? '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="ve-close-cockpit-sample">收起</button>' : '') +
+          '</div>' +
+          '<div style="font-size:12px;line-height:1.5;margin-top:4px;">先开 3 家样板店验证客流，达标再放行余下 5 店，可将 18 个月最大亏损收敛 62%。</div>' +
+        '</div>' +
+        '<div class="ve-slider-box" style="padding:10px 12px;">' +
+          '<div style="font-weight:600;font-size:12px;">🎛️ 原生 Decision Studio What-If（只读试算）</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            '<div class="ve-kpi" style="padding:7px 8px;"><span class="ve-kpi-label">回本周期</span><span class="ve-kpi-val" style="font-size:14px;">' + payback + ' 月</span></div>' +
+            '<div class="ve-kpi" style="padding:7px 8px;"><span class="ve-kpi-label">现金安全垫</span><span class="ve-kpi-val" style="font-size:14px;color:' + cashTone + ';">' + cashBuffer + ' 万</span></div>' +
+          '</div>' +
+          '<label class="ve-slider-row"><span style="display:flex;justify-content:space-between;"><span>日均杯量</span><strong>' + cups + ' 杯</strong></span>' +
+            '<input type="range" min="90" max="240" step="5" value="' + cups + '" data-sample-slider="cups" /></label>' +
+          '<label class="ve-slider-row"><span style="display:flex;justify-content:space-between;"><span>单店投资</span><strong>' + capex + ' 万</strong></span>' +
+            '<input type="range" min="45" max="95" step="5" value="' + capex + '" data-sample-slider="capex" /></label>' +
+        '</div>' +
+        '<div class="va-drop-mini">' +
+          '<div style="font-weight:600;font-size:12px;">专家评审团（3 席独立意见）</div>' +
+          '<div class="bsim-muted">• 财务席位（有条件）：3 个月免租期列为硬条件</div>' +
+          '<div class="bsim-muted">• 运营席位（支持）：早高峰月卡模型成立</div>' +
+          '<div class="bsim-muted">• 红队反方（止损预警）：竞品 9.9 元补贴战会击穿盈亏线</div>' +
+        '</div>' +
+        '<div class="bsim-muted">直接复用 BizSim 已有原生 Decision Studio 右栏，零影子组件。</div>';
+      return;
+    }
+
+    var score = readinessScore();
+    tag.textContent = score === 2 ? '材料就绪 · 待启动' : '等待输入 (' + score + '/2)';
+    tag.className = 'bsim-tag ' + (score === 2 ? 'bsim-tag--success' : 'bsim-tag--neutral');
+
+    body.innerHTML =
+      '<div class="va-drop-mini">' +
+        '<div style="font-weight:600;margin-bottom:2px;">实时状态监测（Prototype State）</div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">当前方案</span><span class="bsim-mono">Variant ' + state.variant + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">商业材料</span><span>' + (hasMaterial() ? '✓ ' + (state.files.length ? state.files.length + ' 份文件' : '粘贴正文') : '未提供') + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">资料子目录</span><span class="bsim-mono">' + escapeHtml(state.folderPath || '—') + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">决策问题</span><span>' + (hasQuestion() ? '✓ 已明确' : '未明确') + '</span></div>' +
+        '<div class="vc-check-row"><span class="bsim-muted">扫描/格式告警</span><span>' + (hasScannedWarning() ? '⚠️ 有' : '无') + '</span></div>' +
+      '</div>' +
+      '<div class="va-drop-mini">' +
+        '<div style="font-weight:600;margin-bottom:2px;">BizSim 推演将产出</div>' +
+        '<div class="bsim-muted">1. H0 立项确认卡（确认目标、成功标准与约束）</div>' +
+        '<div class="bsim-muted">2. 证据基准（BASIS）与情景推演</div>' +
+        '<div class="bsim-muted">3. 独立专家评审团 + 红队反方意见</div>' +
+        '<div class="bsim-muted">4. 一页纸决策简报 FINAL + What-If 试算器</div>' +
+      '</div>';
+  }
+
+  /* ==================== MODALS ==================== */
+
+  function renderModal() {
+    var root = document.getElementById('modalRoot');
+    if (!state.modal) { root.innerHTML = ''; return; }
+
+    if (state.modal === 'dirPicker') {
+      var isE = state.variant === 'E';
+      if (isE) {
+        root.innerHTML =
+          '<div class="modal-backdrop" data-action="close-modal">' +
+            '<div class="modal-card" onclick="event.stopPropagation()">' +
+              '<div class="modal-head">' +
+                '<span>📁 选择项目资料文件夹（DSH 原生 uiWorkspace.pickDirectory）</span>' +
+                '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+              '</div>' +
+              '<div class="bsim-muted">直接复用 DSH 原生目录选择器（Web Miller 分栏 / Desktop 系统弹窗）。确认后系统会自动将目录内 <strong>Word / PDF / PPT / MD / TXT</strong> 安全复制到本工作区 <code>runs/_inbox-*/</code> 并转为可读 Markdown（不改原文件、Agent 全程零越界）。</div>' +
+              '<input class="va-input bsim-mono" type="text" value="~/Documents/华东咖啡拓店资料包" readonly />' +
+              '<div class="dsh-miller">' +
+                '<div class="dsh-miller-col">' +
+                  '<div class="dsh-miller-item"><span>📁 Desktop</span><span>›</span></div>' +
+                  '<div class="dsh-miller-item dsh-miller-item--active"><span>📁 Documents</span><span>›</span></div>' +
+                  '<div class="dsh-miller-item"><span>📁 Downloads</span><span>›</span></div>' +
+                '</div>' +
+                '<div class="dsh-miller-col">' +
+                  '<div class="dsh-miller-item dsh-miller-item--active"><span>📁 华东咖啡拓店资料包</span><span>✓</span></div>' +
+                  '<div class="dsh-miller-item"><span class="bsim-muted" style="padding-left:12px;">📄 华东咖啡拓店商业计划书_v3.docx</span></div>' +
+                  '<div class="dsh-miller-item"><span class="bsim-muted" style="padding-left:12px;">📽️ 华东拓店路演演示稿.pptx</span></div>' +
+                  '<div class="dsh-miller-item"><span class="bsim-muted" style="padding-left:12px;">📝 竞品调研与选址人流纪要.md</span></div>' +
+                  '<div class="dsh-miller-item"><span class="bsim-muted" style="padding-left:12px;">⚠️ 门店效果图_参考.pdf（纯图将提示跳过）</span></div>' +
+                '</div>' +
+              '</div>' +
+              '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+                '<button class="bsim-btn" data-action="close-modal">取消</button>' +
+                '<button class="bsim-btn bsim-btn--primary" data-action="ve-confirm-native-dir">导入并安全复制到推演空间</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        return;
+      }
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>📁 选择本地资料子目录（Web & Desktop 通用）</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            '<div class="bsim-muted">基于 DSH 公开 API <code>ctx.uiWorkspace.listDirectory</code> + BizSim 预检路由：自动识别文本层与扫描件，允许指定主 BP（SRC-1）与补充材料（SRC-2..N）。</div>' +
+            '<div style="display:flex;gap:6px;">' +
+              '<input class="va-input bsim-mono" type="text" value="~/Documents/华东咖啡拓店资料包" readonly />' +
+            '</div>' +
+            '<div style="display:grid;gap:6px;">' +
+              state.dirDraft.map(function (f, i) {
+                return '<div class="dir-row">' +
+                  '<label style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;">' +
+                    '<input type="checkbox" data-action="dir-toggle" data-idx="' + i + '"' + (f.selected ? ' checked' : '') + ' />' +
+                    '<div style="min-width:0;">' +
+                      '<div style="font-weight:500;">' + escapeHtml(f.name) + ' <span class="bsim-muted">' + escapeHtml(f.size) + '</span></div>' +
+                      '<div class="bsim-muted">' + escapeHtml(f.note) + '</div>' +
+                    '</div>' +
+                  '</label>' +
+                  '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+                    statusBadgeHtml(f) +
+                    (f.selected
+                      ? (f.isMain
+                        ? '<span class="bsim-tag bsim-tag--info">主 BP</span>'
+                        : '<button class="bsim-btn bsim-btn--sm" data-action="dir-set-main" data-idx="' + i + '">设为主BP</button>')
+                      : '') +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+            '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+              '<button class="bsim-btn" data-action="close-modal">取消</button>' +
+              '<button class="bsim-btn bsim-btn--primary" data-action="confirm-dir-picker">导入已勾选文件</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.modal === 'sketch') {
+      var isESketch = state.variant === 'E';
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>' + (isESketch ? '💬 还没写文档？回答 3 个问题就能起步' : '✏️ 无现成文档？3 问速写可推演商业摘要') + '</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            '<div class="bsim-muted">' + (isESketch
+              ? '不用写正式商业计划书——用大白话填完下面 3 项，顾问会自动整理成一份可供推演的方案摘要。'
+              : '避免对着空白框乱聊：填完以下 3 项，系统自动组装成结构化 BP 摘要供 Lead 立项。') + '</div>' +
+            '<label style="display:grid;gap:4px;font-size:12px;"><span>1. 你准备做什么生意 / 项目？（目标客群、产品、盈利方式）</span>' +
+              '<textarea class="va-input" rows="2" data-sketch="idea" placeholder="例：在杭州写字楼开 40㎡ 精品外带咖啡店，客单价 26 元，主打早高峰订阅月卡…">' + escapeHtml(state.sketchDraft.idea) + '</textarea></label>' +
+            '<label style="display:grid;gap:4px;font-size:12px;"><span>2. 手头已知的关键数字？（预算、成本、毛利、定价或目标规模）</span>' +
+              '<textarea class="va-input" rows="2" data-sketch="numbers" placeholder="例：启动资金 65 万，月租 2.8 万，人工 3 人月均 2.4 万，杯均原料成本 6.5 元，目标日均 180 杯…">' + escapeHtml(state.sketchDraft.numbers) + '</textarea></label>' +
+            '<label style="display:grid;gap:4px;font-size:12px;"><span>3. 你最纠结、最想让推演帮你拍板的问题是什么？</span>' +
+              '<input class="va-input" type="text" data-sketch="worry" value="' + escapeHtml(state.sketchDraft.worry) + '" placeholder="例：这个选址和预算下，18 个月内能否回本？最致命的风险是什么？" /></label>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="fill-sketch-demo">填入咖啡店示例</button>' +
+              '<div style="display:flex;gap:8px;">' +
+                '<button class="bsim-btn" data-action="close-modal">取消</button>' +
+                '<button class="bsim-btn bsim-btn--primary" data-action="confirm-sketch">生成结构化摘要并装入</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.modal === 'submitPreview' && state.lastSubmission) {
+      var s = state.lastSubmission;
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>' + (s.ready ? '✅ 预检通过：即将提交给 BizSim Lead' : '⚠️ 防呆拦截 / 提示（发现 ' + s.warnings.length + ' 项待完善）') + '</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            (s.warnings.length
+              ? '<div class="bsim-env-guard" style="display:grid;gap:4px;">' +
+                  '<strong>以下问题若直接发给 Agent 会导致推演空转或失准：</strong>' +
+                  s.warnings.map(function (w) { return '<div>• ' + escapeHtml(w) + '</div>'; }).join('') +
+                '</div>'
+              : '<div class="bsim-tag bsim-tag--success" style="width:fit-content;">所有输入契约已满足，Lead 可在首轮直接输出高质量 H0 立项卡</div>') +
+            '<div class="vc-check-list">' +
+              '<div class="vc-check-row"><span class="bsim-muted">主商业材料（SRC-1）</span><strong>' + escapeHtml(s.mainBp) + '</strong></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">补充资料（SRC-2..N）</span><span>' + escapeHtml(s.supporting.length ? s.supporting.join(', ') : '无') + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">关联子目录</span><span class="bsim-mono">' + escapeHtml(s.folderPath) + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">核心决策问题</span><span>' + escapeHtml(s.question) + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">底线约束 / 档位</span><span>' + escapeHtml(s.constraint + ' · ' + s.pace) + '</span></div>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+              '<button class="bsim-btn bsim-btn--primary" data-action="close-modal">返回继续推敲原型</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.modal === 'conciergeTurn') {
+      var cta = veCtaMeta();
+      var depth = veDepthMeta();
+      var body = '';
+      if (cta.mode === 'doc_only') {
+        var docName = mainBpFile() ? mainBpFile().name : '你的商业材料';
+        body =
+          '<div class="ve-turn-bubble">' +
+            '<div style="display:flex;align-items:center;gap:8px;"><span class="bsim-tag bsim-tag--info">顾问已快速读完材料</span><span class="bsim-muted">' + escapeHtml(docName) + '</span></div>' +
+            '<div>我刚扫了一遍《<strong>' + escapeHtml(docName) + '</strong>》。方案最关键的分歧集中在<strong>单店回本速度</strong>和<strong>现金安全垫</strong>。你最想先围绕哪一个问题拍板？（点一下立刻开跑）</div>' +
+            '<div class="ve-angle-list">' +
+              QUESTION_SUGGESTIONS.map(function (q, idx) {
+                return '<button class="ve-angle-btn" type="button" data-action="ve-pick-angle" data-idx="' + idx + '">' +
+                  '<strong style="font-size:12.5px;">' + (idx + 1) + '. ' + escapeHtml(q.tag) + '</strong>' +
+                  '<span class="bsim-muted">' + escapeHtml(q.text) + '</span>' +
+                '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+      } else if (cta.mode === 'idea_only') {
+        body =
+          '<div class="ve-turn-bubble">' +
+            '<div style="display:flex;align-items:center;gap:8px;"><span class="bsim-tag bsim-tag--success">已接住你的想法 · 无需先写长文档</span></div>' +
+            '<div>关于「<strong>' + escapeHtml(effectiveQuestion()) + '</strong>」，为了不靠拍脑袋给你算账，我们只需先对齐 3 个基础数字（不知道的可以先让我按行业均值估算）：</div>' +
+            '<div class="vc-check-list">' +
+              '<div class="vc-check-row"><span>1. 计划投入多少启动资金？能接受多久回本？</span><span class="bsim-muted">如 60 万 / 18 个月</span></div>' +
+              '<div class="vc-check-row"><span>2. 目标客群、客单价和大致毛利率是多少？</span><span class="bsim-muted">如 26 元 / 70%</span></div>' +
+              '<div class="vc-check-row"><span>3. 房租和人工这类固定开销每月大概多少？</span><span class="bsim-muted">如月固定 5 万</span></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;">' +
+              '<button class="bsim-btn bsim-btn--primary" type="button" data-action="open-sketch">顺手填这 3 个数字（30 秒）</button>' +
+              '<button class="bsim-btn" type="button" data-action="load-sample">直接按行业均值先粗算一版</button>' +
+            '</div>' +
+          '</div>';
+      } else {
+        body =
+          '<div class="ve-turn-bubble">' +
+            '<div style="display:flex;align-items:center;gap:8px;"><span class="bsim-tag bsim-tag--success">✓ 推演方案确认（人话版 · 零黑话）</span></div>' +
+            '<div>在正式动用专家团推演之前，请用 5 秒核对一下我们要一起拍板的事：</div>' +
+            '<div class="vc-check-list">' +
+              '<div class="vc-check-row"><span class="bsim-muted">本次拍板问题</span><strong style="text-align:right;max-width:360px;">' + escapeHtml(effectiveQuestion()) + '</strong></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">主方案材料</span><span>' + escapeHtml(mainBpFile() ? mainBpFile().name : '口述商业方案摘要') + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">补充参考资料</span><span>' + (state.files.length > 1 ? (state.files.length - 1) + ' 份补充文件' : '无（单份主方案即可）') + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">推演深度</span><span>' + escapeHtml(depth.label + '（' + depth.badge + '）') + '</span></div>' +
+              '<div class="vc-check-row"><span class="bsim-muted">最终你会拿到</span><span>一页纸决策简报 + 专家反方质疑 + What-If 财务试算</span></div>' +
+            '</div>' +
+            '<div class="bsim-muted">提示：首条消息通过 <code>inputActions.setDraft + submit</code> 发出后，空白接待台会自动收起，无缝进入完整推演对话。</div>' +
+          '</div>';
+      }
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>🧭 顾问首轮即时承接效果预览（Variant E）</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            body +
+            '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+              '<button class="bsim-btn bsim-btn--primary" data-action="close-modal">返回继续体验</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.modal === 'sampleBrief') {
+      var cups = state.veSampleCups;
+      var capex = state.veSampleCapex;
+      var monthlyProfit = Math.round((cups * 26 * 30 * 0.72 - 52000) / 1000) / 10; // 万元
+      var payback = monthlyProfit > 0.5 ? (capex / monthlyProfit).toFixed(1) : '> 36';
+      var cashBuffer = Math.round(600 - capex * 8 + monthlyProfit * 8 * 6);
+      var cashTone = cashBuffer >= 200 ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-error-primary)';
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card modal-card--wide" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>👀 成品决策简报预览 · 华东 8 家精品咖啡店扩张评估</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            '<div class="ve-brief-hero">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<span class="bsim-tag bsim-tag--warn">建议：有条件进入（先开 3 家试点，不一次性开 8 家）</span>' +
+                '<span class="bsim-muted">信心度：中高 · 所有数字均可溯源至你的原文件页码</span>' +
+              '</div>' +
+              '<div style="font-size:13px;line-height:1.5;">核心结论：原计划 Q3 一次性投入 600 万铺 8 店，若单店日均销量低于 135 杯，现金储备会在第 11 个月跌破 200 万红线；改为「先投 210 万跑通 3 家样板店，达标后再放行余下 5 家」可将最大亏损收敛 62%。</div>' +
+            '</div>' +
+            '<div class="ve-slider-box">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+                '<strong style="font-size:12.5px;">🎛️ 亲自拖一拖：交互式 What-If 财务试算（只读试算，不改原案）</strong>' +
+                '<span class="bsim-muted">拖动下方滑块实时看回本与现金安全垫变化</span>' +
+              '</div>' +
+              '<div class="ve-brief-grid">' +
+                '<div class="ve-kpi"><span class="ve-kpi-label">单店月净利估算</span><span class="ve-kpi-val">' + (monthlyProfit >= 0 ? '+' : '') + monthlyProfit + ' 万/月</span></div>' +
+                '<div class="ve-kpi"><span class="ve-kpi-label">单店预计回本周期</span><span class="ve-kpi-val">' + payback + ' 个月</span></div>' +
+                '<div class="ve-kpi"><span class="ve-kpi-label">8 店扩张后现金安全垫</span><span class="ve-kpi-val" style="color:' + cashTone + ';">' + cashBuffer + ' 万' + (cashBuffer < 200 ? '（跌破底线）' : '（安全）') + '</span></div>' +
+              '</div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+                '<label class="ve-slider-row"><span style="display:flex;justify-content:space-between;"><span>单店日均杯量假设</span><strong>' + cups + ' 杯/天</strong></span>' +
+                  '<input type="range" min="90" max="240" step="5" value="' + cups + '" data-sample-slider="cups" /></label>' +
+                '<label class="ve-slider-row"><span style="display:flex;justify-content:space-between;"><span>单店初始投资（装修+设备）</span><strong>' + capex + ' 万元</strong></span>' +
+                  '<input type="range" min="45" max="95" step="5" value="' + capex + '" data-sample-slider="capex" /></label>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ve-panel-row">' +
+              '<div class="ve-panel-seat"><div style="display:flex;justify-content:space-between;"><strong>财务与现金流席位</strong><span class="bsim-tag bsim-tag--warn">有条件</span></div><div class="bsim-muted">单店回本高度敏感于客流爬坡期，建议将 3 个月免租期列为签约硬条件。</div></div>' +
+              '<div class="ve-panel-seat"><div style="display:flex;justify-content:space-between;"><strong>零售选址运营席位</strong><span class="bsim-tag bsim-tag--success">支持</span></div><div class="bsim-muted">早高峰订阅月卡切入写字楼底商逻辑成立，但需验证复购留存。</div></div>' +
+              '<div class="ve-panel-seat"><div style="display:flex;justify-content:space-between;"><strong>红队反方质疑</strong><span class="bsim-tag bsim-tag--danger">止损预警</span></div><div class="bsim-muted">若周边连锁品牌发动 9.9 元补贴战，客单价下滑 20% 将直接击穿盈亏线。</div></div>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<span class="bsim-muted">这就是你把 BP 交给 BizSim 后最终拿到的一页纸决策工作台。</span>' +
+              '<div style="display:flex;gap:8px;">' +
+                '<button class="bsim-btn" data-action="close-modal">关闭预览</button>' +
+                '<button class="bsim-btn bsim-btn--primary" data-action="ve-run-sample-from-preview">用这个示例项目亲自跑一遍 →</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    if (state.modal === 'compare') {
+      root.innerHTML =
+        '<div class="modal-backdrop" data-action="close-modal">' +
+          '<div class="modal-card modal-card--wide" onclick="event.stopPropagation()">' +
+            '<div class="modal-head">' +
+              '<span>5 套原型结构对比与 DSH 零改动落地边界（含推荐版 E）</span>' +
+              '<button class="bsim-btn bsim-btn--ghost bsim-btn--sm" data-action="close-modal">✕</button>' +
+            '</div>' +
+            '<table class="compare-table">' +
+              '<thead><tr><th>方案</th><th>核心结构与心智</th><th>交互哲学</th><th>DSH 槽位与零改动落地度</th></tr></thead>' +
+              '<tbody>' +
+                VARIANTS.map(function (v) {
+                  var phil = v.id === 'E' ? '幕僚承接（三条路全绿灯 · 零黑话）'
+                    : (v.id === 'C' ? '强防呆（Control Poka-Yoke）' : v.id === 'B' ? '投递反转（Document-First）' : v.id === 'A' ? '结构并列（易双框分裂）' : '极简护栏（Coach 纠偏）');
+                  return '<tr' + (v.id === 'E' ? ' style="background:var(--dsw-alias-state-business-tertiary);"' : '') + '>' +
+                    '<td><strong>' + escapeHtml(v.short) + '</strong></td>' +
+                    '<td>' + escapeHtml(v.summary) + '</td>' +
+                    '<td>' + phil + '</td>' +
+                    '<td><div>' + escapeHtml(v.slot) + '</div><div class="bsim-muted" style="margin-top:3px;">' + escapeHtml(v.fease) + '</div></td>' +
+                  '</tr>';
+                }).join('') +
+              '</tbody>' +
+            '</table>' +
+            '<div class="va-drop-mini">' +
+              '<strong>Variant E（Final · 100% DSH 原生 + 外部资料安全入库转换，2 个 OpenSpec 变更）：</strong>' +
+              '<div class="bsim-muted">1. <code>intake-ingest-and-convert</code>（<code>run/lifecycle</code> + <code>cockpit/projection</code>）：单一共享进件内核 <code>src/lib/ingest.mjs</code>——独立文件闭集 <strong>Word / PDF / PPT / MD / TXT</strong>（不收单张 Excel），纯 Node 提取 DOCX/PPTX、纯 JS 提取 PDF + 扫描件检测；外部文件/目录安全 <strong>Copy 到 <code>&lt;workspace&gt;/runs/_inbox-&lt;id&gt;/</code></strong> 防越界；H0 经 <code>bsim init --inbox</code> 冻结至 <code>input/materials/</code>；薄路由 <code>POST /bizsim/intake/import</code> 仅供原生目录选取后入库。</div>' +
+              '<div class="bsim-muted">2. <code>concierge-intake-ui-and-lead-triage</code>（<code>cockpit/ui</code> + <code>agent/orchestration</code>）：完整保留 DSH 原生 <code>InputBar</code> / 附件轨 / <code>uiWorkspace.pickDirectory()</code> / <code>ui-user-questions</code>；引导带清晰区分「单份计划书」与「多文件资料文件夹」；修复 <code>case-rich</code> 劫持与环境恢复；Lead 放宽首轮 <code>create_goal</code> 并以原生卡片承接三条绿灯路径。</div>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:flex-end;">' +
+              '<button class="bsim-btn bsim-btn--primary" data-action="close-modal">关闭</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  /* ==================== MASTER RENDER ==================== */
+
+  function render() {
+    document.body.setAttribute('data-ds-dark-theme', state.dark ? 'true' : 'false');
+    document.getElementById('btnToggleTheme').textContent = state.dark ? '切换亮色' : '切换暗色';
+
+    var app = document.getElementById('dshApp');
+    app.className = 'dsh-app' + (state.cockpitOpen ? '' : ' dsh-app--cockpit-closed');
+
+    // Top scenario chips
+    document.getElementById('scenarioChips').innerHTML = SCENARIOS.map(function (sc) {
+      var cls = 'proto-chip' + (state.scenario === sc.id ? ' proto-chip--active' : '') + (sc.warn && state.scenario !== sc.id ? ' proto-chip--warn' : '');
+      return '<button class="' + cls + '" type="button" data-action="set-scenario" data-scenario="' + sc.id + '">' + escapeHtml(sc.label) + '</button>';
+    }).join('');
+
+    // Sidebar indicators
+    var activeMeta = VARIANTS.find(function (v) { return v.id === state.variant; }) || VARIANTS[0];
+    document.getElementById('sbWorkspaceName').textContent = state.workspace;
+    document.getElementById('sbSessionTag').innerHTML = state.boundCase
+      ? '<span class="bsim-tag bsim-tag--warn" style="height:18px;font-size:10px;">' + escapeHtml(state.boundCase) + '</span>'
+      : '';
+    document.getElementById('sbVariantName').textContent = activeMeta.short;
+    document.getElementById('sbDshSlotNote').textContent = '槽位：' + activeMeta.slot;
+
+    // Topbar
+    document.getElementById('topbarBreadcrumb').textContent = state.variant === 'E'
+      ? (state.boundCase ? '历史案件 · 华东 8 店扩张评估' : '新商业推演')
+      : (state.workspace + ' / 新会话');
+    document.getElementById('topbarStatusPill').innerHTML =
+      '<span class="bsim-tag bsim-tag--info">' + escapeHtml(activeMeta.name) + '</span>';
+
+    // Hero pieces (Variant E takes over blank hero cleanly via conversation.composer)
+    var isE = state.variant === 'E';
+    document.getElementById('defaultHeroHead').style.display = isE ? 'none' : '';
+    document.getElementById('heroWsRow').style.display = isE ? 'none' : '';
+    document.getElementById('heroWsRow').innerHTML = isE ? '' : renderHeroWsRow();
+    document.getElementById('envGuardSlot').innerHTML = isE ? '' : renderEnvGuard();
+
+    var mount = document.getElementById('variantMount');
+    if (state.variant === 'A') mount.innerHTML = renderVariantA();
+    else if (state.variant === 'B') mount.innerHTML = renderVariantB();
+    else if (state.variant === 'C') mount.innerHTML = renderVariantC();
+    else if (state.variant === 'D') mount.innerHTML = renderVariantD();
+    else mount.innerHTML = renderVariantE();
+
+    document.getElementById('nativeComposerWrap').innerHTML = renderNativeComposer();
+    renderCockpit();
+    renderModal();
+
+    // Floating switcher pills
+    document.getElementById('swPills').innerHTML = VARIANTS.map(function (v) {
+      return '<button class="proto-sw-pill' + (v.id === state.variant ? ' proto-sw-pill--active' : '') + '" type="button" data-action="set-variant" data-variant="' + v.id + '">' + escapeHtml(v.short) + '</button>';
+    }).join('');
+  }
+
+  /* ==================== EVENT DELEGATION ==================== */
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+
+    if (action === 'set-variant') setVariant(btn.getAttribute('data-variant'));
+    else if (action === 'set-scenario') applyScenario(btn.getAttribute('data-scenario'));
+    else if (action === 'set-source-mode') { state.sourceMode = btn.getAttribute('data-mode'); render(); }
+    else if (action === 'wizard-pick-source') { state.sourceMode = btn.getAttribute('data-mode'); render(); }
+    else if (action === 'wizard-step') { state.wizardStep = Number(btn.getAttribute('data-step')) || 1; render(); }
+    else if (action === 'toggle-wizard-free') { state.wizardFreeChat = !state.wizardFreeChat; render(); }
+    else if (action === 'pick-real-file') { document.getElementById('hiddenFileInput').click(); }
+    else if (action === 'add-mock-docx') { addFileEntry('2026_华东市场扩张BP.docx', 1840000); }
+    else if (action === 'add-mock-md') { addFileEntry('商业计划书_v2.md', 42000); }
+    else if (action === 'add-mock-scan') { addFileEntry('2026_商业计划书_扫描版.pdf', 14200000); }
+    else if (action === 'load-sample') { addSampleBp(); }
+    else if (action === 'clear-materials') { state.files = []; state.folderPath = ''; state.pastedBp = ''; state.veInboxRel = ''; render(); }
+    else if (action === 'remove-file') { removeFile(btn.getAttribute('data-id')); }
+    else if (action === 'set-main') { setMainFile(btn.getAttribute('data-id')); }
+    else if (action === 'replace-with-md') {
+      state.files = state.files.filter(function (f) { return f.status !== 'scanned' && f.status !== 'unsupported' && f.status !== 'excel_only'; });
+      addFileEntry('2026_咖啡店BP_可编辑版.docx', 980000);
+    }
+    else if (action === 'pick-question') {
+      var q = QUESTION_SUGGESTIONS[Number(btn.getAttribute('data-idx')) || 0];
+      if (q) {
+        state.question = q.text;
+        state.draft = q.text;
+        render();
+      }
+    }
+    else if (action === 'open-dir-picker') { state.modal = 'dirPicker'; render(); }
+    else if (action === 'dir-toggle') {
+      var idx = Number(btn.getAttribute('data-idx'));
+      if (state.dirDraft[idx]) {
+        state.dirDraft[idx].selected = !state.dirDraft[idx].selected;
+        if (!state.dirDraft.some(function (f) { return f.selected && f.isMain; })) {
+          var first = state.dirDraft.find(function (f) { return f.selected; });
+          state.dirDraft.forEach(function (f) { f.isMain = f === first; });
+        }
+        render();
+      }
+    }
+    else if (action === 'dir-set-main') {
+      var mIdx = Number(btn.getAttribute('data-idx'));
+      state.dirDraft.forEach(function (f, i) { f.isMain = i === mIdx; });
+      render();
+    }
+    else if (action === 'confirm-dir-picker') {
+      var picked = state.dirDraft.filter(function (f) { return f.selected; }).map(function (f) { return Object.assign({}, f); });
+      if (picked.length) {
+        state.folderPath = '~/Documents/华东咖啡拓店资料包';
+        state.files = picked;
+        state.sourceMode = 'folder';
+        state.webFolderTrapBanner = false;
+      }
+      state.modal = null;
+      render();
+    }
+    else if (action === 'open-sketch') { state.modal = 'sketch'; render(); }
+    else if (action === 'fill-sketch-demo') {
+      state.sketchDraft = {
+        idea: '在杭州核心写字楼底商开设 40㎡ 精品外带咖啡店，客单价 26 元，主打工作日订阅月卡与企业拼单。',
+        numbers: '单店初始投资 65 万（装修+设备+押金），月租 2.8 万，人工 3 人月均 2.4 万，原料毛利率 74%，目标稳定期日均 180 杯。',
+        worry: '以 65 万单店预算切入饱和商圈，18 个月内回本概率有多大？若日均杯量仅 110 杯应何时止损？'
+      };
+      render();
+    }
+    else if (action === 'confirm-sketch') {
+      var d = state.sketchDraft;
+      var body = [
+        '# 商业方案速写摘要',
+        '## 项目与商业模式\n' + (d.idea.trim() || '（待补充）'),
+        '## 已知关键数字\n' + (d.numbers.trim() || '（待补充）'),
+        '## 核心决策问题\n' + (d.worry.trim() || '（待补充）')
+      ].join('\n\n');
+      state.pastedBp = body;
+      state.sourceMode = 'paste';
+      if (d.worry.trim()) {
+        state.question = d.worry.trim();
+        state.draft = d.worry.trim();
+      }
+      state.files = state.files.filter(function (f) { return f.status !== 'scanned'; });
+      state.modal = null;
+      if (state.variant === 'C') state.wizardStep = 2;
+      render();
+    }
+    else if (action === 'dismiss-folder-trap') { state.webFolderTrapBanner = false; render(); }
+    else if (action === 'fix-env') {
+      state.workspace = 'default-bsim-workspace';
+      state.workspaceBad = false;
+      state.preset = 'lead';
+      state.boundCase = null;
+      state.veHealedNotice = false;
+      if (state.variant === 'E') state.cockpitOpen = false;
+      render();
+    }
+    else if (action === 'submit-intake') { triggerSubmit('Variant ' + state.variant); }
+    else if (action === 'clear-paste') { state.pastedBp = ''; render(); }
+    else if (action === 've-dismiss-healed') { state.veHealedNotice = false; render(); }
+    else if (action === 've-fill-nodoc') {
+      state.draft = '我还没有正式商业计划书，请先用 3 个问题帮我理清这个想法并做商业推演：';
+      state.question = state.draft;
+      state.veIdleHint = false;
+      render();
+      var el = document.getElementById('nativeDraftInput');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
+    else if (action === 've-confirm-native-dir') {
+      state.folderPath = '~/Documents/华东咖啡拓店资料包';
+      state.veInboxRel = 'runs/_inbox-20261204-a1b2';
+      state.files = SAMPLE_DIR_FILES.filter(function (f) { return f.selected; }).map(function (f) { return Object.assign({}, f); });
+      var inboxRef = '请基于已导入工作区的资料包（runs/_inbox-20261204-a1b2/manifest.json）进行商业推演：';
+      if (state.draft.indexOf('runs/_inbox-20261204-a1b2') < 0) {
+        state.draft = inboxRef + state.draft;
+      }
+      state.webFolderTrapBanner = false;
+      state.veIdleHint = false;
+      state.modal = null;
+      render();
+    }
+    else if (action === 've-open-cockpit-sample') {
+      state.veSampleBriefInCockpit = true;
+      state.cockpitOpen = true;
+      render();
+    }
+    else if (action === 've-close-cockpit-sample') {
+      state.veSampleBriefInCockpit = false;
+      if (!state.boundCase) state.cockpitOpen = false;
+      render();
+    }
+    else if (action === 've-submit') {
+      var cta = veCtaMeta();
+      if (cta.mode === 'empty') {
+        state.veIdleHint = true;
+        render();
+      } else {
+        state.veActiveQuestionCard = true;
+        render();
+      }
+    }
+    else if (action === 've-close-uq') {
+      state.veActiveQuestionCard = false;
+      render();
+    }
+    else if (action === 've-apply-benchmark') {
+      state.pastedBp = '【按行业基准有界假设】精品咖啡写字楼外带店：单店投资 65 万、客单价 26 元、原料毛利 72%、月固定开销 5.2 万。';
+      state.veActiveQuestionCard = true;
+      render();
+    }
+    else if (action === 've-pick-angle') {
+      var angle = QUESTION_SUGGESTIONS[Number(btn.getAttribute('data-idx')) || 0];
+      if (angle) {
+        state.question = angle.text;
+        state.draft = angle.text;
+        state.veActiveQuestionCard = true;
+        render();
+      }
+    }
+    else if (action === 'close-modal') { state.modal = null; render(); }
+  });
+
+  document.addEventListener('input', function (e) {
+    var slider = e.target.getAttribute('data-sample-slider');
+    if (slider) {
+      if (slider === 'cups') state.veSampleCups = Number(e.target.value) || 150;
+      if (slider === 'capex') state.veSampleCapex = Number(e.target.value) || 65;
+      renderCockpit();
+      renderModal();
+      return;
+    }
+    var bind = e.target.getAttribute('data-bind');
+    if (bind === 'draft') {
+      state.draft = e.target.value;
+      state.veIdleHint = false;
+      // Avoid losing cursor position by syncing light state without full re-render unless coach state flips
+      syncLiveIndicators();
+      return;
+    }
+    if (bind === 'question') {
+      state.question = e.target.value;
+      state.draft = e.target.value;
+      var nativeEl = document.getElementById('nativeDraftInput');
+      if (nativeEl) nativeEl.value = state.draft;
+      syncLiveIndicators();
+      return;
+    }
+    if (bind === 'pastedBp') {
+      state.pastedBp = e.target.value;
+      syncLiveIndicators();
+      return;
+    }
+    if (bind === 'constraint') { state.constraint = e.target.value; return; }
+    if (bind === 'pace') { state.pace = e.target.value; render(); return; }
+
+    var sk = e.target.getAttribute('data-sketch');
+    if (sk && state.sketchDraft) { state.sketchDraft[sk] = e.target.value; }
+  });
+
+  function syncLiveIndicators() {
+    renderCockpit();
+    if (state.variant === 'D') {
+      document.getElementById('variantMount').innerHTML = renderVariantD();
+    } else if (state.variant === 'E') {
+      var dockSlot = document.getElementById('veNativeDockSlot');
+      if (dockSlot) dockSlot.innerHTML = renderVeNativeDockInner();
+    }
+  }
+
+  document.getElementById('hiddenFileInput').addEventListener('change', function (e) {
+    var list = Array.from(e.target.files || []);
+    list.forEach(function (f) { addFileEntry(f.name, f.size); });
+    e.target.value = '';
+  });
+
+  // Real HTML5 drag-and-drop support
+  var dropRoot = document.getElementById('dropTargetRoot');
+  dropRoot.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    if (!state.dragging) { state.dragging = true; render(); }
+  });
+  dropRoot.addEventListener('dragleave', function (e) {
+    if (e.target === dropRoot) { state.dragging = false; render(); }
+  });
+  dropRoot.addEventListener('drop', function (e) {
+    e.preventDefault();
+    state.dragging = false;
+    var items = Array.from((e.dataTransfer && e.dataTransfer.items) || []);
+    var hasDir = items.some(function (it) {
+      var entry = it.webkitGetAsEntry && it.webkitGetAsEntry();
+      return entry && entry.isDirectory;
+    });
+    if (hasDir) {
+      state.webFolderTrapBanner = true;
+      render();
+      return;
+    }
+    var files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (files.length) {
+      files.forEach(function (f) { addFileEntry(f.name, f.size); });
+    } else {
+      render();
+    }
+  });
+
+  // Static controls
+  document.getElementById('btnToggleTheme').addEventListener('click', function () { state.dark = !state.dark; render(); });
+  document.getElementById('btnToggleCockpit').addEventListener('click', function () { state.cockpitOpen = !state.cockpitOpen; render(); });
+  document.getElementById('btnOpenCompare').addEventListener('click', function () { state.modal = 'compare'; render(); });
+  document.getElementById('btnSidebarNew').addEventListener('click', function () { applyScenario('clean'); });
+
+  function stepVariant(delta) {
+    var ids = VARIANTS.map(function (v) { return v.id; });
+    var idx = (ids.indexOf(state.variant) + delta + ids.length) % ids.length;
+    setVariant(ids[idx]);
+  }
+  document.getElementById('swPrev').addEventListener('click', function () { stepVariant(-1); });
+  document.getElementById('swNext').addEventListener('click', function () { stepVariant(1); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && state.modal) { state.modal = null; render(); return; }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && state.variant === 'E' && document.activeElement && document.activeElement.id === 'nativeDraftInput') {
+      e.preventDefault();
+      var cta = veCtaMeta();
+      if (cta.mode === 'empty') { state.veIdleHint = true; render(); }
+      else { state.veActiveQuestionCard = true; render(); }
+      return;
+    }
+    var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable)) return;
+    if (e.key === 'ArrowLeft') stepVariant(-1);
+    else if (e.key === 'ArrowRight') stepVariant(1);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
