@@ -74,12 +74,15 @@ node --test --test-name-pattern="brief validation and renderer preserve numeric 
        fail(`${where}.threshold`, 'a stress_test/decision_review row needs a threshold or a verification step');
      }
    }
-@@ -257,8 +253,7 @@ function validateAsk(ask, fail) {
+@@ -256,10 +252,8 @@ function validateAsk(ask, fail) {
+     || recommended === null
      || (typeof recommended === 'string' && recommended.trim() === '');
    if (!noRecommendation) {
-     const labels = options.map((option) => text(option?.label));
+-    const labels = options.map((option) => text(option?.label)).filter(Boolean);
+-    const validLabel = typeof recommended === 'string' && labels.includes(text(recommended));
 -    const validIndex = Number.isInteger(recommended) && recommended >= 0 && recommended < options.length;
--    if (!labels.includes(text(recommended)) && !validIndex) {
+-    if (!validLabel && !validIndex) {
++    const labels = options.map((option) => text(option?.label));
 +    if (!labels.includes(text(recommended)) && !Number.isInteger(recommended)) {
        fail('ask.recommended', 'must name an option label or index');
      }

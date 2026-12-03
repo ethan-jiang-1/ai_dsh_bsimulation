@@ -1093,10 +1093,14 @@ test('structure gate requires PLAN.md and pev/c for multi-candidate comparison s
     state.basis_digest = basisDigest(runDir);
   });
 
-  // Pack must include candidate PEV-C lanes (candidates/C1/pev/c and candidates/C2/pev/c), not only pev/a
+  // Pack must include pev/a and candidate PEV-C lanes (including dot-containing IDs like C1.1)
+  writeCandidate(runDir, 'C1.1');
+  writePevLane(runDir, 'candidates/C1.1/pev/c', 1, 'pass');
   const pack = renderDecisionPack(runDir);
+  assert.match(pack.markdown, /pev\/a/, 'pack Validation appendix must preserve pev/a');
   assert.match(pack.markdown, /candidates\/C1\/pev\/c/, 'pack Validation appendix must include C1 PEV-C');
   assert.match(pack.markdown, /candidates\/C2\/pev\/c/, 'pack Validation appendix must include C2 PEV-C');
+  assert.match(pack.markdown, /candidates\/C1\.1\/pev\/c/, 'pack Validation appendix must include dot-containing candidate IDs');
 
   // Clean 2-candidate validated run passes structure gate
   const clean = runGate(runDir, 'structure');
@@ -1109,4 +1113,10 @@ test('structure gate requires PLAN.md and pev/c for multi-candidate comparison s
   assert.equal(missing.ok, false, 'deleting multi-candidate PLAN.md and pev/c must fail structure gate');
   assert.match(missing.errors.join('; '), /candidates\/C2\/PLAN\.md/);
   assert.match(missing.errors.join('; '), /candidates\/C2\/pev\/c/);
+
+  // Corrupt decisions/DECISIONS.md under comparison_round >= 1 must fail closed rather than skipping candidate checks
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '```md\nunclosed fence\n', 'utf8');
+  const corruptLedger = runGate(runDir, 'structure');
+  assert.equal(corruptLedger.ok, false, 'corrupt DECISIONS.md under comparison_round >= 1 must fail structure gate');
+  assert.match(corruptLedger.errors.join('; '), /decisions\/DECISIONS\.md/);
 });

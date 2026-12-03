@@ -195,7 +195,7 @@ function scenarioAppendix(runDir, c) {
 function panelAppendix(runDir, c) {
   const files = caseFiles(runDir);
   const dir = 'panel/verdicts';
-  if (!files.exists(dir)) return [`- ${c.notProvided}`];
+  if (!files.exists(dir) || files.kind(dir) !== 'dir') return [`- ${c.notProvided}`];
   const lines = [];
   for (const name of files.list(dir).filter((item) => item.endsWith('.json')).sort()) {
     const raw = caseText(files, `${dir}/${name}`);
@@ -205,10 +205,15 @@ function panelAppendix(runDir, c) {
         lines.push(`- ${name}${c.separator}${c.notProvided}`);
         continue;
       }
-      const confidence = verdict.confidence === null || verdict.confidence === undefined
-        ? c.notProvided
-        : `${verdict.confidence}/5`;
-      lines.push(`- ${text(verdict.lens, name.replace(/\.json$/, ''))}${c.separator}${text(verdict.verdict, c.notProvided)}${c.paren(confidence)}${verdict.dissent_note ? ` — ${scalar(verdict.dissent_note)}` : ''}`);
+      const confidence = typeof verdict.confidence === 'number' && Number.isFinite(verdict.confidence)
+        ? `${verdict.confidence}/5`
+        : text(verdict.confidence, '')
+          ? `${scalar(text(verdict.confidence, ''))}/5`
+          : c.notProvided;
+      const lens = scalar(text(verdict.lens, name.replace(/\.json$/, '')));
+      const call = scalar(text(verdict.verdict, c.notProvided));
+      const dissent = text(verdict.dissent_note, '');
+      lines.push(`- ${lens}${c.separator}${call}${c.paren(confidence)}${dissent ? ` — ${scalar(dissent)}` : ''}`);
     } catch {
       lines.push(`- ${name}${c.separator}${c.notProvided}`);
     }
@@ -241,7 +246,7 @@ function validationAppendix(runDir, c) {
   const lanes = ['pev/a', 'pev/c'];
   if (files.exists('candidates') && files.kind('candidates') === 'dir') {
     for (const candidate of files.list('candidates').sort()) {
-      if (/^[A-Za-z0-9_-]+$/.test(candidate)) lanes.push(`candidates/${candidate}/pev/c`);
+      if (/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(candidate)) lanes.push(`candidates/${candidate}/pev/c`);
     }
   }
   const lines = [];

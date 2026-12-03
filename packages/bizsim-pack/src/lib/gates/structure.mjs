@@ -145,20 +145,25 @@ function hasIteration(files, dir) {
   return files.list(dir).some((name) => /^iter-\d+$/.test(name));
 }
 
-function structureCandidates(runDir, state) {
-  let set = null;
-  if (runDir) {
+function structureCandidates(runDir, state, errors, index) {
+  const isComparison = Number.isInteger(state.comparison_round) && state.comparison_round >= 1;
+  const needsCandidates = index >= PHASE_ORDER.indexOf('candidates');
+  if (isComparison && runDir) {
     try {
-      set = comparisonSet(runDir);
-    } catch {
-      set = null;
+      const set = comparisonSet(runDir);
+      if (set && set.length > 0) return set;
+    } catch (error) {
+      if (needsCandidates) errors.push(`decisions/DECISIONS.md: ${error.message}`);
+      return state.active_candidate ? [state.active_candidate] : [];
+    }
+    if (needsCandidates && !state.active_candidate) {
+      errors.push('comparison_round >= 1 requires a non-empty candidate_selection comparison set in decisions/DECISIONS.md');
     }
   }
-  if (set && set.length > 0 && (state.comparison_round ?? 0) >= 1) return set;
   return state.active_candidate ? [state.active_candidate] : [];
 }
 
-function v8Required(state, runDir) {
+function v8Required(state, runDir, errors) {
   const required = [...V8_BASE];
   const index = PHASE_ORDER.indexOf(state.phase);
   if (index >= PHASE_ORDER.indexOf('basis')) {
@@ -180,7 +185,7 @@ function v8Required(state, runDir) {
       required.push('panel/RUBRIC.md', 'panel/brief.md', 'panel/verdicts');
     }
   }
-  const candidates = structureCandidates(runDir, state);
+  const candidates = structureCandidates(runDir, state, errors, index);
   if (index >= PHASE_ORDER.indexOf('candidates')) {
     for (const candidate of candidates) required.push(`candidates/${candidate}/PLAN.md`);
   }
@@ -201,7 +206,7 @@ export function checkStructure(runDir) {
     errors.push(`state: ${error.message}`);
   }
   const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
-  const required = v8 ? v8Required(state, runDir) : LEGACY_REQUIRED;
+  const required = v8 ? v8Required(state, runDir, errors) : LEGACY_REQUIRED;
   // "Exists" must mean "is a regular file": a directory (or another entry type)
   // at a required path would either crash the next read or silently pass.
   const wrongType = [];

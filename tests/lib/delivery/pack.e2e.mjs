@@ -326,4 +326,35 @@ test('renderDecisionPack renders panel verdicts, provenance brief_digest, and in
   const enPack = renderDecisionPack(enDir);
   assert.match(enPack.markdown, /- Recommended: 采纳（附三个条件）/,
     'integer ask.recommended=0 must resolve to option[0].label in en');
+
+  // Hardening: non-object verdicts, Markdown injection / non-finite / object fields, and non-dir panel/verdicts
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/bad-null.json'), 'null\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/bad-arr.json'), '[]\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/inject.json'), JSON.stringify({
+    lens: 'risk\n## InjectedHeading',
+    verdict: 'oppose\n## InjectedVerdict',
+    confidence: {},
+    dissent_note: {},
+  }), 'utf8');
+  const hardened = renderDecisionPack(runDir);
+  assert.doesNotMatch(hardened.markdown, /^## Injected/m, 'panelAppendix must fold newlines in lens/verdict');
+  assert.doesNotMatch(hardened.markdown, /\[object Object\]/, 'panelAppendix must never emit [object Object]');
+  assert.match(hardened.markdown, /- bad-null\.json：未提供/);
+  assert.match(hardened.markdown, /- bad-arr\.json：未提供/);
+
+  // Out-of-bounds integer ask.recommended degrades cleanly; brief.brief_digest fallback works when provenance omits it
+  const oobBrief = structuredClone(BRIEF);
+  oobBrief.ask.recommended = 99;
+  oobBrief.brief_digest = 'c'.repeat(64);
+  oobBrief.provenance = { source_basis_digest: 'b'.repeat(64) };
+  fs.writeFileSync(briefPath, `${JSON.stringify(oobBrief, null, 2)}\n`, 'utf8');
+  const oobPack = renderDecisionPack(runDir);
+  assert.match(oobPack.markdown, /- 推荐：未提供/);
+  assert.match(oobPack.markdown, new RegExp(`指纹：${'c'.repeat(64)}`));
+
+  // Non-directory panel/verdicts degrades instead of throwing ENOTDIR
+  fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts'), 'not a dir\n', 'utf8');
+  const nonDirPack = renderDecisionPack(runDir);
+  assert.ok(typeof nonDirPack.markdown === 'string');
 });

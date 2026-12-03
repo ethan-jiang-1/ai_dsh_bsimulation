@@ -55,7 +55,7 @@ node --test --test-name-pattern="renderDecisionPack renders panel verdicts, prov
 ```diff
 --- a/packages/bizsim-pack/src/lib/pack.mjs
 +++ b/packages/bizsim-pack/src/lib/pack.mjs
-@@ -274,11 +274,7 @@ function footer(runDir, state, brief, c) {
+@@ -279,11 +279,7 @@ function footer(runDir, state, brief, c) {
      line('FINAL', finalLabel(runDir, c), c),
      line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
      line(c.asOf, text(state.updated_at, c.notProvided), c),
@@ -68,7 +68,7 @@ node --test --test-name-pattern="renderDecisionPack renders panel verdicts, prov
    ];
  }
  
-@@ -377,7 +373,7 @@ export function renderDecisionPack(runDir) {
+@@ -382,7 +378,7 @@ export function renderDecisionPack(runDir) {
      '',
      ...(ask.options ?? []).map((option, index) => `${index + 1}. ${text(option.label, c.notProvided)}${option.consequence ? ` — ${option.consequence}` : ''}`),
      '',

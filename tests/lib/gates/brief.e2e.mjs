@@ -739,20 +739,35 @@ test('brief validation and renderer preserve numeric threshold including zero an
   brief850.change[0].threshold = 850;
   assert.deepEqual(validateBrief(brief850, { runType: 'stress_test' }).errors, [],
     'numeric threshold 850 must pass stress_test validation');
+  const briefNeg = structuredClone(brief);
+  briefNeg.change[0].threshold = -5;
+  assert.deepEqual(validateBrief(briefNeg, { runType: 'stress_test' }).errors, [],
+    'negative finite numeric threshold -5 must pass validation');
+  for (const badThreshold of [Infinity, Number.NaN, '', 'TBD']) {
+    const bad = structuredClone(brief);
+    bad.change[0].threshold = badThreshold;
+    assert.ok(validateBrief(bad, { runType: 'stress_test' }).errors.length > 0,
+      `invalid threshold ${String(badThreshold)} must fail validation`);
+  }
 
-  // BUG-416 #3: out-of-bounds integer ask.recommended (-1, 99, options.length) must fail validation,
-  // while valid integer index 0 passes
+  // BUG-416 #3: out-of-bounds integer / non-integer ask.recommended (-1, 99, options.length, 1.5, NaN)
+  // must fail validation even if an option label is empty, while valid integer index 0 passes
   const validIdx = structuredClone(brief);
   validIdx.ask.recommended = 0;
   assert.deepEqual(validateBrief(validIdx, { runType: 'stress_test' }).errors, [],
     'in-bounds integer ask.recommended=0 must pass validation');
 
-  for (const badIdx of [-1, brief.ask.options.length, 99]) {
+  for (const badIdx of [-1, brief.ask.options.length, 99, 1.5, Number.NaN]) {
     const oob = structuredClone(brief);
     oob.ask.recommended = badIdx;
     assert.match(validateBrief(oob, { runType: 'stress_test' }).errors.join('; '), /ask\.recommended/,
-      `out-of-bounds integer ask.recommended=${badIdx} must fail validation`);
+      `invalid ask.recommended=${String(badIdx)} must fail validation`);
   }
+  const emptyLabel = structuredClone(brief);
+  emptyLabel.ask.options[0].label = '';
+  emptyLabel.ask.recommended = -1;
+  assert.match(validateBrief(emptyLabel, { runType: 'stress_test' }).errors.join('; '), /ask\.recommended/,
+    'empty option label must not mask invalid non-string ask.recommended');
 });
 
 
