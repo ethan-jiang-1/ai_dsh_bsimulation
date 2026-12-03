@@ -46,6 +46,8 @@ test('help lists every command', () => {
     assert.match(stdout, new RegExp(`bsim ${name} `));
   }
   assert.match(stdout, /bsim setup \[--home <dir>\]/);
+  assert.doesNotMatch(stdout, /Checkers are read-only/);
+  assert.match(stdout, /failing checks append to logs\/checks\.md under the run lock/);
 });
 
 test('status prints the run state and regenerates CURRENT', () => {

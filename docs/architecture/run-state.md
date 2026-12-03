@@ -185,7 +185,7 @@ default, `--move` explicit).
 the phase set; a `quick_review` therefore reports `panel` as not met by design
 (`pev` and `plan` report not-applicable, while `trace` enforces the
 `quick_review` `analyst` + `critic` child set once linked). `check` never writes `state.json` or `CURRENT.md`; a failing `check`
-appends one FAIL row to `logs/checks.md` under `check:<gate>` (a pass appends
+appends one FAIL row to `logs/checks.md` under `check:<gate>` while holding the run lock (a pass stays lock-free and appends
 nothing). `logs/checks.md` is append-only and is written by `init`, `advance`, `rerun`,
 `archive`/`restore`, `accept-pack`, `migrate-case`,
 `publish`, and a failing `check`. `advance` validates the transition and rewrites

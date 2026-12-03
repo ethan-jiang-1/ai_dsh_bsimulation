@@ -469,3 +469,31 @@ test('concurrent block and block_disposition never leave a dangling BLOCK REQUES
   assert.equal(readState(runDir).status, 'blocked');
   assert.equal(pendingBlockRequest(runDir), null, 'blocked run must not carry a dangling BLOCK REQUEST');
 });
+
+test('failing bsim check acquires writer lock for logs/checks.md while passing check stays lock-free', async () => {
+  const runDir = initViaCli();
+  const checksFile = path.join(runDir, 'logs', 'checks.md');
+  const beforeChecks = fs.readFileSync(checksFile, 'utf8');
+
+  const holder = hold(runDir, 800);
+  await holder.held;
+
+  // Passing check stays lock-free and writes nothing.
+  const passRes = bsim(['check', runDir, '--gate', 'structure'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.equal(passRes.status, 0, passRes.stderr);
+  assert.equal(fs.readFileSync(checksFile, 'utf8'), beforeChecks);
+
+  // Failing check whose lock wait expires refuses the unlocked append cleanly and reports lock owner.
+  const timedOut = bsim(['check', runDir, '--gate', 'basis'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+  assert.equal(timedOut.status, 1);
+  assert.match(timedOut.stderr, /locked by another bsim process/);
+  assert.equal(fs.readFileSync(checksFile, 'utf8'), beforeChecks, 'failing check must not append to logs/checks.md while lock is held past wait budget');
+
+  // With sufficient budget, failing check waits for release, acquires the lock, and appends one complete row.
+  const waited = await spawnBsim(['check', runDir, '--gate', 'basis'], { BSIM_LOCK_WAIT_MS: '5000' });
+  await holder.exited;
+  assert.equal(waited.status, 1);
+  const afterChecks = fs.readFileSync(checksFile, 'utf8');
+  const basisRows = afterChecks.split('\n').filter((line) => line.includes('| check:basis | FAIL |'));
+  assert.equal(basisRows.length, 1, `expected 1 serialized check:basis row, got ${basisRows.length}`);
+});

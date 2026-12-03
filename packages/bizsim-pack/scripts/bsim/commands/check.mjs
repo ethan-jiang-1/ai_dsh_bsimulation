@@ -3,6 +3,7 @@ import { requireDir, validateFlags } from '../args.mjs';
 import { GATES, runGate } from '../../../src/lib/check.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { caseFiles } from '../../../src/lib/read.mjs';
+import { withLock } from '../../../src/lib/state.mjs';
 
 export const check = {
   usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,
@@ -34,7 +35,9 @@ export const check = {
     // path is not a bundle: do not create <missing>/logs/ just to audit it.
     try {
       if (caseFiles(runDir).exists('state.json')) {
-        appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '));
+        withLock(runDir, () => {
+          appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '));
+        });
         process.stderr.write(`bsim: audit row check:${gate} written to ${path.join(runDir, 'logs/checks.md')}\n`);
       }
     } catch (error) {

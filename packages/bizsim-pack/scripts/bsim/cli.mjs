@@ -30,7 +30,7 @@ const HELP = `bsim — BizSim run CLI
 Usage:
 ${Object.values(COMMANDS).map((command) => `  ${command.usage}`).join('\n')}
 
-The CLI is the only writer of state.json. Checkers are read-only.
+The CLI is the only writer of state.json; failing checks append to logs/checks.md under the run lock.
 `;
 
 export async function main(raw = process.argv.slice(2)) {
