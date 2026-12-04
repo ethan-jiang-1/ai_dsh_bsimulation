@@ -114,8 +114,12 @@ function isSplitConsensus(consensus) {
 }
 
 function isNoDissent(dissent) {
-  const dissentWord = dissent.replace(/[.!。！]+$/g, '').trim();
-  return NO_DISSENT.test(dissentWord);
+  const lines = String(dissent ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return true;
+  return lines.every((line) => {
+    const cleaned = line.replace(/^[-*•]\s+/, '').replace(/[.!。！]+$/g, '').trim();
+    return NO_DISSENT.test(cleaned);
+  });
 }
 
 /** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419, BUG-463, BUG-464). */

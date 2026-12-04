@@ -219,3 +219,14 @@ test('checkPanel accepts negated Chinese support phrases in unanimous oppose con
     assert.equal(runGate(runDir, 'panel').ok, false, `contradiction must fail: ${badPhrase}`);
   }
 });
+
+test('checkPanel rejects bullet-prefixed no-dissent lines on split verdicts while accepting real bulleted dissent', () => {
+  for (const emptyBullet of ['- none', '* 无', '- 无分歧.', '- no dissent!']) {
+    const splitDir = makePanelCase(['oppose', 'support', 'support'], 'Split verdict across CFO and GTM.', emptyBullet);
+    const res = runGate(splitDir, 'panel');
+    assert.equal(res.ok, false, `must reject bullet no-dissent: ${emptyBullet}`);
+    assert.match(res.errors.join('; '), /dissent/i);
+  }
+  const realBullet = makePanelCase(['oppose', 'support', 'support'], 'Split verdict across CFO and GTM.', '- CFO: burn exceeds runway threshold');
+  assert.equal(runGate(realBullet, 'panel').ok, true);
+});

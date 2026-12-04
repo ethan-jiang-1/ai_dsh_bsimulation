@@ -252,3 +252,43 @@ test('FINAL source map resolves basis ids and evidence files', () => {
   assert.match(missingFile.errors.join('; '), /missing\.md|SRC-999/);
 });
 
+test('checkAssessment resolves columns by table headers and rejects bare human reviewer prefix', () => {
+  const runDir = atReviewed();
+  const reg = register(runDir);
+  fs.writeFileSync(
+    reg,
+    [
+      '# Decision register (D-*)',
+      '',
+      '| D-ID | reviewer | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | plan_effect |',
+      '|---|---|---|---|---|---|---|---|---|',
+      '| D-001 | human:founder | Seat pricing holds | B-001 | SRC-1 | medium | high | accepted | base |',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const reorderedOk = runGate(runDir, 'assessment');
+  assert.equal(reorderedOk.ok, true, reorderedOk.errors.join('; '));
+
+  fs.writeFileSync(reg, fs.readFileSync(reg, 'utf8').replace('human:founder', 'human:   '), 'utf8');
+  const bareHuman = runGate(runDir, 'assessment');
+  assert.equal(bareHuman.ok, false);
+  assert.match(bareHuman.errors.join('; '), /reviewer is not DEC-\* or human/);
+
+  fs.writeFileSync(
+    reg,
+    [
+      '# Decision register (D-*)',
+      '',
+      '| claim_id | reviewer | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | plan_effect |',
+      '|---|---|---|---|---|---|---|---|---|',
+      '| D-001 | human:founder | Seat pricing holds | B-001 | SRC-1 | medium | high | accepted | base |',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const badCol = runGate(runDir, 'assessment');
+  assert.equal(badCol.ok, false);
+  assert.match(badCol.errors.join('; '), /needs a d-id column/i);
+});
+

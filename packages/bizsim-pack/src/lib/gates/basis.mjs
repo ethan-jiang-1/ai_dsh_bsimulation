@@ -158,7 +158,7 @@ function checkJsonView(runDir, errors, frame, requireFrame) {
       continue;
     }
     if (typeof item.basis_id === 'string') jsonItems.set(item.basis_id, item);
-    if (typeof item.basis_id !== 'string' || !/^B-\d+/.test(item.basis_id)) {
+    if (typeof item.basis_id !== 'string' || !/^B-\d+$/.test(item.basis_id)) {
       errors.push(`${label} has no B-* basis_id`);
     } else if (jsonIds.has(item.basis_id)) {
       errors.push(`${label} is duplicated`);
@@ -215,7 +215,7 @@ export function checkBasis(runDir) {
       const rowId = row[columns.basis_id];
       if (rowId && !markdownRows.has(rowId)) markdownRows.set(rowId, row);
       const id = row[columns.basis_id] || '(no basis_id)';
-      if (!/^B-\d+/.test(id)) errors.push(`Basis row "${id}" has no B-* basis_id`);
+      if (!/^B-\d+$/.test(id)) errors.push(`Basis row "${id}" has no B-* basis_id`);
       else if (markdownIds.has(id)) errors.push(`Basis row "${id}" is duplicated`);
       else markdownIds.add(id);
       for (const name of REQUIRED_COLUMNS) {
@@ -243,7 +243,7 @@ export function checkBasis(runDir) {
 
   const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame);
 
-  if (allMarkdownIds.size > 0 && jsonIds.size > 0) {
+  if ((allMarkdownIds.size > 0 || table) && jsonIds.size > 0) {
     for (const id of allMarkdownIds) if (!jsonIds.has(id)) errors.push(`${id} is missing from basis.json`);
     for (const id of jsonIds) if (!allMarkdownIds.has(id)) errors.push(`${id} is missing from the Markdown tables`);
   }

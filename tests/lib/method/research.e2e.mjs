@@ -247,3 +247,41 @@ test('writePlan and writeResults escape pipes and newlines inside markdown table
   assert.equal(src3Row[5], 'evidence_ready');
   assert.match(src3Row[7], /row1 row2 \\\| tail/);
 });
+
+test('updateSourceReadiness resolves source_id and readiness by column header order instead of fixed indices', () => {
+  const runDir = initViaCli('quick_review');
+  const basisPath = path.join(runDir, 'basis/BASIS.md');
+  fs.mkdirSync(path.dirname(basisPath), { recursive: true });
+  fs.writeFileSync(basisPath, [
+    '# Basis',
+    '',
+    '## Sources',
+    '',
+    '| source_id | readiness | kind | sensitivity | locator | owner | sha256 | note |',
+    '|---|---|---|---|---|---|---|---|',
+    '| SRC-2 | needs_check | public_web | public | https://example.com | analyst | abc | initial |',
+    '',
+  ].join('\n'), 'utf8');
+
+  updateSourceReadiness(runDir, 'SRC-2', 'evidence_ready');
+  const doc = parseDocument(fs.readFileSync(basisPath, 'utf8'));
+  const table = doc.byName.get('sources').tables[0];
+  const row = table.data.find((cells) => cells[0] === 'SRC-2');
+  assert.equal(row?.[1], 'evidence_ready');
+  assert.equal(row?.[5], 'analyst');
+
+  appendSourceRow(runDir, {
+    source_id: 'SRC-3',
+    readiness: 'reference_only',
+    kind: 'url',
+    sensitivity: 'public',
+    locator: 'https://example.org',
+    owner: 'lead',
+    sha256: 'def',
+    note: 'appended',
+  });
+  const doc2 = parseDocument(fs.readFileSync(basisPath, 'utf8'));
+  const row3 = doc2.byName.get('sources').tables[0].data.find((cells) => cells[0] === 'SRC-3');
+  assert.equal(row3?.[1], 'reference_only');
+  assert.equal(row3?.[5], 'lead');
+});

@@ -378,3 +378,20 @@ test('the Markdown Sources view rejects an unknown kind, readiness, or sensitivi
   const ok = runGate(runDir, 'sources');
   assert.equal(ok.ok, true, ok.errors.join('; '));
 });
+
+test('checkBasis rejects non-numeric B-1a suffixes consistently and catches JSON to MD drift', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const mdPath = path.join(runDir, 'basis/BASIS.md');
+  const jsonPath = path.join(runDir, 'basis/basis.json');
+  fs.writeFileSync(mdPath, fs.readFileSync(mdPath, 'utf8').replace('| B-001 |', '| B-1a |'), 'utf8');
+  const json = readJson(runDir, 'basis/basis.json');
+  json.items[0].basis_id = 'B-1a';
+  json.items.push({ ...json.items[0], basis_id: 'B-002' });
+  fs.writeFileSync(jsonPath, `${JSON.stringify(json, null, 2)}\n`, 'utf8');
+
+  const result = runGate(runDir, 'basis');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /B-1a.*no B-\* basis_id/);
+  assert.match(result.errors.join('; '), /B-002/);
+});

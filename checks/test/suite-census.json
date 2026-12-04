@@ -763,7 +763,7 @@
     },
     "tests/lib/gates/did-settlement.e2e.mjs": {
       "lane": "e2e",
-      "tests": 13
+      "tests": 14
     },
     "tests/lib/gates/frame-binding.spec.mjs": {
       "lane": "spec",
@@ -771,7 +771,7 @@
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",
@@ -795,7 +795,7 @@
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/host/dsh-agent-loop-host.spec.mjs": {
       "lane": "spec",
@@ -855,7 +855,7 @@
     },
     "tests/lib/method/research.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/run/adoption-guard.e2e.mjs": {
       "lane": "e2e",

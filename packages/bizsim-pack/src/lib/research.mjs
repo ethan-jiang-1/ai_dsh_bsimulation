@@ -102,7 +102,21 @@ export function writeSources(runDir, data) {
   writeJson(runDir, SOURCES_FILE, data);
 }
 
-function sourceRow(source) {
+/** @param {any} source @param {readonly string[] | null} [headers] */
+function sourceRow(source, headers = null) {
+  const byHeader = {
+    source_id: source.source_id,
+    kind: source.kind,
+    locator: source.locator,
+    owner: source.owner,
+    sha256: source.sha256,
+    readiness: source.readiness,
+    sensitivity: source.sensitivity,
+    note: source.note ?? '',
+  };
+  if (Array.isArray(headers) && headers.length > 0) {
+    return tableRow(headers.map((header) => byHeader[String(header).trim().toLowerCase()] ?? ''));
+  }
   return tableRow([source.source_id, source.kind, source.locator, source.owner, source.sha256, source.readiness, source.sensitivity, source.note ?? '']);
 }
 
@@ -114,7 +128,7 @@ export function appendSourceRow(runDir, source) {
   const table = tableOf(section);
   if (!table) throw new Error('basis/BASIS.md ## Sources has no table');
   const lines = [...doc.lines];
-  lines.splice(table.endLine, 0, sourceRow(source));
+  lines.splice(table.endLine, 0, sourceRow(source, table.headers));
   writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'));
 }
 
@@ -123,12 +137,18 @@ export function updateSourceReadiness(runDir, sourceId, readiness) {
   const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'));
   const table = tableOf(findSection(doc, 'Sources'));
   if (!table) throw new Error(`source ${sourceId} is missing from ## Sources`);
+  const headers = table.headers.map((header) => String(header).trim().toLowerCase());
+  const idCol = headers.indexOf('source_id');
+  const readinessCol = headers.indexOf('readiness');
+  if (idCol < 0 || readinessCol < 0) {
+    throw new Error('basis/BASIS.md ## Sources table must include source_id and readiness columns');
+  }
   const lines = [...doc.lines];
   let updated = false;
   for (let i = table.startLine + 2; i < table.endLine; i += 1) {
     const cells = splitRow(lines[i]);
-    if (cells[0] === sourceId) {
-      cells[5] = readiness;
+    if (cells[idCol] === sourceId) {
+      cells[readinessCol] = escapeMdCell(readiness);
       lines[i] = `| ${cells.join(' | ')} |`;
       updated = true;
       break;
