@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-ledger-column-and-pattern-matching
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Independent PASS by e20a4bd5 on 02bce1fb: header-indexed tables, anchored basis IDs, panel no-dissent check; 110/110 + verify:fast + backlog:prove-red RED->GREEN
 ---
 
 # BUG-491: gates/basis uses unanchored /^B-\d+/ in checkBasis vs anchored registerRows regex, skipping JSON/MD parity check

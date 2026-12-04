@@ -1,0 +1,74 @@
+---
+status: 调查中
+opened: 2026-12-04
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-496: bsim decide mutates state.active_candidate on non-candidate decisions (e.g. frame_run) in intake/quick_review
+
+## 症状
+
+执行非候选类决策（如 `bsim decide <run> --type frame_run --option confirm --candidate C99`）时，无论在 `intake` 阶段还是仅允许单方案的 `quick_review` 阶段，`bsim decide` 均以 0 成功退出，并把 `C99` 写入 `DECISIONS.md` 同时直接篡改 `state.json` 中的 `active_candidate: "C99"`。
+
+## 根因
+
+`decisionRejection`（`packages/bizsim-pack/src/lib/decisions.mjs`）和 `appendDecision`（`packages/bizsim-pack/src/lib/ledger.mjs`）只在 `candidate_selection` 与 `candidate_disposition` 时校验 `--candidate` / `--candidates`，对 `frame_run`、`basis_authorize`、`review_route`、`block_disposition` 从不拒绝携带 `--candidate`，并无条件把非空 `candidate` 赋给 `draft.active_candidate`。
+
+- Boundary：`candidate_selection` 与 `candidate_disposition` 合法携带 `--candidate` 保持不变；非候选决策类型应显式拒绝 `--candidate` / `--candidates`。
+- Falsification：若 `bsim decide <run> --type frame_run --option confirm --candidate C99` 返回非零错误退出并保持 `state.active_candidate === null`，则此卡不成立。
+
+## 复现
+
+```sh
+node --input-type=module -e '
+import fs from "node:fs"; import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { initRun } from "./packages/bizsim-pack/src/lib/init.mjs";
+const tmp = fs.mkdtempSync("/tmp/dec-cand-");
+const r = path.join(tmp, "ws/runs/case-d");
+const bp = path.join(tmp, "bp.md"); fs.writeFileSync(bp, "# BP\nQ\n");
+initRun({ runDir: r, bpPath: bp, runType: "quick_review", question: "Launch EU?" });
+const res = spawnSync("node", ["./packages/bizsim-pack/scripts/bsim/cli.mjs", "decide", r, "--type", "frame_run", "--option", "confirm", "--candidate", "C99"], { encoding: "utf8" });
+console.log({ status: res.status, active_candidate: JSON.parse(fs.readFileSync(path.join(r, "state.json"), "utf8")).active_candidate });
+fs.rmSync(tmp, { recursive: true, force: true });
+'
+```
+
+实测输出：`{ status: 0, active_candidate: 'C99' }`。
+
+## 本该红的检查
+
+`tests/` 仅测试了合法的 `frame_run` 参数组合，未测试向非候选决策类型传入多余 `--candidate` / `--candidates` 的边界拒绝。
+
+## 修复编组
+
+<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
+     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
+     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
+- 编组: <solo | cluster>
+- 共同契约: <one sentence; cluster only>
+- 同组: <BUG-xxx, ...; cluster only>
+- 不并组: <BUG-yyy: different contract; optional>
+
+## 修好判据
+
+<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
+- 永久回归: <file> :: <test title>
+
+## 红绿证据
+
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+
+```diff
+<reverse patch of the fix; must apply to HEAD>
+```
+
+## 修复关联
+
+<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
+     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
