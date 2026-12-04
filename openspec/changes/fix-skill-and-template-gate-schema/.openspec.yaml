@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to: "agent/orchestration::Shipped carriers stay aligned with phase and gate contracts"
+x-schema-rev: 4

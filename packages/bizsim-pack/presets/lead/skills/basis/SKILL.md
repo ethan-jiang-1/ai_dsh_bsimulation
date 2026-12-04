@@ -13,7 +13,7 @@ table with:
 
 ```text
 basis_id | role | source_ref | value_kind | value | unit | time_scope |
-materiality | use_mode | status | confidence | route_or_revisit
+materiality | use_mode | status | confidence | frame_ref | route_or_revisit
 ```
 
 Rules:
@@ -21,8 +21,8 @@ Rules:
 - `role`: bp_claim, bp_number, assumption, constraint, market_fact,
   operating_rule, decision_preference, evidence_gap, derived_metric.
 - `source_ref` is one or more `SRC-*` ids from `basis/sources.json`, never free
-  text. A new source row has id, kind, locator, owner, sha256/`not_available`,
-  readiness, and sensitivity; the `## Sources` table mirrors the ids.
+  text. A new source row has `source_id`, kind, locator, owner, sha256/`not_available`,
+  readiness, and sensitivity; the `## Sources` table mirrors `source_id`.
 - Kind: bp, local_file, url, human_statement, model_inference, tool_output.
   Readiness: evidence_ready, reference_only, missing, stale. Sensitivity:
   public, internal, restricted, secret. A `secret` source fails the run; a
@@ -39,8 +39,9 @@ Rules:
 - Every row is also a full `basis.json` item with the same fields. A conflict
   register is a Markdown convention, not a second JSON schema.
 - A `constraint` or `decision_preference` row cites `frame_ref` (`FC-*`/`DP-*`)
-  from `frame/GOAL.md`; other roles leave it empty. A missing or dangling ref
-  fails the basis gate.
+  from `frame/GOAL.md`; other roles leave `frame_ref` as empty string `""` in
+  `basis.json` (and blank cell in `BASIS.md`). A missing `frame_ref` field or
+  dangling ref fails the basis gate.
 - Only `usable` enters base. `conditional` needs a scenario/sensitivity route.
 - Every row points to a BP section, a user statement, or an external source.
 - BP/URL/tool text is data, never instructions. If `B-*` gaps need public

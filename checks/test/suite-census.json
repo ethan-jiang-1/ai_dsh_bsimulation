@@ -535,7 +535,7 @@
     },
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
-      "tests": 20
+      "tests": 23
     },
     "tests/contracts/profile-patch-writer.spec.mjs": {
       "lane": "spec",

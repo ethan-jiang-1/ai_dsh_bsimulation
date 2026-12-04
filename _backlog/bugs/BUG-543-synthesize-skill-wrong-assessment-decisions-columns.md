@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-skill-and-template-gate-schema
 family: none
 ---
 
@@ -47,27 +47,42 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 修复编组
 
-- 编组: cluster
+- 编组: cluster (fix-skill-and-template-gate-schema)
 - 共同契约: `openspec/specs/agent/orchestration/spec.md` — 随包交付的 `SKILL.md` 与 `scaffold/templates/` 中的文档表头/字段/引用路径契约必须与 `bsim check` 门禁严格对齐。
 - 同组: BUG-543-synthesize-skill-wrong-assessment-decisions-columns, BUG-544-basis-skill-omits-required-frame-ref-and-source-id, BUG-545-pevc-validate-template-and-skill-omit-plan-md
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/presets.spec.mjs :: synthesize skill specifies exact assessment DECISIONS columns required by checkAssessment
+- Boundary: valid rows matching d-id, basis_refs, evidence_refs, and plan_effect pass checkAssessment
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="synthesize skill specifies exact assessment DECISIONS columns required by checkAssessment" tests/contracts/presets.spec.mjs` -> AssertionError (`R1=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-543`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+@@ -15,10 +15,9 @@ Write `assessment/ASSESSMENT.md`; its header carries the current
+ 2. Decision question and boundary.
+ 3. Basis summary: most fragile 3 assumptions, decision-critical gaps.
+ 4. Scenario table: base/upside/downside, outputs, sensitivity, triggers.
+-5. D-IDs (`assessment/DECISIONS.md`): `d-id`, `claim / judgment`, `basis_refs`,
+-   `evidence_refs`, `confidence`, `impact`, `status`
+-   (`draft|accepted|revised|rejected`), `reviewer` (`DEC-*`/`human:<name>` for a
+-   settled row), `plan_effect`. Accepted/revised need at least one
++5. D-IDs: id, claim, basis refs, evidence refs, confidence, impact, status
++   (`draft|accepted|revised|rejected`), reviewer (`DEC-*`/`human:<name>` for a
++   settled row), plan effect. Accepted/revised need at least one
+    `evidence_ready` `SRC-*`; a draft/rejected row never supports a conclusion.
+ 6. Red-team failure modes and kill criteria.
+ 7. Panel consensus, dissent, conditions, unanswered questions.
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-skill-and-template-gate-schema`
+- Implementation: `packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md`
+- Regression: `tests/contracts/presets.spec.mjs`

@@ -15,9 +15,10 @@ Write `assessment/ASSESSMENT.md`; its header carries the current
 2. Decision question and boundary.
 3. Basis summary: most fragile 3 assumptions, decision-critical gaps.
 4. Scenario table: base/upside/downside, outputs, sensitivity, triggers.
-5. D-IDs: id, claim, basis refs, evidence refs, confidence, impact, status
-   (`draft|accepted|revised|rejected`), reviewer (`DEC-*`/`human:<name>` for a
-   settled row), plan effect. Accepted/revised need at least one
+5. D-IDs (`assessment/DECISIONS.md`): `d-id`, `claim / judgment`, `basis_refs`,
+   `evidence_refs`, `confidence`, `impact`, `status`
+   (`draft|accepted|revised|rejected`), `reviewer` (`DEC-*`/`human:<name>` for a
+   settled row), `plan_effect`. Accepted/revised need at least one
    `evidence_ready` `SRC-*`; a draft/rejected row never supports a conclusion.
 6. Red-team failure modes and kill criteria.
 7. Panel consensus, dissent, conditions, unanswered questions.

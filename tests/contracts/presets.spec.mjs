@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { surfaceOf } from '../../tools/evidence/surface.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { checkAssessment } from '../../packages/bizsim-pack/src/lib/gates/assessment.mjs';
+import { checkBasis } from '../../packages/bizsim-pack/src/lib/gates/basis.mjs';
+import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.mjs';
+import { checkPev } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+
+const sha256File = (filePath) => crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const preset = (role) => fs.readFileSync(path.join(root, `packages/bizsim-pack/presets/${role}/preset.patch.yml`), 'utf8');
@@ -304,4 +312,139 @@ test('deliver skill requires explicit candidate flag for multi-member comparison
   assert.doesNotMatch(deliver, /step\s+2b\b/i, 'deliver SKILL.md must not cite missing step 2b');
   assert.doesNotMatch(deliver, /without a second `--candidate`/i, 'deliver SKILL.md must not advise omitting --candidate on multi-member sets');
   assert.match(deliver, /--candidate <id>/, 'deliver SKILL.md must document passing --candidate <id> for multi-member comparison sets');
+});
+
+test('synthesize skill specifies exact assessment DECISIONS columns required by checkAssessment', () => {
+  const synth = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md'), 'utf8');
+  for (const col of ['d-id', 'basis_refs', 'evidence_refs', 'plan_effect']) {
+    assert.ok(synth.includes(col), `synthesize/SKILL.md must specify exact column ${col}`);
+  }
+  assert.doesNotMatch(synth, /\bbasis refs\b|\bevidence refs\b|\bplan effect\b/);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-synth-skill-'));
+  try {
+    const bp = path.join(tmp, 'bp.md');
+    fs.writeFileSync(bp, '# BP\nRevenue 100 EUR.\n', 'utf8');
+    const runDir = path.join(tmp, 'w/runs/case-synth');
+    initRun({ runDir, bpPath: bp, runType: 'decision_review', language: 'en', question: 'Q?' });
+    const bpSha = sha256File(path.join(runDir, 'input/BP.md'));
+    fs.writeFileSync(
+      path.join(runDir, 'basis/sources.json'),
+      JSON.stringify({
+        schema: 1,
+        sources: [{ source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', owner: 'user', sha256: bpSha, readiness: 'evidence_ready', sensitivity: 'internal' }],
+      }, null, 2),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(runDir, 'assessment/ASSESSMENT.md'),
+      '# Assessment\n\n## Core conclusion\n\nGo (D-001).\n\n## Key judgments\n\nD-001.\n\n## Risks\n\n- market\n\n## Human decisions needed\n\n- H1\n\n## Decision-brief boundary\n\n- pending\n',
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(runDir, 'assessment/DECISIONS.md'),
+      '# Decisions\n\n| d-id | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |\n|---|---|---|---|---|---|---|---|---|\n| D-001 | Demand holds | B-001 | SRC-1 | high | high | accepted | human:a | go |\n',
+      'utf8',
+    );
+    const res = checkAssessment(runDir);
+    assert.equal(res.ok, true, `expected checkAssessment pass: ${JSON.stringify(res.errors)}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('basis skill specifies frame_ref column in Basis Items and source_id in Sources matching checkBasis and checkSources', () => {
+  const basisSkill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md'), 'utf8');
+  const schemaBlock = basisSkill.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.match(schemaBlock, /\bframe_ref\b/, 'basis/SKILL.md ## Basis Items schema block must include frame_ref');
+  assert.match(basisSkill, /source_id/, 'basis/SKILL.md ## Sources rule must specify source_id');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-basis-skill-'));
+  try {
+    const bp = path.join(tmp, 'bp.md');
+    fs.writeFileSync(bp, '# BP\nRevenue 100 EUR.\n', 'utf8');
+    const runDir = path.join(tmp, 'w/runs/case-basis');
+    initRun({ runDir, bpPath: bp, runType: 'decision_review', language: 'en', question: 'Q?' });
+    const bpSha = sha256File(path.join(runDir, 'input/BP.md'));
+    const sources = [
+      { source_id: 'SRC-1', kind: 'bp', locator: 'input/BP.md', owner: 'user', sha256: bpSha, readiness: 'evidence_ready', sensitivity: 'internal' },
+    ];
+    fs.writeFileSync(
+      path.join(runDir, 'basis/BASIS.md'),
+      `# Basis\n\n## Readiness Summary\n\n| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|\n| core | B-001 | 100 EUR baseline | none |\n\n## Basis Items\n\n| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | frame_ref | route_or_revisit |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n| B-001 | bp_number | SRC-1 | fact | 100 | EUR | annual | decision_critical | base | usable | high | | none |\n\n## Sources\n\n| source_id | kind | locator | owner | sha256 | readiness | sensitivity |\n|---|---|---|---|---|---|---|\n| SRC-1 | bp | input/BP.md | user | ${bpSha} | evidence_ready | internal |\n\n## Coverage\n\n| item | requirement | state | route |\n|---|---|---|---|\n| rev | required | available | |\n`,
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(runDir, 'basis/basis.json'),
+      JSON.stringify({ items: [{ basis_id: 'B-001', role: 'bp_number', source_ref: 'SRC-1', value_kind: 'fact', value: 100, unit: 'EUR', time_scope: 'annual', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', frame_ref: '', route_or_revisit: 'none' }] }, null, 2),
+      'utf8',
+    );
+    fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({ schema: 1, sources }, null, 2), 'utf8');
+    assert.equal(checkBasis(runDir).ok, true, `expected checkBasis pass: ${JSON.stringify(checkBasis(runDir).errors)}`);
+    assert.equal(checkSources(runDir).ok, true, `expected checkSources pass: ${JSON.stringify(checkSources(runDir).errors)}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('PEV-C VALIDATE template pev-validate skill and validator preset include PLAN.md reference accepted by checkPev', () => {
+  const valTplPath = path.join(root, 'packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md');
+  const valTpl = fs.readFileSync(valTplPath, 'utf8');
+  const pevSkill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md'), 'utf8');
+  const validatorPatch = preset('validator');
+  assert.match(valTpl, /PLAN\.md/, 'PEV-C VALIDATE.template.md must reference PLAN.md');
+  assert.match(pevSkill, /VALIDATE\.md[\s\S]*PLAN\.md/m, 'pev-validate/SKILL.md must require PLAN.md in VALIDATE.md');
+  assert.match(validatorPatch, /PLAN\.md[\s\S]*VALIDATE\.md|VALIDATE\.md[\s\S]*PLAN\.md|source_set.*PLAN\.md/i, 'validator preset must remind including PLAN.md in PEV-C VALIDATE.md');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pevc-tpl-'));
+  try {
+    const bp = path.join(tmp, 'bp.md');
+    fs.writeFileSync(bp, '# BP\nRevenue 100 EUR.\n', 'utf8');
+    const runDir = path.join(tmp, 'w/runs/case-pevc');
+    initRun({ runDir, bpPath: bp, runType: 'decision_review', language: 'en', question: 'Q?' });
+    const stPath = path.join(runDir, 'state.json');
+    const st = JSON.parse(fs.readFileSync(stPath, 'utf8'));
+    st.phase = 'candidates';
+    st.active_candidate = 'C1';
+    st.basis_digest = 'b'.repeat(64);
+    fs.writeFileSync(stPath, JSON.stringify(st, null, 2), 'utf8');
+    fs.mkdirSync(path.join(runDir, 'pev/a/iter-1'), { recursive: true });
+    fs.writeFileSync(
+      path.join(runDir, 'pev/a/iter-1/PLAN.md'),
+      `# PEV-A PLAN\n\n- source_iteration: ${st.iteration}\n- source_basis_digest: ${st.basis_digest}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | c | e | p |\n`,
+      'utf8',
+    );
+    fs.writeFileSync(path.join(runDir, 'pev/a/iter-1/EXECUTE.md'), '# Exec\n\n- ok\n', 'utf8');
+    fs.writeFileSync(
+      path.join(runDir, 'pev/a/iter-1/VALIDATE.md'),
+      `# VALIDATE\n\n- source_iteration: ${st.iteration}\n- source_basis_digest: ${st.basis_digest}\n- validated_by: validator\n\nvalidation_verdict: pass\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | pass | ok |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`,
+      'utf8',
+    );
+    fs.writeFileSync(path.join(runDir, 'pev/a/iter-1/DISPOSITION.md'), '# Disp\n\n## Next\n\ndone\n', 'utf8');
+    fs.mkdirSync(path.join(runDir, 'candidates/C1/pev/c/iter-1'), { recursive: true });
+    fs.writeFileSync(
+      path.join(runDir, 'candidates/C1/PLAN.md'),
+      `# Plan\n\n- source_iteration: ${st.iteration}\n- source_basis_digest: ${st.basis_digest}\n`,
+      'utf8',
+    );
+    const planSha = sha256File(path.join(runDir, 'candidates/C1/PLAN.md'));
+    fs.writeFileSync(
+      path.join(runDir, 'candidates/C1/pev/c/iter-1/PLAN.md'),
+      `# PEV-C PLAN\n\n- source_iteration: ${st.iteration}\n- plan_digest: ${planSha}\n- comparison_round: 1\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | c | e | p |\n`,
+      'utf8',
+    );
+    fs.writeFileSync(path.join(runDir, 'candidates/C1/pev/c/iter-1/EXECUTE.md'), '# Exec\n\n- ok\n', 'utf8');
+    const filled = valTpl
+      .replaceAll('<candidate-id>', 'C1')
+      .replaceAll('<n>', String(st.iteration))
+      .replace('<64-hex>', planSha)
+      .replace('pass | fail', 'pass')
+      .replace('| H-001 |  |  |', '| H-001 | pass | ok |');
+    fs.writeFileSync(path.join(runDir, 'candidates/C1/pev/c/iter-1/VALIDATE.md'), filled, 'utf8');
+    fs.writeFileSync(path.join(runDir, 'candidates/C1/pev/c/iter-1/DISPOSITION.md'), '# Disp\n\n## Next\n\ndone\n', 'utf8');
+    const res = checkPev(runDir);
+    assert.equal(res.ok, true, `expected checkPev pass: ${JSON.stringify(res.errors)}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
