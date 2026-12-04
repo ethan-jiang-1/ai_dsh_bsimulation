@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
 import { packIdentity } from './pack-id.mjs';
-import { archivedReplacementHint } from './paths.mjs';
+import { archivedReplacementHint, canonicalPath } from './paths.mjs';
 import { writeAtomic, writeTransaction } from './write.mjs';
 import { caseFiles } from './read.mjs';
 
@@ -402,7 +402,7 @@ export function lockWaitMs() {
  * reclaimed instead of blocking the run.
  */
 export function withLock(runDir, fn) {
-  const dir = path.resolve(runDir);
+  const dir = canonicalPath(runDir);
   if (heldLocks.has(dir)) return fn();
   const lock = path.join(dir, '.bsim.lock');
   const claim = `${lock}.reclaim`;

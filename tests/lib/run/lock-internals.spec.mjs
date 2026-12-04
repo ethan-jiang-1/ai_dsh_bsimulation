@@ -327,3 +327,26 @@ test('readState handles concurrent read disappearance and mutateState uses defau
     fs.rmSync(claimDir, { recursive: true, force: true });
   }
 });
+
+test('withLock re-enters through a symlink alias without self-deadlock', () => {
+  const base = tempDir();
+  const realDir = path.join(base, 'real-case');
+  const linkDir = path.join(base, 'link-case');
+  fs.mkdirSync(realDir);
+  fs.symlinkSync(realDir, linkDir);
+  const prevWait = process.env.BSIM_LOCK_WAIT_MS;
+  process.env.BSIM_LOCK_WAIT_MS = '100';
+  try {
+    let reentered = false;
+    withLock(realDir, () => {
+      withLock(linkDir, () => {
+        reentered = true;
+      });
+    });
+    assert.equal(reentered, true);
+  } finally {
+    if (prevWait === undefined) delete process.env.BSIM_LOCK_WAIT_MS;
+    else process.env.BSIM_LOCK_WAIT_MS = prevWait;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

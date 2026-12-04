@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-state-lock-canonical-reentry
 family: none
 ---
 
@@ -56,28 +56,42 @@ try {
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: solo
+- 不并组: BUG-517 (case import state/run-set check)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/run/lock-internals.spec.mjs :: withLock re-enters through a symlink alias without self-deadlock
+- 边界保持绿色: distinct physical directories and cross-process contention still honor `.bsim.lock`.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="withLock re-enters through a symlink alias" tests/lib/run/lock-internals.spec.mjs` -> failed (`run is locked by another bsim process`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-511-state-with-lock-symlink-reentry-self-deadlocks`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/state.mjs
++++ b/packages/bizsim-pack/src/lib/state.mjs
+@@ -4,5 +4,5 @@ import crypto from 'node:crypto';
+ import { deriveCompass } from './navigation.mjs';
+ import { packIdentity } from './pack-id.mjs';
+-import { archivedReplacementHint, canonicalPath } from './paths.mjs';
++import { archivedReplacementHint } from './paths.mjs';
+ import { writeAtomic, writeTransaction } from './write.mjs';
+ import { caseFiles } from './read.mjs';
+@@ -403,5 +403,5 @@ export function lockWaitMs() {
+  */
+ export function withLock(runDir, fn) {
+-  const dir = canonicalPath(runDir);
++  const dir = path.resolve(runDir);
+   if (heldLocks.has(dir)) return fn();
+   const lock = path.join(dir, '.bsim.lock');
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-state-lock-canonical-reentry/`
+- `packages/bizsim-pack/src/lib/state.mjs` (`withLock`)
+- `packages/bizsim-pack/src/lib/paths.mjs` (`canonicalPath`)
+- `tests/lib/run/lock-internals.spec.mjs`
