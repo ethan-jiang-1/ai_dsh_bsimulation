@@ -624,3 +624,210 @@ test('OOXML extractor preserves nested DOCX tables and typed/PPTX line breaks, a
   const bp = fs.readFileSync(path.join(ws, ing.bpRel), 'utf8');
   assert.match(bp, /\|\s*1\s*\|\s*01\\\|summary\.md\s*\|/, `pipe in filename must be escaped in BP.md GFM table:\n${bp}`);
 });
+
+test('extractPdfText does not truncate BT..ET blocks on ET/BT words inside text strings', () => {
+  const ops = [
+    'BT',
+    '/F1 12 Tf',
+    '72 720 Td',
+    '(Market ET sizing and BET analysis for B2B SaaS platform growth 2026) Tj',
+    '0 -20 Td',
+    '(Second line after BT and ET tokens inside text literals) Tj',
+    'ET',
+  ].join('\n');
+  const res = extractPdfText(buildFlatePdf({ textOps: ops }));
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('Market ET sizing and BET analysis'), res.text);
+  assert.ok(res.text.includes('Second line after BT and ET tokens inside text literals'), res.text);
+});
+
+test('extractPdfText inherits /Pages /Resources along /Parent while isolating page /F1 CMaps', () => {
+  const cmap1 = 'begincmap\n1 beginbfchar\n<0001> <0041>\nendbfchar\nendcmap';
+  const cmap2 = 'begincmap\n1 beginbfchar\n<0001> <005A>\nendbfchar\nendcmap';
+  const p1 = `BT /F1 12 Tf <${'0001'.repeat(25)}> Tj ET`;
+  const p2 = `BT /F1 12 Tf <${'0001'.repeat(25)}> Tj ET`;
+  const pdf = Buffer.from(
+    `%PDF-1.4\n` +
+    `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n` +
+    `2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font << /F1 10 0 R >> >> >>\nendobj\n` +
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 20 0 R >>\nendobj\n` +
+    `4 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 11 0 R >> >> /Contents 21 0 R >>\nendobj\n` +
+    `10 0 obj\n<< /Type /Font /ToUnicode 12 0 R >>\nendobj\n` +
+    `11 0 obj\n<< /Type /Font /ToUnicode 13 0 R >>\nendobj\n` +
+    `12 0 obj\n<< /Length ${cmap1.length} >>\nstream\n${cmap1}\nendstream\nendobj\n` +
+    `13 0 obj\n<< /Length ${cmap2.length} >>\nstream\n${cmap2}\nendstream\nendobj\n` +
+    `20 0 obj\n<< /Length ${p1.length} >>\nstream\n${p1}\nendstream\nendobj\n` +
+    `21 0 obj\n<< /Length ${p2.length} >>\nstream\n${p2}\nendstream\nendobj\n%%EOF\n`,
+    'latin1',
+  );
+  const res = extractPdfText(pdf);
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('AAAAAAAAAAAAAAAAAAAAAAAAA'), res.text);
+  assert.ok(res.text.includes('ZZZZZZZZZZZZZZZZZZZZZZZZZ'), res.text);
+});
+
+test('extractPdfText parses multiline beginbfrange arrays and trailing-dot Tf sizes', () => {
+  const cmap = [
+    'begincmap',
+    '1 beginbfrange',
+    '<0001> <0004> [',
+    '<0048> <0069>',
+    '<0021> <0041>',
+    ']',
+    'endbfrange',
+    'endcmap',
+  ].join('\n');
+  const ops = `BT /F1 12. Tf <${'0001000200030004'.repeat(12)}> Tj ET`;
+  const res = extractPdfText(buildFlatePdf({ textOps: ops, cmap }));
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('Hi!A'), res.text);
+});
+
+test('extractPdfText inserts word spaces on horizontal Td and Tm column advances without splitting inline kerning', () => {
+  const ops = [
+    'BT',
+    '/F1 12 Tf',
+    '72 720 Td',
+    '(Revenue) Tj 50 0 Td ($120M) Tj 50 0 Td (EBITDA) Tj 50 0 Td ($30M) Tj',
+    '1 0 0 1 72 700 Tm (Target) Tj',
+    '1 0 0 1 130 700 Tm (2026) Tj',
+    '1 0 0 1 72 680 Tm (GrossMargin74PercentInEnterpriseSegment) Tj',
+    'ET',
+  ].join('\n');
+  const res = extractPdfText(buildFlatePdf({ textOps: ops }));
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('Revenue $120M EBITDA $30M'), res.text);
+  assert.ok(res.text.includes('Target 2026'), res.text);
+});
+
+test('extractPdfText ignores literal /Encrypt and endobj/endstream inside streams while rejecting encrypted trailers', () => {
+  const textPayload = 'BT /F1 12 Tf (This business plan covers /Encrypt << TLS, backendobj, and endstream stream parsing in 2026.) Tj ET';
+  const compressed = zlib.deflateSync(Buffer.from(textPayload, 'latin1'));
+  const safePdf = Buffer.concat([
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n` +
+      `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n` +
+      `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n`,
+      'latin1',
+    ),
+    Buffer.from(`4 0 obj\n<< /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+    compressed,
+    Buffer.from('\nendstream\nendobj\n', 'latin1'),
+    Buffer.from(
+      `5 0 obj\n<< /Length ${textPayload.length} >>\nstream\n${textPayload}\nendstream\nendobj\n` +
+      `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents [4 0 R 5 0 R] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n`,
+      'latin1',
+    ),
+  ]);
+  // Use single clean page with uncompressed literal endobj/endstream and /Encrypt << in stream
+  const rawOps = 'BT /F1 12 Tf (Security note: /Encrypt << TLS in enterprise SaaS 2026.) Tj ET';
+  const streamPdf = Buffer.from(
+    `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n` +
+    `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n` +
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n` +
+    `4 0 obj\n<< /Length ${rawOps.length} >>\nstream\n${rawOps}\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n`,
+    'latin1',
+  );
+  const res = extractPdfText(streamPdf);
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('/Encrypt << TLS in enterprise SaaS 2026'), res.text);
+
+  const endobjOps = 'BT /F1 12 Tf (Prefix text before endobj and endstream followed by real revenue $50M in 2026.) Tj ET';
+  const endobjPdf = Buffer.from(
+    `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n` +
+    `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n` +
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>\nendobj\n` +
+    `4 0 obj\n<< /Length ${endobjOps.length} >>\nstream\n${endobjOps}\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n`,
+    'latin1',
+  );
+  const endobjRes = extractPdfText(endobjPdf);
+  assert.equal(endobjRes.status, 'ok');
+  assert.ok(endobjRes.text.includes('real revenue $50M in 2026'), endobjRes.text);
+  assert.equal(extractPdfText(safePdf).status, 'ok');
+
+  const encRes = extractPdfText(buildFlatePdf({ textOps: 'BT (secret) Tj ET', encrypt: true }));
+  assert.equal(encRes.status, 'encrypted_pdf');
+});
+
+test('extractPdfText advances by 2-byte CID code width on unmapped glyphs without desynchronizing subsequent characters', () => {
+  const cmap = [
+    'begincmap',
+    '1 begincodespacerange',
+    '<0000> <FFFF>',
+    'endcodespacerange',
+    '5 beginbfchar',
+    '<0000> <0020>',
+    '<0010> <0041>',
+    '<0011> <0042>',
+    '<0012> <0043>',
+    '<0013> <0044>',
+    'endbfchar',
+    'endcmap',
+  ].join('\n');
+  const seq = '00100011990000120013'.repeat(12);
+  const res = extractPdfText(buildFlatePdf({ textOps: `BT /F1 12 Tf <${seq}> Tj ET`, cmap }));
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('ABCDABCD'), res.text);
+});
+
+test('extractPdfText resolves inline font dictionaries inside /Resources /Font with /ToUnicode CMaps', () => {
+  const cmap = 'begincmap\n4 beginbfchar\n<0001> <0041>\n<0002> <0042>\n<0003> <0043>\n<0004> <0044>\nendbfchar\nendcmap';
+  const ops = `BT /F1 12 Tf <${'0001000200030004'.repeat(12)}> Tj ET`;
+  const pdf = Buffer.from(
+    `%PDF-1.4\n` +
+    `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n` +
+    `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n` +
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type0 /ToUnicode 4 0 R >> >> >> /Contents 5 0 R >>\nendobj\n` +
+    `4 0 obj\n<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n` +
+    `5 0 obj\n<< /Length ${ops.length} >>\nstream\n${ops}\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n`,
+    'latin1',
+  );
+  const res = extractPdfText(pdf);
+  assert.equal(res.status, 'ok');
+  assert.ok(res.text.includes('ABCDABCD'), res.text);
+});
+
+test('extractPdfText decodes FlateDecode PNG/TIFF predictors and preserves unmapped ASCII alongside ObjStm /ToUnicode', () => {
+  // 1. /FlateDecode + /DecodeParms << /Predictor 12 /Columns 1 >>
+  const raw = Buffer.from('BT /F1 12 Tf (Revenue is $42M in 2026 with strong unit economics and cash flow.) Tj ET', 'latin1');
+  const pred = Buffer.alloc(raw.length * 2);
+  for (let i = 0, prev = 0; i < raw.length; i += 1) {
+    pred[i * 2] = 2; // PNG Up filter
+    pred[i * 2 + 1] = (raw[i] - prev) & 0xff;
+    prev = raw[i];
+  }
+  const comp = zlib.deflateSync(pred);
+  const pdfPred = Buffer.concat([
+    Buffer.from(
+      '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n' +
+      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n' +
+      '3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n' +
+      `4 0 obj << /Length ${comp.length} /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 1 >> >>\nstream\n`,
+      'latin1',
+    ),
+    comp,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const predRes = extractPdfText(pdfPred);
+  assert.equal(predRes.status, 'ok');
+  assert.ok(predRes.text.includes('Revenue is $42M in 2026'), predRes.text);
+
+  // 2. PDF 1.5 /Type /ObjStm with /Page + /Font having partial 1-byte /ToUnicode
+  const contentRaw = `BT /F1 12 Tf (${'Revenue target is $45M with 72% gross margin. '.repeat(3)}) Tj ET`;
+  const cmap = 'begincmap\n1 beginbfchar\n<52> <0058>\nendbfchar\nendcmap';
+  const o3 = '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>';
+  const o5 = '<< /Type /Font /Subtype /Type1 /ToUnicode 6 0 R >>';
+  const hdr = `3 0 5 ${o3.length} `;
+  const stm = zlib.deflateSync(Buffer.from(hdr + o3 + o5, 'latin1'));
+  const pdf15 = Buffer.concat([
+    Buffer.from('%PDF-1.5\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n', 'latin1'),
+    Buffer.from(`4 0 obj << /Length ${contentRaw.length} >>\nstream\n${contentRaw}\nendstream\nendobj\n`, 'latin1'),
+    Buffer.from(`6 0 obj << /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n`, 'latin1'),
+    Buffer.from(`7 0 obj << /Type /ObjStm /N 2 /First ${hdr.length} /Length ${stm.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+    stm,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const stmRes = extractPdfText(pdf15);
+  assert.equal(stmRes.status, 'ok');
+  assert.ok(stmRes.text.includes('Xevenue target is $45M with 72% gross margin.'), stmRes.text);
+});

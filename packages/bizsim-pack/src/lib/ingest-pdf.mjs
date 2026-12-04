@@ -42,7 +42,85 @@ function decodeAscii85(data) {
   return Buffer.from(out);
 }
 
-function decompressStream(raw, dictStr) {
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function unpredictPng(data, columns, colors, bpc) {
+  const bpp = Math.max(1, Math.ceil((colors * bpc) / 8));
+  const rowBytes = Math.ceil((columns * colors * bpc) / 8);
+  if (rowBytes <= 0) return data;
+  const stride = rowBytes + 1;
+  const rows = Math.floor(data.length / stride);
+  if (rows <= 0) return data;
+  const out = Buffer.allocUnsafe(rows * rowBytes);
+  for (let r = 0; r < rows; r += 1) {
+    const srcOff = r * stride;
+    const dstOff = r * rowBytes;
+    const filterType = data[srcOff];
+    for (let j = 0; j < rowBytes; j += 1) {
+      const rawByte = data[srcOff + 1 + j];
+      const left = j >= bpp ? out[dstOff + j - bpp] : 0;
+      const above = r > 0 ? out[dstOff - rowBytes + j] : 0;
+      const upperLeft = r > 0 && j >= bpp ? out[dstOff - rowBytes + j - bpp] : 0;
+      let val = rawByte;
+      if (filterType === 1) val = (rawByte + left) & 0xff;
+      else if (filterType === 2) val = (rawByte + above) & 0xff;
+      else if (filterType === 3) val = (rawByte + ((left + above) >> 1)) & 0xff;
+      else if (filterType === 4) val = (rawByte + paethPredictor(left, above, upperLeft)) & 0xff;
+      out[dstOff + j] = val;
+    }
+  }
+  return out;
+}
+
+function unpredictTiff(data, columns, colors, bpc) {
+  if (bpc !== 8 || colors <= 0 || columns <= 0) return data;
+  const rowBytes = columns * colors;
+  const out = Buffer.from(data);
+  for (let off = 0; off + rowBytes <= out.length; off += rowBytes) {
+    for (let j = colors; j < rowBytes; j += 1) {
+      out[off + j] = (out[off + j] + out[off + j - colors]) & 0xff;
+    }
+  }
+  return out;
+}
+
+function extractDecodeParmsText(dictStr, rawObjects) {
+  const ref = /\/DecodeParms\s+(\d+)\s+\d+\s+R/.exec(dictStr);
+  if (ref) {
+    return rawObjects.get(Number.parseInt(ref[1], 10)) ?? '';
+  }
+  const inline = /\/DecodeParms\s*(?:\[\s*)?<</.exec(dictStr);
+  if (!inline) return '';
+  const openIdx = dictStr.indexOf('<<', inline.index);
+  return openIdx >= 0 ? readBalancedDict(dictStr, openIdx).text : '';
+}
+
+function applyDecodeParms(data, dictStr, rawObjects) {
+  const parms = extractDecodeParmsText(dictStr, rawObjects);
+  if (!parms) return data;
+  const predMatch = /\/Predictor\s+(\d+)/.exec(parms);
+  const predictor = predMatch ? Number.parseInt(predMatch[1], 10) : 1;
+  if (predictor <= 1) return data;
+  const colMatch = /\/Columns\s+(\d+)/.exec(parms);
+  const colorMatch = /\/Colors\s+(\d+)/.exec(parms);
+  const bpcMatch = /\/BitsPerComponent\s+(\d+)/.exec(parms);
+  const columns = colMatch ? Math.max(1, Number.parseInt(colMatch[1], 10)) : 1;
+  const colors = colorMatch ? Math.max(1, Number.parseInt(colorMatch[1], 10)) : 1;
+  const bpc = bpcMatch ? Math.max(1, Number.parseInt(bpcMatch[1], 10)) : 8;
+  if (predictor === 2) return unpredictTiff(data, columns, colors, bpc);
+  if (predictor >= 10 && predictor <= 15) return unpredictPng(data, columns, colors, bpc);
+  return data;
+}
+
+function decompressStream(raw, dictStr, rawObjects) {
   const filters = [...dictStr.matchAll(/\/(FlateDecode|ASCIIHexDecode|ASCII85Decode)\b/g)].map((m) => m[1]);
   let data = raw;
   for (const filter of filters) {
@@ -56,44 +134,86 @@ function decompressStream(raw, dictStr) {
       } catch {
         data = zlib.inflateRawSync(data, { maxOutputLength: MAX_PDF_STREAM_BYTES });
       }
+      data = applyDecodeParms(data, dictStr, rawObjects);
     }
   }
   return data;
 }
 
+function resolveStreamLength(dict, intObjects) {
+  const direct = /\/Length\s+(\d+)(?!\s+\d+\s+R)\b/.exec(dict);
+  if (direct) return Number.parseInt(direct[1], 10);
+  const indirect = /\/Length\s+(\d+)\s+\d+\s+R\b/.exec(dict);
+  if (indirect) {
+    const target = intObjects.get(Number.parseInt(indirect[1], 10));
+    if (Number.isInteger(target) && target >= 0) return target;
+  }
+  return -1;
+}
+
+function trimTrailingEol(buf, streamStart, streamEnd) {
+  let end = streamEnd;
+  if (end > streamStart && buf[end - 1] === 0x0a) {
+    end -= 1;
+    if (end > streamStart && buf[end - 1] === 0x0d) end -= 1;
+  } else if (end > streamStart && buf[end - 1] === 0x0d) {
+    end -= 1;
+  }
+  return end;
+}
+
+function collectPreScanObjects(latin) {
+  const intObjects = new Map();
+  const rawObjects = new Map();
+  for (const m of latin.matchAll(/(\d+)\s+\d+\s+obj\b([\s\S]*?)\bendobj\b/g)) {
+    const id = Number.parseInt(m[1], 10);
+    const body = m[2];
+    rawObjects.set(id, body);
+    const trimmed = body.trim();
+    if (/^\d+$/.test(trimmed)) intObjects.set(id, Number.parseInt(trimmed, 10));
+  }
+  return { intObjects, rawObjects };
+}
+
 function parsePdfObjects(buf) {
   const latin = buf.toString('latin1');
+  const { intObjects, rawObjects } = collectPreScanObjects(latin);
   const objects = new Map();
+  const streamRanges = [];
   const objRe = /(\d+)\s+(\d+)\s+obj\b/g;
   let totalStreamBytes = 0;
   let match;
   while ((match = objRe.exec(latin))) {
     const id = Number.parseInt(match[1], 10);
     const start = match.index + match[0].length;
-    const endIdx = latin.indexOf('endobj', start);
-    if (endIdx < 0) break;
-    const body = latin.slice(start, endIdx);
-    const streamMatch = /stream\r?\n/.exec(body);
-    let dict = body;
-    let stream = null;
-    if (streamMatch) {
-      dict = body.slice(0, streamMatch.index);
+    const windowEnd = Math.min(latin.length, start + 4096);
+    const head = latin.slice(start, windowEnd);
+    const streamMatch = /stream(?:\r\n|\n|\r)/.exec(head);
+    const earlyEndObj = head.indexOf('endobj');
+    if (streamMatch && (earlyEndObj < 0 || streamMatch.index < earlyEndObj)) {
+      const dict = head.slice(0, streamMatch.index);
       const streamStart = start + streamMatch.index + streamMatch[0].length;
-      const endStreamRel = body.indexOf('endstream', streamMatch.index + streamMatch[0].length);
-      if (endStreamRel > 0) {
-        const lenMatch = /\/Length\s+(\d+)(?!\s+\d+\s+R)\b/.exec(dict);
-        const declaredLen = lenMatch ? Number.parseInt(lenMatch[1], 10) : -1;
-        let streamEnd = start + endStreamRel;
-        if (declaredLen >= 0 && streamStart + declaredLen <= streamEnd) {
-          streamEnd = streamStart + declaredLen;
-        } else if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0a) {
-          streamEnd -= 1;
-          if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0d) streamEnd -= 1;
-        } else if (streamEnd > streamStart && buf[streamEnd - 1] === 0x0d) {
-          streamEnd -= 1;
+      const declaredLen = resolveStreamLength(dict, intObjects);
+      let streamEnd = -1;
+      let nextObjPos = -1;
+      if (declaredLen >= 0 && streamStart + declaredLen <= buf.length) {
+        streamEnd = streamStart + declaredLen;
+        const afterEndStream = latin.indexOf('endstream', streamEnd);
+        const afterEndObj = afterEndStream >= 0 ? latin.indexOf('endobj', afterEndStream + 9) : latin.indexOf('endobj', streamEnd);
+        nextObjPos = afterEndObj >= 0 ? afterEndObj + 6 : streamEnd;
+      } else {
+        const endStreamAbs = latin.indexOf('endstream', streamStart);
+        if (endStreamAbs >= 0) {
+          streamEnd = trimTrailingEol(buf, streamStart, endStreamAbs);
+          const afterEndObj = latin.indexOf('endobj', endStreamAbs + 9);
+          nextObjPos = afterEndObj >= 0 ? afterEndObj + 6 : endStreamAbs + 9;
         }
+      }
+      let stream = null;
+      if (streamEnd >= streamStart) {
+        streamRanges.push([streamStart, streamEnd]);
         try {
-          const decoded = decompressStream(buf.subarray(streamStart, streamEnd), dict);
+          const decoded = decompressStream(buf.subarray(streamStart, streamEnd), dict, rawObjects);
           totalStreamBytes += decoded.length;
           if (totalStreamBytes > MAX_PDF_TOTAL_STREAM_BYTES) {
             throw Object.assign(new Error('PDF decompressed content exceeds total size limit'), { code: 'corrupt_pdf' });
@@ -104,12 +224,36 @@ function parsePdfObjects(buf) {
           stream = null;
         }
       }
+      objects.set(id, { id, dict, stream });
+      if (nextObjPos > start) objRe.lastIndex = nextObjPos;
+      continue;
     }
-    objects.set(id, { id, dict, stream });
+    const endIdx = latin.indexOf('endobj', start);
+    if (endIdx < 0) break;
+    objects.set(id, { id, dict: latin.slice(start, endIdx), stream: null });
     objRe.lastIndex = endIdx + 6;
   }
   unpackObjectStreams(objects);
-  return objects;
+  return { objects, streamRanges };
+}
+
+function hasEncryptedTrailerOrDict(latin, objects, streamRanges) {
+  for (const obj of objects.values()) {
+    if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(obj.dict)) return true;
+  }
+  const trailerRe = /\btrailer\b/g;
+  let m;
+  while ((m = trailerRe.exec(latin))) {
+    const pos = m.index;
+    const insideStream = streamRanges.some(([s, e]) => pos >= s && pos < e);
+    if (insideStream) continue;
+    const dictStart = latin.indexOf('<<', pos);
+    if (dictStart >= 0 && dictStart - pos < 64) {
+      const dict = readBalancedDict(latin, dictStart).text;
+      if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(dict)) return true;
+    }
+  }
+  return false;
 }
 
 function unpackObjectStreams(objects) {
@@ -160,53 +304,71 @@ function hexToUtf16String(hex) {
 function parseToUnicodeCMap(text) {
   const map = new Map();
   const keyLengths = new Set();
+  const codespaceRanges = [];
   const record = (codeHex, targetHex) => {
     const key = codeHex.toUpperCase();
     keyLengths.add(key.length);
     map.set(key, hexToUtf16String(targetHex));
   };
+  for (const block of text.matchAll(/begincodespacerange([\s\S]*?)endcodespacerange/g)) {
+    for (const pair of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
+      const lo = Number.parseInt(pair[1], 16);
+      const hi = Number.parseInt(pair[2], 16);
+      if (Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo) {
+        codespaceRanges.push({ min: lo, max: hi, hexLen: pair[1].length });
+      }
+    }
+  }
   for (const block of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
     for (const pair of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
       record(pair[1], pair[2]);
     }
   }
   for (const block of text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const line of block[1].split(/\r?\n/)) {
-      const rangeDirect = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/.exec(line);
-      if (rangeDirect) {
-        const start = Number.parseInt(rangeDirect[1], 16);
-        const end = Number.parseInt(rangeDirect[2], 16);
-        let dst = Number.parseInt(rangeDirect[3], 16);
-        const width = rangeDirect[1].length;
+    const rangeRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:\[([\s\S]*?)\]|<([0-9a-fA-F]+)>)/g;
+    for (const m of block[1].matchAll(rangeRe)) {
+      const start = Number.parseInt(m[1], 16);
+      const end = Number.parseInt(m[2], 16);
+      const width = m[1].length;
+      if (m[3] !== undefined) {
+        const targets = [...m[3].matchAll(/<([0-9a-fA-F]+)>/g)].map((t) => t[1]);
+        for (let i = 0; i < targets.length; i += 1) {
+          record((start + i).toString(16).padStart(width, '0'), targets[i]);
+        }
+      } else if (m[4] !== undefined) {
+        let dst = Number.parseInt(m[4], 16);
         const limit = Math.min(end, start + 4096);
         for (let code = start; code <= limit; code += 1, dst += 1) {
           record(code.toString(16).padStart(width, '0'), dst.toString(16).padStart(4, '0'));
         }
-        continue;
-      }
-      const rangeArr = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\[([^\]]+)\]/.exec(line);
-      if (rangeArr) {
-        const start = Number.parseInt(rangeArr[1], 16);
-        const width = rangeArr[1].length;
-        const targets = [...rangeArr[3].matchAll(/<([0-9a-fA-F]+)>/g)].map((m) => m[1]);
-        for (let i = 0; i < targets.length; i += 1) {
-          record((start + i).toString(16).padStart(width, '0'), targets[i]);
-        }
       }
     }
   }
-  return map.size > 0 ? { map, keyLengths: [...keyLengths].sort((a, b) => b - a) } : null;
+  if (map.size === 0) return null;
+  const sortedLengths = [...keyLengths].sort((a, b) => b - a);
+  return {
+    map,
+    keyLengths: sortedLengths,
+    minKeyLength: sortedLengths[sortedLengths.length - 1],
+    codespaceRanges,
+  };
 }
 
 function buildFontCMapIndex(objects) {
   const byObjId = new Map();
+  const cmapByStreamId = new Map();
   const byFontName = new Map();
   for (const obj of objects.values()) {
     const toUni = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(obj.dict);
     if (!toUni) continue;
-    const cmapObj = objects.get(Number.parseInt(toUni[1], 10));
-    if (!cmapObj?.stream) continue;
-    const parsed = parseToUnicodeCMap(cmapObj.stream.toString('latin1'));
+    const streamId = Number.parseInt(toUni[1], 10);
+    let parsed = cmapByStreamId.get(streamId) ?? null;
+    if (!parsed) {
+      const cmapObj = objects.get(streamId);
+      if (!cmapObj?.stream) continue;
+      parsed = parseToUnicodeCMap(cmapObj.stream.toString('latin1'));
+      if (parsed) cmapByStreamId.set(streamId, parsed);
+    }
     if (parsed) byObjId.set(obj.id, parsed);
   }
   for (const obj of objects.values()) {
@@ -215,7 +377,7 @@ function buildFontCMapIndex(objects) {
       if (cmap) byFontName.set(ref[1], cmap);
     }
   }
-  return { byObjId, byFontName };
+  return { byObjId, cmapByStreamId, byFontName };
 }
 
 function readBalancedDict(src, startIdx) {
@@ -242,31 +404,83 @@ function readBalancedDict(src, startIdx) {
   return { text: src.slice(startIdx), end: src.length };
 }
 
-function resolvePageFontCMaps(pageDict, objects, byObjId) {
-  let resText = pageDict;
-  const resRef = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(pageDict);
+function extractResourcesFontDict(nodeDict, objects) {
+  let resText = null;
+  const resRef = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(nodeDict);
   if (resRef) {
-    resText = objects.get(Number.parseInt(resRef[1], 10))?.dict ?? pageDict;
+    resText = objects.get(Number.parseInt(resRef[1], 10))?.dict ?? null;
   } else {
-    const inlineRes = /\/Resources\s*<</.exec(pageDict);
+    const inlineRes = /\/Resources\s*<</.exec(nodeDict);
     if (inlineRes) {
-      resText = readBalancedDict(pageDict, inlineRes.index + inlineRes[0].length - 2).text;
+      resText = readBalancedDict(nodeDict, inlineRes.index + inlineRes[0].length - 2).text;
     }
   }
-  let fontText = resText;
+  if (!resText) return null;
   const fontRef = /\/Font\s+(\d+)\s+\d+\s+R/.exec(resText);
-  if (fontRef) {
-    fontText = objects.get(Number.parseInt(fontRef[1], 10))?.dict ?? resText;
-  } else {
-    const inlineFont = /\/Font\s*<</.exec(resText);
-    if (inlineFont) {
-      fontText = readBalancedDict(resText, inlineFont.index + inlineFont[0].length - 2).text;
+  if (fontRef) return objects.get(Number.parseInt(fontRef[1], 10))?.dict ?? null;
+  const inlineFont = /\/Font\s*<</.exec(resText);
+  if (inlineFont) return readBalancedDict(resText, inlineFont.index + inlineFont[0].length - 2).text;
+  return null;
+}
+
+function parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId) {
+  if (!fontText) return;
+  const start = fontText.indexOf('<<');
+  const body = start >= 0 ? fontText.slice(start + 2) : fontText;
+  let i = 0;
+  while (i < body.length) {
+    const ch = body[i];
+    if (ch === '>' && body[i + 1] === '>') break;
+    if (ch !== '/') {
+      i += 1;
+      continue;
     }
+    const nameMatch = /^\/([A-Za-z0-9_+.-]+)\s*/.exec(body.slice(i));
+    if (!nameMatch) {
+      i += 1;
+      continue;
+    }
+    const fontName = nameMatch[1];
+    i += nameMatch[0].length;
+    if (body[i] === '<' && body[i + 1] === '<') {
+      const inlineFont = readBalancedDict(body, i);
+      i = inlineFont.end;
+      const toUni = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(inlineFont.text);
+      if (toUni) {
+        const cmap = cmapByStreamId.get(Number.parseInt(toUni[1], 10));
+        if (cmap) pageMap.set(fontName, cmap);
+      }
+      continue;
+    }
+    const refMatch = /^(\d+)\s+\d+\s+R\b/.exec(body.slice(i));
+    if (refMatch) {
+      const cmap = byObjId.get(Number.parseInt(refMatch[1], 10));
+      if (cmap) pageMap.set(fontName, cmap);
+      i += refMatch[0].length;
+    }
+  }
+}
+
+function resolvePageFontCMaps(pageDict, objects, byObjId, cmapByStreamId) {
+  const chain = [pageDict];
+  const seen = new Set();
+  let cur = pageDict;
+  for (let depth = 0; depth < 32; depth += 1) {
+    const parentRef = /\/Parent\s+(\d+)\s+\d+\s+R/.exec(cur);
+    if (!parentRef) break;
+    const pid = Number.parseInt(parentRef[1], 10);
+    if (seen.has(pid)) break;
+    seen.add(pid);
+    const parentObj = objects.get(pid);
+    if (!parentObj) break;
+    chain.push(parentObj.dict);
+    cur = parentObj.dict;
   }
   const pageMap = new Map();
-  for (const ref of fontText.matchAll(/\/([A-Za-z0-9_+.-]+)\s+(\d+)\s+\d+\s+R/g)) {
-    const cmap = byObjId.get(Number.parseInt(ref[2], 10));
-    if (cmap) pageMap.set(ref[1], cmap);
+  // Apply ancestors root-down so child page /Resources /Font overrides inherited keys.
+  for (let idx = chain.length - 1; idx >= 0; idx -= 1) {
+    const fontText = extractResourcesFontDict(chain[idx], objects);
+    if (fontText) parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId);
   }
   return pageMap;
 }
@@ -279,6 +493,19 @@ function resolvePageContentIds(pageDict) {
     return [...arr[1].matchAll(/(\d+)\s+\d+\s+R/g)].map((m) => Number.parseInt(m[1], 10));
   }
   return [];
+}
+
+function unmappedStride(hex, offset, cmap) {
+  if (cmap.codespaceRanges && cmap.codespaceRanges.length > 0) {
+    for (const range of cmap.codespaceRanges) {
+      const slice = hex.slice(offset, offset + range.hexLen);
+      if (slice.length === range.hexLen) {
+        const code = Number.parseInt(slice, 16);
+        if (code >= range.min && code <= range.max) return range.hexLen;
+      }
+    }
+  }
+  return cmap.minKeyLength || 2;
 }
 
 function decodeHexPayload(hexRaw, cmap) {
@@ -298,7 +525,7 @@ function decodeHexPayload(hexRaw, cmap) {
           break;
         }
       }
-      if (!matched) i += 2;
+      if (!matched) i += unmappedStride(hex, i, cmap);
     }
     return out;
   }
@@ -337,6 +564,18 @@ function decodeLiteralString(raw, cmap) {
     }
   }
   if (cmap) {
+    if (cmap.keyLengths.every((l) => l === 2)) {
+      let out = '';
+      for (const b of bytes) {
+        const key = b.toString(16).padStart(2, '0').toUpperCase();
+        if (cmap.map.has(key)) {
+          out += cmap.map.get(key);
+        } else if ((b >= 0x20 && b <= 0x7e) || b === 0x09 || b === 0x0a || b === 0x0d) {
+          out += String.fromCharCode(b);
+        }
+      }
+      return out;
+    }
     return decodeHexPayload(Buffer.from(bytes).toString('hex'), cmap);
   }
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
@@ -390,22 +629,50 @@ function findArrayEnd(src, startIdx) {
   return -1;
 }
 
-function decodeTjArray(arrBody, activeCMap, blockParts) {
+function estimateStringWidth(str, fontSize) {
+  let w = 0;
+  for (const ch of str) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code >= 0x2e80) w += fontSize;
+    else if (ch === ' ') w += fontSize * 0.28;
+    else if (/[0-9A-Z$€£¥%#&@MW]/.test(ch)) w += fontSize * 0.55;
+    else w += fontSize * 0.48;
+  }
+  return w;
+}
+
+function appendEmittedText(state, text) {
+  if (!text) return;
+  state.blockParts.push(text);
+  state.lastRunWidth += estimateStringWidth(text, state.fontSize);
+  state.lastRunFontSize = state.fontSize;
+}
+
+function endsWithWhitespace(parts) {
+  if (parts.length === 0) return true;
+  const last = parts[parts.length - 1];
+  return last === '' || /\s$/.test(last);
+}
+
+function decodeTjArray(arrBody, activeCMap, state) {
   let j = 0;
   while (j < arrBody.length) {
     if (arrBody[j] === '(') {
       const lit = readBalancedLiteral(arrBody, j);
-      blockParts.push(decodeLiteralString(lit.text, activeCMap));
+      appendEmittedText(state, decodeLiteralString(lit.text, activeCMap));
       j = lit.end;
     } else if (arrBody[j] === '<') {
       const hexEnd = arrBody.indexOf('>', j + 1);
       if (hexEnd < 0) break;
-      blockParts.push(decodeHexPayload(arrBody.slice(j + 1, hexEnd), activeCMap));
+      appendEmittedText(state, decodeHexPayload(arrBody.slice(j + 1, hexEnd), activeCMap));
       j = hexEnd + 1;
     } else {
       const num = /^-?\d+(?:\.\d+)?/.exec(arrBody.slice(j));
       if (num) {
-        if (Number.parseFloat(num[0]) < -120) blockParts.push(' ');
+        if (Number.parseFloat(num[0]) < -120 && !endsWithWhitespace(state.blockParts)) {
+          state.blockParts.push(' ');
+          state.lastRunWidth += state.fontSize * 0.28;
+        }
         j += num[0].length;
       } else {
         j += 1;
@@ -414,19 +681,44 @@ function decodeTjArray(arrBody, activeCMap, blockParts) {
   }
 }
 
+function maybeInsertSpaceOnAdvance(state, deltaX) {
+  if (state.actualTextDepth !== 0 || endsWithWhitespace(state.blockParts)) return;
+  const refSize = Math.max(state.lastRunFontSize, state.fontSize, 1);
+  const gap = deltaX - state.lastRunWidth;
+  if (gap > refSize * 0.25 || deltaX < -refSize * 0.5) {
+    state.blockParts.push(' ');
+  }
+}
+
 function applyTextOperator(op, state) {
   if (op === 'T*') {
     if (state.actualTextDepth === 0) state.blockParts.push('\n');
+    state.lastRunWidth = 0;
   } else if (op === 'Td' || op === 'TD') {
+    const tx = state.numStack.length >= 2 ? state.numStack[state.numStack.length - 2] : 0;
     const ty = state.numStack.length >= 2 ? state.numStack[state.numStack.length - 1] : 0;
-    if (state.actualTextDepth === 0 && Math.abs(ty) > 0.5) state.blockParts.push('\n');
+    if (state.actualTextDepth === 0) {
+      if (Math.abs(ty) > 0.5) {
+        state.blockParts.push('\n');
+      } else if (Math.abs(tx) > 0.1) {
+        maybeInsertSpaceOnAdvance(state, tx);
+      }
+    }
+    state.lastRunWidth = 0;
   } else if (op === 'Tm') {
     if (state.numStack.length >= 6) {
+      const tmX = state.numStack[state.numStack.length - 2];
       const tmY = state.numStack[state.numStack.length - 1];
-      if (state.actualTextDepth === 0 && state.lastTmY !== null && Math.abs(tmY - state.lastTmY) > 1) {
-        state.blockParts.push('\n');
+      if (state.actualTextDepth === 0 && state.lastTmY !== null) {
+        if (Math.abs(tmY - state.lastTmY) > 1) {
+          state.blockParts.push('\n');
+        } else if (state.lastTmX !== null) {
+          maybeInsertSpaceOnAdvance(state, tmX - state.lastTmX);
+        }
       }
+      state.lastTmX = tmX;
       state.lastTmY = tmY;
+      state.lastRunWidth = 0;
     }
   } else if (op === 'BDC' || op === 'BMC') {
     if (state.actualTextDepth > 0) state.actualTextDepth += 1;
@@ -445,8 +737,11 @@ function consumeTextOperand(block, i, state, activeCMap) {
     if (op) {
       next += op[0].length;
       if (state.actualTextDepth === 0) {
-        if (op[1] === '\'' || op[1] === '"') state.blockParts.push('\n');
-        state.blockParts.push(decodeLiteralString(lit.text, activeCMap));
+        if (op[1] === '\'' || op[1] === '"') {
+          state.blockParts.push('\n');
+          state.lastRunWidth = 0;
+        }
+        appendEmittedText(state, decodeLiteralString(lit.text, activeCMap));
       }
     }
     state.numStack.length = 0;
@@ -461,8 +756,11 @@ function consumeTextOperand(block, i, state, activeCMap) {
     if (op) {
       next += op[0].length;
       if (state.actualTextDepth === 0) {
-        if (op[1] === '\'' || op[1] === '"') state.blockParts.push('\n');
-        state.blockParts.push(decodeHexPayload(hex, activeCMap));
+        if (op[1] === '\'' || op[1] === '"') {
+          state.blockParts.push('\n');
+          state.lastRunWidth = 0;
+        }
+        appendEmittedText(state, decodeHexPayload(hex, activeCMap));
       }
     }
     state.numStack.length = 0;
@@ -474,62 +772,130 @@ function consumeTextOperand(block, i, state, activeCMap) {
   let next = close + 1;
   const tjOp = /^\s*TJ\b/.exec(block.slice(next));
   if (tjOp) next += tjOp[0].length;
-  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state.blockParts);
+  if (state.actualTextDepth === 0) decodeTjArray(arrBody, activeCMap, state);
   state.numStack.length = 0;
   return next;
+}
+
+/**
+ * @returns {{ blockParts: string[], numStack: number[], lastTmX: number | null, lastTmY: number | null, fontSize: number, lastRunFontSize: number, lastRunWidth: number, actualTextDepth: number }}
+ */
+function freshTextState() {
+  return {
+    blockParts: [],
+    numStack: [],
+    lastTmX: null,
+    lastTmY: null,
+    fontSize: 12,
+    lastRunFontSize: 12,
+    lastRunWidth: 0,
+    actualTextDepth: 0,
+  };
+}
+
+function skipNonTextToken(content, i) {
+  const ch = content[i];
+  if (ch === '(') return readBalancedLiteral(content, i).end;
+  if (ch === '<' && content[i + 1] === '<') return readBalancedDict(content, i).end;
+  if (ch === '<') {
+    const close = content.indexOf('>', i + 1);
+    return close < 0 ? content.length : close + 1;
+  }
+  if (ch === '[') {
+    const close = findArrayEnd(content, i);
+    return close < 0 ? content.length : close + 1;
+  }
+  if (ch === '/') {
+    const nameMatch = /^\/[A-Za-z0-9_+.-]+/.exec(content.slice(i));
+    return i + (nameMatch ? nameMatch[0].length : 1);
+  }
+  return i + 1;
 }
 
 function extractTextFromContentStream(content, fontCMaps) {
   const chunks = [];
   let activeCMap = null;
-  for (const btMatch of content.matchAll(/\bBT\b([\s\S]*?)\bET\b/g)) {
-    const block = btMatch[1];
-    let i = 0;
-    /** @type {{ blockParts: string[], numStack: number[], lastTmY: number | null, actualTextDepth: number }} */
-    const state = { blockParts: [], numStack: [], lastTmY: null, actualTextDepth: 0 };
-    while (i < block.length) {
-      const ch = block[i];
-      if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i += 1; continue; }
-      if (ch === '<' && block[i + 1] === '<') {
-        const dict = readBalancedDict(block, i);
-        i = dict.end;
-        state.numStack.length = 0;
-        const bdc = /^\s*BDC\b/.exec(block.slice(i));
-        if (bdc) {
-          i += bdc[0].length;
-          if (state.actualTextDepth > 0) {
-            state.actualTextDepth += 1;
-          } else {
-            const actual = decodeActualTextFromDict(dict.text);
-            if (actual) { state.blockParts.push(actual); state.actualTextDepth = 1; }
-          }
-        }
-        continue;
-      }
-      if (ch === '/') {
-        const tf = /^\/([A-Za-z0-9_+.-]+)\s+-?\d+(?:\.\d+)?\s+Tf\b/.exec(block.slice(i));
-        if (tf) { activeCMap = fontCMaps.get(tf[1]) ?? null; i += tf[0].length; state.numStack.length = 0; continue; }
-        const nameMatch = /^\/[A-Za-z0-9_+.-]+/.exec(block.slice(i));
-        i += nameMatch ? nameMatch[0].length : 1;
-        continue;
-      }
-      if (ch === '(' || ch === '<' || ch === '[') {
-        i = consumeTextOperand(block, i, state, activeCMap);
-        continue;
-      }
-      const numToken = /^-?(?:\d+\.?\d*|\.\d+)(?=[\s/\[\]()<>]|$)/.exec(block.slice(i));
-      if (numToken) {
-        state.numStack.push(Number.parseFloat(numToken[0]));
-        if (state.numStack.length > 6) state.numStack.shift();
-        i += numToken[0].length;
-        continue;
-      }
-      const opToken = /^(?:T\*|Td|TD|Tm|EMC|BDC|BMC|[A-Za-z*']+)/.exec(block.slice(i));
-      if (opToken) { i += opToken[0].length; applyTextOperator(opToken[0], state); continue; }
-      i += 1;
+  let inText = false;
+  let state = freshTextState();
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i += 1; continue; }
+    if (ch === '%') {
+      const nl = content.indexOf('\n', i);
+      i = nl < 0 ? content.length : nl + 1;
+      continue;
     }
-    const joined = state.blockParts.join('').trim();
-    if (joined) chunks.push(joined);
+    if (!inText) {
+      if (ch === '(' || ch === '<' || ch === '[' || ch === '/') {
+        i = skipNonTextToken(content, i);
+        continue;
+      }
+      const bt = /^BT(?=$|[\s/%<(\[])/.exec(content.slice(i));
+      if (bt) {
+        inText = true;
+        state = freshTextState();
+        i += 2;
+        continue;
+      }
+      const tok = /^[A-Za-z0-9*'.+-]+/.exec(content.slice(i));
+      i += tok ? tok[0].length : 1;
+      continue;
+    }
+    if (ch === '<' && content[i + 1] === '<') {
+      const dict = readBalancedDict(content, i);
+      i = dict.end;
+      state.numStack.length = 0;
+      const bdc = /^\s*BDC\b/.exec(content.slice(i));
+      if (bdc) {
+        i += bdc[0].length;
+        if (state.actualTextDepth > 0) {
+          state.actualTextDepth += 1;
+        } else {
+          const actual = decodeActualTextFromDict(dict.text);
+          if (actual) { appendEmittedText(state, actual); state.actualTextDepth = 1; }
+        }
+      }
+      continue;
+    }
+    if (ch === '/') {
+      const tf = /^\/([A-Za-z0-9_+.-]+)\s+(-?(?:\d+\.?\d*|\.\d+))\s+Tf\b/.exec(content.slice(i));
+      if (tf) {
+        activeCMap = fontCMaps.get(tf[1]) ?? null;
+        const size = Number.parseFloat(tf[2]);
+        if (Number.isFinite(size) && size > 0) state.fontSize = size;
+        i += tf[0].length;
+        state.numStack.length = 0;
+        continue;
+      }
+      const nameMatch = /^\/[A-Za-z0-9_+.-]+/.exec(content.slice(i));
+      i += nameMatch ? nameMatch[0].length : 1;
+      continue;
+    }
+    if (ch === '(' || ch === '<' || ch === '[') {
+      i = consumeTextOperand(content, i, state, activeCMap);
+      continue;
+    }
+    const numToken = /^-?(?:\d+\.?\d*|\.\d+)(?=[\s/\[\]()<>]|$)/.exec(content.slice(i));
+    if (numToken) {
+      state.numStack.push(Number.parseFloat(numToken[0]));
+      if (state.numStack.length > 6) state.numStack.shift();
+      i += numToken[0].length;
+      continue;
+    }
+    const opToken = /^(?:T\*|Td|TD|Tm|EMC|BDC|BMC|ET|[A-Za-z*']+)/.exec(content.slice(i));
+    if (opToken) {
+      i += opToken[0].length;
+      if (opToken[0] === 'ET') {
+        const joined = state.blockParts.join('').trim();
+        if (joined) chunks.push(joined);
+        inText = false;
+        continue;
+      }
+      applyTextOperator(opToken[0], state);
+      continue;
+    }
+    i += 1;
   }
   return chunks.join('\n');
 }
@@ -553,13 +919,13 @@ export function extractPdfText(buf) {
     throw Object.assign(new Error('file is not a valid PDF document'), { code: 'corrupt_pdf' });
   }
   const latin = buf.toString('latin1');
-  if (/\/Encrypt\s+(?:\d+\s+\d+\s+R|<<)/.test(latin)) {
+  const { objects, streamRanges } = parsePdfObjects(buf);
+  if (hasEncryptedTrailerOrDict(latin, objects, streamRanges)) {
     return { status: 'encrypted_pdf', text: '', pageCount: 0, charCount: 0 };
   }
-  const objects = parsePdfObjects(buf);
   const pageObjs = [...objects.values()].filter((obj) => /\/Type\s*\/Page\b(?!s)/.test(obj.dict));
   const pageCount = Math.max(1, pageObjs.length, (latin.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length);
-  const { byObjId, byFontName } = buildFontCMapIndex(objects);
+  const { byObjId, cmapByStreamId, byFontName } = buildFontCMapIndex(objects);
 
   const pieces = [];
   const visitedStreams = new Set();
@@ -575,7 +941,7 @@ export function extractPdfText(buf) {
   for (const page of pageObjs) {
     const contentIds = resolvePageContentIds(page.dict);
     if (contentIds.length === 0) continue;
-    const pageCMaps = resolvePageFontCMaps(page.dict, objects, byObjId);
+    const pageCMaps = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId);
     const effectiveCMaps = pageCMaps.size > 0 ? pageCMaps : byFontName;
     for (const cid of contentIds) {
       if (visitedStreams.has(cid)) continue;
