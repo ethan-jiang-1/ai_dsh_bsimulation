@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-projection-and-route-parity
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:382a929d
+review_note: Verified by 382a929d on 5c4a8cd2+8701e591; backlog:prove-red RED->GREEN passed and 164 cockpit/defensive tests pass.
 ---
 
 # BUG-537: buildProcessDetail readVerdicts counts non-object JSON arrays/scalars as valid panel seats
