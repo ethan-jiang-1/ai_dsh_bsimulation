@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.mjs';
+import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.mjs';
 import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.mjs';
-import { extractDocxMarkdown, extractPptxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.mjs';
+import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.mjs';
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.mjs';
 
 function tempDir(prefix = 'bsim-ingest-') {
@@ -1100,4 +1100,165 @@ test('ingestToInbox does not count unsupported asset files toward maxFiles limit
   const res = ingestToInbox({ workspace: ws, sourcePath: folder, limits: { ...INGEST_LIMITS, maxFiles: 3 } });
   assert.equal(res.summary.converted, 1);
   assert.equal(res.summary.skipped, 12);
+});
+
+function encodeAscii85(buf) {
+  let out = '';
+  for (let i = 0; i < buf.length; i += 4) {
+    const chunkLen = Math.min(4, buf.length - i);
+    const b0 = buf[i] ?? 0;
+    const b1 = buf[i + 1] ?? 0;
+    const b2 = buf[i + 2] ?? 0;
+    const b3 = buf[i + 3] ?? 0;
+    const val = (((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0);
+    if (chunkLen === 4 && val === 0) {
+      out += 'z';
+      continue;
+    }
+    const digits = [];
+    let rem = val;
+    for (let k = 0; k < 5; k += 1) {
+      digits.unshift(String.fromCharCode((rem % 85) + 33));
+      rem = Math.floor(rem / 85);
+    }
+    out += digits.slice(0, chunkLen + 1).join('');
+  }
+  return Buffer.from(`${out}~>`, 'latin1');
+}
+
+test('extractPdfText handles ASCII85Decode with z/trailing chunks, PNG Paeth/Sub/Avg predictors, TIFF predictor, and indirect Length', () => {
+  // Build raw PNG rows of width 4 bytes using filters: Sub (1), Avg (3), Paeth (4).
+  const textBody = 'BT /F1 12 Tf (ASCII85 Paeth & TIFF revenue $99M grows 20% YoY!) Tj ET\x00\x00\x00\x00';
+  const paddedLen = Math.ceil(textBody.length / 4) * 4;
+  const padded = Buffer.alloc(paddedLen, 0x20);
+  Buffer.from(textBody, 'latin1').copy(padded);
+  const cols = 4;
+  const numRows = padded.length / cols;
+  const pngEncoded = Buffer.alloc(numRows * (cols + 1));
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a);
+    const pb = Math.abs(p - b);
+    const pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+  };
+  for (let r = 0; r < numRows; r += 1) {
+    const filter = r % 3 === 0 ? 1 : (r % 3 === 1 ? 3 : 4);
+    pngEncoded[r * (cols + 1)] = filter;
+    for (let j = 0; j < cols; j += 1) {
+      const cur = padded[r * cols + j];
+      const left = j > 0 ? padded[r * cols + j - 1] : 0;
+      const above = r > 0 ? padded[(r - 1) * cols + j] : 0;
+      const upLeft = r > 0 && j > 0 ? padded[(r - 1) * cols + j - 1] : 0;
+      let predByte = 0;
+      if (filter === 1) predByte = left;
+      else if (filter === 3) predByte = (left + above) >> 1;
+      else if (filter === 4) predByte = paeth(left, above, upLeft);
+      pngEncoded[r * (cols + 1) + 1 + j] = (cur - predByte) & 0xff;
+    }
+  }
+  const comp = zlib.deflateSync(pngEncoded);
+  const a85 = encodeAscii85(comp);
+  const indirectLengthPdf = Buffer.concat([
+    Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n', 'latin1'),
+    Buffer.from('3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n5 0 obj << /Predictor 15 /Columns 4 >> endobj\n', 'latin1'),
+    Buffer.from(`6 0 obj ${a85.length} endobj\n4 0 obj << /Length 6 0 R /Filter [/ASCII85Decode /FlateDecode] /DecodeParms 5 0 R >>\nstream\n`, 'latin1'),
+    a85,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const res1 = extractPdfText(indirectLengthPdf);
+  assert.equal(res1.status, 'ok');
+  assert.ok(res1.text.includes('ASCII85 Paeth'), res1.text);
+
+  // TIFF predictor 2 + no explicit /Length fallback
+  const tiffPlain = Buffer.from('BT /F1 12 Tf (TIFF horizontal differencing keeps ARR $12M intact!) Tj ET ', 'latin1');
+  const rowWidth = 8;
+  const tiffDiff = Buffer.from(tiffPlain.subarray(0, Math.floor(tiffPlain.length / rowWidth) * rowWidth));
+  for (let off = 0; off < tiffDiff.length; off += rowWidth) {
+    for (let j = rowWidth - 1; j >= 1; j -= 1) {
+      tiffDiff[off + j] = (tiffDiff[off + j] - tiffDiff[off + j - 1]) & 0xff;
+    }
+  }
+  const tiffComp = zlib.deflateSync(tiffDiff);
+  const tiffPdf = Buffer.concat([
+    Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n', 'latin1'),
+    Buffer.from('3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n4 0 obj << /Filter /FlateDecode /DecodeParms << /Predictor 2 /Columns 8 >> >>\nstream\n', 'latin1'),
+    tiffComp,
+    Buffer.from('\r\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  const res2 = extractPdfText(tiffPdf);
+  assert.equal(res2.status, 'ok');
+  assert.ok(res2.text.includes('TIFF horizontal differencing'), res2.text);
+});
+
+test('extractPptxMarkdown and extractXlsxMarkdown cover drawing tables, formula cells, fallback sheet scan, and empty archives', () => {
+  const pptxWithTable = buildZip([{
+    name: 'ppt/slides/slide1.xml',
+    content: `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+      <p:cSld><p:spTree><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>Item</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>Value</a:t></a:r></a:p></a:txBody></a:tc></a:tr>
+      <a:tr><a:tc><a:txBody><a:p><a:r><a:t>ARR</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>$8M</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></p:spTree></p:cSld></p:sld>`,
+  }]);
+  const pptMd = extractPptxMarkdown(pptxWithTable).markdown;
+  assert.ok(pptMd.includes('| Item | Value |') && pptMd.includes('| ARR | $8M |'), pptMd);
+
+  const docxSelfClosingAlt = buildZip([{
+    name: 'word/document.xml',
+    content: '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body><mc:AlternateContent/><w:p><w:r><w:t>AfterAlt</w:t></w:r></w:p></w:body></w:document>',
+  }]);
+  assert.ok(extractDocxMarkdown(docxSelfClosingAlt).includes('AfterAlt'));
+
+  const xlsxFallback = buildZip([{
+    name: 'xl/worksheets/sheet1.xml',
+    content: `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+      <row r="1"><c r="A1" t="b"><v>1</v></c><c r="B1"><f>SUM(A2:A5)</f></c></row>
+    </sheetData></worksheet>`,
+  }]);
+  const xlsxMd = extractXlsxMarkdown(xlsxFallback).markdown;
+  assert.ok(xlsxMd.includes('TRUE') && xlsxMd.includes('=SUM(A2:A5)'), xlsxMd);
+
+  assert.throws(
+    () => extractXlsxMarkdown(buildZip([{ name: 'docProps/app.xml', content: '<Properties/>' }])),
+    (e) => e.code === 'corrupt_archive',
+  );
+});
+
+test('ingestToInbox and assertContainedInbox cover empty formats, quoted CSV, binary xls, depth limits, and inbox guards', () => {
+  const root = tempDir();
+  const ws = path.join(root, 'ws');
+  const folder = path.join(root, 'mix');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(folder, { recursive: true });
+
+  fs.writeFileSync(path.join(folder, 'empty.docx'), buildZip([{ name: 'word/document.xml', content: '<w:document><w:body/></w:document>' }]));
+  fs.writeFileSync(path.join(folder, 'empty.pptx'), buildZip([{ name: 'ppt/slides/slide1.xml', content: '<p:sld><p:cSld><p:spTree/></p:cSld></p:sld>' }]));
+  fs.writeFileSync(path.join(folder, 'empty.xlsx'), buildZip([{ name: 'xl/worksheets/sheet1.xml', content: '<worksheet><sheetData/></worksheet>' }]));
+  fs.writeFileSync(path.join(folder, 'empty.csv'), '');
+  fs.writeFileSync(path.join(folder, 'legacy.xls'), 'BINARY');
+  fs.writeFileSync(path.join(folder, 'quoted.csv'), '\uFEFF"Col ""1""",Col2\r\n"A,B",42\r\n');
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder });
+  assert.equal(res.summary.converted, 3);
+  const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8');
+  assert.ok(bp.includes('legacy.xls') && bp.includes('quoted.csv'), bp);
+
+  const okInbox = assertContainedInbox(ws, res.inboxRel);
+  assert.ok(fs.existsSync(okInbox));
+
+  assert.throws(() => assertContainedInbox(ws, ''), (e) => e.code === 'invalid_inbox');
+  assert.throws(() => assertContainedInbox(ws, path.join(ws, 'runs', '_inbox-missing')), (e) => e.code === 'inbox_not_found');
+  const badManifestInbox = path.join(ws, 'runs', '_inbox-badjson');
+  fs.mkdirSync(badManifestInbox, { recursive: true });
+  fs.writeFileSync(path.join(badManifestInbox, 'BP.md'), '# ok\n');
+  fs.writeFileSync(path.join(badManifestInbox, 'manifest.json'), '{bad');
+  assert.throws(() => assertContainedInbox(ws, badManifestInbox), (e) => e.code === 'invalid_inbox');
+
+  let deep = path.join(root, 'deep');
+  fs.mkdirSync(deep, { recursive: true });
+  let cur = deep;
+  for (let i = 0; i < 9; i += 1) {
+    cur = path.join(cur, `d${i}`);
+    fs.mkdirSync(cur, { recursive: true });
+  }
+  fs.writeFileSync(path.join(cur, 'plan.md'), '# Deep');
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: deep }), (e) => e.code === 'directory_too_deep');
 });

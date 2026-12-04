@@ -835,7 +835,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 19
+      "tests": 20
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
@@ -883,7 +883,7 @@
     },
     "tests/lib/run/ingest.spec.mjs": {
       "lane": "spec",
-      "tests": 25
+      "tests": 28
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

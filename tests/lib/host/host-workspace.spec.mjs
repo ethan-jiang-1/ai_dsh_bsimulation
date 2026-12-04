@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { enterSession, isRunDir, resolveRunForSession, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { enterSession, isRunDir, resolveRunForSession, resolveSessionRun, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
@@ -422,6 +422,39 @@ test('persisted session without live agent resolves projection and bind after re
   const foreignEnter = await enterSession(ctx, { sessionId: 'session-blank', run: owned, mode: 'bind' });
   assert.match(foreignEnter.error, /already linked/);
   assert.ok(disposedCount >= 3, 'observeSession handles must always be disposed');
+});
+
+test('resolveSessionRun and retire tolerate live agents, missing candidates, failing observeSession, and throwing dispose', async () => {
+  const ws = tmp();
+  const caseA = run(ws, 'case-a');
+  const ctx = {
+    get: (name) => ctx[name] ?? null,
+    workingDirectory: { getSession: async () => null },
+    agents: {
+      get: (id) => (id === 'live-1' ? { session: { id: 'live-1', header: { cwd: ws } } } : null),
+    },
+    sessionQuery: {
+      observeSession: async (id) => {
+        if (id === 'throws') throw new Error('boom');
+        return {
+          header: { cwd: ws },
+          events: [],
+          [Symbol.dispose]() { throw new Error('already disposed'); },
+        };
+      },
+    },
+  };
+  assert.equal((await resolveSessionRun(ctx, 'live-1', { allowSingle: true }))?.run, caseA);
+  assert.equal(await resolveSessionRun(ctx, 'throws', { allowSingle: true }), null);
+  assert.equal((await resolveSessionRun(ctx, 'dormant-dispose-throws', { allowSingle: true }))?.run, caseA);
+
+  const retired = await enterSession(ctx, {
+    sessionId: 'viewer-1',
+    mode: 'retire',
+    workspace: ws,
+    candidates: [path.join(ws, 'missing-dir'), caseA],
+  });
+  assert.equal(retired.retired?.length ?? 0, 0);
 });
 
 
