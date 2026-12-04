@@ -12,7 +12,7 @@ import {
 } from './case-ops.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { parseJsonObject } from './read.mjs';
-import { readState } from './state.mjs';
+import { readState, validateState } from './state.mjs';
 import { buildTar, readTar } from './case-tar.mjs';
 
 export const MANIFEST_NAME = 'manifest.json';
@@ -89,6 +89,9 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
 /** Read an exported archive, verify it, and create a new case directory. */
 export function importCase(archiveFile, targetDir) {
   const candidate = path.resolve(targetDir);
+  if (path.basename(path.dirname(candidate)) === 'runs' && !/^case-/.test(path.basename(candidate))) {
+    throw new Error(`run directory inside runs/ must start with "case-": ${candidate}`);
+  }
   return withCaseMove(
     {
       target: candidate,
@@ -132,6 +135,7 @@ export function importCase(archiveFile, targetDir) {
       if (state.run_id !== manifest.case.run_id) {
         throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
       }
+      validateState(state);
       const importedState = transferCaseIdentity(state, { bumpMeta: false });
       const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}\n`, 'utf8');
       withStagedCaseDir(

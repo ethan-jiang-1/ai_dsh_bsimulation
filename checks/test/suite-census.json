@@ -299,7 +299,7 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 22
+      "tests": 23
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
@@ -603,7 +603,7 @@
     },
     "tests/installation/profile-patch.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/installation/setup-doctor-boundaries.e2e.mjs": {
       "lane": "e2e",
@@ -619,7 +619,7 @@
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
@@ -839,7 +839,7 @@
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",

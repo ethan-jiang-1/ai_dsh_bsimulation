@@ -223,3 +223,23 @@ test('computeMetric rejects zero denominators with must be > 0 while allowing ze
   assert.equal(computeMetric('calc.human_efficiency.v1', { revenue: 0, headcount: 10 }).value, 0);
   assert.equal(computeMetric('calc.revenue.v1', { customers: 0, arpu: 10 }).value, 0);
 });
+
+test('computeMetric catches prefixed-currency scales, compound rate scales, and matched non-monthly burn periods', () => {
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 10 }, { inputUnits: { cash: '$100K', monthly_burn: 'USD' } }),
+    /mismatched input unit scales/,
+  );
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 10 }, { inputUnits: { cash: 'EUR M/month', monthly_burn: 'EUR' } }),
+    /mismatched input unit scales/,
+  );
+  assert.throws(
+    () => computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 10 }, { inputUnits: { cash: 'EUR/year', monthly_burn: 'EUR/year' } }),
+    /not monthly/,
+  );
+  // Boundary: matching scaled monthly units and standard EUR/month pass cleanly.
+  assert.equal(
+    computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 10 }, { inputUnits: { cash: '$100K', monthly_burn: '$10K/month' } }).value,
+    10,
+  );
+});

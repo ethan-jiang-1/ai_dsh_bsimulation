@@ -81,9 +81,9 @@ const CURRENCY_PATTERNS = [
 const SCALE_PATTERNS = [
   ['yi', /亿/],
   ['wan', /万/],
-  ['B', /(?:^|\s)B(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:bn|billion)\b|十亿/i],
-  ['M', /(?:^|\s)M(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:mn|million)\b|百万/],
-  ['K', /(?:^|\s)[kK](?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\bthousand\b|千/],
+  ['B', /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|十亿/],
+  ['M', /(?:^|[\s0-9$€£¥])(?:M|m(?=\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)))(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[mM][nN]|[mM]illion)\b|百万/],
+  ['K', /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|千/],
 ];
 
 const MONETARY_BASE_PIN = {
@@ -131,7 +131,7 @@ export function validateMetricUnits(formulaRef, inputUnits) {
     if (cash.raw && burn.raw && cash.scale !== burn.scale) {
       throw new Error(`${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`);
     }
-    if (burn.period && burn.period !== 'month' && cash.raw !== burn.raw) {
+    if (burn.period && burn.period !== 'month') {
       throw new Error(`${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`);
     }
     return;

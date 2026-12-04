@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-case-import-calc-cli-and-patch
 family: none
 ---
 
@@ -40,28 +40,62 @@ console.log(JSON.stringify(findBlockRow(crlfPatch, "bar")));
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-517-import-case-skips-validate-state-and-run-set-child-check
+- 同组: BUG-517-import-case-skips-validate-state-and-run-set-child-check, BUG-506-calc-unit-scale-and-monthly-period-check-gaps, BUG-493-bsim-cli-args-rejects-double-dash-value-and-help-hijacks, BUG-502-profile-patch-crlf-retains-cr-breaking-find-and-uninstall
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/installation/profile-patch.spec.mjs :: findBlockRow, hasBlockRow, and removeRows handle CRLF line endings cleanly
+- 边界保持绿色: LF `cordis.patch.yml` reads/removes and unchanged patches keep byte identity.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="handle CRLF line endings cleanly" tests/installation/profile-patch.spec.mjs` -> failed (`null !== '/tmp/crlf-docs'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-502-profile-patch-crlf-retains-cr-breaking-find-and-uninstall`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/scripts/bsim/profile-patch.mjs
++++ b/packages/bizsim-pack/scripts/bsim/profile-patch.mjs
+@@ -38,15 +38,13 @@ function entryId(line) {
+ }
+ 
+-function splitLines(patch) {
+-  return String(patch ?? '').replace(/\r\n?/g, '\n').split('\n');
+-}
+-
+ function flowWorkspaceRow(patch) {
+-  return splitLines(patch)
++  return String(patch ?? '')
++    .split('\n')
+     .some((line) => /^\s*-\s*\{[^\n]*\bid\s*:\s*['"]?workspace-controller\b/.test(line));
+ }
+ 
+ function nonEmptyFlowArray(patch) {
+-  const text = splitLines(patch)
++  const text = String(patch ?? '')
++    .split('\n')
+     .map((line) => line.trim())
+     .filter((line) => line && !line.startsWith('#')) // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
+@@ -63,5 +61,5 @@ export function findBlockRow(patch, id) {
+     return { found: false, unsupported: 'flow-style workspace-controller row' };
+   }
+-  const lines = splitLines(patch);
++  const lines = String(patch ?? '').split('\n');
+   /** @type {{ id: string, documentsDirectory: string | null, disabled: boolean } | null} */
+   let current = null;
+@@ -100,5 +98,5 @@ function splitRows(patch) {
+   const blocks = [];
+   let current = null;
+-  for (const line of splitLines(patch)) {
++  for (const line of String(patch ?? '').split('\n')) {
+     if (indentation(line) === 0 && /^-\s+/.test(line)) {
+       current = { lines: [line] };
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `packages/bizsim-pack/scripts/bsim/profile-patch.mjs` (`splitLines`, `findBlockRow`, `splitRows`, `removeRows`)
+- `tests/installation/profile-patch.spec.mjs`

@@ -66,5 +66,5 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
 }
 
 export function defaultBasisRow(id = 'B-001') {
-  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR/seat/year', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', ''];
+  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', ''];
 }

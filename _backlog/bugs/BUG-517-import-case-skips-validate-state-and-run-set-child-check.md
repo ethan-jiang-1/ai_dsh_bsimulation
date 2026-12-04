@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-case-import-calc-cli-and-patch
 family: none
 ---
 
@@ -60,28 +60,51 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: runtime import, metric-unit, CLI flag, and CRLF YAML parser validation in `case-export.mjs`, `calc.mjs`, `bsim/{args,cli,profile-patch}.mjs`.
+- 同组: BUG-517-import-case-skips-validate-state-and-run-set-child-check, BUG-506-calc-unit-scale-and-monthly-period-check-gaps, BUG-493-bsim-cli-args-rejects-double-dash-value-and-help-hijacks, BUG-502-profile-patch-crlf-retains-cr-breaking-find-and-uninstall
+- 不并组: BUG-481..516 (cockpit client/projection/settings UI), BUG-497/512/513 (skills & templates)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/case/case-export.spec.mjs :: import rejects invalid state enums and non-case directory names inside a run set
+- 边界保持绿色: standalone `importCase(out, '/tmp/.../case')` and valid v7..v11 states import cleanly.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="invalid state enums and non-case directory" tests/lib/case/case-export.spec.mjs` -> failed (accepted bogus status/phase and unprefixed dir)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-517-import-case-skips-validate-state-and-run-set-child-check`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/case-export.mjs
++++ b/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -13,5 +13,5 @@ import {
+ import { packIdentity } from './pack-id.mjs';
+ import { parseJsonObject } from './read.mjs';
+-import { readState, validateState } from './state.mjs';
++import { readState } from './state.mjs';
+ import { buildTar, readTar } from './case-tar.mjs';
+ 
+@@ -90,7 +90,4 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
+ export function importCase(archiveFile, targetDir) {
+   const candidate = path.resolve(targetDir);
+-  if (path.basename(path.dirname(candidate)) === 'runs' && !/^case-/.test(path.basename(candidate))) {
+-    throw new Error(`run directory inside runs/ must start with "case-": ${candidate}`);
+-  }
+   return withCaseMove(
+     {
+@@ -136,5 +133,4 @@ export function importCase(archiveFile, targetDir) {
+         throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
+       }
+-      validateState(state);
+       const importedState = transferCaseIdentity(state, { bumpMeta: false });
+       const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}\n`, 'utf8');
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `packages/bizsim-pack/src/lib/case-export.mjs` (`importCase`)
+- `packages/bizsim-pack/src/lib/state.mjs` (`validateState`)
+- `tests/lib/case/case-export.spec.mjs`

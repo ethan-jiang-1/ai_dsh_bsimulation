@@ -34,13 +34,37 @@ ${Object.values(COMMANDS).map((command) => `  ${command.usage}`).join('\n')}
 The CLI is the only writer of state.json; failing checks append to logs/checks.md under the run lock.
 `;
 
+function isHelpRequest(raw) {
+  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help') return true;
+  const command = Object.hasOwn(COMMANDS, raw[0]) ? COMMANDS[raw[0]] : undefined;
+  let start = 1;
+  let schema = command?.flags;
+  if (command?.subcommands) {
+    if (raw[1] === '--help' || raw[1] === 'help') return true;
+    const subCommand = raw[1] && Object.hasOwn(command.subcommands, raw[1]) ? command.subcommands[raw[1]] : undefined;
+    if (!subCommand) return false;
+    schema = subCommand.flags;
+    start = 2;
+  }
+  for (let i = start; i < raw.length; i += 1) {
+    const arg = raw[i];
+    if (arg === '--help') return true;
+    if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, arg.slice(2))) continue;
+    const spec = schema[arg.slice(2)];
+    if (spec.type !== 'boolean' && spec.type !== 'removed' && raw[i + 1] !== undefined) {
+      i += 1;
+    }
+  }
+  return false;
+}
+
 export async function main(raw = process.argv.slice(2)) {
   if (raw[0] === '--which') {
     // Called without a run-local resolver: name this file and stop.
     process.stdout.write(`bsim: branch=DIRECT cli=${fileURLToPath(import.meta.url)}\n`);
     return 0;
   }
-  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help' || raw.includes('--help')) {
+  if (isHelpRequest(raw)) {
     process.stdout.write(HELP);
     return 0;
   }

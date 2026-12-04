@@ -271,3 +271,34 @@ test('exportCase and importCase preserve input/materials/manifest.json while sti
   }
 });
 
+test('import rejects invalid state enums and non-case directory names inside a run set', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-bad-state.tar');
+  exportCase(runDir, { out });
+  const entries = readTar(out);
+  const manifest = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'));
+
+  const badStateTar = variant(entries, manifest, (map) => {
+    const state = JSON.parse(map.get('state.json').toString('utf8'));
+    state.status = 'INVALID_STATUS_XYZ';
+    state.phase = 'BOGUS_PHASE';
+    const data = Buffer.from(`${JSON.stringify(state, null, 2)}\n`);
+    map.set('state.json', data);
+    updateRow(manifest, 'state.json', data);
+  });
+  const wsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-badstate-'));
+  const runsDir = path.join(wsDir, 'ws', 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  try {
+    const validTarget = path.join(runsDir, 'case-valid-target');
+    assert.throws(() => importCase(badStateTar, validTarget), /invalid (status|phase)/i);
+    assert.equal(fs.existsSync(validTarget), false, 'invalid state must not write target case');
+
+    const badChildTarget = path.join(runsDir, 'unprefixed-dir');
+    assert.throws(() => importCase(out, badChildTarget), /case-/i);
+    assert.equal(fs.existsSync(badChildTarget), false, 'non-case-* child inside runs/ must be refused');
+  } finally {
+    fs.rmSync(wsDir, { recursive: true, force: true });
+  }
+});
+

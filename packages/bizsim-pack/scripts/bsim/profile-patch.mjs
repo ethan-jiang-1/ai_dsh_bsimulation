@@ -37,15 +37,17 @@ function entryId(line) {
   return match ? stripScalar(match[1]) : null;
 }
 
+function splitLines(patch) {
+  return String(patch ?? '').replace(/\r\n?/g, '\n').split('\n');
+}
+
 function flowWorkspaceRow(patch) {
-  return String(patch ?? '')
-    .split('\n')
+  return splitLines(patch)
     .some((line) => /^\s*-\s*\{[^\n]*\bid\s*:\s*['"]?workspace-controller\b/.test(line));
 }
 
 function nonEmptyFlowArray(patch) {
-  const text = String(patch ?? '')
-    .split('\n')
+  const text = splitLines(patch)
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#')) // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
     .join('\n');
@@ -60,7 +62,7 @@ export function findBlockRow(patch, id) {
   if (flowWorkspaceRow(patch) && id === 'workspace-controller') {
     return { found: false, unsupported: 'flow-style workspace-controller row' };
   }
-  const lines = String(patch ?? '').split('\n');
+  const lines = splitLines(patch);
   /** @type {{ id: string, documentsDirectory: string | null, disabled: boolean } | null} */
   let current = null;
   /** @type {{ id: string, documentsDirectory: string | null, disabled: boolean } | null} */
@@ -97,7 +99,7 @@ function splitRows(patch) {
   const head = [];
   const blocks = [];
   let current = null;
-  for (const line of String(patch ?? '').split('\n')) {
+  for (const line of splitLines(patch)) {
     if (indentation(line) === 0 && /^-\s+/.test(line)) {
       current = { lines: [line] };
       blocks.push(current);

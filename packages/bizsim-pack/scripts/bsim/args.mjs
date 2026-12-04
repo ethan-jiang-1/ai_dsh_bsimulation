@@ -42,7 +42,8 @@ export function parseCommand(argv, schema = {}) {
       continue;
     }
     const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--') || next.trim() === '') {
+    const isKnownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2));
+    if (next === undefined || next.trim() === '' || isKnownFlag) {
       throw missingValueError(key, spec);
     }
     flags[key] = next;

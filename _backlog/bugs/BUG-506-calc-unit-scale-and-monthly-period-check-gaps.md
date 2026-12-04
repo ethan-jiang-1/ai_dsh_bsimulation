@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-case-import-calc-cli-and-patch
 family: none
 ---
 
@@ -47,28 +47,47 @@ console.log("EUR/year both:", validateMetricUnits("calc.runway.v1", { cash: "EUR
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-517-import-case-skips-validate-state-and-run-set-child-check
+- 同组: BUG-517-import-case-skips-validate-state-and-run-set-child-check, BUG-506-calc-unit-scale-and-monthly-period-check-gaps, BUG-493-bsim-cli-args-rejects-double-dash-value-and-help-hijacks, BUG-502-profile-patch-crlf-retains-cr-breaking-find-and-uninstall
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/method/calc.spec.mjs :: computeMetric catches prefixed-currency scales, compound rate scales, and matched non-monthly burn periods
+- 边界保持绿色: matching scaled monthly units (`$100K` vs `$10K/month`) and `EUR`/`EUR/month` compute cleanly.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="prefixed-currency scales" tests/lib/method/calc.spec.mjs` -> failed (returned `undefined` without throwing)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-506-calc-unit-scale-and-monthly-period-check-gaps`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/calc.mjs
++++ b/packages/bizsim-pack/src/lib/calc.mjs
+@@ -82,7 +82,7 @@ const SCALE_PATTERNS = [
+   ['yi', /亿/],
+   ['wan', /万/],
+-  ['B', /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|十亿/],
+-  ['M', /(?:^|[\s0-9$€£¥])(?:M|m(?=\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)))(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[mM][nN]|[mM]illion)\b|百万/],
+-  ['K', /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|千/],
++  ['B', /(?:^|\s)B(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:bn|billion)\b|十亿/i],
++  ['M', /(?:^|\s)M(?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\b(?:mn|million)\b|百万/],
++  ['K', /(?:^|\s)[kK](?:\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)|$)|\bthousand\b|千/],
+ ];
+ 
+@@ -132,5 +132,5 @@ export function validateMetricUnits(formulaRef, inputUnits) {
+       throw new Error(`${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`);
+     }
+-    if (burn.period && burn.period !== 'month') {
++    if (burn.period && burn.period !== 'month' && cash.raw !== burn.raw) {
+       throw new Error(`${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`);
+     }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `packages/bizsim-pack/src/lib/calc.mjs` (`SCALE_PATTERNS`, `validateMetricUnits`)
+- `tests/lib/method/calc.spec.mjs`
+- `tests/helpers/bundle/basis.mjs`

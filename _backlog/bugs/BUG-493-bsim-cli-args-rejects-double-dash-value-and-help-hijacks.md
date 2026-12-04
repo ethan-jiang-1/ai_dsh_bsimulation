@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-case-import-calc-cli-and-patch
 family: none
 ---
 
@@ -49,28 +49,75 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-517-import-case-skips-validate-state-and-run-set-child-check
+- 同组: BUG-517-import-case-skips-validate-state-and-run-set-child-check, BUG-506-calc-unit-scale-and-monthly-period-check-gaps, BUG-493-bsim-cli-args-rejects-double-dash-value-and-help-hijacks, BUG-502-profile-patch-crlf-retains-cr-breaking-find-and-uninstall
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/cli/commands-errors.e2e.mjs :: feedback accepts --foo and --help as valued flag strings without triggering help hijack
+- 边界保持绿色: standalone `bsim feedback --help`, empty `--text`, and `--text --route ...` keep failing or printing usage as expected.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="accepts --foo and --help" tests/cli/commands-errors.e2e.mjs` -> failed (`missing --text <value>`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-493-bsim-cli-args-rejects-double-dash-value-and-help-hijacks`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/scripts/bsim/args.mjs
++++ b/packages/bizsim-pack/scripts/bsim/args.mjs
+@@ -43,6 +43,5 @@ export function parseCommand(argv, schema = {}) {
+     }
+     const next = argv[i + 1];
+-    const isKnownFlag = next !== undefined && next.startsWith('--') && Object.hasOwn(schema, next.slice(2));
+-    if (next === undefined || next.trim() === '' || isKnownFlag) {
++    if (next === undefined || next.startsWith('--') || next.trim() === '') {
+       throw missingValueError(key, spec);
+     }
+--- a/packages/bizsim-pack/scripts/bsim/cli.mjs
++++ b/packages/bizsim-pack/scripts/bsim/cli.mjs
+@@ -35,28 +35,4 @@ The CLI is the only writer of state.json; failing checks append to logs/checks.m
+ `;
+ 
+-function isHelpRequest(raw) {
+-  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help') return true;
+-  const command = Object.hasOwn(COMMANDS, raw[0]) ? COMMANDS[raw[0]] : undefined;
+-  let start = 1;
+-  let schema = command?.flags;
+-  if (command?.subcommands) {
+-    if (raw[1] === '--help' || raw[1] === 'help') return true;
+-    const subCommand = raw[1] && Object.hasOwn(command.subcommands, raw[1]) ? command.subcommands[raw[1]] : undefined;
+-    if (!subCommand) return false;
+-    schema = subCommand.flags;
+-    start = 2;
+-  }
+-  for (let i = start; i < raw.length; i += 1) {
+-    const arg = raw[i];
+-    if (arg === '--help') return true;
+-    if (!arg.startsWith('--') || !schema || !Object.hasOwn(schema, arg.slice(2))) continue;
+-    const spec = schema[arg.slice(2)];
+-    if (spec.type !== 'boolean' && spec.type !== 'removed' && raw[i + 1] !== undefined) {
+-      i += 1;
+-    }
+-  }
+-  return false;
+-}
+-
+ export async function main(raw = process.argv.slice(2)) {
+   if (raw[0] === '--which') {
+@@ -65,5 +41,5 @@ export async function main(raw = process.argv.slice(2)) {
+     return 0;
+   }
+-  if (isHelpRequest(raw)) {
++  if (raw.length === 0 || raw[0] === 'help' || raw[0] === '--help' || raw.includes('--help')) {
+     process.stdout.write(HELP);
+     return 0;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-import-calc-cli-and-patch/`
+- `packages/bizsim-pack/scripts/bsim/args.mjs` (`parseCommand`)
+- `packages/bizsim-pack/scripts/bsim/cli.mjs` (`isHelpRequest`, `main`)
+- `tests/cli/commands-errors.e2e.mjs`

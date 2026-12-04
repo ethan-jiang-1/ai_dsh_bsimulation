@@ -314,3 +314,26 @@ test('status names an unreadable compass artifact instead of throwing EISDIR', (
   assert.match(result.stderr, /decisions\/DECISIONS\.md is a directory, not a regular file/);
   assert.doesNotMatch(result.stderr, /EISDIR/);
 });
+
+test('feedback accepts --foo and --help as valued flag strings without triggering help hijack', async () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  const fooRes = await runCliInProcess(['feedback', runDir, '--text', '--foo']);
+  assert.equal(fooRes.status, 0, fooRes.stderr);
+  const helpValRes = await runCliInProcess(['feedback', runDir, '--text', '--help']);
+  assert.equal(helpValRes.status, 0, helpValRes.stderr);
+  assert.doesNotMatch(helpValRes.stdout, /Usage:/);
+  const feedbackFile = fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8');
+  assert.match(feedbackFile, /--foo/);
+  assert.match(feedbackFile, /--help/);
+
+  // Standalone help and missing-value errors stay intact.
+  const helpCmd = await runCliInProcess(['feedback', '--help']);
+  assert.equal(helpCmd.status, 0);
+  assert.match(helpCmd.stdout, /Usage:/);
+  const missingVal = await runCliInProcess(['feedback', runDir, '--text']);
+  assert.equal(missingVal.status, 2);
+  assert.match(missingVal.stderr, /missing --text/);
+  const followedByKnownFlag = await runCliInProcess(['feedback', runDir, '--text', '--route', 'polish']);
+  assert.equal(followedByKnownFlag.status, 2);
+  assert.match(followedByKnownFlag.stderr, /missing --text/);
+});
