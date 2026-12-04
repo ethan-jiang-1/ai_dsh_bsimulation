@@ -1,0 +1,10 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "run/gates::Advance enforces phase acceptance gates and adoption guards"
+  - "run/gates::PEV gate enforces disposition, validator identity, attempt cap, and anti-tamper"
+  - "run/gates::Artifact grammar parses document structure fail-closed"
+  - "run/gates::A current-schema case requires the decision brief"
+  - "run/protocol::Candidate decisions are finite and name a real candidate"
+x-schema-rev: 4

@@ -631,7 +631,7 @@
     },
     "tests/lib/case/compat.e2e.mjs": {
       "lane": "e2e",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/case/pack-id.spec.mjs": {
       "lane": "spec",
@@ -747,7 +747,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 50
+      "tests": 53
     },
     "tests/lib/gates/bilingual-gates.spec.mjs": {
       "lane": "spec",
@@ -763,7 +763,7 @@
     },
     "tests/lib/gates/comparison-round.e2e.mjs": {
       "lane": "e2e",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/gates/did-settlement.e2e.mjs": {
       "lane": "e2e",
@@ -791,7 +791,7 @@
     },
     "tests/lib/gates/pev-contract.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",

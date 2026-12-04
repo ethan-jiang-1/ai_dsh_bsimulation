@@ -18,12 +18,13 @@ description: Use when the H1 route is candidates and the Lead must build or revi
 3. Fill every required table cell with a concrete value; no `TBD`, `TODO`,
    `as needed`, `pending`, `-`, or `n/a`. Use `unknown — owner: ...; route: ...`
    only when a real validation owner and route exist.
-4. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
-5. The H1 answer records the complete comparison set in one command; never
-   split it across answers or change its membership afterwards:
+4. The H1 answer records the complete comparison set in one command before running
+   the aggregate `plan` gate; never split it across answers or change its
+   membership afterwards:
    `./bin/bsim decide <run> --type candidate_selection --option select --candidates <id,id,id>`
    (1-3 distinct existing candidate ids; baseline/no-action is recorded outside
    this set and never counts toward the cap).
+5. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
 6. Write the PEV-C lane for a set member and have the validator name `PLAN.md`
    in `VALIDATE.md` with the current `plan_digest`, `comparison_round`, and
    `validated_by: validator`. Then
@@ -41,10 +42,14 @@ description: Use when the H1 route is candidates and the Lead must build or revi
 
 ## Route
 
-- After `bsim check <run> --gate plan` passes and the H1 `review_route` is
-  `candidates`, record the H1 set at `reviewed` first with
+- After the H1 `review_route` is `candidates`, record the H1 set at `reviewed`
+  first with
   `bsim decide <run> --type candidate_selection --option select --candidates <ids>`,
-  then `bsim advance <run> --to candidates` enters the comparison. Each member
-  needs a passing `bsim check --gate pev` lane in the current comparison round.
+  run `bsim check <run> --gate plan`, and then `bsim advance <run> --to candidates`
+  enters the comparison. Each member needs a passing `bsim check --gate pev`
+  lane in the current comparison round; if a member fails PEV-C and revises
+  `PLAN.md`, reconfirm the unchanged set at `candidates` with
+  `bsim decide <run> --type candidate_selection --option select --candidates <ids>`
+  to advance `comparison_round`.
 - When every member passes, `bsim advance <run> --to validated`; H2 then records
   the disposition in `deliver`.

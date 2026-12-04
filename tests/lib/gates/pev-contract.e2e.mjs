@@ -193,3 +193,28 @@ test('checkPev detects Lead str_replace_editor mutations and pwsh writes targeti
   assert.equal(pwshTamper.ok, false);
   assert.match(pwshTamper.errors.join('; '), /Lead session.*VALIDATE\.md \(pwsh\)/);
 });
+
+test('checkPev catches ln install dd and node flag shell tampering on VALIDATE', () => {
+  const commands = [
+    'ln -sf /tmp/pass.md pev/a/iter-1/VALIDATE.md',
+    "node --input-type=module -e \"fs.writeFileSync('pev/a/iter-1/validate.md','pass')\"",
+    'install /tmp/pass.md pev/a/iter-1/VALIDATE.md',
+    'dd if=/tmp/pass.md of=pev/a/iter-1/VALIDATE.md',
+  ];
+  for (const command of commands) {
+    const runDir = freshLane('pass');
+    const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-tamper-cmd-'));
+    const workspace = workspaceOf(runDir);
+    const validatorUuid = '91a2b3c4-1111-4222-8333-444455558888';
+    const leadId = 'session-pev-tamper-lead3';
+    writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: leadId, origin: 'subagent', delegationDepth: 1 });
+    writeLog(home, leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+      { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+      { type: 'tool/call', data: { tool: 'bash', args: { command } } },
+    ]);
+    assert.equal(withHome(home, () => bsim(['session', runDir, '--id', leadId])).status, 0);
+    const gate = withHome(home, () => runGate(runDir, 'pev'));
+    assert.equal(gate.ok, false, `expected tamper rejection for: ${command}`);
+    assert.match(gate.errors.join('; '), /Lead session directly modified VALIDATE\.md/);
+  }
+});

@@ -174,3 +174,49 @@ test('checkPev rejects empty candidate pev-c directory without iter folders unde
   assert.equal(pev.ok, false);
   assert.match(pev.errors.join('; '), /candidates\/C2\/pev\/c has no current-round PEV-C iteration/);
 });
+
+test('candidate_selection retry reconfirmation succeeds at candidates phase and candidate skill orders selection before plan gate', () => {
+  const skill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
+  const selectPos = skill.indexOf('--type candidate_selection');
+  const planCheckPos = skill.indexOf('--gate plan');
+  assert.ok(selectPos !== -1 && planCheckPos !== -1 && selectPos < planCheckPos,
+    'candidate/SKILL.md must order candidate_selection before --gate plan');
+
+  const runDir = reviewedDecisionRun();
+  writeCandidate(runDir, 'C1');
+  writeCandidate(runDir, 'C2');
+  assert.equal(
+    bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2', '--owner', 'operator']).status,
+    0,
+  );
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'candidates']).status, 0);
+  assert.equal(readState(runDir).phase, 'candidates');
+  assert.equal(readState(runDir).comparison_round, 1);
+
+  writeRoundLane(runDir, 'C1', { round: 1, verdict: 'fail' });
+  writeRoundLane(runDir, 'C2', { round: 1, verdict: 'pass' });
+
+  // Boundary: non-select option or wrong-member set at candidates still fails.
+  const reviseRes = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'revise', '--owner', 'operator']);
+  assert.notEqual(reviseRes.status, 0);
+
+  // Boundary: candidates phase without an existing confirmed comparison set rejects initial selection.
+  const emptyCandidatesRun = reviewedDecisionRun();
+  writeCandidate(emptyCandidatesRun, 'C1');
+  const stUnconfirmed = JSON.parse(fs.readFileSync(path.join(emptyCandidatesRun, 'state.json'), 'utf8'));
+  stUnconfirmed.phase = 'candidates';
+  fs.writeFileSync(path.join(emptyCandidatesRun, 'state.json'), `${JSON.stringify(stUnconfirmed, null, 2)}\n`, 'utf8');
+  const unconfirmedRes = bsim(['decide', emptyCandidatesRun, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1', '--owner', 'operator']);
+  assert.notEqual(unconfirmedRes.status, 0);
+  assert.match(unconfirmedRes.stderr, /no confirmed comparison set/);
+
+  // Revise C1 PLAN.md and reconfirm at candidates phase -> round advances to 2.
+  fs.appendFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '\nRevised constraint.\n', 'utf8');
+  const retry = bsim([
+    'decide', runDir, '--type', 'candidate_selection', '--option', 'select',
+    '--candidates', 'C1,C2', '--owner', 'operator',
+  ]);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(readState(runDir).comparison_round, 2);
+});

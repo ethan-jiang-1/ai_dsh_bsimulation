@@ -208,3 +208,26 @@ test('migrate-case omits transient lock reclaim files and refreshes pack manuals
   assert.equal(st.status, 0, st.stderr);
   assert.doesNotMatch(st.stderr, /run manual does not match the pack/, `migrated case must not emit manual drift warning: ${st.stderr}`);
 });
+
+test('advance fails record gate instead of downgrading to legacy when state omits run_schema_version', () => {
+  const runDir = freshRun();
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']).status, 0);
+  const statePath = path.join(runDir, 'state.json');
+  const st = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  delete st.run_schema_version;
+  fs.writeFileSync(statePath, `${JSON.stringify(st, null, 2)}\n`, 'utf8');
+
+  const res = bsim(['advance', runDir, '--to', 'framed']);
+  assert.notEqual(res.status, 0, 'advance must refuse a state that dropped run_schema_version while RUN_RECORD.md declares v11');
+  assert.match(res.stderr, /lost run_schema_version|GOAL\.md/);
+
+  // Boundary: true unversioned legacy case with neither state nor RUN_RECORD version still advances.
+  const legacyDir = freshRun();
+  assert.equal(bsim(['decide', legacyDir, '--type', 'frame_run', '--option', 'confirm']).status, 0);
+  const legacyState = JSON.parse(fs.readFileSync(path.join(legacyDir, 'state.json'), 'utf8'));
+  delete legacyState.run_schema_version;
+  fs.writeFileSync(path.join(legacyDir, 'state.json'), `${JSON.stringify(legacyState, null, 2)}\n`, 'utf8');
+  fs.rmSync(path.join(legacyDir, 'RUN_RECORD.md'), { force: true });
+  const legacyAdvance = bsim(['advance', legacyDir, '--to', 'framed']);
+  assert.equal(legacyAdvance.status, 0, legacyAdvance.stderr);
+});

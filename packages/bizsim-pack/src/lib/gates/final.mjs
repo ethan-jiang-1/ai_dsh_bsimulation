@@ -226,7 +226,7 @@ function checkFinalInner(runDir) {
       try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
       if (!brief) {
         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid');
-      } else if (actual !== null && actual !== briefDigest(runDir, brief)) {
+      } else if (!threw && actual !== briefDigest(runDir, brief)) {
         errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
       }
     } else if (!threw) {

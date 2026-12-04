@@ -23,7 +23,7 @@ import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
 export { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, decisionRows, hasDecisionTypeAt, latestDecision };
 
 function cell(value) {
-  return String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
+  return String(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
 }
 
 export function appendCheckLog(runDir, gate, ok, detail = '') {

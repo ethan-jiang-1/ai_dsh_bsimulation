@@ -1,9 +1,14 @@
 import { describeSchemaRange, isSupportedSchema } from '../compat.mjs';
 import { compareAgentPack, describeAgentPack } from '../pack-id.mjs';
+import { declaredRecordVersion } from './record.mjs';
 import { readState } from '../state.mjs';
 
 function schemaError(version) {
   return `case schema v${version} is outside this pack's supported range ${describeSchemaRange()}; install a pack that supports it or migrate the case`;
+}
+
+function effectiveSchemaVersion(runDir, state) {
+  return Number.isInteger(state.run_schema_version) ? state.run_schema_version : declaredRecordVersion(runDir);
 }
 
 /**
@@ -18,8 +23,9 @@ export function checkAgentPack(runDir) {
   } catch (error) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
-  if (!isSupportedSchema(state.run_schema_version)) {
-    return { ok: false, errors: [schemaError(state.run_schema_version)] };
+  const version = effectiveSchemaVersion(runDir, state);
+  if (!isSupportedSchema(version)) {
+    return { ok: false, errors: [schemaError(version)] };
   }
   const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept);
   if (result.status === 'match') return { ok: true, errors: [] };
@@ -36,8 +42,9 @@ export function checkAgentPack(runDir) {
 /** Refuse a state write when the case and the running pack disagree. */
 export function assertAgentPack(runDir) {
   const state = readState(runDir);
-  if (!isSupportedSchema(state.run_schema_version)) {
-    throw new Error(schemaError(state.run_schema_version));
+  const version = effectiveSchemaVersion(runDir, state);
+  if (!isSupportedSchema(version)) {
+    throw new Error(schemaError(version));
   }
   const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept);
   if (result.status === 'mismatch') throw new Error(describeAgentPack(result) ?? 'agent pack mismatch');

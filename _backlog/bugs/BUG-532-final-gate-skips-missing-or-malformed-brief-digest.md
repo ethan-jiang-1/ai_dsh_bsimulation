@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-run-protocol-and-gate-enforcement
 family: none
 ---
 
@@ -68,29 +68,43 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了篡改后仍保留 64 位错误十六进制摘要的 `FINAL.md`，未测试 `brief_digest` 缺失或非 hex 导致 `regionDigest === null` 的情形。
+`tests/lib/gates/artifact-gates.spec.mjs` 与 `brief.e2e.mjs` 仅测试了仍保留 64 位错误 hex 摘要的 `FINAL.md`，未测试 `brief_digest` 缺失或非 hex 导致 `regionDigest === null` 的情形。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-run-protocol-and-gate-enforcement)
+- 共同契约: `bsim` 运行协议与门禁执行层（`lifecycle.mjs`, `agent-pack.mjs`, `check.mjs`, `gates/pev.mjs`, `gates/final.mjs`, `ledger.mjs`, `decisions.mjs`）必须按声明契约严格失败闭合，消除门禁绕过与状态死锁。
+- 同组: BUG-528-advance-schema-downgrade-bypass, BUG-522-pev-tamper-shell-bypass-ln-and-node-flags, BUG-530-ledger-cell-backslash-pipe-corrupts-g11, BUG-532-final-gate-skips-missing-or-malformed-brief-digest, BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/gates/artifact-gates.spec.mjs :: checkFinal rejects FINAL when region brief_digest is missing or non-hex
+- Boundary: valid matching 64-hex brief_digest and missing/invalid DECISION.json error reporting remain intact
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="checkFinal rejects FINAL when region brief_digest is missing or non-hex" tests/lib/gates/artifact-gates.spec.mjs` -> AssertionError: non-hex brief_digest in FINAL must fail final gate
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-532-final-gate-skips-missing-or-malformed-brief-digest`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/gates/final.mjs
++++ b/packages/bizsim-pack/src/lib/gates/final.mjs
+@@ -226,7 +226,7 @@ function checkFinalInner(runDir) {
+       try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
+       if (!brief) {
+         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid');
+-      } else if (!threw && actual !== briefDigest(runDir, brief)) {
++      } else if (actual !== null && actual !== briefDigest(runDir, brief)) {
+         errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
+       }
+     } else if (!threw) {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `packages/bizsim-pack/src/lib/gates/final.mjs` (`checkFinalInner`)
+- `tests/lib/gates/artifact-gates.spec.mjs`

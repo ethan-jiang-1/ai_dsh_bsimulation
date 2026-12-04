@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-run-protocol-and-gate-enforcement
 family: none
 ---
 
@@ -54,32 +54,65 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/lib/gates/pev-contract.e2e.mjs` 仅测试了 `bash` 下的 `echo >`、`str_replace_editor` 与 `pwsh`，未覆盖 `ln -sf` 及带前置参数的 `node --input-type=module -e`。
+`tests/lib/gates/pev-contract.e2e.mjs` 仅测试了 `bash` 下的 `echo >`、`str_replace_editor` 与 `pwsh`，未覆盖 `ln -sf`、`install`、`dd` 及带前置参数的 `node --input-type=module -e`。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
+- 编组: cluster (fix-run-protocol-and-gate-enforcement)
+- 共同契约: `bsim` 运行协议与门禁执行层（`lifecycle.mjs`, `agent-pack.mjs`, `check.mjs`, `gates/pev.mjs`, `gates/final.mjs`, `ledger.mjs`, `decisions.mjs`）必须按声明契约严格失败闭合，消除门禁绕过与状态死锁。
+- 同组: BUG-528-advance-schema-downgrade-bypass, BUG-522-pev-tamper-shell-bypass-ln-and-node-flags, BUG-530-ledger-cell-backslash-pipe-corrupts-g11, BUG-532-final-gate-skips-missing-or-malformed-brief-digest, BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/gates/pev-contract.e2e.mjs :: checkPev catches ln install dd and node flag shell tampering on VALIDATE
+- Boundary: read-only shell commands like cat VALIDATE.md and validator subagent writes continue to pass
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="checkPev catches ln install dd and node flag shell tampering on VALIDATE" tests/lib/gates/pev-contract.e2e.mjs` -> AssertionError: expected tamper rejection (got true !== false)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-522-pev-tamper-shell-bypass-ln-and-node-flags`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/gates/pev.mjs
++++ b/packages/bizsim-pack/src/lib/gates/pev.mjs
+@@ -205,7 +205,7 @@ const WRITE_TOOLS = new Set([
+   'patch',
+ ]);
+ const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal']);
+-const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
++const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
+ 
+ function toolInputText(input) {
+   if (typeof input === 'string') return input;
+@@ -221,7 +221,7 @@ function mutatingValidateToolCall(event) {
+   const lower = name.toLowerCase();
+   const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args;
+   const payload = toolInputText(rawInput).replaceAll('\\', '/');
+-  if (!/validate\.md/i.test(payload)) return null;
++  if (!payload.includes('VALIDATE.md')) return null;
+   if ((lower === 'str_replace_editor' && rawInput?.command !== 'view')
+     || WRITE_TOOLS.has(lower)
+     || /^(write|edit|patch|replace)/.test(lower)) {
+@@ -257,10 +257,10 @@ function checkLeadValidateTampering(cache, rel, errors) {
+     }
+     return;
+   }
+-  const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase();
++  const validateRel = `${rel}/VALIDATE.md`.replaceAll('\\', '/');
+   let matchedTool = null;
+   for (const call of cache.mutatingCalls) {
+-    if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool;
++    if (call.payload.includes(validateRel)) matchedTool = call.tool;
+   }
+   if (matchedTool) {
+     errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`);
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `packages/bizsim-pack/src/lib/gates/pev.mjs` (`SHELL_MUTATE`, `mutatingValidateToolCall`, `checkLeadValidateTampering`)
+- `tests/lib/gates/pev-contract.e2e.mjs`

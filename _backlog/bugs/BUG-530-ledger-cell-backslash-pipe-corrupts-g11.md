@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-run-protocol-and-gate-enforcement
 family: none
 ---
 
@@ -45,29 +45,43 @@ try {
 
 ## 本该红的检查
 
-`tests/` 仅测试了含裸 `|` 字符的转义（BUG-462/ledger），未测试 `\|` 经 `ledger.mjs::cell` 写入后被 `document.mjs` `G10`/`G11` 读回时的环路一致性。
+`tests/lib/gates/artifact-gates.spec.mjs` 未测试 `--note` 或 feedback 中含 `\|` 经 `ledger.mjs::cell` 写入后被 `document.mjs` `G10`/`G11` 读回时的环路一致性。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-run-protocol-and-gate-enforcement)
+- 共同契约: `bsim` 运行协议与门禁执行层（`lifecycle.mjs`, `agent-pack.mjs`, `check.mjs`, `gates/pev.mjs`, `gates/final.mjs`, `ledger.mjs`, `decisions.mjs`）必须按声明契约严格失败闭合，消除门禁绕过与状态死锁。
+- 同组: BUG-528-advance-schema-downgrade-bypass, BUG-522-pev-tamper-shell-bypass-ln-and-node-flags, BUG-530-ledger-cell-backslash-pipe-corrupts-g11, BUG-532-final-gate-skips-missing-or-malformed-brief-digest, BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/gates/artifact-gates.spec.mjs :: appendDecision and appendFeedback preserve backslash-pipe sequences without corrupting G11 tables
+- Boundary: plain text and literal pipe characters remain properly escaped at exact table width
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="appendDecision and appendFeedback preserve backslash-pipe sequences without corrupting G11 tables" tests/lib/gates/artifact-gates.spec.mjs` -> GrammarError: G11: table under document header row 1 has 9 cells, header has 8
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-530-ledger-cell-backslash-pipe-corrupts-g11`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/ledger.mjs
++++ b/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -23,7 +23,7 @@ import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
+ export { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, decisionRows, hasDecisionTypeAt, latestDecision };
+ 
+ function cell(value) {
+-  return String(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
++  return String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
+ }
+ 
+ export function appendCheckLog(runDir, gate, ok, detail = '') {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `packages/bizsim-pack/src/lib/ledger.mjs` (`cell`)
+- `tests/lib/gates/artifact-gates.spec.mjs`

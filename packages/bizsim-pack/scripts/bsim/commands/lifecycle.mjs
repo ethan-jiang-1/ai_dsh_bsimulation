@@ -12,7 +12,7 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
-import { phaseGates, runGates } from '../../../src/lib/check.mjs';
+import { phaseGates, runGates, runSchemaVersion } from '../../../src/lib/check.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
 import {
   assertCaseSlug,
@@ -219,7 +219,11 @@ export const advance = {
       }
       writeCurrent(runDir, fresh);
     });
-    const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
+    const effectiveVersion = runSchemaVersion(runDir) ?? 0;
+    const baseGates = phaseGates(state.run_type, target, effectiveVersion);
+    const gates = effectiveVersion >= 1 && !Number.isInteger(state.run_schema_version) && !baseGates.includes('record')
+      ? ['record', ...baseGates]
+      : baseGates;
     if (gates.length > 0) {
       const result = runGates(runDir, gates);
       if (!result.ok) {
@@ -234,7 +238,7 @@ export const advance = {
     const routeProblem = reviewRouteProblem({
       target,
       runType: state.run_type,
-      runSchemaVersion: state.run_schema_version ?? 0,
+      runSchemaVersion: effectiveVersion,
       phase: state.phase,
       route: latestDecision(runDir, 'review_route', ['reviewed']),
     });

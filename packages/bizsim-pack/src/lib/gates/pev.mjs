@@ -205,7 +205,7 @@ const WRITE_TOOLS = new Set([
   'patch',
 ]);
 const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal']);
-const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
+const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
 
 function toolInputText(input) {
   if (typeof input === 'string') return input;
@@ -221,7 +221,7 @@ function mutatingValidateToolCall(event) {
   const lower = name.toLowerCase();
   const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args;
   const payload = toolInputText(rawInput).replaceAll('\\', '/');
-  if (!payload.includes('VALIDATE.md')) return null;
+  if (!/validate\.md/i.test(payload)) return null;
   if ((lower === 'str_replace_editor' && rawInput?.command !== 'view')
     || WRITE_TOOLS.has(lower)
     || /^(write|edit|patch|replace)/.test(lower)) {
@@ -257,10 +257,10 @@ function checkLeadValidateTampering(cache, rel, errors) {
     }
     return;
   }
-  const validateRel = `${rel}/VALIDATE.md`.replaceAll('\\', '/');
+  const validateLower = `${rel}/VALIDATE.md`.replaceAll('\\', '/').toLowerCase();
   let matchedTool = null;
   for (const call of cache.mutatingCalls) {
-    if (call.payload.includes(validateRel)) matchedTool = call.tool;
+    if (call.payload.toLowerCase().includes(validateLower)) matchedTool = call.tool;
   }
   if (matchedTool) {
     errors.push(`${rel}: Lead session directly modified VALIDATE.md (${matchedTool})`);

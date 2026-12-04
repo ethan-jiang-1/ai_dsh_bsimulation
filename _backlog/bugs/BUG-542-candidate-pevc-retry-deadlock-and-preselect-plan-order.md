@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-run-protocol-and-gate-enforcement
 family: none
 ---
 
@@ -55,29 +55,96 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 对比较集重试重确认的单元测试停留在 `reviewed` 阶段调用 `appendDecision`，未在真实的 `candidates` 阶段运行端到端 CLI 重试流。
+`tests/lib/gates/comparison-round.e2e.mjs` 对比较集重试重确认仅在 `reviewed` 阶段调用 `appendDecision`，未在真实 `candidates` 阶段验证 CLI 重确认与 `candidate/SKILL.md` 第 4/5 步顺序。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-run-protocol-and-gate-enforcement)
+- 共同契约: `bsim` 运行协议与门禁执行层（`lifecycle.mjs`, `agent-pack.mjs`, `check.mjs`, `gates/pev.mjs`, `gates/final.mjs`, `ledger.mjs`, `decisions.mjs`）必须按声明契约严格失败闭合，消除门禁绕过与状态死锁。
+- 同组: BUG-528-advance-schema-downgrade-bypass, BUG-522-pev-tamper-shell-bypass-ln-and-node-flags, BUG-530-ledger-cell-backslash-pipe-corrupts-g11, BUG-532-final-gate-skips-missing-or-malformed-brief-digest, BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/gates/comparison-round.e2e.mjs :: candidate_selection retry reconfirmation succeeds at candidates phase and candidate skill orders selection before plan gate
+- Boundary: initial unconfirmed candidate_selection and revise/build_alternatives remain restricted to reviewed phase
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="candidate_selection retry reconfirmation succeeds at candidates phase and candidate skill orders selection before plan gate" tests/lib/gates/comparison-round.e2e.mjs` -> AssertionError: candidate/SKILL.md order and candidates-phase reconfirmation failure
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
+@@ -18,13 +18,12 @@ description: Use when the H1 route is candidates and the Lead must build or revi
+ 3. Fill every required table cell with a concrete value; no `TBD`, `TODO`,
+    `as needed`, `pending`, `-`, or `n/a`. Use `unknown — owner: ...; route: ...`
+    only when a real validation owner and route exist.
+-4. The H1 answer records the complete comparison set in one command before running
+-   the aggregate `plan` gate; never split it across answers or change its
+-   membership afterwards:
++4. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
++5. The H1 answer records the complete comparison set in one command; never
++   split it across answers or change its membership afterwards:
+    `./bin/bsim decide <run> --type candidate_selection --option select --candidates <id,id,id>`
+    (1-3 distinct existing candidate ids; baseline/no-action is recorded outside
+    this set and never counts toward the cap).
+-5. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
+ 6. Write the PEV-C lane for a set member and have the validator name `PLAN.md`
+    in `VALIDATE.md` with the current `plan_digest`, `comparison_round`, and
+    `validated_by: validator`. Then
+@@ -42,14 +41,10 @@ description: Use when the H1 route is candidates and the Lead must build or revi
+ 
+ ## Route
+ 
+-- After the H1 `review_route` is `candidates`, record the H1 set at `reviewed`
+-  first with
++- After `bsim check <run> --gate plan` passes and the H1 `review_route` is
++  `candidates`, record the H1 set at `reviewed` first with
+   `bsim decide <run> --type candidate_selection --option select --candidates <ids>`,
+-  run `bsim check <run> --gate plan`, and then `bsim advance <run> --to candidates`
+-  enters the comparison. Each member needs a passing `bsim check --gate pev`
+-  lane in the current comparison round; if a member fails PEV-C and revises
+-  `PLAN.md`, reconfirm the unchanged set at `candidates` with
+-  `bsim decide <run> --type candidate_selection --option select --candidates <ids>`
+-  to advance `comparison_round`.
++  then `bsim advance <run> --to candidates` enters the comparison. Each member
++  needs a passing `bsim check --gate pev` lane in the current comparison round.
+ - When every member passes, `bsim advance <run> --to validated`; H2 then records
+   the disposition in `deliver`.
+--- a/packages/bizsim-pack/src/lib/decisions.mjs
++++ b/packages/bizsim-pack/src/lib/decisions.mjs
+@@ -155,7 +155,7 @@ export const DECISION_PHASES = {
+   basis_authorize: ['basis'],
+   review_route: ['reviewed'],
+   research_approve: ['intake', 'framed', 'basis'],
+-  candidate_selection: ['reviewed', 'candidates'],
++  candidate_selection: ['reviewed'],
+   candidate_disposition: ['reviewed', 'validated'],
+ };
+ 
+@@ -205,13 +205,5 @@ export function decisionRejection(runDir, state, type, option, options = {}) {
+   if (allowed && !allowed.includes(state.phase)) {
+     return `${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`;
+   }
+-  if (type === 'candidate_selection' && state.phase === 'candidates') {
+-    if (option !== 'select') {
+-      return 'candidate_selection at candidates only allows option select to reconfirm the comparison set';
+-    }
+-    if (runDir && !comparisonSet(runDir)) {
+-      return 'no confirmed comparison set to reconfirm at candidates';
+-    }
+-  }
+   return dispositionPhaseRejection(runDir, state, type, options.route);
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `packages/bizsim-pack/src/lib/decisions.mjs` (`DECISION_PHASES`, `decisionRejection`)
+- `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md`
+- `tests/lib/gates/comparison-round.e2e.mjs`

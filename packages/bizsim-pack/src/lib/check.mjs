@@ -69,7 +69,7 @@ function gateApplies(gate, version) {
 }
 
 /** The run's contract version; 0 for a legacy run, null when state is absent. */
-function runSchemaVersion(runDir) {
+export function runSchemaVersion(runDir) {
   const res = readJsonObject(runDir, 'state.json');
   if (!res.ok) return null;
   if (Number.isInteger(res.value.run_schema_version)) return res.value.run_schema_version;

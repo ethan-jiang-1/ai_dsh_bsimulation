@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P0
-fix: none
+fix: fix-run-protocol-and-gate-enforcement
 family: none
 ---
 
@@ -45,29 +45,121 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅在 `bsim check --gate record` 中测试了 `state.json` 丢失 `run_schema_version` 时的降级防御，未测试 `bsim advance` 入口本身。
+`tests/lib/case/compat.e2e.mjs` 仅在 `bsim check --gate record` 中测试了 `state.json` 丢失 `run_schema_version` 时的降级防御，未测试 `bsim advance` 入口本身（`state.run_schema_version ?? 0`）的降级绕过。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-run-protocol-and-gate-enforcement)
+- 共同契约: `bsim` 运行协议与门禁执行层（`lifecycle.mjs`, `agent-pack.mjs`, `check.mjs`, `gates/pev.mjs`, `gates/final.mjs`, `ledger.mjs`, `decisions.mjs`）必须按声明契约严格失败闭合，消除门禁绕过与状态死锁。
+- 同组: BUG-528-advance-schema-downgrade-bypass, BUG-522-pev-tamper-shell-bypass-ln-and-node-flags, BUG-530-ledger-cell-backslash-pipe-corrupts-g11, BUG-532-final-gate-skips-missing-or-malformed-brief-digest, BUG-542-candidate-pevc-retry-deadlock-and-preselect-plan-order
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/case/compat.e2e.mjs :: advance fails record gate instead of downgrading to legacy when state omits run_schema_version
+- Boundary: true unversioned legacy runs with neither state nor RUN_RECORD version continue advancing under legacy gates
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="advance fails record gate instead of downgrading to legacy when state omits run_schema_version" tests/lib/case/compat.e2e.mjs` -> AssertionError: exited 0 instead of refusing missing run_schema_version
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-528-advance-schema-downgrade-bypass`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+@@ -12,7 +12,7 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
+ import { publishRun } from '../../../src/lib/publish.mjs';
+ import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
+ import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
+-import { phaseGates, runGates, runSchemaVersion } from '../../../src/lib/check.mjs';
++import { phaseGates, runGates } from '../../../src/lib/check.mjs';
+ import { packRoot } from '../../../src/lib/paths.mjs';
+ import {
+   assertCaseSlug,
+@@ -219,11 +219,7 @@ export const advance = {
+       }
+       writeCurrent(runDir, fresh);
+     });
+-    const effectiveVersion = runSchemaVersion(runDir) ?? 0;
+-    const baseGates = phaseGates(state.run_type, target, effectiveVersion);
+-    const gates = effectiveVersion >= 1 && !Number.isInteger(state.run_schema_version) && !baseGates.includes('record')
+-      ? ['record', ...baseGates]
+-      : baseGates;
++    const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
+     if (gates.length > 0) {
+       const result = runGates(runDir, gates);
+       if (!result.ok) {
+@@ -238,7 +234,7 @@ export const advance = {
+     const routeProblem = reviewRouteProblem({
+       target,
+       runType: state.run_type,
+-      runSchemaVersion: effectiveVersion,
++      runSchemaVersion: state.run_schema_version ?? 0,
+       phase: state.phase,
+       route: latestDecision(runDir, 'review_route', ['reviewed']),
+     });
+--- a/packages/bizsim-pack/src/lib/check.mjs
++++ b/packages/bizsim-pack/src/lib/check.mjs
+@@ -69,7 +69,7 @@ function gateApplies(gate, version) {
+ }
+ 
+ /** The run's contract version; 0 for a legacy run, null when state is absent. */
+-export function runSchemaVersion(runDir) {
++function runSchemaVersion(runDir) {
+   const res = readJsonObject(runDir, 'state.json');
+   if (!res.ok) return null;
+   if (Number.isInteger(res.value.run_schema_version)) return res.value.run_schema_version;
+--- a/packages/bizsim-pack/src/lib/gates/agent-pack.mjs
++++ b/packages/bizsim-pack/src/lib/gates/agent-pack.mjs
+@@ -1,16 +1,11 @@
+ import { describeSchemaRange, isSupportedSchema } from '../compat.mjs';
+ import { compareAgentPack, describeAgentPack } from '../pack-id.mjs';
+-import { declaredRecordVersion } from './record.mjs';
+ import { readState } from '../state.mjs';
+ 
+ function schemaError(version) {
+   return `case schema v${version} is outside this pack's supported range ${describeSchemaRange()}; install a pack that supports it or migrate the case`;
+ }
+ 
+-function effectiveSchemaVersion(runDir, state) {
+-  return Number.isInteger(state.run_schema_version) ? state.run_schema_version : declaredRecordVersion(runDir);
+-}
+-
+ /**
+  * The pack gate: pass on the same identity, an explicitly accepted identity,
+  * or a legacy unpinned case. A schema outside the supported range fails before
+@@ -23,9 +18,8 @@ export function checkAgentPack(runDir) {
+   } catch (error) {
+     return { ok: false, errors: [`state: ${error.message}`] };
+   }
+-  const version = effectiveSchemaVersion(runDir, state);
+-  if (!isSupportedSchema(version)) {
+-    return { ok: false, errors: [schemaError(version)] };
++  if (!isSupportedSchema(state.run_schema_version)) {
++    return { ok: false, errors: [schemaError(state.run_schema_version)] };
+   }
+   const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept);
+   if (result.status === 'match') return { ok: true, errors: [] };
+@@ -42,9 +36,8 @@ export function checkAgentPack(runDir) {
+ /** Refuse a state write when the case and the running pack disagree. */
+ export function assertAgentPack(runDir) {
+   const state = readState(runDir);
+-  const version = effectiveSchemaVersion(runDir, state);
+-  if (!isSupportedSchema(version)) {
+-    throw new Error(schemaError(version));
++  if (!isSupportedSchema(state.run_schema_version)) {
++    throw new Error(schemaError(state.run_schema_version));
+   }
+   const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept);
+   if (result.status === 'mismatch') throw new Error(describeAgentPack(result) ?? 'agent pack mismatch');
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-run-protocol-and-gate-enforcement/proposal.md`
+- `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs` (`advance`)
+- `packages/bizsim-pack/src/lib/check.mjs` (`runSchemaVersion`)
+- `packages/bizsim-pack/src/lib/gates/agent-pack.mjs` (`checkAgentPack`, `assertAgentPack`)
+- `tests/lib/case/compat.e2e.mjs`

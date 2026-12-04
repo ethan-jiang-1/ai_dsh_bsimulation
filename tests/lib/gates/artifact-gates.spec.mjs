@@ -6,7 +6,8 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { readRegion } from '../../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision, appendFeedback, decisionRows, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
@@ -1140,4 +1141,50 @@ test('checkStructure detects Question mismatch and scalar tampering in CRLF CURR
   const missingQ = runGate(runDir, 'structure');
   assert.equal(missingQ.ok, false);
   assert.match(missingQ.errors.join('; '), /CURRENT\.md Question/);
+});
+
+test('appendDecision and appendFeedback preserve backslash-pipe sequences without corrupting G11 tables', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  appendDecision(runDir, {
+    type: 'frame_run',
+    option: 'confirm',
+    note: 'ratio a\\|b ok',
+    authorizeCandidates: false,
+  });
+  appendFeedback(runDir, {
+    source: 'human',
+    text: 'check x\\|y note',
+    evidence: 'path\\|1',
+  });
+  const rows = decisionRows(runDir);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].note, /ratio a\\\\\\\|b ok/);
+  assert.equal(pendingBlockRequest(runDir), null);
+  const frameResult = runGate(runDir, 'frame');
+  assert.equal(frameResult.errors.filter((e) => /\bG1[01]\b/.test(e)).length, 0, frameResult.errors.join('; '));
+});
+
+test('checkFinal rejects FINAL when region brief_digest is missing or non-hex', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  seedDisposition(runDir);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  const written = writeBrief(runDir);
+  assert.equal(written.ok, true, written.errors?.join('; '));
+  assert.equal(runGate(runDir, 'final').ok, true, runGate(runDir, 'final').errors.join('; '));
+
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  const original = fs.readFileSync(finalPath, 'utf8');
+
+  fs.writeFileSync(finalPath, original.replace(/- brief_digest: [a-f0-9]{64}/, '- brief_digest: FORGED_NON_HEX'), 'utf8');
+  const nonHex = runGate(runDir, 'final');
+  assert.equal(nonHex.ok, false, 'non-hex brief_digest in FINAL must fail final gate');
+  assert.match(nonHex.errors.join('; '), /brief digest does not match/);
+
+  fs.writeFileSync(finalPath, original.replace(/- brief_digest: [a-f0-9]{64}\n?/, ''), 'utf8');
+  const missingDigest = runGate(runDir, 'final');
+  assert.equal(missingDigest.ok, false, 'missing brief_digest in FINAL must fail final gate');
+  assert.match(missingDigest.errors.join('; '), /brief digest does not match/);
 });

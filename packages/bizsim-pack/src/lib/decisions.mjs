@@ -155,7 +155,7 @@ export const DECISION_PHASES = {
   basis_authorize: ['basis'],
   review_route: ['reviewed'],
   research_approve: ['intake', 'framed', 'basis'],
-  candidate_selection: ['reviewed'],
+  candidate_selection: ['reviewed', 'candidates'],
   candidate_disposition: ['reviewed', 'validated'],
 };
 
@@ -204,6 +204,14 @@ export function decisionRejection(runDir, state, type, option, options = {}) {
   const allowed = DECISION_PHASES[type];
   if (allowed && !allowed.includes(state.phase)) {
     return `${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`;
+  }
+  if (type === 'candidate_selection' && state.phase === 'candidates') {
+    if (option !== 'select') {
+      return 'candidate_selection at candidates only allows option select to reconfirm the comparison set';
+    }
+    if (runDir && !comparisonSet(runDir)) {
+      return 'no confirmed comparison set to reconfirm at candidates';
+    }
   }
   return dispositionPhaseRejection(runDir, state, type, options.route);
 }
