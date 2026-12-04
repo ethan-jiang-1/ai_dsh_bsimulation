@@ -1,9 +1,13 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-cases-hub-and-doc-actions
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e2a686b3-d791-49a2-9441-e307f150780c
+review_note: reviewed 91633e3a; backlog:prove-red RED->GREEN passed
 ---
 
 # BUG-456: Cases 右侧详情预览传入 sessionId=null，点击 FINAL 及所有案例文档按钮均静默失效
@@ -49,15 +53,40 @@ console.log({ ok, opened }); // { ok: false, opened: false } — CaseDetailPane 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="CaseDetailPane forwards non-null sessionId to FINAL and document links" tests/contracts/cockpit-cases-client.spec.mjs` -> AssertionError (`FINAL anchor in CaseDetailPane must wire onClick when active session exists`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-456`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/client/surfaces/cases.mjs b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -88,7 +88,6 @@ function CaseDetailPane(props) {
+   var key = selected ? selected.row.path : null;
+   var view = useProjection(key);
+   if (!selected) return null;
+-  var docSessionId = (selected.row && selected.row.sessionId) || props.sessionId || null;
+   var p = view.data;
+   var state = projectionState(view);
+   var body = view.loading && !p
+@@ -102,10 +101,10 @@ function CaseDetailPane(props) {
+           : p.legacy
+             ? React.createElement(StateBox, null,
+               React.createElement('div', null, tr(t, 'brief.legacy')),
+-              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
++              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: null, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
+             : p.readiness && p.readiness.state === 'not_ready'
+-              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument })
+-              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument });
++              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument })
++              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
+   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
+     React.createElement('div', { className: 'bsim-cases-detail-head' },
+       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-cases-hub-and-doc-actions/`
+- Code: `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/surfaces/brief.mjs`, `packages/bizsim-pack/client/client.js`
+- Tests: `tests/contracts/cockpit-cases-client.spec.mjs`

@@ -1,9 +1,13 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-cases-hub-and-doc-actions
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e2a686b3-d791-49a2-9441-e307f150780c
+review_note: reviewed 91633e3a; backlog:prove-red RED->GREEN passed
 ---
 
 # BUG-457: Cases 筛选栏 filterItems 漏判 status=superseded，已替代终态案件在“进行中”显示而在“已关闭”隐藏，与 All 分组矛盾
@@ -51,15 +55,29 @@ console.log("groupCases.closed count:", groupCases(rows, "").closed.length); // 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="Cases filterTabs classify status=superseded under closed rather than active" tests/contracts/cockpit-cases-client.spec.mjs` -> AssertionError (`status=superseded must not appear under Active filter`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-457`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/client/surfaces/cases.mjs b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -134,8 +134,8 @@ function filterItems(items, filter, query) {
+   var q = String(query || '').trim().toLowerCase();
+   return items.filter(function (item) {
+     if (filter === 'needsYou' && !item.row.pending) return false;
+-    if (filter === 'active' && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+-    if (filter === 'closed' && !isClosedCaseRow(item.row)) return false;
++    if (filter === 'active' && (item.row.phase === 'closed' || item.row.pending)) return false;
++    if (filter === 'closed' && item.row.phase !== 'closed') return false;
+     if (!q) return true;
+     var hay = [item.workspace.title, item.workspace.workspaceId, item.row.slug, item.row.question].join(' ').toLowerCase();
+     return hay.indexOf(q) >= 0;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-cases-hub-and-doc-actions/`
+- Code: `packages/bizsim-pack/src/client/cases.mjs`, `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/client/client.js`
+- Tests: `tests/contracts/cockpit-cases-client.spec.mjs`
