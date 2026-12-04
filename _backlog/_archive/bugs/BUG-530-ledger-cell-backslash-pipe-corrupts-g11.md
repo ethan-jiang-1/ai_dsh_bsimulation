@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-run-protocol-and-gate-enforcement
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:580c1447-ce9e-4cde-a1c7-5d504f7cf053
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit beb244a4)
 ---
 
 # BUG-530: ledger cell escaping turns \| into \\| causing G11 table corruption after exit 0
