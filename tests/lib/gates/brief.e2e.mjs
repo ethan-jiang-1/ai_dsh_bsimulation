@@ -770,4 +770,63 @@ test('brief validation and renderer preserve numeric threshold including zero an
     'empty option label must not mask invalid non-string ask.recommended');
 });
 
+test('validateBrief allows condition status pending while still flagging free-text pending placeholders', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const pendingCond = sampleBrief(runDir);
+  pendingCond.instrument.validation.conditions[0].status = 'pending';
+  assert.deepEqual(validateBrief(pendingCond, { runType: 'decision_review' }).errors, [],
+    'structured condition.status="pending" must validate cleanly');
+
+  const freeTextPending = sampleBrief(runDir);
+  freeTextPending.call.confidence_reason = 'pending';
+  assert.match(validateBrief(freeTextPending, { runType: 'decision_review' }).errors.join('; '), /placeholder/,
+    'free-text "pending" must still be rejected as a placeholder');
+});
+
+test('validateBrief and writeBrief reject HTML comment delimiters in scalar fields without breaking regions', () => {
+  const runDir = assessedRun('decision_review');
+  writeFinal(runDir);
+  const body = readBrief(runDir).brief;
+  const corrupted = structuredClone(body);
+  corrupted.call.confidence_reason = 'Runway holds <!-- unclosed comment';
+  assert.match(validateBrief(corrupted, { runType: 'decision_review' }).errors.join('; '), /HTML comment/,
+    'validateBrief must reject <!-- in scalar strings');
+
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), `${JSON.stringify(corrupted, null, 2)}\n`, 'utf8');
+  const writeResult = writeBrief(runDir);
+  assert.equal(writeResult.ok, false, 'writeBrief must refuse HTML comment delimiter in DECISION.json');
+  assert.match(writeResult.errors.join('; '), /HTML comment/);
+  assert.ok(readRegion(fs.readFileSync(path.join(runDir, 'deliverables/FINAL.md'), 'utf8')) !== null,
+    'FINAL.md managed region must remain intact after refusal');
+
+  const closing = structuredClone(body);
+  closing.call.confidence_reason = 'Early end --> comment';
+  assert.match(validateBrief(closing, { runType: 'decision_review' }).errors.join('; '), /HTML comment/,
+    'validateBrief must reject --> in scalar strings');
+});
+
+test('validateBrief rejects object change effect, empty against rows, and stale source_iteration against state', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const brief = sampleBrief(runDir);
+
+  const objEffect = structuredClone(brief);
+  objEffect.change[0].effect = {};
+  assert.match(validateBrief(objEffect, { runType: 'decision_review' }).errors.join('; '), /change\[0\]\.effect/,
+    'object change.effect must fail validation');
+
+  const emptyAgainst = structuredClone(brief);
+  emptyAgainst.against = { dissent: [{}], red_team: [{}] };
+  const againstErrors = validateBrief(emptyAgainst, { runType: 'decision_review' }).errors.join('; ');
+  assert.match(againstErrors, /against\.dissent\[0\]/);
+  assert.match(againstErrors, /against\.red_team\[0\]/);
+
+  const stale = structuredClone(brief);
+  stale.provenance.source_iteration = 0;
+  const staleErrors = validateBrief(stale, {
+    runType: 'decision_review',
+    state: { iteration: 3, basis_digest: brief.provenance.source_basis_digest },
+  }).errors.join('; ');
+  assert.match(staleErrors, /provenance\.source_iteration/);
+});
+
 

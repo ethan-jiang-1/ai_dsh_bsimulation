@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-brief-validation-and-render-safety
 family: none
 ---
 
@@ -43,28 +43,54 @@ console.log(res.errors.filter((e) => e.includes("pending")));
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `artifacts/decision-brief` schema, placeholder, scalar delimiter, and provenance validation across `brief-core.mjs`, `brief-render.mjs`, and `brief-readiness.mjs`.
+- 同组: BUG-498-brief-core-rejects-condition-status-pending-as-placeholder, BUG-507-brief-render-html-comment-in-decision-json-bricks-final-and-assessment, BUG-508-brief-core-accepts-object-effect-empty-against-and-stale-iteration
+- 不并组: BUG-494..505 (grammar & ledger gates, already archived)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/gates/brief.e2e.mjs :: validateBrief allows condition status pending while still flagging free-text pending placeholders
+- 边界保持绿色: free-text `"pending"` in `call.confidence_reason` is still rejected as a placeholder.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="condition status pending" tests/lib/gates/brief.e2e.mjs` -> failed (`'status: placeholder value "pending"'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-498-brief-core-rejects-condition-status-pending-as-placeholder`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/brief-core.mjs
++++ b/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -299,19 +299,12 @@ function validateProvenance(provenance, state, fail) {
+ function validatePlaceholders(brief, fail) {
+   // Placeholders anywhere a string is a value, and a cell equal to its key.
+-  // Structured condition status enums ('pending') are not free-text placeholders.
+-  const walk = (value, key, fieldPath) => {
++  const walk = (value, key) => {
+     if (typeof value === 'string') {
+-      const isConditionStatus = fieldPath === 'instrument.validation.conditions[].status'
+-        && value.trim().toLowerCase() !== 'status';
+-      if (!isConditionStatus && placeholder(value, key)) fail(key || 'value', `placeholder value "${value}"`);
++      if (placeholder(value, key)) fail(key || 'value', `placeholder value "${value}"`);
+       return;
+     }
+-    if (Array.isArray(value)) { value.forEach((item) => walk(item, key, `${fieldPath}[]`)); return; }
+-    if (isObject(value)) {
+-      for (const [nestedKey, nested] of Object.entries(value)) {
+-        walk(nested, nestedKey, fieldPath ? `${fieldPath}.${nestedKey}` : nestedKey);
+-      }
+-    }
++    if (Array.isArray(value)) { value.forEach((item) => walk(item, key)); return; }
++    if (isObject(value)) for (const [nestedKey, nested] of Object.entries(value)) walk(nested, nestedKey);
+   };
+-  walk(brief, '', '');
++  walk(brief, '');
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-brief-validation-and-render-safety/`
+- `packages/bizsim-pack/src/lib/brief-core.mjs` (`validatePlaceholders`)
+- `tests/lib/gates/brief.e2e.mjs`

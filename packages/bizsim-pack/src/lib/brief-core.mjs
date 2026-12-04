@@ -177,7 +177,8 @@ function validateChange(change, runType, fail) {
   for (const [index, item] of change.entries()) {
     const where = `change[${index}]`;
     if (!isObject(item)) { fail(where, 'must be an object'); continue; }
-    for (const key of ['variable', 'unit', 'period', 'effect']) if (!text(String(item[key] ?? ''))) fail(`${where}.${key}`, 'is required');
+    for (const key of ['variable', 'unit', 'period']) if (!text(item[key])) fail(`${where}.${key}`, 'is required');
+    if (!hasFiniteOrText(item.effect)) fail(`${where}.effect`, 'is required');
     if (!EFFECT_KINDS.includes(item.effect_kind)) fail(`${where}.effect_kind`, `must be ${EFFECT_KINDS.join('|')}`);
     if (variables.has(text(item.variable))) fail(`${where}.variable`, 'repeats another row');
     variables.add(text(item.variable));
@@ -193,8 +194,18 @@ function validateAgainst(against, runType, fail) {
   const redTeam = array(against.red_team);
   // Every downstream renderer reads item.claim/item.lens and item.failure_mode
   // directly, so a non-object row is a validator defect, not a renderer one.
-  for (const [index, item] of dissent.entries()) if (!isObject(item)) fail(`against.dissent[${index}]`, 'must be an object');
-  for (const [index, item] of redTeam.entries()) if (!isObject(item)) fail(`against.red_team[${index}]`, 'must be an object');
+  for (const [index, item] of dissent.entries()) {
+    const where = `against.dissent[${index}]`;
+    if (!isObject(item)) { fail(where, 'must be an object'); continue; }
+    if (!text(item.lens)) fail(`${where}.lens`, 'is required');
+    if (!text(item.claim) && !text(item.dissent)) fail(`${where}.claim`, 'is required');
+  }
+  for (const [index, item] of redTeam.entries()) {
+    const where = `against.red_team[${index}]`;
+    if (!isObject(item)) { fail(where, 'must be an object'); continue; }
+    if (!text(item.failure_mode) && !text(item.criterion)) fail(`${where}.failure_mode`, 'is required');
+    if (!text(item.kill_criterion) && !text(item.criterion)) fail(`${where}.kill_criterion`, 'is required');
+  }
   if (runType === 'stress_test' && dissent.length === 0 && redTeam.length === 0) {
     fail('against', 'a stress_test needs one dissent or red-team kill criterion');
   }
@@ -265,33 +276,52 @@ function validateAsk(ask, fail) {
   }
 }
 
-function validateProvenance(provenance, fail) {
+/**
+ * Validate brief provenance metadata and, when state is supplied, its freshness.
+ * @param {Record<string, any>} provenance
+ * @param {{ iteration?: number, basis_digest?: string | null } | null} state
+ * @param {(field: string, message: string) => void} fail
+ */
+function validateProvenance(provenance, state, fail) {
   if (!ISO_INSTANT.test(text(provenance.as_of))) fail('provenance.as_of', 'must be an ISO instant');
   if (!Array.isArray(provenance.decisions_recorded)) fail('provenance.decisions_recorded', 'must be an array');
   if (!Number.isInteger(provenance.source_iteration)) fail('provenance.source_iteration', 'must be an integer');
+  else if (state && Number.isInteger(state.iteration) && provenance.source_iteration !== state.iteration) {
+    fail('provenance.source_iteration', `${provenance.source_iteration} does not match state ${state.iteration}`);
+  }
   if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
     fail('provenance.source_basis_digest', 'must be null or 64 hex');
+  } else if (state && typeof state.basis_digest === 'string' && provenance.source_basis_digest !== null && provenance.source_basis_digest !== state.basis_digest) {
+    fail('provenance.source_basis_digest', `${provenance.source_basis_digest} does not match state ${state.basis_digest}`);
   }
 }
 
 function validatePlaceholders(brief, fail) {
   // Placeholders anywhere a string is a value, and a cell equal to its key.
-  const walk = (value, key) => {
+  // Structured condition status enums ('pending') are not free-text placeholders.
+  const walk = (value, key, fieldPath) => {
     if (typeof value === 'string') {
-      if (placeholder(value, key)) fail(key || 'value', `placeholder value "${value}"`);
+      const isConditionStatus = fieldPath === 'instrument.validation.conditions[].status'
+        && value.trim().toLowerCase() !== 'status';
+      if (!isConditionStatus && placeholder(value, key)) fail(key || 'value', `placeholder value "${value}"`);
       return;
     }
-    if (Array.isArray(value)) { value.forEach((item) => walk(item, key)); return; }
-    if (isObject(value)) for (const [nestedKey, nested] of Object.entries(value)) walk(nested, nestedKey);
+    if (Array.isArray(value)) { value.forEach((item) => walk(item, key, `${fieldPath}[]`)); return; }
+    if (isObject(value)) {
+      for (const [nestedKey, nested] of Object.entries(value)) {
+        walk(nested, nestedKey, fieldPath ? `${fieldPath}.${nestedKey}` : nestedKey);
+      }
+    }
   };
-  walk(brief, '');
+  walk(brief, '', '');
 }
 
-/** Validate one brief and return `{errors, missing}`; no prose grading. */
-/** A brief scalar is one line: a newline would rewrite the rendered document. */
+/** A brief scalar is one line without HTML comment delimiters that would break regions. */
 function checkScalarLines(value, where, fail) {
   if (typeof value === 'string') {
-    if (/[\r\n]/.test(value)) fail(where.replace(/^\./, '') || 'brief', 'must be a single line');
+    const field = where.replace(/^\./, '') || 'brief';
+    if (/[\r\n]/.test(value)) fail(field, 'must be a single line');
+    if (/<!--|-->/.test(value)) fail(field, 'must not contain HTML comment delimiters <!-- or -->');
     return;
   }
   if (Array.isArray(value)) {
@@ -303,7 +333,12 @@ function checkScalarLines(value, where, fail) {
   }
 }
 
-export function validateBrief(brief, { runType = 'quick_review' } = {}) {
+/**
+ * Validate one brief and return `{errors, missing}`; no prose grading.
+ * @param {any} brief
+ * @param {{ runType?: string, state?: { iteration?: number, basis_digest?: string | null } | null }} [options]
+ */
+export function validateBrief(brief, { runType = 'quick_review', state = null } = {}) {
   const errors = [];
   const missing = [];
   const fail = (field, message) => {
@@ -327,7 +362,7 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
   validateGaps(array(brief.gaps), fail);
   validateInstrument(isObject(brief.instrument) ? brief.instrument : null, fail);
   validateAsk(isObject(brief.ask) ? brief.ask : {}, fail);
-  validateProvenance(isObject(brief.provenance) ? brief.provenance : {}, fail);
+  validateProvenance(isObject(brief.provenance) ? brief.provenance : {}, state, fail);
   validatePlaceholders(brief, fail);
   return { errors, missing };
 }

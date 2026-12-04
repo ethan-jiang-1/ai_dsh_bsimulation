@@ -294,7 +294,7 @@ export function writeBrief(runDir, deps = {}) {
   } catch (error) {
     return { ok: false, errors: [error.message] };
   }
-  const validation = validateBrief(synced, { runType: state.run_type });
+  const validation = validateBrief(synced, { runType: state.run_type, state });
   if (validation.errors.length > 0) return { ok: false, errors: validation.errors };
   const digest = briefDigest(runDir, synced);
   const block = renderBriefText(synced, digest);
@@ -316,6 +316,9 @@ export function writeBrief(runDir, deps = {}) {
     let replaced = null;
     try {
       replaced = replaceRegion(sourceText, block);
+      if (replaced !== null && readRegion(replaced) === null) {
+        return { ok: false, errors: [`${path.relative(runDir, file)}: rendered brief breaks ${REGION_START}/${REGION_END} region boundaries`] };
+      }
     } catch (error) {
       return { ok: false, errors: [`${path.relative(runDir, file)}: ${error.message}`] };
     }
