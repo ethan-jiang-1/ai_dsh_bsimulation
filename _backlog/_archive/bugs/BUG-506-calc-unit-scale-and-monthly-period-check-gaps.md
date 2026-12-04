@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-case-import-calc-cli-and-patch
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Independent PASS by e20a4bd5 on 7730f22e: importCase validateState/prefix, calc scale/period checks, CLI --flag values/help, and CRLF profile-patch; 116/116 + verify:fast + backlog:prove-red RED->GREEN x4
 ---
 
 # BUG-506: calc validateMetricUnits misses K / EUR M/month scale mismatches and skips annual burn check when both units use /year
