@@ -11,7 +11,8 @@
  */
 import os from 'node:os';
 import path from 'node:path';
-import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
+import { isArtifactReadError } from '../lib/read.mjs';
 import { expandHome, readSetup } from '../lib/setup-record.mjs';
 import { assertWorkspace, assertWorkspaceBoundary, isDirectoryPath } from '../lib/workspace.mjs';
 
@@ -20,6 +21,40 @@ export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';
 
 /** DSH's generic default workspace leaf name (must never be configured as BizSim's target). */
 const RESERVED_DSH_DEFAULT_DIR = 'default-workspace';
+
+function isDocumentsDefaultWorkspace(candidate) {
+  if (typeof candidate !== 'string' || candidate.trim() === '') return false;
+  return path.basename(candidate) === 'default-workspace'
+    && path.basename(path.dirname(candidate)) === 'deepseek-harness';
+}
+
+/**
+ * True when `raw` names DSH's generic `default-workspace` (either under Documents
+ * or `<DSH_HOME>/workspaces/...`, including symlinks resolving there).
+ * @param {string | null | undefined} raw
+ * @param {string | null | undefined} [hostHome]
+ */
+export function isDshDefaultWorkspace(raw, hostHome = null) {
+  if (typeof raw !== 'string' || raw.trim() === '') return false;
+  const trimmed = raw.trim();
+  if (!path.isAbsolute(trimmed)) return false;
+  const target = path.resolve(trimmed);
+  let canonical = target;
+  try {
+    canonical = canonicalPath(target);
+  } catch (error) {
+    if (isArtifactReadError(error)) return false;
+    throw error;
+  }
+  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonical)) {
+    return true;
+  }
+  const homes = dshHomeRoots();
+  if (typeof hostHome === 'string' && hostHome.trim() !== '') homes.push(path.resolve(hostHome));
+  return homes.some(
+    (homeRoot) => insidePath(homeRoot, target) && insidePath(path.join(homeRoot, 'workspaces'), target),
+  );
+}
 
 /** Spellings that turn automatic fresh-home bootstrap off. */
 const OFF = /^(?:0|false|no|off)$/i;

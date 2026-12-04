@@ -5,15 +5,17 @@ import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import {
   ensureDefaultBsimWorkspace,
+  isDshDefaultWorkspace,
   resolveConfiguredStartupWorkspace,
   resolveDefaultWorkspaceDirName,
   resolveHostHomeAndProfile,
 } from '../host/default-workspace.mjs';
 import { emitHostTrace } from '../host/trace-log.mjs';
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.mjs';
+import { lstatOrNull } from '../lib/case-ops.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
-import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.mjs';
 import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
 import {
@@ -23,7 +25,7 @@ import {
   qualifiesAsRunSet,
   qualifiesAsWorkspace,
 } from '../lib/workspace.mjs';
-import { readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
+import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
 import { ingestToInbox } from '../lib/ingest.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
@@ -76,6 +78,17 @@ function runSetRefusal(req) {
   return null;
 }
 
+function symlinkedRunRefusal(run) {
+  const resolved = path.resolve(run);
+  if (lstatOrNull(resolved)?.isSymbolicLink()) {
+    return { error: 'symlinked run directory is refused', code: 'symlink-run' };
+  }
+  if (lstatOrNull(path.dirname(resolved))?.isSymbolicLink()) {
+    return { error: 'symlinked runs directory is refused', code: 'symlink-runs' };
+  }
+  return null;
+}
+
 function projectionRoute(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const onRunSet = runSetRefusal(req);
@@ -94,6 +107,11 @@ function projectionRoute(req, res) {
   }
   if (!isRunDir(run)) {
     send(res, 404, { error: 'run bundle not found', code: 'not-a-run' });
+    return;
+  }
+  const symRefusal = symlinkedRunRefusal(run);
+  if (symRefusal) {
+    send(res, 400, symRefusal);
     return;
   }
   try {
@@ -129,6 +147,11 @@ function finalRoute(req, res) {
   }
   if (!isRunDir(run)) {
     send(res, 404, { error: 'run bundle not found', code: 'not-a-run' });
+    return;
+  }
+  const symRefusal = symlinkedRunRefusal(run);
+  if (symRefusal) {
+    send(res, 400, symRefusal);
     return;
   }
   // The one FINAL predicate: a symlinked FINAL or a symlinked `deliverables/`
@@ -283,7 +306,7 @@ function newCaseRoute(ctx, defaultWorkspaceConfig = undefined) {
       // public session/created event, so the client must not claim a live link.
       send(res, 201, { ...created, session: 'pending' });
     } catch (error) {
-      send(res, 400, { error: error.message });
+      send(res, 400, typeof error?.code === 'string' ? { error: error.message, code: error.code } : { error: error.message });
     }
   };
 }
@@ -343,38 +366,6 @@ function workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig = undefine
   });
 }
 
-function isDocumentsDefaultWorkspace(candidate) {
-  if (typeof candidate !== 'string' || candidate.trim() === '') return false;
-  return path.basename(candidate) === 'default-workspace'
-    && path.basename(path.dirname(candidate)) === 'deepseek-harness';
-}
-
-/**
- * @param {string | null | undefined} raw
- * @param {string | null | undefined} [hostHome]
- */
-function isDshDefaultWorkspace(raw, hostHome = null) {
-  if (typeof raw !== 'string' || raw.trim() === '') return false;
-  const trimmed = raw.trim();
-  if (!path.isAbsolute(trimmed)) return false;
-  const target = path.resolve(trimmed);
-  let canonical = target;
-  try {
-    canonical = canonicalPath(target);
-  } catch (error) {
-    if (isArtifactReadError(error)) return false;
-    throw error;
-  }
-  if (isDocumentsDefaultWorkspace(target) || isDocumentsDefaultWorkspace(canonical)) {
-    return true;
-  }
-  const homes = dshHomeRoots();
-  if (typeof hostHome === 'string' && hostHome.trim() !== '') homes.push(path.resolve(hostHome));
-  return homes.some(
-    (homeRoot) => insidePath(homeRoot, target) && insidePath(path.join(homeRoot, 'workspaces'), target),
-  );
-}
-
 /**
  * Workspace-level run settings: one bounded read/write route, no run file.
  * @param {any} ctx
@@ -429,6 +420,18 @@ function runSettingsRoute(ctx, defaultWorkspaceConfig = undefined) {
           code: 'dsh-default-workspace',
         });
         return;
+      }
+      if ('locale' in payload.settings) {
+        const loc = payload.settings.locale;
+        if (loc !== null && loc !== undefined && loc !== ''
+          && (typeof loc !== 'string' || !LOCALE_VALUES.includes(loc.trim()))) {
+          send(res, 400, {
+            error: `unknown locale: ${String(loc)}`,
+            code: 'invalid-settings-value',
+            field: 'locale',
+          });
+          return;
+        }
       }
       const workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig);
       send(res, 200, { settings: writeRunSettings(workspace, payload.settings) });

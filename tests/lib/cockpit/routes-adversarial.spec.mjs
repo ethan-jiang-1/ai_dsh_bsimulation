@@ -618,3 +618,81 @@ test('/bizsim/* read routes accept unregistered local run bundles under localhos
   });
   assert.equal(okProj.status, 200);
 });
+
+// BUG-452 + BUG-475 regression
+test('/bizsim/projection and /bizsim/final refuse symlinked run and symlinked runs directories', async () => {
+  const { root, project } = makeProject();
+  const { routes } = makeRouter();
+  const outsideCase = path.join(root, 'outside-store', 'runs', 'case-secret');
+  initRun({ runDir: outsideCase, bpPath: BP, runType: 'quick_review' });
+  fs.mkdirSync(path.join(outsideCase, 'deliverables'), { recursive: true });
+  fs.writeFileSync(path.join(outsideCase, 'deliverables/FINAL.md'), '# OUTSIDE SECRET\n', 'utf8');
+
+  const symCase = path.join(root, 'symlink-to-case');
+  fs.symlinkSync(outsideCase, symCase);
+  const symRuns = path.join(project, 'symlink-runs');
+  fs.symlinkSync(path.dirname(outsideCase), symRuns);
+  const throughSymRuns = path.join(symRuns, 'case-secret');
+
+  for (const badTarget of [symCase, throughSymRuns]) {
+    const pRes = await callRoute(routes, '/bizsim/projection', { query: `run=${encodeURIComponent(badTarget)}` });
+    assert.equal(pRes.status, 400, `expected 400 for projection symlink ${badTarget}, got ${pRes.status}`);
+    assert.match(pRes.json?.code ?? '', /^symlink-runs?$/);
+
+    const fRes = await callRoute(routes, '/bizsim/final', { query: `run=${encodeURIComponent(badTarget)}` });
+    assert.equal(fRes.status, 400, `expected 400 for final symlink ${badTarget}, got ${fRes.status}`);
+    assert.match(fRes.json?.code ?? '', /^symlink-runs?$/);
+  }
+});
+
+// BUG-453 regression
+test('POST /bizsim/cases/new refuses DSH default-workspace without creating case directories', async () => {
+  const { root } = makeProject();
+  const { routes } = makeRouter();
+  const dshDefault = path.join(root, 'deepseek-harness', 'default-workspace');
+  fs.mkdirSync(dshDefault, { recursive: true });
+
+  const res = await callRoute(routes, '/bizsim/cases/new', {
+    method: 'POST',
+    body: {
+      workspace: dshDefault,
+      bpText: '# BP\nTest plan.\n',
+      runType: 'quick_review',
+      question: 'Should we expand?',
+    },
+  });
+  assert.equal(res.status, 400, `expected 400 for DSH default-workspace, got ${res.status}`);
+  assert.equal(res.json?.code, 'dsh-default-workspace');
+  assert.equal(fs.existsSync(path.join(dshDefault, 'runs')), false);
+});
+
+// BUG-454 regression
+test('POST /bizsim/run-settings rejects invalid locale with 400 while allowing omitted, null, empty, zh, and en', async () => {
+  const { project, runs } = makeProject();
+  const { routes } = makeRouter();
+  const settingsFile = path.join(runs, '_run-settings.json');
+
+  const okEn = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'en' } },
+  });
+  assert.equal(okEn.status, 200);
+  assert.equal(okEn.json?.settings?.locale, 'en');
+
+  const badFr = await callRoute(routes, '/bizsim/run-settings', {
+    method: 'POST',
+    body: { workspace: project, settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'fr' } },
+  });
+  assert.equal(badFr.status, 400, `expected 400 for locale=fr, got ${badFr.status}: ${badFr.raw}`);
+  assert.equal(badFr.json?.code, 'invalid-settings-value');
+  assert.equal(badFr.json?.field, 'locale');
+  assert.equal(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).locale, 'en');
+
+  for (const okLocale of [null, '', 'zh']) {
+    const res = await callRoute(routes, '/bizsim/run-settings', {
+      method: 'POST',
+      body: { workspace: project, settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: okLocale } },
+    });
+    assert.equal(res.status, 200);
+  }
+});

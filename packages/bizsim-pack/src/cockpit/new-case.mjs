@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
 import { resolveDeliveryLanguage } from '../lib/run-settings.mjs';
+import { isDshDefaultWorkspace } from '../host/default-workspace.mjs';
 import { assertWorkspace } from '../lib/workspace.mjs';
 import { packRoot } from '../lib/paths.mjs';
 import { readState } from '../lib/state.mjs';
@@ -48,9 +49,16 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   }
   const explicitHome = typeof home === 'string' && home.trim() !== '' ? home.trim() : '';
   const rawHome = explicitHome || (process.env.DSH_HOME || process.env.BSIM_HOME || '').trim();
+  const resolvedHome = rawHome === '' ? undefined : path.resolve(rawHome);
+  if (isDshDefaultWorkspace(trimmedWorkspace, resolvedHome)) {
+    throw Object.assign(
+      new Error('DSH default workspace does not store BizSim cases; switch to a BizSim workspace first'),
+      { code: 'dsh-default-workspace' },
+    );
+  }
   const resolved = assertWorkspace(path.resolve(trimmedWorkspace), {
     packRoot: packRoot(),
-    home: rawHome === '' ? undefined : path.resolve(rawHome),
+    home: resolvedHome,
   });
   // Same resolver as `bsim init`: an explicit value, then the interface locale
   // the cockpit recorded, then zh; no model-supplied guess.

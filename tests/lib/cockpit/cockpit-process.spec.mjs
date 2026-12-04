@@ -773,3 +773,14 @@ test('escaped symlinks on non-ledger artifacts degrade partially across default,
     fs.rmSync(outsideDir, { recursive: true, force: true });
   }
 });
+
+// BUG-436 regression
+test('buildProcessDetail marks closed stage done for both accepted_working_view and closed_unpublished', () => {
+  const runDir = processRun();
+  for (const status of ['closed_unpublished', 'accepted_working_view']) {
+    const state = { ...stateOf(runDir), phase: 'closed', status };
+    const detail = buildProcessDetail(runDir, state);
+    const closed = detail.phases.find((p) => p.id === 'closed');
+    assert.equal(closed?.stage, 'done', `expected closed stage done for status=${status}, got ${closed?.stage}`);
+  }
+});

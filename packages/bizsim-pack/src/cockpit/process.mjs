@@ -349,7 +349,10 @@ function stageOf(phase, state, unresolved) {
   if (phase.state === 'current') {
     const blockedByGate = gates.some((gate) => unresolved.has(gate.gate) && /FAIL/i.test(gate.last));
     if (blockedByGate) return 'blocked';
-    return phase.id === 'closed' && state?.status === 'accepted_working_view' ? 'done' : 'active';
+    return phase.id === 'closed'
+      && (state?.status === 'accepted_working_view' || state?.status === 'closed_unpublished')
+      ? 'done'
+      : 'active';
   }
   return gates.some((gate) => gate.fails > 0) ? 'rework' : 'done';
 }
