@@ -141,7 +141,7 @@ node probes/e2e/page-replay.mjs \
   --out runtime/e2e/replay/page.png
 ```
 
-`--bind-run <run>` plus `--bind-recent` posts the D90 `POST /bizsim/session/enter`
+`--bind-run <run>` plus `--bind-recent` posts the [R-020](../../openspec/rejected/run.md#r-020) `POST /bizsim/session/enter`
 binding for recent live sessions (fixture plumbing for a host-created session);
 `--no-session-click` uses the session the page already created and made active
 instead of clicking a sidebar row. Both are diagnostic aids, not a way to make a

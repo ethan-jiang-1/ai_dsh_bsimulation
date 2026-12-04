@@ -115,7 +115,7 @@
     },
     "tests/checks/gates/rejected.test.mjs": {
       "lane": "checks",
-      "tests": 18
+      "tests": 19
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
@@ -163,7 +163,7 @@
     },
     "tests/checks/openspec/rejected-workflow.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/openspec/status-audit.test.mjs": {
       "lane": "checks",

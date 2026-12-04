@@ -30,7 +30,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-cases-client.spec.mjs` | the Cases home refetches on a list revision and keeps its rows on a failed refresh |
 | `cockpit-async-interleaving.spec.mjs` | the four client async surfaces share one latest-wins/generation controller |
 | `cockpit-charts-whatif.spec.mjs` | strict scalar `parseEffect`, narrow-pane sensitivity CSS containment, and `what-if-calc` parity/zero-divisor bounds |
-| `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |
+| `cockpit-first-screen.spec.mjs` | the first screen keeps the unified intake statement ([R-039](../../openspec/rejected/cockpit.md#r-039)) in both locales |
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
 | `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.mjs` formula isomorphism, and Decision Studio components |

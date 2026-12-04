@@ -25,7 +25,7 @@ import { auditBacklog } from '../../probes/analyze/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
 const REVIEW_KEYS = ['review', 'reviewed', 'reviewer', 'review_note'];
-const REJECTED_CHECK_SIGNAL = /\bR-\d{3,}\b|openspec\/rejected|openspec:rejected|\brejected[^.\n]{0,40}\b(?:none|无|未命中)\b/i;
+const REJECTED_CHECK_SIGNAL = /\bR-\d{3,}\b|openspec\/rejected|openspec:rejected|\brejected[^.\n]{0,40}(?:\bnone\b|无|未命中)/i;
 
 /**
  * Non-blocking pre-action advisory: when an issue moves to `待落地` or a bug

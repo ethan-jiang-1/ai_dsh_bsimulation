@@ -110,7 +110,7 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 - **Rejected**: Writing/rewriting arbitrary DSH profile patch rows from `bsim setup` (outside `uninstall --legacy-rows` cleanup), or instructing developers to export raw `DEEPSEEK_API_KEY` env vars to work around missing headless credentials.
 - **Why**: Profile patch ownership belongs to the host and user; raw env-var keys bypass the local credential store and leak into shell history/logs.
 - **Instead**: Let DSH own profile patches (keeping only explicit `uninstall --legacy-rows` migration cleanup) and mount the isolated local credential store via `tools/dev/headless.sh`.
-- **Reopen when**: DSH's headless bundle natively mounts `credentials-local` without wrapper patching (`T-025` resolved via wrapper).
+- **Reopen when**: never: host profile-patch ownership and local credential-store containment (note: if DSH's headless bundle natively mounts `credentials-local`, retire only the `tools/dev/headless.sh` wrapper patch in `Instead`; `T-025` resolved via wrapper).
 - **Origin**: `2026-11-02-profile-ownership`, `docs/distribution/pack-conformance.md`, `tools/dev/headless.sh` (Legacy: D99, D135)
 
 ## Superseded

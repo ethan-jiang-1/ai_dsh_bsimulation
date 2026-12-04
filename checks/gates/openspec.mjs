@@ -214,27 +214,65 @@ function nonScope(proposal) {
 }
 
 const DESIGN_REJECTED_SEAMS = new Set(['gate', 'protocol', 'state', 'ui', 'distribution', 'skill']);
+const MAX_REJECTED_RANGE_SPAN = 500;
+
+function stripBackticks(value) {
+  return String(value ?? '').replaceAll('`', '').trim();
+}
 
 function extractRejectedIds(rawValue, label, errors) {
+  const src = stripBackticks(rawValue);
   const refs = [];
-  for (const match of rawValue.matchAll(/\bR-(\d{3,})\.\.R-(\d{3,})\b/g)) {
+  const before = errors.length;
+  for (const match of src.matchAll(/\bR-(\d{3,})\.\.R-(\d{3,})\b/g)) {
     const start = Number(match[1]);
     const end = Number(match[2]);
+    const canonStart = String(start).padStart(3, '0');
+    const canonEnd = String(end).padStart(3, '0');
+    if (match[1] !== canonStart || match[2] !== canonEnd) {
+      errors.push(`${label} uses non-canonical range endpoint: ${match[0]} (expected R-${canonStart}..R-${canonEnd})`);
+      continue;
+    }
     if (end < start) {
       errors.push(`${label} range is inverted: ${match[0]}`);
       continue;
     }
+    if (end - start > MAX_REJECTED_RANGE_SPAN) {
+      errors.push(`${label} range exceeds ${MAX_REJECTED_RANGE_SPAN} entries: ${match[0]}`);
+      continue;
+    }
     for (let n = start; n <= end; n += 1) refs.push(`R-${String(n).padStart(3, '0')}`);
   }
-  const withoutRanges = rawValue.replace(/\bR-\d{3,}\.\.R-\d{3,}\b/g, '');
+  const withoutRanges = src.replace(/\bR-\d{3,}\.\.R-\d{3,}\b/g, '');
   for (const match of withoutRanges.matchAll(/\bR-(\d{3,})\b/g)) {
     refs.push(`R-${match[1]}`);
   }
-  return [...new Set(refs)];
+  return { refs: [...new Set(refs)], hadRangeError: errors.length > before };
 }
 
-function rejectedImpactErrors(root, rawValue) {
-  const value = String(rawValue ?? '').trim();
+function extractSupersededIdsFromText(text) {
+  const value = stripBackticks(text);
+  const out = new Set();
+  for (const match of value.matchAll(/\bsupersedes\s+((?:R-\d{3,}(?:\.\.R-\d{3,})?)(?:\s*[,，]\s*R-\d{3,}(?:\.\.R-\d{3,})?)*)/gi)) {
+    const dummyErrors = [];
+    for (const id of extractRejectedIds(match[1], 'supersedes', dummyErrors).refs) {
+      out.add(id);
+    }
+  }
+  return out;
+}
+
+function designDeclaredSupersedes(designText) {
+  if (!designText) return new Set();
+  const contextBody = stripComments(section(designText, 'Context') ?? '');
+  const raw = stripBackticks(field(contextBody, 'Supersedes'));
+  if (!raw || /^none\b/i.test(raw) || isPlaceholderValue(raw)) return new Set();
+  const dummyErrors = [];
+  return new Set(extractRejectedIds(raw, 'design.md Supersedes', dummyErrors).refs);
+}
+
+function rejectedImpactErrors(root, rawValue, designSupersededIds = new Set()) {
+  const value = stripBackticks(rawValue);
   if (!value) return ['Approval.rejected_impact is empty; write `R-NNN` (or `supersedes R-NNN`) or `none: <reason>`'];
   if (/^none\b/i.test(value)) {
     const rest = value.replace(/^none\s*[:：]?\s*/i, '').trim();
@@ -244,12 +282,10 @@ function rejectedImpactErrors(root, rawValue) {
   const corpus = loadRejectedCorpus(root);
   const activeIds = new Set(corpus.active.map((item) => item.id));
   const errors = [];
-  const supersededDeclared = new Set();
-  for (const match of value.matchAll(/\bsupersedes\s+(R-\d{3,})\b/gi)) {
-    supersededDeclared.add(match[1].toUpperCase());
-  }
-  const refs = extractRejectedIds(value, 'Approval.rejected_impact', errors);
+  const supersededDeclared = new Set([...extractSupersededIdsFromText(value), ...designSupersededIds]);
+  const { refs, hadRangeError } = extractRejectedIds(value, 'Approval.rejected_impact', errors);
   if (refs.length === 0) {
+    if (hadRangeError) return errors;
     return [`Approval.rejected_impact must cite active R-NNN id(s) or \`none: <reason>\` (got ${value})`];
   }
   for (const id of refs) {
@@ -263,26 +299,29 @@ function rejectedImpactErrors(root, rawValue) {
 }
 
 function validateCheckedRejected(checkedRaw, required, corpus, activeIds, supersededIds, errors) {
-  if (checkedRaw === null || checkedRaw === '') {
+  const value = stripBackticks(checkedRaw);
+  if (checkedRaw === null || value === '') {
     if (required) {
       errors.push('design.md missing `Checked rejected:` in ## Context (schema_rev: 4) — cite active R-NNN id(s) or `none: <reason>`');
     }
     return;
   }
-  if (isPlaceholderValue(checkedRaw)) {
+  if (isPlaceholderValue(value)) {
     errors.push('design.md `Checked rejected:` is a placeholder');
     return;
   }
-  if (/^none\b/i.test(checkedRaw)) {
-    const rest = checkedRaw.replace(/^none\s*[:：]?\s*/i, '').trim();
+  if (/^none\b/i.test(value)) {
+    const rest = value.replace(/^none\s*[:：]?\s*/i, '').trim();
     if (!rest || isPlaceholderValue(rest)) {
       errors.push('design.md `Checked rejected: none` requires a concrete reason (checked domain(s))');
     }
     return;
   }
-  const refs = extractRejectedIds(checkedRaw, 'design.md Checked rejected', errors);
+  const { refs, hadRangeError } = extractRejectedIds(value, 'design.md Checked rejected', errors);
   if (refs.length === 0) {
-    errors.push(`design.md \`Checked rejected:\` must cite active R-NNN id(s) or \`none: <reason>\` (got ${checkedRaw})`);
+    if (!hadRangeError) {
+      errors.push(`design.md \`Checked rejected:\` must cite active R-NNN id(s) or \`none: <reason>\` (got ${value})`);
+    }
     return;
   }
   for (const id of refs) {
@@ -294,41 +333,56 @@ function validateCheckedRejected(checkedRaw, required, corpus, activeIds, supers
   }
 }
 
-function validateSupersedes(supersedesRaw, corpus, activeIds, enforcingArchive, errors) {
+function validateSupersedes(supersedesRaw, corpus, activeIds, changeId, enforcingArchive, errors) {
   const declared = new Set();
-  if (supersedesRaw === null || supersedesRaw === '' || /^none\b/i.test(supersedesRaw)) return declared;
-  if (isPlaceholderValue(supersedesRaw)) {
+  const value = stripBackticks(supersedesRaw);
+  if (supersedesRaw === null || value === '' || /^none\b/i.test(value)) return declared;
+  if (isPlaceholderValue(value)) {
     errors.push('design.md `Supersedes:` is a placeholder');
     return declared;
   }
-  const refs = extractRejectedIds(supersedesRaw, 'design.md Supersedes', errors);
+  const { refs, hadRangeError } = extractRejectedIds(value, 'design.md Supersedes', errors);
   if (refs.length === 0) {
-    errors.push(`design.md \`Supersedes:\` must cite R-NNN id(s) (got ${supersedesRaw})`);
+    if (!hadRangeError) {
+      errors.push(`design.md \`Supersedes:\` must cite R-NNN id(s) (got ${value})`);
+    }
     return declared;
   }
   for (const id of refs) {
     declared.add(id);
     if (!corpus.byId.has(id)) {
       errors.push(`design.md Supersedes does not resolve: ${id}`);
-    } else if (enforcingArchive && activeIds.has(id)) {
-      errors.push(`design.md Supersedes ${id} is still Active in openspec/rejected/; move it to ## Superseded before archiving`);
+    } else if (activeIds.has(id)) {
+      if (enforcingArchive) {
+        errors.push(`design.md Supersedes ${id} is still Active in openspec/rejected/; move it to ## Superseded before archiving`);
+      }
+    } else {
+      const entry = corpus.byId.get(id);
+      if (changeId && !mentionsChangeId(entry?.supersededBy, changeId)) {
+        errors.push(
+          enforcingArchive
+            ? `design.md Supersedes ${id} is in ## Superseded but its tombstone does not cite ${changeId}`
+            : `design.md Supersedes ${id} was already superseded by another change (${entry?.supersededBy ?? 'unknown'})`,
+        );
+      }
     }
   }
   return declared;
 }
 
 function validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors) {
-  if (promoteRaw === null || promoteRaw === '') {
+  const value = stripBackticks(promoteRaw);
+  if (promoteRaw === null || value === '') {
     if (required) {
       errors.push('design.md missing `Promote to openspec/rejected/:` in ## Alternatives (schema_rev: 4) — write `yes (<domain>: <route>)` or `no (<reason>)`');
     }
     return;
   }
-  if (isPlaceholderValue(promoteRaw)) {
+  if (isPlaceholderValue(value)) {
     errors.push('design.md `Promote to openspec/rejected/:` is a placeholder');
     return;
   }
-  const noMatch = /^no\s*(?:\((.+)\)|[:：]\s*(.+))$/i.exec(promoteRaw);
+  const noMatch = /^no\s*(?:\((.+)\)|[:：]\s*(.+))$/i.exec(value);
   if (noMatch) {
     const reason = (noMatch[1] ?? noMatch[2] ?? '').trim();
     if (!reason || isPlaceholderValue(reason)) {
@@ -336,26 +390,29 @@ function validatePromote(promoteRaw, required, corpus, domains, changeId, enforc
     }
     return;
   }
-  const yesMatch = /^yes\s*\(\s*([a-z0-9-]+)\s*[:：]\s*(.+?)\s*\)$/i.exec(promoteRaw);
-  if (!yesMatch) {
-    errors.push(`design.md \`Promote to openspec/rejected/:\` must be \`yes (<domain>: <route>)\` or \`no (<reason>)\` (got ${promoteRaw})`);
-    return;
-  }
-  const domain = yesMatch[1].trim();
-  const route = yesMatch[2].trim();
-  if (!domains.includes(domain)) {
-    errors.push(`design.md Promote to openspec/rejected/ uses unknown domain '${domain}' (expected one of ${domains.join(', ')})`);
-    return;
-  }
-  if (!route || isPlaceholderValue(route)) {
-    errors.push('design.md `Promote to openspec/rejected/: yes (<domain>: <route>)` requires a concrete route description');
-    return;
-  }
-  if (enforcingArchive) {
-    const vol = corpus.volumes.get(domain);
-    const promoted = (vol?.active ?? []).some((entry) => mentionsChangeId(entry.origin, changeId));
-    if (!promoted) {
-      errors.push(`design.md Promote to openspec/rejected/ declared yes (${domain}: ...) for ${changeId}, but openspec/rejected/${domain}.md has no Active R-NNN citing ${changeId} in Origin`);
+  const clauses = value.split(/\s*[;；]\s*(?=yes\s*\()/i);
+  for (const clause of clauses) {
+    const yesMatch = /^yes\s*\(\s*([A-Za-z0-9-]+)\s*[:：]\s*([^()]+?)\s*\)$/i.exec(clause.trim());
+    if (!yesMatch) {
+      errors.push(`design.md \`Promote to openspec/rejected/:\` must be \`yes (<domain>: <route>)\` or \`no (<reason>)\` (got ${clause.trim()})`);
+      continue;
+    }
+    const domain = yesMatch[1].trim().toLowerCase();
+    const route = yesMatch[2].trim();
+    if (!domains.includes(domain)) {
+      errors.push(`design.md Promote to openspec/rejected/ uses unknown domain '${yesMatch[1].trim()}' (expected one of ${domains.join(', ')})`);
+      continue;
+    }
+    if (!route || isPlaceholderValue(route)) {
+      errors.push('design.md `Promote to openspec/rejected/: yes (<domain>: <route>)` requires a concrete route description');
+      continue;
+    }
+    if (enforcingArchive) {
+      const vol = corpus.volumes.get(domain);
+      const promoted = (vol?.active ?? []).some((entry) => mentionsChangeId(entry.origin, changeId));
+      if (!promoted) {
+        errors.push(`design.md Promote to openspec/rejected/ declared yes (${domain}: ...) for ${changeId}, but openspec/rejected/${domain}.md has no Active R-NNN citing ${changeId} in Origin`);
+      }
     }
   }
 }
@@ -363,8 +420,8 @@ function validatePromote(promoteRaw, required, corpus, domains, changeId, enforc
 /**
  * Schema revision 4 reconciliation between `design.md` and `openspec/rejected/`:
  * - `Checked rejected:` cites active `R-NNN` entries (or IDs declared in `Supersedes:`) or `none: <reason>`;
- * - optional `Supersedes:` cites `R-NNN` entries that must leave `## Active` before archive;
- * - `Promote to openspec/rejected/:` declares `yes (<domain>: <route>)` or `no (<reason>)`
+ * - optional `Supersedes:` cites `R-NNN` entries that must leave `## Active` with a tombstone naming `changeId` before archive;
+ * - `Promote to openspec/rejected/:` declares `yes (<domain>: <route>)` (repeatable with `;`) or `no (<reason>)`
  *   and at archive time verifies a promoted Active `R-NNN` cites `changeId` in `Origin`.
  */
 export function designRejectedErrors(root, designText, {
@@ -388,7 +445,7 @@ export function designRejectedErrors(root, designText, {
   const activeIds = new Set(corpus.active.map((item) => item.id));
   const domains = expectedRejectedDomains(root);
   const errors = [];
-  const supersededIds = validateSupersedes(supersedesRaw, corpus, activeIds, enforcingArchive, errors);
+  const supersededIds = validateSupersedes(supersedesRaw, corpus, activeIds, changeId, enforcingArchive, errors);
   validateCheckedRejected(checkedRaw, required, corpus, activeIds, supersededIds, errors);
   validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors);
   return errors;
@@ -1282,7 +1339,9 @@ export function checkChangeShape(root, changeDir, options = {}) {
       errors.push('Approval.decision_id is retired with docs/reference/decisions.md; use `rejected_impact: R-NNN... | none: <reason>`');
     }
     const rejectedImpact = field(approval, 'rejected_impact');
-    errors.push(...rejectedImpactErrors(root, rejectedImpact));
+    const designPreviewFile = path.join(changeDir, 'design.md');
+    const designPreview = exists(designPreviewFile) ? fs.readFileSync(designPreviewFile, 'utf8') : '';
+    errors.push(...rejectedImpactErrors(root, rejectedImpact, designDeclaredSupersedes(designPreview)));
   }
 
   const focus = stripComments(section(proposal, 'Change Focus') ?? '');
@@ -1710,7 +1769,7 @@ export function removedRequirementErrors(root) {
   return errors;
 }
 
-export function checkOpenSpec(root) {
+export function checkOpenSpec(root, { skipArchiveIndex = false } = {}) {
   const errors = [];
   const warnings = [];
   const cli = resolveCli(root);
@@ -1789,7 +1848,9 @@ export function checkOpenSpec(root) {
 
   for (const error of removedRequirementErrors(root)) errors.push(error);
   for (const error of mainSpecHealthErrors(root)) errors.push(error);
-  for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
+  if (!skipArchiveIndex) {
+    for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
+  }
   for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
   for (const error of seamProofErrors(root)) errors.push(error);
   for (const error of proofTitleErrors(root)) errors.push(error);

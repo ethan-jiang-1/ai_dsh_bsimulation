@@ -9,6 +9,14 @@ from `openspec/specs/` by controlled rebaseline). Enforced by
 
 ## Active
 
+### <a id="r-030"></a>R-030 — Enabling `strictNullChecks` across all product files in one big-bang diff
+- **Seam**: `gate`
+- **Rejected**: Turning on `--strictNullChecks` globally across all 110+ product files in one noisy commit, or letting `tsc --checkJs` replace runtime validators as the behavioral authority.
+- **Why**: Big-bang strictness generates huge churn mixing behavioral risk with type annotations, while TypeScript static types cannot validate untrusted runtime files/JSON/Markdown on disk.
+- **Instead**: Ratchet `--strictNullChecks` over the core host/CLI/lib/client floor (`STRICT_FILES` in `checks/gates/static-shapes.mjs`) while runtime gates/validators remain authoritative.
+- **Reopen when**: Remaining product modules shrink enough to join `STRICT_FILES` incrementally without churn.
+- **Origin**: `2026-11-04-static-shape-gate`, `2026-11-23-strict-null-brand-ratchet` (Legacy: D103, D110)
+
 ### <a id="r-047"></a>R-047 — Maintaining a parallel decision ledger in `docs/` or a `notes/` / `_backlog/plans/` layer
 - **Seam**: `governance`
 - **Rejected**: Keeping a standalone docs decision ledger (`decisions.md` + `decision-homes.md`) outside `openspec/`, building thick multi-volume ADR copies under `docs/reference/`, or creating `notes/` or `_backlog/plans/` directories.

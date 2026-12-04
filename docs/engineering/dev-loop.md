@@ -6,11 +6,11 @@
 
 ```text
 check the scene -> narrow diff -> edit the owner -> run the minimum evidence
--> leave a gate/test/decision -> report only what ran
+-> leave a gate/test/guardrail -> report only what ran
 ```
 
 A delivery is one vertical slice: code/config + test + docs (current contract)
-+ a decision entry when the tradeoff is durable.
++ an `openspec/rejected/` entry when a durable rejected route passes admission.
 
 When the user says "落地", this slice is what they mean. Writing an issue, a
 research thread, or moving cards is 立项/交接, not a delivery; the one-line
@@ -100,9 +100,10 @@ this guide links the rule instead of restating its parameters.
 pnpm verify
 pnpm test:spec       # the cheap lane while iterating
 pnpm test            # all lanes before push
+pnpm openspec:rejected --domain <d>  # active R-NNN guardrails + linked triggers
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:audit          # archived changes: no open box, four-field record
-pnpm openspec:new <name> --issue <card-id>
+pnpm openspec:new <name> --issue <card-id> [--domain <d>]
 pnpm openspec:archive <name> [--skip-specs] [--issue <card-id>] \
   [--close --review agent|user|skipped --reviewer <who> --note <why>]
 pnpm openspec:index          # regenerate archive/INDEX.md after archive
@@ -130,7 +131,7 @@ compensates for a red one.
 ## Closeout
 
 - docs updated to now;
-- decision entry added or linked;
+- `openspec/rejected/` reconciled (`Checked rejected:` / `Supersedes:` / `Promote to openspec/rejected/:`);
 - Delivery Record names the `验收面` and `证据等级`, and reconciles with the
   card's acceptance;
 - tests/gates actually run (not "should pass");
@@ -144,7 +145,7 @@ compensates for a red one.
   `pnpm openspec:check` is green again;
 - when the archived change is superseded/amended, process-only, or load-bearing,
   update `openspec/changes/archive/STATUS.md`; the gate audits its names,
-  banners, process-only set, successor decisions, and links.
+  banners, process-only set, `R-NNN` successors, and links.
 
 ## Feedback → test → trace
 

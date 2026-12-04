@@ -40,7 +40,11 @@ const ACTIVE_HEADING = /^###\s+<a id="r-(\d{3,})"><\/a>R-(\d{3,})\s+(?:—|--)\s
 const SUPERSEDED_ANCHOR = /^<a id="r-(\d{3,})"><\/a>R-(\d{3,})$/;
 const FIELD_LINE = /^-\s+\*\*([^*]+?)\*\*[:：]\s*(.*)$/;
 const SEPARATOR_CELL = /^:?-{3,}:?$/;
-const PLACEHOLDER = /^(?:tbd|todo|pending|n\/a|\.\.\.|<[^>]+>|待定|未定|待补)\b/i;
+const PLACEHOLDER = /^(?:(?:tbd|todo|pending|n\/a)\b|\.\.\.|<[^>]+>|待定|未定|待补)/i;
+
+function isRejectedPlaceholder(value) {
+  return PLACEHOLDER.test(String(value ?? '').replaceAll('`', '').trim());
+}
 
 const CONSTITUTION_MARKERS = [
   '## Four-quadrant',
@@ -80,13 +84,20 @@ function extractSections(text) {
 function parseFieldMap(blockLines) {
   const fields = new Map();
   let currentKey = null;
+  let fenced = false;
   for (const line of blockLines) {
-    const match = FIELD_LINE.exec(line.trim());
+    const trimmed = line.trim();
+    if (/^(?:`{3,}|~{3,})/.test(trimmed)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    const match = FIELD_LINE.exec(trimmed);
     if (match) {
       currentKey = match[1].trim();
       fields.set(currentKey, match[2].trim());
-    } else if (currentKey && line.trim() && !line.trim().startsWith('### ')) {
-      fields.set(currentKey, `${fields.get(currentKey)} ${line.trim()}`.trim());
+    } else if (currentKey && trimmed && !trimmed.startsWith('### ')) {
+      fields.set(currentKey, `${fields.get(currentKey)} ${trimmed}`.trim());
     }
   }
   return fields;
@@ -195,10 +206,10 @@ function parseSupersededRows(sectionObj, domain, rawErrors) {
     }
     const route = cells[1];
     const supersededBy = cells[2];
-    if (!route || PLACEHOLDER.test(route)) {
+    if (!route || isRejectedPlaceholder(route)) {
       rawErrors.push(`${domain}.md:${item.lineNum}: R-${match[2]} has an empty or placeholder Rejected route`);
     }
-    if (!supersededBy || PLACEHOLDER.test(supersededBy)) {
+    if (!supersededBy || isRejectedPlaceholder(supersededBy)) {
       rawErrors.push(`${domain}.md:${item.lineNum}: R-${match[2]} has an empty or placeholder Superseded by`);
     }
     rows.push({
@@ -249,6 +260,7 @@ export function expectedRejectedDomains(root = repoRoot()) {
     if (entry.capability.includes('/')) nested.add(entry.capability.split('/')[0]);
   }
   if (nested.size === 0) return [...REJECTED_DOMAINS];
+  nested.delete('repo');
   return [...[...nested].sort(), 'repo'];
 }
 
@@ -307,10 +319,11 @@ export function mentionsChangeId(text, changeId) {
   if (!bare) return false;
   const datedPrefix = /^\d{4}-\d{2}-\d{2}-/.test(raw) ? raw.slice(0, 11) : null;
   const datePart = datedPrefix ? `(?:${escapeRegExp(datedPrefix)})?` : '(?:\\d{4}-\\d{2}-\\d{2}-)?';
-  const pattern = new RegExp(
-    `(?:^|(?<=\\b(?:changes|archive)/)|(?<![A-Za-z0-9_./-]))${datePart}${escapeRegExp(bare)}(?![A-Za-z0-9_-]|\\.[a-z0-9])`,
-  );
-  return pattern.test(String(text ?? ''));
+  const token = `${datePart}${escapeRegExp(bare)}`;
+  const pathForm = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:changes|archive)/${token}(?:/|(?![A-Za-z0-9_-]|\\.[A-Za-z0-9]))`);
+  const bareForm = new RegExp(`(?:^|(?<![A-Za-z0-9_./-]))${token}(?![A-Za-z0-9_./-])`);
+  const src = String(text ?? '');
+  return pathForm.test(src) || bareForm.test(src);
 }
 
 function validateEntry(entry, errors) {
@@ -318,7 +331,7 @@ function validateEntry(entry, errors) {
     const val = entry.fields.get(key) ?? '';
     if (!val) {
       errors.push(`${entry.domain}.md:${entry.line}: ${entry.id} missing required field **${key}**`);
-    } else if (PLACEHOLDER.test(val)) {
+    } else if (isRejectedPlaceholder(val)) {
       errors.push(`${entry.domain}.md:${entry.line}: ${entry.id} field **${key}** is a placeholder (${val})`);
     }
   }

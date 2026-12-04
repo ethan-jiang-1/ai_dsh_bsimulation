@@ -96,14 +96,6 @@ designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
 - **Reopen when**: never: data confidentiality and provenance invariant (`openspec/specs/run/protocol/spec.md`, `openspec/specs/artifacts/basis/spec.md`).
 - **Origin**: `2026-10-22-bounded-research-batch` (Legacy: D27)
 
-### <a id="r-030"></a>R-030 — Enabling `strictNullChecks` across all product files in one big-bang diff
-- **Seam**: `gate`
-- **Rejected**: Turning on `--strictNullChecks` globally across all 110+ product files in one noisy commit, or letting `tsc --checkJs` replace runtime validators as the behavioral authority.
-- **Why**: Big-bang strictness generates huge churn mixing behavioral risk with type annotations, while TypeScript static types cannot validate untrusted runtime files/JSON/Markdown on disk.
-- **Instead**: Ratchet `--strictNullChecks` over the core host/CLI/lib/client floor (`STRICT_FILES` in `checks/gates/static-shapes.mjs`) while runtime gates/validators remain authoritative.
-- **Reopen when**: Remaining product modules shrink enough to join `STRICT_FILES` incrementally without churn.
-- **Origin**: `2026-11-04-static-shape-gate`, `2026-11-23-strict-null-brand-ratchet` (Legacy: D103, D110)
-
 ### <a id="r-031"></a>R-031 — Using non-USTAR/zip external libraries for case export or unlogged destructive purge
 - **Seam**: `protocol | distribution`
 - **Rejected**: Pulling external archive dependencies for `bsim export` / `import` or allowing `bsim purge` without explicit audit trail.

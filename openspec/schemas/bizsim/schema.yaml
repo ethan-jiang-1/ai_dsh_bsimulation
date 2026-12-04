@@ -29,7 +29,7 @@ artifacts:
         contracts, evidence seam, not in scope, triggered policies.
       - **Approval**: `contract` writes `- none: not a protected surface`;
         `protected` writes `approver: human: <name>`, `date`, `decision:
-        approved`, `conditions`, and `rejected_impact: R-NNN... | none: <reason>`
+        approved`, `conditions`, and `rejected_impact: R-NNN... | supersedes R-NNN | none: <reason>`
         resolving in `openspec/rejected/`.
       - **Routing**: class (`contract | protected`), single home, discovery
         entry, earliest capture layer.
@@ -202,12 +202,12 @@ artifacts:
         verification.
 
       **The Delivery Record asks which failure class, which lane, which rung.**
-      A revision-3 change fills `失败类`, `选层理由`, and `台阶` beside the
+      A revision-3+ change fills `失败类`, `选层理由`, and `台阶` beside the
       evidence coordinates: what the change can break, why the chosen lane is
       the lowest one that sees it (name the cheaper rung and why it is blind),
       and which rung of `docs/engineering/testing.md` "Evidence ladder for the
       pack" it aimed at. `checks/gates/openspec.mjs` rejects an empty or
-      placeholder value at `x-schema-rev: 3`; older revisions are not
+      placeholder value at `x-schema-rev >= 3`; older revisions are not
       retroactively red. The reasoning behind the rung lives in the policy, not
       here.
 

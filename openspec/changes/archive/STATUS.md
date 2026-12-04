@@ -47,7 +47,7 @@ part that was replaced; the surviving conclusion is still useful provenance.
 | `2026-10-22-human-control-gates` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/protocol` | H0 seeding, Basis Ask, and no-candidate H2 as landed | H0/H1/H2 decision rows |
 | `2026-10-22-publish-requires-present` | partial | R-021; `run/evidence` | log-only evidence; unset `DSH_HOME` fails | close → present → publish |
 | `2026-10-23-agent-navigation` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/protocol` | init seeds a pending question and H0 always replaces it | compass, entry skill, bounded entry |
-| `2026-10-23-bilingual-locale` | partial | R-005; `platform/host-boundary` | bundle sets `locale.preference: zh` | Chinese copy with English identifiers |
+| `2026-10-23-bilingual-locale` | partial | `2026-11-12-bilingual-default-locale`; R-005; `platform/host-boundary` | mutating user/profile locale files or calling `setLocale` (`2026-11-12-bilingual-default-locale` restored `locale.preference: zh` strictly as a bundle composition base) | Chinese copy with English identifiers; bundle-level default base overridable by profile/user settings |
 | `2026-10-23-case-workspace-view` | partial | R-045; `cockpit/ui` | no cockpit cases home | case language and manual derived index |
 | `2026-10-23-decision-brief-minimum` | partial | v10 (`2026-10-25-case-portability`) | new runs use `run_schema_version: 9` | v9 brief, render, readiness boundary |
 | `2026-10-24-legacy-runs-core` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/legacy` | legacy H0 without explicit confirmation | legacy gate skip and no-migration |
@@ -269,8 +269,10 @@ requirements removed):
 | `cockpit` | `cockpit/projection`, `cockpit/ui` |
 
 Historical archive directories remain frozen under their original flat paths;
-`removedRequirementErrors` safely skips paths retired or moved by D150.
+`removedRequirementErrors` safely skips paths retired or moved by the 2026-11-30
+controlled rebaseline ([R-048](../../rejected/repo.md#r-048)).
 
-If this file and a current spec disagree, the spec wins. If a decision line and a
-spec disagree, the decision is amended or the spec is wrong; open a reconciliation
-change rather than choosing one silently.
+If this file and a current spec disagree, the spec wins. If an Active `R-NNN`
+in `openspec/rejected/` and a live spec disagree, `openspec/specs/` wins; open
+a reconciliation change to supersede `R-NNN` or amend the spec rather than
+choosing one silently.

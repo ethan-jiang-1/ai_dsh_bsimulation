@@ -21,7 +21,7 @@ import {
 } from '../../checks/gates/rejected.mjs';
 
 const SEPARATOR_CELL = /^:?-{3,}:?$/;
-const TRIGGER_ID_RE = /\bT-\d{3}\b/g;
+const TRIGGER_ID_RE = /\bT-\d{3,}\b/g;
 
 /** Parse active rows from `openspec/triggers.md`. Pure over file contents. */
 export function readActiveTriggers(root = repoRoot()) {
@@ -98,6 +98,15 @@ export function queryRejected(root = repoRoot(), { domain = null, seam = null, c
   }
 
   const corpus = loadRejectedCorpus(root);
+  if (corpus.errors.length > 0) {
+    return {
+      ok: false,
+      error: corpus.errors.join('; '),
+      domains,
+      entries: [],
+      triggers: [],
+    };
+  }
   const matched = corpus.active.filter((entry) => {
     if (effectiveDomain && entry.domain !== effectiveDomain) return false;
     if (rawSeam && !seamTokens(entry.seam).includes(rawSeam)) return false;
@@ -181,7 +190,7 @@ const USAGE = [
   'Query active openspec/rejected/<domain>.md guardrails and linked active openspec/triggers.md rows.',
   `  --domain <d>        filter by domain (${REJECTED_DOMAINS.join('|')})`,
   `  --seam <s>          filter by seam (${ALLOWED_SEAMS.join('|')})`,
-  '  --cap <domain/cap>  resolve domain from a capability path (e.g. cockpit/brief)',
+  '  --cap <domain/cap>  resolve domain from a capability path (e.g. cockpit/ui)',
   '  --json              emit structured JSON',
   '  --help, -h          show this help',
 ].join('\n');

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { discoverSpecFiles, exists, globFiles, walk } from './lib.mjs';
+import { RETIRED_LEDGER_FILES } from './rejected.mjs';
 
 // GitHub-style heading slug; enough for relative docs links, not a full parser.
 function slug(text) {
@@ -17,8 +18,8 @@ function headingsOf(file) {
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const match = /^#{1,6}\s+(.+?)\s*$/.exec(line);
     if (match) headings.add(slug(match[1]));
-    // A routing row is addressed by `<a id="dN"></a>`, not by a heading; the
-    // ledger gate and cross-document links both use `#dN`.
+    // Anchored entries (`openspec/rejected/<domain>.md`) use `<a id="r-NNN"></a>`,
+    // not plain headings; cross-document links address them via `#r-NNN`.
     for (const anchor of line.matchAll(/<a\s+(?:id|name)=["']([^"']+)["']\s*>/gi)) {
       headings.add(anchor[1]);
     }
@@ -34,10 +35,7 @@ function headingsOf(file) {
  * inline paths would fail it for doing its job. Its Markdown links still resolve.
  */
 const DEAD_PATH_REGISTRIES = new Set(['docs/reference/surface-redirects.md']);
-const CHANGELOG_RETIRED_LEDGERS = new Set([
-  'docs/reference/decisions.md',
-  'docs/reference/decision-homes.md',
-]);
+const CHANGELOG_RETIRED_LEDGERS = new Set(RETIRED_LEDGER_FILES);
 
 const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/cli/lib/bin.js',

@@ -29,7 +29,7 @@ and eliminated role-topology routes for the `agent` domain
 - **Rejected**: Instructing Lead to poll child subagents in a `bash sleep` loop, sending two-way `send_message` pings where DSH uses reactive wakeups, or letting Lead pass a per-call `timeout` override (including unbounded blocking) to `ask_user_question`.
 - **Why**: `bash sleep` burns turns and stalls sessions; unbounded `ask_user_question` timeouts hang runs indefinitely when a user closes the tab or switches away.
 - **Instead**: Use Lead-only one-way delegation with reactive wakeups, enforce finite preset-level ask timeouts via host guard (`askTimeoutDecision`), and keep `validator` as sole writer of `VALIDATE.md`.
-- **Reopen when**: `T-030` fires in `openspec/triggers.md` (host exposes a preset-level `tool-ask-user` timeout clamp in `Config`).
+- **Reopen when**: never: reactive-wakeup and bounded-ask invariants (`T-030` in `openspec/triggers.md` retires only the custom `askTimeoutDecision` host guard in `Instead` once upstream DSH exposes a native preset-level `tool-ask-user` timeout clamp in `Config`).
 - **Origin**: `2026-11-28-subagent-collaboration-skill-alignment`, `openspec/specs/agent/orchestration/spec.md`
 
 ### <a id="r-017"></a>R-017 — Merging H1 and H2 into one combined human question card or creating dangling goals on pure greetings

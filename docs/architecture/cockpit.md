@@ -107,7 +107,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   panel (`ui-schedule` pattern: centered single-column `max-width: 960px` list
   when no case is selected, expanding the right-pane read-only Brief preview
   only upon selection). Cards headline the decision question with the workspace
-  title as a secondary pill. Left pane holds the D145-compliant New session
+  title as a secondary pill. Left pane holds the [R-039](../../openspec/rejected/cockpit.md#r-039)-compliant New session
   action (`uiWorkspace.startSession(undefined, { agentPreset: 'lead' })`,
   falling back to `sessions.create({ workspaceId, agentPreset: 'lead' })` +
   `uiWorkspace.openSession`, then `chooseProject`, never `/bizsim/cases/new`),

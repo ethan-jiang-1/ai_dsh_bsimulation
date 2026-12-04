@@ -48,7 +48,7 @@ function seedRejectedRepo(root, {
     ].join('\n'));
   }
   const cockpitSup = supersededCockpit
-    ? '| ID | Rejected route | Superseded by |\n|---|---|---|\n| <a id="r-001"></a>R-001 | Composer overlay | superseded by `2026-12-05-reopen`: host slot retired |'
+    ? '| ID | Rejected route | Superseded by |\n|---|---|---|\n| <a id="r-001"></a>R-001 | Composer overlay | superseded by `2026-12-05-reopen`: host slot retired |\n| <a id="r-002"></a>R-002 | Old form | superseded by `2026-11-01-x`: unified entry |'
     : '| ID | Rejected route | Superseded by |\n|---|---|---|\n| <a id="r-002"></a>R-002 | Old form | superseded by `2026-11-01-x`: unified entry |';
   write(
     root,
@@ -102,6 +102,10 @@ test('queryRejected filters by domain, seam, and capability and joins linked act
   const formatted = formatRejectedReport(byDomain);
   assert.match(formatted, /R-001/);
   assert.match(formatted, /T-029/);
+
+  const missingCorpus = queryRejected(tempRoot(), { domain: 'cockpit' });
+  assert.equal(missingCorpus.ok, false);
+  assert.match(missingCorpus.error, /missing openspec\/rejected/i);
 });
 
 test('probes/analyze/rejected.mjs CLI supports --domain, --seam, --json, --help and rejects bad flags', () => {
@@ -229,6 +233,46 @@ test('enforcingArchive blocks Promote: yes without promoted entry and Supersedes
     designRejectedErrors(rootMissingPromote, emptyDesign, { changeId: 'prot', revision: 4, seam: 'config', changeClass: 'protected', skipSpecs: true }).join('; '),
     /Checked rejected/,
   );
+
+  // Supersedes must reject entries already superseded by another change or lacking changeId in tombstone.
+  const wrongOwnerSupersede = '# Design\n\n## Context\n\n- Checked rejected: none: reopening R-002\n- Supersedes: R-002\n\n## Alternatives\n\n- Promote to openspec/rejected/: no (reopen)\n';
+  assert.match(
+    designRejectedErrors(rootMissingPromote, wrongOwnerSupersede, { changeId: 'my-reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: true }).join('; '),
+    /tombstone does not cite my-reopen/i,
+  );
+  assert.match(
+    designRejectedErrors(rootMissingPromote, wrongOwnerSupersede, { changeId: 'my-reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: false }).join('; '),
+    /already superseded by another change/i,
+  );
+
+  // Multi-domain Promote: yes must validate EVERY domain and reject bogus second clauses.
+  const multiBad = '# Design\n\n## Context\n\n- Checked rejected: R-001\n\n## Alternatives\n\n- Promote to openspec/rejected/: yes (cockpit: route A); yes (BOGUS: route B)\n';
+  assert.match(
+    designRejectedErrors(rootMissingPromote, multiBad, { changeId: 'multi', revision: 4, seam: 'ui', skipSpecs: false }).join('; '),
+    /unknown domain 'BOGUS'/i,
+  );
+  const multiTwo = '# Design\n\n## Context\n\n- Checked rejected: R-001\n\n## Alternatives\n\n- Promote to openspec/rejected/: yes (cockpit: route A); yes (agent: route B)\n';
+  assert.deepEqual(
+    designRejectedErrors(rootMissingPromote, multiTwo, { changeId: 'my-change', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: false }),
+    [],
+  );
+  assert.match(
+    designRejectedErrors(rootPromoted, multiTwo, { changeId: 'my-change', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: true }).join('; '),
+    /openspec\/rejected\/agent\.md has no Active R-NNN citing my-change/i,
+  );
+
+  // Backtick-wrapped values and range bounds.
+  const backtickValid = '# Design\n\n## Context\n\n- Checked rejected: `none: checked cockpit`\n- Supersedes: `none`\n\n## Alternatives\n\n- Promote to openspec/rejected/: `no (local only)`\n';
+  assert.deepEqual(
+    designRejectedErrors(rootMissingPromote, backtickValid, { changeId: 'bt', revision: 4, seam: 'ui', skipSpecs: false }),
+    [],
+  );
+  const badRanges = '# Design\n\n## Context\n\n- Checked rejected: R-005..R-001, R-0001..R-0002, R-001..R-9999\n\n## Alternatives\n\n- Promote to openspec/rejected/: no (test)\n';
+  const rangeErrs = designRejectedErrors(rootMissingPromote, badRanges, { changeId: 'rg', revision: 4, seam: 'ui', skipSpecs: false }).join('; ');
+  assert.match(rangeErrs, /range is inverted/i);
+  assert.match(rangeErrs, /non-canonical range endpoint/i);
+  assert.match(rangeErrs, /range exceeds 500 entries/i);
+  assert.doesNotMatch(rangeErrs, /must cite active R-NNN/i);
 });
 
 test('closeout refuses archiving revision-4 change with unfulfilled Promote: yes', () => {
@@ -358,6 +402,40 @@ test('backlog:move emits non-blocking advisory when ready card has no rejected-r
   });
   assert.equal(res3.status, 0, res3.stderr);
   assert.match(res3.stderr, /openspec:rejected/i);
+
+  write(root, '_backlog/issues/2026-12-04-zh-none.md', [
+    '---',
+    'status: 推敲中',
+    'opened: 2026-12-04',
+    'type: Task',
+    '---',
+    '',
+    '# Issue: Zh none',
+    '',
+    '## 问题与期望结果',
+    'Fix widget layout.',
+    '',
+    '## 方案与取舍',
+    'Checked rejected: 未命中。',
+    '',
+    '## 验收标准',
+    '- AC1: layout renders cleanly.',
+    '',
+    '## Change map',
+    '- change_count: 1',
+    '- changes: widget-flex-3',
+    '- why_this_many: one change',
+    '- not_split_because: single owner',
+    '- landing_order: 1/1',
+    '',
+  ].join('\n'));
+  const res4 = spawnSync(process.execPath, [moveCli, '2026-12-04-zh-none', '--status', '待落地'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, BSIM_REPO_ROOT: root },
+  });
+  assert.equal(res4.status, 0, res4.stderr);
+  assert.equal(res4.stderr, '');
 });
 
 test('new-change prints domain rejected guardrails, emits x-schema-rev 4, and refuses unknown --domain', () => {
@@ -452,4 +530,33 @@ test('openspec/changes checkChangeShape validates revision-4 design.md rejected 
   write(root, 'openspec/changes/rev4-change/tasks.md', '# Tasks\n\n- [ ] 1.1 test\n\n## Delivery Record\n\n- 外部行为: none\n- 影响面: `checks/gates/openspec.mjs`\n- 验收面: L0\n- 证据等级: deterministic test\n- 失败类: rule drift\n- 选层理由: unit\n- 台阶: n/a\n- 实际跑了什么: test\n- 证据坐标: test\n- 先红检查: test\n- 未执行的检查: none\n\n## Deviation Register\n\n- none: ok\n');
   const errs = checkChangeShape(root, dir);
   assert.match(errs.join('; '), /Checked rejected/);
+});
+
+test('protected Approval.rejected_impact accepts backticked/multi supersedes and honors design.md Supersedes on reopen', () => {
+  const root = seedRejectedRepo(tempRoot(), { cockpitActive: false, supersededCockpit: true });
+  write(root, '_backlog/issues/card-prot.md', [
+    '---',
+    'status: 待落地',
+    'opened: 2026-12-04',
+    'type: Task',
+    '---',
+    '',
+    '# Issue: Card Prot',
+    '## 问题与期望结果\nReopen R-001.\n## 方案与取舍\nSupersedes R-001.\n## 验收标准\n- AC1: works\n## Change map\n- change_count: 1\n- changes: reopen\n- why_this_many: one\n- not_split_because: one\n- landing_order: 1/1\n',
+  ].join('\n'));
+  const dir = path.join(root, 'openspec/changes/reopen');
+  write(root, 'openspec/changes/reopen/.openspec.yaml', 'schema: bizsim\nskip_specs: true\nx-schema-rev: 4\n');
+  write(root, 'openspec/changes/reopen/proposal.md', [
+    '# Proposal: reopen',
+    '## Why\nReopen R-001.\n## 可观察断言\n- 入口: cli\n- 看到: pass\n- 反例: fail\n## What Changes\n- reopen\n- 明确不做：other\n## Capabilities\n### New Capabilities\n- none: tooling\n### Modified Capabilities\n- none: tooling\n## Impact\n- Owner files: checks/gates/openspec.mjs\n- Compatibility: full\n- Acceptance: tests\n## Decomposition\n- source_issue: `card-prot`\n- change_count: 1\n- this_change: none\n- carried_issues: none\n- why_this_many: one\n- not_split_because: one\n- landing_order: 1/1\n## Change Focus\n- primary owner: checks\n- seam: gate\n- bounded question: q\n- adjacent contracts: none: self\n- evidence seam: test\n- not in scope: other\n- triggered policies: none: fixture\n## Approval\n- approver: human: user\n- date: 2026-12-04\n- decision: approved\n- conditions: none\n- rejected_impact: R-001\n## Routing\n- class: protected\n- single home: checks\n- discovery entry: cli\n- earliest capture layer: unit\n',
+  ].join('\n'));
+  write(root, 'openspec/changes/reopen/design.md', '# Design\n\n## Context\n\n- Checked rejected: R-001\n- Supersedes: R-001\n\n## Goals / Non-Goals\n\nGoal.\n\n## Decisions\n\nD.\n\n## Alternatives\n\n- A: lost\n- Promote to openspec/rejected/: no (reopening R-001)\n\n## Risks / Trade-offs\n\nR.\n');
+  write(root, 'openspec/changes/reopen/tasks.md', '# Tasks\n\n- [ ] 1.1 test\n\n## Delivery Record\n\n- 外部行为: none\n- 影响面: `checks/gates/openspec.mjs`\n- 验收面: L0\n- 证据等级: deterministic test\n- 失败类: rule drift\n- 选层理由: unit\n- 台阶: n/a\n- 实际跑了什么: test\n- 证据坐标: test\n- 先红检查: test\n- 未执行的检查: none\n\n## Deviation Register\n\n- none: ok\n');
+  assert.deepEqual(checkChangeShape(root, dir), []);
+
+  // Multi-ID backticked supersedes in rejected_impact also passes.
+  const propMulti = fs.readFileSync(path.join(dir, 'proposal.md'), 'utf8')
+    .replace('- rejected_impact: R-001', '- rejected_impact: `supersedes R-001, R-002`');
+  fs.writeFileSync(path.join(dir, 'proposal.md'), propMulti, 'utf8');
+  assert.deepEqual(checkChangeShape(root, dir), []);
 });

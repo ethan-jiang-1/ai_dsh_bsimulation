@@ -143,7 +143,13 @@ export function closeout(root, {
     }
   }
 
-  const gate = gateFn(root);
+  // When archiving an active change, `indexFn(root)` regenerates INDEX.md
+  // immediately after `archiveFn`. Skipping only the pre-archive staleness
+  // check avoids a Catch-22 when the author just updated `openspec/rejected/`
+  // (e.g. moving an entry to `## Superseded` before archiving).
+  const gate = activeChange && gateFn === checkOpenSpec
+    ? checkOpenSpec(root, { skipArchiveIndex: true })
+    : gateFn(root);
   if (!gate.ok) throw new Error(`repository gate failed: ${(gate.errors ?? []).join('; ')}`);
 
   const runStructure = structureFn === undefined ? (gateFn === checkOpenSpec ? defaultStructureCheck : null) : structureFn;

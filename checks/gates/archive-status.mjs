@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { discoverSpecFiles, repoRoot } from './lib.mjs';
+import { discoverSpecFiles, repoRoot, splitLedgerRow } from './lib.mjs';
 import { loadRejectedCorpus } from './rejected.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
@@ -36,7 +36,7 @@ function section(text, name) {
 function tableRows(lines) {
   return lines
     .filter((line) => /^\|/.test(line) && !/^\|\s*-+/.test(line))
-    .map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()))
+    .map((line) => splitLedgerRow(line))
     .filter((cells) => cells.length >= 2 && !/^(Era|Change|Status)$/i.test(cells[0]));
 }
 

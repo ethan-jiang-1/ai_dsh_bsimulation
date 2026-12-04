@@ -304,14 +304,16 @@ test('domain volume above WARN_DOMAIN_BYTES emits warning while staying ok below
   assert.match(res.warnings.join('; '), /nearing.*domain cap/i);
 });
 
-test('parseRejectedVolume extracts legacy D-ids and ignores fenced headings', () => {
+test('parseRejectedVolume extracts legacy D-ids and ignores fenced headings and fields', () => {
   const text = volume('platform', [
-    `${entry(1, { origin: '`2026-11-11-worker-topology` (Legacy: D4, D100)' })}\n\n\`\`\`md\n## Active\n### Fake heading\n\`\`\``,
+    `${entry(1, { origin: '`2026-11-11-worker-topology` (Legacy: D4, D100)' })}\n\n\`\`\`md\n## Active\n### Fake heading\n- **Why**: TBD\n- **Origin**: _backlog/issues/fake.md\n\`\`\``,
   ]);
   const parsed = parseRejectedVolume(text, 'platform');
   assert.equal(parsed.rawErrors.length, 0, parsed.rawErrors.join('; '));
   assert.equal(parsed.active.length, 1);
   assert.deepEqual(parsed.active[0].legacyIds, ['D4', 'D100']);
+  assert.equal(parsed.active[0].why, 'Breaks invariant 1');
+  assert.doesNotMatch(parsed.active[0].origin, /_backlog|Fake heading|```/);
 });
 
 test('malformed superseded table rows fail closed', () => {
@@ -360,4 +362,23 @@ test('mentionsChangeId enforces whole-token boundaries without matching prefixes
   assert.equal(mentionsChangeId('`2026-12-04-my-change`', 'my-change'), true);
   assert.equal(mentionsChangeId('`2026-12-04-my-change-extra`', 'my-change'), false);
   assert.equal(mentionsChangeId('`2026-11-01-foo`', '2026-10-22-foo'), false);
+  assert.equal(mentionsChangeId('`cockpit/ui/spec.md`', '2026-10-22-cockpit'), false);
+  assert.equal(mentionsChangeId('`2026-12-04-my-change.MD`', 'my-change'), false);
+  assert.equal(mentionsChangeId('openspec/changes/archive/2026-10-22-cockpit/proposal.md', '2026-10-22-cockpit'), true);
+});
+
+test('placeholder detection rejects CJK, ellipsis, angle-bracket, and backticked placeholders', () => {
+  for (const bad of ['...', '<route>', '待定', '未定', '待补', '`TBD`', '`<origin>`']) {
+    const root = validTree({
+      platform: volume('platform', [entry(1, { why: bad })]),
+      agent: volume('agent', [entry(2)]),
+      run: volume('run', [entry(3)]),
+      artifacts: volume('artifacts', [entry(4)]),
+      cockpit: volume('cockpit', [entry(5)]),
+      repo: volume('repo', [entry(6)]),
+    });
+    const res = checkRejected(root);
+    assert.equal(res.ok, false, `expected placeholder ${bad} to fail`);
+    assert.match(res.errors.join('; '), /placeholder/i);
+  }
 });
