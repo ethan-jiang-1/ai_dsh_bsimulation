@@ -1,69 +1,64 @@
 ---
-status: 已落修
-opened: 2026-12-04
+status: 已修
+opened: 2026-12-05
 severity: P1
 fix: fix-publish-migrated-reconciliation
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:ea3c5a0a-fa0f-4930-8b04-b3da175429dd
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit f4a4e8e5)
 ---
 
-# BUG-523: publishRun presentedFinal accepts any old-case file under migrated_from as FINAL.md evidence
+# BUG-525: bsim publish fails after bsim adopt --move when old migrated_from path no longer exists
 
 ## 症状
 
-当案件经 `adopt` 迁移（存在 `logs/migration.json` 且记录了 `migrated_from`）后，只要原会话日志中同一 `seq` 的 `deliverables/presented` 事件呈现了原案件目录下的任意二级路径文件（例如 `work/scratch.txt`、`basis/BASIS.md`），即使从未呈现 `deliverables/FINAL.md`，`bsim publish`（`publishRun`）仍判定对账通过并将案件状态推进为 `accepted_working_view`。
+当已结束未发布（`closed_unpublished`）且已呈现 `deliverables/FINAL.md` 的案件经 `bsim adopt --move` 迁移到新工作区后（原目录已删除），在同一台机器（`$DSH_HOME` 仍存在原会话日志）执行 `bsim publish` 失败（退出码 `2`），报错 `receipt at .../logs/present.jsonl does not reconcile with the session log`。
 
 ## 根因
 
-`presentedFinal`（`packages/bizsim-pack/src/lib/publish.mjs`）在 `source = migrationSource(runDir)` 分支中，仅用 `path.dirname(path.dirname(candidate))` 比较 `fs.realpathSync(candidateCase) === fs.realpathSync(source)`，完全未校验 `candidate` 在 `source` 下的相对路径是否为 `deliverables/FINAL.md`（或文件名是否为 `FINAL.md`）。
+`presentedFinal`（`packages/bizsim-pack/src/lib/publish.mjs`）在 `source = migrationSource(runDir)` 分支中调用 `fs.realpathSync(source)` 与 `fs.realpathSync(candidateCase)` 比对目录。在 `--move`（或旧工作区已被清理）场景下，`migrated_from` 目录已从磁盘消失，`fs.realpathSync(source)` 抛出 `ENOENT` 被 catch 返回 `false`，导致合法迁移案件在会话日志存在时反而无法发布。
 
-- Boundary：历史原案件中确实呈现了 `deliverables/FINAL.md`（且与 `logs/present.jsonl` 一致）的已迁移案件仍须允许发布；呈现原案件非 `deliverables/FINAL.md` 的文件必须拒绝。
-- Falsification：若 `deliverables/presented` 仅包含 `<migrated_from>/work/scratch.txt` 时 `publishRun` 拒绝发布并写入 `publish | FAIL`，则此卡不成立。
+- Boundary：仅当 `candidate` 规范路径确实指向 `migrated_from/deliverables/FINAL.md` 时才判定为迁移案件的 `FINAL` 呈现（避免 BUG-523 的非 FINAL 误放行），即使 `migrated_from` 已被 `--move` 删除也应按归一化路径比对成功。
+- Falsification：若 `bsim adopt --move` 迁移已呈现 `FINAL.md` 的案件后 `bsim publish` 退出 `0` 并置 `accepted_working_view`，则此卡不成立。
 
 ## 复现
 
 ```sh
 node --input-type=module -e '
-import fs from "node:fs"; import path from "node:path";
+import fs from "node:fs"; import path from "node:path"; import os from "node:os";
+import { spawnSync } from "node:child_process";
 import { initRun } from "./packages/bizsim-pack/src/lib/init.mjs";
-import { publishRun } from "./packages/bizsim-pack/src/lib/publish.mjs";
-const tmp = fs.mkdtempSync("/tmp/bug523-");
-const oldCase = path.join(tmp, "old-ws/runs/case-old");
-fs.mkdirSync(path.join(oldCase, "work"), { recursive: true });
-const ws = path.join(tmp, "ws");
-const r = path.join(ws, "runs/case-new");
-const bp = path.join(tmp, "bp.md"); fs.writeFileSync(bp, "# BP\nQ\n");
-initRun({ runDir: r, bpPath: bp, runType: "quick_review", question: "Q?" });
-const st = JSON.parse(fs.readFileSync(path.join(r, "state.json"), "utf8"));
-st.phase = "closed"; st.status = "closed_unpublished"; st.session_id = "session-pub-1";
-fs.writeFileSync(path.join(r, "state.json"), JSON.stringify(st));
-fs.writeFileSync(path.join(r, "deliverables/FINAL.md"), "# FINAL\n");
-fs.writeFileSync(path.join(r, "logs/migration.json"), JSON.stringify({ schema: 1, migrated_from: oldCase }));
-const fakeHome = path.join(tmp, "home");
-const sDir = path.join(fakeHome, "sessions/grp/session-pub-1");
-fs.mkdirSync(sDir, { recursive: true });
-fs.writeFileSync(path.join(sDir, "session.v4.jsonl"), [
-  JSON.stringify({ type: "session/start", data: { id: "session-pub-1", cwd: ws, agentPreset: "lead" } }),
-  JSON.stringify({ type: "deliverables/presented", seq: 7, data: { files: [{ path: path.join(oldCase, "work/scratch.txt") }] } }),
-].join("\n") + "\n");
-fs.writeFileSync(path.join(r, "logs/present.jsonl"), JSON.stringify({
-  schema: 1, session_id: "session-pub-1", seq: 7, path: "deliverables/FINAL.md"
-}) + "\n");
-process.env.DSH_HOME = fakeHome;
-try {
-  const out = publishRun(r);
-  console.log("PUBLISHED WITHOUT PRESENTING FINAL.md:", out.status);
-} finally {
-  delete process.env.DSH_HOME;
-  fs.rmSync(tmp, { recursive: true, force: true });
-}
+import { makePresentReceipt, appendPresentReceipt } from "./packages/bizsim-pack/src/lib/present-receipt.mjs";
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "bug525-"));
+const cli = path.resolve("packages/bizsim-pack/scripts/bsim/cli.mjs");
+const env = { ...process.env, DSH_HOME: "", BSIM_HOME: "", BSIM_WORKSPACE: "" };
+const bp = path.join(root, "plan.md"); fs.writeFileSync(bp, "# Plan\nRev $10M.\n");
+const home = path.join(root, "home"); const wsA = path.join(root, "wsA"); const wsB = path.join(root, "wsB");
+fs.mkdirSync(wsA); fs.mkdirSync(wsB);
+const cA = path.join(wsA, "runs", "case-pub"); fs.mkdirSync(path.dirname(cA), { recursive: true });
+initRun({ runDir: cA, bpPath: bp, runType: "quick_review", question: "q" });
+const st = JSON.parse(fs.readFileSync(path.join(cA, "state.json"), "utf8"));
+st.phase = "closed"; st.status = "closed_unpublished"; st.session_id = "session-pub-move";
+fs.writeFileSync(path.join(cA, "state.json"), JSON.stringify(st, null, 2));
+const fA = path.join(cA, "deliverables", "FINAL.md"); fs.writeFileSync(fA, "# FINAL\n\n- outcome_kind: adopted\n");
+appendPresentReceipt(cA, makePresentReceipt({ sessionId: "session-pub-move", seq: 5, callId: "c5", caseDir: cA, file: fA }));
+const sdir = path.join(home, "sessions", "g", "session-pub-move"); fs.mkdirSync(sdir, { recursive: true });
+fs.writeFileSync(path.join(sdir, "session.v4.jsonl"), JSON.stringify({ type: "deliverables/presented", seq: 5, data: { callId: "c5", files: [{ path: fA }] } }) + "\n");
+spawnSync(process.execPath, [cli, "adopt", cA, "--workspace", wsB, "--move"], { encoding: "utf8", env: { ...env, DSH_HOME: home } });
+const cB = path.join(wsB, "runs", "case-pub");
+const rPub = spawnSync(process.execPath, [cli, "publish", cB], { encoding: "utf8", env: { ...env, DSH_HOME: home } });
+console.log(JSON.stringify({ publishExit: rPub.status, stderr: rPub.stderr.trim() }));
+fs.rmSync(root, { recursive: true, force: true });
 '
 ```
 
-实测输出：`PUBLISHED WITHOUT PRESENTING FINAL.md: accepted_working_view`。
+实测输出：`publishExit: 2`，报错 `bsim: cannot publish: receipt at .../wsB/runs/case-pub/logs/present.jsonl does not reconcile with the session log ...`。
 
 ## 本该红的检查
 
-`tests/lib/delivery/publish.spec.mjs` 仅测试了迁移案件正确呈现原 `deliverables/FINAL.md` 的正例，未测试同一迁移目录内其他两级文件（如 `work/scratch.txt`）被误判为 `FINAL.md` 的反例。
+`tests/lib/delivery/publish.spec.mjs` 仅测试了不带 `--move`（原目录仍存在）或无 `DSH_HOME` 会话日志时的 `publish`，未测试 `--move` 后源目录消失且本机存在会话日志的场景。
 
 ## 修复编组
 
@@ -74,15 +69,15 @@ try {
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: tests/lib/delivery/publish.spec.mjs :: moved case rejects non-FINAL presented file under migrated_from
-- Boundary: migrated case presenting original deliverables/FINAL.md continues to publish
+- 永久回归: tests/lib/delivery/publish.spec.mjs :: moved case reconciles deliverables FINAL after adopt move removes migrated_from
+- Boundary: unmoved and migrated non-FINAL paths continue to follow exact reconciliation rules
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="moved case rejects non-FINAL presented file under migrated_from" tests/lib/delivery/publish.spec.mjs` -> AssertionError: Missing expected exception
+- 先红: `node --test --test-name-pattern="moved case reconciles deliverables FINAL after adopt move removes migrated_from" tests/lib/delivery/publish.spec.mjs` -> Error: cannot publish: receipt ... does not reconcile
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-523-publish-migrated-presented-accepts-non-final-file`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-525-publish-fails-after-adopt-move`（反向补丁见下）
 
 ```diff
 --- a/packages/bizsim-pack/src/lib/publish.mjs
