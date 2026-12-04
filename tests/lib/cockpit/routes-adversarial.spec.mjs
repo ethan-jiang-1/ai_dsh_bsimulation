@@ -696,3 +696,13 @@ test('POST /bizsim/run-settings rejects invalid locale with 400 while allowing o
     assert.equal(res.status, 200);
   }
 });
+
+test('POST /bizsim/cases/new rejects non-POST methods, corrupt JSON, and non-object JSON bodies', async () => {
+  const { routes } = makeRouter();
+  const wrongMethod = await callRoute(routes, '/bizsim/cases/new', { method: 'GET' });
+  assert.equal(wrongMethod.status, 405);
+  const badJson = await callRoute(routes, '/bizsim/cases/new', { method: 'POST', body: '{bad' });
+  assert.equal(badJson.status, 400);
+  const nonObj = await callRoute(routes, '/bizsim/cases/new', { method: 'POST', body: 'null' });
+  assert.equal(nonObj.status, 400);
+});

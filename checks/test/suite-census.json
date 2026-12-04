@@ -687,7 +687,7 @@
     },
     "tests/lib/cockpit/routes-adversarial.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
