@@ -26,7 +26,7 @@ import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, lat
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.mjs';
-import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.mjs';
+import { caseFiles, readJsonObject } from '../../packages/bizsim-pack/src/lib/read.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const argv = process.argv.slice(2);
@@ -127,14 +127,20 @@ function checkpointDueReason(runDir, type, allowedPhases) {
   if (type === 'basis_authorize') {
     if (latest.option === 'revise') return 'basis_authorize=revise';
     if (latest.option !== 'approve') return null;
-    const mdPath = path.join(runDir, 'basis/BASIS.md');
-    const jsonPath = path.join(runDir, 'basis/basis.json');
-    if (!fs.existsSync(mdPath) || !fs.existsSync(jsonPath)) return 'missing basis artifact for basis_authorize';
-    const expected = basisDigest(runDir);
-    if (decisionNoteValue(latest.note, 'basis_digest') !== expected) {
-      return 'stale basis_authorize digest';
+    try {
+      const files = caseFiles(runDir);
+      const mdKind = files.kind('basis/BASIS.md');
+      const jsonKind = files.kind('basis/basis.json');
+      if (mdKind === 'missing' || jsonKind === 'missing') return 'missing basis artifact for basis_authorize';
+      if (mdKind !== 'file' || jsonKind !== 'file') return null;
+      const expected = basisDigest(runDir);
+      if (decisionNoteValue(latest.note, 'basis_digest') !== expected) {
+        return 'stale basis_authorize digest';
+      }
+      return null;
+    } catch {
+      return null;
     }
-    return null;
   }
   return null;
 }
@@ -143,9 +149,12 @@ function checkpointDueReason(runDir, type, allowedPhases) {
  * Writer-derived HITL completeness: traverse `DECISION_PHASES` x `DECISION_OPTIONS`
  * x `decisionRejection` to determine the next mandatory human checkpoint that the
  * state writer accepts and that no confirmed advancing row satisfies yet.
+ * Callers must also check retry-cap exhaustion before demanding a non-blocked HITL.
  */
 export function expectedPendingHitl(runDir, state) {
+  const status = String(state?.status ?? '');
   const phase = String(state?.phase ?? '');
+  if (['blocked', 'superseded', 'closed'].includes(status) || phase === 'closed') return null;
   const orderedTypes = [
     ...MANDATORY_CHECKPOINT_ORDER.filter((type) => Object.hasOwn(DECISION_PHASES, type)),
     ...Object.keys(DECISION_PHASES).filter(
@@ -222,7 +231,7 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
   }
   // Writer-derived completeness: every active run with a mandatory writer-acceptable
   // checkpoint not yet satisfied by a confirmed advancing row must project that HITL.
-  if (!['blocked', 'superseded'].includes(status) && !exhausted && phase !== 'closed') {
+  if (!['blocked', 'superseded', 'closed'].includes(status) && !exhausted && phase !== 'closed') {
     try {
       const expected = expectedPendingHitl(runDir, state);
       if (expected && hitl?.type !== expected.type) {

@@ -456,9 +456,9 @@ test('shipped Lead and Validator SKILL.md files align required columns, paths, a
     deliverSkill.includes('claim | basis | judgment | decision | evidence'),
     'deliver/SKILL.md must match exact FINAL Evidence map column order',
   );
-  const presentIdx = deliverSkill.indexOf('present');
+  const presentIdx = deliverSkill.indexOf('Call `present`');
   const publishIdx = deliverSkill.indexOf('bsim publish');
-  assert.ok(presentIdx >= 0 && publishIdx > presentIdx, 'deliver/SKILL.md must instruct present before bsim publish');
+  assert.ok(presentIdx >= 0 && publishIdx > presentIdx, 'deliver/SKILL.md must instruct Call `present` before bsim publish');
 
   // 5. validator/skills/pev-validate/SKILL.md vs gates/pev.mjs strict headers & Hook results / Findings tables
   const pevSkill = readSkill('validator/skills/pev-validate/SKILL.md');

@@ -255,4 +255,39 @@ test('writer-derived oracle completeness flags hidden HITLs across intake, basis
     process: { refusals: [] },
   });
   assert.ok(valProblems.some((p) => /candidate_disposition/.test(p)), JSON.stringify(valProblems));
+
+  // 6. Boundary: status=closed even with non-closed phase never demands a contradictory HITL
+  const closedMalformed = { ...finCase.state, status: 'closed', phase: 'reviewed' };
+  assert.equal(expectedPendingHitl(finCase.runDir, closedMalformed), null);
+  assert.deepEqual(
+    oracleProblems(finCase.runDir, closedMalformed, {
+      run: { id: closedMalformed.run_id },
+      ask: { hitl: null },
+      process: { refusals: [] },
+    }),
+    [],
+  );
+
+  // 7. Boundary: non-regular dir or escaping symlink on basis/BASIS.md degrades to null (matching pendingHitl) rather than false positive
+  const symCase = makeRun('case-complete-nonregular-basis');
+  writeBasis(symCase.runDir);
+  const symDigest = basisDigest(symCase.runDir);
+  const symState = { ...symCase.state, phase: 'basis', status: 'draft_by_agent' };
+  fs.writeFileSync(
+    path.join(symCase.runDir, 'decisions/DECISIONS.md'),
+    `| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | basis_digest=${symDigest} |\n`,
+    'utf8',
+  );
+  // 7a: non-regular directory
+  fs.rmSync(path.join(symCase.runDir, 'basis/BASIS.md'));
+  fs.mkdirSync(path.join(symCase.runDir, 'basis/BASIS.md'));
+  assert.equal(pendingHitl(symCase.runDir, symState), null);
+  assert.equal(expectedPendingHitl(symCase.runDir, symState), null);
+  // 7b: escaping symlink outside runDir
+  fs.rmdirSync(path.join(symCase.runDir, 'basis/BASIS.md'));
+  const outsideFile = path.join(path.dirname(symCase.runDir), 'outside-basis.md');
+  fs.writeFileSync(outsideFile, '# outside\n', 'utf8');
+  fs.symlinkSync(outsideFile, path.join(symCase.runDir, 'basis/BASIS.md'));
+  assert.equal(pendingHitl(symCase.runDir, symState), null);
+  assert.equal(expectedPendingHitl(symCase.runDir, symState), null);
 });
