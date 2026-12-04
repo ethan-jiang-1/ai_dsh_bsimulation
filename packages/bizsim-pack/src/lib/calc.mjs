@@ -44,7 +44,7 @@ const DOMAIN_CHECKS = {
   },
   'calc.cac.v1': (args) => {
     if (args.spend < 0) return 'parameter spend must be >= 0';
-    if (args.customers < 0) return 'parameter customers must be > 0';
+    if (args.customers <= 0) return 'parameter customers must be > 0';
     return null;
   },
   'calc.ltv.v1': (args) => {
@@ -55,12 +55,12 @@ const DOMAIN_CHECKS = {
   },
   'calc.runway.v1': (args) => {
     if (args.cash < 0) return 'parameter cash must be >= 0';
-    if (args.monthly_burn < 0) return 'parameter monthly_burn must be > 0';
+    if (args.monthly_burn <= 0) return 'parameter monthly_burn must be > 0';
     return null;
   },
   'calc.human_efficiency.v1': (args) => {
     if (args.revenue < 0) return 'parameter revenue must be >= 0';
-    if (args.headcount < 0) return 'parameter headcount must be > 0';
+    if (args.headcount <= 0) return 'parameter headcount must be > 0';
     return null;
   },
 };

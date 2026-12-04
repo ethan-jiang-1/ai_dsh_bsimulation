@@ -36,10 +36,11 @@ test('an unknown ref, missing/extra parameter, or non-finite value throws', () =
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 1 }), /missing parameter/);
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 1, monthly_burn: 1, extra: 1 }), /unknown parameter/);
   assert.throws(() => computeMetric('calc.runway.v1', { cash: 'n/a', monthly_burn: 1 }), /not numeric/);
-  assert.throws(() => computeMetric('calc.runway.v1', { cash: 1, monthly_burn: 0 }), /finite value/);
+  assert.throws(() => computeMetric('calc.revenue.v1', { customers: 1e308, arpu: 10 }), /finite value/);
   assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 200000000 }), /missing parameter/);
   assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 'n/a', headcount: 800 }), /not numeric/);
-  assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 200000000, headcount: 0 }), /finite value/);
+  assert.throws(() => computeMetric('calc.runway.v1', { cash: 1, monthly_burn: 0 }), /monthly_burn must be > 0/);
+  assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 200000000, headcount: 0 }), /headcount must be > 0/);
 });
 
 test('numericBasisValues skips rules, statements, and gaps', () => {
@@ -208,4 +209,17 @@ test('computeMetric rejects mismatched input unit scales and non-object paramete
     /mismatched input unit scales/,
   );
   assert.throws(() => computeMetric('calc.runway.v1', []), /parameters must be an object/);
+});
+
+// BUG-467 regression
+test('computeMetric rejects zero denominators with must be > 0 while allowing zero numerators', () => {
+  assert.throws(() => computeMetric('calc.cac.v1', { spend: 100, customers: 0 }), /parameter customers must be > 0/);
+  assert.throws(() => computeMetric('calc.runway.v1', { cash: 100, monthly_burn: 0 }), /parameter monthly_burn must be > 0/);
+  assert.throws(() => computeMetric('calc.human_efficiency.v1', { revenue: 100, headcount: 0 }), /parameter headcount must be > 0/);
+
+  // Boundary: zero numerators and calc.revenue.v1 customers=0 stay valid.
+  assert.equal(computeMetric('calc.cac.v1', { spend: 0, customers: 4 }).value, 0);
+  assert.equal(computeMetric('calc.runway.v1', { cash: 0, monthly_burn: 10 }).value, 0);
+  assert.equal(computeMetric('calc.human_efficiency.v1', { revenue: 0, headcount: 10 }).value, 0);
+  assert.equal(computeMetric('calc.revenue.v1', { customers: 0, arpu: 10 }).value, 0);
 });
