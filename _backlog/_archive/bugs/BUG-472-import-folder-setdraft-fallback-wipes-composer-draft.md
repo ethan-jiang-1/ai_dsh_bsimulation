@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cockpit-composer-and-intake-ui
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:5607d517-2ad8-4de5-9321-dc74f2bfca34
+review_note: backlog:prove-red BUG RED then GREEN; archived in 2026-12-04-fix-cockpit-composer-and-intake-ui
 ---
 
 # BUG-472: insertReferenceIntoComposer falls back to setDraft and wipes user prompt when insertText returns false
@@ -57,28 +61,58 @@ console.log("finalDraft=", JSON.stringify(draft));
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: DSH 输入区与空白页引导在窄视口、工作区状态及草稿保护下保持布局与状态一致性。
+- 同组: BUG-448
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-intake-concierge.spec.mjs :: importFolderForSession preserves composer draft when insertText returns false
+- 边界保持绿色: `insertText` 返回 `true` 时正常插入相对路径；仅提供 `setDraft` 的无 `insertText` 轻量环境仍写入草稿且永不自动提交。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="importFolderForSession preserves composer draft when insertText returns false" tests/contracts/cockpit-intake-concierge.spec.mjs` -> AssertionError (`must never overwrite user draft with setDraft when insertText returns false`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-472-import-folder-setdraft-fallback-wipes-composer-draft`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+@@ -187,22 +146,17 @@ function setSessionState(sessionId, next) {
+ }
+ 
+ function insertReferenceIntoComposer(inputActions, refLine) {
+-  if (!inputActions || !refLine) return false;
++  if (!inputActions || !refLine) return;
+   if (typeof inputActions.insertText === 'function') {
+     if (typeof inputActions.captureInsertion === 'function') {
+       var span = inputActions.captureInsertion();
+-      if (span && inputActions.insertText(refLine, span) !== false) return true;
+-      // insertText refused (locked phase or stale draft revision): preserve user draft instead of calling setDraft.
+-      return false;
++      if (span && inputActions.insertText(refLine, span) !== false) return;
++    } else if (inputActions.insertText.length <= 1) {
++      inputActions.insertText(refLine);
++      return;
+     }
+-    if (inputActions.insertText.length <= 1) {
+-      return inputActions.insertText(refLine) !== false;
+-    }
+-    return false;
+   }
+   if (typeof inputActions.setDraft === 'function') {
+     inputActions.setDraft(refLine);
+-    return true;
+   }
+-  return false;
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 代码: `packages/bizsim-pack/src/client/surfaces/intake-actions.mjs` (`insertReferenceIntoComposer`)
+- 回归测试: `tests/contracts/cockpit-intake-concierge.spec.mjs`
+- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- 同类位置检查: `QuickstartDock` 模板动作仅在 `!hasDraft` 时显示，不存在覆盖非空草稿路径。

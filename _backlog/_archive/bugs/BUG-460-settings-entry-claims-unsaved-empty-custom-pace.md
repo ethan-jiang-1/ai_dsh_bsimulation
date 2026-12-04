@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-cockpit-composer-and-intake-ui
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:5607d517-2ad8-4de5-9321-dc74f2bfca34
+review_note: backlog:prove-red BUG RED then GREEN; archived in 2026-12-04-fix-cockpit-composer-and-intake-ui
 ---
 
 # BUG-460: SettingsTab 选择 custom 未填文本未落盘时，SettingsEntry 已提前在输入框显示“设置 · 自定义”而磁盘仍为 auto
@@ -36,28 +40,44 @@ console.log(settingsEntryLabel(t, { settings: { pace: "custom", pace_text: "" },
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: DSH 输入区与空白页引导在窄视口、工作区状态及草稿保护下保持布局与状态一致性。
+- 同组: BUG-448
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-settings-client.spec.mjs :: settingsEntryLabel falls back to persisted or auto pace while custom draft text is empty
+- 边界保持绿色: 当 `pace === 'custom'` 且 `pace_text` 非空（已填写要求）时，正常显示 `设置 · 自定义`。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="settingsEntryLabel falls back to persisted or auto pace while custom draft text is empty" tests/contracts/cockpit-settings-client.spec.mjs` -> AssertionError (`'Settings · Custom' !== 'Settings · Auto'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-460-settings-entry-claims-unsaved-empty-custom-pace`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/settings.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/settings.mjs
+@@ -27,13 +27,6 @@ import { fill, tr } from '../style.mjs';
+       if (view.saveError) return base;
+       var pace = view.settings.pace;
+       if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
+-      if (pace === 'custom' && String(view.settings.pace_text || '').trim() === '') {
+-        var persistedPace = view.persisted && view.persisted.pace;
+-        var persistedText = view.persisted ? String(view.persisted.pace_text || '').trim() : '';
+-        pace = SETTINGS_PACE_VALUES.indexOf(persistedPace) >= 0 && !(persistedPace === 'custom' && persistedText === '')
+-          ? persistedPace
+-          : 'auto';
+-      }
+       return fill(tr(t, 'settings.entryWith'), {
+         entry: base,
+         pace: tr(t, 'settings.pace.' + pace),
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- 代码: `packages/bizsim-pack/src/client/surfaces/settings.mjs` (`settingsEntryLabel`), `packages/bizsim-pack/src/client/settings.mjs` (`settingsSnapshot` 导出 `persisted`)
+- 回归测试: `tests/contracts/cockpit-settings-client.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`
+- OpenSpec fix change: `openspec/changes/fix-cockpit-composer-and-intake-ui/` (commit `127005ba`)
+- 同类位置检查: `evidence` 与 `output` 分组不渲染到输入框标签；`settingsForSave` 已有同构回退逻辑。
