@@ -1,4 +1,8 @@
+import path from 'node:path';
+import { SHELL_TOOLS } from '../host/trace-log.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.mjs';
 import { readJsonObject } from '../lib/read.mjs';
+import { expandHome } from '../lib/setup-record.mjs';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
@@ -17,9 +21,18 @@ const SHELL_ALLOW = [
   /^(?:\.\/)?bin\/bsim(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/,
   /^bsim(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/,
   /^node[ \t]+(?:\.\/)?bin\/bsim\.mjs(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/,
-  /^node[ \t]+(?![-])[A-Za-z0-9_.~/@:-]*\/scripts\/bsim\/cli\.mjs(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/,
 ];
+const NODE_CLI_ALLOW = /^node[ \t]+((?![-])[A-Za-z0-9_.~/@:-]*\/scripts\/bsim\/cli\.mjs)(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/;
 const SHELL_CHAIN = /[\u0000-\u0008\u000a-\u001f\u007f;|&`<>$]/;
+
+function isAllowedShellCli(runDir, command) {
+  if (SHELL_ALLOW.some((pattern) => pattern.test(command))) return true;
+  const match = NODE_CLI_ALLOW.exec(command);
+  if (!match) return false;
+  const resolvedScript = canonicalPath(path.resolve(runDir, expandHome(match[1])));
+  const realPackCli = canonicalPath(path.join(packRoot(), 'scripts/bsim/cli.mjs'));
+  return resolvedScript === realPackCli;
+}
 
 /** The restricted/secret source a readable ledger declares, or null. */
 function restrictedSourceOf(runDir) {
@@ -37,15 +50,23 @@ function restrictedSourceOf(runDir) {
  * still call `bsim`.
  */
 export function shellEgressDecision(runDir, toolName, args = {}) {
-  if (toolName !== 'bash') return null;
+  if (!SHELL_TOOLS.has(toolName)) return null;
   const blocked = restrictedSourceOf(runDir);
   if (!blocked) return null;
   const label = `${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}`;
+  if (args?.workdir !== undefined && args?.workdir !== null && args?.workdir !== '') {
+    const resolvedWorkdir = typeof args.workdir === 'string'
+      ? canonicalPath(path.resolve(runDir, args.workdir))
+      : null;
+    if (!resolvedWorkdir || resolvedWorkdir !== canonicalPath(runDir)) {
+      return { kind: 'deny', reason: `shell access denied: ${label}; shell workdir escapes run directory` };
+    }
+  }
   const command = typeof args?.command === 'string' ? args.command.trim() : '';
   if (SHELL_CHAIN.test(command)) {
     return { kind: 'deny', reason: `shell access denied: ${label}; shell chaining or substitution is not allowed` };
   }
-  if (command !== '' && SHELL_ALLOW.some((pattern) => pattern.test(command))) return null;
+  if (command !== '' && isAllowedShellCli(runDir, command)) return null;
   return { kind: 'deny', reason: `shell access denied: ${label}; only the case CLI (./bin/bsim) may run` };
 }
 
@@ -71,6 +92,19 @@ export function webEgressDecision(runDir, toolName, args = {}) {
   if (!WEB_TOOLS.has(toolName)) return null;
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
 
+  const ledgerRes = readJsonObject(runDir, 'basis/sources.json');
+  if (ledgerRes.status === 'escaped' || ledgerRes.status === 'corrupt') {
+    return { kind: 'deny', reason: `web access denied: the source ledger is unreadable (${ledgerRes.error?.message ?? ledgerRes.status})` };
+  }
+  const ledgerSources = ledgerRes.ok && Array.isArray(ledgerRes.value?.sources) ? ledgerRes.value.sources : null;
+  const blocked = ledgerSources?.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret');
+  if (blocked) {
+    return {
+      kind: 'deny',
+      reason: `web access denied: ${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}; remove/exclude it or start a new run`,
+    };
+  }
+
   const stateRes = readJsonObject(runDir, 'state.json');
   if (stateRes.status === 'escaped' || stateRes.status === 'corrupt') {
     return { kind: 'deny', reason: `web access denied: state.json is ${stateRes.status}` };
@@ -79,21 +113,11 @@ export function webEgressDecision(runDir, toolName, args = {}) {
   const state = stateRes.value;
   if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) return null;
 
-  const ledgerRes = readJsonObject(runDir, 'basis/sources.json');
   if (!ledgerRes.ok) {
     return { kind: 'deny', reason: `web access denied: the v2+ source ledger is unreadable (${ledgerRes.error.message})` };
   }
-  const ledger = ledgerRes.value;
-  const sources = Array.isArray(ledger?.sources) ? ledger.sources : null;
-  if (!sources) {
+  if (!ledgerSources) {
     return { kind: 'deny', reason: 'web access denied: the v2+ source ledger has no sources array' };
-  }
-  const blocked = sources.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret');
-  if (blocked) {
-    return {
-      kind: 'deny',
-      reason: `web access denied: ${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}; remove/exclude it or start a new run`,
-    };
   }
   if (toolName === 'web_search') {
     return { kind: 'deny', reason: 'web access denied: governed research v1 is fetch-only; add exact URLs to research/plan.json' };

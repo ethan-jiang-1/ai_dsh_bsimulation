@@ -73,7 +73,7 @@ export function isHomeFishingBash(command, { homeRoot, allowedRoots = [] } = {})
 }
 export const BSIM_CLI_INVOCATION_RE = /(?:^|&&|;)\s*node\s+["']?[^"'\s]*dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs["']?\s/;
 const SLEEP_POLL_RE = /\bsleep\s+\d+(?:\.\d+)?\b/;
-const SHELL_TOOLS = new Set(['bash', 'pwsh']);
+export const SHELL_TOOLS = new Set(['bash', 'pwsh']);
 const SHELL_EXIT_CODE_RE = /\n\[exit code: (\d+)\]$/;
 const SHELL_SIGNAL_RE = /\n\[killed by signal: ([^\]]+)\]$/;
 const SHELL_TIMEOUT_RE = /\n\[timed out after (\d+ms)\]/;
