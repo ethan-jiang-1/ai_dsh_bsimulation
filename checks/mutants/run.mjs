@@ -422,9 +422,11 @@ export const MUTANTS = [
     id: 'M43',
     name: 'charts parseEffect concatenates unrelated digits in prose',
     file: 'packages/bizsim-pack/src/client/surfaces/charts.mjs',
-    from: `  var match = normalized.match(/^([+-]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:%|pp|bp|x|×|k|m|b|\\u4e07|\\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+    from: `  var match = normalized.match(/^([+\\-\\u00b1]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:(k|m|b|\\u4e07|\\u4ebf)(?=$|[\\s/$€£¥%\\u5143])(?:\\u5143)?\\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
   if (!match) return null;
-  var num = Number((match[1] || '') + match[2]);`,
+  var sign = match[1] === '-' ? '-' : '';
+  var mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1) : 1;
+  var num = Number(sign + match[2]) * mult;`,
     to: `  var digits = normalized.replace(/[^0-9.+-]/g, '');
   if (!digits) return null;
   var num = Number(digits);`,
