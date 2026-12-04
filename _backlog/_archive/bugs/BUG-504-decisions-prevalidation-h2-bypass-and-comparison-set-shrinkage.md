@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-decisions-phase-and-comparison-set
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Independent PASS by e20a4bd5 on 40a3d860: pre-validation H2 guard, multi-member set shrinkage block, and candidate flag scoping; 62+104 PASS + verify:fast + backlog:prove-red RED->GREEN x2
 ---
 
 # BUG-504: decisions/ledger allows H2 candidate_disposition at reviewed before review_route and silently shrinks comparisonSet
