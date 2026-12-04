@@ -252,6 +252,16 @@ test('WhatIf driverBounds aligns min and max on an exact step grid containing ba
   assert.ok(tinyBurn1 && tinyBurn1.min > 0, `tiny burn 0.001 min must be > 0 (got ${tinyBurn1?.min})`);
   assert.ok(tinyBurn5 && tinyBurn5.min > 0, `tiny burn 0.005 min must be > 0 (got ${tinyBurn5?.min})`);
   assert.ok(evaluateWhatIf(studio, { 'B-BURN-TINY1': tinyBurn1.min }).some((m) => m.metric_id === 'M-RUNWAY-T1'));
+
+  const microStudio = {
+    basis: { items: [{ id: 'B-MICRO', label: 'Micro Cash' }, { id: 'B-MICRO2', label: 'Micro Burn' }] },
+    model: {
+      numericBasis: { 'B-MICRO': 1e-7, 'B-MICRO2': 1e-8 },
+      derived: [{ id: 'M-MICRO', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-MICRO', monthly_burn: 'B-MICRO2' } }],
+    },
+  };
+  const microDriver = extractWhatIfDrivers(microStudio).find((d) => d.id === 'B-MICRO');
+  assert.ok(microDriver && microDriver.step > 0 && microDriver.max > microDriver.min);
 });
 
 // BUG-455 regression
