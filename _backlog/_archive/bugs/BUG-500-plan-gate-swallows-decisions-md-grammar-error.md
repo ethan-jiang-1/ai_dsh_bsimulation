@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-artifact-grammar-and-gate-fail-closed
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5-77f3-46e7-a1d7-a31e67d32016
+review_note: backlog:prove-red BUG-500 RED then GREEN
 ---
 
 # BUG-500: gates/plan planSubjects silently swallows DECISIONS.md GrammarError reporting missing active candidate instead of ledger corruption

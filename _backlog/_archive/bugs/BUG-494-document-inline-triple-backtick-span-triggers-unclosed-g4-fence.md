@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-artifact-grammar-and-gate-fail-closed
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5-77f3-46e7-a1d7-a31e67d32016
+review_note: backlog:prove-red BUG-494 RED then GREEN; 133/133 grammar/gates/defensive pass
 ---
 
 # BUG-494: document scanStructure misparses single-line inline triple-backtick code span at column 0 as unclosed G4 fence
