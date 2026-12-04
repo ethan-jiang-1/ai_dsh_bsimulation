@@ -9,10 +9,10 @@ the policy owns the admission rule.
 
 ## 1. The host is the skeleton
 
-- **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, strictly read-only submodule — zero edits, patches, untracked files, or unauthorized gitlink bumps.
+- **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, strictly read-only submodule — zero edits, patches, forks, or untracked files; any adjustment requires an explicit, deterministic human instruction and may proceed **only** via clean upstream sync.
 - **Owner:** [distribution/contract](docs/distribution/contract.md) + [distribution spec](openspec/specs/platform/distribution/spec.md) + [host-boundary spec](openspec/specs/platform/host-boundary/spec.md).
-- **Detector:** `pnpm verify` (`vendor` enforces pin, staged gitlink SHA, and clean `vendor/dsh` worktree; `host-boundary` forbids `vendor/dsh` imports; `pack` rejects a package `bin`; `terms` rejects retired vocabulary) and `tools/dev/hooks/pre-commit`.
-- **Anti-pattern:** editing, patching, or leaving dirty/untracked files inside `vendor/dsh/`, a parallel runtime, a copied client bundle, or a second executable entry.
+- **Detector:** `pnpm verify` (`vendor` enforces pin, upstream remote URL, staged gitlink SHA, and clean `vendor/dsh` worktree; `host-boundary` forbids `vendor/dsh` imports; `pack` rejects a package `bin`; `terms` rejects retired vocabulary) and `tools/dev/hooks/pre-commit`.
+- **Anti-pattern:** editing, patching, forking, cherry-picking, or leaving dirty/untracked files inside `vendor/dsh/`, agent-initiated or non-upstream-sync gitlink bumps, a parallel runtime, a copied client bundle, or a second executable entry.
 
 ## 2. One state writer — with an honest limit
 

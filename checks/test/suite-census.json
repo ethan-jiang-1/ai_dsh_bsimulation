@@ -103,7 +103,7 @@
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
-      "tests": 12
+      "tests": 13
     },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
@@ -483,7 +483,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 38
+      "tests": 39
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",

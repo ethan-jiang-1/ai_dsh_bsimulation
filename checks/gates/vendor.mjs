@@ -68,6 +68,17 @@ export function checkVendor(root) {
       errors.push(`submodule HEAD check failed: ${error.message}`);
     }
 
+    if (exists(path.join(root, 'vendor/dsh/.git'))) {
+      try {
+        const originUrl = submoduleGit(path.join(root, 'vendor/dsh'), ['remote', 'get-url', 'origin']);
+        if (originUrl !== manifest.url) {
+          errors.push(`vendor/dsh remote origin ${originUrl} != MANIFEST url ${manifest.url} (vendor/dsh may only sync cleanly with upstream)`);
+        }
+      } catch (error) {
+        errors.push(`submodule remote origin check failed: ${error.message}`);
+      }
+    }
+
     try {
       const dirty = submoduleGit(path.join(root, 'vendor/dsh'), ['status', '--porcelain', '--untracked-files=normal']);
       if (dirty) {

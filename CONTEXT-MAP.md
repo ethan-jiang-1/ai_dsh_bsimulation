@@ -44,7 +44,7 @@ a noun for one object in this repo.
 - "Test green" ≠ quality; L0 green does not prove the simulation is good.
 - "Mounts" ≠ "behaves" ≠ "installs" ≠ "approved".
 - A plugin is not a distribution, and a profile is not a release artifact.
-- `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
+- `vendor/dsh` is a pinned, strictly read-only submodule (a gitlink), not a normal source directory; any adjustment requires an explicit, deterministic human instruction and may proceed **only** via clean upstream sync.
 - `<workspace>/runs/` is product data, not repo documentation; the dev run set
   lives under the gitignored `runtime/default-bsim-workspace/`, so the repo root
   is not a workspace.

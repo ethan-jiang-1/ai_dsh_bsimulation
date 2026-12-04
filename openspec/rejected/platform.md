@@ -9,11 +9,11 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 
 ## Active
 
-### <a id="r-001"></a>R-001 — Patching `vendor/dsh` or tracking a regular copy instead of a read-only submodule
+### <a id="r-001"></a>R-001 — Patching `vendor/dsh`, agent-initiated bumps, or non-upstream-sync changes
 - **Seam**: `host-boundary`
-- **Rejected**: Editing, patching, leaving untracked files inside `vendor/dsh/`, importing `vendor/dsh` internal paths from shipped pack code, or replacing the `160000` gitlink with a tracked source copy.
-- **Why**: Breaks DSH upgradeability, violates the pinned host-skeleton boundary (`CHARTER.md` §1), and lets shipped pack code depend on private host internals that vanish in standalone installs.
-- **Instead**: Keep `vendor/dsh` as a strictly read-only pinned git submodule (`vendor/MANIFEST.json`), import only `peerDependencies` public packages, and record host gaps in `_backlog/issues/` + `openspec/triggers.md`.
+- **Rejected**: Editing, patching, forking, cherry-picking, leaving untracked files inside `vendor/dsh/`, importing `vendor/dsh` internal paths from shipped pack code, replacing the `160000` gitlink with a tracked source copy, or adjusting the `vendor/dsh` pin without an explicit, deterministic human instruction or via anything other than clean upstream sync.
+- **Why**: Breaks DSH upgradeability, violates the pinned host-skeleton boundary (`CHARTER.md` §1), introduces untracked fork drift, and lets shipped pack code depend on private host internals that vanish in standalone installs.
+- **Instead**: Keep `vendor/dsh` as a strictly read-only pinned git submodule (`vendor/MANIFEST.json`) tracking upstream; import only `peerDependencies` public packages; record host gaps in `_backlog/issues/` + `openspec/triggers.md`. Adjust `vendor/dsh` **only** upon an explicit, deterministic human instruction and **only** via clean upstream sync.
 - **Reopen when**: never: core host-skeleton invariant (`CHARTER.md` §1).
 - **Origin**: `2026-10-22-host-boundary-vendor-mode`, `CHARTER.md` (Legacy: D1, D111)
 

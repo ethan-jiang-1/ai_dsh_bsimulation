@@ -294,6 +294,23 @@ test('checkVendor fails when staged vendor/dsh gitlink SHA differs from MANIFEST
   }
 });
 
+test('checkVendor fails when vendor/dsh remote origin differs from MANIFEST url', async () => {
+  const os = await import('node:os');
+  const { tmp, superDir, upstreamDir } = createTempVendorRepo(os, root);
+  try {
+    assert.equal(checkVendor(superDir).ok, true);
+    const forkDir = path.join(tmp, 'fork-upstream');
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['remote', 'set-url', 'origin', forkDir]);
+    const result = checkVendor(superDir);
+    assert.equal(result.ok, false, 'swapped submodule remote origin must fail checkVendor');
+    assert.match(result.errors.join('; '), /vendor\/dsh remote origin .* != MANIFEST url/i);
+    gitCmd(path.join(superDir, 'vendor/dsh'), ['remote', 'set-url', 'origin', upstreamDir]);
+    assert.equal(checkVendor(superDir).ok, true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('pre-commit hook refuses staged vendor/dsh gitlink and dirty vendor/dsh worktree', async () => {
   const os = await import('node:os');
   const { tmp, superDir, sha1, sha2 } = createTempVendorRepo(os, root);

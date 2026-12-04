@@ -17,7 +17,7 @@
 
 ## Decisions
 
-<!-- Concrete mechanism choices and native DSH seams/slots used (never edit vendor/dsh) -->
+<!-- Concrete mechanism choices and native DSH seams/slots used (iron law: never edit/patch/fork vendor/dsh; pin adjustments require explicit human instruction + upstream sync only) -->
 
 ## Alternatives
 

@@ -219,6 +219,23 @@ test('the charter is routed and every policy is linked from it', () => {
   assert.doesNotMatch(firstRead, /_backlog\/research/, 'review snapshots are history, not first reads');
 });
 
+test('vendor/dsh iron law (read-only + explicit human instruction + upstream sync only) stays intact across core carriers', () => {
+  const carriers = [
+    'AGENTS.md',
+    'CHARTER.md',
+    'vendor/README.md',
+    'openspec/rejected/platform.md',
+    'openspec/policies/human-decision-boundaries.md',
+  ];
+  for (const rel of carriers) {
+    const text = read(rel).replace(/\s+/g, ' ');
+    assert.match(text, /vendor\/dsh/i, `${rel} must name vendor/dsh`);
+    assert.match(text, /read-only|never edit|zero edits|strictly read-only/i, `${rel} must forbid editing/patching vendor/dsh`);
+    assert.match(text, /explicit[^.]{0,40}human/i, `${rel} must require explicit human instruction to adjust vendor/dsh`);
+    assert.match(text, /upstream sync/i, `${rel} must restrict vendor/dsh adjustments to upstream sync only`);
+  }
+});
+
 test('the only status anchor resolves', () => {
   assert.match(read('README.md'), /^## Status$/m, 'README must carry the ## Status heading');
   assert.match(read('AGENTS.md'), /README\.md#status/, 'AGENTS must link the status anchor');

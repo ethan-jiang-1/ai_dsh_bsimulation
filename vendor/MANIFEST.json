@@ -16,5 +16,5 @@
   ],
   "added_at": "2026-10-21T16:55:00+08:00",
   "init": "git submodule update --init --recursive",
-  "notes": "vendor/dsh is a gitlink (mode 160000), not tracked source files. Do not edit the submodule."
+  "notes": "vendor/dsh is a strictly read-only gitlink (mode 160000), not tracked source files. Never edit/patch/fork the submodule; adjust only upon explicit, deterministic human instruction and only via clean upstream sync."
 }

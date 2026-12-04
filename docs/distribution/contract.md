@@ -95,11 +95,11 @@ condition that retires it.
 
 - A profile is a composition, not an isolation boundary; the same `$DSH_HOME`
   shares sessions, the workspace registry and credentials across profiles.
-- We do not fork DSH. A decision that requires editing `vendor/dsh` is a host
-  feature request, not a distribution decision.
+- We do not fork, patch, or cherry-pick DSH. A decision that requires editing `vendor/dsh` is a host
+  feature request recorded in `_backlog/issues/`, not a distribution decision.
 - We do not ship a Desktop app, a second launcher, a second installer, or a
   second updater.
-- Distribution behavior is verified against the pinned `dsh-v0.2.1-rc.5` host (`vendor/MANIFEST.json`, including `reviewedUpgradeGuides` checked by `pnpm verify`); a vendor bump is a separate protected change.
+- Distribution behavior is verified against the pinned `dsh-v0.2.1-rc.5` host (`vendor/MANIFEST.json`, including `reviewedUpgradeGuides` checked by `pnpm verify`); any adjustment to `vendor/dsh` requires an explicit, deterministic human instruction (`class: protected`) and may proceed **only** via clean upstream sync.
 
 ## See also
 
