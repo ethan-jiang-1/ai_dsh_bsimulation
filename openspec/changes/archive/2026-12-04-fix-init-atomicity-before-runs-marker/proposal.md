@@ -12,7 +12,7 @@ Running `bsim init --question "## Not a valid question"` on a clean workspace ex
 
 ## What Changes
 
-- Validate rendered `RUN.md` question structure (`validateRunMdText`) in `packages/bizsim-pack/src/lib/init.mjs` before creating `runs/`.
+- Validate rendered `RUN.md` question structure (`renderValidatedRunMd`) in `packages/bizsim-pack/src/lib/init.mjs` before creating `runs/`.
 - Defer `ensureRunsDir` + `writeRunSetMarker` in `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs` until `initRun` succeeds when `runs/` did not pre-exist (preserving pre-existing symlinked-marker guards).
 - Add regression test in `tests/cli/init-workspace.e2e.mjs`.
 - 明确不做：不改变已存在 `runs/` 目录的错误处理与 symlink 拒收行为。

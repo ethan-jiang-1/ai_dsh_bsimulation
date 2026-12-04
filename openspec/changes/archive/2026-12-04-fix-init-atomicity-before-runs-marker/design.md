@@ -11,7 +11,7 @@ Pure CLI + domain init path (`lifecycle.mjs` + `init.mjs`). Conforms to `platfor
 
 ## Decisions
 
-1. Extract `assertRenderableRunMd(template, state, question)` in `init.mjs` and invoke it before `fs.mkdirSync(parent, { recursive: true })` (reused by `writeRunMd` so validation logic lives in one place).
+1. Extract `renderValidatedRunMd(template, state, question)` in `init.mjs` and invoke it before `fs.mkdirSync(parent, { recursive: true })` (reused by `writeRunMd` so validation logic lives in one place).
 2. In `lifecycle.mjs`, check `runsExisted = fs.existsSync(runs)`; run `ensureRunsDir`/`writeRunSetMarker` before `initRun` if `runsExisted` (preserving symlink refusal on pre-existing bootstrap files) and after `initRun` if `!runsExisted`.
 
 ## Alternatives
