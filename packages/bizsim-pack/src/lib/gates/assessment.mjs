@@ -3,7 +3,7 @@ import { decisionRows } from '../ledger.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
-import { parseDocument } from '../document.mjs';
+import { assertStructuralClean, parseDocument } from '../document.mjs';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
 const SETTLED = ['accepted', 'revised'];
@@ -11,6 +11,7 @@ const SETTLED = ['accepted', 'revised'];
 /** Parse the D-* decision register table with its column headers intact. */
 function decisionRegisterTable(text) {
   const doc = parseDocument(text);
+  assertStructuralClean(doc);
   const tables = [
     ...(doc.documentTables ?? []),
     ...doc.sections.flatMap((section) => section.tables),
