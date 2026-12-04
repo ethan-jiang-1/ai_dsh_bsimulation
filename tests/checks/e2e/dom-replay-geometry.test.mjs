@@ -45,3 +45,19 @@ test('evaluateComposerGeometry catches BUG-434 pace menu clipping outside 390px 
   assert.equal(res.ok, false);
   assert.ok(res.problems.some((p) => /clips right viewport/i.test(p)), `expected right-clip problem, got ${JSON.stringify(res.problems)}`);
 });
+
+test('evaluateComposerGeometry rejects collapsed card and missing pace menu', () => {
+  const collapsed = evaluateComposerGeometry({
+    viewportWidth: 390,
+    card: { clientWidth: 0, scrollWidth: 0 },
+    buttons: [
+      { label: '+', left: 0, right: 20, top: 0, bottom: 20, width: 20, height: 20 },
+      { label: 'a', left: 30, right: 60, top: 0, bottom: 20, width: 30, height: 20 },
+      { label: 'b', left: 70, right: 110, top: 0, bottom: 20, width: 40, height: 20 },
+    ],
+    menu: null,
+  });
+  assert.equal(collapsed.ok, false);
+  assert.ok(collapsed.problems.some((p) => /collapsed/i.test(p)), JSON.stringify(collapsed.problems));
+  assert.ok(collapsed.problems.some((p) => /pace menu did not mount/i.test(p)), JSON.stringify(collapsed.problems));
+});

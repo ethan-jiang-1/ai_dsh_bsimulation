@@ -20,9 +20,6 @@ import { createRequire } from 'node:module';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { decisionDocument as studioDecisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
-import { QuickstartDock } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
-import { ImportFolderEntry } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
-import { SettingsEntry } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { CockpitShell, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
@@ -582,14 +579,19 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, re
  * Exported so policy tests under `tests/checks/e2e/` can prove red on injected
  * overlap, overflow, and viewport-clipping fixtures without launching Chrome.
  */
-export function evaluateComposerGeometry({ card, buttons = [], menu = null, viewportWidth = 390 } = {}) {
+export function evaluateComposerGeometry({ card, buttons = [], menu = null, viewportWidth = 390, requireMenu = true } = {}) {
   const problems = [];
   if (!card || typeof card.clientWidth !== 'number' || typeof card.scrollWidth !== 'number') {
     problems.push('missing composer card dimensions');
-  } else if (card.clientWidth > 10 && card.scrollWidth > card.clientWidth + 2) {
+  } else if (card.clientWidth <= 10) {
+    problems.push(`composer card collapsed: clientWidth=${card.clientWidth}`);
+  } else if (card.scrollWidth > card.clientWidth + 2) {
     problems.push(`composer card overflows horizontally: scrollWidth=${card.scrollWidth} > clientWidth=${card.clientWidth}`);
   }
   const visible = buttons.filter((b) => b && b.width > 1 && b.height > 1);
+  if (visible.length < 3) {
+    problems.push(`expected >= 3 visible toolbar buttons, got ${visible.length}`);
+  }
   for (let i = 0; i < visible.length; i += 1) {
     for (let j = i + 1; j < visible.length; j += 1) {
       const a = visible[i];
@@ -603,7 +605,9 @@ export function evaluateComposerGeometry({ card, buttons = [], menu = null, view
       }
     }
   }
-  if (menu) {
+  if (!menu) {
+    if (requireMenu) problems.push('pace menu did not mount after clicking .bsim-pace-toggle');
+  } else {
     if (menu.left < -1) problems.push(`pace menu clips left viewport edge: left=${menu.left}`);
     if (menu.right > viewportWidth + 1) {
       problems.push(`pace menu clips right viewport edge: right=${menu.right} > viewportWidth=${viewportWidth}`);
@@ -613,53 +617,15 @@ export function evaluateComposerGeometry({ card, buttons = [], menu = null, view
 }
 
 /**
- * Render BizSim's composer slots (`QuickstartDock`, `ImportFolderEntry`,
- * `SettingsEntry` with `.bsim-pace-menu` open) inside a 390x820 DSH-shaped
- * `[data-composer-card]` and assert zero horizontal overflow, pairwise zero
- * button overlap (BUG-433), and popover containment inside 390px (BUG-434).
+ * Mount the real shipped client bundle's composer slots (`QuickstartDock`,
+ * `ImportFolderEntry`, `SettingsEntry`) interactively in a 390x820 DSH-shaped
+ * `[data-composer-card]` (with `display:contents` on `[data-slot="conversation.input.left"]`
+ * matching real `vendor/dsh` `scoped-slots.tsx`), click `.bsim-pace-toggle` so
+ * `SettingsEntry.shouldFlipMenuEnd()` executes live, and assert zero overflow,
+ * pairwise zero button overlap (BUG-433), and popover containment (BUG-434).
  */
-async function composerNarrow390Replay({ React, css, renderToStaticMarkup, t, renderView }) {
-  const dockNode = React.createElement(QuickstartDock, {
-    t,
-    sessionId: 'sess-narrow-390',
-    cwd: '/fixture/ws',
-    session: {
-      sessionId: 'sess-narrow-390',
-      cwd: '/fixture/ws',
-      blank: true,
-      projectionValues: { agentPreset: 'lead' },
-    },
-    input: { draft: '' },
-    inputActions: { setDraft: () => {} },
-    onImportFolder: () => {},
-    onOpenCases: () => {},
-  });
-  const importNode = React.createElement(ImportFolderEntry, {
-    t,
-    sessionId: 'sess-narrow-390',
-    cwd: '/fixture/ws',
-    session: { sessionId: 'sess-narrow-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } },
-    onImportFolder: () => {},
-  });
-  const settingsNode = React.createElement(SettingsEntry, {
-    t,
-    label: t('settings.entry'),
-    title: t('settings.title'),
-    locale: active,
-    open: () => {},
-    sessionId: 'sess-narrow-390',
-    useSessions: (select) => select({ byId: { 'sess-narrow-390': { cwd: '/fixture/ws' } } }),
-  });
-  const dockHtml = dockNode ? renderToStaticMarkup(dockNode) : '';
-  const importHtml = importNode ? renderToStaticMarkup(importNode) : '';
-  const settingsHtml = settingsNode ? renderToStaticMarkup(settingsNode) : '';
-  const paceMenuHtml = `<div class="bsim-pace-menu bsim-pace-menu--end" role="menu">
-    <button type="button" class="bsim-button bsim-pace-item--active">${t('settings.pace.auto')}</button>
-    <button type="button" class="bsim-button">${t('settings.pace.fast')}</button>
-    <button type="button" class="bsim-button">${t('settings.pace.medium')}</button>
-    <button type="button" class="bsim-button">${t('settings.pace.slow')}</button>
-  </div>`;
-
+async function composerNarrow390Replay({ css, renderView }) {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
 .dsh-shell-390 { width: 390px; padding: 16px 12px; box-sizing: border-box; }
 [data-composer-card] { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px; background: var(--dsw-alias-bg-layer-1); }
@@ -668,37 +634,115 @@ async function composerNarrow390Replay({ React, css, renderToStaticMarkup, t, re
 </style></head><body>
 <div class="dsh-shell-390">
   <div data-composer-card>
-    <div data-slot="conversation.input.dock">${dockHtml}</div>
+    <div data-slot="conversation.input.dock" id="slot-dock"></div>
     <div class="dsh-tools-row">
       <button type="button" class="dsh-native-btn">+</button>
       <button type="button" class="dsh-native-btn">${active === 'zh' ? '完全权限' : 'Full access'}</button>
-      <div data-slot="conversation.input.left" style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
-        ${importHtml}
-        <span class="bsim-entry-split">${settingsHtml}${paceMenuHtml}</span>
-      </div>
+      <div data-slot="conversation.input.left" id="slot-left" style="display:contents"></div>
     </div>
   </div>
 </div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
 <script>
 (function () {
+  var React = window.React;
   var pageErrors = [];
   window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
-  var card = document.querySelector('[data-composer-card]');
-  var tools = document.querySelector('.dsh-tools-row');
-  var buttons = Array.from(tools.querySelectorAll('button')).filter(function (el) { return !el.closest('.bsim-pace-menu'); }).map(function (el) {
-    var r = el.getBoundingClientRect();
-    return { label: (el.textContent || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
-  });
-  var menuEl = document.querySelector('.bsim-pace-menu');
-  var mr = menuEl ? menuEl.getBoundingClientRect() : null;
-  var payload = {
-    viewportWidth: window.innerWidth,
-    card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
-    buttons: buttons,
-    menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
-    pageErrors: pageErrors
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var dictionaries = null;
+  var dockComp = null;
+  var importComp = null;
+  var settingsComp = null;
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_namespace, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, callback) { return callback(); },
+      register: function (definition, component) {
+        if (definition && definition.id === 'bizsim-quickstart-dock') dockComp = component;
+        if (definition && definition.id === 'bizsim-import-folder-entry') importComp = component;
+        if (definition && definition.id === 'bizsim-settings-entry') settingsComp = component;
+        return function () {};
+      },
+    },
+    sessions: { list: { getSnapshot: function () { return { byId: { 's-390': { id: 's-390', sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } } } }; } } },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {},
   };
-  document.body.setAttribute('data-composer-390', JSON.stringify(payload));
+  window.fetch = function (url) {
+    if (String(url).indexOf('/bizsim/run-settings') >= 0) {
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  var sessionObj = { sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } };
+  var useSessions = function (select) { return select({ byId: { 's-390': sessionObj } }); };
+  if (dockComp) {
+    ReactDOM.createRoot(document.getElementById('slot-dock')).render(React.createElement(dockComp, {
+      sessionId: 's-390',
+      session: sessionObj,
+      cwd: '/fixture/ws',
+      useSessions: useSessions,
+      input: { draft: '' },
+      inputActions: { setDraft: function () {} },
+    }));
+  }
+  ReactDOM.createRoot(document.getElementById('slot-left')).render(React.createElement(React.Fragment, null,
+    importComp ? React.createElement(importComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }) : null,
+    settingsComp ? React.createElement(settingsComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }) : null
+  ));
+
+  var tries = 0;
+  function clickAndMeasure() {
+    tries += 1;
+    var toggle = document.querySelector('.bsim-pace-toggle');
+    if (!toggle) {
+      if (tries < 60) { setTimeout(clickAndMeasure, 25); return; }
+      document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'pace toggle missing', pageErrors: pageErrors }));
+      return;
+    }
+    toggle.click();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var card = document.querySelector('[data-composer-card]');
+        var tools = document.querySelector('.dsh-tools-row');
+        var buttons = Array.from(tools.querySelectorAll('button')).filter(function (el) { return !el.closest('.bsim-pace-menu'); }).map(function (el) {
+          var r = el.getBoundingClientRect();
+          return { label: (el.textContent || el.getAttribute('aria-label') || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+        });
+        var menuEl = document.querySelector('.bsim-pace-menu');
+        var mr = menuEl ? menuEl.getBoundingClientRect() : null;
+        var payload = {
+          viewportWidth: window.innerWidth,
+          card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
+          buttons: buttons,
+          menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
+          pageErrors: pageErrors,
+        };
+        document.body.setAttribute('data-composer-390', JSON.stringify(payload));
+      });
+    });
+  }
+  setTimeout(clickAndMeasure, 60);
 })();
 </script></body></html>`;
 
@@ -713,18 +757,21 @@ async function composerNarrow390Replay({ React, css, renderToStaticMarkup, t, re
     width: 390,
     height: 820,
     waitUntil: "Boolean(document.body && document.body.hasAttribute('data-composer-390'))",
-    waitTimeoutMs: 2500,
+    waitTimeoutMs: 3500,
   });
   const attrMatch = /data-composer-390="([^"]*)"/.exec(view.dom);
   const raw = attrMatch
     ? attrMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     : null;
   const measured = raw ? JSON.parse(raw) : null;
-  const geom = measured ? evaluateComposerGeometry(measured) : { ok: false, problems: ['missing data-composer-390 telemetry'] };
+  const geom = measured && !measured.error
+    ? evaluateComposerGeometry(measured)
+    : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
     toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 3),
+    menuMeasured: Boolean(measured && measured.menu),
     geometryClean: geom.ok,
     noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
   };
@@ -789,7 +836,7 @@ async function run() {
     const docView = await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 });
     const settings = await settingsReplay({ css, expected, renderView });
     const studioNarrow = await studioNarrowReplay({ css, renderToStaticMarkup, t, projection, renderView });
-    const composerNarrow390 = await composerNarrow390Replay({ React, css, renderToStaticMarkup, t, renderView });
+    const composerNarrow390 = await composerNarrow390Replay({ css, renderView });
     return { docView, settings, studioNarrow, composerNarrow390 };
   });
 

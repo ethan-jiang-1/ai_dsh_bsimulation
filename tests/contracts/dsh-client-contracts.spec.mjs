@@ -79,20 +79,6 @@ function collectTsTypeMembers(relPath, typeNames) {
   const targetSet = new Set(typeNames);
   const members = new Map();
 
-  function hasExplicitArityGuard(callNode, svc, method) {
-    let cur = callNode.parent;
-    while (cur) {
-      if (ts.isIfStatement(cur)) {
-        const condText = cur.expression.getText(sf).replace(/\s+/g, '');
-        if (condText.includes(`${svc}.${method}.length<=1`) || condText.includes(`ctx.${svc}.${method}.length<=1`)) {
-          return true;
-        }
-      }
-      cur = cur.parent;
-    }
-    return false;
-  }
-
   function visit(node) {
     if ((ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) && node.name && targetSet.has(node.name.text)) {
       for (const m of node.members ?? []) {
@@ -132,7 +118,12 @@ function findClientBoundaryViolations(fileLabel, sourceText, { primitivesExports
 
   function receiverServiceName(expr) {
     if (ts.isIdentifier(expr) && serviceContracts.has(expr.text)) return expr.text;
-    if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'ctx' && serviceContracts.has(expr.name.text)) {
+    if (
+      ts.isPropertyAccessExpression(expr)
+      && ts.isIdentifier(expr.expression)
+      && ['ctx', 'props', 'scope'].includes(expr.expression.text)
+      && serviceContracts.has(expr.name.text)
+    ) {
       return expr.name.text;
     }
     return null;
@@ -143,7 +134,11 @@ function findClientBoundaryViolations(fileLabel, sourceText, { primitivesExports
     while (cur) {
       if (ts.isIfStatement(cur)) {
         const condText = cur.expression.getText(sf).replace(/\s+/g, '');
-        if (condText.includes(`${svc}.${method}.length<=1`) || condText.includes(`ctx.${svc}.${method}.length<=1`)) {
+        if (
+          condText.includes(`${svc}.${method}.length<=1`)
+          || condText.includes(`ctx.${svc}.${method}.length<=1`)
+          || condText.includes(`props.${svc}.${method}.length<=1`)
+        ) {
           return true;
         }
       }
@@ -229,6 +224,7 @@ const SERVICE_CONTRACTS = new Map([
   ['sidebarRight', collectTsTypeMembers('vendor/dsh/packages/client/ui-sidebar-right/src/client/service.ts', ['SidebarRightController'])],
   ['sidebarRightTabs', collectTsTypeMembers('vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts', ['SidebarRightTabRegistry'])],
   ['commandUi', collectTsTypeMembers('vendor/dsh/packages/client/ui-commands/src/client/service.ts', ['CommandUiRuntime'])],
+  ['shortcuts', collectTsTypeMembers('vendor/dsh/packages/client/shortcuts/src/client/types.ts', ['Shortcuts'])],
   ['uiWorkspace', collectTsTypeMembers('vendor/dsh/packages/client/ui-workspace/src/client/navigation.ts', ['UiWorkspace'])],
 ]);
 
@@ -268,12 +264,16 @@ test('negative controls: AST boundary checker catches nonexistent icon, layout.o
   assert.match(badLayout.join('\n'), /layout\.openMainPanel/);
 
   const badInsertText = findClientBoundaryViolations('synthetic/intake-actions.mjs', `
-    export function insert(inputActions, line) {
+    export function insert(inputActions, props, line) {
       inputActions.insertText(line);
+      props.inputActions.insertText(line);
+      props.sidebarRight.nonexistentPanel();
     }
   `, { primitivesExports: PRIMITIVES_EXPORTS, serviceContracts: SERVICE_CONTRACTS });
-  assert.equal(badInsertText.length, 1, `expected arity error on 1-arg insertText, got ${JSON.stringify(badInsertText)}`);
+  assert.equal(badInsertText.length, 3, `expected 3 violations (bare + props.inputActions + props.sidebarRight), got ${JSON.stringify(badInsertText)}`);
   assert.match(badInsertText[0], /requires >= 2/);
+  assert.match(badInsertText[1], /requires >= 2/);
+  assert.match(badInsertText[2], /sidebarRight\.nonexistentPanel/);
 });
 
 test('host Config schema accepts real DSH credentials and defaultWorkspace config shapes and rejects invalid types', async () => {

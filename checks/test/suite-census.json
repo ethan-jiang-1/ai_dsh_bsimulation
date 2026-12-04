@@ -59,7 +59,7 @@
     },
     "tests/checks/e2e/dom-replay-geometry.test.mjs": {
       "lane": "checks",
-      "tests": 6
+      "tests": 9
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",

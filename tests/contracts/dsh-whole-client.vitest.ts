@@ -12,7 +12,9 @@ import {
 } from '../../vendor/dsh/packages/test-support/client-runtime/src/assembly/index.ts';
 import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/src/index.ts';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
+import { CASES_ID } from '../../packages/bizsim-pack/src/client/constants.mjs';
+import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/src/client/input/facade.ts';
+import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
@@ -401,7 +403,9 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     }) as typeof fetch;
 
     const { mock } = makeWholeClientMock();
+    mock.unary('directoryPicker/pick', () => ok('/external/bp-folder'));
     let client: TestClient | undefined;
+    let inputShell: SessionInputShell | undefined;
     const mountEl = document.createElement('div');
     document.body.appendChild(mountEl);
     let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
@@ -447,78 +451,96 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(paceSettings.evidence).toBeUndefined();
       expect(paceSettings.output).toBeUndefined();
 
-      // Journey 3 (BUG-425 + BUG-427 + BUG-472): Real DSH InputFacade TokenSpan contract + dismissed QuickstartDock still renders folder feedback.
+      // Journey 3 (BUG-425 + BUG-427 + BUG-472 + BUG-546): Real DSH SessionInputShell (InputFacade) + real ctx.uiWorkspace.pickDirectory (RemoteMock) + Quickstart "View sample brief" -> Cases + dismissed QuickstartDock still renders ImportFolderEntry feedback.
       resetIntakeState();
       resetQuickstartState();
-      let composerDraft = 'Keep my existing question\n';
-      const draftRev = 7;
-      const realInputFacade = {
-        captureInsertion: () => ({ start: composerDraft.length, end: composerDraft.length, draftRev }),
-        insertText: (text: string, span: { start: number; end: number; draftRev: number }) => {
-          if (!span || span.draftRev !== draftRev) throw new TypeError("Cannot read properties of undefined (reading 'draftRev')");
-          composerDraft = composerDraft.slice(0, span.start) + text + composerDraft.slice(span.end);
-          return true;
-        },
-        setDraft: (text: string) => {
-          composerDraft = text;
-        },
-      };
+      inputShell = new SessionInputShell({ actx: client.ctx });
+      inputShell.actions.setDraft('Keep my existing question\n');
+      const realInputActions = inputShell.actions;
 
-      const fakePickerCtx = {
-        get: (name: string) => (name === 'uiWorkspace' ? { pickDirectory: async () => '/external/bp-folder' } : ctx.get?.(name)),
-      };
+      // Switch away from Cases first so clicking Quickstart "View sample brief" proves real layout.selectPanel('bizsim-cases').
+      ctx.layout.selectPanel('conversation');
+      await waitForCondition(
+        () => !document.querySelector('.bsim-cases-master'),
+        4000,
+        'return to conversation main panel before Quickstart CTA click',
+      );
+
       root = ReactDOMClient.createRoot(mountEl);
+      const triggerImport = () => importFolderForSession({
+        ctx,
+        sessionId: 'sess-intake-1',
+        workspace: '/ws',
+        inputActions: realInputActions,
+        t,
+      });
       root.render(
-        React.createElement(QuickstartDock, {
-          t,
-          sessionId: 'sess-intake-1',
-          cwd: '/ws',
-          session: {
+        React.createElement(
+          'div',
+          null,
+          React.createElement(QuickstartDock, {
+            t,
             sessionId: 'sess-intake-1',
             cwd: '/ws',
-            blank: true,
-            projectionValues: { agentPreset: 'lead' },
-          },
-          input: { draft: '' },
-          inputActions: realInputFacade,
-          onOpenCases: () => ctx.layout.selectPanel('bizsim-cases'),
-          onImportFolder: () => importFolderForSession({
-            ctx: fakePickerCtx,
-            sessionId: 'sess-intake-1',
-            workspace: '/ws',
-            inputActions: realInputFacade,
-            t,
+            session: {
+              sessionId: 'sess-intake-1',
+              cwd: '/ws',
+              blank: true,
+              projectionValues: { agentPreset: 'lead' },
+            },
+            input: { draft: '' },
+            inputActions: realInputActions,
+            onOpenCases: () => ctx.layout.selectPanel(CASES_ID),
+            onImportFolder: triggerImport,
           }),
-        }),
+          React.createElement(ImportFolderEntry, {
+            t,
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            session: {
+              sessionId: 'sess-intake-1',
+              cwd: '/ws',
+              blank: true,
+              projectionValues: { agentPreset: 'lead' },
+            },
+            onImportFolder: triggerImport,
+          }),
+        ),
       );
-      // Dismiss QuickstartDock first, then trigger folder import directly (BUG-427).
+      // 3a (BUG-546): Click Quickstart "View sample brief" button and verify real DSH layout switches to Cases.
       await waitForCondition(
-        () => Boolean(mountEl.querySelector('button[aria-label]')),
+        () => [...mountEl.querySelectorAll('button')].some((btn) => (btn.textContent ?? '').includes(t('intake.action.sampleBrief'))),
         4000,
-        'QuickstartDock dismiss button mount',
+        'Quickstart View sample brief CTA mount',
       );
-      const dismissBtn = mountEl.querySelector('button[aria-label]') as HTMLButtonElement;
+      const sampleBriefBtn = [...mountEl.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes(t('intake.action.sampleBrief'))) as HTMLButtonElement;
+      sampleBriefBtn.click();
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-cases-master')),
+        4000,
+        'Quickstart View sample brief opens Cases via real layout.selectPanel (BUG-546)',
+      );
+
+      // 3b (BUG-425 + BUG-427 + BUG-472): Dismiss QuickstartDock, then click real ImportFolderEntry button using real ctx.uiWorkspace.pickDirectory + real SessionInputShell.actions.
+      const dismissBtn = mountEl.querySelector('.bsim-intake-strip button[aria-label]') as HTMLButtonElement;
+      expect(dismissBtn).toBeTruthy();
       dismissBtn.click();
       await waitForCondition(
         () => !mountEl.querySelector('.bsim-intake-row'),
         4000,
         'QuickstartDock dismissed',
       );
-      const res = await importFolderForSession({
-        ctx: fakePickerCtx,
-        sessionId: 'sess-intake-1',
-        workspace: '/ws',
-        inputActions: realInputFacade,
-        t,
-      });
-      expect(res.ok).toBe(true);
-      expect(composerDraft).toContain('Keep my existing question');
-      expect(composerDraft).toContain('runs/_inbox-01/manifest.json');
+      const importBtn = mountEl.querySelector('button.bsim-toolbar-entry') as HTMLButtonElement;
+      expect(importBtn).toBeTruthy();
+      importBtn.click();
       await waitForCondition(
         () => Boolean(mountEl.querySelector('.bsim-intake-cue--ready')) && (mountEl.textContent ?? '').includes('bp-folder'),
         4000,
-        'folder import feedback stays visible after QuickstartDock dismiss (BUG-427)',
+        'folder import feedback stays visible after QuickstartDock dismiss via real ImportFolderEntry + RemoteMock (BUG-427)',
       );
+      const liveDraft = inputShell.state.getSnapshot().draft;
+      expect(liveDraft).toContain('Keep my existing question');
+      expect(liveDraft).toContain('runs/_inbox-01/manifest.json');
 
       // Journey 4 (BUG-435 + BUG-547): ExpertToolCard mounts all 4 roles with real ui-primitives SVG icons and resolves open artifact against runPath.
       const openedArtifacts: string[] = [];
@@ -641,6 +663,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
 
       mock.assertNoUnmatched();
     } finally {
+      inputShell?.dispose();
       root?.unmount();
       mountEl.remove();
       await client?.dispose();
