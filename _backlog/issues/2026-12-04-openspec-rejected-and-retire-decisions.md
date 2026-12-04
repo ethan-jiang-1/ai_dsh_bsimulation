@@ -98,3 +98,7 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 - why_this_many: 2 个具有明确前后依赖、独立可落地且审批等级不同的治理变更边界：Change 1（`class: protected`，需 `review: user`）原子建立 `openspec/rejected/` 宪法/6 域首版/新门禁并同步退役 `docs/reference/decisions.md`（避免双源并存窗口）；Change 2（`class: contract`，`skip_specs: true`，触及 `checks/gates/` 需独立 review）在已落地的稳定语料上叠加只读查询面、`_backlog` 提醒、`openspec:new` 事前注入与 `x-schema-rev: 4` 升格/推翻闭环校验。
 - not_split_because: 不把 Change 1 再拆成“新建 `openspec/rejected/`”和“退役 `decisions.md`”，因为两步拆开会人为制造一段双源并存和门禁分裂的脏窗口；不把 Change 2 再按 `_backlog` / `openspec:new` / `openspec:check` 拆成多变更，因为它们共享同一套 `x-schema-rev: 4` 对账契约与单解析器。
 - landing_order: 1/2 `openspec-rejected-constitution-and-migration`（`class: protected`）→ 2/2 `openspec-rejected-workflow-guardrails`（`class: contract`）
+
+## 落地关联
+
+- change: `openspec-rejected-constitution-and-migration` (proposed)
