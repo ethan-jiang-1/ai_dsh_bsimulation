@@ -447,15 +447,15 @@
     },
     "tests/contracts/cockpit-intake-concierge.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 19
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 27
+      "tests": 30
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",

@@ -778,7 +778,8 @@ test('the composer entry names the current pace in both locales', () => {
   assert.equal(label(tzh, { settings: { pace: 'fast' } }), '设置 · 快');
   assert.equal(label(tzh, { settings: { pace: 'medium' } }), '设置 · 中速');
   assert.equal(label(tzh, { settings: { pace: 'slow' } }), '设置 · 慢（尽调）');
-  assert.equal(label(tzh, { settings: { pace: 'custom' } }), '设置 · 自定义');
+  assert.equal(label(tzh, { settings: { pace: 'custom', pace_text: '先看现金流' } }), '设置 · 自定义');
+  assert.equal(label(tzh, { settings: { pace: 'custom', pace_text: '' } }), '设置 · 自动');
   assert.equal(label(tzh, { settings: { pace: 'bogus' } }), '设置', 'a raw token is not rendered');
   assert.equal(zh.exported.settingsEntryLabel(ten, { settings: { pace: 'auto' } }), 'Settings · Auto');
   assert.equal(zh.exported.settingsEntryLabel(ten, { settings: { pace: 'fast' } }), 'Settings · Fast');

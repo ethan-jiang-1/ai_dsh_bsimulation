@@ -30,7 +30,8 @@ import { bump, createGeneration } from './async-guard.mjs';
     }
     export function settingsSnapshot(current) {
       return {
-        loading: current.loading, settings: current.settings, error: current.error, unavailable: current.unavailable,
+        loading: current.loading, settings: current.settings, persisted: current.persisted,
+        error: current.error, unavailable: current.unavailable,
         saving: current.saving, saved: current.saved, saveError: current.saveError,
         localeError: current.localeError,
       };

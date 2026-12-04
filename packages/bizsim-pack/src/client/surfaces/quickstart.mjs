@@ -7,11 +7,13 @@ import { BizSimMark, useDefaultWorkspaceName } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
 import { fill, tr } from '../style.mjs';
 import {
+  clearHeroLeadActive,
   clearIntakeState,
   intakeErrorKey,
   isDshDefaultWorkspacePath,
   readHostDefaultPreset,
   resetIntakeState,
+  setHeroLeadActive,
   setIntakeError,
   setOptionalRemote as setIntakeOptionalRemote,
   subscribeHostDefaultPreset,
@@ -180,26 +182,38 @@ export function QuickstartDock(props) {
   }, []);
 
   var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-  if (!isBlank) return null;
-  var dismissed = Boolean(sid && dismissedBySession[sid]);
-  if (dismissed && !intake && !isDefaultWs) return null;
-  if (view && view.data && view.data.run && !view.data.error) return null;
-
+  var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
+  var isLead = false;
   if (typeof preset === 'string' && preset) {
-    if (preset !== 'lead') return null;
+    isLead = preset === 'lead';
   } else {
     var remote = props.remote || (typeof props.resolveRemote === 'function' ? props.resolveRemote() : null);
     var hostDef = props.hostDefaultPreset !== undefined
       ? props.hostDefaultPreset
       : readHostDefaultPreset(remote);
-    if (hostDef !== 'lead') return null;
+    isLead = hostDef === 'lead';
   }
 
+  React.useEffect(function () {
+    if (!isBlank || hasBoundRun) return undefined;
+    var heroKey = sid || '__hero__';
+    setHeroLeadActive(heroKey, isLead);
+    return function () { clearHeroLeadActive(heroKey); };
+  }, [isBlank, hasBoundRun, sid, isLead]);
+
+  if (!isBlank || hasBoundRun) return null;
+  var dismissed = Boolean(sid && dismissedBySession[sid]);
+  if (dismissed && !intake && !isDefaultWs) return null;
+
+  var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === 'function');
+  var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === 'error');
+  if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
+
   var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
-  if (!canDraft) return null;
+  if (isLead && !canDraft) return null;
 
   var draft = props.input && typeof props.input.draft === 'string'
     ? props.input.draft
@@ -214,21 +228,21 @@ export function QuickstartDock(props) {
   var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : (Array.isArray(hookAttList) ? hookAttList.length : 0);
   var hasDraft = String(draft).trim() !== '';
   var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === 'ready');
-  var excelWarn = hasExcelAttachment(effectiveAttachments, draft);
+  var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft) : false;
   var cueNode = renderCueBanner({
     t: t,
     intake: intake,
     sid: sid,
-    dismissed: dismissed,
+    dismissed: isLead ? dismissed : true,
     isDefaultWs: isDefaultWs,
     defaultWsName: defaultWsName,
     onUseDefaultWorkspace: props.onUseDefaultWorkspace,
     excelWarn: excelWarn,
-    hasDoc: hasDoc,
-    hasDraft: hasDraft,
+    hasDoc: isLead ? hasDoc : false,
+    hasDraft: isLead ? hasDraft : false,
   });
 
-  var showEmptyGuide = !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+  var showEmptyGuide = isLead && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
   if (!cueNode && !showEmptyGuide) return null;
 
   return React.createElement('section', {

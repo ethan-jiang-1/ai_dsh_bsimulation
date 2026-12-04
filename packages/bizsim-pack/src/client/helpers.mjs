@@ -3,6 +3,7 @@
 import { React } from './react.mjs';
 import { DshPathLabel, hasDshPrimitives } from './dsh-primitives.mjs';
 import { StateBox } from './primitives.mjs';
+import { useHeroLeadActive } from './surfaces/intake-actions.mjs';
 import { text, tr } from './style.mjs';
 
     // --- Pure helpers: time, ask fold, tone, brand marks ---
@@ -142,6 +143,15 @@ import { text, tr } from './style.mjs';
     export function BizSimHeroMark(props) {
       var t = props && props.t;
       var size = props && props.size ? props.size : 34;
+      var trackedLead = useHeroLeadActive();
+      var showSubtitle = true;
+      if (props && props.showSubtitle !== undefined) {
+        showSubtitle = Boolean(props.showSubtitle);
+      } else if (props && typeof props.preset === 'string' && props.preset) {
+        showSubtitle = props.preset === 'lead';
+      } else if (props && props.trackPreset) {
+        showSubtitle = trackedLead === true;
+      }
       return React.createElement(
         'span',
         { 'data-bizsim-hero-mark': '', style: { display: 'contents' } },
@@ -163,7 +173,9 @@ import { text, tr } from './style.mjs';
               React.createElement('span', { className: 'bsim-hero-brand-badge' }, tr(t, 'hero.badge')),
             ),
           ),
-          React.createElement('span', { className: 'bsim-hero-brand-subtitle' }, tr(t, 'hero.subtitle')),
+          showSubtitle
+            ? React.createElement('span', { className: 'bsim-hero-brand-subtitle' }, tr(t, 'hero.subtitle'))
+            : null,
         ),
       );
     }

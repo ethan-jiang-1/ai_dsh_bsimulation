@@ -6,6 +6,7 @@ import { CASES_ID, KIND } from './constants.mjs';
 import { BizSimMark } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
 import { onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
+import { isDshDefaultWorkspacePath } from './surfaces/intake-actions.mjs';
 import { setOptionalRemote } from './surfaces/quickstart.mjs';
 import { tr } from './style.mjs';
 
@@ -83,8 +84,9 @@ function registerCommands(ctx, commandUi, t) {
       },
       onSelect: function (option, session) {
         var sid = session && session.sessionId;
-        var cwd = sessionCwdOf(ctx, sid);
+        var cwd = (session && session.cwd) || sessionCwdOf(ctx, sid);
         if (!cwd) throw new Error(tr(t, 'settings.noWorkspace'));
+        if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, 'settings.dshDefaultWorkspace'));
         var rec = settingsEntry(cwd);
         var base = rec && (rec.persisted || rec.settings)
           ? Object.assign({}, rec.persisted || rec.settings)

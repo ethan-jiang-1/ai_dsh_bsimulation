@@ -27,6 +27,13 @@ import { fill, tr } from '../style.mjs';
       if (view.saveError) return base;
       var pace = view.settings.pace;
       if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
+      if (pace === 'custom' && String(view.settings.pace_text || '').trim() === '') {
+        var persistedPace = view.persisted && view.persisted.pace;
+        var persistedText = view.persisted ? String(view.persisted.pace_text || '').trim() : '';
+        pace = SETTINGS_PACE_VALUES.indexOf(persistedPace) >= 0 && !(persistedPace === 'custom' && persistedText === '')
+          ? persistedPace
+          : 'auto';
+      }
       return fill(tr(t, 'settings.entryWith'), {
         entry: base,
         pace: tr(t, 'settings.pace.' + pace),
@@ -195,9 +202,25 @@ import { fill, tr } from '../style.mjs';
       var menuState = React.useState(false);
       var openMenu = menuState[0];
       var setOpenMenu = menuState[1];
+      var alignState = React.useState(false);
+      var alignMenuEnd = alignState[0];
+      var setAlignMenuEnd = alignState[1];
       var containerRef = React.useRef(null);
       var triggerRef = React.useRef(null);
       usePopoverDismiss(openMenu, function () { setOpenMenu(false); }, containerRef, triggerRef);
+      var shouldFlipMenuEnd = function () {
+        if (!containerRef.current || typeof containerRef.current.getBoundingClientRect !== 'function') return false;
+        var rect = containerRef.current.getBoundingClientRect();
+        var vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+        if (!rect || vw <= 0) return false;
+        var menuEl = typeof containerRef.current.querySelector === 'function' ? containerRef.current.querySelector('.bsim-pace-menu') : null;
+        var menuWidth = (menuEl && typeof menuEl.getBoundingClientRect === 'function' ? menuEl.getBoundingClientRect().width : 0) || 160;
+        return rect.left + menuWidth > vw - 8 && rect.right - menuWidth >= 8;
+      };
+      React.useEffect(function () {
+        if (!openMenu) return;
+        setAlignMenuEnd(shouldFlipMenuEnd());
+      }, [openMenu]);
       var choosePace = function (pace) {
         setOpenMenu(false);
         if (!workspace || (view && view.unavailable)) {
@@ -225,10 +248,13 @@ import { fill, tr } from '../style.mjs';
           'aria-label': tr(props.t, 'settings.pace'),
           'aria-haspopup': 'menu',
           'aria-expanded': openMenu,
-          onClick: function () { setOpenMenu(!openMenu); },
+          onClick: function () {
+            if (!openMenu) setAlignMenuEnd(shouldFlipMenuEnd());
+            setOpenMenu(!openMenu);
+          },
         }, '▾'),
         openMenu
-          ? React.createElement(DshMenuSurface, { className: 'bsim-pace-menu' },
+          ? React.createElement(DshMenuSurface, { className: 'bsim-pace-menu' + (alignMenuEnd ? ' bsim-pace-menu--end' : '') },
             ['auto', 'fast', 'medium', 'slow'].map(function (pace) {
               var active = view && view.settings && view.settings.pace === pace;
               return React.createElement(DshButton, {

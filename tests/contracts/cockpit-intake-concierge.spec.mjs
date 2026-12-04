@@ -452,7 +452,7 @@ test('Lead preset & start skill support substantive-intake goal start, bsim inge
   assert.match(start, /3 (?:plain-language )?questions|最多 3 个/);
 });
 
-test('importFolderForSession passes TokenSpan from captureInsertion to DSH insertText and falls back to setDraft when rejected', async () => {
+test('importFolderForSession passes TokenSpan from captureInsertion to DSH insertText and refuses setDraft when insertText rejects', async () => {
   resetIntakeState();
   resetQuickstartState();
   resetStore();
@@ -502,7 +502,7 @@ test('importFolderForSession passes TokenSpan from captureInsertion to DSH inser
     assert.match(inserted[0].text, /runs\/_inbox-span\/manifest\.json/);
     assert.equal(drafts.length, 0);
 
-    // When insertText rejects (stale rev -> returns false), fall back cleanly to setDraft
+    // When insertText rejects (returns false), never overwrite composer draft via setDraft (BUG-472)
     const rejectedDrafts = [];
     const staleActions = {
       captureInsertion: () => ({ start: 0, end: 0, draftRev: 1 }),
@@ -512,17 +512,16 @@ test('importFolderForSession passes TokenSpan from captureInsertion to DSH inser
       },
       setDraft: (text) => rejectedDrafts.push(text),
     };
-    const resFallback = await importFolderForSession({
+    const resNoWipe = await importFolderForSession({
       ctx,
       sessionId: 's-span-fallback',
       workspace: '/ws/bizsim',
       inputActions: staleActions,
       t: (k) => ZH[k] ?? k,
     });
-    assert.equal(resFallback.ok, true);
+    assert.equal(resNoWipe.ok, true);
     assert.equal(getIntakeState('s-span-fallback')?.status, 'ready');
-    assert.equal(rejectedDrafts.length, 1);
-    assert.match(rejectedDrafts[0], /runs\/_inbox-span\/manifest\.json/);
+    assert.equal(rejectedDrafts.length, 0);
   } finally {
     globalThis.fetch = origFetch;
     resetIntakeState();
@@ -766,6 +765,154 @@ test('ImportFolderEntry enforces host default preset gate and QuickstartDock sur
       process.off('unhandledRejection', onUnhandled);
     }
   } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+// BUG-448 regression
+test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while QuickstartDock keeps default-workspace recovery banner visible', () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+
+    // 1. Fresh-install default preset (non-lead) with QuickstartDock mounted in default-workspace:
+    // QuickstartDock MUST still surface the default-workspace recovery cue (cue-only, no Lead intake pills),
+    // while tracked BizSimHeroMark MUST hide Lead-only hero.subtitle yet keep BizSim headline/badge.
+    let switched = 0;
+    const defaultDock = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-fresh-default',
+      session: { id: 's-fresh-default', blank: true, cwd: '/ext/Documents/deepseek-harness/default-workspace', projectionValues: { agentPreset: 'default' } },
+      hostDefaultPreset: 'default',
+      input: { draft: '' },
+      inputActions: { setDraft: () => {} },
+      onUseDefaultWorkspace: () => { switched += 1; },
+      onImportFolder: () => {},
+      onOpenCases: () => {},
+    }));
+    const dockTxt = textOf(defaultDock);
+    assert.match(dockTxt, /default-bsim-workspace|工作区/, 'non-Lead blank session in default-workspace must still show switch banner');
+    assert.doesNotMatch(dockTxt, /没有文档|直接提问/, 'non-Lead blank session must not show Lead-only concierge draft pills');
+    const switchBtn = findAll(defaultDock, (n) => n.type === 'button')[0];
+    assert.ok(switchBtn);
+    switchBtn.props.onClick();
+    assert.equal(switched, 1);
+
+    const trackedHeroOnDefault = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, trackPreset: true }));
+    const defaultHeroTxt = textOf(trackedHeroOnDefault);
+    assert.match(defaultHeroTxt, /商业推演工作台/);
+    assert.doesNotMatch(defaultHeroTxt, /把商业计划或资料文件夹交给我/, 'non-Lead blank hero must hide Lead-only hero.subtitle');
+
+    // Explicit non-lead preset prop must also suppress Lead subtitle
+    const explicitDefaultHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'default' }));
+    assert.doesNotMatch(textOf(explicitDefaultHero), /把商业计划或资料文件夹交给我/);
+
+    // Boundary: blank Lead session keeps hero.subtitle AND full QuickstartDock
+    const leadHero = renderFull(runtime.render(BizSimHeroMark, { t, size: 34, preset: 'lead' }));
+    assert.match(textOf(leadHero), /把商业计划或资料文件夹交给我/);
+  } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+// BUG-471 regression
+test('importFolderForSession rejects empty workspace before invoking pickDirectory', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, null);
+    const t = (key) => ZH[key] ?? key;
+    let picked = 0;
+    let fetched = 0;
+    globalThis.fetch = async () => { fetched += 1; return { ok: true, status: 201, json: async () => ({}) }; };
+
+    for (const blankWs of ['', '   ']) {
+      const res = await importFolderForSession({
+        ctx: { get: () => ({ pickDirectory: async () => { picked += 1; return '/tmp/docs'; } }) },
+        sessionId: 's-empty-ws',
+        workspace: blankWs,
+        inputActions: { setDraft: () => {} },
+        t,
+      });
+      assert.equal(res.ok, false);
+      assert.equal(res.code, 'no-workspace');
+      assert.equal(picked, 0, 'must not open pickDirectory when workspace is empty');
+      assert.equal(fetched, 0, 'must not call /bizsim/intake/import when workspace is empty');
+    }
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+// BUG-472 regression
+test('importFolderForSession preserves composer draft when insertText returns false', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, null);
+    const t = (key) => ZH[key] ?? key;
+    let draft = 'Please evaluate my DACH expansion plan:';
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        manifestRel: 'runs/_inbox-1/manifest.json',
+        bpRel: 'runs/_inbox-1/BP.md',
+        summary: { total: 2, converted: 2, scannedPdf: 0, skipped: 0 },
+      }),
+    });
+
+    const res = await importFolderForSession({
+      ctx: { get: () => ({ pickDirectory: async () => '/tmp/docs' }) },
+      sessionId: 's-preserve',
+      workspace: '/tmp/ws',
+      inputActions: {
+        captureInsertion: () => ({ offset: 0, draftRev: 1 }),
+        insertText: () => false,
+        setDraft: (value) => { draft = value; },
+      },
+      t,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(draft, 'Please evaluate my DACH expansion plan:', 'must never overwrite user draft with setDraft when insertText returns false');
+
+    // Arity > 1 without captureInsertion must likewise not overwrite draft via setDraft
+    const resNoCap = await importFolderForSession({
+      ctx: { get: () => ({ pickDirectory: async () => '/tmp/docs' }) },
+      sessionId: 's-preserve-2',
+      workspace: '/tmp/ws',
+      inputActions: {
+        insertText: (_text, _span) => false,
+        setDraft: (value) => { draft = value; },
+      },
+      t,
+    });
+    assert.equal(resNoCap.ok, true);
+    assert.equal(draft, 'Please evaluate my DACH expansion plan:');
+  } finally {
+    globalThis.fetch = origFetch;
     runtime.dispose();
     resetIntakeState();
     resetQuickstartState();

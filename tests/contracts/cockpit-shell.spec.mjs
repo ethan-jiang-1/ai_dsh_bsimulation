@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadClientBundle } from '../helpers/client-bundle.mjs';
+import { SURFACE_CSS as SOURCE_SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -129,4 +130,18 @@ test('the bundle hides non-BizSim Web UI chrome rows whose IDs exist in upstream
       `upstream web-app bundle must still define ${id} so the disable patch does not silently drift`,
     );
   }
+});
+
+// BUG-433 regression
+test('narrow composer toolbar wraps conversation.input.left controls cleanly without horizontal overflow', () => {
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\[data-composer-card\]\s+div:has\(>\s*\[data-slot="conversation\.input\.left"\]\)\s*\{[^}]*flex-wrap:\s*wrap[^}]*max-width:\s*100%/s,
+    'composer toolbar holding conversation.input.left must allow wrapping within 100% card width on 390px viewports',
+  );
+  assert.match(
+    SOURCE_SURFACE_CSS,
+    /\.bsim-entry-split\s*\{[^}]*max-width:\s*100%/s,
+    'bsim-entry-split must bound max-width so narrow viewports cannot overflow composer card',
+  );
 });

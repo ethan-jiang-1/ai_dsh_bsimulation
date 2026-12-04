@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-04
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+  - "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+x-schema-rev: 3

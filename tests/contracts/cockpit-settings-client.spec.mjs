@@ -7,7 +7,12 @@ import { Readable } from 'node:stream';
 import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpers/client-hooks.mjs';
 import { textOf } from '../helpers/client-bundle.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { saveSettings, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { SettingsEntry, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { mountEnhancements } from '../../packages/bizsim-pack/src/client/enhancements.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
+import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 
 /** Flush the promise microtasks a fetch/response chain schedules. */
 async function flushSettings() {
@@ -1159,6 +1164,156 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
   } finally {
     globalThis.fetch = previousFetch;
     bGen1.runtime.dispose();
+  }
+});
+
+// BUG-434 regression
+test('SettingsEntry pace menu flips to right-aligned placement when opened near right viewport edge', () => {
+  resetSettings();
+  const runtime = hooksRuntime();
+  const origWindow = globalThis.window;
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', {
+        type: 'button',
+        className: props.className,
+        'aria-label': props['aria-label'],
+        'aria-expanded': props['aria-expanded'],
+        onClick: props.onClick,
+      }, props.children),
+      MenuSurface: (props) => runtime.React.createElement('div', { className: props.className }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+    globalThis.window = { innerWidth: 390 };
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'auto' }) }) });
+
+    const findToggle = (node) => {
+      if (!node || typeof node !== 'object') return null;
+      if (node.props && String(node.props.className || '').includes('bsim-pace-toggle')) return node;
+      for (const child of node.kids ?? []) {
+        const hit = findToggle(child);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const findMenu = (node) => {
+      if (!node || typeof node !== 'object') return null;
+      if (node.props && String(node.props.className || '').includes('bsim-pace-menu')) return node;
+      for (const child of node.kids ?? []) {
+        const hit = findMenu(child);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    // Place container near right edge of 390px viewport (left: 253, right: 353 -> left+152=405 > 390)
+    const tree0 = runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} });
+    const expandTree = (el) => {
+      if (!el || typeof el !== 'object') return el;
+      if (typeof el.type === 'function') return expandTree(el.type({ ...el.props, children: el.kids }));
+      return { ...el, kids: (el.kids ?? []).map(expandTree) };
+    };
+    const root0 = expandTree(tree0);
+    // Attach mocked getBoundingClientRect onto the ref captured on root span
+    assert.ok(root0.props.ref, 'SettingsEntry root must hold containerRef');
+    root0.props.ref.current = { getBoundingClientRect: () => ({ left: 253, right: 353, top: 700, bottom: 728, width: 100 }) };
+    const toggle = findToggle(root0);
+    assert.ok(toggle);
+    toggle.props.onClick();
+
+    const treeOpen = expandTree(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }));
+    const menu = findMenu(treeOpen);
+    assert.ok(menu, 'pace menu must render when open');
+    assert.match(String(menu.props.className), /\bbsim-pace-menu--end\b/, 'pace menu near right edge must flip to bsim-pace-menu--end');
+
+    // Boundary: near left edge (left: 16, right: 116) stays default left-aligned without --end
+    root0.props.ref.current = { getBoundingClientRect: () => ({ left: 16, right: 116, top: 700, bottom: 728, width: 100 }) };
+    findToggle(treeOpen).props.onClick(); // close
+    let closedTree = expandTree(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }));
+    findToggle(closedTree).props.onClick(); // re-open at left edge
+    const leftMenu = findMenu(expandTree(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} })));
+    assert.ok(leftMenu);
+    assert.doesNotMatch(String(leftMenu.props.className), /\bbsim-pace-menu--end\b/);
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+
+// BUG-460 regression
+test('settingsEntryLabel falls back to persisted or auto pace while custom draft text is empty', () => {
+  const tZh = (key) => ZH[key] ?? key;
+  const tEn = (key) => EN[key] ?? key;
+  // 1. Direct view object with empty custom draft -> falls back to auto (never claims "Custom" on disk)
+  assert.equal(
+    settingsEntryLabel(tEn, { settings: { pace: 'custom', pace_text: '' }, error: null, saveError: null, localeError: null }),
+    'Settings · Auto',
+  );
+  // 2. When view.persisted carries previously saved 'fast', empty custom draft preserves 'Fast'
+  assert.equal(
+    settingsEntryLabel(tZh, {
+      settings: { pace: 'custom', pace_text: '   ' },
+      persisted: { pace: 'fast', pace_text: '' },
+      error: null,
+      saveError: null,
+      localeError: null,
+    }),
+    '设置 · 快',
+  );
+  // 3. Boundary: non-empty custom pace_text shows Custom
+  assert.equal(
+    settingsEntryLabel(tEn, { settings: { pace: 'custom', pace_text: 'Prioritize churn' }, error: null, saveError: null, localeError: null }),
+    'Settings · Custom',
+  );
+});
+
+// BUG-470 regression
+test('slash /pace command honors session.cwd fallback and rejects dsh-default-workspace before saving', async () => {
+  resetSettings();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, null);
+    let paceCmd = null;
+    const fetchUrls = [];
+    globalThis.fetch = async (url, init) => {
+      fetchUrls.push({ url: String(url), method: init?.method || 'GET', body: init?.body || null });
+      return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast' }) }) };
+    };
+    const fakeCtx = {
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      inject: (deps, fn) => {
+        if (deps.includes('commandUi')) {
+          fn({
+            get: (k) => (k === 'commandUi' ? { register: (def) => { if (def.name === 'pace') paceCmd = def; return () => {}; } } : null),
+            effect: (cb) => cb(),
+          });
+        }
+      },
+    };
+    mountEnhancements(fakeCtx, (key) => EN[key] ?? key);
+    assert.ok(paceCmd, 'pace slash command must register');
+
+    // 1. session.cwd fallback works even when sessions.list does not contain s-unlisted
+    assert.equal(paceCmd.available({ sessionId: 's-unlisted', cwd: WORKSPACE }), true);
+    await paceCmd.ui.onSelect({ id: 'fast' }, { sessionId: 's-unlisted', cwd: WORKSPACE });
+    assert.equal(fetchUrls.filter((f) => f.method === 'POST').length, 1, 'valid project workspace /pace must save via POST');
+
+    // 2. dsh-default-workspace fails closed before mutating cache or issuing POST /bizsim/run-settings
+    fetchUrls.length = 0;
+    const dshDefault = '/ext/Documents/deepseek-harness/default-workspace';
+    await assert.rejects(
+      () => Promise.resolve().then(() => paceCmd.ui.onSelect({ id: 'fast' }, { sessionId: 's-dsh', cwd: dshDefault })),
+      /default workspace|preset workspace|dsh/i,
+    );
+    assert.equal(fetchUrls.length, 0, 'dsh-default-workspace /pace must not issue POST /bizsim/run-settings');
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
   }
 });
 

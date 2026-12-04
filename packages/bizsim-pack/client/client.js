@@ -649,9 +649,13 @@ var SURFACE_CSS = [
 	".bsim-row-hover { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1); }",
 	".bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	".bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }",
-	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; }",
-	".bsim-toolbar-entry { white-space: nowrap; flex-shrink: 0; }",
-	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
+	"[data-composer-card] div:has(> [data-slot=\"conversation.input.left\"]) { flex-wrap: wrap; row-gap: 6px; max-width: 100%; }",
+	"[data-composer-card] [data-slot=\"conversation.input.left\"] { max-width: 100%; min-width: 0; }",
+	".bsim-entry-split { position: relative; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; max-width: 100%; min-width: 0; }",
+	".bsim-toolbar-entry { white-space: nowrap; flex-shrink: 0; max-width: 100%; }",
+	".bsim-pace-menu { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; z-index: 20; min-width: 140px; max-width: calc(100vw - 16px); display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
+	".bsim-pace-menu--end { left: auto; right: 0; }",
+	"@media (max-width: 480px) { [data-composer-card] .bsim-entry-split > button:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }",
 	".bsim-pace-item--active { border-color: var(--dsw-alias-state-business-primary); color: var(--dsw-alias-state-business-primary); }",
 	"span:has(> [data-slot=\"conversation.hero.brand.mark\"] [data-bizsim-hero-mark]) { display: contents; }",
 	"span:has(> [data-slot=\"conversation.hero.brand.mark\"] [data-bizsim-hero-mark]) + span { display: none; }",
@@ -950,184 +954,6 @@ function NotReadyTechDetails(props) {
 		var detail = String(item && item.field ? item.field : "") + (item && item.why ? " — " + String(item.why) : "");
 		return React.createElement("li", { key: idx }, detail);
 	})));
-}
-
-//#endregion
-//#region packages/bizsim-pack/src/client/helpers.mjs
-var ASK_LIMIT = 3;
-function localeOf(props) {
-	var value = props && props.locale;
-	return typeof value === "function" ? value() : value || "zh";
-}
-function relativeTime(iso, locale, now) {
-	var time = Date.parse(iso);
-	if (!isFinite(time)) return null;
-	if (typeof Intl === "undefined" || typeof Intl.RelativeTimeFormat !== "function") return null;
-	var diff = time - (typeof now === "number" ? now : Date.now());
-	var abs = Math.abs(diff);
-	var formatter = new Intl.RelativeTimeFormat(locale || "zh", { numeric: "auto" });
-	if (abs < 45e3) return formatter.format(0, "second");
-	var minutes = Math.round(diff / 6e4);
-	if (Math.abs(minutes) < 60) return formatter.format(minutes, "minute");
-	var hours = Math.round(minutes / 60);
-	if (Math.abs(hours) < 24) return formatter.format(hours, "hour");
-	var days = Math.round(hours / 24);
-	if (Math.abs(days) < 30) return formatter.format(days, "day");
-	var months = Math.round(days / 30);
-	if (Math.abs(months) < 12) return formatter.format(months, "month");
-	return formatter.format(Math.round(months / 12), "year");
-}
-function askOptions(ask, expanded, limit) {
-	var options = ask && Array.isArray(ask.options) ? ask.options : [];
-	var recommended = ask && ask.recommended ? String(ask.recommended) : null;
-	var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
-	var max = typeof limit === "number" ? limit : 3;
-	var visible = expanded ? options : options.slice(0, max);
-	return {
-		total: options.length,
-		expanded: !!expanded,
-		hidden: Math.max(0, options.length - visible.length),
-		recommended,
-		recorded,
-		items: visible.map(function(item, index) {
-			var label = text(item && item.label, "");
-			var protocol = text(item && item.protocol_option, "");
-			return {
-				index: index + 1,
-				label,
-				consequence: text(item && item.consequence, ""),
-				protocol,
-				recommended: !!recommended && (recommended === label || recommended === protocol),
-				recorded: !!recorded && (recorded === label || recorded === protocol)
-			};
-		})
-	};
-}
-function projectionState(view) {
-	if (!view) return { kind: "empty" };
-	var failure = view.failure || null;
-	var code = failure && failure.code ? failure.code : null;
-	if (code === "no-run") return { kind: "no-case" };
-	if (code === "run-set-as-workspace") return {
-		kind: "run-set",
-		workspace: failure.workspace || null
-	};
-	if (view.data && view.data.code === "no-run") return { kind: "no-case" };
-	if (view.data) return {
-		kind: "ready",
-		data: view.data
-	};
-	if (view.loading) return { kind: "loading" };
-	return { kind: "error" };
-}
-function RunSetState(props) {
-	var renderPath = function(value) {
-		return hasDshPrimitives() ? React.createElement(DshPathLabel, {
-			path: value,
-			className: "bsim-path"
-		}) : React.createElement("code", { className: "bsim-path" }, value);
-	};
-	return React.createElement(StateBox, null, React.createElement("div", null, tr(props.t, "brief.runSet")), React.createElement("div", null, tr(props.t, "brief.runSetHint"), props.runSet ? renderPath(props.runSet) : null, props.workspace ? renderPath(props.workspace) : null));
-}
-function toneForRecommendation(value) {
-	if (value === "go") return "success";
-	if (value === "conditional_go") return "warn";
-	if (value === "no_go") return "danger";
-	return "neutral";
-}
-function toneForReadiness(value) {
-	if (value === "ready") return "success";
-	if (value === "ready_with_gaps") return "warn";
-	return "neutral";
-}
-function BizSimMark(props) {
-	var size = props && props.size ? props.size : 24;
-	return React.createElement("svg", {
-		width: size,
-		height: size,
-		className: props && props.className ? props.className : void 0,
-		viewBox: "0 0 24 24",
-		fill: "none",
-		xmlns: "http://www.w3.org/2000/svg",
-		"aria-hidden": "true",
-		focusable: "false"
-	}, React.createElement("circle", {
-		cx: 12,
-		cy: 12,
-		r: 8.5,
-		stroke: "currentColor",
-		strokeWidth: 1.6,
-		opacity: .9
-	}), React.createElement("path", {
-		d: "M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z",
-		fill: "currentColor"
-	}), React.createElement("circle", {
-		cx: 12,
-		cy: 12,
-		r: 1.1,
-		fill: "currentColor"
-	}));
-}
-function BizSimName() {
-	return React.createElement("span", { style: {
-		fontWeight: 600,
-		letterSpacing: "0.01em"
-	} }, "BizSim");
-}
-/**
-* Blank-session Hero occupant: renders the BizSim mark and bilingual
-* headline/badge while CSS anchored on `[data-slot="conversation.hero.brand.mark"]`
-* hides DSH's adjacent default headline without modifying `vendor/dsh`.
-*/
-function BizSimHeroMark(props) {
-	var t = props && props.t;
-	var size = props && props.size ? props.size : 34;
-	return React.createElement("span", {
-		"data-bizsim-hero-mark": "",
-		style: { display: "contents" }
-	}, React.createElement("span", { className: "bsim-hero-brand-stack" }, React.createElement("span", { className: "bsim-hero-brand-row" }, React.createElement("span", { className: "bsim-hero-brand-icon" }, React.createElement(BizSimMark, { size })), React.createElement("span", { className: "bsim-hero-brand-title-group" }, React.createElement("span", null, tr(t, "hero.headline")), React.createElement("span", { className: "bsim-hero-brand-badge" }, tr(t, "hero.badge")))), React.createElement("span", { className: "bsim-hero-brand-subtitle" }, tr(t, "hero.subtitle"))));
-}
-var DEFAULT_WORKSPACE_FALLBACK = "default-bsim-workspace";
-var cachedDefaultWorkspaceName = null;
-var defaultWorkspaceNameRequest = null;
-var defaultWorkspaceNameGen = 0;
-function resetDefaultWorkspaceName() {
-	defaultWorkspaceNameGen += 1;
-	cachedDefaultWorkspaceName = null;
-	defaultWorkspaceNameRequest = null;
-}
-function useDefaultWorkspaceName(enabled) {
-	var state = React.useState(cachedDefaultWorkspaceName || DEFAULT_WORKSPACE_FALLBACK);
-	var name = state[0];
-	var setName = state[1];
-	React.useEffect(function() {
-		if (!enabled || cachedDefaultWorkspaceName || typeof fetch !== "function") return void 0;
-		var alive = true;
-		var gen = defaultWorkspaceNameGen;
-		if (!defaultWorkspaceNameRequest) defaultWorkspaceNameRequest = fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
-			if (!response || !response.ok) return null;
-			return response.json();
-		}).then(function(data) {
-			var resolved = data && typeof data.defaultWorkspaceName === "string" && data.defaultWorkspaceName.trim() !== "" ? data.defaultWorkspaceName.trim() : null;
-			if (gen !== defaultWorkspaceNameGen) return null;
-			if (resolved) {
-				cachedDefaultWorkspaceName = resolved;
-				return resolved;
-			}
-			defaultWorkspaceNameRequest = null;
-			return null;
-		}).catch(function() {
-			if (gen === defaultWorkspaceNameGen) defaultWorkspaceNameRequest = null;
-			return null;
-		});
-		defaultWorkspaceNameRequest.then(function(resolved) {
-			if (alive && gen === defaultWorkspaceNameGen && resolved) setName(resolved);
-		});
-		return function() {
-			alive = false;
-		};
-	}, [enabled]);
-	return cachedDefaultWorkspaceName || name;
 }
 
 //#endregion
@@ -1657,6 +1483,569 @@ function resetStore() {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+var intakeBySession = {};
+var intakeListeners = [];
+var heroLeadOwner = "";
+var heroLeadState = null;
+var heroLeadListeners = [];
+var resolvedHostDefaultPreset;
+var hostDefaultPending = null;
+var hostDefaultListeners = [];
+var optionalRemote = null;
+var hostDefaultGeneration = createGeneration();
+function notifyIntake() {
+	intakeListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
+function notifyHeroLead() {
+	heroLeadListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
+function notifyHostDefaultResolved() {
+	hostDefaultListeners.slice().forEach(function(fn) {
+		fn();
+	});
+}
+function resetIntakeState() {
+	bump(hostDefaultGeneration);
+	intakeBySession = {};
+	intakeListeners = [];
+	heroLeadOwner = "";
+	heroLeadState = null;
+	heroLeadListeners = [];
+	resolvedHostDefaultPreset = void 0;
+	hostDefaultPending = null;
+	hostDefaultListeners = [];
+	optionalRemote = null;
+}
+function setHeroLeadActive(sessionId, active) {
+	var next = Boolean(active);
+	heroLeadOwner = sessionId || "__hero__";
+	if (heroLeadState === next) return;
+	heroLeadState = next;
+	notifyHeroLead();
+}
+function clearHeroLeadActive(sessionId) {
+	if (heroLeadOwner !== (sessionId || "__hero__") || heroLeadState === null) return;
+	heroLeadOwner = "";
+	heroLeadState = null;
+	notifyHeroLead();
+}
+function useHeroLeadActive() {
+	var setTick = React.useState(0)[1];
+	React.useEffect(function() {
+		var fn = function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		};
+		heroLeadListeners.push(fn);
+		return function() {
+			heroLeadListeners = heroLeadListeners.filter(function(item) {
+				return item !== fn;
+			});
+		};
+	}, []);
+	return heroLeadState;
+}
+function setOptionalRemote$1(remote) {
+	optionalRemote = remote || null;
+	if (optionalRemote && resolvedHostDefaultPreset === void 0) readHostDefaultPreset(optionalRemote);
+}
+function subscribeHostDefaultPreset(fn) {
+	if (typeof fn !== "function") return function() {};
+	hostDefaultListeners.push(fn);
+	return function() {
+		hostDefaultListeners = hostDefaultListeners.filter(function(item) {
+			return item !== fn;
+		});
+	};
+}
+function readHostDefaultPreset(remote) {
+	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
+	var target = remote || optionalRemote;
+	if (!target || !target.agentPresets || typeof target.agentPresets.list !== "function") return void 0;
+	if (!hostDefaultPending) {
+		var generation = hostDefaultGeneration.value;
+		hostDefaultPending = Promise.resolve(target.agentPresets.list()).then(function(res) {
+			if (generation !== hostDefaultGeneration.value) return;
+			hostDefaultPending = null;
+			var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
+				return item && item.isDefault;
+			});
+			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
+			notifyHostDefaultResolved();
+		}).catch(function(err) {
+			if (generation !== hostDefaultGeneration.value) return;
+			hostDefaultPending = null;
+			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
+			resolvedHostDefaultPreset = "";
+			notifyHostDefaultResolved();
+		});
+	}
+}
+function setIntakeError(sessionId, code, message) {
+	if (!sessionId) return;
+	intakeBySession[sessionId] = {
+		status: "error",
+		errorCode: code || "generic",
+		errorMessage: message || ""
+	};
+	notifyIntake();
+}
+onStoreReset(resetIntakeState);
+function getIntakeState(sessionId) {
+	if (!sessionId) return null;
+	return intakeBySession[sessionId] || null;
+}
+function clearIntakeState(sessionId) {
+	if (!sessionId || !intakeBySession[sessionId]) return;
+	delete intakeBySession[sessionId];
+	notifyIntake();
+}
+function useIntakeState(sessionId) {
+	var setTick = React.useState(0)[1];
+	React.useEffect(function() {
+		var fn = function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		};
+		intakeListeners.push(fn);
+		return function() {
+			intakeListeners = intakeListeners.filter(function(item) {
+				return item !== fn;
+			});
+		};
+	}, []);
+	return getIntakeState(sessionId);
+}
+/** Detect DSH's generic default-workspace path without hardcoding OS separators. */
+function isDshDefaultWorkspacePath(cwd) {
+	if (typeof cwd !== "string" || cwd.trim() === "") return false;
+	var parts = cwd.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
+	var leaf = parts[parts.length - 1] || "";
+	var parent = parts[parts.length - 2] || "";
+	return leaf === "default-workspace" && (parent === "deepseek-harness" || parent === "workspaces");
+}
+function intakeErrorKey(code) {
+	if (code === "no-workspace") return "settings.noWorkspace";
+	if (code === "no-picker") return "intake.err.noPicker";
+	if (code === "dsh-default-workspace") return "intake.err.defaultWorkspace";
+	if (code === "unsupported_standalone_excel") return "intake.err.excel";
+	if (code === "unsupported_legacy_office") return "intake.err.legacyOffice";
+	if (code === "scanned_pdf" || code === "all_scanned_pdf") return "intake.err.scannedPdf";
+	if (code === "no_readable_documents") return "intake.err.noDocs";
+	if (code === "file_limit_exceeded" || code === "total_size_exceeded" || code === "file_too_large" || code === "directory_too_deep") return "intake.err.limit";
+	if (code === "sensitive_source_path" || code === "source_contains_workspace" || code === "source_inside_run_set") return "intake.err.sensitive";
+	return "intake.err.generic";
+}
+function setSessionState(sessionId, next) {
+	if (!sessionId) return;
+	intakeBySession[sessionId] = next;
+	notifyIntake();
+}
+function insertReferenceIntoComposer(inputActions, refLine) {
+	if (!inputActions || !refLine) return false;
+	if (typeof inputActions.insertText === "function") {
+		if (typeof inputActions.captureInsertion === "function") {
+			var span = inputActions.captureInsertion();
+			if (span && inputActions.insertText(refLine, span) !== false) return true;
+			return false;
+		}
+		if (inputActions.insertText.length <= 1) return inputActions.insertText(refLine) !== false;
+		return false;
+	}
+	if (typeof inputActions.setDraft === "function") {
+		inputActions.setDraft(refLine);
+		return true;
+	}
+	return false;
+}
+/**
+* Pick an external directory via DSH native `uiWorkspace.pickDirectory()`,
+* copy & convert it safely into the workspace via `POST /bizsim/intake/import`,
+* and insert only the Host-returned workspace-relative `manifestRel` into the composer.
+* @param {any} opts
+* @returns {Promise<any>}
+*/
+function importFolderForSession(opts) {
+	var ctx = opts && opts.ctx;
+	var sessionId = opts && opts.sessionId || "";
+	var workspace = opts && opts.workspace || "";
+	var inputActions = opts && opts.inputActions;
+	var t = opts && opts.t || function(k) {
+		return k;
+	};
+	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
+	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") {
+		var noPicker = {
+			ok: false,
+			code: "no-picker",
+			error: tr(t, "intake.err.noPicker")
+		};
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "no-picker",
+			errorMessage: noPicker.error
+		});
+		return Promise.resolve(noPicker);
+	}
+	if (!workspace || String(workspace).trim() === "") {
+		var noWs = {
+			ok: false,
+			code: "no-workspace",
+			error: tr(t, "settings.noWorkspace")
+		};
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "no-workspace",
+			errorMessage: noWs.error
+		});
+		return Promise.resolve(noWs);
+	}
+	if (isDshDefaultWorkspacePath(workspace)) {
+		var wsErr = {
+			ok: false,
+			code: "dsh-default-workspace",
+			error: tr(t, "intake.err.defaultWorkspace")
+		};
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "dsh-default-workspace",
+			errorMessage: wsErr.error
+		});
+		return Promise.resolve(wsErr);
+	}
+	return Promise.resolve().then(function() {
+		return uiWorkspace.pickDirectory();
+	}).then(
+		/** @returns {Promise<any>} */
+		function(picked) {
+			if (!picked || typeof picked !== "string" || picked.trim() === "") return Promise.resolve({
+				ok: false,
+				cancelled: true
+			});
+			setSessionState(sessionId, { status: "importing" });
+			if (typeof fetch !== "function") {
+				var noFetch = {
+					ok: false,
+					code: "no-fetch",
+					error: "fetch is unavailable"
+				};
+				setSessionState(sessionId, {
+					status: "error",
+					errorCode: "no-fetch",
+					errorMessage: noFetch.error
+				});
+				return Promise.resolve(noFetch);
+			}
+			return fetch("/bizsim/intake/import", {
+				method: "POST",
+				cache: "no-store",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					workspace,
+					sourcePath: picked.trim()
+				})
+			}).then(function(response) {
+				return response.json().then(function(data) {
+					return {
+						ok: response.ok,
+						status: response.status,
+						data
+					};
+				}, function() {
+					return {
+						ok: false,
+						status: response.status,
+						data: {
+							error: "HTTP " + response.status,
+							code: "http-error"
+						}
+					};
+				});
+			}).then(function(res) {
+				if (!res.ok) {
+					var code = res.data && res.data.code || "ingest-failed";
+					var message = res.data && res.data.error || "HTTP " + res.status;
+					setSessionState(sessionId, {
+						status: "error",
+						errorCode: code,
+						errorMessage: message
+					});
+					return {
+						ok: false,
+						code,
+						error: message
+					};
+				}
+				var data = res.data || {};
+				setSessionState(sessionId, {
+					status: "ready",
+					result: data
+				});
+				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
+				if (manifestRel && inputActions) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
+				return {
+					ok: true,
+					result: data
+				};
+			});
+		}
+	).catch(function(err) {
+		var msg = err && err.message ? err.message : String(err);
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: "network",
+			errorMessage: msg
+		});
+		return {
+			ok: false,
+			code: "network",
+			error: msg
+		};
+	});
+}
+/** Compact native `conversation.input.left` button for blank sessions without a bound case. */
+function ImportFolderEntry(props) {
+	var t = props.t || function(k) {
+		return k;
+	};
+	var setTick = React.useState(0)[1];
+	var sid = props.sessionId || props.session && (props.session.sessionId || props.session.id) || "";
+	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return sid && state && state.byId ? state.byId[sid] : null;
+	}) : null;
+	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
+	var view = useProjection(cwdKey({
+		sessionId: sid,
+		cwd
+	}, cwd));
+	var intake = useIntakeState(sid);
+	React.useEffect(function() {
+		return subscribeHostDefaultPreset(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+	}, []);
+	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
+	if (view && view.data && view.data.run && !view.data.error) return null;
+	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
+	if (typeof preset === "string" && preset) {
+		if (preset !== "lead") return null;
+	} else if (props.hostDefaultPreset !== void 0 || props.remote || typeof props.resolveRemote === "function") {
+		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
+		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
+	}
+	if (typeof props.onImportFolder !== "function") return null;
+	var busy = Boolean(intake && intake.status === "importing");
+	return React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		className: "bsim-toolbar-entry",
+		disabled: busy,
+		title: tr(t, "intake.importFolder"),
+		"aria-label": tr(t, "intake.importFolder"),
+		onClick: function() {
+			props.onImportFolder({
+				sessionId: sid,
+				workspace: cwd,
+				inputActions: props.inputActions
+			});
+		}
+	}, dshIcon("IconFolderOpenOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/helpers.mjs
+var ASK_LIMIT = 3;
+function localeOf(props) {
+	var value = props && props.locale;
+	return typeof value === "function" ? value() : value || "zh";
+}
+function relativeTime(iso, locale, now) {
+	var time = Date.parse(iso);
+	if (!isFinite(time)) return null;
+	if (typeof Intl === "undefined" || typeof Intl.RelativeTimeFormat !== "function") return null;
+	var diff = time - (typeof now === "number" ? now : Date.now());
+	var abs = Math.abs(diff);
+	var formatter = new Intl.RelativeTimeFormat(locale || "zh", { numeric: "auto" });
+	if (abs < 45e3) return formatter.format(0, "second");
+	var minutes = Math.round(diff / 6e4);
+	if (Math.abs(minutes) < 60) return formatter.format(minutes, "minute");
+	var hours = Math.round(minutes / 60);
+	if (Math.abs(hours) < 24) return formatter.format(hours, "hour");
+	var days = Math.round(hours / 24);
+	if (Math.abs(days) < 30) return formatter.format(days, "day");
+	var months = Math.round(days / 30);
+	if (Math.abs(months) < 12) return formatter.format(months, "month");
+	return formatter.format(Math.round(months / 12), "year");
+}
+function askOptions(ask, expanded, limit) {
+	var options = ask && Array.isArray(ask.options) ? ask.options : [];
+	var recommended = ask && ask.recommended ? String(ask.recommended) : null;
+	var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
+	var max = typeof limit === "number" ? limit : 3;
+	var visible = expanded ? options : options.slice(0, max);
+	return {
+		total: options.length,
+		expanded: !!expanded,
+		hidden: Math.max(0, options.length - visible.length),
+		recommended,
+		recorded,
+		items: visible.map(function(item, index) {
+			var label = text(item && item.label, "");
+			var protocol = text(item && item.protocol_option, "");
+			return {
+				index: index + 1,
+				label,
+				consequence: text(item && item.consequence, ""),
+				protocol,
+				recommended: !!recommended && (recommended === label || recommended === protocol),
+				recorded: !!recorded && (recorded === label || recorded === protocol)
+			};
+		})
+	};
+}
+function projectionState(view) {
+	if (!view) return { kind: "empty" };
+	var failure = view.failure || null;
+	var code = failure && failure.code ? failure.code : null;
+	if (code === "no-run") return { kind: "no-case" };
+	if (code === "run-set-as-workspace") return {
+		kind: "run-set",
+		workspace: failure.workspace || null
+	};
+	if (view.data && view.data.code === "no-run") return { kind: "no-case" };
+	if (view.data) return {
+		kind: "ready",
+		data: view.data
+	};
+	if (view.loading) return { kind: "loading" };
+	return { kind: "error" };
+}
+function RunSetState(props) {
+	var renderPath = function(value) {
+		return hasDshPrimitives() ? React.createElement(DshPathLabel, {
+			path: value,
+			className: "bsim-path"
+		}) : React.createElement("code", { className: "bsim-path" }, value);
+	};
+	return React.createElement(StateBox, null, React.createElement("div", null, tr(props.t, "brief.runSet")), React.createElement("div", null, tr(props.t, "brief.runSetHint"), props.runSet ? renderPath(props.runSet) : null, props.workspace ? renderPath(props.workspace) : null));
+}
+function toneForRecommendation(value) {
+	if (value === "go") return "success";
+	if (value === "conditional_go") return "warn";
+	if (value === "no_go") return "danger";
+	return "neutral";
+}
+function toneForReadiness(value) {
+	if (value === "ready") return "success";
+	if (value === "ready_with_gaps") return "warn";
+	return "neutral";
+}
+function BizSimMark(props) {
+	var size = props && props.size ? props.size : 24;
+	return React.createElement("svg", {
+		width: size,
+		height: size,
+		className: props && props.className ? props.className : void 0,
+		viewBox: "0 0 24 24",
+		fill: "none",
+		xmlns: "http://www.w3.org/2000/svg",
+		"aria-hidden": "true",
+		focusable: "false"
+	}, React.createElement("circle", {
+		cx: 12,
+		cy: 12,
+		r: 8.5,
+		stroke: "currentColor",
+		strokeWidth: 1.6,
+		opacity: .9
+	}), React.createElement("path", {
+		d: "M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z",
+		fill: "currentColor"
+	}), React.createElement("circle", {
+		cx: 12,
+		cy: 12,
+		r: 1.1,
+		fill: "currentColor"
+	}));
+}
+function BizSimName() {
+	return React.createElement("span", { style: {
+		fontWeight: 600,
+		letterSpacing: "0.01em"
+	} }, "BizSim");
+}
+/**
+* Blank-session Hero occupant: renders the BizSim mark and bilingual
+* headline/badge while CSS anchored on `[data-slot="conversation.hero.brand.mark"]`
+* hides DSH's adjacent default headline without modifying `vendor/dsh`.
+*/
+function BizSimHeroMark(props) {
+	var t = props && props.t;
+	var size = props && props.size ? props.size : 34;
+	var trackedLead = useHeroLeadActive();
+	var showSubtitle = true;
+	if (props && props.showSubtitle !== void 0) showSubtitle = Boolean(props.showSubtitle);
+	else if (props && typeof props.preset === "string" && props.preset) showSubtitle = props.preset === "lead";
+	else if (props && props.trackPreset) showSubtitle = trackedLead === true;
+	return React.createElement("span", {
+		"data-bizsim-hero-mark": "",
+		style: { display: "contents" }
+	}, React.createElement("span", { className: "bsim-hero-brand-stack" }, React.createElement("span", { className: "bsim-hero-brand-row" }, React.createElement("span", { className: "bsim-hero-brand-icon" }, React.createElement(BizSimMark, { size })), React.createElement("span", { className: "bsim-hero-brand-title-group" }, React.createElement("span", null, tr(t, "hero.headline")), React.createElement("span", { className: "bsim-hero-brand-badge" }, tr(t, "hero.badge")))), showSubtitle ? React.createElement("span", { className: "bsim-hero-brand-subtitle" }, tr(t, "hero.subtitle")) : null));
+}
+var DEFAULT_WORKSPACE_FALLBACK = "default-bsim-workspace";
+var cachedDefaultWorkspaceName = null;
+var defaultWorkspaceNameRequest = null;
+var defaultWorkspaceNameGen = 0;
+function resetDefaultWorkspaceName() {
+	defaultWorkspaceNameGen += 1;
+	cachedDefaultWorkspaceName = null;
+	defaultWorkspaceNameRequest = null;
+}
+function useDefaultWorkspaceName(enabled) {
+	var state = React.useState(cachedDefaultWorkspaceName || DEFAULT_WORKSPACE_FALLBACK);
+	var name = state[0];
+	var setName = state[1];
+	React.useEffect(function() {
+		if (!enabled || cachedDefaultWorkspaceName || typeof fetch !== "function") return void 0;
+		var alive = true;
+		var gen = defaultWorkspaceNameGen;
+		if (!defaultWorkspaceNameRequest) defaultWorkspaceNameRequest = fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
+			if (!response || !response.ok) return null;
+			return response.json();
+		}).then(function(data) {
+			var resolved = data && typeof data.defaultWorkspaceName === "string" && data.defaultWorkspaceName.trim() !== "" ? data.defaultWorkspaceName.trim() : null;
+			if (gen !== defaultWorkspaceNameGen) return null;
+			if (resolved) {
+				cachedDefaultWorkspaceName = resolved;
+				return resolved;
+			}
+			defaultWorkspaceNameRequest = null;
+			return null;
+		}).catch(function() {
+			if (gen === defaultWorkspaceNameGen) defaultWorkspaceNameRequest = null;
+			return null;
+		});
+		defaultWorkspaceNameRequest.then(function(resolved) {
+			if (alive && gen === defaultWorkspaceNameGen && resolved) setName(resolved);
+		});
+		return function() {
+			alive = false;
+		};
+	}, [enabled]);
+	return cachedDefaultWorkspaceName || name;
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/settings.mjs
 var settingsCache = {};
 var settingsGeneration = createGeneration();
@@ -1692,6 +2081,7 @@ function settingsSnapshot(current) {
 	return {
 		loading: current.loading,
 		settings: current.settings,
+		persisted: current.persisted,
 		error: current.error,
 		unavailable: current.unavailable,
 		saving: current.saving,
@@ -2082,327 +2472,6 @@ function resetSettings() {
 }
 
 //#endregion
-//#region packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
-var intakeBySession = {};
-var intakeListeners = [];
-var resolvedHostDefaultPreset;
-var hostDefaultPending = null;
-var hostDefaultListeners = [];
-var optionalRemote = null;
-var hostDefaultGeneration = createGeneration();
-function notifyIntake() {
-	intakeListeners.slice().forEach(function(fn) {
-		fn();
-	});
-}
-function notifyHostDefaultResolved() {
-	hostDefaultListeners.slice().forEach(function(fn) {
-		fn();
-	});
-}
-function resetIntakeState() {
-	bump(hostDefaultGeneration);
-	intakeBySession = {};
-	intakeListeners = [];
-	resolvedHostDefaultPreset = void 0;
-	hostDefaultPending = null;
-	hostDefaultListeners = [];
-	optionalRemote = null;
-}
-function setOptionalRemote$1(remote) {
-	optionalRemote = remote || null;
-	if (optionalRemote && resolvedHostDefaultPreset === void 0) readHostDefaultPreset(optionalRemote);
-}
-function subscribeHostDefaultPreset(fn) {
-	if (typeof fn !== "function") return function() {};
-	hostDefaultListeners.push(fn);
-	return function() {
-		hostDefaultListeners = hostDefaultListeners.filter(function(item) {
-			return item !== fn;
-		});
-	};
-}
-function readHostDefaultPreset(remote) {
-	if (resolvedHostDefaultPreset !== void 0) return resolvedHostDefaultPreset;
-	var target = remote || optionalRemote;
-	if (!target || !target.agentPresets || typeof target.agentPresets.list !== "function") return void 0;
-	if (!hostDefaultPending) {
-		var generation = hostDefaultGeneration.value;
-		hostDefaultPending = Promise.resolve(target.agentPresets.list()).then(function(res) {
-			if (generation !== hostDefaultGeneration.value) return;
-			hostDefaultPending = null;
-			var def = (res && res.ok && res.value && Array.isArray(res.value.presets) ? res.value.presets : []).find(function(item) {
-				return item && item.isDefault;
-			});
-			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
-			notifyHostDefaultResolved();
-		}).catch(function(err) {
-			if (generation !== hostDefaultGeneration.value) return;
-			hostDefaultPending = null;
-			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
-			resolvedHostDefaultPreset = "";
-			notifyHostDefaultResolved();
-		});
-	}
-}
-function setIntakeError(sessionId, code, message) {
-	if (!sessionId) return;
-	intakeBySession[sessionId] = {
-		status: "error",
-		errorCode: code || "generic",
-		errorMessage: message || ""
-	};
-	notifyIntake();
-}
-onStoreReset(resetIntakeState);
-function getIntakeState(sessionId) {
-	if (!sessionId) return null;
-	return intakeBySession[sessionId] || null;
-}
-function clearIntakeState(sessionId) {
-	if (!sessionId || !intakeBySession[sessionId]) return;
-	delete intakeBySession[sessionId];
-	notifyIntake();
-}
-function useIntakeState(sessionId) {
-	var setTick = React.useState(0)[1];
-	React.useEffect(function() {
-		var fn = function() {
-			setTick(function(v) {
-				return v + 1;
-			});
-		};
-		intakeListeners.push(fn);
-		return function() {
-			intakeListeners = intakeListeners.filter(function(item) {
-				return item !== fn;
-			});
-		};
-	}, []);
-	return getIntakeState(sessionId);
-}
-/** Detect DSH's generic default-workspace path without hardcoding OS separators. */
-function isDshDefaultWorkspacePath(cwd) {
-	if (typeof cwd !== "string" || cwd.trim() === "") return false;
-	var parts = cwd.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
-	var leaf = parts[parts.length - 1] || "";
-	var parent = parts[parts.length - 2] || "";
-	return leaf === "default-workspace" && (parent === "deepseek-harness" || parent === "workspaces");
-}
-function intakeErrorKey(code) {
-	if (code === "no-picker") return "intake.err.noPicker";
-	if (code === "dsh-default-workspace") return "intake.err.defaultWorkspace";
-	if (code === "unsupported_standalone_excel") return "intake.err.excel";
-	if (code === "unsupported_legacy_office") return "intake.err.legacyOffice";
-	if (code === "scanned_pdf" || code === "all_scanned_pdf") return "intake.err.scannedPdf";
-	if (code === "no_readable_documents") return "intake.err.noDocs";
-	if (code === "file_limit_exceeded" || code === "total_size_exceeded" || code === "file_too_large" || code === "directory_too_deep") return "intake.err.limit";
-	if (code === "sensitive_source_path" || code === "source_contains_workspace" || code === "source_inside_run_set") return "intake.err.sensitive";
-	return "intake.err.generic";
-}
-function setSessionState(sessionId, next) {
-	if (!sessionId) return;
-	intakeBySession[sessionId] = next;
-	notifyIntake();
-}
-function insertReferenceIntoComposer(inputActions, refLine) {
-	if (!inputActions || !refLine) return;
-	if (typeof inputActions.insertText === "function") {
-		if (typeof inputActions.captureInsertion === "function") {
-			var span = inputActions.captureInsertion();
-			if (span && inputActions.insertText(refLine, span) !== false) return;
-		} else if (inputActions.insertText.length <= 1) {
-			inputActions.insertText(refLine);
-			return;
-		}
-	}
-	if (typeof inputActions.setDraft === "function") inputActions.setDraft(refLine);
-}
-/**
-* Pick an external directory via DSH native `uiWorkspace.pickDirectory()`,
-* copy & convert it safely into the workspace via `POST /bizsim/intake/import`,
-* and insert only the Host-returned workspace-relative `manifestRel` into the composer.
-* @param {any} opts
-* @returns {Promise<any>}
-*/
-function importFolderForSession(opts) {
-	var ctx = opts && opts.ctx;
-	var sessionId = opts && opts.sessionId || "";
-	var workspace = opts && opts.workspace || "";
-	var inputActions = opts && opts.inputActions;
-	var t = opts && opts.t || function(k) {
-		return k;
-	};
-	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
-	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") {
-		var noPicker = {
-			ok: false,
-			code: "no-picker",
-			error: tr(t, "intake.err.noPicker")
-		};
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "no-picker",
-			errorMessage: noPicker.error
-		});
-		return Promise.resolve(noPicker);
-	}
-	if (isDshDefaultWorkspacePath(workspace)) {
-		var wsErr = {
-			ok: false,
-			code: "dsh-default-workspace",
-			error: tr(t, "intake.err.defaultWorkspace")
-		};
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "dsh-default-workspace",
-			errorMessage: wsErr.error
-		});
-		return Promise.resolve(wsErr);
-	}
-	return Promise.resolve().then(function() {
-		return uiWorkspace.pickDirectory();
-	}).then(
-		/** @returns {Promise<any>} */
-		function(picked) {
-			if (!picked || typeof picked !== "string" || picked.trim() === "") return Promise.resolve({
-				ok: false,
-				cancelled: true
-			});
-			setSessionState(sessionId, { status: "importing" });
-			if (typeof fetch !== "function") {
-				var noFetch = {
-					ok: false,
-					code: "no-fetch",
-					error: "fetch is unavailable"
-				};
-				setSessionState(sessionId, {
-					status: "error",
-					errorCode: "no-fetch",
-					errorMessage: noFetch.error
-				});
-				return Promise.resolve(noFetch);
-			}
-			return fetch("/bizsim/intake/import", {
-				method: "POST",
-				cache: "no-store",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					workspace,
-					sourcePath: picked.trim()
-				})
-			}).then(function(response) {
-				return response.json().then(function(data) {
-					return {
-						ok: response.ok,
-						status: response.status,
-						data
-					};
-				}, function() {
-					return {
-						ok: false,
-						status: response.status,
-						data: {
-							error: "HTTP " + response.status,
-							code: "http-error"
-						}
-					};
-				});
-			}).then(function(res) {
-				if (!res.ok) {
-					var code = res.data && res.data.code || "ingest-failed";
-					var message = res.data && res.data.error || "HTTP " + res.status;
-					setSessionState(sessionId, {
-						status: "error",
-						errorCode: code,
-						errorMessage: message
-					});
-					return {
-						ok: false,
-						code,
-						error: message
-					};
-				}
-				var data = res.data || {};
-				setSessionState(sessionId, {
-					status: "ready",
-					result: data
-				});
-				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
-				if (manifestRel && inputActions) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
-				return {
-					ok: true,
-					result: data
-				};
-			});
-		}
-	).catch(function(err) {
-		var msg = err && err.message ? err.message : String(err);
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "network",
-			errorMessage: msg
-		});
-		return {
-			ok: false,
-			code: "network",
-			error: msg
-		};
-	});
-}
-/** Compact native `conversation.input.left` button for blank sessions without a bound case. */
-function ImportFolderEntry(props) {
-	var t = props.t || function(k) {
-		return k;
-	};
-	var setTick = React.useState(0)[1];
-	var sid = props.sessionId || props.session && (props.session.sessionId || props.session.id) || "";
-	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
-		return sid && state && state.byId ? state.byId[sid] : null;
-	}) : null;
-	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
-	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
-	var view = useProjection(cwdKey({
-		sessionId: sid,
-		cwd
-	}, cwd));
-	var intake = useIntakeState(sid);
-	React.useEffect(function() {
-		return subscribeHostDefaultPreset(function() {
-			setTick(function(v) {
-				return v + 1;
-			});
-		});
-	}, []);
-	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
-	if (view && view.data && view.data.run && !view.data.error) return null;
-	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
-	if (typeof preset === "string" && preset) {
-		if (preset !== "lead") return null;
-	} else if (props.hostDefaultPreset !== void 0 || props.remote || typeof props.resolveRemote === "function") {
-		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
-		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
-	}
-	if (typeof props.onImportFolder !== "function") return null;
-	var busy = Boolean(intake && intake.status === "importing");
-	return React.createElement(DshButton, {
-		variant: "ghost",
-		size: "sm",
-		className: "bsim-toolbar-entry",
-		disabled: busy,
-		title: tr(t, "intake.importFolder"),
-		"aria-label": tr(t, "intake.importFolder"),
-		onClick: function() {
-			props.onImportFolder({
-				sessionId: sid,
-				workspace: cwd,
-				inputActions: props.inputActions
-			});
-		}
-	}, dshIcon("IconFolderOpenOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
-}
-
-//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/quickstart.mjs
 var dismissedBySession = {};
 function resetQuickstartState() {
@@ -2531,18 +2600,36 @@ function QuickstartDock(props) {
 			});
 		});
 	}, []);
-	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
+	var isBlank = Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true);
+	var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
+	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
+	var isLead = false;
+	if (typeof preset === "string" && preset) isLead = preset === "lead";
+	else {
+		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
+		isLead = (props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) === "lead";
+	}
+	React.useEffect(function() {
+		if (!isBlank || hasBoundRun) return void 0;
+		var heroKey = sid || "__hero__";
+		setHeroLeadActive(heroKey, isLead);
+		return function() {
+			clearHeroLeadActive(heroKey);
+		};
+	}, [
+		isBlank,
+		hasBoundRun,
+		sid,
+		isLead
+	]);
+	if (!isBlank || hasBoundRun) return null;
 	var dismissed = Boolean(sid && dismissedBySession[sid]);
 	if (dismissed && !intake && !isDefaultWs) return null;
-	if (view && view.data && view.data.run && !view.data.error) return null;
-	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
-	if (typeof preset === "string" && preset) {
-		if (preset !== "lead") return null;
-	} else {
-		var remote = props.remote || (typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
-		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
-	}
-	if (!Boolean(props.inputActions && typeof props.inputActions.setDraft === "function")) return null;
+	var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === "function");
+	var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === "error");
+	if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
+	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
+	if (isLead && !canDraft) return null;
 	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
 	var resolvedAttachments = null;
 	if (Array.isArray(hookAttIds) && hookAttIds.length > 0 && typeof props.resolveDraftAttachments === "function") resolvedAttachments = props.resolveDraftAttachments(hookAttIds);
@@ -2550,20 +2637,20 @@ function QuickstartDock(props) {
 	var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : Array.isArray(hookAttList) ? hookAttList.length : 0;
 	var hasDraft = String(draft).trim() !== "";
 	var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === "ready");
-	var excelWarn = hasExcelAttachment(effectiveAttachments, draft);
+	var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft) : false;
 	var cueNode = renderCueBanner({
 		t,
 		intake,
 		sid,
-		dismissed,
+		dismissed: isLead ? dismissed : true,
 		isDefaultWs,
 		defaultWsName,
 		onUseDefaultWorkspace: props.onUseDefaultWorkspace,
 		excelWarn,
-		hasDoc,
-		hasDraft
+		hasDoc: isLead ? hasDoc : false,
+		hasDraft: isLead ? hasDraft : false
 	});
-	var showEmptyGuide = !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+	var showEmptyGuide = isLead && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
 	if (!cueNode && !showEmptyGuide) return null;
 	return React.createElement("section", {
 		className: showEmptyGuide ? "bsim-intake-strip" : "bsim-intake-strip bsim-intake-strip--cue-only",
@@ -2704,8 +2791,10 @@ function registerCommands(ctx, commandUi, t) {
 				}));
 			},
 			onSelect: function(option, session) {
-				var cwd = sessionCwdOf(ctx, session && session.sessionId);
+				var sid = session && session.sessionId;
+				var cwd = session && session.cwd || sessionCwdOf(ctx, sid);
 				if (!cwd) throw new Error(tr(t, "settings.noWorkspace"));
+				if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, "settings.dshDefaultWorkspace"));
 				var rec = settingsEntry(cwd);
 				var base = rec && (rec.persisted || rec.settings) ? Object.assign({}, rec.persisted || rec.settings) : {
 					pace: "auto",
@@ -5467,6 +5556,11 @@ function settingsEntryLabel(t, view) {
 	if (view.saveError) return base;
 	var pace = view.settings.pace;
 	if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
+	if (pace === "custom" && String(view.settings.pace_text || "").trim() === "") {
+		var persistedPace = view.persisted && view.persisted.pace;
+		var persistedText = view.persisted ? String(view.persisted.pace_text || "").trim() : "";
+		pace = SETTINGS_PACE_VALUES.indexOf(persistedPace) >= 0 && !(persistedPace === "custom" && persistedText === "") ? persistedPace : "auto";
+	}
 	return fill(tr(t, "settings.entryWith"), {
 		entry: base,
 		pace: tr(t, "settings.pace." + pace)
@@ -5643,11 +5737,27 @@ function SettingsEntry(props) {
 	var menuState = React.useState(false);
 	var openMenu = menuState[0];
 	var setOpenMenu = menuState[1];
+	var alignState = React.useState(false);
+	var alignMenuEnd = alignState[0];
+	var setAlignMenuEnd = alignState[1];
 	var containerRef = React.useRef(null);
 	var triggerRef = React.useRef(null);
 	usePopoverDismiss(openMenu, function() {
 		setOpenMenu(false);
 	}, containerRef, triggerRef);
+	var shouldFlipMenuEnd = function() {
+		if (!containerRef.current || typeof containerRef.current.getBoundingClientRect !== "function") return false;
+		var rect = containerRef.current.getBoundingClientRect();
+		var vw = typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : 0;
+		if (!rect || vw <= 0) return false;
+		var menuEl = typeof containerRef.current.querySelector === "function" ? containerRef.current.querySelector(".bsim-pace-menu") : null;
+		var menuWidth = (menuEl && typeof menuEl.getBoundingClientRect === "function" ? menuEl.getBoundingClientRect().width : 0) || 160;
+		return rect.left + menuWidth > vw - 8 && rect.right - menuWidth >= 8;
+	};
+	React.useEffect(function() {
+		if (!openMenu) return;
+		setAlignMenuEnd(shouldFlipMenuEnd());
+	}, [openMenu]);
 	var choosePace = function(pace) {
 		setOpenMenu(false);
 		if (!workspace || view && view.unavailable) {
@@ -5677,9 +5787,10 @@ function SettingsEntry(props) {
 		"aria-haspopup": "menu",
 		"aria-expanded": openMenu,
 		onClick: function() {
+			if (!openMenu) setAlignMenuEnd(shouldFlipMenuEnd());
 			setOpenMenu(!openMenu);
 		}
-	}, "▾"), openMenu ? React.createElement(DshMenuSurface, { className: "bsim-pace-menu" }, [
+	}, "▾"), openMenu ? React.createElement(DshMenuSurface, { className: "bsim-pace-menu" + (alignMenuEnd ? " bsim-pace-menu--end" : "") }, [
 		"auto",
 		"fast",
 		"medium",
@@ -7032,7 +7143,10 @@ function apply(ctx) {
 				name: "conversation.hero.brand.mark",
 				priority: -1
 			}, function(props) {
-				return React.createElement(BizSimHeroMark, Object.assign({}, props, { t }));
+				return React.createElement(BizSimHeroMark, Object.assign({}, props, {
+					t,
+					trackPreset: true
+				}));
 			});
 		});
 	}, "bizsim: hero brand mark");

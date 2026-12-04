@@ -9,6 +9,9 @@ import { tr } from '../style.mjs';
 
 var intakeBySession = {};
 var intakeListeners = [];
+var heroLeadOwner = '';
+var heroLeadState = null;
+var heroLeadListeners = [];
 var resolvedHostDefaultPreset;
 var hostDefaultPending = null;
 var hostDefaultListeners = [];
@@ -17,6 +20,11 @@ var hostDefaultGeneration = createGeneration();
 
 function notifyIntake() {
   var list = intakeListeners.slice();
+  list.forEach(function (fn) { fn(); });
+}
+
+function notifyHeroLead() {
+  var list = heroLeadListeners.slice();
   list.forEach(function (fn) { fn(); });
 }
 
@@ -29,10 +37,42 @@ export function resetIntakeState() {
   bump(hostDefaultGeneration);
   intakeBySession = {};
   intakeListeners = [];
+  heroLeadOwner = '';
+  heroLeadState = null;
+  heroLeadListeners = [];
   resolvedHostDefaultPreset = undefined;
   hostDefaultPending = null;
   hostDefaultListeners = [];
   optionalRemote = null;
+}
+
+export function setHeroLeadActive(sessionId, active) {
+  var next = Boolean(active);
+  heroLeadOwner = sessionId || '__hero__';
+  if (heroLeadState === next) return;
+  heroLeadState = next;
+  notifyHeroLead();
+}
+
+export function clearHeroLeadActive(sessionId) {
+  var key = sessionId || '__hero__';
+  if (heroLeadOwner !== key || heroLeadState === null) return;
+  heroLeadOwner = '';
+  heroLeadState = null;
+  notifyHeroLead();
+}
+
+export function useHeroLeadActive() {
+  var tickState = React.useState(0);
+  var setTick = tickState[1];
+  React.useEffect(function () {
+    var fn = function () { setTick(function (v) { return v + 1; }); };
+    heroLeadListeners.push(fn);
+    return function () {
+      heroLeadListeners = heroLeadListeners.filter(function (item) { return item !== fn; });
+    };
+  }, []);
+  return heroLeadState;
 }
 
 export function setOptionalRemote(remote) {
@@ -124,6 +164,7 @@ export function isDshDefaultWorkspacePath(cwd) {
 }
 
 export function intakeErrorKey(code) {
+  if (code === 'no-workspace') return 'settings.noWorkspace';
   if (code === 'no-picker') return 'intake.err.noPicker';
   if (code === 'dsh-default-workspace') return 'intake.err.defaultWorkspace';
   if (code === 'unsupported_standalone_excel') return 'intake.err.excel';
@@ -146,19 +187,24 @@ function setSessionState(sessionId, next) {
 }
 
 function insertReferenceIntoComposer(inputActions, refLine) {
-  if (!inputActions || !refLine) return;
+  if (!inputActions || !refLine) return false;
   if (typeof inputActions.insertText === 'function') {
     if (typeof inputActions.captureInsertion === 'function') {
       var span = inputActions.captureInsertion();
-      if (span && inputActions.insertText(refLine, span) !== false) return;
-    } else if (inputActions.insertText.length <= 1) {
-      inputActions.insertText(refLine);
-      return;
+      if (span && inputActions.insertText(refLine, span) !== false) return true;
+      // insertText refused (locked phase or stale draft revision): preserve user draft instead of calling setDraft.
+      return false;
     }
+    if (inputActions.insertText.length <= 1) {
+      return inputActions.insertText(refLine) !== false;
+    }
+    return false;
   }
   if (typeof inputActions.setDraft === 'function') {
     inputActions.setDraft(refLine);
+    return true;
   }
+  return false;
 }
 
 /**
@@ -180,6 +226,11 @@ export function importFolderForSession(opts) {
     var noPicker = { ok: false, code: 'no-picker', error: tr(t, 'intake.err.noPicker') };
     setSessionState(sessionId, { status: 'error', errorCode: 'no-picker', errorMessage: noPicker.error });
     return Promise.resolve(noPicker);
+  }
+  if (!workspace || String(workspace).trim() === '') {
+    var noWs = { ok: false, code: 'no-workspace', error: tr(t, 'settings.noWorkspace') };
+    setSessionState(sessionId, { status: 'error', errorCode: 'no-workspace', errorMessage: noWs.error });
+    return Promise.resolve(noWs);
   }
   if (isDshDefaultWorkspacePath(workspace)) {
     var wsErr = { ok: false, code: 'dsh-default-workspace', error: tr(t, 'intake.err.defaultWorkspace') };
