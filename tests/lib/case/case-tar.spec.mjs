@@ -44,7 +44,7 @@ test('a bad checksum is rejected', () => {
 
 test('a tar path with no usable prefix split is refused', () => {
   const dir = tmp();
-  const tooLong = `${'a'.repeat(160)}/file.txt`;
+  const tooLong = `${'a'.repeat(4100)}/file.txt`;
   assert.throws(
     () => writeTar(path.join(dir, 'too-long.tar'), [{ path: tooLong, data: Buffer.from('x') }]),
     /tar path is too long/,
@@ -52,4 +52,22 @@ test('a tar path with no usable prefix split is refused', () => {
   assert.equal(safeArchivePath(''), false);
   assert.equal(safeArchivePath('a\0b'), false);
   assert.equal(safeArchivePath('a/./b'), false);
+});
+
+// BUG-451 regression
+test('buildTar and readTar round-trip long single-segment CJK filenames via PAX extended headers', () => {
+  const dir = tmp();
+  const file = path.join(dir, 'cjk-pax.tar');
+  const cjkRel = 'work/关于人工智能基础设施与商业化路径深度调研报告第一部分核心测算说明文件版本一.md';
+  assert.ok(Buffer.byteLength(cjkRel, 'utf8') > 100);
+  const longDirRel = `${'目录'.repeat(30)}/${'超长文件名'.repeat(12)}.md`;
+  writeTar(file, [
+    { path: cjkRel, data: Buffer.from('# 中文计划书\n', 'utf8') },
+    { path: longDirRel, data: Buffer.from('nested\n', 'utf8') },
+    { path: 'state.json', data: Buffer.from('{"ok":true}\n', 'utf8') },
+  ]);
+  const files = readTar(file);
+  assert.equal(files.get(cjkRel)?.toString('utf8'), '# 中文计划书\n');
+  assert.equal(files.get(longDirRel)?.toString('utf8'), 'nested\n');
+  assert.equal(files.get('state.json')?.toString('utf8'), '{"ok":true}\n');
 });

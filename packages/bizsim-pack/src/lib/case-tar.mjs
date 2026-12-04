@@ -4,6 +4,7 @@ import path from 'node:path';
 const BLOCK = 512;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const MAX_FILE_BYTES = 256 * 1024 * 1024;
+const MAX_PATH_BYTES = 4096;
 
 function writeOctal(buffer, offset, length, value) {
   const text = Math.max(0, Math.floor(value)).toString(8);
@@ -12,7 +13,7 @@ function writeOctal(buffer, offset, length, value) {
   buffer[offset + length - 1] = 0;
 }
 
-function splitName(rel) {
+function trySplitUstar(rel) {
   if (Buffer.byteLength(rel) <= 100) return { name: rel, prefix: '' };
   let index = rel.lastIndexOf('/');
   while (index > 0) {
@@ -21,11 +22,43 @@ function splitName(rel) {
     if (Buffer.byteLength(prefix) <= 155 && Buffer.byteLength(name) <= 100) return { name, prefix };
     index = rel.lastIndexOf('/', index - 1);
   }
-  throw new Error(`tar path is too long: ${rel}`);
+  return null;
 }
 
-function headerFor(rel, size) {
-  const { name, prefix } = splitName(rel);
+function truncateUtf8(text, maxBytes) {
+  const buf = Buffer.alloc(maxBytes);
+  const written = buf.write(text, 0, maxBytes, 'utf8');
+  return buf.toString('utf8', 0, written);
+}
+
+function buildPaxPathPayload(rel) {
+  const rest = ` path=${rel}\n`;
+  const restBytes = Buffer.byteLength(rest, 'utf8');
+  let total = restBytes + 2;
+  while (true) {
+    const line = `${total}${rest}`;
+    const actual = Buffer.byteLength(line, 'utf8');
+    if (actual === total) return Buffer.from(line, 'utf8');
+    total = actual;
+  }
+}
+
+function parsePaxPath(payload) {
+  let pos = 0;
+  let found = null;
+  while (pos < payload.length) {
+    const sp = payload.indexOf(0x20, pos);
+    if (sp <= pos) break;
+    const recLen = Number.parseInt(payload.subarray(pos, sp).toString('ascii'), 10);
+    if (!Number.isInteger(recLen) || recLen <= 0 || pos + recLen > payload.length) break;
+    const record = payload.subarray(sp + 1, pos + recLen).toString('utf8').replace(/\n$/, '');
+    if (record.startsWith('path=')) found = record.slice(5);
+    pos += recLen;
+  }
+  return found;
+}
+
+function encodeHeaderBlock(name, prefix, size, typeByte = 0x30) {
   const buffer = Buffer.alloc(BLOCK, 0);
   buffer.write(name, 0, 100, 'utf8');
   writeOctal(buffer, 100, 8, 0o644);
@@ -34,7 +67,7 @@ function headerFor(rel, size) {
   writeOctal(buffer, 124, 12, size);
   writeOctal(buffer, 136, 12, 0);
   buffer.fill(0x20, 148, 156);
-  buffer[156] = 0x30; // regular file
+  buffer[156] = typeByte;
   buffer.write('ustar\0', 257, 6, 'ascii');
   buffer.write('00', 263, 2, 'ascii');
   buffer.write('bizsim', 265, 32, 'ascii');
@@ -47,6 +80,26 @@ function headerFor(rel, size) {
   buffer[154] = 0;
   buffer[155] = 0x20;
   return buffer;
+}
+
+function buildEntryChunks(rel, data) {
+  const split = trySplitUstar(rel);
+  if (split) {
+    return [encodeHeaderBlock(split.name, split.prefix, data.length, 0x30), data, Buffer.alloc(pad(data.length), 0)];
+  }
+  if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) {
+    throw new Error(`tar path is too long: ${rel}`);
+  }
+  const paxData = buildPaxPathPayload(rel);
+  const fallbackName = truncateUtf8(path.posix.basename(rel), 96) || 'entry';
+  return [
+    encodeHeaderBlock('PaxHeader', '', paxData.length, 0x78),
+    paxData,
+    Buffer.alloc(pad(paxData.length), 0),
+    encodeHeaderBlock(fallbackName, '', data.length, 0x30),
+    data,
+    Buffer.alloc(pad(data.length), 0),
+  ];
 }
 
 /** Safe relative path for an archive entry; rejects absolute/.. and backslashes. */
@@ -71,7 +124,7 @@ export function buildTar(entries) {
     if (data.length > MAX_FILE_BYTES) throw new Error(`file is too large to export: ${entry.path}`);
     total += data.length;
     if (total > MAX_ARCHIVE_BYTES) throw new Error('case is too large to export (1 GiB ceiling)');
-    chunks.push(headerFor(entry.path, data.length), data, Buffer.alloc(pad(data.length), 0));
+    chunks.push(...buildEntryChunks(entry.path, data));
   }
   chunks.push(Buffer.alloc(BLOCK * 2, 0));
   return Buffer.concat(chunks);
@@ -113,13 +166,14 @@ function verifyChecksum(block) {
   if (sum !== stored) throw new Error('tar header checksum mismatch');
 }
 
-/** Read a USTAR archive into a Map(path -> Buffer). */
+/** Read a USTAR/PAX archive into a Map(path -> Buffer). */
 export function readTar(file) {
   const raw = fs.readFileSync(path.resolve(file));
   if (raw.length > MAX_ARCHIVE_BYTES) throw new Error('archive is too large (1 GiB ceiling)');
   const files = new Map();
   let offset = 0;
   let sawEnd = false;
+  let pendingPath = null;
   while (offset + BLOCK <= raw.length) {
     const block = raw.subarray(offset, offset + BLOCK);
     if (block.every((byte) => byte === 0)) {
@@ -129,17 +183,28 @@ export function readTar(file) {
     verifyChecksum(block);
     const name = readString(block, 0, 100);
     const prefix = readString(block, 345, 155);
-    const rel = prefix ? `${prefix}/${name}` : name;
-    if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`);
+    const headerRel = prefix ? `${prefix}/${name}` : name;
     const size = readOctal(block, 124, 12);
-    if (!Number.isInteger(size) || size < 0 || size > MAX_FILE_BYTES) throw new Error(`invalid tar size for ${rel}`);
+    if (!Number.isInteger(size) || size < 0 || size > MAX_FILE_BYTES) throw new Error(`invalid tar size for ${headerRel}`);
     const type = block[156];
-    if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`);
     offset += BLOCK;
-    if (offset + size > raw.length) throw new Error(`truncated tar entry: ${rel}`);
-    if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`);
-    files.set(rel, Buffer.from(raw.subarray(offset, offset + size)));
+    if (offset + size > raw.length) throw new Error(`truncated tar entry: ${headerRel}`);
+    const payload = raw.subarray(offset, offset + size);
     offset += size + pad(size);
+    if (type === 0x78) {
+      pendingPath = parsePaxPath(payload);
+      continue;
+    }
+    if (type === 0x4c) {
+      pendingPath = payload.toString('utf8').replace(/\0+$/, '');
+      continue;
+    }
+    const rel = pendingPath ?? headerRel;
+    pendingPath = null;
+    if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`);
+    if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`);
+    if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`);
+    files.set(rel, Buffer.from(payload));
   }
   if (!sawEnd) throw new Error('tar archive has no end marker');
   return files;
