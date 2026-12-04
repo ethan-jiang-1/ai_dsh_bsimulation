@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-skills-and-pevc-template-alignment
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: agent
+review_note: Batch C (BUG-497, 512, 513, seam: skill) presets.spec.mjs + carrier-consistency.spec.mjs 29/29 PASS; backlog:prove-red RED->GREEN 3/3 verified; verify:fast PASS.
 ---
 
 # BUG-497: presets/lead/skills/candidate/SKILL.md orders advance --to candidates before decide --type candidate_selection which fails gate

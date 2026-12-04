@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-skills-and-pevc-template-alignment
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: agent
+review_note: Archived with Batch C cluster fix-skills-and-pevc-template-alignment; 29/29 presets+carrier tests PASS; backlog:prove-red RED->GREEN verified.
 ---
 
 # BUG-512: PEV-C templates/pev-validate omit required comparison_round and candidate/SKILL.md misnames Execution Readiness Summary
