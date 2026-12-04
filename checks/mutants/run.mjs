@@ -178,8 +178,8 @@ export const MUTANTS = [
     id: 'M15',
     name: 'valueless flag coerced to boolean',
     file: 'packages/bizsim-pack/scripts/bsim/args.mjs',
-    from: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      throw missingValueError(key, spec);\n    }`,
-    to: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      flags[key] = true;\n      continue;\n    }`,
+    from: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      throw missingValueError(key, spec);\n    }`,
+    to: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      flags[key] = true;\n      continue;\n    }`,
     alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
     alsoTo: `    if (typeof value === 'boolean') continue;`,
     suite: 'tests/cli/command-matrix.spec.mjs',
@@ -422,7 +422,7 @@ export const MUTANTS = [
     id: 'M43',
     name: 'charts parseEffect concatenates unrelated digits in prose',
     file: 'packages/bizsim-pack/src/client/surfaces/charts.mjs',
-    from: `  var match = normalized.match(/^([+\\-\\u00b1]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:(k|m|b|\\u4e07|\\u4ebf)(?=$|[\\s/$€£¥%\\u5143])(?:\\u5143)?\\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+    from: `  var match = normalized.match(/^([+\\-\\u00b1]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:(k|m|b|\\u4e07|\\u4ebf)(?=$|[\\s/$€£¥%\\u5143\\u4eba])(?:\\u5143|\\u4eba\\u6c11\\u5e01)?\\s*)?(?:(?:%|pp|bp|x|×|EUR|USD|CNY|RMB|\\u4eba\\u6c11\\u5e01|\\u5143)\\s*)?(?:(?:\\/|\\u6bcf)?\\s*(?:months?|mo|days?|yrs?|years?|\\u4e2a?\\u6708|\\u5e74|\\u5929|\\u65e5))?$/i);
   if (!match) return null;
   var sign = match[1] === '-' ? '-' : '';
   var mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1) : 1;
