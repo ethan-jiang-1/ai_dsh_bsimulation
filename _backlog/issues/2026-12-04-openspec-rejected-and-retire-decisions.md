@@ -102,3 +102,4 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 ## 落地关联
 
 - change: `openspec-rejected-constitution-and-migration` (archived 2026-12-04)
+- change: `openspec-rejected-workflow-guardrails` (proposed)
