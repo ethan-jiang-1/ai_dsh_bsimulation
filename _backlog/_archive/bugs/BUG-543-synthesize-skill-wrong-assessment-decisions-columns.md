@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-skill-and-template-gate-schema
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:464b1fba
+review_note: Verified by 464b1fba on 33e8cba8+713c0c6b; backlog:prove-red RED->GREEN passed and 62 preset/carrier/doc contract tests pass.
 ---
 
 # BUG-543: synthesize/SKILL.md specifies invalid assessment/DECISIONS.md columns rejected by checkAssessment
