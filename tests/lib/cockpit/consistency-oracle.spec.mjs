@@ -144,7 +144,7 @@ test('judge accepts clean/superseded fixture cases and fails case-bad in consist
 });
 
 test('pendingHitl offers candidate_selection after build_alternatives and oracle flags hidden ask', () => {
-  const { runDir, state } = makeRun('case-build-alts');
+  const { runDir } = makeRun('case-build-alts');
   fs.writeFileSync(
     path.join(runDir, 'decisions/DECISIONS.md'),
     '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | |\n| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |\n',
@@ -158,9 +158,21 @@ test('pendingHitl offers candidate_selection after build_alternatives and oracle
   const problems = oracleProblems(runDir, after, { run: { id: after.run_id }, ask: { hitl: null }, process: { refusals: [] } });
   assert.ok(problems.some((p) => /candidate_selection|build_alternatives/i.test(p)), JSON.stringify(problems));
 
-  // Boundary: confirming select stops offering candidate_selection.
+  // Boundary 1: switching review_route to stop does not trigger candidate_selection false positive.
+  appendDecision(runDir, { type: 'review_route', option: 'stop', owner: 'human' });
+  const stopped = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  assert.equal(pendingHitl(runDir, stopped), null);
+  assert.deepEqual(
+    oracleProblems(runDir, stopped, { run: { id: stopped.run_id }, ask: { hitl: null }, process: { refusals: ['review_route: stop'] } })
+      .filter((p) => /candidate_selection/i.test(p)),
+    [],
+  );
+
+  // Boundary 2: confirming select under candidates route stops offering candidate_selection.
+  appendDecision(runDir, { type: 'review_route', option: 'candidates', owner: 'human' });
   fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
   appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' });
-  assert.notEqual(pendingHitl(runDir, state)?.type, 'candidate_selection');
+  const selected = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  assert.notEqual(pendingHitl(runDir, selected)?.type, 'candidate_selection');
 });

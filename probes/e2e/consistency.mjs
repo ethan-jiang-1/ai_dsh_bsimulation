@@ -156,7 +156,7 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
     problems.push(`projection offers hitl.type=${hitl.type} but the writer refuses every option`);
   }
   // Non-advancing revise or stale basis_digest must not hide a due HITL on an active run.
-  if (!['blocked', 'superseded'].includes(status) && phase !== 'closed') {
+  if (!['blocked', 'superseded'].includes(status) && !exhausted && phase !== 'closed') {
     try {
       if (phase === 'intake') {
         const frame = latestDecision(runDir, 'frame_run', ['intake']);
@@ -176,8 +176,9 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
         }
       }
       if (phase === 'reviewed') {
+        const route = latestDecision(runDir, 'review_route', ['reviewed']);
         const sel = latestDecision(runDir, 'candidate_selection', ['reviewed']);
-        if ((sel?.option === 'revise' || sel?.option === 'build_alternatives') && hitl?.type !== 'candidate_selection') {
+        if (route?.option === 'candidates' && (sel?.option === 'revise' || sel?.option === 'build_alternatives') && hitl?.type !== 'candidate_selection') {
           problems.push(`candidate_selection=${sel.option} at reviewed requires pending candidate_selection HITL (got ${hitl?.type ?? 'null'})`);
         }
       }
