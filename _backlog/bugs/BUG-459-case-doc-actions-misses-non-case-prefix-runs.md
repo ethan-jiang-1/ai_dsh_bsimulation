@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cases-hub-and-doc-actions
 family: none
 ---
 
@@ -36,15 +36,14 @@ console.log("adopted:", matchCaseDocPath("/ws/runs/legacy-alpha/deliverables/FIN
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: Cases 列表分组、预览详情及右侧文档操作栏必须与运行目录命名规则、终态生命周期及会话资源地址契约保持一致。
+- 同组: BUG-456
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-expert-onboarding.spec.mjs :: CaseDocActions matches adopted and imported non-case run directories while ignoring _inbox and hidden dirs
+- 边界保持绿色: `runs/case-*` 正常匹配；`runs/_inbox-*`、`runs/.archive` 及非 `runs/` 文件继续返回 `null`。
 
 ## 红绿证据
 

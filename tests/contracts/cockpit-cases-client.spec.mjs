@@ -1061,4 +1061,162 @@ test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, an
   }
 });
 
+// BUG-456 regression
+test('CaseDetailPane forwards non-null sessionId to FINAL and document links', async () => {
+  const findAll = (node, predicate, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
+    if (predicate(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
+    return out;
+  };
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-doc-links', isRun: true, slug: 'case-doc-links',
+              question: 'Q', phase: 'reviewed', updatedAt: '2026-12-03T00:00:00Z',
+              ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null,
+            }],
+          }],
+        }),
+      };
+    }
+    if (target.startsWith('/bizsim/projection?run=')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-doc-links', path: '/ws/runs/case-doc-links', phase: 'reviewed' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence_reason: 'ok' }, crux: [], against: {}, gaps: [], ask: null },
+          process: { steps: [{ id: 'basis', state: 'ran' }] },
+          final: { exists: true, path: 'deliverables/FINAL.md' },
+          legacy: false,
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const openedDocs = [];
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  try {
+    const workspaces = {
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+        subscribe: () => () => {},
+      },
+    };
+    const props = {
+      sessionId: 'sess-active-1',
+      t: (k) => k,
+      locale: () => 'en',
+      workspaces,
+      openDocument: (sid, runPath, rel) => { openedDocs.push({ sid, runPath, rel }); return true; },
+    };
+    const first = await settle(runtime, Cases, props);
+    findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0].props.onSelect('/ws/runs/case-doc-links');
+    const selectedTree = await settle(runtime, Cases, props);
+    const detailEl = findAll(selectedTree, (n) => typeof n.type === 'function' && n.type.name === 'CaseDetailPane')[0];
+    const detailTree = expand(await settle(runtime, detailEl.type, detailEl.props));
+
+    const finalAnchor = findAll(detailTree, (n) => n.type === 'a' && typeof n.props?.onClick === 'function')[0];
+    assert.ok(finalAnchor, 'FINAL anchor in CaseDetailPane must wire onClick when active session exists');
+    finalAnchor.props.onClick({ preventDefault: () => {} });
+    assert.deepEqual(openedDocs[0], { sid: 'sess-active-1', runPath: '/ws/runs/case-doc-links', rel: 'deliverables/FINAL.md' });
+
+    const basisBtn = findAll(detailTree, (n) => n.type === 'button' && JSON.stringify(n).includes('doc.basis'))[0];
+    assert.ok(basisBtn, 'CaseDetailPane EvidenceFooter must render basis document button');
+    basisBtn.props.onClick();
+    assert.deepEqual(openedDocs[1], { sid: 'sess-active-1', runPath: '/ws/runs/case-doc-links', rel: 'basis/BASIS.md' });
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+// BUG-457 regression
+test('Cases filterTabs classify status=superseded under closed rather than active', async () => {
+  const findAll = (node, predicate, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
+    if (predicate(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
+    return out;
+  };
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url) === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { path: '/ws/runs/case-sup', isRun: true, slug: 'case-sup', question: 'Superseded', phase: 'basis', status: 'superseded', updatedAt: '2026-12-03T00:00:00Z', ready: false, session: 'unlinked', sessionId: null, pending: null, error: null },
+              { path: '/ws/runs/case-live', isRun: true, slug: 'case-live', question: 'Live', phase: 'basis', status: 'active', updatedAt: '2026-12-03T00:00:00Z', ready: false, session: 'unlinked', sessionId: null, pending: null, error: null },
+            ],
+          }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  try {
+    const workspaces = {
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+        subscribe: () => () => {},
+      },
+    };
+    const props = { sessionId: 's1', t: (k) => k, locale: () => 'en', workspaces };
+    const allTree = await settle(runtime, Cases, props);
+    const pills = findAll(allTree, (n) => n.props && String(n.props.className || '').includes('bsim-filter-pill'));
+    const activePill = pills.find((p) => JSON.stringify(p).includes('cases.filterActive'));
+    const closedPill = pills.find((p) => JSON.stringify(p).includes('cases.filterClosed'));
+    assert.ok(activePill && closedPill);
+
+    activePill.props.onClick();
+    const activeTree = JSON.stringify(await settle(runtime, Cases, props));
+    assert.doesNotMatch(activeTree, /case-sup/, 'status=superseded must not appear under Active filter');
+    assert.match(activeTree, /case-live/);
+
+    closedPill.props.onClick();
+    const closedTree = JSON.stringify(await settle(runtime, Cases, props));
+    assert.match(closedTree, /case-sup/, 'status=superseded must appear under Closed filter');
+    assert.doesNotMatch(closedTree, /case-live/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
 

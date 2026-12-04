@@ -808,7 +808,7 @@ function FinalLink(props) {
 	} : void 0;
 	return React.createElement("a", {
 		className: "bsim-link",
-		href: props.sessionId ? "/bizsim/final?session=" + encodeURIComponent(props.sessionId) : "/bizsim/final?run=" + encodeURIComponent(props.cwd),
+		href: props.sessionId && !props.preferRunHref ? "/bizsim/final?session=" + encodeURIComponent(props.sessionId) : "/bizsim/final?run=" + encodeURIComponent(props.cwd),
 		target: "_blank",
 		rel: "noreferrer",
 		onClick: handleClick
@@ -826,6 +826,7 @@ function EvidenceFooter(props) {
 	return React.createElement("div", { className: "bsim-footer" }, React.createElement("div", { className: "bsim-footer-row" }, React.createElement(FinalLink, {
 		cwd: props.cwd,
 		sessionId: props.sessionId,
+		preferRunHref: props.preferRunHref,
 		runPath: props.runPath,
 		finalExists,
 		openDocument: props.openDocument,
@@ -4540,6 +4541,7 @@ function briefNotReady(props) {
 	if (unreadable) return React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.unreadable")), React.createElement("div", null, tr(t, "brief.unreadableHint")), React.createElement("div", { className: "bsim-note" }, String(briefMissing.why || "")), React.createElement(FinalLink, {
 		cwd: props.cwd,
 		sessionId: props.sessionId,
+		preferRunHref: props.preferRunHref,
 		runPath,
 		finalExists,
 		openDocument: props.openDocument,
@@ -4572,6 +4574,7 @@ function briefNotReady(props) {
 	}), React.createElement(FinalLink, {
 		cwd: props.cwd,
 		sessionId: props.sessionId,
+		preferRunHref: props.preferRunHref,
 		runPath,
 		finalExists,
 		openDocument: props.openDocument,
@@ -4821,6 +4824,7 @@ function briefDocument(props) {
 		t,
 		cwd,
 		sessionId: props.sessionId,
+		preferRunHref: props.preferRunHref,
 		runPath,
 		finalExists: Boolean(p.final && p.final.exists === true),
 		openDocument: props.openDocument,
@@ -4877,6 +4881,9 @@ function joinCases(items, rows, paths) {
 		notRun
 	};
 }
+function isClosedCaseRow(row) {
+	return Boolean(row && (row.phase === "closed" || row.status === "superseded"));
+}
 function groupCases(cases, currentCwd) {
 	/** @type {{ needsYou: any[], active: any[], closed: any[] }} */
 	var groups = {
@@ -4888,7 +4895,7 @@ function groupCases(cases, currentCwd) {
 	for (var index = 0; index < cases.length; index += 1) {
 		var item = cases[index];
 		if (item.row && item.row.pending) groups.needsYou.push(item);
-		else if (item.row && (item.row.phase === "closed" || item.row.status === "superseded")) groups.closed.push(item);
+		else if (isClosedCaseRow(item.row)) groups.closed.push(item);
 		else groups.active.push(item);
 	}
 	for (var key in groups) groups[key].sort(function(left, right) {
@@ -4967,6 +4974,7 @@ function CaseDetailPane(props) {
 	var selected = props.selected;
 	var view = useProjection(selected ? selected.row.path : null);
 	if (!selected) return null;
+	var docSessionId = selected.row && selected.row.sessionId || props.sessionId || null;
 	var p = view.data;
 	var state = projectionState(view);
 	var body = view.loading && !p ? React.createElement(Skeleton, null) : state.kind === "run-set" ? React.createElement(RunSetState, {
@@ -4975,7 +4983,8 @@ function CaseDetailPane(props) {
 		runSet: selected.row.path
 	}) : state.kind === "no-case" ? React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint"))) : !p ? React.createElement(StateBox, { error: true }, tr(t, "brief.error")) : p.legacy ? React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
 		cwd: selected.row.path,
-		sessionId: null,
+		sessionId: docSessionId,
+		preferRunHref: true,
 		runPath: p.run ? p.run.path : selected.row.path,
 		finalExists: Boolean(p.final && p.final.exists === true),
 		openDocument: props.openDocument,
@@ -4984,13 +4993,15 @@ function CaseDetailPane(props) {
 		t,
 		p,
 		cwd: selected.row.path,
-		sessionId: null,
+		sessionId: docSessionId,
+		preferRunHref: true,
 		openDocument: props.openDocument
 	}) : briefDocument({
 		t,
 		p,
 		cwd: selected.row.path,
-		sessionId: null,
+		sessionId: docSessionId,
+		preferRunHref: true,
 		openDocument: props.openDocument
 	});
 	return React.createElement("aside", {
@@ -5029,8 +5040,8 @@ function filterItems(items, filter, query) {
 	var q = String(query || "").trim().toLowerCase();
 	return items.filter(function(item) {
 		if (filter === "needsYou" && !item.row.pending) return false;
-		if (filter === "active" && (item.row.phase === "closed" || item.row.pending)) return false;
-		if (filter === "closed" && item.row.phase !== "closed") return false;
+		if (filter === "active" && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+		if (filter === "closed" && !isClosedCaseRow(item.row)) return false;
 		if (!q) return true;
 		return [
 			item.workspace.title,
@@ -5057,6 +5068,11 @@ function Cases(props) {
 	var currentCwd = props.useSessions ? props.useSessions(function(state) {
 		var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : void 0;
 		return session ? session.cwd : void 0;
+	}) : void 0;
+	var fallbackSessionId = props.useSessions ? props.useSessions(function(state) {
+		var byId = state && state.byId ? state.byId : {};
+		var keys = Object.keys(byId);
+		return keys.length > 0 ? byId[keys[0]] && byId[keys[0]].id || keys[0] : void 0;
 	}) : void 0;
 	var refreshState = React.useState(0);
 	var refresh = refreshState[0];
@@ -5391,6 +5407,7 @@ function Cases(props) {
 	}, masterContent, selectedItem ? React.createElement(CaseDetailPane, {
 		t,
 		selected: selectedItem,
+		sessionId: selectedItem.row && selectedItem.row.sessionId || resolvedSessionId || fallbackSessionId || null,
 		openDocument: props.openDocument,
 		busy: Boolean(opening.id === selectedItem.row.path),
 		open: function() {
@@ -6000,7 +6017,7 @@ function CockpitHub(props) {
 
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
-var CASE_PATH_RE = /([/\\]runs[/\\]case-[^/\\]+)[/\\]/;
+var CASE_PATH_RE = /([/\\]runs[/\\](?![._])[^/\\]+)[/\\]/;
 var FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i;
 function matchCaseDocPath(absolutePath) {
 	if (typeof absolutePath !== "string" || !absolutePath) return null;

@@ -6,7 +6,7 @@ import { KIND } from '../constants.mjs';
 import { normalizePath, store } from '../store.mjs';
 import { tr } from '../style.mjs';
 
-var CASE_PATH_RE = /([/\\]runs[/\\]case-[^/\\]+)[/\\]/;
+var CASE_PATH_RE = /([/\\]runs[/\\](?![._])[^/\\]+)[/\\]/;
 var FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i;
 
 export function matchCaseDocPath(absolutePath) {

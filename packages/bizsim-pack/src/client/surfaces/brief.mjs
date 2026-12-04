@@ -32,7 +32,7 @@ function objectRows(value) {
           React.createElement('div', null, tr(t, 'brief.unreadable')),
           React.createElement('div', null, tr(t, 'brief.unreadableHint')),
           React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
-          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, preferRunHref: props.preferRunHref, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       }
       var seen = {};
       var humanItems = [];
@@ -66,7 +66,7 @@ function objectRows(value) {
             }, tr(t, 'brief.askInChat')))
           : null,
         React.createElement(NotReadyTechDetails, { t: t, missing: missing }),
-        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, preferRunHref: props.preferRunHref, runPath: runPath, finalExists: finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
     }
 
     export function Brief(props) {
@@ -305,7 +305,7 @@ function objectRows(value) {
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         EvidenceFooter({
-          t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
+          t: t, cwd: cwd, sessionId: props.sessionId, preferRunHref: props.preferRunHref, runPath: runPath,
           finalExists: Boolean(p.final && p.final.exists === true),
           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
           steps: p.process && p.process.steps,

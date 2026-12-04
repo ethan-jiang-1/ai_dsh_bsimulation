@@ -48,7 +48,7 @@ export function Tag(props) {
         : undefined;
       return React.createElement('a', {
         className: 'bsim-link',
-        href: props.sessionId
+        href: props.sessionId && !props.preferRunHref
           ? '/bizsim/final?session=' + encodeURIComponent(props.sessionId)
           : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
         target: '_blank',
@@ -71,6 +71,7 @@ export function Tag(props) {
           React.createElement(FinalLink, {
             cwd: props.cwd,
             sessionId: props.sessionId,
+            preferRunHref: props.preferRunHref,
             runPath: props.runPath,
             finalExists: finalExists,
             openDocument: props.openDocument,

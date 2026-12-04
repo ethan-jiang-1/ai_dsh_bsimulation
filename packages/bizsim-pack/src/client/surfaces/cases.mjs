@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
+import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases } from '../cases.mjs';
 import { BizSimMark, RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
 import { FinalLink, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
@@ -88,6 +88,7 @@ function CaseDetailPane(props) {
   var key = selected ? selected.row.path : null;
   var view = useProjection(key);
   if (!selected) return null;
+  var docSessionId = (selected.row && selected.row.sessionId) || props.sessionId || null;
   var p = view.data;
   var state = projectionState(view);
   var body = view.loading && !p
@@ -101,10 +102,10 @@ function CaseDetailPane(props) {
           : p.legacy
             ? React.createElement(StateBox, null,
               React.createElement('div', null, tr(t, 'brief.legacy')),
-              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: null, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
+              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
             : p.readiness && p.readiness.state === 'not_ready'
-              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument })
-              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: null, openDocument: props.openDocument });
+              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument })
+              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument });
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
@@ -133,8 +134,8 @@ function filterItems(items, filter, query) {
   var q = String(query || '').trim().toLowerCase();
   return items.filter(function (item) {
     if (filter === 'needsYou' && !item.row.pending) return false;
-    if (filter === 'active' && (item.row.phase === 'closed' || item.row.pending)) return false;
-    if (filter === 'closed' && item.row.phase !== 'closed') return false;
+    if (filter === 'active' && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+    if (filter === 'closed' && !isClosedCaseRow(item.row)) return false;
     if (!q) return true;
     var hay = [item.workspace.title, item.workspace.workspaceId, item.row.slug, item.row.question].join(' ').toLowerCase();
     return hay.indexOf(q) >= 0;
@@ -161,6 +162,13 @@ export function Cases(props) {
     ? props.useSessions(function (state) {
       var session = state && state.byId && resolvedSessionId ? state.byId[resolvedSessionId] : undefined;
       return session ? session.cwd : undefined;
+    })
+    : undefined;
+  var fallbackSessionId = props.useSessions
+    ? props.useSessions(function (state) {
+      var byId = state && state.byId ? state.byId : {};
+      var keys = Object.keys(byId);
+      return keys.length > 0 ? ((byId[keys[0]] && byId[keys[0]].id) || keys[0]) : undefined;
     })
     : undefined;
   var refreshState = React.useState(0);
@@ -375,6 +383,14 @@ export function Cases(props) {
   },
   masterContent,
   selectedItem
-    ? React.createElement(CaseDetailPane, { t: t, selected: selectedItem, openDocument: props.openDocument, busy: Boolean(opening.id === selectedItem.row.path), open: function () { openItem(selectedItem); }, close: function () { setSelectedPath(null); } })
+    ? React.createElement(CaseDetailPane, {
+      t: t,
+      selected: selectedItem,
+      sessionId: (selectedItem.row && selectedItem.row.sessionId) || resolvedSessionId || fallbackSessionId || null,
+      openDocument: props.openDocument,
+      busy: Boolean(opening.id === selectedItem.row.path),
+      open: function () { openItem(selectedItem); },
+      close: function () { setSelectedPath(null); },
+    })
     : null);
 }

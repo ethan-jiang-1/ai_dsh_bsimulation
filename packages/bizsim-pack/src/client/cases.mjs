@@ -50,6 +50,10 @@ export function caseReadiness(t, ready) {
       return { cases: cases, notRun: notRun };
     }
 
+export function isClosedCaseRow(row) {
+      return Boolean(row && (row.phase === 'closed' || row.status === 'superseded'));
+    }
+
     export function groupCases(cases, currentCwd) {
       /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
       var groups = { needsYou: [], active: [], closed: [] };
@@ -57,7 +61,7 @@ export function caseReadiness(t, ready) {
       for (var index = 0; index < cases.length; index += 1) {
         var item = cases[index];
         if (item.row && item.row.pending) groups.needsYou.push(item);
-        else if (item.row && (item.row.phase === 'closed' || item.row.status === 'superseded')) groups.closed.push(item);
+        else if (isClosedCaseRow(item.row)) groups.closed.push(item);
         else groups.active.push(item);
       }
       for (var key in groups) {

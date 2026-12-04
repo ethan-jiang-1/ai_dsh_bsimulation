@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-04
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+x-schema-rev: 3

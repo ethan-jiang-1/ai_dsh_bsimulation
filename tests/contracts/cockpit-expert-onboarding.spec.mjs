@@ -537,3 +537,39 @@ test('CaseDocActions cachedBriefText scopes fallback strictly to runRoot and ref
     resetStore();
   }
 });
+
+// BUG-459 regression
+test('CaseDocActions matches adopted and imported non-case run directories while ignoring _inbox and hidden dirs', () => {
+  assert.deepEqual(matchCaseDocPath('/ws/runs/legacy-alpha/deliverables/FINAL.md'), {
+    runRoot: '/ws/runs/legacy-alpha',
+    isFinal: true,
+  });
+  assert.deepEqual(matchCaseDocPath('/ws/runs/deal-q4/basis/BASIS.md'), {
+    runRoot: '/ws/runs/deal-q4',
+    isFinal: false,
+  });
+  assert.deepEqual(matchCaseDocPath('C:\\ws\\runs\\adopted-run\\deliverables\\FINAL.md'), {
+    runRoot: 'C:\\ws\\runs\\adopted-run',
+    isFinal: true,
+  });
+  // Boundary: temporary inbox, hidden directories, root README under runs/, and non-runs paths return null.
+  assert.equal(matchCaseDocPath('/ws/runs/_inbox-abc/BP.md'), null);
+  assert.equal(matchCaseDocPath('/ws/runs/.archive/deliverables/FINAL.md'), null);
+  assert.equal(matchCaseDocPath('/ws/runs/README.md'), null);
+  assert.equal(matchCaseDocPath('/ws/docs/note.md'), null);
+
+  const runtime = hooksRuntime();
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    });
+    const tree = renderFull(runtime.render(CaseDocActions, {
+      t,
+      absolutePath: '/ws/runs/legacy-alpha/basis/BASIS.md',
+      sidebarRight: { openTab: () => {} },
+    }));
+    assert.ok(tree && findAll(tree, (n) => n.type === 'button').length === 1);
+  } finally {
+    runtime.dispose();
+  }
+});
