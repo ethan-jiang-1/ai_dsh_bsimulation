@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-case-io-containment-and-transfer
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:25f7139c-ce96-4335-b797-2a4aacd6f579
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit f7ea6450)
 ---
 
 # BUG-527: importCase allows case-insensitive tar collision (STATE.JSON) to overwrite validated state.json
