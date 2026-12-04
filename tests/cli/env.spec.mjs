@@ -17,6 +17,7 @@ import {
   resolveHome,
   resolveSetupProfile,
   setupProfiles,
+  writeProfilePatch,
   writeSetup,
 } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 
@@ -149,4 +150,13 @@ test('missing setup/profile values return empty instead of throwing', () => {
   assert.deepEqual(setupProfiles(dir), []);
   assert.equal(profileManifest(dir, 'bizsim'), null);
   assert.equal(dshVersion({ file: path.join(dir, 'missing-dsh'), args: [] }), null);
+
+  const patchPath = path.join(dir, 'profiles', 'bizsim', 'cordis.patch.yml');
+  writeProfilePatch(patchPath, 'services: {}\n');
+  assert.equal(fs.readFileSync(patchPath, 'utf8'), 'services: {}\n');
+
+  writeRegistry(dir, { schema: 2, profiles: { bizsim: record() } });
+  fs.writeFileSync(path.join(dir, 'bizsim', 'keep.txt'), 'keep');
+  assert.deepEqual(removeSetup(dir, null).removed, ['*']);
+  assert.equal(fs.existsSync(path.join(dir, 'bizsim', 'keep.txt')), true);
 });
