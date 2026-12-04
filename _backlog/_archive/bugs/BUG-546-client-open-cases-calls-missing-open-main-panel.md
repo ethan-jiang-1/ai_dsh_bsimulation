@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-client-dsh-host-contracts
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:2e6b1a72
+review_note: Verified by 2e6b1a72 on a7683bb7; backlog:prove-red RED->GREEN passed and 84 client/defensive tests plus test:client:whole pass.
 ---
 
 # BUG-546: openCasesHub and /bizsim cases command call non-existent layout.openMainPanel instead of layout.selectPanel
