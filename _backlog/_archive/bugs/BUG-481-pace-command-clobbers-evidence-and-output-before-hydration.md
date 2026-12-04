@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Batch B (BUG-481..485, 515, 516) independent code and contract review by subagent:e20a4bd5 PASS (172/172 tests, backlog:prove-red RED->GREEN 7/7, test:client:whole 1/1, typecheck, verify:fast).
 ---
 
 # BUG-481: /pace and SettingsEntry.choosePace overwrite saved evidence and output settings with auto before hydration

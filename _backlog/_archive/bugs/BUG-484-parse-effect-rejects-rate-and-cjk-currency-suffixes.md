@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Archived with Batch B cluster fix-cockpit-settings-whatif-and-surfaces; independent review by subagent:e20a4bd5 PASS; backlog:prove-red RED->GREEN verified.
 ---
 
 # BUG-484: parseEffect returns null on Chinese currency and rate suffixes (+10万元/月, +50k/mo), hiding SensitivityTornado bars
