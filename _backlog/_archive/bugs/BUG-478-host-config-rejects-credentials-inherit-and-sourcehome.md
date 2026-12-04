@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-host-config-and-credential-home
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: agent
+review_note: backlog:prove-red BUG-478 RED then GREEN; 39/39 host-exports/credentials/loader/defensive pass
 ---
 
 # BUG-478: host Config schema rejects credentials.inherit and credentials.sourceHome read by installCredentialInheritance

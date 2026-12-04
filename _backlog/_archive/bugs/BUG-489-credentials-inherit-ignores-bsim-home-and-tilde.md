@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-host-config-and-credential-home
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: agent
+review_note: backlog:prove-red BUG-489 RED then GREEN; host-credentials 20/20 pass
 ---
 
 # BUG-489: inheritCredentials ignores BSIM_HOME fallback and fails to expand ~ in BSIM_CREDENTIALS_HOME

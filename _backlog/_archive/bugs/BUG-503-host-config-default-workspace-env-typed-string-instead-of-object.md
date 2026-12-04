@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-host-config-and-credential-home
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: agent
+review_note: backlog:prove-red BUG-503 RED then GREEN; host-exports 5/5 pass
 ---
 
 # BUG-503: host Config validates defaultWorkspace.env as string while bootstrapDefaultWorkspace expects an env object
