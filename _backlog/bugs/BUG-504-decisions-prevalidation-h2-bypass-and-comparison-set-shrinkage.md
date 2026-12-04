@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-decisions-phase-and-comparison-set
 family: none
 ---
 
@@ -65,28 +65,52 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: `run/protocol` H1/H2 decision routing, comparison-set membership preservation, and `--candidate` scoping in `decisions.mjs` / `ledger.mjs`.
+- 同组: BUG-504-decisions-prevalidation-h2-bypass-and-comparison-set-shrinkage, BUG-496-decisions-non-candidate-accepts-candidate-flag-mutating-state
+- 不并组: BUG-493 (bsim CLI flag parser syntax)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/run/comparison-set.e2e.mjs :: a single selection cannot replace a confirmed set
+- 边界保持绿色: `review_route=finalize` without candidates and `candidates -> validated` progression continue to record H2 cleanly.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="a single selection cannot replace a confirmed set|decision_review at reviewed rejects H2" tests/lib/run/comparison-set.e2e.mjs` -> 2/2 fail before fix
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-504-decisions-prevalidation-h2-bypass-and-comparison-set-shrinkage`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/decisions.mjs
++++ b/packages/bizsim-pack/src/lib/decisions.mjs
+@@ -174,8 +174,6 @@ function dispositionPhaseRejection(runDir, state, type, explicitRoute) {
+     return 'review_route is stop; no candidate_disposition can be recorded';
+   }
+-  if (state.run_type === 'decision_review' && state.phase === 'reviewed' && route !== 'finalize') {
+-    return route === 'candidates'
+-      ? `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`
+-      : `candidate_disposition at reviewed requires review_route finalize first (got ${route ?? 'none'})`;
++  if (state.run_type === 'decision_review' && route === 'candidates' && state.phase !== 'validated') {
++    return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
+   }
+   return null;
+--- a/packages/bizsim-pack/src/lib/ledger.mjs
++++ b/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -179,7 +179,4 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
+           throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set');
+         }
+-        if (members && members.length > 1) {
+-          throw new Error('a single selection cannot shrink the multi-candidate comparison set; reconfirm the full set with --candidates after a PLAN revision');
+-        }
+         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
+         const dir = path.join(runDir, 'candidates', candidate);
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-decisions-phase-and-comparison-set/`
+- `packages/bizsim-pack/src/lib/decisions.mjs` (`dispositionPhaseRejection`)
+- `packages/bizsim-pack/src/lib/ledger.mjs` (`appendDecision`)
+- `tests/lib/run/comparison-set.e2e.mjs`
+- `tests/lib/gates/iteration-binding.e2e.mjs`

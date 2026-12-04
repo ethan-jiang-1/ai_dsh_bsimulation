@@ -173,8 +173,10 @@ function dispositionPhaseRejection(runDir, state, type, explicitRoute) {
   if (route === 'stop') {
     return 'review_route is stop; no candidate_disposition can be recorded';
   }
-  if (state.run_type === 'decision_review' && route === 'candidates' && state.phase !== 'validated') {
-    return `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`;
+  if (state.run_type === 'decision_review' && state.phase === 'reviewed' && route !== 'finalize') {
+    return route === 'candidates'
+      ? `candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`
+      : `candidate_disposition at reviewed requires review_route finalize first (got ${route ?? 'none'})`;
   }
   return null;
 }

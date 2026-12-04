@@ -215,5 +215,30 @@ test('a single selection cannot replace a confirmed set', () => {
   assert.match(stray.stderr, /comparison set/);
   assert.equal(fs.readFileSync(ledgerFile, 'utf8'), before, 'a refused selection writes no row');
   assert.deepEqual(comparisonSet(runDir), ['C1', 'C2'], 'the confirmed set is unchanged');
+
+  const shrink = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']);
+  assert.equal(shrink.status, 2, 'a single selection must not shrink an existing multi-member set');
+  assert.match(shrink.stderr, /comparison set/);
+  assert.equal(fs.readFileSync(ledgerFile, 'utf8'), before, 'a refused shrink writes no row');
+  assert.deepEqual(comparisonSet(runDir), ['C1', 'C2'], 'the multi-member set stays intact');
+});
+
+test('decision_review at reviewed rejects H2 candidate_disposition before review_route and non-candidate flags', () => {
+  const intakeDir = initViaCli('quick_review');
+  const frameBad = bsim(['decide', intakeDir, '--type', 'frame_run', '--option', 'confirm', '--candidate', 'C99']);
+  assert.equal(frameBad.status, 2, 'frame_run must reject --candidate');
+  assert.match(frameBad.stderr, /candidate/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(intakeDir, 'state.json'), 'utf8')).active_candidate, null,
+    'refused frame_run leaves active_candidate untouched');
+
+  const reviewDir = reviewedCandidatesRun('run', ['C1']);
+  const reviewBad = bsim(['decide', reviewDir, '--type', 'review_route', '--option', 'finalize', '--candidate', 'C1']);
+  assert.equal(reviewBad.status, 2, 'review_route must reject --candidate');
+  assert.match(reviewBad.stderr, /candidate/);
+
+  assert.equal(bsim(['decide', reviewDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
+  const earlyH2 = bsim(['decide', reviewDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C1']);
+  assert.equal(earlyH2.status, 2, 'decision_review at reviewed must refuse candidate_disposition before review_route=finalize');
+  assert.match(earlyH2.stderr, /review_route|validated/);
 });
 

@@ -92,6 +92,12 @@ test('candidate decisions are finite and name a real active candidate', async ()
 
   writeCandidate(runDir, 'C1');
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1'])).status, 0);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 2);
+  assert.equal((await runCliInProcess(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator'])).status, 0);
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass');
+  syncEvidenceHeaders(runDir);
+  assert.equal(bsim(['advance', runDir, '--to', 'candidates']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'validated']).status, 0);
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--candidate', 'C2'])).status, 2);
   assert.equal((await runCliInProcess(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt'])).status, 0);
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1);

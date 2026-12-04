@@ -104,6 +104,10 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
   if (allowedOptions && !allowedOptions.includes(option)) {
     throw new Error(`unknown option for ${type}: ${option} (expected ${allowedOptions.join('|')})`);
   }
+  const allowsCandidateFlag = type === 'candidate_disposition' || (type === 'candidate_selection' && option === 'select');
+  if (!allowsCandidateFlag && (candidate !== 'none' || candidates)) {
+    throw new Error(`--candidate/--candidates is only valid for candidate_selection select or candidate_disposition (got ${type} ${option})`);
+  }
   if (digest !== null && digest !== undefined) {
     if (type !== 'basis_authorize') throw new Error('--digest is only valid for basis_authorize');
     if (option !== 'approve') throw new Error('--digest is only valid for basis_authorize --option approve');
@@ -173,6 +177,9 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         const members = comparisonSet(runDir);
         if (members && !members.includes(candidate)) {
           throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set');
+        }
+        if (members && members.length > 1) {
+          throw new Error('a single selection cannot shrink the multi-candidate comparison set; reconfirm the full set with --candidates after a PLAN revision');
         }
         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
         const dir = path.join(runDir, 'candidates', candidate);
