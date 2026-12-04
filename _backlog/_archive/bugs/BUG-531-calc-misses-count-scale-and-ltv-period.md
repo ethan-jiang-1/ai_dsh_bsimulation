@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-calc-count-scale-and-ltv-period
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:3c3006eb-a179-4f53-8d50-4ae0ba83bd0c
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit c06132c7)
 ---
 
 # BUG-531: calc validateMetricUnits ignores scale on count params and period on calc.ltv.v1 arpu
