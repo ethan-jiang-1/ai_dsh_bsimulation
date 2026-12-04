@@ -457,4 +457,30 @@ test('resolveSessionRun and retire tolerate live agents, missing candidates, fai
   assert.equal(retired.retired?.length ?? 0, 0);
 });
 
+test('dormant enterSession refuses mismatched persistedBound run instead of returning wrong case', async () => {
+  const ws = tmp();
+  const caseA = run(ws, 'case-a');
+  fs.writeFileSync(path.join(caseA, 'state.json'), JSON.stringify({ run_id: 'case-a', session_id: 'session-dorm-1' }));
+  const caseB = run(ws, 'case-b');
+  const ctx = {
+    get: (name) => ctx[name] ?? null,
+    agents: { get: () => null },
+    sessionQuery: {
+      observeSession: async () => ({
+        header: { id: 'session-dorm-1', cwd: ws },
+        events: [{ type: 'working-directory/change', data: { cwd: caseB } }],
+        [Symbol.dispose]() {},
+      }),
+    },
+  };
+  const mismatched = await enterSession(ctx, { sessionId: 'session-dorm-1', run: caseA, mode: 'bind' });
+  assert.equal(typeof mismatched.error, 'string');
+  assert.match(mismatched.error, /no live agent|bound to/i);
+  assert.equal(mismatched.run, undefined);
+
+  const matched = await enterSession(ctx, { sessionId: 'session-dorm-1', run: caseB, mode: 'view' });
+  assert.equal(matched.error, undefined);
+  assert.equal(matched.run, caseB);
+});
+
 

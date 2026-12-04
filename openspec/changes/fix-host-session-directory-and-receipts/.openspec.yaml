@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-04
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half reads the effective session directory from the public service"
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "platform/host-boundary::The host half records a portable present receipt"
+x-schema-rev: 3

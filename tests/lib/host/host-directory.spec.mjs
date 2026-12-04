@@ -20,8 +20,13 @@ function agent(cwd) {
 }
 
 test('the public working-directory service wins over the session header', () => {
-  const ctx = { get: (name) => name === 'workingDirectory' ? { get: () => '/service/run' } : null };
-  assert.equal(sessionDirectoryOf(ctx, agent('/header/project')), '/service/run');
+  const { root, workspace, run } = fixture();
+  try {
+    const ctx = { get: (name) => (name === 'workingDirectory' ? { get: () => run } : null) };
+    assert.equal(sessionDirectoryOf(ctx, agent(workspace)), run);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('a missing service resolves the single run under the project workspace', () => {
@@ -78,4 +83,30 @@ test('the HITL listener reads answers from the service directory, not the header
   );
   assert.deepEqual(result, { answers: [{ id: 'h0-frame', selected: ['Confirm'] }] });
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('sessionDirectoryOf ignores non-run workingDirectory workspace and resolves owned run for egress and HITL', () => {
+  const { root, workspace, run } = fixture();
+  try {
+    const second = path.join(workspace, 'runs', 'case-y');
+    fs.mkdirSync(second, { recursive: true });
+    fs.writeFileSync(path.join(second, 'state.json'), JSON.stringify({ run_id: 'case-y', phase: 'intake' }), 'utf8');
+    fs.writeFileSync(path.join(second, 'RUN_RECORD.md'), '# RUN_RECORD\n', 'utf8');
+
+    const st = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8'));
+    st.session_id = 'sess-owned';
+    fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify(st), 'utf8');
+
+    const ctx = { get: (name) => (name === 'workingDirectory' ? { get: (s) => s.header.cwd } : null) };
+    assert.equal(
+      sessionDirectoryOf(ctx, { session: { header: { id: 'sess-owned', cwd: workspace } } }),
+      run,
+    );
+    assert.equal(
+      sessionDirectoryOf(ctx, { session: { header: { id: 'sess-unowned', cwd: workspace } } }),
+      null,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

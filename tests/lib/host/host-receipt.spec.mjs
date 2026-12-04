@@ -150,3 +150,41 @@ test('recordPresentEvent resolves relative deliverables/presented paths against 
   assert.equal(readPresentReceipts(runDir).length, 3);
 });
 
+test('recordPresentEvent isolates per-entry readState/makePresentReceipt errors without aborting remaining files', () => {
+  const badStateRun = freshRun();
+  const goodRun = freshRun();
+  const st = JSON.parse(fs.readFileSync(path.join(badStateRun, 'state.json'), 'utf8'));
+  st.phase = 'BOGUS_PHASE';
+  fs.writeFileSync(path.join(badStateRun, 'state.json'), JSON.stringify(st), 'utf8');
+  const skipped = [];
+  const written = recordPresentEvent({
+    session: { header: { id: SESSION } },
+    event: {
+      type: 'deliverables/presented',
+      seq: 30,
+      data: {
+        files: [
+          { path: path.join(badStateRun, 'deliverables/FINAL.md') },
+          { path: path.join(goodRun, 'deliverables/FINAL.md') },
+        ],
+      },
+    },
+    onSkip: (info) => skipped.push(info),
+  });
+  assert.equal(written.length, 1);
+  assert.equal(skipped.length, 1);
+
+  const badSeqSkips = [];
+  const badSeqWritten = recordPresentEvent({
+    session: { header: { id: SESSION } },
+    event: {
+      type: 'deliverables/presented',
+      seq: undefined,
+      data: { files: [{ path: path.join(goodRun, 'deliverables/FINAL.md') }] },
+    },
+    onSkip: (info) => badSeqSkips.push(info),
+  });
+  assert.deepEqual(badSeqWritten, []);
+  assert.equal(badSeqSkips.length, 1);
+});
+

@@ -53,20 +53,20 @@ export function recordPresentEvent({ session, event, workingDirectory = null, on
     const target = resolvePresentedCaseTarget(entry.path, session, workingDirectory);
     if (!target) continue;
     const { caseDir, file } = target;
-    const state = readState(caseDir);
-    const pack = state?.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version}` : null;
-    const row = makePresentReceipt({
-      sessionId,
-      seq: event.seq,
-      callId: event.data?.callId ?? event.data?.callID ?? null,
-      turn: event.data?.turn,
-      caseDir,
-      file,
-      pack,
-    });
-    // One case's failure (read-only directory, tampered receipt file) must not
-    // cost the other cases in the same event their receipt.
+    // One case's failure (corrupt state, invalid seq, read-only directory, tampered
+    // receipt file) must not cost the other entries in the same event their receipt.
     try {
+      const state = readState(caseDir);
+      const pack = state?.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version}` : null;
+      const row = makePresentReceipt({
+        sessionId,
+        seq: event.seq,
+        callId: event.data?.callId ?? event.data?.callID ?? null,
+        turn: event.data?.turn,
+        caseDir,
+        file,
+        pack,
+      });
       written.push(appendPresentReceipt(caseDir, row));
     } catch (error) {
       const skip = { path: entry.path, error: error.message };

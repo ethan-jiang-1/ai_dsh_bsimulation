@@ -25,27 +25,18 @@ import { resolveRunForSession } from './host/workspace.mjs';
  */
 export function sessionDirectoryOf(ctx, agent) {
   const session = agent?.session;
+  if (!session) return null;
   let service = null;
   try {
     service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
   } catch {
     service = null;
   }
-  if (session && service && typeof service.get === 'function') {
-    try {
-      const directory = service.get(session);
-      if (typeof directory === 'string' && directory.trim() !== '') return directory;
-    } catch {
-      // Fall through to the header; a broken optional service must not break a turn.
-    }
-  }
-  if (session) {
-    try {
-      const resolved = resolveRunForSession(session, { workingDirectory: service });
-      if (typeof resolved.run === 'string') return resolved.run;
-    } catch {
-      /* no run: the host consumer must not treat the project as a run */
-    }
+  try {
+    const resolved = resolveRunForSession(session, { workingDirectory: service });
+    if (typeof resolved.run === 'string') return resolved.run;
+  } catch {
+    /* no run: the host consumer must not treat the project as a run */
   }
   return null;
 }

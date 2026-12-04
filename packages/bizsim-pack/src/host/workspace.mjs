@@ -361,8 +361,10 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
       const check = validateEnterTarget(workspace, run, mode, sessionId);
       if (check.error) return { error: check.error };
       const persistedBound = findPersistedBinding(observed, workspace);
+      const persistedCanon = canonicalOrNull(persistedBound);
       const targetCanon = canonicalOrNull(run);
-      const alreadyBound = canonicalOrNull(persistedBound) === targetCanon || (mode === 'bind' && check.owner === sessionId);
+      const alreadyBound = persistedCanon === targetCanon
+        || (persistedCanon === null && mode === 'bind' && check.owner === sessionId);
       if (!alreadyBound) return { error: `session ${sessionId} has no live agent` };
       let retired = [];
       if (mode === 'view') {

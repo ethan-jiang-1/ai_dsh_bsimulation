@@ -815,7 +815,7 @@
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/host/host-publish.spec.mjs": {
       "lane": "spec",
@@ -823,7 +823,7 @@
     },
     "tests/lib/host/host-receipt.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/host/host-session-link.spec.mjs": {
       "lane": "spec",
@@ -835,7 +835,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 20
+      "tests": 21
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
