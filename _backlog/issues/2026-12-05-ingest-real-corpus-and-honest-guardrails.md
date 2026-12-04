@@ -67,3 +67,7 @@ type: Task
 - why_this_many: 全部改动属测试语料库、backlog 工具校验与策略/触发器文档（`skip_specs: true`，不改产品运行时行为），收口研究题的第三批架构止血与闭环修复。
 - not_split_because: 真实解析样本、威胁模型诚实化与 cluster 家族守卫共同完成研究题剩余三条止血线，无独立产品能力 delta。
 - landing_order: 1. ingest-real-corpus-and-honest-guardrails
+
+## 落地关联
+
+- change: `ingest-real-corpus-and-honest-guardrails` (proposed)
