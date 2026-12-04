@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P0
 fix: fix-host-session-directory-and-receipts
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5-77f3-46e7-a1d7-a31e67d32016
+review_note: backlog:prove-red BUG-477 RED then GREEN; 130/130 host/hitl/contract pass
 ---
 
 # BUG-477: sessionDirectoryOf returns project workspace before run-dir check, bypassing shell/web egress, headless HITL, and trace

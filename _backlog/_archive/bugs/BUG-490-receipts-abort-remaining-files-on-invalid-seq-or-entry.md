@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-host-session-directory-and-receipts
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5-77f3-46e7-a1d7-a31e67d32016
+review_note: backlog:prove-red BUG-490 RED then GREEN; host-receipt pass
 ---
 
 # BUG-490: recordPresentEvent calls makePresentReceipt outside per-entry try/catch, aborting remaining files on earlier failure
