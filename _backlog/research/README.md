@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-04-adr-thickness-and-guardrails/](2026-12-04-adr-thickness-and-guardrails/README.md) | 如何在不破坏单次阅读上限、也不制造双源维护的前提下，确立 `openspec/rejected/` 四格单权威、退役 `docs/reference/decisions.md`、承接历史决策，并让 `_backlog` 与 `openspec` 事前防错？ | 用户委托 + [2026-12-04-openspec-rejected-and-retire-decisions](../issues/2026-12-04-openspec-rejected-and-retire-decisions.md) | `openspec/` 实测盘点与四格宪法 + 主分析 + 历史挖掘 + 消费面迁移与流程接缝 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
