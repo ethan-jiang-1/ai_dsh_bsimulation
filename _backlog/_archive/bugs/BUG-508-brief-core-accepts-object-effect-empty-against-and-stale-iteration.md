@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-brief-validation-and-render-safety
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Independent PASS by e20a4bd5 on cfc6097f: condition status enum, HTML comment rejection, struct/provenance guards; 143+18 PASS + verify:fast + backlog:prove-red RED->GREEN x3
 ---
 
 # BUG-508: brief-core validateBrief accepts object values in change.effect, empty {} in against.dissent/red_team, and stale source_iteration
