@@ -62,17 +62,30 @@ fs.rmSync(tmp, { recursive: true, force: true });
 - 变异: `pnpm backlog:prove-red BUG-538-answers-write-relative-path-workspace-cwd-bypass`（反向补丁见下）
 
 ```diff
---- a/packages/bizsim-pack/src/index.js
-+++ b/packages/bizsim-pack/src/index.js
-@@ -216,7 +216,7 @@
-     const cwd = effectiveWorkingDirOf(ctx, exec?.agent) ?? runDir;
-     let decision = null;
-     try {
+--- b/packages/bizsim-pack/src/index.js
++++ a/packages/bizsim-pack/src/index.js
+@@ -229,18 +214,9 @@ export function apply(ctx, config = {}) {
+     }
+     const runDir = sessionDirectoryOf(ctx, exec?.agent);
+     if (typeof runDir !== 'string') return next();
+-    const cwd = effectiveWorkingDirOf(ctx, exec?.agent) ?? runDir;
+-    let decision = null;
+-    try {
 -      decision = answersWriteDecision(runDir, exec.name, exec.arguments, { cwd })
-+      decision = answersWriteDecision(runDir, exec.name, exec.arguments)
-         ?? shellEgressDecision(runDir, exec.name, exec.arguments, { cwd })
-         ?? webEgressDecision(runDir, exec.name, exec.arguments);
-     } catch (error) {
+-        ?? shellEgressDecision(runDir, exec.name, exec.arguments, { cwd })
+-        ?? webEgressDecision(runDir, exec.name, exec.arguments);
+-    } catch (error) {
+-      decision = {
+-        kind: 'deny',
+-        reason: `tool execution denied: egress guard failed closed (${error?.message ?? String(error)})`,
+-      };
+-    }
++    const decision = answersWriteDecision(runDir, exec.name, exec.arguments)
++      ?? shellEgressDecision(runDir, exec.name, exec.arguments)
++      ?? webEgressDecision(runDir, exec.name, exec.arguments);
+     if (decision) {
+       const sessionId = typeof exec?.agent?.session?.header?.id === 'string'
+         ? exec.agent.session.header.id
 ```
 
 ## 修复关联

@@ -282,7 +282,7 @@ test('webEgressDecision fails closed without throwing on non-array or null-entry
   assert.equal(caught?.kind, 'deny');
 });
 
-test('restricted run blocks Lead writes to bin/bsim* and shellEgressDecision denies tampered case CLI wrappers', () => {
+test('restricted run blocks Lead writes to bin-bsim wrappers and shellEgressDecision denies tampered case CLI wrappers', () => {
   const runDir = freshRun({ type: 'decision_review' });
   writeBasis(runDir);
   restrict(runDir);

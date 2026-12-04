@@ -61,9 +61,25 @@ fs.rmSync(tmp, { recursive: true, force: true });
 - 变异: `pnpm backlog:prove-red BUG-540-shell-egress-missing-working-directory-check`（反向补丁见下）
 
 ```diff
---- a/packages/bizsim-pack/src/hitl/egress.mjs
-+++ b/packages/bizsim-pack/src/hitl/egress.mjs
-@@ -63,8 +63,6 @@
+--- b/packages/bizsim-pack/src/hitl/egress.mjs
++++ a/packages/bizsim-pack/src/hitl/egress.mjs
+@@ -72,22 +49,18 @@ function restrictedSourceOf(runDir) {
+  * missing ledger means no restricted source is declared, so an intake run can
+  * still call `bsim`.
+  */
+-export function shellEgressDecision(runDir, toolName, args = {}, options = {}) {
++export function shellEgressDecision(runDir, toolName, args = {}) {
+   if (!SHELL_TOOLS.has(toolName)) return null;
+   const blocked = restrictedSourceOf(runDir);
+   if (!blocked) return null;
+   const label = `${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}`;
+-  const hasCwd = typeof options?.cwd === 'string' && options.cwd.trim() !== '';
+-  const baseCwd = hasCwd ? options.cwd : runDir;
+   if (args?.workdir !== undefined && args?.workdir !== null && args?.workdir !== '') {
+     const resolvedWorkdir = typeof args.workdir === 'string'
+-      ? canonicalPath(path.resolve(baseCwd, expandHome(args.workdir)))
++      ? canonicalPath(path.resolve(runDir, args.workdir))
+       : null;
      if (!resolvedWorkdir || resolvedWorkdir !== canonicalPath(runDir)) {
        return { kind: 'deny', reason: `shell access denied: ${label}; shell workdir escapes run directory` };
      }
@@ -71,6 +87,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 -    return { kind: 'deny', reason: `shell access denied: ${label}; session working directory is outside run directory` };
    }
    const command = typeof args?.command === 'string' ? args.command.trim() : '';
+   if (SHELL_CHAIN.test(command)) {
 ```
 
 ## 修复关联

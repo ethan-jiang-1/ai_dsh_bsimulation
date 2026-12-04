@@ -61,23 +61,77 @@ fs.rmSync(tmp, { recursive: true, force: true });
 - 变异: `pnpm backlog:prove-red BUG-520-answers-write-guard-shell-bypass`（反向补丁见下）
 
 ```diff
---- a/packages/bizsim-pack/src/hitl/egress.mjs
-+++ b/packages/bizsim-pack/src/hitl/egress.mjs
-@@ -95,4 +95,5 @@
- const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/;
+--- b/packages/bizsim-pack/src/hitl/egress.mjs
++++ a/packages/bizsim-pack/src/hitl/egress.mjs
+@@ -115,55 +88,29 @@ export function askTimeoutDecision(toolName, args = {}) {
+   };
+ }
+ 
+-const PROTECTED_WRITE_FILES = [
+-  { rel: 'human/ANSWERS.json', reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents' },
+-  { rel: 'bin/bsim', reason: 'CLI wrapper write denied: bin/bsim is pack-owned and cannot be written by agents' },
+-  { rel: 'bin/bsim.mjs', reason: 'CLI wrapper write denied: bin/bsim.mjs is pack-owned and cannot be written by agents' },
+-  { rel: 'bin/bsim.cmd', reason: 'CLI wrapper write denied: bin/bsim.cmd is pack-owned and cannot be written by agents' },
+-];
+-const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/;
+-const BIN_BSIM_MUTATION_RE = /(?:(?:>>?|<<)\s*["']?[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:python\d*|perl|ruby|php)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bnode\s+(?:[^\n]*\s)?(?:-e|--eval|-p|--print|--input-type)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b)/i;
+-
+-function normalizeShellCommand(command) {
+-  return String(command ?? '')
+-    .replaceAll('\\', '/')
+-    .replace(/\/(?:\.\/)+/g, '/')
+-    .replace(/\/{2,}/g, '/');
+-}
++const ANSWERS_FILE = 'human/ANSWERS.json';
 +const ANSWERS_SHELL_MUTATION_RE = /(?:>>?\s*[^\n;&|]*human[/\\]ANSWERS\.json|\b(?:tee|cp|mv|rm|truncate|install|Set-Content|Out-File|writeFileSync|writeFile)\b[^\n]*human[/\\]ANSWERS\.json|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n]*human[/\\]ANSWERS\.json)/i;
- const BIN_BSIM_MUTATION_RE = /(?:(?:>>?|<<)\s*["']?[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:python\d*|perl|ruby|php)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bnode\s+(?:[^\n]*\s)?(?:-e|--eval|-p|--print|--input-type)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b)/i;
-@@ -122,9 +123,9 @@
-   if (SHELL_TOOLS.has(toolName)) {
-     const rawCommand = argCommandOf(args);
-     const normalized = normalizeShellCommand(rawCommand);
+ 
+ /**
+- * Guard `human/ANSWERS.json` and `bin/bsim*` from agent writes so the model
+- * cannot forge operator HITL approvals or replace the restricted case CLI.
++ * Guard `human/ANSWERS.json` from agent writes so the model cannot forge
++ * operator HITL approvals before calling `ask_user_question`.
+  */
+-export function answersWriteDecision(runDir, toolName, args = {}, options = {}) {
++export function answersWriteDecision(runDir, toolName, args = {}) {
+   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
+-  const baseDir = typeof options?.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : runDir;
+   if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && args?.command !== 'view')) {
+     const target = argPathOf(args);
+-    if (target) {
+-      const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(target))).toLowerCase();
+-      for (const item of PROTECTED_WRITE_FILES) {
+-        if (resolvedTarget === canonicalPath(path.join(runDir, item.rel)).toLowerCase()) {
+-          return { kind: 'deny', reason: item.reason };
+-        }
+-      }
+-    }
+-  }
+-  if (SHELL_TOOLS.has(toolName)) {
+-    const rawCommand = argCommandOf(args);
+-    const normalized = normalizeShellCommand(rawCommand);
 -    if (/\banswers\.json\b/i.test(normalized) && !READ_ONLY_SHELL_RE.test(rawCommand)) {
-+    if (ANSWERS_SHELL_MUTATION_RE.test(rawCommand)) {
++    if (target && canonicalPath(path.resolve(runDir, target)) === canonicalPath(path.join(runDir, ANSWERS_FILE))) {
        return {
          kind: 'deny',
-         reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
+-        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
+-      };
+-    }
+-    if (BIN_BSIM_MUTATION_RE.test(normalized)) {
+-      return {
+-        kind: 'deny',
+-        reason: 'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
++        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
        };
      }
+   }
++  if (SHELL_TOOLS.has(toolName) && ANSWERS_SHELL_MUTATION_RE.test(argCommandOf(args))) {
++    return {
++      kind: 'deny',
++      reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
++    };
++  }
+   return null;
+ }
 ```
 
 ## 修复关联

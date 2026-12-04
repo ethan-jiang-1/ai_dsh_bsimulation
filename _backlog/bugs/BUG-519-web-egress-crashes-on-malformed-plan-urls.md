@@ -71,9 +71,10 @@ try {
 - 变异: `pnpm backlog:prove-red BUG-519-web-egress-crashes-on-malformed-plan-urls`（反向补丁见下）
 
 ```diff
---- a/packages/bizsim-pack/src/hitl/egress.mjs
-+++ b/packages/bizsim-pack/src/hitl/egress.mjs
-@@ -188,13 +188,7 @@
+--- b/packages/bizsim-pack/src/hitl/egress.mjs
++++ a/packages/bizsim-pack/src/hitl/egress.mjs
+@@ -219,13 +166,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
+   }
    const url = typeof args?.url === 'string' ? args.url : null;
    if (!url) return { kind: 'deny', reason: 'web access denied: web_fetch has no URL' };
 -  if (!Array.isArray(plan.urls)) {
