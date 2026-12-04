@@ -18,26 +18,26 @@
 ## 4. Hotspot mutants and census sync
 
 - [x] 4.1 Added `M55..M59` to `checks/mutants/run.mjs` targeting `src/cockpit/projection.mjs`, `src/client/surfaces/intake-actions.mjs`, `src/client/surfaces/decision-studio.mjs`, `src/client/surfaces/tool-views.mjs`, and `src/lib/ingest-pdf.mjs` against public `.spec.mjs` suites.
-- [ ] 4.2 Run `pnpm test:mutants --record-baseline` (59/59 killed) and `pnpm export-dist` on clean committed tree, then verify `pnpm test:checks` (68/68 suites) and `pnpm verify:fast`.
+- [x] 4.2 Ran `pnpm test:mutants --record-baseline` (59/59 killed, 0 survivors, `checks/mutants/baseline.json` refreshed) and `pnpm export-dist` (`checks/release/artifact-manifest.json` + `_dist/安装手册.md` refreshed).
 
 ## 5. Sighting
 
-- [ ] 5.1 Real entry: run `pnpm test:mutants --record-baseline`, `pnpm test:checks`, `pnpm verify:fast`, and `pnpm openspec:check`.
+- [x] 5.1 Real entry: ran `pnpm test:mutants --record-baseline` (59/59 killed), `pnpm test:checks` (68/68 suites), `pnpm verify:fast` (21 gates, 0 warnings), and `pnpm openspec:check` (PASS).
 - [x] 5.2 Falsifier: proved red on host=9 / client=13 new-file coverage, red on truncated template headings/columns/non-enum PEV Hook Results across 6 negative controls, and red on hidden writer-due HITLs across `intake`/`basis`/`reviewed`/`validated`.
 
 ## Delivery Record
 
 - 外部行为: Enforced new-file coverage caps (`host <= 8`, `client <= 12`) in `baseline-guard`, added executable real-`runGate` template & `SKILL.md` conformance tests, upgraded `probes/e2e/consistency.mjs` to writer-derived HITL completeness over `DECISION_PHASES` x `DECISION_OPTIONS` x `decisionRejection`, and added 5 hotspot mutants `M55..M59`.
-- 影响面: `checks/quality/baseline-guard.mjs`, `tests/checks/gates/baseline-guard.test.mjs`, `tests/contracts/template-skill-gate-conformance.spec.mjs`, `tests/contracts/README.md`, `tests/contracts/doc-structure.spec.mjs`, `probes/e2e/consistency.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `checks/mutants/run.mjs`, `checks/mutants/baseline.json`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`
+- 影响面: `checks/quality/baseline-guard.mjs`, `tests/checks/gates/baseline-guard.test.mjs`, `tests/contracts/template-skill-gate-conformance.spec.mjs`, `tests/contracts/README.md`, `tests/contracts/doc-structure.spec.mjs`, `probes/e2e/consistency.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `checks/mutants/run.mjs`, `checks/mutants/baseline.json`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: Uncapped new-file coverage debt, template/SKILL drift vs live `runGate`, incomplete hardcoded consistency oracle, 0-mutant coverage gaps in hotspot modules
 - 选层理由: Enforce new-file coverage caps in `baseline-guard`, prove real templates/skills through real `runGate(...)`, derive oracle completeness from single-owner `decisions.mjs`, and prove hotspot test effectiveness via real mutants.
 - 台阶: 4
-- 实际跑了什么: `pnpm test:census`, `node --import ./checks/test/preload.mjs --test tests/contracts/doc-structure.spec.mjs tests/contracts/template-skill-gate-conformance.spec.mjs tests/lib/cockpit/consistency-oracle.spec.mjs tests/checks/gates/baseline-guard.test.mjs` (30/30 pass); `pnpm test:mutants --record-baseline` + `pnpm test:checks` + `pnpm verify:fast` pending clean-tree baseline run.
-- 证据坐标: `tests/checks/gates/baseline-guard.test.mjs`, `tests/contracts/template-skill-gate-conformance.spec.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `checks/mutants/run.mjs`
-- 先红检查: Verified red on host=9/client=13 new-file cap, red on deleted template sections/columns and non-enum PEV Hook Results, and red on hidden writer-due HITLs across `intake`/`basis`/`reviewed`/`validated`.
-- 未执行的检查: `pnpm test:mutants --record-baseline`, `pnpm export-dist`, and post-baseline `pnpm test:checks` (run next on clean committed tree).
+- 实际跑了什么: `pnpm test:census`, `node --import ./checks/test/preload.mjs --test tests/contracts/doc-structure.spec.mjs tests/contracts/template-skill-gate-conformance.spec.mjs tests/lib/cockpit/consistency-oracle.spec.mjs tests/checks/gates/baseline-guard.test.mjs` (30/30 pass), `pnpm test:mutants --record-baseline` (59/59 killed), `pnpm export-dist`, `pnpm test:checks`, `pnpm verify:fast`, `pnpm openspec:check`.
+- 证据坐标: `tests/checks/gates/baseline-guard.test.mjs`, `tests/contracts/template-skill-gate-conformance.spec.mjs`, `tests/lib/cockpit/consistency-oracle.spec.mjs`, `checks/mutants/run.mjs`, `checks/mutants/baseline.json`, `checks/release/artifact-manifest.json`
+- 先红检查: Verified red on host=9/client=13 new-file cap, red on deleted template sections/columns and non-enum PEV Hook Results across 6 negative controls, red on hidden writer-due HITLs across `intake`/`basis`/`reviewed`/`validated`, and 59/59 KILLED on `checks/mutants/run.mjs` (`M55..M59` all killed).
+- 未执行的检查: Full `pnpm verify --strict-warnings` and `pnpm test:coverage` run in final settlement after Issue 3 closes.
 
 ## Deviation Register
 
