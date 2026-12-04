@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathOf } from '../host/trace-log.mjs';
-import { canonicalPath, packRoot } from '../lib/paths.mjs';
-import { readJsonObject } from '../lib/read.mjs';
+import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.mjs';
+import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.mjs';
+import { caseFiles, readJsonObject } from '../lib/read.mjs';
 import { expandHome } from '../lib/setup-record.mjs';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
@@ -25,8 +26,30 @@ const SHELL_ALLOW = [
 const NODE_CLI_ALLOW = /^node[ \t]+((?![-])[A-Za-z0-9_.~/@:-]*\/scripts\/bsim\/cli\.mjs)(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/;
 const SHELL_CHAIN = /[\u0000-\u0008\u000a-\u001f\u007f;|&`<>$]/;
 
+function isCanonicalCaseWrapper(runDir, relPath, expectedText) {
+  try {
+    assertContainedPath(runDir, relPath, { rejectSymlinks: true });
+    const files = caseFiles(runDir);
+    if (!files.exists(relPath)) return false;
+    return files.read(relPath) === expectedText;
+  } catch (error) {
+    if (error?.name === 'GrammarError'
+      || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(error?.code)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 function isAllowedShellCli(runDir, command) {
-  if (SHELL_ALLOW.some((pattern) => pattern.test(command))) return true;
+  if (/^(?:\.\/)?bin\/bsim(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/.test(command)) {
+    return isCanonicalCaseWrapper(runDir, 'bin/bsim', RUN_CLI_SCRIPT)
+      && isCanonicalCaseWrapper(runDir, 'bin/bsim.mjs', expectedRunCliMjs());
+  }
+  if (/^node[ \t]+(?:\.\/)?bin\/bsim\.mjs(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/.test(command)) {
+    return isCanonicalCaseWrapper(runDir, 'bin/bsim.mjs', expectedRunCliMjs());
+  }
+  if (SHELL_ALLOW[1].test(command)) return true;
   const match = NODE_CLI_ALLOW.exec(command);
   if (!match) return false;
   const resolvedScript = canonicalPath(path.resolve(runDir, expandHome(match[1])));
@@ -49,18 +72,22 @@ function restrictedSourceOf(runDir) {
  * missing ledger means no restricted source is declared, so an intake run can
  * still call `bsim`.
  */
-export function shellEgressDecision(runDir, toolName, args = {}) {
+export function shellEgressDecision(runDir, toolName, args = {}, options = {}) {
   if (!SHELL_TOOLS.has(toolName)) return null;
   const blocked = restrictedSourceOf(runDir);
   if (!blocked) return null;
   const label = `${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}`;
+  const hasCwd = typeof options?.cwd === 'string' && options.cwd.trim() !== '';
+  const baseCwd = hasCwd ? options.cwd : runDir;
   if (args?.workdir !== undefined && args?.workdir !== null && args?.workdir !== '') {
     const resolvedWorkdir = typeof args.workdir === 'string'
-      ? canonicalPath(path.resolve(runDir, args.workdir))
+      ? canonicalPath(path.resolve(baseCwd, expandHome(args.workdir)))
       : null;
     if (!resolvedWorkdir || resolvedWorkdir !== canonicalPath(runDir)) {
       return { kind: 'deny', reason: `shell access denied: ${label}; shell workdir escapes run directory` };
     }
+  } else if (hasCwd && canonicalPath(options.cwd) !== canonicalPath(runDir)) {
+    return { kind: 'deny', reason: `shell access denied: ${label}; session working directory is outside run directory` };
   }
   const command = typeof args?.command === 'string' ? args.command.trim() : '';
   if (SHELL_CHAIN.test(command)) {
@@ -88,29 +115,55 @@ export function askTimeoutDecision(toolName, args = {}) {
   };
 }
 
-const ANSWERS_FILE = 'human/ANSWERS.json';
-const ANSWERS_SHELL_MUTATION_RE = /(?:>>?\s*[^\n;&|]*human[/\\]ANSWERS\.json|\b(?:tee|cp|mv|rm|truncate|install|Set-Content|Out-File|writeFileSync|writeFile)\b[^\n]*human[/\\]ANSWERS\.json|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n]*human[/\\]ANSWERS\.json)/i;
+const PROTECTED_WRITE_FILES = [
+  { rel: 'human/ANSWERS.json', reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents' },
+  { rel: 'bin/bsim', reason: 'CLI wrapper write denied: bin/bsim is pack-owned and cannot be written by agents' },
+  { rel: 'bin/bsim.mjs', reason: 'CLI wrapper write denied: bin/bsim.mjs is pack-owned and cannot be written by agents' },
+  { rel: 'bin/bsim.cmd', reason: 'CLI wrapper write denied: bin/bsim.cmd is pack-owned and cannot be written by agents' },
+];
+const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/;
+const BIN_BSIM_MUTATION_RE = /(?:(?:>>?|<<)\s*["']?[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:python\d*|perl|ruby|php)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bnode\s+(?:[^\n]*\s)?(?:-e|--eval|-p|--print|--input-type)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b)/i;
+
+function normalizeShellCommand(command) {
+  return String(command ?? '')
+    .replaceAll('\\', '/')
+    .replace(/\/(?:\.\/)+/g, '/')
+    .replace(/\/{2,}/g, '/');
+}
 
 /**
- * Guard `human/ANSWERS.json` from agent writes so the model cannot forge
- * operator HITL approvals before calling `ask_user_question`.
+ * Guard `human/ANSWERS.json` and `bin/bsim*` from agent writes so the model
+ * cannot forge operator HITL approvals or replace the restricted case CLI.
  */
-export function answersWriteDecision(runDir, toolName, args = {}) {
+export function answersWriteDecision(runDir, toolName, args = {}, options = {}) {
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
+  const baseDir = typeof options?.cwd === 'string' && options.cwd.trim() !== '' ? options.cwd : runDir;
   if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && args?.command !== 'view')) {
     const target = argPathOf(args);
-    if (target && canonicalPath(path.resolve(runDir, target)) === canonicalPath(path.join(runDir, ANSWERS_FILE))) {
-      return {
-        kind: 'deny',
-        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
-      };
+    if (target) {
+      const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(target))).toLowerCase();
+      for (const item of PROTECTED_WRITE_FILES) {
+        if (resolvedTarget === canonicalPath(path.join(runDir, item.rel)).toLowerCase()) {
+          return { kind: 'deny', reason: item.reason };
+        }
+      }
     }
   }
-  if (SHELL_TOOLS.has(toolName) && ANSWERS_SHELL_MUTATION_RE.test(argCommandOf(args))) {
-    return {
-      kind: 'deny',
-      reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
-    };
+  if (SHELL_TOOLS.has(toolName)) {
+    const rawCommand = argCommandOf(args);
+    const normalized = normalizeShellCommand(rawCommand);
+    if (/\banswers\.json\b/i.test(normalized) && !READ_ONLY_SHELL_RE.test(rawCommand)) {
+      return {
+        kind: 'deny',
+        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
+      };
+    }
+    if (BIN_BSIM_MUTATION_RE.test(normalized)) {
+      return {
+        kind: 'deny',
+        reason: 'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
+      };
+    }
   }
   return null;
 }
@@ -166,7 +219,13 @@ export function webEgressDecision(runDir, toolName, args = {}) {
   }
   const url = typeof args?.url === 'string' ? args.url : null;
   if (!url) return { kind: 'deny', reason: 'web access denied: web_fetch has no URL' };
-  const allowed = (plan.urls ?? []).some((entry) => entry.url === url);
+  if (!Array.isArray(plan.urls)) {
+    return { kind: 'deny', reason: 'web access denied: research plan urls must be an array' };
+  }
+  if (plan.urls.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+    return { kind: 'deny', reason: 'web access denied: research plan urls must contain objects' };
+  }
+  const allowed = plan.urls.some((entry) => entry.url === url);
   if (!allowed) {
     return { kind: 'deny', reason: `web access denied: ${url} is not in the approved research plan` };
   }

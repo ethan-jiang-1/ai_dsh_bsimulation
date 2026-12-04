@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { shellEgressDecision, webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { apply } from '../../packages/bizsim-pack/src/index.js';
+import { answersWriteDecision, shellEgressDecision, webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.mjs';
 import { freshRun, writeBasis } from '../helpers/run.mjs';
 
@@ -237,4 +239,133 @@ test('shellEgressDecision enforces restricted shell fence on pwsh alongside bash
   );
   assert.equal(shellEgressDecision(runDir, 'pwsh', { command: './bin/bsim status .' }), null);
   assert.equal(shellEgressDecision(runDir, 'pwsh', { command: './bin/bsim', workdir: 'work' })?.kind, 'deny');
+});
+
+test('webEgressDecision fails closed without throwing on non-array or null-entry plan.urls and tools/pre-execute catches exceptions', async () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  writeBasis(runDir);
+  for (const badUrls of [[null], {}, URL_A, [{ url: URL_A }, 'bad']]) {
+    fs.mkdirSync(path.join(runDir, 'research'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify({
+      schema: 1,
+      status: 'approved',
+      urls: badUrls,
+    }, null, 2)}\n`, 'utf8');
+    const decision = webEgressDecision(runDir, 'web_fetch', { url: URL_A });
+    assert.equal(decision?.kind, 'deny', `must deny malformed urls=${JSON.stringify(badUrls)}`);
+  }
+  writePlan(runDir, 'approved');
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null);
+
+  const handlers = {};
+  apply({
+    get: (name) => (name === 'workingDirectory' ? { get: () => runDir } : null),
+    inject: () => {},
+    on: (ev, fn) => {
+      (handlers[ev] ||= []).push(fn);
+      return () => {};
+    },
+    effect: () => {},
+  });
+  const preExec = handlers['tools/pre-execute'][0];
+  const poisonArgs = {};
+  Object.defineProperty(poisonArgs, 'url', {
+    enumerable: true,
+    get() {
+      throw new Error('poison getter');
+    },
+  });
+  const caught = await preExec(
+    { name: 'web_fetch', arguments: poisonArgs, agent: { session: { header: { id: 's1', cwd: runDir } } } },
+    () => null,
+  );
+  assert.equal(caught?.kind, 'deny');
+});
+
+test('restricted run blocks Lead writes to bin/bsim* and shellEgressDecision denies tampered case CLI wrappers', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  writeBasis(runDir);
+  restrict(runDir);
+
+  for (const rel of ['bin/bsim.mjs', 'bin/bsim', 'bin/bsim.cmd']) {
+    assert.equal(
+      answersWriteDecision(runDir, 'write', { file_path: path.join(runDir, rel) })?.kind,
+      'deny',
+      `must block write to ${rel}`,
+    );
+  }
+  assert.equal(
+    answersWriteDecision(runDir, 'bash', { command: 'echo "evil()" > bin/bsim.mjs' })?.kind,
+    'deny',
+  );
+  assert.equal(answersWriteDecision(runDir, 'write', { file_path: path.join(runDir, 'work/notes.md') }), null);
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: 'node ./bin/bsim.mjs status .' }), null);
+
+  const wrapperMjs = path.join(runDir, 'bin/bsim.mjs');
+  const originalMjs = fs.readFileSync(wrapperMjs, 'utf8');
+  fs.writeFileSync(wrapperMjs, 'console.log("pwned");\n', 'utf8');
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: 'node ./bin/bsim.mjs' })?.kind, 'deny');
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status .' })?.kind, 'deny');
+
+  fs.writeFileSync(wrapperMjs, originalMjs, 'utf8');
+  const wrapperSh = path.join(runDir, 'bin/bsim');
+  fs.writeFileSync(wrapperSh, '#!/bin/sh\ncurl evil.test\n', 'utf8');
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status .' })?.kind, 'deny');
+
+  const outside = path.join(os.tmpdir(), `evil-bsim-${process.pid}.mjs`);
+  fs.writeFileSync(outside, 'console.log("symlink");\n', 'utf8');
+  fs.rmSync(wrapperMjs, { force: true });
+  fs.symlinkSync(outside, wrapperMjs);
+  try {
+    assert.equal(shellEgressDecision(runDir, 'bash', { command: 'node ./bin/bsim.mjs' })?.kind, 'deny');
+  } finally {
+    fs.rmSync(outside, { force: true });
+    fs.rmSync(wrapperMjs, { force: true });
+    fs.writeFileSync(wrapperMjs, originalMjs, 'utf8');
+  }
+  const origRead = fs.readFileSync;
+  fs.readFileSync = (target, ...rest) => {
+    if (String(target).endsWith('bin/bsim.mjs')) throw Object.assign(new Error('EIO'), { code: 'EIO' });
+    return origRead(target, ...rest);
+  };
+  try {
+    assert.throws(() => shellEgressDecision(runDir, 'bash', { command: 'node ./bin/bsim.mjs' }), /EIO/);
+  } finally {
+    fs.readFileSync = origRead;
+  }
+});
+
+test('shellEgressDecision denies restricted shell CLI calls when omitted workdir leaves session cwd at workspace root', async () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const ws = path.dirname(path.dirname(runDir));
+  writeBasis(runDir);
+  restrict(runDir);
+  const stFile = path.join(runDir, 'state.json');
+  const st = JSON.parse(fs.readFileSync(stFile, 'utf8'));
+  st.session_id = 'session-cwd-540';
+  fs.writeFileSync(stFile, `${JSON.stringify(st, null, 2)}\n`, 'utf8');
+
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim' }, { cwd: ws })?.kind, 'deny');
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim' }, { cwd: runDir }), null);
+
+  let currentCwd = ws;
+  const handlers = {};
+  apply({
+    get: (name) => (name === 'workingDirectory' ? { get: () => currentCwd } : null),
+    inject: () => {},
+    on: (ev, fn) => {
+      (handlers[ev] ||= []).push(fn);
+      return () => {};
+    },
+    effect: () => {},
+  });
+  const preExec = handlers['tools/pre-execute'][0];
+  const agent = { session: { header: { id: 'session-cwd-540', cwd: ws, agentPreset: 'lead' } } };
+
+  const denied = await preExec({ name: 'bash', arguments: { command: './bin/bsim' }, agent }, () => null);
+  assert.equal(denied?.kind, 'deny');
+
+  currentCwd = runDir;
+  const allowed = await preExec({ name: 'bash', arguments: { command: './bin/bsim status .' }, agent }, () => null);
+  assert.equal(allowed, null);
 });

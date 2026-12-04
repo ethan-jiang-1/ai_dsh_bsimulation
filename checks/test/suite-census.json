@@ -591,11 +591,11 @@
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 17
     },
     "tests/hitl/hitl.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 12
     },
     "tests/installation/case-boundaries.e2e.mjs": {
       "lane": "e2e",

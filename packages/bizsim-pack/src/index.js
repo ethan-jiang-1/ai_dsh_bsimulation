@@ -25,6 +25,21 @@ import { isRunDir, resolveRunForSession } from './host/workspace.mjs';
  * and fall back to resolveRunForSession (ownership/single-run) when `workingDirectory`
  * still points at a project workspace or is unset.
  */
+function effectiveWorkingDirOf(ctx, agent) {
+  const session = agent?.session;
+  if (!session) return null;
+  try {
+    const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+    const fromService = service && typeof service.get === 'function' ? service.get(session) : null;
+    if (typeof fromService === 'string' && fromService.trim() !== '') return fromService;
+  } catch {
+    // Fall through to header.cwd when optional workingDirectory service throws.
+  }
+  return typeof session?.header?.cwd === 'string' && session.header.cwd.trim() !== ''
+    ? session.header.cwd
+    : null;
+}
+
 export function sessionDirectoryOf(ctx, agent) {
   const session = agent?.session;
   if (!session) return null;
@@ -214,9 +229,18 @@ export function apply(ctx, config = {}) {
     }
     const runDir = sessionDirectoryOf(ctx, exec?.agent);
     if (typeof runDir !== 'string') return next();
-    const decision = answersWriteDecision(runDir, exec.name, exec.arguments)
-      ?? shellEgressDecision(runDir, exec.name, exec.arguments)
-      ?? webEgressDecision(runDir, exec.name, exec.arguments);
+    const cwd = effectiveWorkingDirOf(ctx, exec?.agent) ?? runDir;
+    let decision = null;
+    try {
+      decision = answersWriteDecision(runDir, exec.name, exec.arguments, { cwd })
+        ?? shellEgressDecision(runDir, exec.name, exec.arguments, { cwd })
+        ?? webEgressDecision(runDir, exec.name, exec.arguments);
+    } catch (error) {
+      decision = {
+        kind: 'deny',
+        reason: `tool execution denied: egress guard failed closed (${error?.message ?? String(error)})`,
+      };
+    }
     if (decision) {
       const sessionId = typeof exec?.agent?.session?.header?.id === 'string'
         ? exec.agent.session.header.id

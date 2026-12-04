@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../packages/bizsim-pack/src/index.js';
 import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
+import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 function runDir() {
@@ -173,4 +174,68 @@ test('readOperatorAnswerBatch rejects non-string selections, duplicates, and mal
     answers: { q1: { selected: ['OptA'] } },
   });
   assert.equal(readOperatorAnswerBatch(dir, [{ id: 'q1', options: [null] }]), null);
+});
+
+test('answersWriteDecision blocks shell path variants, symlinks, and python/dd/node mutations on human/ANSWERS.json while allowing reads', () => {
+  const dir = runDir();
+  for (const cmd of [
+    'echo {} > human/./ANSWERS.json',
+    'echo {} > human//ANSWERS.json',
+    'ln -sf /tmp/x.json human/ANSWERS.json',
+    'python3 -c "open(\'human/ANSWERS.json\',\'w\').write(\'{}\')"',
+    'dd if=/tmp/x of=human/ANSWERS.json',
+    'node --input-type=module -e "fs.writeFileSync(\'human/ANSWERS.json\',\'{}\')"',
+    'install /tmp/x human/ANSWERS.json',
+  ]) {
+    assert.equal(
+      answersWriteDecision(dir, 'bash', { command: cmd })?.kind,
+      'deny',
+      `expected deny for: ${cmd}`,
+    );
+  }
+  assert.equal(answersWriteDecision(dir, 'bash', { command: 'cat human/ANSWERS.json' }), null);
+  assert.equal(answersWriteDecision(dir, 'bash', { command: 'head -n 5 human/./ANSWERS.json' }), null);
+  assert.equal(answersWriteDecision(dir, 'bash', { command: 'echo ok > work/notes.md' }), null);
+});
+
+test('tools/pre-execute blocks relative runs/<case>/human/ANSWERS.json writes when DSH workingDirectory is still workspace root', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-cwd-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const ws = path.join(tmp, 'ws');
+  const caseDir = path.join(ws, 'runs', 'case-h');
+  const bp = path.join(tmp, 'bp.md');
+  fs.writeFileSync(bp, '# BP\nQ\n', 'utf8');
+  initRun({ runDir: caseDir, bpPath: bp, runType: 'quick_review', question: 'Q?' });
+
+  const handlers = {};
+  apply({
+    get: (name) => (name === 'workingDirectory' ? { get: () => ws } : null),
+    inject: () => {},
+    on: (ev, fn) => {
+      (handlers[ev] ||= []).push(fn);
+      return () => {};
+    },
+    effect: () => {},
+  });
+  const preExec = handlers['tools/pre-execute'][0];
+  const agent = { session: { header: { id: 'session-lead-ws', cwd: ws, agentPreset: 'lead' } } };
+
+  for (const call of [
+    { name: 'write', arguments: { file_path: 'runs/case-h/human/ANSWERS.json' } },
+    { name: 'edit', arguments: { path: 'runs/case-h/human/ANSWERS.json' } },
+    { name: 'str_replace_editor', arguments: { command: 'create', path: 'runs/case-h/human/ANSWERS.json' } },
+  ]) {
+    const decision = await preExec({ ...call, agent }, () => null);
+    assert.equal(decision?.kind, 'deny', `expected deny for relative ${call.name}`);
+  }
+  const viewDecision = await preExec(
+    { name: 'str_replace_editor', arguments: { command: 'view', path: 'runs/case-h/human/ANSWERS.json' }, agent },
+    () => null,
+  );
+  assert.equal(viewDecision, null);
+  const workWrite = await preExec(
+    { name: 'write', arguments: { file_path: 'runs/case-h/work/notes.md' }, agent },
+    () => null,
+  );
+  assert.equal(workWrite, null);
 });

@@ -17,12 +17,7 @@ function isDirEmpty(dir) {
 }
 
 /** Create a run-local `bin/bsim` resolver: the case records its pack, the resolver finds it. */
-export function writeRunCli(runDir) {
-  const binDir = path.join(runDir, 'bin');
-  // bizsim-lint-allow no-raw-case-fs: creates bin/ in isolated init staging dir
-  fs.mkdirSync(binDir, { recursive: true });
-  const wrapper = path.join(binDir, 'bsim');
-  const script = `#!/usr/bin/env sh
+export const RUN_CLI_SCRIPT = `#!/usr/bin/env sh
 set -eu
 # The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) owns the branch
 # order and the case's recorded pack. This wrapper keeps the BSIM_PACK fast path
@@ -71,9 +66,24 @@ echo "bsim: node is not on PATH and no bsim resolved; set BSIM_PACK or install t
 exit 127
 `;
 
+let cachedRunCliMjs = null;
+/** Expected content of `bin/bsim.mjs` generated from `scaffold/templates/run/bin/bsim.mjs`. */
+export function expectedRunCliMjs() {
+  if (cachedRunCliMjs === null) {
+    // bizsim-lint-allow no-raw-case-fs: reads read-only pack scaffold template
+    cachedRunCliMjs = fs.readFileSync(path.join(templateDir(), 'bin/bsim.mjs'), 'utf8');
+  }
+  return cachedRunCliMjs;
+}
+
+export function writeRunCli(runDir) {
+  const binDir = path.join(runDir, 'bin');
+  // bizsim-lint-allow no-raw-case-fs: creates bin/ in isolated init staging dir
+  fs.mkdirSync(binDir, { recursive: true });
+  const wrapper = path.join(binDir, 'bsim');
 
   // bizsim-lint-allow no-raw-case-fs: writes bin/bsim launcher inside isolated init staging dir
-  fs.writeFileSync(wrapper, script, 'utf8');
+  fs.writeFileSync(wrapper, RUN_CLI_SCRIPT, 'utf8');
   // bizsim-lint-allow no-raw-case-fs: sets executable mode on bin/bsim inside isolated init staging dir
   fs.chmodSync(wrapper, 0o755);
 }
