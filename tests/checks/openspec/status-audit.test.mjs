@@ -39,7 +39,7 @@ function status(root, extra = '') {
 
 | Change | Status | Superseded / amended by | What no longer holds | What still holds |
 |---|---|---|---|---|
-| \`2026-10-22-a\` | partial | D1 | x | y |
+| \`2026-10-22-a\` | partial | R-001 | x | y |
 
 ## Process-only archive
 
@@ -54,7 +54,11 @@ ${extra}`,
 
 function fixture() {
   const root = tempRoot();
-  write(root, 'docs/reference/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | a decision | [x](x.md) |\n');
+  write(
+    root,
+    'openspec/rejected/run.md',
+    '# Rejected: run\n\n## Scope\n\nScope.\n\n## Active\n\n### <a id="r-001"></a>R-001 — A route\n- **Seam**: `protocol`\n- **Rejected**: x\n- **Why**: y\n- **Instead**: z\n- **Reopen when**: never: invariant\n- **Origin**: `2026-10-22-a`\n\n## Superseded\n\n- none\n',
+  );
   change(root, '2026-10-22-a');
   change(root, '2026-10-22-p', { specs: false, banner: false });
   status(root);
@@ -83,12 +87,20 @@ test('a no-spec change must be in the process-only list', () => {
   assert.match(statusAuditErrors(root).join('; '), /not in the process-only list: 2026-10-22-q/);
 });
 
-test('a successor decision must resolve', () => {
+test('a successor rejected id must resolve and retired D-ids are refused', () => {
   const root = fixture();
   write(
     root,
     'openspec/changes/archive/STATUS.md',
-    fs.readFileSync(path.join(root, 'openspec/changes/archive/STATUS.md'), 'utf8').replace('| D1 |', '| D99 |'),
+    fs.readFileSync(path.join(root, 'openspec/changes/archive/STATUS.md'), 'utf8').replace('| R-001 |', '| R-099 |'),
   );
-  assert.match(statusAuditErrors(root).join('; '), /missing decision: D99/);
+  assert.match(statusAuditErrors(root).join('; '), /missing rejected id: R-099/);
+
+  const retired = fixture();
+  write(
+    retired,
+    'openspec/changes/archive/STATUS.md',
+    fs.readFileSync(path.join(retired, 'openspec/changes/archive/STATUS.md'), 'utf8').replace('| R-001 |', '| D99 |'),
+  );
+  assert.match(statusAuditErrors(retired).join('; '), /retired ledger id D99/);
 });

@@ -46,9 +46,8 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
   - [repo-hygiene](engineering/repo-hygiene.md) — tracked vs local rules
   - [testing](engineering/testing.md), [evaluation](engineering/evaluation.md), [surfaces](engineering/surfaces.md) — lanes/mutants, L0–L4 faces, `checks`/`probes`/`tools` contract
 - **`reference/`** — Lookup ledgers (not narrative reading):
-  - [decisions](reference/decisions.md) & [decision-homes](reference/decision-homes.md) — `D1..Dn` one-line index and rationale links
   - [spec-trace](reference/spec-trace.md) — requirement → proof table (1:1 with `openspec/specs/`)
-  - [surface-redirects](reference/surface-redirects.md) — retired maintenance paths → current paths
+  - [surface-redirects](reference/surface-redirects.md) — retired maintenance paths → current paths (incl. retired decision-ledger pointers)
 
 ## Quick routing
 
@@ -57,6 +56,7 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 | What is this project? | [README](../README.md) |
 | How do I work in this repo? | [AGENTS](../AGENTS.md) · [CHARTER](../CHARTER.md) · [CONTEXT-MAP](../CONTEXT-MAP.md) |
 | How does a card become an OpenSpec change and archive? | [openspec/AGENTS](../openspec/AGENTS.md) · [issues-to-openspec](../openspec/methods/issues-to-openspec.md) · [bug-fix](../openspec/methods/bug-fix.md) |
+| Which routes are explicitly rejected / forbidden? | [openspec/rejected](../openspec/rejected/README.md) (`R-NNN` per domain) |
 | Which deferred decisions can re-open? | [openspec/triggers](../openspec/triggers.md) |
 | How do I see the real page or a real turn? | Keyless: `node probes/e2e/dsh-page.mjs` (auto-discovers `dsh` on `PATH`, or `--dsh-bin /path/to/dsh`); turn: `node probes/e2e/session.mjs` |
 | How do I start the plugin and hand over a URL? | [dev-environment — Launch protocol](engineering/dev-environment.md#launch-protocol-agents) |
@@ -70,6 +70,7 @@ Workspace (<project>/runs/case-*/)  ──►  state.json (bsim-only) + Markdown
 | Host | `vendor/dsh/` | read-only; mechanism source |
 | Pack | `packages/bizsim-pack/` | code/config/presets/skills/scaffold |
 | Behavior contract | `openspec/specs/` (`changes/` while active) | **authoritative** when documents disagree |
+| Rejected routes & guardrails | `openspec/rejected/` (`R-NNN` per domain) | **authoritative** for evaluated rejected routes & forbidden seams |
 | Governance & methods | `openspec/policies/`, `openspec/methods/`, `openspec/triggers.md` | process rules & re-open conditions |
 | Architecture & guides | `docs/` (this tree) | derived explanation; must match specs |
 | Intent exploration | `_backlog/` (`issues/`, `bugs/`, `research/`) | non-authoritative; never cited as authority by `docs/` |

@@ -110,7 +110,7 @@ on the workspace-entry baseline:
 Record the three spoken answers within 30 seconds, the screenshots/logs for each
 step, and any deviation. Operator and human evidence are labeled separately; an
 agent walkthrough never substitutes for the human one. Boundaries:
-[data-and-storage](../architecture/data-and-storage.md), D89, [D97](../reference/decisions.md).
+[data-and-storage](../architecture/data-and-storage.md), [R-005](../../openspec/rejected/platform.md#r-005), [R-009](../../openspec/rejected/platform.md#r-009).
 
 ## See also
 

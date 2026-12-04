@@ -60,18 +60,18 @@ the policy owns the admission rule.
   [human decision boundaries](openspec/policies/human-decision-boundaries.md).
 - **Detector:** the decisions ledger and human review.
 - **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is never a human decision.
-- **Tier:** L4 human review is release acceptance, not a per-change R&D gate (D114); R&D is L0-L3.
+- **Tier:** L4 human review is release acceptance, not a per-change R&D gate ([R-054](openspec/rejected/repo.md#r-054)); R&D is L0-L3.
 
 ## 7. Intent → contract is a narrow bridge, and the record reconciles with git
 
 - **Invariant:** one issue maps to the fewest bounded changes (`skip_specs` never touches
   `packages/bizsim-pack/src/`); `Delivery Record.影响面` reconciles bidirectionally with git diff;
-  closing an issue itemizes every `AC1..ACn` coordinate and uses independent review on guarded seams.
+  closing an issue itemizes every `AC1..ACn` coordinate and uses independent review on guarded seams; `openspec/` is the single four-quadrant authority (`specs/` What, `rejected/` Rejected, `triggers.md` Deferred, `policies/` cross-cutting) with zero parallel decision ledger outside `openspec/`.
 - **Owner:** [issues-to-openspec](openspec/methods/issues-to-openspec.md) +
-  [_backlog/AGENTS.md](_backlog/AGENTS.md) + [openspec/AGENTS.md](openspec/AGENTS.md).
-- **Detector:** `pnpm openspec:check` + `pnpm openspec:archive` + the archive audit.
+  [_backlog/AGENTS.md](_backlog/AGENTS.md) + [openspec/AGENTS.md](openspec/AGENTS.md) + [openspec/rejected](openspec/rejected/README.md).
+- **Detector:** `pnpm openspec:check` + `pnpm openspec:archive` + `checks/gates/rejected.mjs` + the archive audit.
 - **Anti-pattern:** `skip_specs: true` on runtime code, phantom untouched files in `影响面`,
-  unreconciled `AC` items, or author self-review on a `gate`/`protocol`/`state` closeout.
+  unreconciled `AC` items, author self-review on a `gate`/`protocol`/`state` closeout, or reviving a second decision ledger under `docs/`.
 - **Policy:** [simple reliable control](openspec/policies/simple-reliable-control.md).
 
 ## 8. Disclosure is a budget

@@ -98,5 +98,5 @@ and the client README how-to — four carriers, one owner; do not add a fifth.
 ## See also
 
 - The cockpit surfaces: [cockpit](cockpit.md)
-- The locale default: [D117](../reference/decisions.md#d117) (D42 is its history)
+- The locale default & polite-guest rule: [host-boundary spec](../../openspec/specs/platform/host-boundary/spec.md) · [R-005](../../openspec/rejected/platform.md#r-005)
 - The bundle tests: [cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.mjs)

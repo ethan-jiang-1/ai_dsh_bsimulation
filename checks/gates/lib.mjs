@@ -214,3 +214,26 @@ export function pruneReports(dir, { keepSuccess = 10 } = {}) {
   }
   return removed;
 }
+
+/** Split a GFM table row on unescaped pipes; `\|` stays inside one cell. */
+export function splitLedgerRow(line) {
+  const body = String(line ?? '').trim().replace(/^\|/, '').replace(/\|$/, '');
+  const cells = [];
+  let current = '';
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index];
+    if (char === '\\' && body[index + 1] === '|') {
+      current += '|';
+      index += 1;
+      continue;
+    }
+    if (char === '|') {
+      cells.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  cells.push(current.trim());
+  return cells;
+}

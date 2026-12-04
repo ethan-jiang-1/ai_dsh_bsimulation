@@ -5,13 +5,11 @@ import path from 'node:path';
 import { ROOT } from '../helpers/run.mjs';
 
 /**
- * A live page may cite a decision (`docs/decisions.md`) or a current spec. An
+ * A live page may cite `openspec/rejected/` (`R-NNN`) or a current spec. An
  * archived card or research note is history; it can hold evidence that a live
  * page labels as history, but it must not be the reason for current behavior.
  */
 const EVIDENCE_PAGES = new Set([
-  'docs/reference/decisions.md',
-  'docs/reference/decision-homes.md',
   'openspec/triggers.md',
   'packages/bizsim-pack/src/client/README.md',
 ]);
@@ -27,6 +25,7 @@ function livePages() {
   };
   walk('docs');
   walk('openspec/specs');
+  walk('openspec/rejected');
   for (const name of fs.readdirSync(path.join(ROOT, '_dist'))) {
     if (name.endsWith('.md')) pages.push(path.join('_dist', name));
   }

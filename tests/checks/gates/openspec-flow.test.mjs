@@ -83,14 +83,26 @@ A problem.
   return body;
 }
 
-function protectedProposal({ approver = 'human: Alice', decision = 'approved', decisionId = 'D1', date = '2026-10-22', conditions = 'approved the shape' } = {}) {
-  const decisionLine = decisionId ? `\n- decision_id: ${decisionId}` : '';
+function protectedProposal({ approver = 'human: Alice', decision = 'approved', rejectedImpact = 'R-001', decisionId = null, date = '2026-10-22', conditions = 'approved the shape' } = {}) {
+  const impactLine = rejectedImpact ? `\n- rejected_impact: ${rejectedImpact}` : '';
+  const legacyLine = decisionId ? `\n- decision_id: ${decisionId}` : '';
   return proposal()
     .replace('- class: contract', '- class: protected')
     .replace(
       '- none: not a protected surface',
-      `- approver: ${approver}\n- date: ${date}\n- decision: ${decision}\n- conditions: ${conditions}${decisionLine}`,
+      `- approver: ${approver}\n- date: ${date}\n- decision: ${decision}\n- conditions: ${conditions}${impactLine}${legacyLine}`,
     );
+}
+
+function writeRejectedFixture(root, { activeIds = ['R-001'], supersededIds = [] } = {}) {
+  const active = activeIds.map((id) => {
+    const anchor = id.toLowerCase();
+    return `### <a id="${anchor}"></a>${id} — Refuse ${id}\n- **Seam**: \`governance\`\n- **Rejected**: route ${id}\n- **Why**: failure ${id}\n- **Instead**: canonical\n- **Reopen when**: never: invariant\n- **Origin**: \`2026-11-30-x\``;
+  }).join('\n\n') || '- none';
+  const sup = supersededIds.length > 0
+    ? ['| ID | Rejected route | Superseded by |', '|---|---|---|', ...supersededIds.map((id) => `| <a id="${id.toLowerCase()}"></a>${id} | old ${id} | superseded by 2026-12-04-x: reopened |`)].join('\n')
+    : '- none';
+  write(root, 'openspec/rejected/repo.md', `# Rejected: repo\n\n## Scope\n\nScope.\n\n## Active\n\n${active}\n\n## Superseded\n\n${sup}\n`);
 }
 
 const TASKS = `# Tasks
@@ -408,16 +420,16 @@ test('a contract change needs `- none:` and rejects a named approval', () => {
   const withApproval = makeChange(root, 'change-a', {
     proposalText: proposal().replace(
       '- none: not a protected surface',
-      '- approver: human: Alice\n- date: 2026-10-22\n- decision: approved\n- conditions: approved\n- decision_id: D1',
+      '- approver: human: Alice\n- date: 2026-10-22\n- decision: approved\n- conditions: approved\n- rejected_impact: R-001',
     ),
   });
   assert.match(checkChangeShape(root, withApproval).join('; '), /contract change must write `- none:/);
 });
 
-test('a protected change rejects operator, agent, placeholder, and missing D', () => {
+test('a protected change rejects operator, agent, placeholder, retired decision_id, and missing rejected_impact', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/reference/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
+  writeRejectedFixture(root, { activeIds: ['R-001'] });
 
   const operator = makeChange(root, 'change-op', { proposalText: protectedProposal({ approver: 'human: operator' }) });
   assert.match(checkChangeShape(root, operator).join('; '), /must be a human, not an operator\/agent/);
@@ -428,37 +440,31 @@ test('a protected change rejects operator, agent, placeholder, and missing D', (
   const placeholder = makeChange(root, 'change-placeholder', { proposalText: protectedProposal({ decision: 'approved | rejected' }) });
   assert.match(checkChangeShape(root, placeholder).join('; '), /decision: approved/);
 
-  const missing = makeChange(root, 'change-missing', { proposalText: protectedProposal({ decisionId: '' }) });
-  assert.match(checkChangeShape(root, missing).join('; '), /Approval\.decision_id is empty/);
+  const missing = makeChange(root, 'change-missing', { proposalText: protectedProposal({ rejectedImpact: '' }) });
+  assert.match(checkChangeShape(root, missing).join('; '), /Approval\.rejected_impact is empty/);
+
+  const retiredLegacy = makeChange(root, 'change-legacy', { proposalText: protectedProposal({ rejectedImpact: 'none: no rejected route', decisionId: 'D1' }) });
+  assert.match(checkChangeShape(root, retiredLegacy).join('; '), /Approval\.decision_id is retired/);
 });
 
-test('a protected change with a human and a resolvable D line passes', () => {
+test('a protected change with a human and a resolvable rejected_impact or none reason passes', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/reference/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
-  const dir = makeChange(root, 'change-human', { proposalText: protectedProposal() });
+  writeRejectedFixture(root, { activeIds: ['R-001', 'R-002'] });
+  const dir = makeChange(root, 'change-human', { proposalText: protectedProposal({ rejectedImpact: 'R-001..R-002' }) });
   assert.deepEqual(checkChangeShape(root, dir), []);
+  const noneDir = makeChange(root, 'change-none', { proposalText: protectedProposal({ rejectedImpact: 'none: pure schema boundary with no rejected route' }) });
+  assert.deepEqual(checkChangeShape(root, noneDir), []);
 });
 
-test('a protected change cannot cite a retired decision', () => {
+test('a protected change cannot cite a superseded R-NNN unless declaring supersedes', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/reference/decisions.md', [
-    '## Active decisions',
-    '',
-    '| ID | One-line decision | Home |',
-    '|---|---|---|',
-    '| <a id="d1"></a>D1 | live | [x](x.md) |',
-    '',
-    '## Superseded / Void',
-    '',
-    '| ID | Retired decision | Superseded by / Home |',
-    '|---|---|---|',
-    '| <a id="d2"></a>D2 | old | void: replaced; [x](x.md) |',
-    '',
-  ].join('\n'));
-  const dir = makeChange(root, 'change-retired', { proposalText: protectedProposal({ decisionId: 'D2' }) });
-  assert.match(checkChangeShape(root, dir).join('; '), /does not resolve: D2/);
+  writeRejectedFixture(root, { activeIds: ['R-001'], supersededIds: ['R-002'] });
+  const dir = makeChange(root, 'change-retired', { proposalText: protectedProposal({ rejectedImpact: 'R-002' }) });
+  assert.match(checkChangeShape(root, dir).join('; '), /cites superseded R-002/);
+  const reopening = makeChange(root, 'change-reopen', { proposalText: protectedProposal({ rejectedImpact: 'supersedes R-002' }) });
+  assert.deepEqual(checkChangeShape(root, reopening), []);
 });
 
 test('class picks the approval rule', () => {

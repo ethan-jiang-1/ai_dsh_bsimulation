@@ -105,10 +105,6 @@
       "lane": "checks",
       "tests": 12
     },
-    "tests/checks/gates/ledger-routing.test.mjs": {
-      "lane": "checks",
-      "tests": 15
-    },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
       "tests": 74
@@ -116,6 +112,10 @@
     "tests/checks/gates/readme-limitations.test.mjs": {
       "lane": "checks",
       "tests": 10
+    },
+    "tests/checks/gates/rejected.test.mjs": {
+      "lane": "checks",
+      "tests": 16
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",

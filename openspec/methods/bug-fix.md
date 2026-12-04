@@ -250,6 +250,9 @@ invariant true, not the smallest diff that makes the recorded example pass:
   cleanup.
 - **preserve the boundary** — the paths that must stay working get a passing
   case, not a comment.
+- **do not reintroduce a rejected route** — before coding, check the owning
+  domain's `openspec/rejected/<domain>.md` (`R-NNN`) so the fix does not revive
+  an explicitly rejected seam or workaround.
 - **do not change the contract** — no spec, test, or gate edit that accepts the
   behavior. If the correct behavior needs to change, stop: that is an issue, and
   the work is a contract change, not a bug fix.

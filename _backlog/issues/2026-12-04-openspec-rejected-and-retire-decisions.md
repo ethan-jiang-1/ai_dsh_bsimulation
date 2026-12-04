@@ -11,12 +11,12 @@ type: Task
 ## 问题与期望结果
 
 ### 问题
-1. **双源割裂与预算零和腐蚀**：现行 [docs/reference/decisions.md](../../docs/reference/decisions.md)（15,337 B，距 `TARGET_BYTES = 15,360` 仅剩 23 B）把 137 条 Active 决策压成平均 40 字符的电报体，新增一条被迫回头削短十几条旧条关键字；同时与 `openspec/`（17 份 `specs/`、4 份 `policies/`、`triggers.md`、462 个归档 `design.md`）两头分治——实测 153 条历史 `D-*` 中 77.8% 本就指向 `openspec/`，而 11 月 16 日后 51 个非 bug 变更里已有 42 个（82%）干脆跳过 `decisions.md`，导致大量“已毙掉的方案与绝对禁区”沉没在 462 个归档目录里。
+1. **双源割裂与预算零和腐蚀**：现行 retired `decisions.md`（15,337 B，距 `TARGET_BYTES = 15,360` 仅剩 23 B）把 137 条 Active 决策压成平均 40 字符的电报体，新增一条被迫回头削短十几条旧条关键字；同时与 `openspec/`（17 份 `specs/`、4 份 `policies/`、`triggers.md`、462 个归档 `design.md`）两头分治——实测 153 条历史 `D-*` 中 77.8% 本就指向 `openspec/`，而 11 月 16 日后 51 个非 bug 变更里已有 42 个（82%）干脆跳过 `decisions.md`，导致大量“已毙掉的方案与绝对禁区”沉没在 462 个归档目录里。
 2. **`openspec/` 缺“拒绝不做”一格**：`openspec/specs/` 负责“系统做什么（WHAT）及运行时 fail-closed”，天生且按规则禁止承载“我们讨论过但明确拒绝不用的架构路线及败因”。
 3. **只做“事后记账”、不做“事前防犯错”**：`_backlog` 推敲、定性、`openspec:new` 建变更、`design.md` 编写与 `openspec:check` / `openspec:archive` 均未按域把既定禁区端到操作者眼前并做闭环校验。
 
 ### 期望结果
-- 在 `openspec/` 下确立**四格单权威闭环**（`specs/` 做什么 + `rejected/` 拒绝做什么 + `triggers.md` 暂缓未决 + `policies/`/`CHARTER.md` 跨切面大宪法），彻底**退役** `docs/reference/decisions.md` 与 `docs/reference/decision-homes.md`，消除一切跨目录双源维护。
+- 在 `openspec/` 下确立**四格单权威闭环**（`specs/` 做什么 + `rejected/` 拒绝做什么 + `triggers.md` 暂缓未决 + `policies/`/`CHARTER.md` 跨切面大宪法），彻底**退役** `decisions.md` (retired) 与 `decision-homes.md` (retired)，消除一切跨目录双源维护。
 - 将完整的**宪法、准入纪律、五字段格式、推翻重开协议与流程防错机制**固化进 `CHARTER.md`、`openspec/` 控制面、门禁与工具，保证任何离开本上下文的新 Agent 或维护者遇到“该记在哪 / 要不要记 / 想推翻怎么办 / 怎么防重踩坑”都有唯一、无歧义、可机检的答案。
 
 ## 当前情况
@@ -33,13 +33,13 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 
 ## 下一步
 
-1. 通过 `pnpm openspec:new openspec-rejected-constitution-and-migration --issue 2026-12-04-openspec-rejected-and-retire-decisions --no-spec` 创建 Change 1（`class: protected`），取得人类 `Approval` 后落地 `openspec/rejected/`、宪法与门禁迁移并原子退役 `docs/reference/decisions.md` 与 `docs/reference/decision-homes.md`。
+1. 通过 `pnpm openspec:new openspec-rejected-constitution-and-migration --issue 2026-12-04-openspec-rejected-and-retire-decisions --no-spec` 创建 Change 1（`class: protected`），取得人类 `Approval` 后落地 `openspec/rejected/`、宪法与门禁迁移并原子退役 `decisions.md` (retired) 与 `decision-homes.md` (retired)。
 2. Change 1 归档并 `pnpm verify` + `pnpm test` 全绿后，通过 `pnpm openspec:new openspec-rejected-workflow-guardrails --issue 2026-12-04-openspec-rejected-and-retire-decisions --no-spec` 创建 Change 2，落地 `pnpm openspec:rejected` 查询面与 `_backlog` / `openspec` 全链路事前防犯错挂钩（`x-schema-rev: 4`）。
 
 ## 方案与取舍
 
 ### 一、已淘汰的备选方案（为什么不走它们）
-- **淘汰 A（放宽 `docs/reference/decisions.md` 单文件上限）**：重演 64 KB 击穿 46 KB 读取上限故障，且仍是平行第二源。
+- **淘汰 A（放宽 `decisions.md` (retired) 单文件上限）**：重演 64 KB 击穿 46 KB 读取上限故障，且仍是平行第二源。
 - **淘汰 B（在 `docs/reference/` 建 6 卷厚 ADR）**：把 `openspec/specs/`、`policies/`、`triggers.md` 与 `design.md` 手抄第二遍，违背 `openspec/policies/simple-reliable-control.md` 与 `CHARTER.md` §8，必然双源腐烂。
 - **淘汰 C（放 `openspec/specs/<domain>/REJECTED.md` 或并入 `openspec/policies/`）**：前者缺少 `repo` 治理域且破坏 `specs/` 纯规约目录洁癖；后者会用几十条具体技术淘汰路线稀释 6.6 KB 高阶宪法目录。
 
@@ -71,7 +71,7 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 
 #### 5. 历史 `D1..D153` 与旧账本退役契约
 - **分流毕业，不全量重抄**：已落 `openspec/specs/` 的正向产品 `D-*` 与已落 `CHARTER.md`/`policies/`/`docs/engineering/` 的正向治理 `D-*` 正式毕业不双写；将 `D1..D153` 中含真实拒绝路线/禁区的条目、16 条 `Superseded/Void` 反例，以及 11 月 16 日至今 42 个未记 `D-*` 的非 bug 归档中的承重 `Alternatives`（如 `2026-12-04-concierge-intake-ui-and-lead-triage`、`2026-12-02-bounded-child-discovery` 等）精准提炼入 6 域 `openspec/rejected/<domain>.md`。
-- **原子退役**：同变更移除 `docs/reference/decisions.md`、`docs/reference/decision-homes.md`、`checks/gates/ledger-routing.mjs`，在 `docs/reference/surface-redirects.md` 登记重定向，门禁禁止旧账本复活；刷新 42 个引用旧账本路径及 24 个直接引用 `D-*` 的活跃载体与 `STATUS.md` 20 条替代指针。
+- **原子退役**：同变更移除 `decisions.md` (retired)、`decision-homes.md` (retired)、`ledger-routing.mjs` (retired)，在 `docs/reference/surface-redirects.md` 登记重定向，门禁禁止旧账本复活；刷新 42 个引用旧账本路径及 24 个直接引用 `D-*` 的活跃载体与 `STATUS.md` 20 条替代指针。
 - **`protected` 审批无缝过渡（`x-schema-rev: 4`）**：已归档 v1/v2/v3 变更与 16 个旧 `Approval.decision_id: D<n>` 冻结不回溯（沿用 D51 先例）；新 `protected` 变更由人工 `Approval` 直接锚定在变更自身，并以 `rejected_impact: R-NNN... | none: <reason>` 替代 `decision_id`。
 
 #### 6. `_backlog` 与 `openspec` 事前防错闭环
@@ -82,10 +82,10 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 
 ## 验收标准
 
-- **AC1（四格宪法与常驻载体全同步）**：`CHARTER.md`、`AGENTS.md`、`CONTEXT-MAP.md`、`docs/README.md`、`docs/glossary.md`、`openspec/AGENTS.md`、`openspec/config.yaml`、`openspec/policies/simple-reliable-control.md`、`openspec/schemas/bizsim/schema.yaml`、`openspec/CAPABILITIES.md`、`openspec/methods/{issues-to-openspec,bug-fix}.md`、`_backlog/AGENTS.md`、`_backlog/issues/README.md` 与 `openspec/rejected/<README>.md` 全部完成四格单权威、准入三问、推翻协议与 `R-NNN` 术语同步，且全仓活跃载体零残留“往 `docs/reference/decisions.md` 写行”的旧指引。
+- **AC1（四格宪法与常驻载体全同步）**：`CHARTER.md`、`AGENTS.md`、`CONTEXT-MAP.md`、`docs/README.md`、`docs/glossary.md`、`openspec/AGENTS.md`、`openspec/config.yaml`、`openspec/policies/simple-reliable-control.md`、`openspec/schemas/bizsim/schema.yaml`、`openspec/CAPABILITIES.md`、`openspec/methods/{issues-to-openspec,bug-fix}.md`、`_backlog/AGENTS.md`、`_backlog/issues/README.md` 与 `openspec/rejected/<README>.md` 全部完成四格单权威、准入三问、推翻协议与 `R-NNN` 术语同步，且全仓活跃载体零残留“往 `decisions.md` (retired) 写行”的旧指引。
 - **AC2（6 域 `openspec/rejected/` 首版达标与历史零遗漏）**：`openspec/rejected/{platform,agent,run,artifacts,cockpit,repo}.md` 全部建立，与 `openspec/CAPABILITIES.md` 5 域 + `repo` 1:1 严格对齐；历史 `D1..D153` 完成全量去向分流审计（正向毕业 vs 提炼入卷），且 16 条历史退役反例与近期未记 `D-*` 的承重归档 `Alternatives` 已提炼落位；每条 Active `R-NNN` 六元字段完整且每卷 ≤ 35 KB。
-- **AC3（旧账本原子退役与零断链）**：`docs/reference/decisions.md`、`docs/reference/decision-homes.md`、`checks/gates/ledger-routing.mjs` 已退役并在 `docs/reference/surface-redirects.md` 登记重定向；`openspec/changes/archive/STATUS.md` 20 条替代指针与 `tools/openspec/archive-index.mjs`（重跑 `pnpm openspec:index`）已切至新体系；`checks/gates/docs-links.mjs`、`checks/terms.mjs` 与契约测试全绿且门禁能拦住旧账本复活。
-- **AC4（新门禁 `checks/gates/<rejected>.mjs` 真红→真绿）**：`tests/checks/gates/<rejected>.test.mjs` 具备完整负向用例，证明缺域/多域、重复或断号 `R-NNN`、缺必填字段或占位符、单卷超 35 KB、非法 `## Superseded` 格式、以及旧 `docs/reference/decisions.md` 复活全部真红，修复后真绿；且 `openspec validate --all --strict` 确认与 `@fission-ai/openspec` CLI 零冲突。
+- **AC3（旧账本原子退役与零断链）**：`decisions.md` (retired)、`decision-homes.md` (retired)、`ledger-routing.mjs` (retired) 已退役并在 `docs/reference/surface-redirects.md` 登记重定向；`openspec/changes/archive/STATUS.md` 20 条替代指针与 `tools/openspec/archive-index.mjs`（重跑 `pnpm openspec:index`）已切至新体系；`checks/gates/docs-links.mjs`、`checks/terms.mjs` 与契约测试全绿且门禁能拦住旧账本复活。
+- **AC4（新门禁 `checks/gates/<rejected>.mjs` 真红→真绿）**：`tests/checks/gates/<rejected>.test.mjs` 具备完整负向用例，证明缺域/多域、重复或断号 `R-NNN`、缺必填字段或占位符、单卷超 35 KB、非法 `## Superseded` 格式、以及旧 `decisions.md` (retired) 复活全部真红，修复后真绿；且 `openspec validate --all --strict` 确认与 `@fission-ai/openspec` CLI 零冲突。
 - **AC5（`protected` 审批无缝过渡与历史兼容）**：`x-schema-rev: 4` 的 `protected` 变更通过 `Approval` + `rejected_impact` 校验，历史 v1/v2/v3 归档（含 16 个 `Approval.decision_id: D<n>`）保持冻结兼容、`pnpm openspec:audit` 与 `pnpm openspec:check` 全绿。
 - **AC6（只读查询与 `openspec:new` 事前亮红线）**：`pnpm openspec:rejected --domain <d>`（及 `--seam` / `--cap` / `--json`）稳定输出对应域 Active `R-NNN` 与相关 `T-NNN`；`tools/openspec/new-change.mjs` 在按 `--domain` 或 `--conforms-to` 创建变更时自动打印对应域禁区摘要，且登记在 `docs/engineering/surfaces.md` 与 `probes/README.md`。
 - **AC7（`_backlog` 与 `openspec` 设计对账和升格硬闭环）**：`tools/backlog/templates/{issue,bug}.md` 与 `tools/backlog/move.mjs` 提供非阻断核对提示；`design.md` 模板含 `Checked rejected:` 与 `Promote to openspec/rejected/:`；`checks/gates/openspec.mjs` 与 `tools/openspec/archive-change.mjs` 对 `x-schema-rev: 4` 变更红灯拦截引用已 `Superseded` 的 `R-*`、以及声明 `Supersedes` / `Promote: yes` 却未在 `openspec/rejected/<domain>.md` 落位的变更，均有对应单测证明真红→真绿。
@@ -95,7 +95,7 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 
 - change_count: 2
 - changes: openspec-rejected-constitution-and-migration, openspec-rejected-workflow-guardrails
-- why_this_many: 2 个具有明确前后依赖、独立可落地且审批等级不同的治理变更边界：Change 1（`class: protected`，需 `review: user`）原子建立 `openspec/rejected/` 宪法/6 域首版/新门禁并同步退役 `docs/reference/decisions.md`（避免双源并存窗口）；Change 2（`class: contract`，`skip_specs: true`，触及 `checks/gates/` 需独立 review）在已落地的稳定语料上叠加只读查询面、`_backlog` 提醒、`openspec:new` 事前注入与 `x-schema-rev: 4` 升格/推翻闭环校验。
+- why_this_many: 2 个具有明确前后依赖、独立可落地且审批等级不同的治理变更边界：Change 1（`class: protected`，需 `review: user`）原子建立 `openspec/rejected/` 宪法/6 域首版/新门禁并同步退役 `decisions.md` (retired)（避免双源并存窗口）；Change 2（`class: contract`，`skip_specs: true`，触及 `checks/gates/` 需独立 review）在已落地的稳定语料上叠加只读查询面、`_backlog` 提醒、`openspec:new` 事前注入与 `x-schema-rev: 4` 升格/推翻闭环校验。
 - not_split_because: 不把 Change 1 再拆成“新建 `openspec/rejected/`”和“退役 `decisions.md`”，因为两步拆开会人为制造一段双源并存和门禁分裂的脏窗口；不把 Change 2 再按 `_backlog` / `openspec:new` / `openspec:check` 拆成多变更，因为它们共享同一套 `x-schema-rev: 4` 对账契约与单解析器。
 - landing_order: 1/2 `openspec-rejected-constitution-and-migration`（`class: protected`）→ 2/2 `openspec-rejected-workflow-guardrails`（`class: contract`）
 

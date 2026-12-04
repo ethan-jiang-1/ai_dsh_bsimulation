@@ -1,6 +1,6 @@
 # Proposal: <change-name>
 
-<!-- If this change records a durable decision, add one row to docs/reference/decisions.md: <a id="dN"></a>DN, a <=160-character present-tense conclusion, and one resolvable home link. Reasoning stays in design.md; a replaced row moves to ## Superseded / Void. -->
+<!-- Check `openspec/rejected/<domain>.md` before designing. Only promote a durable rejected route (`R-NNN`) when it passes the three admission tests in `openspec/rejected/README.md`; never duplicate positive `openspec/specs/`. -->
 
 ## Why
 
@@ -60,14 +60,14 @@
 
 <!-- contract: write `- none: not a protected surface` and delete the approval fields.
      protected: delete the `none` line; write `approver: human: <name>`, `decision: approved`,
-     and a `decision_id: D<n>` that resolves in docs/reference/decisions.md. -->
+     and `rejected_impact: R-NNN... | supersedes R-NNN | none: <reason>` resolving in openspec/rejected/. -->
 
 - none: not a protected surface
 - approver:
 - date:
 - decision: approved
 - conditions:
-- decision_id:
+- rejected_impact:
 
 ## Routing
 

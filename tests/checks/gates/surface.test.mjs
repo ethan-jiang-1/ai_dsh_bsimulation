@@ -59,6 +59,8 @@ const declaration = (face) => `> 面：${face}。**装**：things。**不装**�
 const RENAMED_TARGET = 'checks/gates/archive-status.mjs';
 const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs';
 const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.mjs';
+const LEDGER_ROUTING_PREFIX = 'checks/gates/ledger-routing.mjs';
+const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.mjs';
 const targetOf = (prefix) => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]
@@ -66,7 +68,9 @@ const targetOf = (prefix) => (prefix.endsWith('/')
       ? RENAMED_TARGET
       : prefix === PRESET_MOUNT_PREFIX
         ? PRESET_MOUNT_TARGET
-        : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
+        : prefix === LEDGER_ROUTING_PREFIX
+          ? LEDGER_ROUTING_TARGET
+          : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
@@ -82,7 +86,9 @@ function validRoot({ withRenamed = false } = {}) {
     ? ' — retired CLI; run `pnpm openspec:check`'
     : p === PRESET_MOUNT_PREFIX
       ? ' (replaced; run `pnpm test:page:dsh`)'
-      : '');
+      : p === LEDGER_ROUTING_PREFIX
+        ? ' (replaced; run `pnpm verify:fast`)'
+        : '');
   const rows = prefixes.map((p) => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n');
   write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
   for (const prefix of prefixes) {
@@ -99,6 +105,7 @@ function validRoot({ withRenamed = false } = {}) {
   write(root, 'package.json', JSON.stringify({ scripts: {
     'openspec:check': 'node checks/test/successor.mjs',
     'test:page:dsh': 'node probes/e2e/dsh-page.mjs',
+    'verify:fast': 'node checks/gates/rejected.mjs',
     test: 'node checks/test/entry.mjs',
   } }, null, 2));
   write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.mjs';\n");

@@ -5,7 +5,7 @@ intent: openspec/ 全量实测盘点 + 四格单权威宪法、准入纪律、�
 
 # `openspec/` 实测盘点与四格单权威宪法（纪律与原则）
 
-> 结论先行：**不在 `docs/reference/` 新建第二套 ADR 正文**。`openspec/` 本身已承载全仓绝大部分“做什么 / 什么铁律 / 什么暂缓未决 / 变更级为什么与淘汰方案”，真正缺失且 `openspec/specs/` 天生装不下的，是**“明确拒绝不用的方案与禁区（Rejected）”**的当前有效聚合层。把 `openspec/rejected/` 立在 `openspec/` 一侧后，整个契约与决策护栏闭环归位，`docs/reference/decisions.md` 与 `docs/reference/decision-homes.md` 同步退役，彻底消除双源维护。
+> 结论先行：**不在 `docs/reference/` 新建第二套 ADR 正文**。`openspec/` 本身已承载全仓绝大部分“做什么 / 什么铁律 / 什么暂缓未决 / 变更级为什么与淘汰方案”，真正缺失且 `openspec/specs/` 天生装不下的，是**“明确拒绝不用的方案与禁区（Rejected）”**的当前有效聚合层。把 `openspec/rejected/` 立在 `openspec/` 一侧后，整个契约与决策护栏闭环归位，`decisions.md` (retired) 与 `decision-homes.md` (retired) 同步退役，彻底消除双源维护。
 
 ---
 
@@ -21,11 +21,11 @@ intent: openspec/ 全量实测盘点 + 四格单权威宪法、准入纪律、�
 | 载体 | 实测规模 | 已承载内容 | 现状痛点 |
 |---|---|---|---|
 | `openspec/specs/` | 17 文件 · 142 KB · 152 条 Requirement · 184 条 Scenario | **做什么（WHAT）+ 运行时拒绝（WHAT NOT）**：16/17 个 `## Purpose` 声明排除项；91/152 条 Requirement（60%）自带负向条款（20 处 `SHALL NOT/MUST NOT`、28 处 `never`、42 处 `refuse`）；98/184 个 Scenario（53%）测拒绝边界 | 刻意且正确地**不写 WHY 与淘汰的架构方案**（全 142 KB 零 `D-*` 引用） |
-| `openspec/policies/` | 4 文件 · 6.6 KB | **跨切面常驻准入原则**：`Boundary` / `Admission` / `Anti-pattern` 三段式，历史提案被 `triggered policies` 引用 213 次 | 与 `docs/reference/decisions.md` 零联动 |
+| `openspec/policies/` | 4 文件 · 6.6 KB | **跨切面常驻准入原则**：`Boundary` / `Admission` / `Anti-pattern` 三段式，历史提案被 `triggered policies` 引用 213 次 | 与 `decisions.md` (retired) 零联动 |
 | `openspec/triggers.md` | 1 文件 · 12.2 KB · 31 条（21 Active / 10 Resolved） | **故意未决 / 暂缓与重开条件**：18/31 条自带显式负向禁令（*do not / never*） | `decisions.md` 全表仅引用 1 条（`T-020`） |
 | `openspec/changes/archive/` | **462 个归档目录**（`design.md` 1.50 MB + `proposal.md` 1.98 MB） | **单次变更的 WHY 与淘汰路线富矿**：462/462 份 `design.md` 有 `Decisions` + 实质 `Alternatives`，462/462 份 `proposal.md` 有实质 `明确不做` | 仅 90 个目录被 `D-*` 指向；**11 月 16 日（15KB 预算锁定后）至今 51 个非 bug 变更中 42 个（82%）完全跳过 `decisions.md`**，大量真实淘汰路线沉没在 462 个归档目录里 |
 | `openspec/changes/archive/STATUS.md` & `INDEX.md` | `STATUS.md` 59.9 KB（已破 46 KB 读上限）；`INDEX.md` 139.5 KB | `Superseded or amended`（20 行）、`Load-bearing history`（10 行）、`Process-only`（147 行占 51.5 KB） | 与 `decisions.md` 双轨记录替代关系，且自身也因流水账逼爆单次读取上限 |
-| `openspec/config.yaml` / `schemas/` / `AGENTS.md` / `methods/` | ~75 KB | 仓库工程流程原则、Stop conditions、Anti-patterns | 承接非产品治理纪律，但仍指引作者往 `docs/reference/decisions.md` 写 160 字行 |
+| `openspec/config.yaml` / `schemas/` / `AGENTS.md` / `methods/` | ~75 KB | 仓库工程流程原则、Stop conditions、Anti-patterns | 承接非产品治理纪律，但仍指引作者往 `decisions.md` (retired) 写 160 字行 |
 
 3. **上游 `@fission-ai/openspec` 2.1.1 兼容性核查（实读源码）**：
    - `node_modules/@fission-ai/openspec/dist/utils/item-discovery.js` 与 `spec-discovery.js` 仅扫描 `openspec/specs/**/spec.md`、`openspec/changes/`、`openspec/schemas/`、`openspec/config.yaml`。
@@ -120,11 +120,11 @@ intent: openspec/ 全量实测盘点 + 四格单权威宪法、准入纪律、�
 | **1. `_backlog` 推敲 / 诊断**（`推敲中→待落地`、`调查中→修就绪`） | 作者 + `probes/analyze/<rejected>`（`pnpm openspec:rejected --domain <d>`）+ `tools/backlog/move.mjs` | 动手定方案前先查触及域的 `openspec/rejected/<domain>.md` 与 `openspec/triggers.md`；在 issue `## 方案与取舍` 或 bug `## 根因` 中标注核对结论（遵守哪些 `R-*` / 无冲突）。`backlog:move` 就绪时如未见 `R-*` 或显式 `none` 核对痕迹，输出**非阻断提醒**与查询命令。 | 模板引导 + 就绪提醒（不阻塞小修） |
 | **2. `openspec:new` 建变更** | `tools/openspec/new-change.mjs` | 按 `--domain` / `--conforms-to` / capability 自动读取对应 `openspec/rejected/<domain>.md` 的全部 Active `R-*` 标题与禁区要点 + 相关 Active `T-*`，直接打印在创建输出里。 | 自动事前注入 |
 | **3. 编写 `design.md`** | `openspec/schemas/bizsim/templates/design.md` | 新增两个轻量固定槽位：<br>• `Checked rejected: R-..., ... | none: <checked domain(s)>`（以及可选 `Supersedes: R-...`）；<br>• `## Alternatives` 末尾：`Promote to openspec/rejected/: yes (<domain>: <route>) | no (<why local-only>)`。 | `x-schema-rev: 4` 硬检查 |
-| **4. `openspec:check` & `openspec:archive`** | `checks/gates/<rejected>` + `checks/gates/openspec.mjs` + `tools/openspec/archive-change.mjs` | 硬校验：<br>1) 6 域文件与 `CAPABILITIES.md` 5 域 + `repo` 1:1 对齐，单卷 ≤ 35 KB，全局 `R-NNN` 单调唯一，五字段非空非占位；<br>2) `design.md` 引用的每个 `R-NNN` 均须存在且为 Active（引用已 `Superseded` 报错并给出替代线索）；<br>3) 若声明 `Promote to openspec/rejected/: yes (...)`，归档前必须已在对应域文件落位；<br>4) `docs/reference/decisions.md` 与 `decision-homes.md` 禁止复活（`surface-redirects.md` 登记退役重定向）。 | 红灯硬门禁 |
+| **4. `openspec:check` & `openspec:archive`** | `checks/gates/<rejected>` + `checks/gates/openspec.mjs` + `tools/openspec/archive-change.mjs` | 硬校验：<br>1) 6 域文件与 `CAPABILITIES.md` 5 域 + `repo` 1:1 对齐，单卷 ≤ 35 KB，全局 `R-NNN` 单调唯一，五字段非空非占位；<br>2) `design.md` 引用的每个 `R-NNN` 均须存在且为 Active（引用已 `Superseded` 报错并给出替代线索）；<br>3) 若声明 `Promote to openspec/rejected/: yes (...)`，归档前必须已在对应域文件落位；<br>4) `decisions.md` (retired) 与 `decision-homes.md` 禁止复活（`surface-redirects.md` 登记退役重定向）。 | 红灯硬门禁 |
 
-### 关于 `class: protected` 审批锚点的平滑演进（退役 `docs/reference/decisions.md` 后）
+### 关于 `class: protected` 审批锚点的平滑演进（退役 `decisions.md` (retired) 后）
 
-- 历史上 `class: protected` 要求 `Approval.decision_id: D<n>` 解析到 `docs/reference/decisions.md` Active 表；共 16 个已归档 `protected` 提案采用该格式。
+- 历史上 `class: protected` 要求 `Approval.decision_id: D<n>` 解析到 `decisions.md` (retired) Active 表；共 16 个已归档 `protected` 提案采用该格式。
 - 按 D51（v1 归档不回溯重判）先例，在 `x-schema-rev: 4` 划清边界：
   - **已归档的 v1/v2/v3 变更冻结不改写**；
   - **新的 `x-schema-rev: 4` `protected` 变更**：`Approval` 保留 `approver: human: <name>`、`date`、`decision: approved`、`conditions`，将 `decision_id: D<n>` 替换为 `rejected_impact: R-NNN... | none: <reason>`（人批本身直接锚定在该 `protected` 变更上；若同时确立或推翻了拒绝路线，则指向对应 `R-NNN`）。
@@ -137,7 +137,7 @@ intent: openspec/ 全量实测盘点 + 四格单权威宪法、准入纪律、�
 
 1. **顶层宪法与路由**：
    - `CHARTER.md`（更新 §7 / §8 或确立四格单权威不变量与检测器指向，明确禁止在 `openspec/` 外另立平行决策账本）
-   - `AGENTS.md`（入口表与 `No notes layer` / `Layout & workflow` 规则移除 `docs/reference/decisions.md` 写行指引，改为指向 `openspec/rejected/` 与 `pnpm openspec:rejected`）
+   - `AGENTS.md`（入口表与 `No notes layer` / `Layout & workflow` 规则移除 `decisions.md` (retired) 写行指引，改为指向 `openspec/rejected/` 与 `pnpm openspec:rejected`）
    - `CONTEXT-MAP.md`、`docs/README.md`、`docs/glossary.md`（更新分层表、移除 `decisions.md` 引用、在术语表注册 `R-*` 与 `openspec/rejected/`）
 2. **OpenSpec 控制面**：
    - `openspec/rejected/<README>.md`（首屏宪法：四格分工、准入三问、五字段模板、推翻协议）
@@ -148,5 +148,5 @@ intent: openspec/ 全量实测盘点 + 四格单权威宪法、准入纪律、�
 3. **Backlog 入口**：
    - `_backlog/AGENTS.md`、`_backlog/issues/README.md`、`tools/backlog/templates/{issue,bug}.md`、`tools/backlog/move.mjs`
 4. **门禁、退役重定向与测试**：
-   - 退役 `docs/reference/decisions.md`、`docs/reference/decision-homes.md`、`checks/gates/ledger-routing.mjs`（在 `docs/reference/surface-redirects.md` 登记退役重定向，同步更新 `checks/gates/index.mjs`、`checks/gates/archive-status.mjs`、`checks/gates/openspec.mjs`、`checks/terms.mjs`、`checks/README.md` 及 24 个引用旧 `D-*` 的活跃文档/脚本）
+   - 退役 `decisions.md` (retired)、`decision-homes.md` (retired)、`ledger-routing.mjs` (retired)（在 `docs/reference/surface-redirects.md` 登记退役重定向，同步更新 `checks/gates/index.mjs`、`checks/gates/archive-status.mjs`、`checks/gates/openspec.mjs`、`checks/terms.mjs`、`checks/README.md` 及 24 个引用旧 `D-*` 的活跃文档/脚本）
    - 更新 `tests/contracts/{doc-contract,doc-structure,archive-authority,authority}.spec.mjs` 与新建 `tests/checks/gates/<rejected>.test.mjs`（含完整真红→真绿负向用例）

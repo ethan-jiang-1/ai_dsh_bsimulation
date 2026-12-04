@@ -42,9 +42,9 @@ context: |-
 
   Declare `class: contract | protected`. Protected (state semantics, human
   decision rows, FINAL provenance, identity/digest versioning, vendor boundary,
-  or full-specs rebaseline) requires `approver: human: <name>`, `date`,
-  `decision: approved`, `conditions`, and an active `decision_id: D<n>` in
-  `docs/reference/decisions.md`.
+  `CHARTER.md`, or full-specs rebaseline) requires `approver: human: <name>`,
+  `date`, `decision: approved`, `conditions`, and `rejected_impact: R-NNN... | none: <reason>`
+  (citing active `openspec/rejected/` entries or `supersedes R-NNN` when reopening).
 
   ## Admission & writing discipline
 
@@ -63,7 +63,7 @@ rules:
     - "Before filling `Capabilities`, run two-step discovery: read the Capability Catalog (`openspec/CAPABILITIES.md`) or `openspec list --specs --json`, then inspect candidates with `openspec show <id> --type spec --json --no-scenarios`; reuse an existing capability path rather than inventing a near-duplicate."
     - "`What Changes` ends with concrete non-scope (`- 明确不做：...`), never `none`."
     - "Use `skip_specs: true` only when externally observable behavior does not change (pure tooling/docs, or a contract-conforming bugfix/refactor anchored to an existing requirement)."
-    - 'A new durable `D-*` is one `docs/reference/decisions.md` row (`<a id="dN"></a>DN`, <=160-char present-tense conclusion, one resolvable home link); rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
+    - 'Only promote a rejected architecture route into `openspec/rejected/<domain>.md` (`R-NNN`, <=35 KB/domain) when it passes the three admission tests in `openspec/rejected/README.md` (trap, anti-duplication, concrete failure); never duplicate positive `openspec/specs/` or revive `docs/` decision ledgers.'
   specs:
     - "Target the exact capability path declared in `proposal.md`; never create a near-duplicate capability or silently rename a path."
     - "Before writing `MODIFIED`/`REMOVED`/`RENAMED`, read the full existing requirement block (`openspec show <id> --type spec`); preserve every surviving scenario and keep each requirement body <= 500 characters."
@@ -92,6 +92,6 @@ operations:
       - "Before archiving, scan `openspec/triggers.md` (including spec-truth inspection/capacity triggers) and verify `docs/reference/spec-trace.md` + Capability Catalog stay 1:1 with `openspec/specs/`."
       - "Confirm any deprecated requirement has a `REMOVED` block (and `retire_capabilities: true` if retiring a whole capability) and no stale requirement survives in main specs."
       - "Review is a guard, not a state: protected -> user; guarded seams (`gate|protocol|state`, `CHARTER.md`, `checks/gates/`) -> user or `subagent:<id>`; contract -> agent|user; skip_specs/0-change -> skipped with a note."
-      - "Closeout: `pnpm openspec:check` -> durable tradeoff row in `docs/reference/decisions.md` if applicable -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded, process-only, or load-bearing."
+      - "Closeout: `pnpm openspec:check` -> promote any durable rejected route (or move a superseded `R-NNN` to `## Superseded`) in `openspec/rejected/<domain>.md` -> `pnpm openspec:archive <id> --issue <card> --close --review ...` -> update `openspec/changes/archive/STATUS.md` when superseded, process-only, or load-bearing."
 
 skillsScope: project

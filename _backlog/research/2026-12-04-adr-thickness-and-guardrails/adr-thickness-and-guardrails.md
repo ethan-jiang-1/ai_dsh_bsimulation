@@ -7,8 +7,8 @@ intent: 主分析（定性版）：否定“在 docs/reference/ 再建平行厚 
 
 ## 1. 问题重述与核心转折
 
-最初观察到 [docs/reference/decisions.md](../../../docs/reference/decisions.md) 的三个痛点：
-1. **太瘦、两跳难读**：受 `checks/gates/ledger-routing.mjs` 的 `TARGET_BYTES = 15,360` 预算棘轮挤压（当前 15,337 字节，仅剩 23 字节余量），137 条 Active 决策平均只剩 40 字符，新增一条就得回头砍旧条关键字（实证见 [2026-12-04-historical-excavation.md](2026-12-04-historical-excavation.md)）。
+最初观察到 retired `decisions.md` 的三个痛点：
+1. **太瘦、两跳难读**：受 `ledger-routing.mjs` (retired) 的 `TARGET_BYTES = 15,360` 预算棘轮挤压（当前 15,337 字节，仅剩 23 字节余量），137 条 Active 决策平均只剩 40 字符，新增一条就得回头砍旧条关键字（实证见 [2026-12-04-historical-excavation.md](2026-12-04-historical-excavation.md)）。
 2. **缺少“明确拒绝不做 / 绝对不能碰”与“未决留白”的护栏视图**：大量真实淘汰路线散落在归档 `design.md` 里。
 3. **在 `_backlog` 与 `openspec` 中只是事后记账，未做事前防犯错**。
 
@@ -22,7 +22,7 @@ intent: 主分析（定性版）：否定“在 docs/reference/ 再建平行厚 
 
 而且实证显示：**11 月 15 日压紧 `decisions.md` 预算之后，51 个非 bug 变更里已有 42 个（82%）干脆不再登记 `D-*`**——只要决策台账独立挂在 `docs/reference/`、与 `openspec/` 两头分治，双源漂移就不可避免。
 
-真正缺失的只有一件事：**`openspec/specs/` 天生只说“做什么”，很难也不应该在里头写“我们明确拒绝不用的架构方案和败因”**。只要在 `openspec/` 内部补齐这一格（`openspec/rejected/`），整个契约与禁区护栏就在 `openspec/` 一侧闭环，**不再需要独立的 `docs/reference/decisions.md` 与 `docs/reference/decision-homes.md`**。
+真正缺失的只有一件事：**`openspec/specs/` 天生只说“做什么”，很难也不应该在里头写“我们明确拒绝不用的架构方案和败因”**。只要在 `openspec/` 内部补齐这一格（`openspec/rejected/`），整个契约与禁区护栏就在 `openspec/` 一侧闭环，**不再需要独立的 `decisions.md` (retired) 与 `decision-homes.md` (retired)**。
 
 ---
 
@@ -30,12 +30,12 @@ intent: 主分析（定性版）：否定“在 docs/reference/ 再建平行厚 
 
 | 方案 | 做法 | 结论与真实败因 |
 |---|---|---|
-| **A. 放宽 `docs/reference/decisions.md` 单文件上限** | 扩到 80–150 KB 写厚正文 | **淘汰**：重演 64 KB 击穿 46 KB 工具读取上限的旧故障，且仍是独立于 `openspec/` 的第二事实源。 |
+| **A. 放宽 `decisions.md` (retired) 单文件上限** | 扩到 80–150 KB 写厚正文 | **淘汰**：重演 64 KB 击穿 46 KB 工具读取上限的旧故障，且仍是独立于 `openspec/` 的第二事实源。 |
 | **B. 153 个独立 `adr/D001.md` 碎片文件** | 一条一文件 | **淘汰**：文件碎片化，按域审查时读取成本极高，且仍双写 `specs/` 已有内容。 |
 | **C. 在 `docs/reference/` 建 6 卷厚 ADR（初稿）** | 保留 `decisions.md` 索引 + `docs/reference/` 下 6 卷厚正文 | **淘汰（复盘推翻）**：会把 `openspec/specs/`（做什么）、`policies/`（大原则）、`triggers.md`（未决）和 `design.md`（取舍）在 `docs/` 里全量手抄第二遍，直接违背 `openspec/policies/simple-reliable-control.md` 与 `CHARTER.md` §8，必然走向双源腐烂。 |
 | **D1. 放在 `openspec/specs/<domain>/REJECTED.md`** | 贴着 5 个产品域放 | **淘汰**：虽然上游 `@fission-ai/openspec` `spec-discovery.js` 仅扫描 `spec.md`，但 `repo` 仓库治理域不在 `specs/` 下（D150 已清出），造成产品/治理不对称，且打破 `specs/` 纯规约目录洁癖。 |
 | **D2. 合入 `openspec/policies/`** | 放进现有 4 份高阶政策目录 | **淘汰**：把具体技术淘汰路线（如 `createPortal`、`conversation.composer` overlay、mtime 截断）塞进 6.6 KB 高阶宪法目录，会稀释准入原则清晰度。 |
-| **E. `openspec/rejected/<domain>.md` + 退役 `docs/reference/decisions.md`（定案）** | 与 `specs/`、`policies/`、`triggers.md` 平级建立 `openspec/rejected/`（6 域：`platform / agent / run / artifacts / cockpit / repo`），统一使用 `R-NNN` ID；只收“拒绝不用的方案与禁区 + 败因 + 重开条件”；同步退役 `docs/reference/decisions.md` 与 `decision-homes.md` | **采用**：`openspec/` 四格完全闭环零重叠；对上游 `@fission-ai/openspec` CLI 零冲突；彻底消灭 `docs/` 与 `openspec/` 双源维护；用 `R-NNN` 顺手消除 `D-*` 与推演产物 `assessment/DECISIONS.md` 的术语碰撞；单卷 ≤ 35 KB，单次 `read_file` 吃透整域禁区。 |
+| **E. `openspec/rejected/<domain>.md` + 退役 `decisions.md` (retired)（定案）** | 与 `specs/`、`policies/`、`triggers.md` 平级建立 `openspec/rejected/`（6 域：`platform / agent / run / artifacts / cockpit / repo`），统一使用 `R-NNN` ID；只收“拒绝不用的方案与禁区 + 败因 + 重开条件”；同步退役 `decisions.md` (retired) 与 `decision-homes.md` | **采用**：`openspec/` 四格完全闭环零重叠；对上游 `@fission-ai/openspec` CLI 零冲突；彻底消灭 `docs/` 与 `openspec/` 双源维护；用 `R-NNN` 顺手消除 `D-*` 与推演产物 `assessment/DECISIONS.md` 的术语碰撞；单卷 ≤ 35 KB，单次 `read_file` 吃透整域禁区。 |
 
 ---
 
@@ -56,10 +56,10 @@ intent: 主分析（定性版）：否定“在 docs/reference/ 再建平行厚 
    - `design.md` 模板加入 `Checked rejected:` 与 `Promote to openspec/rejected/:` 两个极简锚点；
    - `tools/backlog/move.mjs` 在进 `待落地` / `修就绪` 时做非阻断核对提醒；
    - `checks/gates/<rejected>` + `checks/gates/openspec.mjs`（`x-schema-rev: 4`）硬校验 6 域对齐、单卷 ≤ 35 KB、Active 引用有效性与声明升格落位。
-5. **平滑退役 `docs/reference/decisions.md`**：
+5. **平滑退役 `decisions.md` (retired)**：
    - 历史已归档的 v1/v2/v3 变更与 16 个旧 `protected` `Approval.decision_id: D<n>` 冻结不回溯重判（沿用 D51 边界先例）；
    - 新 `x-schema-rev: 4` 的 `protected` 变更由人批直接锚定在变更自身 `Approval` 上，并以 `rejected_impact: R-NNN | none: <reason>` 替代 `decision_id: D<n>`；
-   - `docs/reference/decisions.md` 与 `decision-homes.md` 退役并登记在 `docs/reference/surface-redirects.md`，门禁禁止复活第二决策台账。
+   - `decisions.md` (retired) 与 `decision-homes.md` 退役并登记在 `docs/reference/surface-redirects.md`，门禁禁止复活第二决策台账。
 
 ---
 

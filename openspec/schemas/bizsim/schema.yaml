@@ -29,8 +29,8 @@ artifacts:
         contracts, evidence seam, not in scope, triggered policies.
       - **Approval**: `contract` writes `- none: not a protected surface`;
         `protected` writes `approver: human: <name>`, `date`, `decision:
-        approved`, `conditions`, and an active `decision_id: D<n>` resolving in
-        `docs/reference/decisions.md`.
+        approved`, `conditions`, and `rejected_impact: R-NNN... | none: <reason>`
+        resolving in `openspec/rejected/`.
       - **Routing**: class (`contract | protected`), single home, discovery
         entry, earliest capture layer.
 
@@ -139,7 +139,7 @@ artifacts:
       ## REMOVED Requirements
 
       ### Requirement: Legacy agent-team preset wiring
-      **Reason**: Replaced by fixed subagent role tools (D115).
+      **Reason**: Replaced by fixed subagent role tools (R-004, R-014).
       **Migration**: Use the four fixed subagent tools in the Lead preset.
       ```
     requires:

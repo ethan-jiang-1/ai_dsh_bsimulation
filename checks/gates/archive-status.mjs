@@ -1,7 +1,7 @@
 /**
  * Audit `openspec/changes/archive/STATUS.md`, the hand-written reading map of
  * the archive. The map has no generator; this predicate keeps it tied to the
- * directory and to `docs/reference/decisions.md`.
+ * directory and to `openspec/rejected/`.
  *
  * Consumed by the `openspec` gate and by `tools/openspec/archive-change.mjs`;
  * it has no CLI of its own.
@@ -10,13 +10,13 @@
  * - every change named in STATUS.md resolves to an archived change;
  * - every superseded/amended row has a proposal banner, and every banner has a row;
  * - the process-only list is exactly the set of archived changes with no spec delta;
- * - every D-id named as a successor resolves in docs/reference/decisions.md;
+ * - every R-NNN id named as a successor resolves in openspec/rejected/ (and retired D<n> successors are refused);
  * - every relative link in STATUS.md resolves.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { discoverSpecFiles, repoRoot } from './lib.mjs';
-import { parseDecisionLedger } from './ledger-routing.mjs';
+import { loadRejectedCorpus } from './rejected.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
 const ARCHIVE_REL = 'openspec/changes/archive';
@@ -57,11 +57,9 @@ function specDelta(dir) {
   return discoverSpecFiles(path.join(dir, 'specs')).length > 0;
 }
 
-function decisionIds(root) {
-  const file = path.join(root, 'docs/reference/decisions.md');
-  if (!fs.existsSync(file)) return new Set();
-  // History reads both tables: a successor may itself have been retired later.
-  return new Set(parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => row.id));
+function rejectedIds(root) {
+  // History reads both Active and Superseded: a successor may itself be reopened later.
+  return new Set(loadRejectedCorpus(root).all.map((item) => item.id));
 }
 
 /** Return the STATUS.md consistency errors for `root`; empty means consistent. */
@@ -113,10 +111,13 @@ export function statusAuditErrors(root = repoRoot()) {
     if (!processOnly.includes(name)) errors.push(`no-spec change is not in the process-only list: ${name}`);
   }
 
-  const decisions = decisionIds(root);
+  const rejected = rejectedIds(root);
   for (const row of rows) {
-    for (const match of row.successor.matchAll(/D\d+/g)) {
-      if (!decisions.has(match[0])) errors.push(`superseded row names a missing decision: ${match[0]} (${row.name})`);
+    for (const match of row.successor.matchAll(/\bR-\d{3,}\b/g)) {
+      if (!rejected.has(match[0])) errors.push(`superseded row names a missing rejected id: ${match[0]} (${row.name})`);
+    }
+    for (const match of row.successor.matchAll(/\bD\d+\b/g)) {
+      errors.push(`superseded row cites retired ledger id ${match[0]} (${row.name}); cite a current spec, change, or R-NNN`);
     }
   }
 

@@ -9,7 +9,7 @@ intent: 时点挖掘报告：对历史 D1–D153 做全量统计、出处分类�
 
 ## 1. 量化实证：决策账本是如何被“压瘦”的
 
-通过对比 `687b7dc7~1:docs/decisions.md` 与当前 [docs/reference/decisions.md](../../../docs/reference/decisions.md) 及 [docs/reference/decision-homes.md](../../../docs/reference/decision-homes.md)：
+通过对比 `687b7dc7~1:docs/decisions.md` 与当前 retired `decisions.md` 及 retired `decision-homes.md`：
 
 | 指标 | 压缩前 (`687b7dc7~1`) | 当前 HEAD | 变化 |
 |---|---|---|---|
@@ -38,7 +38,7 @@ intent: 时点挖掘报告：对历史 D1–D153 做全量统计、出处分类�
 
 ## 2. 全量 153 条决策的出处（Home）分布盘点
 
-对 [docs/reference/decision-homes.md](../../../docs/reference/decision-homes.md) 做全量解析后，137 条 Active 与 16 条 Retired 决策的分布如下：
+对 retired `decision-homes.md` 做全量解析后，137 条 Active 与 16 条 Retired 决策的分布如下：
 
 ### 2.1 Active 决策（137 条）按 Home 类型分群
 
@@ -76,4 +76,4 @@ intent: 时点挖掘报告：对历史 D1–D153 做全量统计、出处分类�
 |---|---|---|---|
 | **Batch 1：历史分流审计与机抽候选** | 全量 153 条 `D-*` + 11 月 16 日至今 42 个未登记 `D-*` 的非 bug 归档变更 | 用一次性审计脚本（不留仓库垃圾）把 153 条 `D-*` 分成三类：<br>1. **已毕业正向产品规约**（已在 `openspec/specs/` 有条款且无额外高复发拒绝路线）→ 标记毕业，不重复搬运；<br>2. **已毕业正向仓库治理规则**（已在 `CHARTER.md` / `openspec/policies/` / `openspec/methods/` / `docs/engineering/` 有主）→ 核实宿主存在，不重复搬运；<br>3. **含真实拒绝路线/永久禁区/淘汰方案的条目**（从 `687b7dc7~1` 原文 + 90 个归档 `design.md` `Alternatives` + 16 条 `Superseded/Void` + 近期 42 个未记 `D-*` 的非 bug 归档如 `concierge-intake` / `bounded-child-discovery` 抽取）→ 进入 `openspec/rejected/<domain>.md` 候选池（附 `Legacy: D<n>`）。 | 153 条去向 100% 清点（无静默丢失），同时把 11 月中旬后漏记的真实拒绝路线一并打捞归位。 |
 | **Batch 2：6 域首版 `openspec/rejected/` 人工精修** | 预计收敛出 ~40–65 条高含金量 Active `R-NNN`（按 6 域分布，每卷 5–18 KB） | 严格过“准入三问”（可重犯性 + 非正向复述 + 具体败因），优先打透 4 个高危产品域（`platform` Host/Vendor、`run` 协议/状态、`artifacts` 语法/门禁、`cockpit` 槽位/客户端）与 `repo` 治理域（如禁 `notes/`、禁 `fix: direct`、禁混合维护面动词、禁把 repo lint 混入 `specs/`）；每条写清五字段（`Seam / Rejected / Why / Instead / Reopen when / Origin`），并修正 `D147`/`D80` 历史链接误差。 | 6 域 `openspec/rejected/<domain>.md` 全部 ≤ 35 KB，通过新门禁 `checks/gates/<rejected>.mjs` 与人工可读性复核。 |
-| **Batch 3：原子退役旧账本与引用收口** | `docs/reference/decisions.md`、`decision-homes.md`、`STATUS.md`、24 个活跃引用文件、16 个历史 `protected` 提案 | 1. 退役 `docs/reference/decisions.md`、`decision-homes.md` 与 `checks/gates/ledger-routing.mjs`，登记到 `docs/reference/surface-redirects.md`；<br>2. 更新 `STATUS.md` 20 条替代指针与 24 个活跃文档/脚本引用指向现行 `openspec/specs/` / `openspec/rejected/` / `CHARTER.md`；<br>3. 462 个冻结归档目录与 16 个旧 `protected` `Approval.decision_id` 按 D51 先例冻结不改写。 | 零双源、零断链，`pnpm verify` + `pnpm test` + `pnpm openspec:check` 全绿。 |
+| **Batch 3：原子退役旧账本与引用收口** | `decisions.md` (retired)、`decision-homes.md`、`STATUS.md`、24 个活跃引用文件、16 个历史 `protected` 提案 | 1. 退役 `decisions.md` (retired)、`decision-homes.md` 与 `ledger-routing.mjs` (retired)，登记到 `docs/reference/surface-redirects.md`；<br>2. 更新 `STATUS.md` 20 条替代指针与 24 个活跃文档/脚本引用指向现行 `openspec/specs/` / `openspec/rejected/` / `CHARTER.md`；<br>3. 462 个冻结归档目录与 16 个旧 `protected` `Approval.decision_id` 按 D51 先例冻结不改写。 | 零双源、零断链，`pnpm verify` + `pnpm test` + `pnpm openspec:check` 全绿。 |

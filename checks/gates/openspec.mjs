@@ -6,7 +6,7 @@ import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
 import { statusAuditErrors } from './archive-status.mjs';
 import { deltaCounts } from '../../tools/openspec/delta.mjs';
 import { discoverSpecFiles, exists, repoRoot, resolveChange, stripSourceComments } from './lib.mjs';
-import { parseDecisionLedger } from './ledger-routing.mjs';
+import { loadRejectedCorpus } from './rejected.mjs';
 import {
   acceptanceIds,
   extractDeclaredPaths,
@@ -213,12 +213,46 @@ function nonScope(proposal) {
   return match ? match[1].trim() : null;
 }
 
-function decisionExists(root, id) {
-  const file = path.join(root, 'docs/reference/decisions.md');
-  if (!exists(file)) return false;
-  // A protected change may cite a live decision only. History still resolves in
-  // archive-status/archive-index, which read both tables.
-  return parseDecisionLedger(fs.readFileSync(file, 'utf8')).active.some((row) => row.id === id);
+function rejectedImpactErrors(root, rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return ['Approval.rejected_impact is empty; write `R-NNN` (or `supersedes R-NNN`) or `none: <reason>`'];
+  if (/^none\b/i.test(value)) {
+    const rest = value.replace(/^none\s*[:：]?\s*/i, '').trim();
+    if (!rest || isPlaceholderValue(rest)) return ['Approval.rejected_impact `none` requires a concrete reason'];
+    return [];
+  }
+  const corpus = loadRejectedCorpus(root);
+  const activeIds = new Set(corpus.active.map((item) => item.id));
+  const errors = [];
+  const supersededDeclared = new Set();
+  for (const match of value.matchAll(/\bsupersedes\s+(R-\d{3,})\b/gi)) {
+    supersededDeclared.add(match[1].toUpperCase());
+  }
+  const refs = [];
+  for (const match of value.matchAll(/\bR-(\d{3,})\.\.R-(\d{3,})\b/g)) {
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    if (end < start) {
+      errors.push(`Approval.rejected_impact range is inverted: ${match[0]}`);
+      continue;
+    }
+    for (let n = start; n <= end; n += 1) refs.push(`R-${String(n).padStart(3, '0')}`);
+  }
+  const withoutRanges = value.replace(/\bR-\d{3,}\.\.R-\d{3,}\b/g, '');
+  for (const match of withoutRanges.matchAll(/\bR-(\d{3,})\b/g)) {
+    refs.push(`R-${match[1]}`);
+  }
+  if (refs.length === 0) {
+    return [`Approval.rejected_impact must cite active R-NNN id(s) or \`none: <reason>\` (got ${value})`];
+  }
+  for (const id of [...new Set(refs)]) {
+    if (!corpus.byId.has(id)) {
+      errors.push(`Approval.rejected_impact does not resolve: ${id}`);
+    } else if (!activeIds.has(id) && !supersededDeclared.has(id)) {
+      errors.push(`Approval.rejected_impact cites superseded ${id}; write \`supersedes ${id}\` if reopening`);
+    }
+  }
+  return errors;
 }
 
 function changeExists(root, id) {
@@ -1104,10 +1138,12 @@ export function checkChangeShape(root, changeDir, options = {}) {
     const conditions = field(approval, 'conditions');
     if (!conditions) errors.push('Approval.conditions is empty');
     else if (isPlaceholderValue(conditions)) errors.push('Approval.conditions is a placeholder');
-    const decisionId = field(approval, 'decision_id');
-    if (!decisionId) errors.push('Approval.decision_id is empty; a protected change needs a `D<n>` line');
-    else if (!/^D\d+$/.test(decisionId)) errors.push('Approval.decision_id must be D<n>');
-    else if (!decisionExists(root, decisionId)) errors.push(`Approval.decision_id does not resolve: ${decisionId}`);
+    const legacyDecisionId = field(approval, 'decision_id');
+    if (legacyDecisionId) {
+      errors.push('Approval.decision_id is retired with docs/reference/decisions.md; use `rejected_impact: R-NNN... | none: <reason>`');
+    }
+    const rejectedImpact = field(approval, 'rejected_impact');
+    errors.push(...rejectedImpactErrors(root, rejectedImpact));
   }
 
   const focus = stripComments(section(proposal, 'Change Focus') ?? '');

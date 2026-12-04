@@ -24,7 +24,7 @@ const RETIRED = new RegExp(['新', '建推演'].join('') + '|New simulation');
 const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel.startsWith('openspec/changes/')
   || rel.startsWith('openspec/specs/')
-  || rel === 'docs/reference/decisions.md'
+  || rel.startsWith('openspec/rejected/')
   || rel === 'packages/bizsim-pack/CHANGELOG.md'
   || rel === 'tests/lib/cockpit/retired-entry-carrier.e2e.mjs'
   || rel === 'tests/contracts/cockpit-client.spec.mjs'
@@ -83,7 +83,7 @@ test('the retired entry has no live carrier', () => {
   assert.doesNotMatch(casesRow, /create form/i, 'the module table describes a create form');
 
   const retiredProse = /\bnew-simulation\s+(?:screen|route|form|page|entry|first screen)\b|\bfour\s+(?:right-sidebar\s+|sidebar\s+)?tabs\b|\*\*BizSim Cockpit\*\*\s*\/\s*\*\*(?:案件|Cases)\*\*\s*\/\s*\*\*(?:过程|Run process)\*\*/i;
-  const liveCarriers = tracked.filter((rel) => rel !== 'docs/reference/decision-homes.md');
+  const liveCarriers = tracked.filter((rel) => !rel.startsWith('openspec/rejected/'));
   const proseHits = liveCarriers.filter((rel) => {
     try {
       return retiredProse.test(fs.readFileSync(at(rel), 'utf8'));

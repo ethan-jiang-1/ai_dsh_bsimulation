@@ -138,7 +138,7 @@ for exact shapes; this mapping describes responsibility, not a copy operation:
 |---|---|---|
 | Trigger, current state, intended result | `proposal.md` — Why / What Changes | Concise motivation and observable scope, ending with concrete non-scope; link the source card. Keep implementation mechanics out of the rationale. |
 | Requirement-level behavior and acceptance intent | `specs/<capability>/spec.md` | For each changed capability, one normative observable behavior and scenarios with WHEN/THEN. Preserve the complete existing requirement when modifying it. Do not invent a delta for documentation/tooling-only work; use `skip_specs`. |
-| Technical approach and constraints | `design.md` | How the behavior fits current owners/seams, decisions and rationale, actual alternatives that lost and their failure modes, risks, migration/rollback. Leave only choices that cannot change the agreed contract unresolved. |
+| Technical approach and constraints | `design.md` | How the behavior fits current owners/seams, active `openspec/rejected/` guardrails checked, decisions and rationale, actual alternatives that lost and their failure modes, risks, migration/rollback. Leave only choices that cannot change the agreed contract unresolved. |
 | Implementation and verification | `tasks.md` | Order bounded work by dependencies; each task names its completion check. The Delivery Record reports only checks actually run; name unrun checks explicitly. |
 
 The source card remains linked as intent and acceptance history; do not paste it
@@ -213,8 +213,11 @@ here.
   (`已结`/`已修`), and archives it in the same closeout. A 0-change card closes
   with `pnpm backlog:move <card> --status 已结 --review ...`.
 - Before archiving, scan [`../triggers.md`](../triggers.md) and record why each
-  active trigger does not fire. Update `docs/reference/spec-trace.md` for every changed
-  requirement; `pnpm test` requires exactly one row per requirement.
+  active trigger does not fire; promote any durable rejected route passing
+  [`../rejected/README.md`](../rejected/README.md) admission (or move any
+  reopened `R-NNN` to `## Superseded`) into `openspec/rejected/<domain>.md`.
+  Update `docs/reference/spec-trace.md` for every changed requirement;
+  `pnpm test` requires exactly one row per requirement.
 - If the archived change is superseded/amended, process-only, or load-bearing,
   update `openspec/changes/archive/STATUS.md`; `pnpm openspec:check` audits it.
 

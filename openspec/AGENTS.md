@@ -10,6 +10,8 @@ plus the `skillsScope` record, not the manual.
 | Path | Holds |
 |---|---|
 | `specs/<capability>/spec.md` | current behavior (flat or `<domain>/<capability>`); only archive writes |
+| `rejected/<domain>.md` | evaluated rejected routes, forbidden seams, concrete failure reasons, and reopen conditions (`R-NNN`); [constitution](rejected/README.md) |
+| `triggers.md` | deferred/undecided scope with observable reopen signals (`T-NNN`) |
 | `changes/<id>/` | pending: proposal, design, tasks, delta, `.openspec.yaml` |
 | `changes/archive/` | history: read `STATUS.md` first; `INDEX.md` is generated |
 | `schemas/bizsim/` | project schema and templates |
@@ -45,7 +47,7 @@ plus the `skillsScope` record, not the manual.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
 - **skip_specs:** docs/tooling/tests only — touching shipped `packages/bizsim-pack` files (`package.json#files` + `src/client/**`, incl. `presets/`/`scaffold/`) requires either a spec delta or `x-conforms-to: <cap>::<req>` (`--conforms-to`, with regression test evidence) for contract-conforming fixes/refactors. Archive with `--skip-specs`.
 - **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](methods/bug-fix.md).
-- **决策登记:** a new `D-*` is one row in `docs/reference/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
+- **拒绝路线与禁区 (`openspec/rejected/`):** `openspec/` is the single four-quadrant authority (`specs/` What, `rejected/` Rejected, `triggers.md` Deferred, `policies/` cross-cutting); never revive a parallel decision ledger under `docs/`. Positive behavior belongs only in `specs/` (or `CHARTER.md`/`policies/` for repo rules). Promote a rejected route into `openspec/rejected/<domain>.md` (`R-NNN`, <=35 KB per domain) ONLY when it passes all three admission tests in [rejected/README.md](rejected/README.md) (trap, anti-duplication, concrete failure). Reopening an active `R-NNN` requires declaring `Supersedes: R-NNN` in `design.md` (with `class: protected` human `Approval` on protected surfaces) and moving it to `## Superseded` in the same archive commit.
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
 - **skills:** the generic `openspec-*` skills are upstream procedures, not this repo's entry: create only through `pnpm openspec:new`, archive only through `pnpm openspec:archive`, and never sync main specs outside archive. A fresh clone installs them with `openspec update`; `.agents/skills/` is local, not tracked.
 

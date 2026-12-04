@@ -12,7 +12,7 @@ review_note: 用户审阅 openspec/ 实测盘点后定性：确立 openspec/reje
 > 问题：如何在不破坏单次阅读上限、也不制造双源维护的前提下，让架构负向约束与淘汰路线具备可读厚度，如何承接历史 153 条决策与 462 个归档 `design.md`，并让 `_backlog` 与 `openspec` 事前暴露并约束禁区？
 > 消费者：用户委托（2026-12-04 研究 ADR 厚度、禁区约束与历史/未来方案）
 > 产出的卡：[_backlog/issues/2026-12-04-openspec-rejected-and-retire-decisions.md](../../issues/2026-12-04-openspec-rejected-and-retire-decisions.md)
-> 结论：否定在 `docs/reference/` 新建 6 卷平行 ADR 的初稿；在 `openspec/` 下新增与 `specs/`、`policies/`、`triggers.md` 平级的 `openspec/rejected/<domain>.md`（6 域、`R-NNN` 编号、单卷 ≤ 35 KB、准入三问、显式推翻协议），确立 `openspec/` 四格单权威并原子退役 `docs/reference/decisions.md` 与 `decision-homes.md`；历史 `D1..D153` 按“正向毕业、负向提炼”分流并打捞近期未记 `D-*` 的承重 `Alternatives`，随后通过 2 个 OpenSpec 治理变更在 `_backlog` 与 `openspec` 接入事前防错护栏。
+> 结论：否定在 `docs/reference/` 新建 6 卷平行 ADR 的初稿；在 `openspec/` 下新增与 `specs/`、`policies/`、`triggers.md` 平级的 `openspec/rejected/<domain>.md`（6 域、`R-NNN` 编号、单卷 ≤ 35 KB、准入三问、显式推翻协议），确立 `openspec/` 四格单权威并原子退役 `decisions.md` (retired) 与 `decision-homes.md`；历史 `D1..D153` 按“正向毕业、负向提炼”分流并打捞近期未记 `D-*` 的承重 `Alternatives`，随后通过 2 个 OpenSpec 治理变更在 `_backlog` 与 `openspec` 接入事前防错护栏。
 > 归档：—
 
 ## 材料

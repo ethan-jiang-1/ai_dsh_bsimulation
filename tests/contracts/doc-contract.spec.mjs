@@ -8,7 +8,7 @@ import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.m
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.mjs';
-import { parseDecisionLedger } from '../../checks/gates/ledger-routing.mjs';
+import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -179,16 +179,15 @@ test('the design brief list matches the final gate sections', () => {
   }
 });
 
-test('the decision ledger is two routed tables with contiguous D ids', () => {
-  const ledger = parseDecisionLedger(read('docs/reference/decisions.md'));
-  assert.ok(ledger.active.length > 0, 'docs/reference/decisions.md lost its Active decisions table');
-  // Every D-row must sit inside a table: the gate owns the cell/link shape; the
-  // contract owns the global numbering so a new row cannot skip or duplicate one.
-  const ids = ledger.all.map((row) => row.num);
-  assert.deepEqual(ids, ids.map((_, index) => index + 1), 'docs/reference/decisions.md ids must run D1..Dn once');
-  for (const [name, rows] of [['Active decisions', ledger.active], ['Superseded / Void', ledger.retired]]) {
-    const nums = rows.map((row) => row.num);
-    assert.deepEqual(nums, [...nums].sort((a, b) => a - b), `${name} rows must ascend`);
+test('openspec/rejected holds contiguous R-001..R-NNN ids within domain caps', () => {
+  const corpus = loadRejectedCorpus(root);
+  assert.ok(corpus.active.length > 0, 'openspec/rejected/ has no active R-NNN entries');
+  const ids = corpus.all.map((item) => item.num);
+  assert.deepEqual(ids, ids.map((_, index) => index + 1), 'openspec/rejected/ ids must run R-001..R-NNN once');
+  for (const [domain, vol] of corpus.volumes) {
+    assert.ok(vol.bytes <= MAX_DOMAIN_BYTES, `openspec/rejected/${domain}.md exceeds ${MAX_DOMAIN_BYTES} bytes (${vol.bytes})`);
+    const activeNums = vol.active.map((item) => item.num);
+    assert.deepEqual(activeNums, [...activeNums].sort((a, b) => a - b), `${domain}.md Active rows must ascend`);
   }
 });
 
@@ -309,8 +308,7 @@ test('canonical docs state no repository inventory as a number', () => {
   // that changes while the sentence stays the same, so the rule has to be a noun
   // class, not a list of instances: name the command that prints it.
   //
-  // Excluded on purpose: `docs/reference/decisions.md` is a dated log whose rows are not
-  // rewritten, and `_backlog/` is intent/review material that says "re-run
+  // Excluded on purpose: `_backlog/` is intent/review material that says "re-run
   // before quoting". A range such as `2-4 requirements` is a bound, not a count.
   const INVENTORY = /(?<![0-9.,\u2013\u2014~-])(\d[\d,]*)\s+(tests?|suites?|specs?|scripts?|verbs?|presets?|skills?|gates?|requirements?)\b/g;
   const CORPUS = /(?<![0-9.,\u2013\u2014~-])(\d[\d.,]*\s*k?)\s+lines?\b/gi;
@@ -343,12 +341,10 @@ test('the root version mirrors the pack version', () => {
   assert.equal(root.version, pack.version);
 });
 
-test('every decision row stays one line', () => {
-  const ledger = parseDecisionLedger(read('docs/reference/decisions.md'));
-  const long = ledger.all
-    .filter((row) => [...row.decision].length > 160)
-    .map((row) => row.id);
-  assert.deepEqual(long, [], `decision cells over 160 characters: ${long.join(', ')}`);
+test('retired docs decision ledgers do not exist on disk', () => {
+  for (const rel of ['docs/reference/decisions.md', 'docs/reference/decision-homes.md']) {
+    assert.equal(fs.existsSync(path.join(root, rel)), false, `${rel} is retired and must not reappear`);
+  }
 });
 
 test('docs do not depend on _backlog links or retired _backlog methods/triggers', () => {
@@ -364,17 +360,14 @@ test('docs do not depend on _backlog links or retired _backlog methods/triggers'
   const violations = [];
   for (const rel of docsFiles) {
     const text = read(rel);
-    // No markdown links into _backlog/ except historical D4 in decision-homes.md.
     for (const match of text.matchAll(/\]\(([^)]+)\)/g)) {
-      if (match[1].includes('_backlog/') && rel !== 'docs/reference/decision-homes.md') {
+      if (match[1].includes('_backlog/')) {
         violations.push(`${rel}: markdown link targets _backlog (${match[1]})`);
       }
     }
-    if (rel !== 'docs/reference/decisions.md' && rel !== 'docs/reference/decision-homes.md') {
-      if (text.includes('_backlog/_archive/')) violations.push(`${rel}: cites _backlog/_archive/`);
-      if (text.includes('_backlog/methods')) violations.push(`${rel}: cites retired _backlog/methods`);
-      if (text.includes('_backlog/triggers')) violations.push(`${rel}: cites retired _backlog/triggers`);
-    }
+    if (text.includes('_backlog/_archive/')) violations.push(`${rel}: cites _backlog/_archive/`);
+    if (text.includes('_backlog/methods')) violations.push(`${rel}: cites retired _backlog/methods`);
+    if (text.includes('_backlog/triggers')) violations.push(`${rel}: cites retired _backlog/triggers`);
   }
   assert.deepEqual(violations, [], violations.join('\n'));
 });
@@ -413,7 +406,6 @@ test('docs do not advertise a repository-copy or repository-fallback bsim resolv
   };
   walk('docs');
   for (const rel of docsFiles) {
-    if (rel === 'docs/reference/decisions.md' || rel === 'docs/reference/decision-homes.md') continue;
     assert.doesNotMatch(
       read(rel),
       /\brepo(?:sitory)? (?:copy|fallback)\b|REPO_FALLBACK/i,

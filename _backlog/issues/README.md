@@ -30,7 +30,7 @@ change's tasks/session todo carry execution, and review is a record, not a state
 
 ## Ready guard (`待落地`)
 
-- `## 问题与期望结果`, `## 验收标准`, and `## 方案与取舍` have content.
+- `## 问题与期望结果`, `## 验收标准`, and `## 方案与取舍` have content (check the owning domain's `openspec/rejected/<domain>.md` and `openspec/triggers.md` before settling the approach).
 - `## Change map` exists and is decided (not `pending`). A 0-change map's
   `why_this_many` starts with `direct:` or `none:`; a 0-change card closes from
   `待落地` or `推敲中` with `- change: none (<reason>)`.

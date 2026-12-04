@@ -3,9 +3,10 @@
 > Read when: a product term is ambiguous or you are naming a new artifact.
 
 Terms owned by this repository. DSH host terms live in `vendor/dsh`; governance
-terms live in `openspec/config.yaml`, `openspec/methods/`, and
-`openspec/CAPABILITIES.md` (the OpenSpec term "capability" is upstream, not a
-repo coinage). The ledger at the
+terms live in `openspec/config.yaml`, `openspec/methods/`,
+`openspec/CAPABILITIES.md`, and `openspec/rejected/README.md` (`R-NNN` rejected
+routes; `T-NNN` deferred triggers in `openspec/triggers.md`; `D-*` below belongs
+exclusively to run-artifact Decision IDs in `assessment/DECISIONS.md`). The ledger at the
 end is the single home for words this repo coined or retired; a term that is not
 in it is a host term or a mistake.
 

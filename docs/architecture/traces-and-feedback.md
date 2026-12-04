@@ -69,8 +69,8 @@ Examples:
 5. **Prove** — `pnpm verify`, `pnpm test`, and the narrowest behavior check.
 6. **Trace** — link the session (`bsim session`), append feedback
    (`bsim feedback`), and regenerate `TRACE.md` if needed (`bsim trace --write`).
-7. **Decide** — durable tradeoff goes to [decisions](../reference/decisions.md)
-   or the change `design.md`.
+7. **Decide** — change-scoped reasoning goes to the change `design.md`; any
+   durable rejected route passing admission goes to [openspec/rejected/](../../openspec/rejected/README.md).
 
 ## Evidence classes
 

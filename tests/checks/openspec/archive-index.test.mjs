@@ -25,41 +25,81 @@ test('a missing archive index is reported', () => {
   assert.match(archiveIndexErrors(root).join('; '), /missing .*INDEX\.md/);
 });
 
-test('a current archive index passes and names the change, capability, and why', () => {
+test('a current archive index passes and names the change, capability, why, and rejected R-NNN', () => {
   const root = tempRoot();
   archive(root, '2026-10-22-a', 'one');
-  fs.mkdirSync(path.join(root, 'docs/reference'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'openspec/rejected'), { recursive: true });
   fs.writeFileSync(
-    path.join(root, 'docs/reference/decisions.md'),
-    '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d7"></a>D7 | x | [other](../other.md) |\n| <a id="d8"></a>D8 | y | [change](../../openspec/changes/archive/2026-10-22-a/proposal.md) |\n',
+    path.join(root, 'openspec/rejected/run.md'),
+    [
+      '# Rejected: run',
+      '',
+      '## Scope',
+      '',
+      'Run scope.',
+      '',
+      '## Active',
+      '',
+      '### <a id="r-007"></a>R-007 — Other route',
+      '- **Seam**: `protocol`',
+      '- **Rejected**: x',
+      '- **Why**: y',
+      '- **Instead**: z',
+      '- **Reopen when**: never: invariant',
+      '- **Origin**: `2026-10-22-other`',
+      '',
+      '### <a id="r-008"></a>R-008 — Matched route',
+      '- **Seam**: `protocol`',
+      '- **Rejected**: x',
+      '- **Why**: y',
+      '- **Instead**: z',
+      '- **Reopen when**: never: invariant',
+      '- **Origin**: `2026-10-22-a`',
+      '',
+      '## Superseded',
+      '',
+      '- none',
+      '',
+    ].join('\n'),
     'utf8',
   );
   const rendered = renderArchiveIndex(root);
   assert.match(rendered, /2026-10-22-a/);
   assert.match(rendered, /run-protocol/);
-  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| D8 \|/);
-  assert.doesNotMatch(rendered, /D7/);
+  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| R-008 \|/);
+  assert.doesNotMatch(rendered, /R-007/);
   fs.writeFileSync(path.join(root, INDEX), rendered, 'utf8');
   assert.deepEqual(archiveIndexErrors(root), []);
 });
 
-test('the home index keeps the D mapping after the routing table is split', () => {
+test('superseded rejected entries still map to their superseding archived change', () => {
   const root = tempRoot();
   archive(root, '2026-10-22-a', 'one');
-  fs.mkdirSync(path.join(root, 'docs/reference'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'openspec/rejected'), { recursive: true });
   fs.writeFileSync(
-    path.join(root, 'docs/reference/decisions.md'),
-    '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d7"></a>D7 | other | [h](decision-homes.md#d7) |\n| <a id="d8"></a>D8 | change | [h](decision-homes.md#d8) |\n',
-    'utf8',
-  );
-  fs.writeFileSync(
-    path.join(root, 'docs/reference/decision-homes.md'),
-    '# Decision home index\n\n| ID | Home |\n|---|---|\n| <a id="d7"></a>D7 | [other](../other.md) |\n| <a id="d8"></a>D8 | [change](../../openspec/changes/archive/2026-10-22-a/proposal.md) |\n',
+    path.join(root, 'openspec/rejected/run.md'),
+    [
+      '# Rejected: run',
+      '',
+      '## Scope',
+      '',
+      'Run scope.',
+      '',
+      '## Active',
+      '',
+      '- none',
+      '',
+      '## Superseded',
+      '',
+      '| ID | Rejected route | Superseded by |',
+      '|---|---|---|',
+      '| <a id="r-008"></a>R-008 | old | superseded by `2026-10-22-a`: replaced |',
+      '',
+    ].join('\n'),
     'utf8',
   );
   const rendered = renderArchiveIndex(root);
-  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| D8 \|/);
-  assert.doesNotMatch(rendered, /D7/);
+  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| R-008 \|/);
 });
 
 test('a stale archive index is reported', () => {

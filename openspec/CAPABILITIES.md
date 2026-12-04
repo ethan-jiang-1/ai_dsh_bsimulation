@@ -49,9 +49,10 @@ Naming and placement:
 - Path is `<domain>/<capability>` in kebab-case; name the domain concept, not
   the implementation, and never a junk-drawer name ("misc", "utils",
   "general"): a name that cannot say what it refuses invites drift.
-- Domains today: `platform`, `agent`, `run`, `artifacts`, `cockpit`. A new
-  domain needs the same four signals at domain scale and a `D-*` ledger row —
-  it is a controlled rebaseline of the catalog's shape.
+- Domains today: `platform`, `agent`, `run`, `artifacts`, `cockpit` (matching
+  `openspec/rejected/` product domains 1:1, plus `repo`). A new domain needs
+  the same four signals at domain scale and a matching `openspec/rejected/<domain>.md`
+  — it is a controlled rebaseline of the catalog's shape.
 
 Mechanics, in the same change:
 
@@ -99,8 +100,9 @@ updating this table fails verification.
   in `.openspec.yaml`.
 - **Structural migration (controlled rebaseline)**: splitting, merging, or
   moving capability paths is **never** a side effect of a feature delta because
-  OpenSpec has no capability-level `RENAMED`. Execute it as one dedicated change
-  (with independent review and a `D<n>` ledger row) following this 9-step checklist:
+  OpenSpec has no capability-level `RENAMED`. Execute it as one dedicated
+  `class: protected` change (with human `Approval` and independent review)
+  following this 9-step checklist:
   1. map every old capability path and requirement to its target (`KEEP`/`FOLD`/`MOVE`/`EVICT`);
   2. confirm zero active changes touch old or target paths (archive, cancel, or freeze them first);
   3. audit current main specs against shipped code and `presets/` (incl. `presets/*/skills/`) + `scaffold/` rather than historical deltas;
@@ -109,7 +111,7 @@ updating this table fails verification.
   6. sync this Capability Catalog, `docs/reference/spec-trace.md`, `CHARTER.md`, `docs/`, and contract tests;
   7. verify `openspec list --specs --json` contains only the intended target identities;
   8. run `openspec validate --specs --strict`, `pnpm openspec:check`, `pnpm verify`, and `pnpm test`;
-  9. record the migration decision in `docs/reference/decisions.md` + `openspec/changes/archive/STATUS.md` and pass human `review: user` before resuming ordinary changes.
+  9. update `openspec/rejected/` (if a new domain or rejected layout route was established) + `openspec/changes/archive/STATUS.md` and pass human `review: user` before resuming ordinary changes.
 
 ## Runtime enforcement vs human maintenance
 

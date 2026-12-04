@@ -252,4 +252,4 @@ and they are recorded here so the next repo pays once:
 - Which evidence proves which change: [testing](testing.md)
 - What "done" means, and the acceptance faces: [evaluation](evaluation.md)
 - The retired-path lookup table: [surface-redirects](../reference/surface-redirects.md)
-- The decision row: [decisions](../reference/decisions.md) (`D141`)
+- The rejected mixed-surface guardrail: [R-051](../../openspec/rejected/repo.md#r-051)

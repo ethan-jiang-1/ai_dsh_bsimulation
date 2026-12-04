@@ -27,6 +27,7 @@ source paths, which the link gate already exempts.
 | `checks/openspec/` | `tools/openspec/` |
 | `checks/build/` | `tools/build/` |
 | `checks/evidence/` | `tools/evidence/` |
+| `checks/gates/ledger-routing.mjs` | `checks/gates/rejected.mjs` (replaced; run `pnpm verify:fast`) |
 | `checks/release/export-dist.mjs` | `tools/release/export-dist.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
@@ -70,6 +71,10 @@ gate as out of scope; they are history this ledger does not own.
 A row no frozen document references produces a warning, not a failure — the move
 still happened, it is just not quoted in history. Prose and Markdown links in the
 frozen layer are out of scope: that layer is history, not a live carrier.
+
+## Retired document ledgers
+
+- `docs/reference/decisions.md` and `docs/reference/decision-homes.md` were retired in favor of the four-quadrant OpenSpec single authority: positive contracts live in `openspec/specs/`, rejected routes and forbidden seams live in [openspec/rejected/](../../openspec/rejected/README.md) (`R-001..R-NNN`), deferred scope lives in [openspec/triggers.md](../../openspec/triggers.md), and cross-cutting invariants live in [CHARTER.md](../../CHARTER.md) + `openspec/policies/`. Resurrecting either file fails the `rejected` gate (`checks/gates/rejected.mjs`).
 
 ## See also
 

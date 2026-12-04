@@ -40,26 +40,26 @@ part that was replaced; the surviving conclusion is still useful provenance.
 
 | Change | Status | Superseded / amended by | What no longer holds | What still holds |
 |---|---|---|---|---|
-| `2026-10-22-acceptance-satisfiable` | partial | D12; current `decision-brief` | FINAL only at `validated`/`closed` | final gate requires the H2 disposition; FINAL is allowed from `reviewed` |
-| `2026-10-22-client-cockpit` | partial | D29/D39/D43/D57 | one right-sidebar tab as the whole cockpit surface | one projection, no browser scan, no write path |
-| `2026-10-22-gate-contract-run-protocol` | partial | current `run-protocol`; D84 | trace “BizSim Lead persona”; no-candidate H2 folded into H1 | gate provenance and phase checks |
-| `2026-10-22-gate-spec-conformance` | partial | current `scenario-model` | base plus alternative is always required | open-gaps and top-strengths fixes |
-| `2026-10-22-human-control-gates` | partial | D84 | H0 seeding, Basis Ask, and no-candidate H2 as landed | H0/H1/H2 decision rows |
-| `2026-10-22-publish-requires-present` | partial | D68/D76 | log-only evidence; unset `DSH_HOME` fails | close → present → publish |
-| `2026-10-23-agent-navigation` | partial | D84 | init seeds a pending question and H0 always replaces it | compass, entry skill, bounded entry |
-| `2026-10-23-bilingual-locale` | partial | D65 | bundle sets `locale.preference: zh` | Chinese copy with English identifiers |
-| `2026-10-23-case-workspace-view` | partial | D43 | no cockpit cases home | case language and manual derived index |
-| `2026-10-23-decision-brief-minimum` | partial | v10 | new runs use `run_schema_version: 9` | v9 brief, render, readiness boundary |
-| `2026-10-24-legacy-runs-core` | partial | D84 | legacy H0 without explicit confirmation | legacy gate skip and no-migration |
-| `2026-10-25-case-portability` | partial | D69 | digest match as the compatibility unit | v10 identity, relocatable entry, `closed_unpublished` |
-| `2026-10-25-cockpit-process` | partial | `2026-10-28-executive-cockpit` | process tab renders gate names/results in the main list | process document, no answer control |
-| `2026-10-25-run-gates-2` | partial | D76 | log-only publish evidence | failure ledger and trace gate |
-| `2026-10-25-run-protocol-slim-brief` | partial | v10 | new runs use v9 | current-only brief requirement |
-| `2026-10-25-standalone-bootstrap` | partial | D67 | default case root `<home>/cases` | isolated home/profile, doctor, data outside pack |
-| `2026-10-27-session-evidence-adapter` | amended | D76; `2026-10-28-streaming-session-log` | D72’s receipt-preferred wording (not the adapter) | v3/v4 adapter, no prompt-prose trace |
-| `2026-10-29-new-simulation-entry` | partial | D83 / `2026-10-30-case-entry-integrity` | cleanup could remove a winner's completed case | route, entry UI, `not_ready` state |
+| `2026-10-22-acceptance-satisfiable` | partial | R-023; `artifacts/decision-brief` | FINAL only at `validated`/`closed` | final gate requires the H2 disposition; FINAL is allowed from `reviewed` |
+| `2026-10-22-client-cockpit` | partial | R-037, R-042; `cockpit/ui` | one right-sidebar tab as the whole cockpit surface | one projection, no browser scan, no write path |
+| `2026-10-22-gate-contract-run-protocol` | partial | `run/protocol`; `2026-10-30-bizsim-question-checkpoints` | trace “BizSim Lead persona”; no-candidate H2 folded into H1 | gate provenance and phase checks |
+| `2026-10-22-gate-spec-conformance` | partial | `artifacts/scenarios` | base plus alternative is always required | open-gaps and top-strengths fixes |
+| `2026-10-22-human-control-gates` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/protocol` | H0 seeding, Basis Ask, and no-candidate H2 as landed | H0/H1/H2 decision rows |
+| `2026-10-22-publish-requires-present` | partial | R-021; `run/evidence` | log-only evidence; unset `DSH_HOME` fails | close → present → publish |
+| `2026-10-23-agent-navigation` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/protocol` | init seeds a pending question and H0 always replaces it | compass, entry skill, bounded entry |
+| `2026-10-23-bilingual-locale` | partial | R-005; `platform/host-boundary` | bundle sets `locale.preference: zh` | Chinese copy with English identifiers |
+| `2026-10-23-case-workspace-view` | partial | R-045; `cockpit/ui` | no cockpit cases home | case language and manual derived index |
+| `2026-10-23-decision-brief-minimum` | partial | v10 (`2026-10-25-case-portability`) | new runs use `run_schema_version: 9` | v9 brief, render, readiness boundary |
+| `2026-10-24-legacy-runs-core` | partial | `2026-10-30-bizsim-question-checkpoints`; `run/legacy` | legacy H0 without explicit confirmation | legacy gate skip and no-migration |
+| `2026-10-25-case-portability` | partial | R-028; `run/lifecycle` | digest match as the compatibility unit | v10 identity, relocatable entry, `closed_unpublished` |
+| `2026-10-25-cockpit-process` | partial | `2026-10-28-executive-cockpit`; R-042 | process tab renders gate names/results in the main list | process document, no answer control |
+| `2026-10-25-run-gates-2` | partial | R-021; `run/evidence` | log-only publish evidence | failure ledger and trace gate |
+| `2026-10-25-run-protocol-slim-brief` | partial | v10 (`2026-10-25-case-portability`) | new runs use v9 | current-only brief requirement |
+| `2026-10-25-standalone-bootstrap` | partial | R-009; `platform/deployment` | default case root `<home>/cases` | isolated home/profile, doctor, data outside pack |
+| `2026-10-27-session-evidence-adapter` | amended | R-021; `2026-10-28-streaming-session-log` | receipt-preferred wording (not the adapter) | v3/v4 adapter, no prompt-prose trace |
+| `2026-10-29-new-simulation-entry` | partial | R-039; `2026-10-30-case-entry-integrity` | cleanup could remove a winner's completed case | route, entry UI, `not_ready` state |
 | `2026-11-13-h0-bind-order` | amended | closeout evidence correction | the live bind was tool-call seq 130 with `--id` (seq 129 is the assistant message); the evidence class is accepted-contract consistency + controlled observation | the cwd-before-bind order and the unchanged attach proof |
-| `2026-11-13-session-binding-ownership` | amended | `2026-11-13-session-open-view` | opening a linked case is no longer a bind request; it uses `mode: view` | the owner guard, idempotent repeat, and auto-link refusal |
+| `2026-11-13-session-binding-ownership` | amended | `2026-11-13-session-open-view`; R-020 | opening a linked case is no longer a bind request; it uses `mode: view` | the owner guard, idempotent repeat, and auto-link refusal |
 
 Rows marked “partial” keep a current contribution. Do not discard the whole
 change just because one clause moved.

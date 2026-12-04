@@ -67,7 +67,7 @@ passed for the same tree, and never present a subset as the full gate.**
 | Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field); manual `openspec/AGENTS.md` | backlog |
 | Review record | card/title-page frontmatter | `review: agent|user|skipped`, `reviewed`, `reviewer`, `review_note`; a guard, not a state | state machine |
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | architecture docs |
-| Decision index | `docs/reference/decisions.md` | two routing tables (`Active decisions` + `Superseded / Void`); one ≤160-character present-tense line and one home link per D-* | rationale dump |
+| Rejected routes & guardrails | `openspec/rejected/<domain>.md` | evaluated rejected routes, concrete failure reasons, and reopen conditions (`R-NNN`, <=35 KB/domain); [constitution](../../openspec/rejected/README.md) | positive spec copy or trivial bugfix notes |
 | Current architecture/guide | `docs/architecture/`, `docs/distribution/`, `docs/engineering/` | now only | history |
 | Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
 | Run objective / cross-turn continuation | DSH goal (`create_goal`/`update_goal`) on the Lead session | active → complete/blocked; disarmed on resume/fork | phase/retry scheduler or business state |
@@ -81,7 +81,7 @@ A run has one goal created at the first human turn; H0/H1/H2 are in-turn gates; 
 | Requirement-level behavior, preset/skill structure, run protocol, gates, schemas | `openspec/changes/<id>/` |
 | Pure implementation, tests, wording, a decision | direct edit + minimum evidence; 0 changes. A routed tooling/docs change is 1 with `skip_specs: true` |
 | Problem/analysis | `_backlog/issues/` or `_backlog/research/`; new cards with `pnpm backlog:new` |
-| Durable decision | change `design.md` + one line in [decisions.md](../reference/decisions.md) |
+| Durable rejected route | change `design.md` + promoted `R-NNN` entry in [openspec/rejected/](../../openspec/rejected/README.md) (only when admission passes) |
 
 The card state machine is `_backlog/AGENTS.md`; the change lifecycle is
 [`openspec/AGENTS.md`](../../openspec/AGENTS.md).

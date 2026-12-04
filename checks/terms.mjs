@@ -49,7 +49,7 @@ export const REGISTERED_TERMS = [
 ];
 
 /** Markdown files that speak to a reader; archive and backlog are history. */
-const LIVE_DIRS = ['docs', 'openspec/specs', 'openspec/policies'];
+const LIVE_DIRS = ['docs', 'openspec/specs', 'openspec/policies', 'openspec/rejected'];
 const LIVE_FILES = [
   'README.md',
   'AGENTS.md',
@@ -60,8 +60,8 @@ const LIVE_FILES = [
 ];
 const PACK_FILE = 'packages/bizsim-pack/package.json';
 const LEDGER = 'docs/glossary.md';
-/** Historical decision log: entries are immutable records, not live prose. */
-const FROZEN = new Set(['docs/reference/decisions.md']);
+/** Frozen historical carriers exempt from live terminology scans (empty since decisions.md retired). */
+const FROZEN = new Set();
 const TERM_POLICY = 'term-policy';
 
 /** Collect `.md` under one repository-relative directory, as POSIX paths. */

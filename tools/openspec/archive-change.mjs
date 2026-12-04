@@ -28,7 +28,7 @@ import {
 } from '../../checks/gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
 import { checkHygiene } from '../../checks/gates/hygiene.mjs';
-import { checkLedgerRouting } from '../../checks/gates/ledger-routing.mjs';
+import { checkRejected } from '../../checks/gates/rejected.mjs';
 import { checkTerms } from '../../checks/gates/terms.mjs';
 import { statusAuditErrors } from '../../checks/gates/archive-status.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
@@ -74,7 +74,7 @@ function defaultStructureCheck(root) {
   const checks = [
     ['hygiene', checkHygiene(root)],
     ['terms', checkTerms(root)],
-    ['ledger-routing', checkLedgerRouting(root)],
+    ['rejected', checkRejected(root)],
   ];
   const errors = [];
   for (const [name, out] of checks) {

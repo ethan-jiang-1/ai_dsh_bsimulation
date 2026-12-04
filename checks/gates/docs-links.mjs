@@ -34,6 +34,10 @@ function headingsOf(file) {
  * inline paths would fail it for doing its job. Its Markdown links still resolve.
  */
 const DEAD_PATH_REGISTRIES = new Set(['docs/reference/surface-redirects.md']);
+const CHANGELOG_RETIRED_LEDGERS = new Set([
+  'docs/reference/decisions.md',
+  'docs/reference/decision-homes.md',
+]);
 
 const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/cli/lib/bin.js',
@@ -331,6 +335,7 @@ export function checkDocsLinks(root) {
       while ((match = code.exec(text))) {
         const token = match[1];
         if (token.includes('<') || token.includes('{') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
+        if (rel === 'packages/bizsim-pack/CHANGELOG.md' && CHANGELOG_RETIRED_LEDGERS.has(token)) continue;
         const candidates = tokenCandidates(root, file, token);
         if (candidates.length === 0) continue;
         if (!candidates.some(resolves)) {

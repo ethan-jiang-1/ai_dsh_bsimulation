@@ -8,7 +8,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 |---|---|
 | every task | this file — layout, commands, rules |
 | start / open / show the plugin (wants a URL) | [dev-environment — Launch protocol (agents)](docs/engineering/dev-environment.md#launch-protocol-agents) |
-| about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
+| about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors · [openspec/rejected](openspec/rejected/README.md) — forbidden routes (`R-NNN`) |
 | about to claim a face done or close | [evaluation.md](docs/engineering/evaluation.md) — evaluation faces, minimum checks, evidence classes |
 | publishing or changing delivery / package form | [distribution/contract.md](docs/distribution/contract.md) + [pack-conformance.md](docs/distribution/pack-conformance.md) |
 | ambiguous product term or locating a fact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/glossary.md](docs/glossary.md) + [docs/README.md](docs/README.md) |
@@ -19,7 +19,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 ## Layout & workflow
 
 `vendor/dsh/` pinned submodule · `packages/bizsim-pack/` only publish unit (presets/skills/scaffold/bsim/client) · `_dist/` tarball + tracked `安装手册.md` · `tools/` (operate) · `checks/` (judge) · `probes/` (show) · `tests/` · `snapshots/` · `docs/` · `_backlog/` (intent) · `openspec/` (contract) · `runtime/` (gitignored dev home and run set; the repo root is not a workspace).
-No `notes/` or `_backlog/plans/`. Design reasoning lives in `openspec/changes/<id>/design.md` + one-line [decisions.md](docs/reference/decisions.md); surfaces are declared in [surfaces](docs/engineering/surfaces.md).
+No `notes/`, `_backlog/plans/`, or parallel `docs/` decision ledger. `openspec/` is the single four-quadrant authority (`specs/` What, `rejected/` Rejected routes, `triggers.md` Deferred, `policies/` cross-cutting); single-change reasoning lives in `openspec/changes/<id>/design.md`, and surfaces are declared in [surfaces](docs/engineering/surfaces.md).
 
 ```text
 研究 → 定性/ready (`待落地`) → 落地 (system change + evidence) → 审查/验收 → 归档
@@ -49,6 +49,6 @@ pnpm runtime:status / runtime:clean -- --apply   # inventory/prune runtime/ per 
 - **One handoff, version, and tag.** Only `_dist/安装手册.md` tracked in `_dist/`. `packages/bizsim-pack/package.json` owns version (root mirrors it; release tag omits `v`; `--at-head` required at release). See [release](docs/distribution/release.md).
 - **One state writer.** `bsim` owns `<workspace>/runs/case-<slug>/state.json`; Lead runs on the project workspace bound to the run.
 - **One vocabulary & bilingual UI copy.** Coined/retired words live in [docs/glossary.md](docs/glossary.md) (`terms` gate). Client strings ship `zh` + `en` together ([cockpit-copy](docs/architecture/cockpit-copy.md)).
-- **No notes layer.** Decisions live in `openspec/changes/<id>/design.md` + one-line [decisions.md](docs/reference/decisions.md).
+- **No notes layer or second decision ledger.** Single-change reasoning lives in `openspec/changes/<id>/design.md`; durable rejected routes and forbidden seams live in [openspec/rejected/](openspec/rejected/README.md) (`R-NNN`, `rejected` gate). Never duplicate `openspec/specs/` or revive `docs/` decision ledgers.
 - **Gates, tiers, and lanes.** `bsim check` is product-side; `pnpm verify` / `pnpm test` are repo-side (`verify:fast` per commit; full `verify --strict-warnings` + `test:coverage` + `test:mutants` pre-push/CI; `pack-install` in `verify`). Test lanes by suffix: `.spec.mjs` / `.e2e.mjs` / `.entry.mjs` / `tests/checks/**/*.test.mjs` (CHARTER §11). Bug `已落修` requires `pnpm backlog:prove-red`. New defensive `catch`/guard branches must ship with fault-injection tests (or remove dead alternatives); when `packages/bizsim-pack/**` moved, settle cleanly (`commit -> pnpm export-dist && pnpm test:mutants --record-baseline -> commit baseline`).
 - **Report only checks actually run.** Never infer model behavior from static checks; status: [README](README.md#status).

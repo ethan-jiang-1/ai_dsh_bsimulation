@@ -6,7 +6,7 @@ This repo contains three vocabularies that must not bleed into each other.
 |---|---|---|
 | **DSH Host** | `vendor/dsh/` (read-only) | bundle, profile, preset registry, session, services, tools, client slots, event names |
 | **BizSim domain pack** | `packages/bizsim-pack/` + `docs/glossary.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
-| **OpenSpec Governance** | `openspec/` + `openspec/methods/` + `_backlog/AGENTS.md` | capability, change, delta spec, proposal, design, tasks, issue, trigger, card state, review record |
+| **OpenSpec Governance** | `openspec/` + `openspec/methods/` + `_backlog/AGENTS.md` | capability, change, delta spec, proposal, design, tasks, rejected route (`R-NNN`), trigger (`T-NNN`), issue, card state, review record |
 |---|---|---|
 
 The delivery unit is a **distribution** (发行版): the pack plus the profile that
@@ -51,7 +51,8 @@ a noun for one object in this repo.
 - A run is not a workspace: the Lead session is created on the project
   workspace and the run is its bound effective working directory.
 - `_backlog` is not a queue and not an authority; the archive is history, not a
-  design source. A live page that needs a reason cites a decision, not a card.
+  design source. A live page that needs a reason cites `openspec/specs/`,
+  `openspec/rejected/` (`R-NNN`), or `CHARTER.md`, not a card.
 - A card's status is not implementation authorization; `待落地`/`修就绪` only
   selects a carrier. The change's `class`/Approval is the authorization.
 - `runtime/harness-home` is the dev runtime home; `~/.dsh` is the daily global home.
@@ -59,8 +60,10 @@ a noun for one object in this repo.
   the `3080` GUI.
 - One issue does **not** imply one change; it implies the fewest changes that
   preserve the contract.
-- `openspec/specs/` is current behavior; `openspec/changes/` is pending behavior;
-  archived changes are history.
+- `openspec/specs/` is current behavior; `openspec/rejected/` holds evaluated
+  rejected routes and forbidden seams (`R-NNN`); `openspec/triggers.md` holds
+  deferred scope (`T-NNN`); `openspec/changes/` is pending behavior; archived
+  changes are history.
 
 ## See also
 

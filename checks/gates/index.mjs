@@ -14,7 +14,7 @@ import {
   parseRuntimeSlots,
   runtimeSlotViolations,
 } from './hygiene.mjs';
-import { checkLedgerRouting } from './ledger-routing.mjs';
+import { checkRejected } from './rejected.mjs';
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkPackArtifact } from '../release/artifact.mjs';
@@ -50,7 +50,7 @@ export {
   checkDocMaps,
   checkDocumentOnly,
   checkHygiene,
-  checkLedgerRouting,
+  checkRejected,
   checkOpenSpec,
   checkReadmeLimitations,
   checkRelease,
@@ -82,7 +82,7 @@ export const GATE_LIST = [
     ['readme-limitations', checkReadmeLimitations],
     ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],
     ['surface', checkSurface],
-    ['ledger-routing', checkLedgerRouting],
+    ['rejected', checkRejected],
     ['document-only', checkDocumentOnly],
     ['release', checkRelease],
     ['openspec', checkOpenSpec],

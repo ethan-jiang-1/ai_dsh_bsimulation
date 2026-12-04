@@ -80,7 +80,7 @@ function tableInterruptions(lines) {
 
 test('governance tables stay contiguous', () => {
   const failures = [];
-  for (const rel of ['docs/reference/spec-trace.md', 'docs/reference/decisions.md', 'openspec/triggers.md']) {
+  for (const rel of ['docs/reference/spec-trace.md', 'openspec/triggers.md']) {
     const lines = read(rel).split('\n');
     for (const item of tableInterruptions(lines)) {
       failures.push(`${rel}:${item.line}: non-table line inside the table: ${JSON.stringify(item.text)}`);

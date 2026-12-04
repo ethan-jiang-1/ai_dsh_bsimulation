@@ -15,8 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, git, globFiles, walk } from './lib.mjs';
-import { splitLedgerRow } from './ledger-routing.mjs';
+import { exists, git, globFiles, splitLedgerRow, walk } from './lib.mjs';
 
 export const ROOT_FACES = { checks: 'judge', probes: 'show', tools: 'operate' };
 export const CONTRACT_FILE = 'docs/engineering/surfaces.md';
@@ -30,6 +29,7 @@ export const RETIRED_PREFIXES = [
   'checks/openspec/',
   'checks/build/',
   'checks/evidence/',
+  'checks/gates/ledger-routing.mjs',
   'checks/release/export-dist.mjs',
   'checks/release/market-index.mjs',
   'checks/release/manual-facts.mjs',
