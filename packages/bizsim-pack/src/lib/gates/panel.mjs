@@ -75,17 +75,37 @@ const UNANIMOUS_AGREEMENT = {
   },
   oppose: {
     match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
-    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b|(?<!不|无|无人|没有|非)(?:支持|赞成|通过|同意)/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+    checkZhContradict: true,
   },
   strong_oppose: {
     match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
-    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b|(?<!不|无|无人|没有|非)(?:支持|赞成|通过|同意)/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+    checkZhContradict: true,
   },
 };
 
+const ZH_CLAUSE_SPLIT = /[，,。；;：:（）()、.!！\n—]+|(?=(?:但|不过|然而|只是|唯独|却|而))/;
+const ZH_CLAUSE_NEGATION = /(?:没有|无一|无人|绝无|并无|均无|均不|并不|并未|不再|不予|不作|不会|不能|不应|不可(?!否认)|无法|难以|未能|未见|未予|并非|绝非|不建议)/;
+const ZH_IMMEDIATE_NEGATION = /(?:(?<!得)不|无|未|没|非)$/;
+
+function hasUnnegatedChineseSupport(consensus) {
+  const clauses = String(consensus).split(ZH_CLAUSE_SPLIT);
+  for (const clause of clauses) {
+    for (const match of clause.matchAll(/支持|赞成|通过|同意/g)) {
+      const prefix = clause.slice(0, match.index);
+      if (!ZH_CLAUSE_NEGATION.test(prefix) && !ZH_IMMEDIATE_NEGATION.test(prefix)) return true;
+    }
+  }
+  return false;
+}
+
 function matchesUnanimousVerdict(consensus, verdict) {
   const rule = UNANIMOUS_AGREEMENT[verdict];
-  if (rule) return rule.match.test(consensus) && !rule.contradict.test(consensus);
+  if (rule) {
+    if (!rule.match.test(consensus) || rule.contradict.test(consensus)) return false;
+    return rule.checkZhContradict ? !hasUnnegatedChineseSupport(consensus) : true;
+  }
   return new RegExp(`\\b${verdict.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus);
 }
 
@@ -98,15 +118,17 @@ function isNoDissent(dissent) {
   return NO_DISSENT.test(dissentWord);
 }
 
-/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419). */
+/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419, BUG-463, BUG-464). */
 function checkChairConsistency(text, verdicts, errors) {
   const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
   if (values.length === 0) return;
   const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
   const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
-  if (values.length === 1) {
-    if (!matchesUnanimousVerdict(consensus, values[0])) {
-      errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
+  const buckets = [...new Set(values.map((v) => panelVerdictClass(v)))];
+  if (buckets.length === 1 && buckets[0] !== 'other') {
+    const target = values.length === 1 ? values[0] : buckets[0];
+    if (!matchesUnanimousVerdict(consensus, target)) {
+      errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${target})`);
     }
     return;
   }

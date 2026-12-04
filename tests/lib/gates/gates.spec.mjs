@@ -147,3 +147,75 @@ test('structure gate allows pre-v11 schema-10 compass without language line whil
   assert.equal(v11Result.ok, false, 'v11 case missing - language: line must still fail structure');
   assert.match(v11Result.errors.join('; '), /language mismatch/);
 });
+
+function makePanelCase(verdictList, consensus, dissent = 'None.') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-panel-c8-'));
+  const runDir = path.join(root, 'runs', 'case-p');
+  initRun({ runDir, bpPath: bp, runType: 'decision_review' });
+  const runId = path.basename(runDir);
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Rubric\n\n## Scale\n\n1-5\n\n## Axes\n\n- market fit\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), `# Panel brief\n\n- Run: ${runId}\n- Question: Proceed?\n- Basis: B-001 cash reserve\n- Scenarios: base vs downside\n`, 'utf8');
+  verdictList.forEach((v, i) => {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/seat-${i + 1}.json`), JSON.stringify({
+      lens: `lens-${i + 1}`,
+      verdict: v,
+      confidence: 0.8,
+      top_strengths: ['Demand clarity'],
+      top_risks: ['Execution cost'],
+      must_answer: ['Margin trend'],
+      kill_criteria: [],
+      basis_refs: ['B-001'],
+    }, null, 2));
+  });
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), [
+    '# PANEL', '', '## Consensus', consensus, '', '## Dissent', dissent, '',
+    '## Conditions', 'None required.', '', '## Unanswered', 'None remaining.', '',
+  ].join('\n'), 'utf8');
+  return runDir;
+}
+
+// BUG-463 regression
+test('checkPanel treats same-polarity support and strong_support or oppose and strong_oppose as unanimous while requiring split on cross-polarity', () => {
+  const supRun = makePanelCase(['support', 'support', 'strong_support'], 'All 3 seats support proceeding.', 'None.');
+  const supGate = runGate(supRun, 'panel');
+  assert.equal(supGate.ok, true, supGate.errors.join('; '));
+
+  const oppRun = makePanelCase(['oppose', 'strong_oppose', 'oppose'], 'All 3 seats oppose the launch.', 'None.');
+  const oppGate = runGate(oppRun, 'panel');
+  assert.equal(oppGate.ok, true, oppGate.errors.join('; '));
+
+  const crossRun = makePanelCase(['support', 'support', 'conditional'], 'All 3 seats support proceeding.', 'None.');
+  assert.equal(runGate(crossRun, 'panel').ok, false, 'support+conditional cross-polarity must still require split');
+});
+
+// BUG-464 regression
+test('checkPanel accepts negated Chinese support phrases in unanimous oppose consensus while rejecting real contradictions', () => {
+  for (const okPhrase of [
+    '全部席位一致反对，没有任何席位支持该方案。',
+    '一致反对，无一支持。',
+    '全员否决，并不赞成进入下一阶段。',
+    '各席位均反对，不予支持扩张。',
+  ]) {
+    const runDir = makePanelCase(['oppose', 'oppose', 'oppose'], okPhrase, '无分歧');
+    const gate = runGate(runDir, 'panel');
+    assert.equal(gate.ok, true, `expected pass for ${okPhrase}: ${gate.errors.join('; ')}`);
+  }
+
+  for (const badPhrase of [
+    '全部席位一致反对，仅财务席位支持该方案。',
+    '一致反对但个别席位赞成试点。',
+    '一致反对：仅财务支持。',
+    '一致反对（仅财务支持）',
+    '一致反对却有财务支持。',
+    '全员反对而财务支持。',
+    '一致反对，无条件支持。',
+    '一致反对，非常支持。',
+    '一致反对，未来将支持。',
+    '一致反对，毫无疑问财务支持。',
+    '一致反对，对现金流无异议并同意推进。',
+  ]) {
+    const runDir = makePanelCase(['oppose', 'oppose', 'oppose'], badPhrase, '无分歧');
+    assert.equal(runGate(runDir, 'panel').ok, false, `contradiction must fail: ${badPhrase}`);
+  }
+});

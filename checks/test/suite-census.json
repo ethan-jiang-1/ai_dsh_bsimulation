@@ -771,7 +771,7 @@
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 11
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",
