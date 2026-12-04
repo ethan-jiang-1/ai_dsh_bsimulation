@@ -587,7 +587,7 @@
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 10
     },
     "tests/hitl/hitl.spec.mjs": {
       "lane": "spec",
