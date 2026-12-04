@@ -10,7 +10,7 @@ import {
   resolveHostHomeAndProfile,
 } from '../host/default-workspace.mjs';
 import { emitHostTrace } from '../host/trace-log.mjs';
-import { enterSession, resolveRunForSession } from '../host/workspace.mjs';
+import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { canonicalPath, dshHomeRoots, insidePath, packRoot } from '../lib/paths.mjs';
@@ -225,6 +225,11 @@ async function casesRoute(ctx, req, res) {
         // Only an explicit binding counts: the resolver's single-run fallback is a
         // projection convenience, and the project path alone must not mark a run.
         if (resolved?.source === 'binding' && typeof resolved.run === 'string' && resolved.run !== '') {
+          currentRun = resolved.run;
+        }
+      } else {
+        const resolved = await resolveSessionRun(ctx, payload.session, { allowSingle: false });
+        if ((resolved?.source === 'binding' || resolved?.source === 'owner') && typeof resolved.run === 'string' && resolved.run !== '') {
           currentRun = resolved.run;
         }
       }
@@ -655,24 +660,36 @@ function sessionEnterRoute(ctx) {
 }
 
 
+function applyResolvedRunToUrl(req, url, resolved) {
+  if (resolved?.run) {
+    url.searchParams.set('run', resolved.run);
+    url.searchParams.delete('session');
+    req.url = `${url.pathname}?${url.searchParams.toString()}`;
+  }
+}
+
 function bindRoute(ctx, handler) {
   return function bound(req, res) {
     if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {
       const url = new URL(req.url, 'http://localhost');
-      const sessionId = url.searchParams.get('session');
-      let agent = null;
-      try {
-        agent = ctx.get?.('agents')?.get?.(sessionId) ?? null;
-      } catch {
-        agent = null;
-      }
-      const resolved = agent
-        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false })
-        : null;
-      if (resolved?.run) {
-        url.searchParams.set('run', resolved.run);
-        url.searchParams.delete('session');
-        req.url = `${url.pathname}?${url.searchParams.toString()}`;
+      const sessionId = url.searchParams.get('session') ?? '';
+      if (sessionId) {
+        let agent = null;
+        try {
+          agent = ctx.get?.('agents')?.get?.(sessionId) ?? null;
+        } catch {
+          agent = null;
+        }
+        if (agent) {
+          const resolved = resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false });
+          applyResolvedRunToUrl(req, url, resolved);
+          return handler(req, res);
+        }
+        return (async () => {
+          const resolved = await resolveSessionRun(ctx, sessionId, { allowSingle: false });
+          applyResolvedRunToUrl(req, url, resolved);
+          return handler(req, res);
+        })();
       }
     }
     return handler(req, res);

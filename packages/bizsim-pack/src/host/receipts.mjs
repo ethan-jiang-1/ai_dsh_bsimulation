@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   appendPresentReceipt,
   findCaseRootForFile,
@@ -6,6 +7,30 @@ import {
 import { readState } from '../lib/state.mjs';
 import { sessionIdOf } from './session-link.mjs';
 import { emitHostTrace } from './trace-log.mjs';
+import { resolveRunForSession } from './workspace.mjs';
+
+function resolvePresentedCaseTarget(rawPath, session, workingDirectory) {
+  if (path.isAbsolute(rawPath)) {
+    const caseDir = findCaseRootForFile(rawPath);
+    return caseDir ? { file: rawPath, caseDir } : null;
+  }
+  const bases = [];
+  if (typeof workingDirectory?.get === 'function') {
+    try {
+      bases.push(workingDirectory.get(session));
+    } catch {
+      /* ignore unreadable workingDirectory */
+    }
+  }
+  bases.push(session?.header?.cwd, resolveRunForSession(session, { allowSingle: false })?.run);
+  for (const base of bases) {
+    if (typeof base !== 'string' || base.trim() === '') continue;
+    const candidate = path.resolve(base, rawPath);
+    const caseDir = findCaseRootForFile(candidate);
+    if (caseDir) return { file: candidate, caseDir };
+  }
+  return null;
+}
 
 /**
  * Stamp one receipt per presented file that belongs to a BizSim case.
@@ -14,8 +39,8 @@ import { emitHostTrace } from './trace-log.mjs';
  * writes `state.json`, and isolates one case's refusal from the rest of the event. A file outside a case, a missing session id, or a
  * malformed event is skipped; publish still has the log fallback.
  */
-/** @param {{ session: any, event: any, onSkip?: ((skip: { path: string, error: string }) => void) | null }} input */
-export function recordPresentEvent({ session, event, onSkip = null }) {
+/** @param {{ session: any, event: any, workingDirectory?: any, onSkip?: ((skip: { path: string, error: string }) => void) | null }} input */
+export function recordPresentEvent({ session, event, workingDirectory = null, onSkip = null }) {
   if (event?.type !== 'deliverables/presented') return [];
   const files = event?.data?.files;
   if (!Array.isArray(files)) return [];
@@ -25,8 +50,9 @@ export function recordPresentEvent({ session, event, onSkip = null }) {
   const skipped = [];
   for (const entry of files) {
     if (!entry || typeof entry.path !== 'string' || entry.path.trim() === '') continue;
-    const caseDir = findCaseRootForFile(entry.path);
-    if (!caseDir) continue;
+    const target = resolvePresentedCaseTarget(entry.path, session, workingDirectory);
+    if (!target) continue;
+    const { caseDir, file } = target;
     const state = readState(caseDir);
     const pack = state?.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version}` : null;
     const row = makePresentReceipt({
@@ -35,7 +61,7 @@ export function recordPresentEvent({ session, event, onSkip = null }) {
       callId: event.data?.callId ?? event.data?.callID ?? null,
       turn: event.data?.turn,
       caseDir,
-      file: entry.path,
+      file,
       pack,
     });
     // One case's failure (read-only directory, tampered receipt file) must not
@@ -72,7 +98,13 @@ export function installPresentReceipts(ctx) {
   };
   const dispose = ctx.on('session/event', (session, event) => {
     try {
-      recordPresentEvent({ session, event, onSkip: warnSkip });
+      let workingDirectory = null;
+      try {
+        workingDirectory = ctx?.get?.('workingDirectory') ?? null;
+      } catch {
+        workingDirectory = null;
+      }
+      recordPresentEvent({ session, event, workingDirectory, onSkip: warnSkip });
     } catch (error) {
       try {
         warnSkip({ path: null, error: error.message });

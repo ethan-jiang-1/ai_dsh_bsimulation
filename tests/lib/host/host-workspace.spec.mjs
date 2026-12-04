@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { enterSession, isRunDir, resolveRunForSession, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { freshRun } from '../../helpers/run.mjs';
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
@@ -339,6 +341,87 @@ test('workspace resolution degrades ELOOP cwd via canonicalOrNull and rethrows u
   } finally {
     fs.readdirSync = origReaddir;
   }
+});
+
+// BUG-458 regression
+test('persisted session without live agent resolves projection and bind after restart via sessionQuery', async () => {
+  const owned = freshRun({ type: 'quick_review' });
+  const ws = path.dirname(path.dirname(owned));
+  const other = path.join(ws, 'runs', 'case-notready');
+  fs.cpSync(owned, other, { recursive: true });
+  const stateFile = path.join(owned, 'state.json');
+  const ownedState = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  ownedState.session_id = 'session-p3a';
+  fs.writeFileSync(stateFile, JSON.stringify(ownedState));
+
+  let disposedCount = 0;
+  const handlers = new Map();
+  const ctx = {
+    webServer: { register: ({ path: routePath, handler }) => { handlers.set(routePath, handler); return () => {}; } },
+    get(name) {
+      if (name === 'agents') return new Map(); // empty after restart
+      if (name === 'connection') return { caller: () => ({ role: 'local', id: 'u1' }) };
+      if (name === 'sessionQuery') {
+        return {
+          async observeSession(id) {
+            if (id === 'session-p3a') {
+              return {
+                header: { id, cwd: ws },
+                events: [{ type: 'working-directory/change', data: { cwd: owned } }],
+                [Symbol.dispose]() { disposedCount += 1; },
+              };
+            }
+            if (id === 'session-blank') {
+              return {
+                header: { id, cwd: ws },
+                events: [{ type: 'working-directory/change', data: { cwd: ws } }],
+                [Symbol.dispose]() { disposedCount += 1; },
+              };
+            }
+            return null;
+          },
+        };
+      }
+      return null;
+    },
+  };
+  registerCockpitRoutes(ctx);
+
+  const callJson = async (routePath, url, body = null) => {
+    let status = 200;
+    let payload = '';
+    const req = {
+      method: body ? 'POST' : 'GET',
+      url,
+      async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(JSON.stringify(body), 'utf8'); },
+    };
+    const res = {
+      writeHead(code) { status = code; },
+      end(chunk) { payload = String(chunk ?? ''); },
+    };
+    await handlers.get(routePath)(req, res);
+    return { status, body: JSON.parse(payload) };
+  };
+
+  const proj = await callJson('/bizsim/projection', '/bizsim/projection?session=session-p3a');
+  assert.equal(proj.status, 200);
+  assert.equal(proj.body.run?.id, path.basename(owned), `expected case-run projection, got: ${JSON.stringify(proj.body)}`);
+
+  const blankProj = await callJson('/bizsim/projection', '/bizsim/projection?session=session-blank');
+  assert.equal(blankProj.status, 200);
+  assert.equal(blankProj.body.code, 'no-run');
+
+  const casesRes = await callJson('/bizsim/cases', '/bizsim/cases', { paths: [ws], session: 'session-p3a' });
+  assert.equal(casesRes.status, 200);
+  assert.equal(casesRes.body.currentRun, owned);
+
+  const enterRes = await enterSession(ctx, { sessionId: 'session-p3a', run: owned, mode: 'bind' });
+  assert.equal(enterRes.error, undefined);
+  assert.equal(enterRes.run, owned);
+
+  const foreignEnter = await enterSession(ctx, { sessionId: 'session-blank', run: owned, mode: 'bind' });
+  assert.match(foreignEnter.error, /already linked/);
+  assert.ok(disposedCount >= 3, 'observeSession handles must always be disposed');
 });
 
 

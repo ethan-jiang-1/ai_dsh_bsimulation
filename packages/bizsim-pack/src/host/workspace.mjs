@@ -250,6 +250,80 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
   return retired;
 }
 
+function findPersistedBinding(observed, workspace) {
+  const events = Array.isArray(observed?.events) ? observed.events : [];
+  const change = events.findLast((event) => event?.type === 'working-directory/change');
+  const raw = change?.data?.cwd ?? observed?.projectionValues?.workingDirectory ?? null;
+  const target = canonicalOrNull(raw);
+  if (!target || target === canonicalOrNull(workspace)) return null;
+  return path.resolve(String(raw));
+}
+
+function disposeObserved(observed) {
+  try {
+    observed?.[Symbol.dispose]?.();
+  } catch {
+    // A lease that already closed is still a finished read.
+  }
+}
+
+async function observeSessionSafely(ctx, sessionId) {
+  const query = hostService(ctx, 'sessionQuery');
+  if (!query || typeof query.observeSession !== 'function') return null;
+  try {
+    return (await query.observeSession(sessionId, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) })) ?? null;
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: best-effort persisted session observation returns null when session log is absent or timed out
+    return null;
+  }
+}
+
+function validateEnterTarget(workspace, run, mode, sessionId) {
+  if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
+  if (isRunDir(workspace)) {
+    return {
+      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+    };
+  }
+  if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
+  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
+  let owner;
+  try {
+    owner = sessionOwnerOf(run);
+  } catch (error) {
+    return { error: error.message };
+  }
+  if (mode === 'bind' && owner && owner !== sessionId) {
+    return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` };
+  }
+  return { owner };
+}
+
+/**
+ * Resolve the run a session belongs to, supporting dormant persisted sessions
+ * after host restarts (when `agents.get(sessionId)` is empty) via `sessionQuery`.
+ * @param {any} ctx
+ * @param {string} sessionId
+ * @param {{ allowSingle?: boolean }} [options]
+ */
+export async function resolveSessionRun(ctx, sessionId, { allowSingle = false } = {}) {
+  if (typeof sessionId !== 'string' || sessionId === '') return null;
+  const agent = hostService(ctx, 'agents')?.get?.(sessionId) ?? null;
+  if (agent) {
+    return resolveRunForSession(agent.session, { workingDirectory: hostService(ctx, 'workingDirectory'), allowSingle });
+  }
+  const observed = await observeSessionSafely(ctx, sessionId);
+  if (!observed) return null;
+  try {
+    const header = observed.header ?? observed.session ?? null;
+    if (!header) return null;
+    const bound = findPersistedBinding(observed, header.cwd);
+    return resolveRunForSession({ id: sessionId, header }, { bound, allowSingle });
+  } finally {
+    disposeObserved(observed);
+  }
+}
+
 /**
  * Bind one live session to a run, (mode `view`) point its working directory at
  * the run without claiming ownership, or (mode `retire`) archive passed blank
@@ -278,31 +352,34 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
   }
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
   if (typeof run !== 'string' || run === '') return { error: 'run is required' };
-  let agent = null;
-  try {
-    agent = ctx?.get?.('agents')?.get?.(sessionId) ?? null;
-  } catch {
-    agent = null;
+  const agent = hostService(ctx, 'agents')?.get?.(sessionId) ?? null;
+  if (!agent) {
+    const observed = await observeSessionSafely(ctx, sessionId);
+    if (!observed) return { error: `session ${sessionId} has no live agent` };
+    try {
+      const workspace = observed?.header?.cwd ?? observed?.session?.header?.cwd ?? null;
+      const check = validateEnterTarget(workspace, run, mode, sessionId);
+      if (check.error) return { error: check.error };
+      const persistedBound = findPersistedBinding(observed, workspace);
+      const targetCanon = canonicalOrNull(run);
+      const alreadyBound = canonicalOrNull(persistedBound) === targetCanon || (mode === 'bind' && check.owner === sessionId);
+      if (!alreadyBound) return { error: `session ${sessionId} has no live agent` };
+      let retired = [];
+      if (mode === 'view') {
+        try {
+          retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates });
+        } catch {
+          retired = [];
+        }
+      }
+      return { run: persistedBound ?? run, retired };
+    } finally {
+      disposeObserved(observed);
+    }
   }
-  if (!agent) return { error: `session ${sessionId} has no live agent` };
   const workspace = agent?.session?.header?.cwd ?? null;
-  if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
-  if (isRunDir(workspace)) {
-    return {
-      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
-    };
-  }
-  if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
-  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
-  let owner;
-  try {
-    owner = sessionOwnerOf(run);
-  } catch (error) {
-    return { error: error.message };
-  }
-  if (mode === 'bind' && owner && owner !== sessionId) {
-    return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` };
-  }
+  const check = validateEnterTarget(workspace, run, mode, sessionId);
+  if (check.error) return { error: check.error };
   const service = ctx?.get?.('workingDirectory');
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' };
   let bound;

@@ -103,3 +103,50 @@ test('a read-only case in a batch does not cost the other cases their receipt', 
   }
 });
 
+// BUG-468 regression
+test('recordPresentEvent resolves relative deliverables/presented paths against workingDirectory and session cwd', () => {
+  const runDir = freshRun();
+  const relEvent = {
+    type: 'deliverables/presented',
+    seq: 21,
+    data: { turn: 2, callId: 'call-rel-1', files: [{ path: 'deliverables/FINAL.md' }] },
+  };
+  const written = recordPresentEvent({
+    session: { id: SESSION, header: { id: SESSION, cwd: runDir } },
+    event: relEvent,
+  });
+  assert.equal(written.length, 1);
+
+  const wsRoot = path.dirname(path.dirname(runDir));
+  const wdWritten = recordPresentEvent({
+    session: { id: SESSION, header: { id: SESSION, cwd: wsRoot } },
+    workingDirectory: { get: () => runDir },
+    event: { ...relEvent, seq: 22, data: { ...relEvent.data, files: [{ path: 'deliverables/OTHER.md' }] } },
+  });
+  assert.equal(wdWritten.length, 1);
+
+  const rows = readPresentReceipts(runDir);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].path, 'deliverables/FINAL.md');
+  assert.equal(rows[1].path, 'deliverables/OTHER.md');
+
+  // Outside/nonexistent relative path with no matching case still skips safely
+  assert.deepEqual(
+    recordPresentEvent({
+      session: { id: SESSION, header: { id: SESSION, cwd: wsRoot } },
+      event: { type: 'deliverables/presented', seq: 23, data: { files: [{ path: '../outside.md' }] } },
+    }),
+    [],
+  );
+
+  // Listener forwards workingDirectory safely and degrades if ctx.get throws
+  let wdThrowListener = null;
+  installPresentReceipts({
+    on: (_n, fn) => { wdThrowListener = fn; },
+    get: () => { throw new Error('no wd service'); },
+    logger: { warn: () => {} },
+  });
+  wdThrowListener({ id: SESSION, header: { id: SESSION, cwd: runDir } }, { ...relEvent, seq: 24, data: { ...relEvent.data, files: [{ path: 'deliverables/THIRD.md' }] } });
+  assert.equal(readPresentReceipts(runDir).length, 3);
+});
+
