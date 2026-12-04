@@ -238,9 +238,10 @@ export function scanStructure(lines) {
       }
       continue;
     }
-    const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    const match = line.match(/^\s*(?:(`{3,})([^`]*)|(~{3,})(.*))$/);
     if (match) {
-      openFence = { char: match[1][0], length: match[1].length, index };
+      const fence = match[1] ?? match[3];
+      openFence = { char: fence[0], length: fence.length, index };
       fences[index] = true;
       visible[index] = line;
       continue;

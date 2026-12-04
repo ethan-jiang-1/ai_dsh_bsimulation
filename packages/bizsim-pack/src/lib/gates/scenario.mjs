@@ -4,6 +4,7 @@ import { isPlaceholderText } from '../document.mjs';
 import { caseFiles, readJsonObject } from '../read.mjs';
 import { sectionContentLines, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
+import { isRecord } from '../value.mjs';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
 const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'];
@@ -169,7 +170,14 @@ function checkDerivedV6(runDir, text, errors) {
     allowNotApplicableDerived(model, text, errors);
     return;
   }
-  const entries = new Map((model?.derived ?? []).map((entry) => [entry.metric_id, entry]));
+  const entries = new Map();
+  for (const [index, entry] of (model?.derived ?? []).entries()) {
+    if (!isRecord(entry)) {
+      errors.push(`scenarios/model.json derived[${index}] must be an object`);
+      continue;
+    }
+    entries.set(entry.metric_id, entry);
+  }
   const basisData = basisInputs(runDir, errors);
   const seen = new Set();
 

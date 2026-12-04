@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
-import { keyLines, parseDocument } from '../document.mjs';
+import { keyLines, normalizeLines, parseDocument } from '../document.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -74,15 +74,16 @@ function compassErrors(compass, state, runDir) {
       errors.push('CURRENT.md posture is not derived from state.json (posture mismatch)');
     }
   }
+  const normalizedCompass = normalizeLines(compass).join('\n');
   if (versionedRun && runDir) {
-    const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(String(compass));
+    const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(normalizedCompass);
     let expectedQuestion = null;
     try {
       expectedQuestion = readQuestionSafe(runDir) ?? '(H0 pending)';
     } catch {
       expectedQuestion = null;
     }
-    if (question && expectedQuestion !== null && question[1].trim() !== expectedQuestion.trim()) {
+    if (expectedQuestion !== null && (!question || question[1].trim() !== expectedQuestion.trim())) {
       errors.push('CURRENT.md Question is not derived from the case (Question mismatch)');
     }
   }
@@ -136,7 +137,7 @@ function bpNoteErrors(runDir, state) {
 
 /** The value of one `- <field>: <value>` compass line, or null. */
 function compassValue(text, field) {
-  for (const line of String(text).split('\n')) {
+  for (const line of normalizeLines(text)) {
     const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim());
     if (match) return match[1].trim();
   }

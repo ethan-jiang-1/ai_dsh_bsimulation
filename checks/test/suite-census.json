@@ -743,7 +743,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 49
+      "tests": 50
     },
     "tests/lib/gates/bilingual-gates.spec.mjs": {
       "lane": "spec",
@@ -755,7 +755,7 @@
     },
     "tests/lib/gates/candidate-plan.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/gates/comparison-round.e2e.mjs": {
       "lane": "e2e",
@@ -791,7 +791,7 @@
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
@@ -843,7 +843,7 @@
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
-      "tests": 21
+      "tests": 22
     },
     "tests/lib/method/md.spec.mjs": {
       "lane": "spec",

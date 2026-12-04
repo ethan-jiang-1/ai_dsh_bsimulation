@@ -1120,3 +1120,24 @@ test('structure gate requires PLAN.md and pev/c for multi-candidate comparison s
   assert.equal(corruptLedger.ok, false, 'corrupt DECISIONS.md under comparison_round >= 1 must fail structure gate');
   assert.match(corruptLedger.errors.join('; '), /decisions\/DECISIONS\.md/);
 });
+
+test('checkStructure detects Question mismatch and scalar tampering in CRLF CURRENT.md', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const compassFile = path.join(runDir, 'CURRENT.md');
+  const original = fs.readFileSync(compassFile, 'utf8');
+  const tampered = original
+    .replace(/(## Question\r?\n\r?\n)[^\r\n]+/, '$1TAMPERED QUESTION?')
+    .replace(/\r?\n/g, '\r\n');
+  fs.writeFileSync(compassFile, tampered, 'utf8');
+  const mismatch = runGate(runDir, 'structure');
+  assert.equal(mismatch.ok, false);
+  assert.match(mismatch.errors.join('; '), /CURRENT\.md Question is not derived/);
+
+  const deletedSection = original
+    .replace(/## Question[\s\S]*?(?=## )/, '')
+    .replace(/\r?\n/g, '\r\n');
+  fs.writeFileSync(compassFile, deletedSection, 'utf8');
+  const missingQ = runGate(runDir, 'structure');
+  assert.equal(missingQ.ok, false);
+  assert.match(missingQ.errors.join('; '), /CURRENT\.md Question/);
+});

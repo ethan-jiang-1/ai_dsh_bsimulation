@@ -416,3 +416,12 @@ test('scenario gate rejects mixed currencies, double-negative runway, and scaled
   assert.equal(scaleRes.ok, false, 'M EUR fed to calc.human_efficiency.v1 must fail scenario gate');
   assert.match(scaleRes.errors.join('; '), /base CNY/);
 });
+
+test('checkScenario returns structured error on null or primitive model.derived entries', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  write(runDir, FILLED, { schema_version: 1, drivers: [], scenarios: [], derived: [null, 42] });
+  const result = runGate(runDir, 'scenario');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /derived\[0\]/);
+});

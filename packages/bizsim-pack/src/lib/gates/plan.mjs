@@ -67,12 +67,13 @@ function checkTable(text, heading, columns, errors) {
  * set is open, otherwise the single active candidate (the legacy path). A
  * multi-member set deliberately leaves the active slot empty.
  */
-function planSubjects(runDir, state) {
+function planSubjects(runDir, state, errors) {
   let set = null;
   try {
     set = comparisonSet(runDir);
-  } catch {
-    set = null;
+  } catch (error) {
+    errors.push(`decisions/DECISIONS.md: ${error.message}`);
+    return null;
   }
   if (set && set.length > 0 && (state.comparison_round ?? 0) >= 1) return set;
   return state.active_candidate ? [state.active_candidate] : [];
@@ -113,9 +114,10 @@ export function checkPlan(runDir) {
   if (state.run_type !== 'decision_review') {
     return { ok: true, errors: [], note: `not_applicable: plan gate is decision_review only (${state.run_type})` };
   }
-  const subjects = planSubjects(runDir, state);
-  if (subjects.length === 0) return { ok: false, errors: ['plan gate needs an active candidate; select one first'] };
   const errors = [];
+  const subjects = planSubjects(runDir, state, errors);
+  if (subjects === null) return { ok: false, errors };
+  if (subjects.length === 0) return { ok: false, errors: ['plan gate needs an active candidate; select one first'] };
   for (const candidate of subjects) {
     const found = checkCandidatePlan(runDir, candidate);
     if (subjects.length > 1) errors.push(...found.map((error) => `candidates/${candidate}: ${error}`));

@@ -158,3 +158,12 @@ test('validated requires a passing plan and a PEV source set', () => {
   assert.equal(pev.ok, false);
   assert.match(pev.errors.join('; '), /PLAN\.md/);
 });
+
+test('checkPlan surfaces DECISIONS.md grammar corruption instead of asking for an active candidate', () => {
+  const runDir = initViaCli('decision_review');
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), '# Decisions\n\n| dec_id | bad\n', 'utf8');
+  const result = runGate(runDir, 'plan');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /decisions\/DECISIONS\.md/);
+  assert.doesNotMatch(result.errors.join('; '), /needs an active candidate/);
+});

@@ -238,3 +238,17 @@ test('parseDocument preserves tables after commented pipe lines and rejects G11 
   assert.throws(() => sectionTable(wideDelim, 'Basis Items'), /G11/);
 });
 
+test('parseDocument ignores single-line inline triple-backtick code span while still gating unclosed multiline fences', () => {
+  const inline = parseDocument('```foo```\nhello\n');
+  assert.deepEqual(inline.issues, []);
+  assert.equal(inline.fences[0], false);
+  assert.equal(inline.fences[1], false);
+
+  const tildeInline = parseDocument('~~~bar~~~\n');
+  assert.equal(tildeInline.issues.some((i) => i.rule === 'G4'), true);
+
+  const validFence = parseDocument('```json\n{"a":1}\n```\n');
+  assert.deepEqual(validFence.issues, []);
+  assert.equal(validFence.fences[1], true);
+});
+
