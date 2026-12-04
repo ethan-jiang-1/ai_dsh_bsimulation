@@ -673,8 +673,8 @@ async function composerNarrow390Replay({ css, renderView }) {
     slots: {
       inject: function (_name, callback) { return callback(); },
       register: function (definition, component) {
-        if (definition && definition.id === 'bizsim-quickstart-dock') dockComp = component;
-        if (definition && definition.id === 'bizsim-import-folder-entry') importComp = component;
+        if (definition && definition.id === 'bizsim-quickstart') dockComp = component;
+        if (definition && definition.id === 'bizsim-import-folder') importComp = component;
         if (definition && definition.id === 'bizsim-settings-entry') settingsComp = component;
         return function () {};
       },
@@ -696,19 +696,25 @@ async function composerNarrow390Replay({ css, renderView }) {
   client.apply(ctx);
   var sessionObj = { sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } };
   var useSessions = function (select) { return select({ byId: { 's-390': sessionObj } }); };
-  if (dockComp) {
-    ReactDOM.createRoot(document.getElementById('slot-dock')).render(React.createElement(dockComp, {
-      sessionId: 's-390',
-      session: sessionObj,
-      cwd: '/fixture/ws',
-      useSessions: useSessions,
-      input: { draft: '' },
-      inputActions: { setDraft: function () {} },
-    }));
+  var missingSlots = [];
+  if (!dockComp) missingSlots.push('bizsim-quickstart');
+  if (!importComp) missingSlots.push('bizsim-import-folder');
+  if (!settingsComp) missingSlots.push('bizsim-settings-entry');
+  if (missingSlots.length > 0) {
+    document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'missing slot components: ' + missingSlots.join(', '), pageErrors: pageErrors }));
+    return;
   }
+  ReactDOM.createRoot(document.getElementById('slot-dock')).render(React.createElement(dockComp, {
+    sessionId: 's-390',
+    session: sessionObj,
+    cwd: '/fixture/ws',
+    useSessions: useSessions,
+    input: { draft: '' },
+    inputActions: { setDraft: function () {} },
+  }));
   ReactDOM.createRoot(document.getElementById('slot-left')).render(React.createElement(React.Fragment, null,
-    importComp ? React.createElement(importComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }) : null,
-    settingsComp ? React.createElement(settingsComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }) : null
+    React.createElement(importComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }),
+    React.createElement(settingsComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions })
   ));
 
   var tries = 0;
@@ -736,6 +742,8 @@ async function composerNarrow390Replay({ css, renderView }) {
           card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
           buttons: buttons,
           menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
+          dockMounted: Boolean(document.querySelector('.bsim-intake-strip')),
+          importMounted: Boolean(document.querySelector('.bsim-toolbar-entry')),
           pageErrors: pageErrors,
         };
         document.body.setAttribute('data-composer-390', JSON.stringify(payload));
@@ -770,7 +778,9 @@ async function composerNarrow390Replay({ css, renderView }) {
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
-    toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 3),
+    dockMounted: Boolean(measured && measured.dockMounted),
+    importMounted: Boolean(measured && measured.importMounted),
+    toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
     menuMeasured: Boolean(measured && measured.menu),
     geometryClean: geom.ok,
     noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
