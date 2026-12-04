@@ -759,7 +759,7 @@
     },
     "tests/lib/gates/comparison-round.e2e.mjs": {
       "lane": "e2e",
-      "tests": 4
+      "tests": 5
     },
     "tests/lib/gates/did-settlement.e2e.mjs": {
       "lane": "e2e",
@@ -787,7 +787,7 @@
     },
     "tests/lib/gates/pev-contract.e2e.mjs": {
       "lane": "e2e",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/gates/scenario.spec.mjs": {
       "lane": "spec",

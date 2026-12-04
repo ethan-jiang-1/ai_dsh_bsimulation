@@ -162,3 +162,34 @@ test('PEV-A PLAN template placeholders round-trip cleanly and pev gate detects L
   assert.equal(bashMutate.ok, false);
   assert.match(bashMutate.errors.join('; '), /Lead session.*VALIDATE\.md/);
 });
+
+test('checkPev detects Lead str_replace_editor mutations and pwsh writes targeting VALIDATE.md while allowing view', () => {
+  const runDir = freshLane('pass');
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-tamper2-'));
+  const workspace = workspaceOf(runDir);
+  const validatorUuid = '91a2b3c4-1111-4222-8333-444455557777';
+  writeLog(home, validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-tamper-lead2', origin: 'subagent', delegationDepth: 1 });
+  writeLog(home, 'session-pev-tamper-lead2', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    { type: 'tool/call', data: { message: { name: 'str_replace_editor', input: { command: 'view', path: path.join(runDir, 'pev/a/iter-1/VALIDATE.md') } } } },
+  ]);
+  assert.equal(withHome(home, () => bsim(['session', runDir, '--id', 'session-pev-tamper-lead2'])).status, 0);
+  const cleanView = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(cleanView.ok, true, cleanView.errors.join('; '));
+
+  writeLog(home, 'session-pev-tamper-lead2', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    { type: 'tool/call', data: { tool: 'str_replace_editor', args: { command: 'str_replace', path: 'pev/a/iter-1/VALIDATE.md' } } },
+  ]);
+  const editorTamper = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(editorTamper.ok, false);
+  assert.match(editorTamper.errors.join('; '), /Lead session.*VALIDATE\.md \(str_replace_editor\)/);
+
+  writeLog(home, 'session-pev-tamper-lead2', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+    { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+    { type: 'tool/call', data: { tool: 'pwsh', args: { command: 'Set-Content pev/a/iter-1/VALIDATE.md PASS' } } },
+  ]);
+  const pwshTamper = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(pwshTamper.ok, false);
+  assert.match(pwshTamper.errors.join('; '), /Lead session.*VALIDATE\.md \(pwsh\)/);
+});

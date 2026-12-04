@@ -156,3 +156,21 @@ test('a confirmed multi-member set advances to validated and records H2', () => 
   const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
   assert.match(ledger, /\| DEC-\d+ \| candidate_disposition \| validated \| adopt \| C2 \|/);
 });
+
+test('checkPev rejects empty candidate pev-c directory without iter folders under confirmed comparison set', () => {
+  const runDir = reviewedDecisionRun();
+  writeCandidate(runDir, 'C1');
+  writeCandidate(runDir, 'C2');
+  assert.equal(
+    bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2', '--owner', 'operator']).status,
+    0,
+  );
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'candidates']).status, 0);
+
+  writeRoundLane(runDir, 'C1', { round: 1 });
+  fs.mkdirSync(path.join(runDir, 'candidates/C2/pev/c'), { recursive: true });
+  const pev = runGate(runDir, 'pev');
+  assert.equal(pev.ok, false);
+  assert.match(pev.errors.join('; '), /candidates\/C2\/pev\/c has no current-round PEV-C iteration/);
+});

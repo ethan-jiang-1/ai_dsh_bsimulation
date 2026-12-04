@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.mjs';
 import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { caseFiles } from '../read.mjs';
@@ -199,10 +200,12 @@ function checkDispositionRows(dispositions, findingIds, rel, errors) {
 }
 
 const WRITE_TOOLS = new Set([
-  'write_file', 'edit_file', 'replace_file_content', 'multi_replace_file_content', 'patch', 'apply_patch',
+  ...HOST_WRITE_TOOLS,
+  'multi_replace_file_content',
+  'patch',
 ]);
-const SHELL_TOOLS = new Set(['bash', 'shell', 'run_command', 'terminal']);
-const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b)/i;
+const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal']);
+const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|node\s+-e|\bmv\b|\bcp\b|\brm\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
 
 function toolInputText(input) {
   if (typeof input === 'string') return input;
@@ -214,11 +217,16 @@ function mutatingValidateToolCall(event) {
   if (event?.type !== 'tool/call') return null;
   const data = event.data ?? {};
   const msg = data.message ?? {};
-  const name = String(msg.name ?? data.name ?? '').trim();
+  const name = String(msg.name ?? data.name ?? data.tool ?? '').trim();
   const lower = name.toLowerCase();
-  const payload = toolInputText(msg.input ?? msg.arguments ?? data.arguments ?? data.input).replaceAll('\\', '/');
+  const rawInput = msg.input ?? msg.arguments ?? data.arguments ?? data.input ?? data.args;
+  const payload = toolInputText(rawInput).replaceAll('\\', '/');
   if (!payload.includes('VALIDATE.md')) return null;
-  if (WRITE_TOOLS.has(lower) || /^(write|edit|patch|replace)/.test(lower)) return { tool: name || 'write', payload };
+  if ((lower === 'str_replace_editor' && rawInput?.command !== 'view')
+    || WRITE_TOOLS.has(lower)
+    || /^(write|edit|patch|replace)/.test(lower)) {
+    return { tool: name || 'write', payload };
+  }
   if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return { tool: name || 'bash', payload };
   return null;
 }
@@ -357,7 +365,6 @@ export function checkPev(runDir) {
   const leadCache = { loaded: false, children: [], mutatingCalls: [], logError: null, logErrorReported: false };
   for (const lane of lanes) {
     if (!files.exists(lane.dir)) continue;
-    if (lane.kind === 'candidate') inspectedMembers.add(lane.candidate);
     const iters = files.list(lane.dir).filter((entry) => entry.startsWith('iter-'));
     if (iters.length === 0) continue;
 
@@ -367,6 +374,7 @@ export function checkPev(runDir) {
     }
     const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => Number(a.number) - Number(b.number));
     if (valid.length === 0) continue;
+    if (lane.kind === 'candidate') inspectedMembers.add(lane.candidate);
     checkIterationUniqueness(valid, lane.rel, errors);
     checkAttempts(valid, lane.rel, errors);
 
