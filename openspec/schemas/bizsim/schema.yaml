@@ -158,14 +158,21 @@ artifacts:
       Because `design` depends on both `proposal` and `specs` (with `specs`
       auto-skipped when `skip_specs: true`), ground technical choices directly
       in the agreed behavioral contract:
-      - **Context**: current owners, constraints, and which DSH plugin plane(s)
+      - **Context**: current owners, constraints, which DSH plugin plane(s)
         are touched (deterministic software plane, model-visible agent plane,
-        or both).
+        or both), `- Checked rejected: R-NNN, ... | none: <checked domain(s)>`
+        (active `openspec/rejected/` entries consulted via `pnpm openspec:rejected`;
+        enforced at `x-schema-rev: 4`), and optional `- Supersedes: R-NNN` when
+        intentionally reopening an active rejected route.
       - **Goals / Non-Goals**: design-level technical boundaries.
       - **Decisions**: concrete mechanism choices, DSH native seams/slots used
         (never editing `vendor/dsh`), and why.
       - **Alternatives**: options that actually lost and the failure each would
-        cause (or `none: <reason>`).
+        cause (or `none: <reason>`), ending with
+        `- Promote to openspec/rejected/: yes (<domain>: <route>) | no (<why local-only>)`
+        (at archive time, `yes` requires a matching Active `R-NNN` citing this
+        change in `Origin`, and `Supersedes` requires the entry moved to
+        `## Superseded`).
       - **Risks / Trade-offs**: `[Risk] -> Mitigation`.
       - **Migration Plan**: required when existing runs, profiles, or main spec
         identities are affected (omit or write `none` otherwise).

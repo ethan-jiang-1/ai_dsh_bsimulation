@@ -2,11 +2,11 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `escape-rate.mjs`, `surface-audit.mjs`. None
+Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `rejected.mjs`, `escape-rate.mjs`, `surface-audit.mjs`. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.mjs`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
-form is asked for a defect; `backlog.mjs`, `escape-rate.mjs`, and `surface-audit.mjs` are read-only reports.
+form is asked for a defect; `backlog.mjs`, `rejected.mjs`, `escape-rate.mjs`, and `surface-audit.mjs` are read-only reports.
 
 ## Multi-role trajectory diagnosis
 
@@ -71,6 +71,21 @@ node probes/analyze/archive.mjs --strict  # exit 1 on an incomplete record
 Record (`外部行为`, `影响面`, `实际跑了什么`, `未执行的检查`). This is an
 audit of history, not a re-grade: an archived change is never edited to make the
 report green.
+
+## Rejected guardrails and linked triggers
+
+```sh
+pnpm openspec:rejected -- --domain cockpit
+pnpm openspec:rejected -- --seam gate --json
+pnpm openspec:rejected -- --cap agent/orchestration
+```
+
+Read-only (`show` surface). Queries active `R-NNN` guardrails from
+`openspec/rejected/<domain>.md` (reusing `checks/gates/rejected.mjs` as the
+sole parser) and joins active `T-NNN` rows cited from `openspec/triggers.md`.
+`tools/openspec/new-change.mjs` also calls `queryRejected` to print a compact
+domain briefing when scaffolding a change. Exits 0 on valid queries and 2 on
+invalid CLI arguments or unknown domain/seam names.
 
 ## Defect escape attribution
 

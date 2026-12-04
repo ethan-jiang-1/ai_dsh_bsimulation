@@ -15,7 +15,8 @@ family: none
 ## 根因
 
 <!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它；
+     先查 `pnpm openspec:rejected --domain <domain>`，避免修法复活已拒绝路线。 -->
 
 ## 复现
 

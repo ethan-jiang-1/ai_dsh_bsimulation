@@ -54,7 +54,8 @@ plus the `skillsScope` record, not the manual.
 ## Commands
 
 ```sh
-pnpm openspec:new <change> --issue <card> [--no-spec | --conforms-to <cap>::<req>]
+pnpm openspec:rejected [--domain <d>] [--seam <s>] [--cap <domain/cap>] [--json]
+pnpm openspec:new <change> --issue <card> [--domain <d>] [--no-spec | --conforms-to <cap>::<req>]
 pnpm openspec:check
 pnpm openspec:archive <change> --issue <card> --close --review agent|user|skipped
 pnpm openspec:index

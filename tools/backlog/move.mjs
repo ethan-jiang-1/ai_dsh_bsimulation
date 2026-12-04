@@ -25,6 +25,20 @@ import { auditBacklog } from '../../probes/analyze/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
 const REVIEW_KEYS = ['review', 'reviewed', 'reviewer', 'review_note'];
+const REJECTED_CHECK_SIGNAL = /\bR-\d{3,}\b|openspec\/rejected|openspec:rejected|\brejected[^.\n]{0,40}\b(?:none|无|未命中)\b/i;
+
+/**
+ * Non-blocking pre-action advisory: when an issue moves to `待落地` or a bug
+ * moves to `修就绪` without noting any rejected-route check, remind the author
+ * to consult `pnpm openspec:rejected` before opening a change.
+ */
+export function rejectedCheckAdvisory(text, pool, status) {
+  const ready = (pool === 'issues' && status === '待落地') || (pool === 'bugs' && status === '修就绪');
+  if (!ready) return null;
+  const stripped = String(text ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  if (REJECTED_CHECK_SIGNAL.test(stripped)) return null;
+  return 'advisory: no rejected-route check noted on this card; run `pnpm openspec:rejected --domain <domain>` before opening a change';
+}
 
 function poolDir(root, pool, archived) {
   return path.join(root, '_backlog', archived ? path.join('_archive', pool) : pool);
@@ -415,12 +429,15 @@ export function moveCard(root, {
     fs.writeFileSync(card.file, text, 'utf8');
   }
 
+  const advisory = rejectedCheckAdvisory(text, pool, status);
+
   return {
     file,
     pool,
     archived,
     status,
     changes: changes.map((item) => item.id),
+    advisory,
   };
 }
 
@@ -468,7 +485,8 @@ function main() {
     process.exit(2);
   }
   try {
-    const result = moveCard(repoRoot(), {
+    const root = process.env.BSIM_REPO_ROOT ? path.resolve(process.env.BSIM_REPO_ROOT) : repoRoot();
+    const result = moveCard(root, {
       id,
       status: flag('--status'),
       change: flagValues('--change'),
@@ -480,8 +498,9 @@ function main() {
       blockedBy: flag('--blocked-by'),
     });
     const links = result.changes.length > 0 ? ` changes=${result.changes.join(',')}` : '';
-    process.stdout.write(`${path.relative(repoRoot(), result.file)}  pool=${result.pool}${result.archived ? ' archived' : ''}${result.status ? ` status=${result.status}` : ''}${links}\n`);
-    const { triggers } = auditBacklog(repoRoot());
+    process.stdout.write(`${path.relative(root, result.file)}  pool=${result.pool}${result.archived ? ' archived' : ''}${result.status ? ` status=${result.status}` : ''}${links}\n`);
+    if (result.advisory) process.stderr.write(`${result.advisory}\n`);
+    const { triggers } = auditBacklog(root);
     if (result.archived && triggers.length > 0) {
       process.stdout.write(`active triggers to re-read before closing: ${triggers.map((trigger) => trigger.id).join(', ')}\n`);
     }

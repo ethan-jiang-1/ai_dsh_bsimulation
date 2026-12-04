@@ -12,7 +12,7 @@ Change 1 (`2026-12-04-openspec-rejected-constitution-and-migration`) established
 
 ## What Changes
 
-- Add read-only show-face query CLI `probes/analyze/<rejected>.mjs` (`pnpm openspec:rejected --domain <d> [--seam <s>] [--cap <domain/cap>] [--json]`) sharing `checks/gates/rejected.mjs`, surfacing Active `R-NNN` guardrails plus linked Active `T-NNN` triggers, and document it in `probes/analyze/README.md`, `probes/README.md`, `AGENTS.md`, and `openspec/AGENTS.md`.
+- Add read-only show-face query CLI `probes/analyze/rejected.mjs` (`pnpm openspec:rejected --domain <d> [--seam <s>] [--cap <domain/cap>] [--json]`) sharing `checks/gates/rejected.mjs`, surfacing Active `R-NNN` guardrails plus linked Active `T-NNN` triggers, and document it in `probes/analyze/README.md`, `probes/README.md`, `AGENTS.md`, and `openspec/AGENTS.md`.
 - Add `_backlog` pre-action hooks: guidance comments in `tools/backlog/templates/issue.md` and `tools/backlog/templates/bug.md`, plus a non-blocking advisory reminder in `tools/backlog/move.mjs` when moving cards to `待落地` / `修就绪` without a `R-NNN` / `openspec/rejected` check note.
 - Upgrade `tools/openspec/new-change.mjs` to support `--domain <d>`, infer domain(s) from `--domain` / `--conforms-to` / card context, print relevant Active `R-NNN` and `T-NNN` guardrails at creation, and emit `x-schema-rev: 4`.
 - Update `openspec/schemas/bizsim/templates/design.md`, `openspec/schemas/bizsim/schema.yaml`, and `openspec/config.yaml` with `Checked rejected:`, optional `Supersedes:`, and `Promote to openspec/rejected/:` anchors; enforce them for `revision >= 4` in `checks/gates/openspec.mjs` (`designRejectedErrors`) and `tools/openspec/archive-change.mjs`, backed by comprehensive red-first tests and refreshed `checks/test/suite-census.json`.
@@ -30,7 +30,7 @@ Change 1 (`2026-12-04-openspec-rejected-constitution-and-migration`) established
 
 ## Impact
 
-- Owner files: `probes/analyze/<rejected>.mjs`, `probes/analyze/README.md`, `probes/README.md`, `package.json`, `tools/backlog/templates/issue.md`, `tools/backlog/templates/bug.md`, `tools/backlog/move.mjs`, `tools/openspec/new-change.mjs`, `tools/openspec/archive-change.mjs`, `checks/gates/openspec.mjs`, `openspec/schemas/bizsim/templates/design.md`, `openspec/schemas/bizsim/schema.yaml`, `openspec/config.yaml`, `openspec/AGENTS.md`, `AGENTS.md`, `tests/checks/openspec/<rejected-workflow>.test.mjs`, `checks/test/suite-census.json`.
+- Owner files: `probes/analyze/rejected.mjs`, `probes/analyze/README.md`, `probes/README.md`, `package.json`, `tools/backlog/templates/issue.md`, `tools/backlog/templates/bug.md`, `tools/backlog/move.mjs`, `tools/openspec/new-change.mjs`, `tools/openspec/archive-change.mjs`, `checks/gates/openspec.mjs`, `openspec/schemas/bizsim/templates/design.md`, `openspec/schemas/bizsim/schema.yaml`, `openspec/config.yaml`, `openspec/AGENTS.md`, `AGENTS.md`, `tests/checks/README.md`, `tests/checks/openspec/rejected-workflow.test.mjs`, `checks/test/suite-census.json`.
 - Compatibility: All `x-schema-rev <= 3` changes and archived records remain untouched and valid; `tools/backlog/move.mjs` reminder is advisory-only (exit 0).
 - Acceptance: AC6, AC7, and AC8 of `_backlog/issues/2026-12-04-openspec-rejected-and-retire-decisions.md` verified via `pnpm verify -- --strict-warnings`, `pnpm test`, `pnpm openspec:check`, `pnpm openspec:audit --strict`, and `openspec validate --all --strict`.
 
@@ -50,7 +50,7 @@ Change 1 (`2026-12-04-openspec-rejected-constitution-and-migration`) established
 - seam: gate
 - bounded question: How to surface relevant `openspec/rejected/` (`R-NNN`) and `openspec/triggers.md` (`T-NNN`) guardrails before design/apply and enforce `Checked rejected` / `Supersedes` / `Promote` reconciliation at `x-schema-rev: 4` without creating ceremony overhead on small fixes?
 - adjacent contracts: `openspec/rejected/README.md`, `checks/gates/rejected.mjs`, `docs/engineering/surfaces.md`, `CHARTER.md` §7–§8, §13
-- evidence seam: `tests/checks/openspec/<rejected-workflow>.test.mjs`, `pnpm openspec:rejected`, `pnpm verify -- --strict-warnings`, `pnpm test`
+- evidence seam: `tests/checks/openspec/rejected-workflow.test.mjs`, `pnpm openspec:rejected`, `pnpm verify -- --strict-warnings`, `pnpm test`
 - not in scope: `packages/bizsim-pack/**`, `openspec/specs/**`, historical `x-schema-rev <= 3` changes
 - triggered policies: `openspec/policies/simple-reliable-control.md`, `openspec/policies/evidence-and-claims.md`
 

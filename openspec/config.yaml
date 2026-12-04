@@ -73,7 +73,8 @@ rules:
     - "Changes altering shipped model-visible behavior (`presets/` including `presets/*/skills/`, `scaffold/`) must express their observable contract in the owning capability spec."
   design:
     - "State which DSH plugin plane(s) the change touches (deterministic software plane, model-visible agent plane, or both) and which native DSH seam/slot is used."
-    - "Name the alternatives that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
+    - "Run `pnpm openspec:rejected --domain <domain>` and record `- Checked rejected: R-NNN, ... | none: <checked domain(s)>` in `## Context` (plus optional `- Supersedes: R-NNN` if reopening an active rejected route; enforced at `x-schema-rev: 4`)."
+    - "Name the alternatives that actually lost and the failure each would cause (or `none: <reason>`), and declare `- Promote to openspec/rejected/: yes (<domain>: <route>) | no (<why local-only>)` in `## Alternatives`."
   tasks:
     - "Map each task group to its spec requirement or verified tooling goal, with red-first lane-suffixed tests at the lowest deterministic seam."
     - "The Delivery Record reports what actually ran, `失败类`/`选层理由`/`台阶`, and reconciles `影响面` with git diff; an unrun check is named unrun, never omitted."

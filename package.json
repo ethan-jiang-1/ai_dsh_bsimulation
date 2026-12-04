@@ -18,6 +18,7 @@
     "openspec:new": "node tools/openspec/new-change.mjs",
     "openspec:archive": "node tools/openspec/archive-change.mjs",
     "openspec:audit": "node probes/analyze/archive.mjs",
+    "openspec:rejected": "node probes/analyze/rejected.mjs",
     "openspec:index": "node tools/openspec/archive-index.mjs",
     "backlog:status": "node probes/analyze/backlog.mjs",
     "probe:escape-rate": "node probes/analyze/escape-rate.mjs",

@@ -21,6 +21,7 @@ import { assertDocMapsGreen } from './map-guard.mjs';
 import {
   checkOpenSpec,
   conformsToErrors,
+  designRejectedErrors,
   impactReconciliationErrors,
   resolveChangeModifiedFiles,
   resolveCli,
@@ -32,7 +33,7 @@ import { checkRejected } from '../../checks/gates/rejected.mjs';
 import { checkTerms } from '../../checks/gates/terms.mjs';
 import { statusAuditErrors } from '../../checks/gates/archive-status.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
-import { namedChangesOf, readCard, reviewErrors } from '../backlog/card.mjs';
+import { field, namedChangesOf, readCard, reviewErrors, section } from '../backlog/card.mjs';
 
 function defaultArchive(root, id, { skipSpecs = false } = {}) {
   const args = ['archive', id, '--yes'];
@@ -169,6 +170,19 @@ export function closeout(root, {
     }
     const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true, root });
     if (impactErrors.length > 0) throw new Error(`cannot archive ${id}: ${impactErrors.join('; ')}`);
+    const designFile = path.join(activeDir, 'design.md');
+    const designText = fs.existsSync(designFile) ? fs.readFileSync(designFile, 'utf8') : '';
+    const revision = Number(/^x-schema-rev:\s*(\d+)/m.exec(metaText)?.[1] ?? 1);
+    const focus = section(proposalText, 'Change Focus') ?? '';
+    const seam = field(focus, 'seam');
+    const rejectedErrors = designRejectedErrors(root, designText, {
+      changeId: id,
+      revision,
+      seam,
+      skipSpecs: skipSpecs || /^skip_specs:\s*true/m.test(metaText),
+      enforcingArchive: true,
+    });
+    if (rejectedErrors.length > 0) throw new Error(`cannot archive ${id}: ${rejectedErrors.join('; ')}`);
     if ((diffFiles ?? []).some((file) => String(file).startsWith('packages/bizsim-pack/'))) {
       settlementNotice = 'pack changed: verify `pnpm test:coverage && pnpm posttest:coverage`, commit cleanly, then run `pnpm export-dist && pnpm test:mutants --record-baseline`';
     }

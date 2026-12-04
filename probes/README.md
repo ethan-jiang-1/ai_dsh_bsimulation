@@ -26,12 +26,13 @@ resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/t
   and run artifacts, not a live session: the run-bundle audit (`runs.mjs`), the
   multi-role trajectory diagnosis (`trajectory.mjs`, over `--run` or a DSH `/export`
   `--zip`), the backlog intake (`backlog.mjs`), the archived-change audit
-  (`archive.mjs`), the historical escape-rate analyzer (`escape-rate.mjs`), and
-  the model surface / KV-cache analyzer (`surface-audit.mjs`). They back
-  `pnpm backlog:status`, `pnpm probe:trajectory`, `pnpm probe:escape-rate`,
-  `pnpm probe:surface-audit`, and `pnpm openspec:audit` and print;
+  (`archive.mjs`), the rejected-route guardrail query (`rejected.mjs`), the
+  historical escape-rate analyzer (`escape-rate.mjs`), and the model surface /
+  KV-cache analyzer (`surface-audit.mjs`). They back `pnpm backlog:status`,
+  `pnpm probe:trajectory`, `pnpm probe:escape-rate`, `pnpm probe:surface-audit`,
+  `pnpm openspec:rejected`, and `pnpm openspec:audit` and print;
   `runs`/`trajectory`/`archive` exit 1 only under `--strict`, and `backlog` /
-  `escape-rate` / `surface-audit` never fail cleanly. For the scenario-based troubleshooting
+  `rejected` / `escape-rate` / `surface-audit` never fail cleanly. For the scenario-based troubleshooting
   workflow combining DSH native tools (`ui-trajectory`, `/export`,
   `inspector-profile`) with `trajectory.mjs`, see
   [dev-environment](../docs/engineering/dev-environment.md#troubleshooting-with-dsh-native-tools-and-bizsim-probes).

@@ -2,7 +2,7 @@
 /**
  * Scaffold an OpenSpec change with this repo's required shape.
  *
- *   node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec] [--conforms-to <cap>::<req>]...
+ *   node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--domain <d>]... [--count 1] [--no-spec] [--conforms-to <cap>::<req>]...
  *
  * `openspec new change` creates the directory and `.openspec.yaml` from the
  * project schema (`openspec/schemas/bizsim/`), then stops; artifacts are written
@@ -14,6 +14,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
 import { conformsToErrors } from '../../checks/gates/openspec.mjs';
+import { expectedRejectedDomains } from '../../checks/gates/rejected.mjs';
+import { formatRejectedReport, queryRejected } from '../../probes/analyze/rejected.mjs';
 import { readCard } from '../backlog/card.mjs';
 import { linkCard } from '../backlog/move.mjs';
 
@@ -39,7 +41,7 @@ const flagValues = (name) => {
 const has = (name) => rest.includes(name);
 
 if (!changeId || changeId.startsWith('-')) {
-  console.error('usage: node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec] [--conforms-to <cap>::<req>]...');
+  console.error('usage: node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--domain <d>]... [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec] [--conforms-to <cap>::<req>]...');
   process.exit(2);
 }
 if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
@@ -49,7 +51,15 @@ if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
 const issue = flag('--issue', null);
 const carried = flagValues('--carried');
 const conformsTo = flagValues('--conforms-to');
+const explicitDomains = flagValues('--domain');
 const skipSpecs = has('--no-spec') || conformsTo.length > 0;
+const validDomains = expectedRejectedDomains(root);
+for (const domain of explicitDomains) {
+  if (!validDomains.includes(domain)) {
+    console.error(`unknown --domain: ${domain} (expected one of ${validDomains.join(', ')})`);
+    process.exit(2);
+  }
+}
 if (!issue && !has('--no-issue')) {
   console.error('missing --issue <card-id>; pass --no-issue only when no card exists');
   process.exit(2);
@@ -174,12 +184,26 @@ fs.writeFileSync(path.join(dir, 'design.md'), template('design.md'), 'utf8');
 fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks.md'), 'utf8');
 if (skipSpecs) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
 if (conformsYaml) fs.appendFileSync(path.join(dir, '.openspec.yaml'), conformsYaml);
-// v2 shape: the observable claim and its proof are required by checkChangeShape.
-fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'x-schema-rev: 3\n');
+// v4 shape: observable claim (v2), ladder fields (v3), and rejected-route reconciliation (v4).
+fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'x-schema-rev: 4\n');
 
 if (issue) {
   linkCard(root, { id: issue, change: changeId });
   for (const id of carried) linkCard(root, { id, change: changeId });
+}
+
+const inferredDomains = new Set(explicitDomains);
+for (const target of conformsTo) {
+  const cap = target.split('::')[0];
+  if (cap.includes('/')) {
+    const dom = cap.split('/')[0];
+    if (validDomains.includes(dom)) inferredDomains.add(dom);
+  }
+}
+if (inferredDomains.size === 0) {
+  for (const token of changeId.split('-')) {
+    if (validDomains.includes(token)) inferredDomains.add(token);
+  }
 }
 
 console.log(`created ${path.relative(root, dir)}`);
@@ -188,3 +212,14 @@ console.log(conformsTo.length > 0
   : skipSpecs
     ? `next: run \`openspec instructions proposal --change ${changeId} --json\`, fill proposal/design/tasks; archive with --skip-specs`
     : `next: read \`openspec/CAPABILITIES.md\` (or \`openspec list --specs --json\` + \`openspec show <cap> --type spec --json --no-scenarios\`), then \`openspec instructions specs --change ${changeId} --json\`; add specs/<capability>/spec.md and run \`pnpm verify:fast\``);
+
+if (inferredDomains.size > 0 && fs.existsSync(path.join(root, 'openspec/rejected'))) {
+  for (const domain of inferredDomains) {
+    const report = queryRejected(root, { domain });
+    if (report.ok && (report.entries.length > 0 || report.triggers.length > 0)) {
+      process.stdout.write(`\n${formatRejectedReport(report, { compact: true })}`);
+    }
+  }
+} else {
+  console.log('tip: run `pnpm openspec:rejected --domain <domain>` before filling design.md (`Checked rejected:` / `Promote to openspec/rejected/:`)');
+}

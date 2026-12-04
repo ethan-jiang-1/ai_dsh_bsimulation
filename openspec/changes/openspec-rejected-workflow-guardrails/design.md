@@ -2,8 +2,9 @@
 
 ## Context
 
+- Checked rejected: R-047, R-049, R-051
 - Touched plane: repository governance, probes (`show` face), backlog/openspec CLI tools (`operate` face), and `checks/gates/openspec.mjs` (`judge` face). Zero changes to `packages/bizsim-pack/**`.
-- Single parser owner: `checks/gates/rejected.mjs` (`loadRejectedCorpus`, `REJECTED_DOMAINS`, `ALLOWED_SEAMS`) already parses `openspec/rejected/<domain>.md` cleanly. Every new consumer (`probes/analyze/<rejected>.mjs`, `tools/openspec/new-change.mjs`, `checks/gates/openspec.mjs`, `tools/openspec/archive-change.mjs`) imports from that sole owner rather than inventing regex parsers.
+- Single parser owner: `checks/gates/rejected.mjs` (`loadRejectedCorpus`, `REJECTED_DOMAINS`, `ALLOWED_SEAMS`) already parses `openspec/rejected/<domain>.md` cleanly. Every new consumer (`probes/analyze/rejected.mjs`, `tools/openspec/new-change.mjs`, `checks/gates/openspec.mjs`, `tools/openspec/archive-change.mjs`) imports from that sole owner rather than inventing regex parsers.
 - Surface contract (`CHARTER.md` §13, `docs/engineering/surfaces.md`): read-only query/reporting belongs in `probes/analyze/` (registered in `probes/analyze/README.md` so `doc-maps` passes); state-changing scaffolders stay in `tools/`; blocking verdicts stay in `checks/gates/`.
 
 ## Goals / Non-Goals
@@ -40,6 +41,7 @@ Non-Goals:
 - **Hard-blocking `tools/backlog/move.mjs` when `R-NNN` is missing**: Rejected because small P2 bug cards or doc-only tasks would devolve into boilerplate `none` padding; keeping `backlog:move` advisory while enforcing hard reconciliation on `x-schema-rev: 4` `design.md` protects guarded seams without ceremony overload.
 - **Putting the query CLI inside `tools/openspec/` instead of `probes/analyze/`**: Rejected because `CHARTER.md` §13 (`docs/engineering/surfaces.md`) strictly assigns read-only reporters to `probes/` (`show` face) and state-mutating operators to `tools/` (`operate` face).
 - **Applying `designRejectedErrors` retroactively to `x-schema-rev <= 3`**: Rejected because the repo's established precedent (`x-schema-rev: 2` observable claim, `x-schema-rev: 3` ladder fields) gates new template fields by `x-schema-rev` so in-flight or historical revisions do not break retroactively.
+- Promote to openspec/rejected/: no (workflow tooling enforces existing R-047, R-049, and R-051 guardrails without introducing a new rejected architecture route)
 
 ## Risks / Trade-offs
 
