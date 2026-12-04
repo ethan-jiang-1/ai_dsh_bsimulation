@@ -18,15 +18,16 @@ import {
  * a test can force the failure paths without a permission trick or a platform
  * assumption.
  */
-const EXCLUDED = new Set(['.bsim.lock', 'node_modules', '.git', 'manifest.json']);
+const EXCLUDED = new Set(['.bsim.lock', 'node_modules', '.git']);
+const EXCLUDED_REL = new Set(['manifest.json']);
 
 export function copyCaseInto(source, target, deps = {}) {
   if (pathExists(target)) throw new Error(`target already exists: ${target}`);
   assertNoSymlinks(source, { label: 'adopt source' });
 
-  const before = countRegularTree(source, { excluded: EXCLUDED, excludeMatch: isTransientLockName });
+  const before = countRegularTree(source, { excluded: EXCLUDED, excludedRel: EXCLUDED_REL, excludeMatch: isTransientLockName });
   withStagedCaseDir({ target, prefix: '.adopt-', deps }, (staging) => {
-    copyCaseFiltered(source, staging, { excluded: EXCLUDED, excludeMatch: isTransientLockName, cp: deps.cp });
+    copyCaseFiltered(source, staging, { excluded: EXCLUDED, excludedRel: EXCLUDED_REL, excludeMatch: isTransientLockName, cp: deps.cp });
     const after = countRegularTree(staging);
     if (after.files !== before.files || after.bytes !== before.bytes) {
       throw new Error(`copy verification failed (${before.files}/${before.bytes} -> ${after.files}/${after.bytes}); nothing adopted`);

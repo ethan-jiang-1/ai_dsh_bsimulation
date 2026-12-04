@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-case-io-containment-and-transfer
 family: none
 ---
 
@@ -50,29 +50,53 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了完全同名的 `duplicate tar entry`，未检测仅大小写不同的归档路径碰撞（`state.json` vs `STATE.JSON`）。
+`tests/lib/case/case-tar.spec.mjs` 与 `tests/lib/case/case-export.spec.mjs` 仅测试了完全同名的 `duplicate tar entry`，未检测仅大小写不同的归档路径碰撞（`state.json` vs `STATE.JSON`）。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-case-io-containment-and-transfer)
+- 共同契约: 案件目录边界（`paths.mjs`）与迁移/归档导入导出（`case-adopt.mjs` / `case-ops.mjs` / `case-tar.mjs` / `case-export.mjs`）必须一致守住 G17/G18 containment 与路径唯一性。
+- 同组: BUG-529-paths-g18-backslash-and-external-symlink-bypass, BUG-524-adopt-drops-materials-manifest, BUG-527-import-case-case-insensitive-collision
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/case/case-export.spec.mjs :: readTar and importCase reject case-insensitive duplicate entry collisions
+- Boundary: valid case archives without case-insensitive path collisions continue importing and exporting
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="readTar and importCase reject case-insensitive duplicate entry collisions" tests/lib/case/case-export.spec.mjs` -> AssertionError: Missing expected exception
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-527-import-case-case-insensitive-collision`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/case-tar.mjs
++++ b/packages/bizsim-pack/src/lib/case-tar.mjs
+@@ -175,7 +175,6 @@ export function readTar(file) {
+   const raw = fs.readFileSync(path.resolve(file));
+   if (raw.length > MAX_ARCHIVE_BYTES) throw new Error('archive is too large (1 GiB ceiling)');
+   const files = new Map();
+-  const seenLower = new Set();
+   let offset = 0;
+   let sawEnd = false;
+   let pendingPath = null;
+@@ -208,10 +207,7 @@ export function readTar(file) {
+     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`);
+     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`);
+     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`);
+-    const lower = rel.toLowerCase();
+     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`);
+-    if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`);
+-    seenLower.add(lower);
+     files.set(rel, Buffer.from(payload));
+   }
+   if (!sawEnd) throw new Error('tar archive has no end marker');
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-io-containment-and-transfer/proposal.md`
+- `packages/bizsim-pack/src/lib/case-tar.mjs` (`readTar`)
+- `tests/lib/case/case-export.spec.mjs`

@@ -7,6 +7,7 @@ import { insidePath, assertCaseTarget, assertContainedPath, archivedReplacementH
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { readTextResult } from '../../../packages/bizsim-pack/src/lib/read.mjs';
 import { writeAtomic } from '../../../packages/bizsim-pack/src/lib/write.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -152,6 +153,33 @@ test('assertContainedPath rejects a non-string and a NUL-bearing target', () => 
   assert.throws(() => assertContainedPath(root, 42), /G17|not a path/);
   assert.throws(() => assertContainedPath(root, 'a\0b'), /G17|not a path/);
   assert.doesNotThrow(() => assertContainedPath(root, 'a/b.md'));
+});
+
+test('assertContainedPath blocks POSIX backslash symlinks and external symlinks into the case', () => {
+  const root = scratch();
+  const caseDir = path.join(root, 'case');
+  const outsideSecret = path.join(root, 'secret.txt');
+  const extLink = path.join(root, 'ext-link.md');
+  fs.mkdirSync(caseDir, { recursive: true });
+  fs.writeFileSync(outsideSecret, 'TOP_SECRET\n', 'utf8');
+  fs.writeFileSync(path.join(caseDir, 'RUN.md'), '# RUN\n', 'utf8');
+
+  if (path.sep === '/') {
+    fs.symlinkSync(outsideSecret, path.join(caseDir, 'a\\b.md'));
+    assert.throws(() => assertContainedPath(caseDir, 'a\\b.md'), /\bG18\b/);
+    const leaked = readTextResult(caseDir, 'a\\b.md');
+    assert.equal(leaked.ok, false);
+    assert.equal(leaked.status, 'escaped');
+    assert.match(leaked.error?.message ?? '', /\bG18\b/);
+  }
+
+  fs.symlinkSync(path.join(caseDir, 'RUN.md'), extLink);
+  assert.throws(() => assertContainedPath(caseDir, extLink, { rejectSymlinks: true }), /\bG1[78]\b/);
+  assert.throws(() => assertContainedPath(caseDir, extLink), /\bG1[78]\b/);
+  assert.throws(() => writeAtomic(caseDir, extLink, 'OVERWRITTEN\n', { rejectSymlinks: true }), /\bG1[78]\b/);
+  assert.equal(fs.lstatSync(extLink).isSymbolicLink(), true, 'external symlink must never be overwritten');
+  assert.equal(fs.readFileSync(path.join(caseDir, 'RUN.md'), 'utf8'), '# RUN\n');
+  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('writeAtomic fails cleanly on file root, blocked subdir, and unreadable archive lookup', () => {

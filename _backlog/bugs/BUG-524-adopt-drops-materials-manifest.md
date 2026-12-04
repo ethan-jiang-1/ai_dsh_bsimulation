@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-case-io-containment-and-transfer
 family: none
 ---
 
@@ -47,29 +47,101 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了普通单文件 `bsim init --bp` 案件的 `adopt`，未覆盖 `ingest` + `--inbox` 产生的 `input/materials/manifest.json`。
+`tests/lib/case/adopt.spec.mjs` 仅测试了普通单文件 `bsim init --bp` 案件的 `adopt`，未覆盖 `ingest` + `--inbox` 产生的 `input/materials/manifest.json` 在 `copyCaseInto` 中是否完整保留。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-case-io-containment-and-transfer)
+- 共同契约: 案件目录边界（`paths.mjs`）与迁移/归档导入导出（`case-adopt.mjs` / `case-ops.mjs` / `case-tar.mjs` / `case-export.mjs`）必须一致守住 G17/G18  containment 与路径唯一性，同时仅在根级排除导出 `manifest.json` 而不误伤子路径文件。
+- 同组: BUG-529-paths-g18-backslash-and-external-symlink-bypass, BUG-524-adopt-drops-materials-manifest, BUG-527-import-case-case-insensitive-collision
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/case/adopt.spec.mjs :: copyCaseInto preserves input materials manifest while excluding root manifest json
+- Boundary: copyCaseInto still excludes stray case-root manifest.json and transient lock files
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="copyCaseInto preserves input materials manifest while excluding root manifest json" tests/lib/case/adopt.spec.mjs` -> AssertionError: false !== true
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-524-adopt-drops-materials-manifest`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/case-adopt.mjs
++++ b/packages/bizsim-pack/src/lib/case-adopt.mjs
+@@ -18,16 +18,15 @@ import {
+  * a test can force the failure paths without a permission trick or a platform
+  * assumption.
+  */
+-const EXCLUDED = new Set(['.bsim.lock', 'node_modules', '.git']);
+-const EXCLUDED_REL = new Set(['manifest.json']);
++const EXCLUDED = new Set(['.bsim.lock', 'node_modules', '.git', 'manifest.json']);
+ 
+ export function copyCaseInto(source, target, deps = {}) {
+   if (pathExists(target)) throw new Error(`target already exists: ${target}`);
+   assertNoSymlinks(source, { label: 'adopt source' });
+ 
+-  const before = countRegularTree(source, { excluded: EXCLUDED, excludedRel: EXCLUDED_REL, excludeMatch: isTransientLockName });
++  const before = countRegularTree(source, { excluded: EXCLUDED, excludeMatch: isTransientLockName });
+   withStagedCaseDir({ target, prefix: '.adopt-', deps }, (staging) => {
+-    copyCaseFiltered(source, staging, { excluded: EXCLUDED, excludedRel: EXCLUDED_REL, excludeMatch: isTransientLockName, cp: deps.cp });
++    copyCaseFiltered(source, staging, { excluded: EXCLUDED, excludeMatch: isTransientLockName, cp: deps.cp });
+     const after = countRegularTree(staging);
+     if (after.files !== before.files || after.bytes !== before.bytes) {
+       throw new Error(`copy verification failed (${before.files}/${before.bytes} -> ${after.files}/${after.bytes}); nothing adopted`);
+--- a/packages/bizsim-pack/src/lib/case-ops.mjs
++++ b/packages/bizsim-pack/src/lib/case-ops.mjs
+@@ -60,18 +60,17 @@ export function isTransientLockName(name) {
+ /**
+  * Count regular files and total bytes below `dir`, skipping symlinks and excluded entries.
+  * @param {string} dir
+- * @param {{ excluded?: Set<string>, excludedRel?: Set<string>, excludeMatch?: ((name: string) => boolean) | null }} [options]
++ * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null }} [options]
+  */
+-export function countRegularTree(dir, { excluded = new Set(), excludedRel = new Set(), excludeMatch = null } = {}) {
++export function countRegularTree(dir, { excluded = new Set(), excludeMatch = null } = {}) {
+   let files = 0;
+   let bytes = 0;
+-  const walk = (current, rel = '') => {
++  const walk = (current) => {
+     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+-      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+-      if (excluded.has(entry.name) || excludedRel.has(childRel) || (typeof excludeMatch === 'function' && excludeMatch(entry.name))) continue;
++      if (excluded.has(entry.name) || (typeof excludeMatch === 'function' && excludeMatch(entry.name))) continue;
+       if (entry.isSymbolicLink()) continue;
+       const full = path.join(current, entry.name);
+-      if (entry.isDirectory()) walk(full, childRel);
++      if (entry.isDirectory()) walk(full);
+       else if (entry.isFile()) {
+         files += 1;
+         bytes += fs.statSync(full).size;
+@@ -130,16 +129,15 @@ export function copyCaseTree(source, target, { skipNames = new Set(), skipTmp =
+  * Copy a directory tree through an optional test seam (`cp`).
+  * @param {string} source
+  * @param {string} staging
+- * @param {{ excluded?: Set<string>, excludedRel?: Set<string>, excludeMatch?: ((name: string) => boolean) | null, cp?: typeof fs.cpSync }} [options]
++ * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null, cp?: typeof fs.cpSync }} [options]
+  */
+-export function copyCaseFiltered(source, staging, { excluded = new Set(), excludedRel = new Set(), excludeMatch = null, cp = fs.cpSync } = {}) {
++export function copyCaseFiltered(source, staging, { excluded = new Set(), excludeMatch = null, cp = fs.cpSync } = {}) {
+   cp(source, staging, {
+     recursive: true,
+     filter: (src) => {
+       if (src === source) return true;
+       const base = path.basename(src);
+-      const rel = path.relative(source, src).split(path.sep).join('/');
+-      return !excluded.has(base) && !excludedRel.has(rel) && !(typeof excludeMatch === 'function' && excludeMatch(base));
++      return !excluded.has(base) && !(typeof excludeMatch === 'function' && excludeMatch(base));
+     },
+   });
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-io-containment-and-transfer/proposal.md`
+- `packages/bizsim-pack/src/lib/case-adopt.mjs` (`copyCaseInto`)
+- `packages/bizsim-pack/src/lib/case-ops.mjs` (`countRegularTree`, `copyCaseFiltered`)
+- `tests/lib/case/adopt.spec.mjs`

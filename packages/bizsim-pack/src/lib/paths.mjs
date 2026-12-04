@@ -69,7 +69,8 @@ export function insidePath(parent, child) {
 }
 
 function uncollapsedRelative(raw, resolvedRoot, canonicalRoot) {
-  const normalized = raw.replaceAll('\\', path.sep);
+  // Preserve literal backslashes on POSIX so filenames like `a\b.md` walk as real segments.
+  const normalized = path.sep === '/' ? raw : raw.replaceAll('\\', path.sep);
   if (!path.isAbsolute(normalized)) return normalized;
   if (normalized === resolvedRoot || normalized === canonicalRoot) return '';
   if (normalized.startsWith(`${resolvedRoot}${path.sep}`)) return normalized.slice(resolvedRoot.length + 1);
@@ -136,11 +137,17 @@ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = fals
   const canonicalRoot = canonicalPath(resolvedRoot);
   const raw = String(targetPath ?? '');
   const rawRel = uncollapsedRelative(raw, resolvedRoot, canonicalRoot);
-  const walked = rawRel !== null
-    ? walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory)
-    : null;
   const resolvedTarget = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(resolvedRoot, raw);
-  const canonicalTarget = walked !== null ? canonicalPath(walked) : canonicalPath(resolvedTarget);
+  if (rawRel === null) {
+    const canonicalOutside = canonicalPath(resolvedTarget);
+    const outsideRel = path.relative(canonicalRoot, canonicalOutside);
+    if (rejectSymlinks && (outsideRel === '' || (!outsideRel.startsWith('..') && !path.isAbsolute(outsideRel)))) {
+      throw new GrammarError(RULE.SYMLINK, `${targetPath} crosses an external symlink into ${resolvedRoot}; refusing to write through it`);
+    }
+    throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
+  }
+  const walked = walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory);
+  const canonicalTarget = canonicalPath(walked);
   const rel = path.relative(canonicalRoot, canonicalTarget);
   if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);

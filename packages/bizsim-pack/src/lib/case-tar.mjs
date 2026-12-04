@@ -175,6 +175,7 @@ export function readTar(file) {
   const raw = fs.readFileSync(path.resolve(file));
   if (raw.length > MAX_ARCHIVE_BYTES) throw new Error('archive is too large (1 GiB ceiling)');
   const files = new Map();
+  const seenLower = new Set();
   let offset = 0;
   let sawEnd = false;
   let pendingPath = null;
@@ -207,7 +208,10 @@ export function readTar(file) {
     if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`);
     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`);
     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`);
+    const lower = rel.toLowerCase();
     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`);
+    if (seenLower.has(lower)) throw new Error(`case-insensitive duplicate tar entry: ${rel}`);
+    seenLower.add(lower);
     files.set(rel, Buffer.from(payload));
   }
   if (!sawEnd) throw new Error('tar archive has no end marker');

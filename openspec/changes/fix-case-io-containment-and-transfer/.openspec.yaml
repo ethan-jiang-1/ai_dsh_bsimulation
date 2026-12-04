@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "run/lifecycle::Case operations use contained I/O channels and reject invalid paths"
+  - "run/lifecycle::Export and import transfer verifiable cases without DSH session logs or pointers"
+x-schema-rev: 4

@@ -60,17 +60,18 @@ export function isTransientLockName(name) {
 /**
  * Count regular files and total bytes below `dir`, skipping symlinks and excluded entries.
  * @param {string} dir
- * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null }} [options]
+ * @param {{ excluded?: Set<string>, excludedRel?: Set<string>, excludeMatch?: ((name: string) => boolean) | null }} [options]
  */
-export function countRegularTree(dir, { excluded = new Set(), excludeMatch = null } = {}) {
+export function countRegularTree(dir, { excluded = new Set(), excludedRel = new Set(), excludeMatch = null } = {}) {
   let files = 0;
   let bytes = 0;
-  const walk = (current) => {
+  const walk = (current, rel = '') => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      if (excluded.has(entry.name) || (typeof excludeMatch === 'function' && excludeMatch(entry.name))) continue;
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (excluded.has(entry.name) || excludedRel.has(childRel) || (typeof excludeMatch === 'function' && excludeMatch(entry.name))) continue;
       if (entry.isSymbolicLink()) continue;
       const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
+      if (entry.isDirectory()) walk(full, childRel);
       else if (entry.isFile()) {
         files += 1;
         bytes += fs.statSync(full).size;
@@ -129,15 +130,16 @@ export function copyCaseTree(source, target, { skipNames = new Set(), skipTmp = 
  * Copy a directory tree through an optional test seam (`cp`).
  * @param {string} source
  * @param {string} staging
- * @param {{ excluded?: Set<string>, excludeMatch?: ((name: string) => boolean) | null, cp?: typeof fs.cpSync }} [options]
+ * @param {{ excluded?: Set<string>, excludedRel?: Set<string>, excludeMatch?: ((name: string) => boolean) | null, cp?: typeof fs.cpSync }} [options]
  */
-export function copyCaseFiltered(source, staging, { excluded = new Set(), excludeMatch = null, cp = fs.cpSync } = {}) {
+export function copyCaseFiltered(source, staging, { excluded = new Set(), excludedRel = new Set(), excludeMatch = null, cp = fs.cpSync } = {}) {
   cp(source, staging, {
     recursive: true,
     filter: (src) => {
       if (src === source) return true;
       const base = path.basename(src);
-      return !excluded.has(base) && !(typeof excludeMatch === 'function' && excludeMatch(base));
+      const rel = path.relative(source, src).split(path.sep).join('/');
+      return !excluded.has(base) && !excludedRel.has(rel) && !(typeof excludeMatch === 'function' && excludeMatch(base));
     },
   });
 }

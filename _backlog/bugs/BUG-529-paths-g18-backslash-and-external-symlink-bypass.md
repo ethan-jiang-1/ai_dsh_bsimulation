@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P0
-fix: none
+fix: fix-case-io-containment-and-transfer
 family: none
 ---
 
@@ -49,29 +49,66 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 对 `assertContainedPath` 仅测试了普通 `/` 子路径与直接指向案外的软链，未测试 POSIX 文件名含 `\` 的逃逸软链及指向案内的外部绝对路径软链。
+`tests/lib/run/paths.spec.mjs` 对 `assertContainedPath` 仅测试了普通 `/` 子路径与直接指向案外的软链，未测试 POSIX 文件名含 `\` 的逃逸软链及指向案内的外部绝对路径软链。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-case-io-containment-and-transfer)
+- 共同契约: 案件目录边界（`paths.mjs`）与迁移/归档导入导出（`case-adopt.mjs` / `case-ops.mjs` / `case-tar.mjs` / `case-export.mjs`）必须一致守住 G17/G18 containment 与路径唯一性，同时仅在根级排除导出 `manifest.json` 而不误伤子路径文件。
+- 同组: BUG-529-paths-g18-backslash-and-external-symlink-bypass, BUG-524-adopt-drops-materials-manifest, BUG-527-import-case-case-insensitive-collision
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/run/paths.spec.mjs :: assertContainedPath blocks POSIX backslash symlinks and external symlinks into the case
+- Boundary: intra-case symlinks with rejectSymlinks false and lexical .. normalization within the case still succeed
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="assertContainedPath blocks POSIX backslash symlinks and external symlinks into the case" tests/lib/run/paths.spec.mjs` -> AssertionError: Missing expected exception (/G18/)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-529-paths-g18-backslash-and-external-symlink-bypass`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/paths.mjs
++++ b/packages/bizsim-pack/src/lib/paths.mjs
+@@ -69,8 +69,7 @@ export function insidePath(parent, child) {
+ }
+ 
+ function uncollapsedRelative(raw, resolvedRoot, canonicalRoot) {
+-  // Preserve literal backslashes on POSIX so filenames like `a\b.md` walk as real segments.
+-  const normalized = path.sep === '/' ? raw : raw.replaceAll('\\', path.sep);
++  const normalized = raw.replaceAll('\\', path.sep);
+   if (!path.isAbsolute(normalized)) return normalized;
+   if (normalized === resolvedRoot || normalized === canonicalRoot) return '';
+   if (normalized.startsWith(`${resolvedRoot}${path.sep}`)) return normalized.slice(resolvedRoot.length + 1);
+@@ -137,17 +136,11 @@ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = fals
+   const canonicalRoot = canonicalPath(resolvedRoot);
+   const raw = String(targetPath ?? '');
+   const rawRel = uncollapsedRelative(raw, resolvedRoot, canonicalRoot);
++  const walked = rawRel !== null
++    ? walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory)
++    : null;
+   const resolvedTarget = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(resolvedRoot, raw);
+-  if (rawRel === null) {
+-    const canonicalOutside = canonicalPath(resolvedTarget);
+-    const outsideRel = path.relative(canonicalRoot, canonicalOutside);
+-    if (rejectSymlinks && (outsideRel === '' || (!outsideRel.startsWith('..') && !path.isAbsolute(outsideRel)))) {
+-      throw new GrammarError(RULE.SYMLINK, `${targetPath} crosses an external symlink into ${resolvedRoot}; refusing to write through it`);
+-    }
+-    throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
+-  }
+-  const walked = walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory);
+-  const canonicalTarget = canonicalPath(walked);
++  const canonicalTarget = walked !== null ? canonicalPath(walked) : canonicalPath(resolvedTarget);
+   const rel = path.relative(canonicalRoot, canonicalTarget);
+   if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {
+     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-case-io-containment-and-transfer/proposal.md`
+- `packages/bizsim-pack/src/lib/paths.mjs` (`uncollapsedRelative`, `assertContainedPath`)
+- `tests/lib/run/paths.spec.mjs`

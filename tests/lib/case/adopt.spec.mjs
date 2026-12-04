@@ -96,3 +96,18 @@ test('adopt and export exclude transient lock and reclaim files without failing 
     assert.equal(exported.manifest.files.some((f) => f.path === name), false, `export manifest leaked ${name}`);
   }
 });
+
+test('copyCaseInto preserves input materials manifest while excluding root manifest json', async () => {
+  const { copyCaseInto } = await import(LIB.href);
+  const { source, target } = fixture();
+  const matDir = path.join(source, 'input', 'materials');
+  fs.mkdirSync(matDir, { recursive: true });
+  const matBody = `${JSON.stringify({ schema: 1, mode: 'file', files: [] }, null, 2)}\n`;
+  fs.writeFileSync(path.join(matDir, 'manifest.json'), matBody, 'utf8');
+  fs.writeFileSync(path.join(source, 'manifest.json'), '{"stray":true}\n', 'utf8');
+
+  copyCaseInto(source, target);
+  assert.equal(fs.existsSync(path.join(target, 'input', 'materials', 'manifest.json')), true);
+  assert.equal(fs.readFileSync(path.join(target, 'input', 'materials', 'manifest.json'), 'utf8'), matBody);
+  assert.equal(fs.existsSync(path.join(target, 'manifest.json')), false, 'stray root manifest.json must be excluded');
+});

@@ -615,7 +615,7 @@
     },
     "tests/lib/case/adopt.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
@@ -623,7 +623,7 @@
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
@@ -907,7 +907,7 @@
     },
     "tests/lib/run/paths.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/run/permissions.spec.mjs": {
       "lane": "spec",

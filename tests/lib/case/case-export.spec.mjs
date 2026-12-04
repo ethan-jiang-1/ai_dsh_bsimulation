@@ -302,3 +302,32 @@ test('import rejects invalid state enums and non-case directory names inside a r
   }
 });
 
+test('readTar and importCase reject case-insensitive duplicate entry collisions', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-ci-source.tar');
+  exportCase(runDir, { out });
+  const entries = readTar(out);
+  const manifest = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'));
+  const origState = JSON.parse(entries.get('state.json').toString('utf8'));
+  const evilBuf = Buffer.from(`${JSON.stringify({ ...origState, session_id: 'session-hijack', status: 'accepted_working_view' }, null, 2)}\n`);
+  manifest.files.push({ path: 'STATE.JSON', bytes: evilBuf.length, sha256: sha256(evilBuf) });
+  const evilEntries = [
+    ...([...entries.entries()].filter(([p]) => p !== MANIFEST_NAME).map(([p, d]) => ({ path: p, data: d }))),
+    { path: 'STATE.JSON', data: evilBuf },
+    { path: MANIFEST_NAME, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) },
+  ];
+  const evilTar = path.join(path.dirname(runDir), 'case-ci-collision.tar');
+  writeTar(evilTar, evilEntries);
+
+  assert.throws(() => readTar(evilTar), /case-insensitive|duplicate tar entry/i);
+  const wsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-ci-'));
+  const impTarget = path.join(wsDir, 'ws', 'runs', 'case-imported');
+  fs.mkdirSync(path.dirname(impTarget), { recursive: true });
+  try {
+    assert.throws(() => importCase(evilTar, impTarget), /case-insensitive|duplicate/i);
+    assert.equal(fs.existsSync(impTarget), false, 'colliding archive must never write target case');
+  } finally {
+    fs.rmSync(wsDir, { recursive: true, force: true });
+  }
+});
+
