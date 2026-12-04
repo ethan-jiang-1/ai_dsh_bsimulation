@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
@@ -569,6 +571,45 @@ test('CaseDocActions matches adopted and imported non-case run directories while
       sidebarRight: { openTab: () => {} },
     }));
     assert.ok(tree && findAll(tree, (n) => n.type === 'button').length === 1);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+// BUG-435 regression
+test('ExpertToolCard uses valid DSH ui-primitives icons across all four roles', () => {
+  const iconsSourcePath = path.resolve(process.cwd(), 'vendor/dsh/packages/client/ui-primitives/src/icons/index.tsx');
+  const iconsSource = fs.readFileSync(iconsSourcePath, 'utf8');
+  const exportedIcons = new Set(
+    Array.from(iconsSource.matchAll(/export const (Icon[A-Za-z0-9]+)\b/g), (m) => m[1]),
+  );
+  assert.ok(exportedIcons.size > 20, 'vendor DSH ui-primitives icon index must parse real exported icons');
+
+  const runtime = hooksRuntime();
+  try {
+    const mockPrimitives = {
+      Tag: (props) => runtime.React.createElement('span', { className: 'dsh-tag' }, props.children),
+      StateDot: (props) => runtime.React.createElement('span', { className: 'dsh-dot', 'data-state': props.state }),
+      TextShimmer: (props) => runtime.React.createElement('span', { className: props.className }, props.children),
+    };
+    for (const iconName of exportedIcons) {
+      mockPrimitives[iconName] = (props) => runtime.React.createElement('svg', {
+        'data-dsh-icon': iconName,
+        width: props && props.size,
+      });
+    }
+    createClient(runtime.React, mockPrimitives);
+
+    for (const role of EXPERT_TOOL_NAMES) {
+      const tree = renderFull(runtime.render(ExpertToolCard, {
+        t,
+        toolName: role,
+        block: { call: { args: { description: `Run ${role}` } }, kind: 'text', time: 1200 },
+      }));
+      const iconSvgs = findAll(tree, (n) => n.type === 'svg' && typeof n.props?.['data-dsh-icon'] === 'string');
+      assert.equal(iconSvgs.length, 1, `ExpertToolCard role=${role} must render a valid exported DSH ui-primitives icon`);
+      assert.equal(exportedIcons.has(iconSvgs[0].props['data-dsh-icon']), true);
+    }
   } finally {
     runtime.dispose();
   }

@@ -6144,7 +6144,7 @@ var EXPERT_TOOL_NAMES = [
 ];
 var ROLE_ICONS = {
 	analyst: "IconSearchOutlineRegular",
-	critic: "IconAlertCircleOutlineRegular",
+	critic: "IconWarningOutlineRegular",
 	panelist: "IconUsersOutlineRegular",
 	validator: "IconChecklistOutlineRegular"
 };

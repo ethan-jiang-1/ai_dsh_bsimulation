@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-expert-critic-dsh-icon
 family: none
 ---
 
@@ -30,36 +30,42 @@ Live Expert Room（`tool.call.toolview`）中 `critic` 专家卡片的角色图�
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+`tests/contracts/cockpit-expert-onboarding.spec.mjs` 仅测了 `ExpertToolCard` 文本和按钮逻辑，未校验 `ROLE_ICONS` 与真实 `@deepseek-ai/dsh-client-ui-primitives` 图标导出集合的一致性。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: solo
+- 共同契约: none
+- 同组: none
+- 不并组: BUG-456/457/459: Cases hub/doc-actions 契约家族；BUG-435 属 ExpertToolCard DSH ui-primitives 图标契约
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-expert-onboarding.spec.mjs :: ExpertToolCard uses valid DSH ui-primitives icons across all four roles
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="ExpertToolCard uses valid DSH ui-primitives icons across all four roles" tests/contracts/cockpit-expert-onboarding.spec.mjs` -> AssertionError (`ExpertToolCard role=critic must render a valid exported DSH ui-primitives icon: 0 !== 1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-435`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/packages/bizsim-pack/src/client/surfaces/tool-views.mjs b/packages/bizsim-pack/src/client/surfaces/tool-views.mjs
+--- a/packages/bizsim-pack/src/client/surfaces/tool-views.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/tool-views.mjs
+@@ -11,7 +11,7 @@ export var EXPERT_TOOL_NAMES = ['analyst', 'critic', 'panelist', 'validator'];
+ 
+ var ROLE_ICONS = {
+   analyst: 'IconSearchOutlineRegular',
+-  critic: 'IconWarningOutlineRegular',
++  critic: 'IconAlertCircleOutlineRegular',
+   panelist: 'IconUsersOutlineRegular',
+   validator: 'IconChecklistOutlineRegular',
+ };
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-expert-critic-dsh-icon/`
+- Code: `packages/bizsim-pack/src/client/surfaces/tool-views.mjs`, `packages/bizsim-pack/client/client.js`
+- Tests: `tests/contracts/cockpit-expert-onboarding.spec.mjs`

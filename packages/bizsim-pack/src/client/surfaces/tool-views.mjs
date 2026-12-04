@@ -11,7 +11,7 @@ export var EXPERT_TOOL_NAMES = ['analyst', 'critic', 'panelist', 'validator'];
 
 var ROLE_ICONS = {
   analyst: 'IconSearchOutlineRegular',
-  critic: 'IconAlertCircleOutlineRegular',
+  critic: 'IconWarningOutlineRegular',
   panelist: 'IconUsersOutlineRegular',
   validator: 'IconChecklistOutlineRegular',
 };
