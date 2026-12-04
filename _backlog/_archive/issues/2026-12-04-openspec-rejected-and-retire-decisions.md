@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-04
 type: Task
+review: user
+reviewed: 2026-12-04
+reviewer: human:user
+review_note: User-authorized full owner landing (1/2 + 2/2). AC1: CHARTER.md, AGENTS.md, CONTEXT-MAP.md, docs/README.md, docs/glossary.md, openspec/AGENTS.md, openspec/config.yaml, openspec/policies/simple-reliable-control.md, openspec/schemas/bizsim/schema.yaml, openspec/CAPABILITIES.md, openspec/methods/{issues-to-openspec,bug-fix}.md, _backlog/AGENTS.md, _backlog/issues/README.md, and openspec/rejected/README.md synced; AC2: openspec/rejected/{platform,agent,run,artifacts,cockpit,repo}.md (R-001..R-058, <=14KB each) populated from D1..D153 + retired anti-examples + recent unindexed Alternatives; AC3: retired decisions.md, decision-homes.md, and checks/gates/ledger-routing.mjs with docs/reference/surface-redirects.md, STATUS.md, archive-index.mjs, docs-links.mjs, and checks/terms.mjs updated; AC4: checks/gates/rejected.mjs + 16 negative/edge tests in tests/checks/gates/rejected.test.mjs + openspec validate --all --strict (18/18 PASS); AC5: protected Approval.rejected_impact in checks/gates/openspec.mjs + 470/470 archive audit PASS; AC6: probes/analyze/rejected.mjs (pnpm openspec:rejected) + tools/openspec/new-change.mjs auto-briefing registered under probes/analyze/ (surfaces.md, probes/README.md, probes/analyze/README.md); AC7: tools/backlog/{templates/issue.md,templates/bug.md,move.mjs} advisory + x-schema-rev 4 designRejectedErrors in checks/gates/openspec.mjs & tools/openspec/archive-change.mjs + 10 tests in tests/checks/openspec/rejected-workflow.test.mjs; AC8: pnpm verify -- --strict-warnings (23/23 PASS), pnpm test (235 suites, 2262 cases PASS), pnpm openspec:check, pnpm openspec:audit --strict, openspec validate --all --strict all PASS.
 ---
 
 # Issue: 建立 openspec/rejected 四格单权威护栏并退役 docs/reference/decisions.md
@@ -102,4 +106,4 @@ none: 四格权威边界、目录落点（`openspec/rejected/`）、编号体系
 ## 落地关联
 
 - change: `openspec-rejected-constitution-and-migration` (archived 2026-12-04)
-- change: `openspec-rejected-workflow-guardrails` (proposed)
+- change: `openspec-rejected-workflow-guardrails` (archived 2026-12-04)

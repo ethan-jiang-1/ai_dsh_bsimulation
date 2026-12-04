@@ -4,8 +4,8 @@
 **名头**：回答「研究什么、服务谁、长出了哪些卡、结论是什么、有哪些材料」。材料住在题目录内；
 研究收结、最后一个消费者离开后，整个目录原样迁入 [`_archive/research/`](../_archive/research/README.md)。
 
-非权威。研究只解释、质疑或准备 issue；它不授权实现。当前行为住 `openspec/specs/`，决定住
-change 的 `design.md` 或 `decisions.md` (retired)。状态机见 [_backlog/AGENTS.md](../AGENTS.md)；
+非权威。研究只解释、质疑或准备 issue；它不授权实现。当前行为住 `openspec/specs/`，拒绝路线住
+`openspec/rejected/`，单变更取舍住 `design.md`。状态机见 [_backlog/AGENTS.md](../AGENTS.md)；
 下游生命周期见 [openspec/AGENTS.md](../../openspec/AGENTS.md)。
 
 ## 一个研究题长什么样
@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-04-adr-thickness-and-guardrails/](2026-12-04-adr-thickness-and-guardrails/README.md) | 如何在不破坏单次阅读上限、也不制造双源维护的前提下，确立 `openspec/rejected/` 四格单权威、退役 `decisions.md` (retired)、承接历史决策，并让 `_backlog` 与 `openspec` 事前防错？ | 用户委托 + [2026-12-04-openspec-rejected-and-retire-decisions](../issues/2026-12-04-openspec-rejected-and-retire-decisions.md) | `openspec/` 实测盘点与四格宪法 + 主分析 + 历史挖掘 + 消费面迁移与流程接缝 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
@@ -99,7 +98,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 归档区。`2026-11-26-dsh-native-ux-ui` 与 `2026-11-25-dsh-sandbox-escalation` 也均已于 2026-11-26 定性迁入
 归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡与 `2026-11-29-test-strategy-harness-and-agent-eval` 产出的 3 张治理/评测/代谢卡全部已结归档，两题于 2026-11-29 整目录迁入归档区。`2026-11-28-bizsim-decision-workbench-ux` 的产出卡
 [bizsim-decision-studio-and-native-ux](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
-与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。`2026-12-02-prevention-odds` 的下游 [defect-family-loop](../_archive/issues/2026-12-02-defect-family-loop.md) 与其三件变更（`probe-evidence-rule`、`family-oracle-pilot`、`defect-family-ledger`）均已结并归档，题于 2026-12-03 整目录迁入归档区。引用归档材料不使研究「复活」。活跃题见上表；归档题名见
+与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。`2026-12-02-prevention-odds` 的下游 [defect-family-loop](../_archive/issues/2026-12-02-defect-family-loop.md) 与其三件变更（`probe-evidence-rule`、`family-oracle-pilot`、`defect-family-ledger`）均已结并归档，题于 2026-12-03 整目录迁入归档区。`2026-12-04-adr-thickness-and-guardrails` 的下游 [openspec-rejected-and-retire-decisions](../_archive/issues/2026-12-04-openspec-rejected-and-retire-decisions.md) 与其两件变更（`openspec-rejected-constitution-and-migration`、`openspec-rejected-workflow-guardrails`）均已结并归档，题于 2026-12-04 整目录迁入归档区。引用归档材料不使研究「复活」。活跃题见上表；归档题名见
 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护
