@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to: "run/evidence::Closed runs publish only after present via log or portable receipt"
+x-schema-rev: 4

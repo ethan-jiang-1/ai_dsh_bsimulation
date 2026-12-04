@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-publish-migrated-reconciliation
 family: none
 ---
 
@@ -54,31 +54,114 @@ fs.rmSync(root, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了不带 `--move`（原目录仍存在）或无 `DSH_HOME` 会话日志时的 `publish`，未测试 `--move` 后源目录消失且本机存在会话日志的场景。
+`tests/lib/delivery/publish.spec.mjs` 仅测试了不带 `--move`（原目录仍存在）或无 `DSH_HOME` 会话日志时的 `publish`，未测试 `--move` 后源目录消失且本机存在会话日志的场景。
 
 ## 修复编组
 
-- 编组: cluster
+- 编组: cluster (fix-publish-migrated-reconciliation)
 - 共同契约: `publishRun` 对已迁移案件（`logs/migration.json` `migrated_from`）的对账必须精确匹配 `migrated_from/deliverables/FINAL.md`（不误放行非 FINAL 文件，也不因 `--move` 删除源目录而失败）。
 - 同组: BUG-523-publish-migrated-presented-accepts-non-final-file, BUG-525-publish-fails-after-adopt-move
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/delivery/publish.spec.mjs :: moved case reconciles deliverables FINAL after adopt move removes migrated_from
+- Boundary: unmoved and migrated non-FINAL paths continue to follow exact reconciliation rules
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="moved case reconciles deliverables FINAL after adopt move removes migrated_from" tests/lib/delivery/publish.spec.mjs` -> Error: cannot publish: receipt ... does not reconcile
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-525-publish-fails-after-adopt-move`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/publish.mjs
++++ b/packages/bizsim-pack/src/lib/publish.mjs
+@@ -1,9 +1,10 @@
++import fs from 'node:fs';
+ import path from 'node:path';
+ import { appendCheckLog } from './ledger.mjs';
+ import { finalFile, readJsonObject } from './read.mjs';
+ import { RULE } from './document.mjs';
+ import { assertAgentPack } from './gates/agent-pack.mjs';
+-import { canonicalPath, insidePath } from './paths.mjs';
++import { insidePath } from './paths.mjs';
+ import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
+ import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
+ import { mutateState, readState } from './state.mjs';
+@@ -15,8 +16,25 @@ function fail(runDir, message) {
+   throw new Error(message);
+ }
+ 
++function realpathOrResolve(file) {
++  try {
++    // bizsim-lint-allow no-raw-case-fs: canonicalizes presented event path for receipt reconciliation
++    return fs.realpathSync(file);
++  } catch {
++    return path.resolve(file);
++  }
++}
++
+ function isPresentedFinal(event, finalPath, runDir) {
+-  return String(event?.type) === 'deliverables/presented' && presentedFinal(event, finalPath, runDir);
++  if (String(event?.type) !== 'deliverables/presented') return false;
++  const target = realpathOrResolve(finalPath);
++  // `present` normally records an absolute path; a relative one is relative to
++  // the session cwd, which is the run directory, not this process. The host
++  // stores realpaths, so compare resolved files rather than path strings.
++  const resolve = (file) => realpathOrResolve(path.isAbsolute(file) ? file : path.resolve(runDir, file));
++  const files = event?.data?.files;
++  return Array.isArray(files)
++    && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
+ }
+ 
+ /** @param {string} runDir @param {string} source @param {any} [expected] */
+@@ -49,16 +67,33 @@ function migrationSource(runDir) {
+ 
+ function presentedFinal(event, finalPath, runDir) {
+   const files = Array.isArray(event?.data?.files) ? event.data.files : [];
+-  const resolvedTarget = path.resolve(finalPath);
+-  const canonicalTarget = canonicalPath(resolvedTarget);
+-  const rel = path.relative(path.dirname(path.dirname(resolvedTarget)), resolvedTarget).replaceAll('\\', '/');
++  const target = path.resolve(finalPath);
++  const rel = path.relative(path.dirname(path.dirname(target)), target).replaceAll('\\', '/');
+   const source = migrationSource(runDir);
+-  const migratedTarget = source ? canonicalPath(path.join(source, rel)) : null;
+   return files.some((file) => {
+     const value = typeof file === 'string' ? file : file?.path;
+     if (typeof value !== 'string' || value.trim() === '') return false;
+-    const candidate = canonicalPath(path.isAbsolute(value) ? path.resolve(value) : path.resolve(runDir, value));
+-    if (candidate === canonicalTarget) return true;
+-    return migratedTarget !== null && candidate === migratedTarget;
++    const normalized = value.replaceAll('\\', '/');
++    // A relative event is the current case's own FINAL.
++    if (!path.isAbsolute(value) && normalized === rel) return true;
++    const candidate = path.resolve(value);
++    if (candidate === target) return true;
++    try {
++      // bizsim-lint-allow no-raw-case-fs: compares historical presented path against current FINAL realpath
++      if (fs.realpathSync(candidate) === fs.realpathSync(target)) return true;
++    } catch {
++      /* candidate is gone; the migration record below may still identify it */
++    }
++    if (source) {
++      const candidateCase = path.dirname(path.dirname(candidate));
++      try {
++        // bizsim-lint-allow no-raw-case-fs: compares historical presented case against migrated_from realpath
++        if (fs.realpathSync(candidateCase) === fs.realpathSync(source)) return true;
++      } catch (error) {
++        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
++        throw error;
++      }
++    }
++    return false;
+   });
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-publish-migrated-reconciliation/proposal.md`
+- `packages/bizsim-pack/src/lib/publish.mjs` (`presentedFinal`, `isPresentedFinal`)
+- `tests/lib/delivery/publish.spec.mjs`

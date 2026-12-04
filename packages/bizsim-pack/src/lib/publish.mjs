@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { finalFile, readJsonObject } from './read.mjs';
 import { RULE } from './document.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
-import { insidePath } from './paths.mjs';
+import { canonicalPath, insidePath } from './paths.mjs';
 import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
 import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
@@ -16,25 +15,8 @@ function fail(runDir, message) {
   throw new Error(message);
 }
 
-function realpathOrResolve(file) {
-  try {
-    // bizsim-lint-allow no-raw-case-fs: canonicalizes presented event path for receipt reconciliation
-    return fs.realpathSync(file);
-  } catch {
-    return path.resolve(file);
-  }
-}
-
 function isPresentedFinal(event, finalPath, runDir) {
-  if (String(event?.type) !== 'deliverables/presented') return false;
-  const target = realpathOrResolve(finalPath);
-  // `present` normally records an absolute path; a relative one is relative to
-  // the session cwd, which is the run directory, not this process. The host
-  // stores realpaths, so compare resolved files rather than path strings.
-  const resolve = (file) => realpathOrResolve(path.isAbsolute(file) ? file : path.resolve(runDir, file));
-  const files = event?.data?.files;
-  return Array.isArray(files)
-    && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
+  return String(event?.type) === 'deliverables/presented' && presentedFinal(event, finalPath, runDir);
 }
 
 /** @param {string} runDir @param {string} source @param {any} [expected] */
@@ -67,34 +49,17 @@ function migrationSource(runDir) {
 
 function presentedFinal(event, finalPath, runDir) {
   const files = Array.isArray(event?.data?.files) ? event.data.files : [];
-  const target = path.resolve(finalPath);
-  const rel = path.relative(path.dirname(path.dirname(target)), target).replaceAll('\\', '/');
+  const resolvedTarget = path.resolve(finalPath);
+  const canonicalTarget = canonicalPath(resolvedTarget);
+  const rel = path.relative(path.dirname(path.dirname(resolvedTarget)), resolvedTarget).replaceAll('\\', '/');
   const source = migrationSource(runDir);
+  const migratedTarget = source ? canonicalPath(path.join(source, rel)) : null;
   return files.some((file) => {
     const value = typeof file === 'string' ? file : file?.path;
     if (typeof value !== 'string' || value.trim() === '') return false;
-    const normalized = value.replaceAll('\\', '/');
-    // A relative event is the current case's own FINAL.
-    if (!path.isAbsolute(value) && normalized === rel) return true;
-    const candidate = path.resolve(value);
-    if (candidate === target) return true;
-    try {
-      // bizsim-lint-allow no-raw-case-fs: compares historical presented path against current FINAL realpath
-      if (fs.realpathSync(candidate) === fs.realpathSync(target)) return true;
-    } catch {
-      /* candidate is gone; the migration record below may still identify it */
-    }
-    if (source) {
-      const candidateCase = path.dirname(path.dirname(candidate));
-      try {
-        // bizsim-lint-allow no-raw-case-fs: compares historical presented case against migrated_from realpath
-        if (fs.realpathSync(candidateCase) === fs.realpathSync(source)) return true;
-      } catch (error) {
-        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
-        throw error;
-      }
-    }
-    return false;
+    const candidate = canonicalPath(path.isAbsolute(value) ? path.resolve(value) : path.resolve(runDir, value));
+    if (candidate === canonicalTarget) return true;
+    return migratedTarget !== null && candidate === migratedTarget;
   });
 }
 

@@ -699,7 +699,7 @@
     },
     "tests/lib/delivery/publish.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 26
     },
     "tests/lib/evidence/present-receipt.spec.mjs": {
       "lane": "spec",

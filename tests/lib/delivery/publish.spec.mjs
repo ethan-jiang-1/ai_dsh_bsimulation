@@ -370,3 +370,36 @@ test('G17/G18: publish rejects a cross-workspace receipt or escaping symlink rec
   const home = writeSession(logOnlyOutside, [presentedAt(4, path.join(otherCase, 'deliverables/FINAL.md'))]);
   assert.throws(() => withHome(home, () => publishRun(logOnlyOutside)), /\bG17\b/);
 });
+
+test('moved case rejects non-FINAL presented file under migrated_from', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 11, callId: 'call-11' }));
+  const home = writeSession(runDir, [presentedAt(11, path.join(runDir, 'work/scratch.txt'), 'call-11')]);
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-nonfinal-')), 'case-moved');
+  fs.cpSync(runDir, moved, { recursive: true });
+  fs.writeFileSync(
+    path.join(moved, 'logs/migration.json'),
+    `${JSON.stringify({ schema: 1, migrated_from: runDir }, null, 2)}\n`,
+    'utf8',
+  );
+  assert.throws(() => withHome(home, () => publishRun(moved)), /does not reconcile/);
+  assert.equal(readState(moved).status, 'closed_unpublished');
+  assert.match(checkLog(moved), /\| publish \| FAIL \|/);
+});
+
+test('moved case reconciles deliverables FINAL after adopt move removes migrated_from', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 12, callId: 'call-12' }));
+  const home = writeSession(runDir, [presentedAt(12, path.join(runDir, 'deliverables/FINAL.md'), 'call-12')]);
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-deleted-')), 'case-moved');
+  fs.cpSync(runDir, moved, { recursive: true });
+  fs.writeFileSync(
+    path.join(moved, 'logs/migration.json'),
+    `${JSON.stringify({ schema: 1, migrated_from: runDir }, null, 2)}\n`,
+    'utf8',
+  );
+  fs.rmSync(runDir, { recursive: true, force: true });
+  const state = withHome(home, () => publishRun(moved));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(moved), /\(session log\)/);
+});
