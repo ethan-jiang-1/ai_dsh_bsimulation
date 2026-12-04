@@ -331,7 +331,7 @@ test('ingestToInbox handles multi-file directories safely: converts docs, skips 
   fs.writeFileSync(path.join(folder, '02-deck.pptx'), samplePptxBuffer());
   fs.writeFileSync(path.join(folder, 'sub', '03-notes.md'), '# Channel Strategy\nDirect sales + partner resellers.');
   fs.writeFileSync(path.join(folder, '04-scan.pdf'), buildFlatePdf({ textOps: 'q Q', pages: 2 }));
-  fs.writeFileSync(path.join(folder, '05-model.xlsx'), 'not-standalone');
+  fs.writeFileSync(path.join(folder, '05-diagram.png'), 'not-standalone');
   fs.writeFileSync(path.join(folder, '.DS_Store'), 'junk');
   fs.symlinkSync(secretFile, path.join(folder, 'escape.md'));
 
@@ -830,4 +830,273 @@ test('extractPdfText decodes FlateDecode PNG/TIFF predictors and preserves unmap
   const stmRes = extractPdfText(pdf15);
   assert.equal(stmRes.status, 'ok');
   assert.ok(stmRes.text.includes('Xevenue target is $45M with 72% gross margin.'), stmRes.text);
+});
+
+function sampleXlsxBuffer() {
+  return buildZip([
+    {
+      name: 'xl/workbook.xml',
+      content: `<?xml version="1.0" encoding="UTF-8"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="P&amp;L" sheetId="1" r:id="rId1"/>
+    <sheet name="KPIs" sheetId="2" r:id="rId2"/>
+  </sheets>
+</workbook>`,
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+</Relationships>`,
+    },
+    {
+      name: 'xl/sharedStrings.xml',
+      content: `<?xml version="1.0" encoding="UTF-8"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="3" uniqueCount="3">
+  <si><t>Metric</t></si>
+  <si><t>FY26</t></si>
+  <si><t>Revenue</t><rPh sb="0" eb="2"><t>ignored</t></rPh></si>
+</sst>`,
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content: `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
+    <row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>4200</v></c></row>
+  </sheetData>
+</worksheet>`,
+    },
+    {
+      name: 'xl/worksheets/sheet2.xml',
+      content: `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1"><c r="A1" t="inlineStr"><is><t>GM%</t></is></c><c r="C1"><v>0.72</v></c></row>
+  </sheetData>
+</worksheet>`,
+    },
+  ]);
+}
+
+// BUG-440 regression
+test('extractDocxMarkdown and extractPptxMarkdown do not leak raw XML on self-closing w:t and a:t tags', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p><w:r><w:t xml:space="preserve" /></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>Clean Business Plan</w:t></w:r></w:p>
+        <w:p><w:r><w:t xml:space="preserve">Keep </w:t></w:r><w:r><w:t/></w:r><w:r><w:t>Spaces</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:tc><w:p w:rsidR="1"/><w:p><w:r><w:t xml:space="preserve" /></w:r><w:r><w:t>CellOk</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+      </w:body></w:document>`,
+    },
+  ]);
+  const md = extractDocxMarkdown(docx);
+  assert.doesNotMatch(md, /<\/?w:/);
+  assert.ok(md.includes('Clean Business Plan'), md);
+  assert.ok(md.includes('Keep Spaces'), md);
+  assert.ok(md.includes('| CellOk |'), md);
+
+  const pptx = buildZip([
+    {
+      name: 'ppt/slides/slide1.xml',
+      content: `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t xml:space="preserve" /></a:r><a:r><a:rPr b="1"/><a:t>Real Slide Title</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>
+      </p:sld>`,
+    },
+  ]);
+  const ppt = extractPptxMarkdown(pptx);
+  assert.doesNotMatch(ppt.markdown, /<\/?a:/);
+  assert.ok(ppt.markdown.includes('Real Slide Title'), ppt.markdown);
+});
+
+// BUG-441 regression
+test('extractDocxMarkdown unwraps mc:Choice and drops mc:Fallback inside mc:AlternateContent', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+        <w:body>
+          <mc:AlternateContent>
+            <mc:Choice Requires="wps"><w:p><w:r><w:t>Target ARR $25M</w:t></w:r></w:p></mc:Choice>
+            <mc:Fallback><w:p><w:r><w:t>Target ARR $25M</w:t></w:r></w:p></mc:Fallback>
+          </mc:AlternateContent>
+          <mc:AlternateContent>
+            <mc:Fallback><w:p><w:r><w:t>Fallback Only Note</w:t></w:r></w:p></mc:Fallback>
+          </mc:AlternateContent>
+        </w:body>
+      </w:document>`,
+    },
+  ]);
+  const md = extractDocxMarkdown(docx);
+  assert.equal(md.match(/Target ARR \$25M/g)?.length ?? 0, 1, md);
+  assert.ok(md.includes('Fallback Only Note'), md);
+});
+
+// BUG-449 regression
+test('extractDocxMarkdown excludes tracked w:del and w:moveFrom deletions while keeping w:ins text', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p>
+          <w:r><w:t>Gross margin is </w:t></w:r>
+          <w:del w:id="1"><w:r><w:t>40%</w:t></w:r></w:del>
+          <w:moveFrom w:id="2"><w:r><w:t> OLD-MOVED</w:t></w:r></w:moveFrom>
+          <w:ins w:id="3"><w:r><w:t>65%</w:t></w:r></w:ins>
+        </w:p>
+      </w:body></w:document>`,
+    },
+  ]);
+  const md = extractDocxMarkdown(docx);
+  assert.ok(md.includes('Gross margin is 65%'), md);
+  assert.doesNotMatch(md, /40%|OLD-MOVED/);
+});
+
+// BUG-465 regression
+test('extractPptxMarkdown skips hidden slides marked with show="0" or show="false"', () => {
+  const pptx = buildZip([
+    {
+      name: 'ppt/presentation.xml',
+      content: `<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <p:sldIdLst>
+          <p:sldId id="256" r:id="rId1"/>
+          <p:sldId id="257" r:id="rId2"/>
+          <p:sldId id="258" r:id="rId3"/>
+        </p:sldIdLst>
+      </p:presentation>`,
+    },
+    {
+      name: 'ppt/_rels/presentation.xml.rels',
+      content: `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+        <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+        <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/>
+      </Relationships>`,
+    },
+    {
+      name: 'ppt/slides/slide1.xml',
+      content: `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Visible One</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+    },
+    {
+      name: 'ppt/slides/slide2.xml',
+      content: `<p:sld show="0" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Secret Hidden Draft</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+    },
+    {
+      name: 'ppt/slides/slide3.xml',
+      content: `<p:sld show="false" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Also Hidden</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+    },
+  ]);
+  const ppt = extractPptxMarkdown(pptx);
+  assert.equal(ppt.slideCount, 1);
+  assert.ok(ppt.markdown.includes('Visible One'), ppt.markdown);
+  assert.doesNotMatch(ppt.markdown, /Secret Hidden Draft|Also Hidden/);
+});
+
+// BUG-474 regression
+test('extractDocxMarkdown and extractPptxMarkdown ignore nodes inside XML comments', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <!-- <w:p><w:r><w:t>LEAKED COMMENTED DOCX</w:t></w:r></w:p> -->
+        <w:p><w:r><w:t>Live &lt;!-- escaped --&gt; Body</w:t></w:r></w:p>
+      </w:body></w:document>`,
+    },
+  ]);
+  const md = extractDocxMarkdown(docx);
+  assert.doesNotMatch(md, /LEAKED COMMENTED DOCX/);
+  assert.ok(md.includes('Live <!-- escaped --> Body'), md);
+
+  const pptx = buildZip([
+    {
+      name: 'ppt/slides/slide1.xml',
+      content: `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld>
+        <!-- <a:p><a:r><a:t>LEAKED COMMENTED PPTX</a:t></a:r></a:p> -->
+        <p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Live Slide</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
+    },
+  ]);
+  const ppt = extractPptxMarkdown(pptx);
+  assert.doesNotMatch(ppt.markdown, /LEAKED COMMENTED PPTX/);
+  assert.ok(ppt.markdown.includes('Live Slide'), ppt.markdown);
+});
+
+// BUG-476 regression
+test('extractDocxMarkdown appends user footnotes and endnotes while skipping separator entries', () => {
+  const docx = buildZip([
+    {
+      name: 'word/document.xml',
+      content: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+        <w:p><w:r><w:t>Main Contract Claim</w:t></w:r></w:p>
+      </w:body></w:document>`,
+    },
+    {
+      name: 'word/footnotes.xml',
+      content: `<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:t>SEP-IGNORE</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="1"><w:p><w:r><w:t>Unit economics assume $18 CAC.</w:t></w:r></w:p></w:footnote>
+      </w:footnotes>`,
+    },
+    {
+      name: 'word/endnotes.xml',
+      content: `<w:endnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:endnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:t>CONT-IGNORE</w:t></w:r></w:p></w:endnote>
+        <w:endnote w:id="1"><w:p><w:r><w:t>Audited FY25 Appendix B.</w:t></w:r></w:p></w:endnote>
+      </w:endnotes>`,
+    },
+  ]);
+  const md = extractDocxMarkdown(docx);
+  assert.ok(md.includes('Unit economics assume $18 CAC.'), md);
+  assert.ok(md.includes('Audited FY25 Appendix B.'), md);
+  assert.doesNotMatch(md, /SEP-IGNORE|CONT-IGNORE/);
+});
+
+// BUG-438 regression
+test('ingestToInbox converts Excel spreadsheets inside folders while rejecting standalone Excel files', () => {
+  const root = tempDir();
+  const ws = path.join(root, 'workspace');
+  const folder = path.join(root, 'bp-with-excel');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(folder, { recursive: true });
+  const xlsxPath = path.join(folder, '02-financials.xlsx');
+  fs.writeFileSync(path.join(folder, '01-plan.md'), '# Expansion Plan\nTarget 50 stores in 2026.\n');
+  fs.writeFileSync(xlsxPath, sampleXlsxBuffer());
+  fs.writeFileSync(path.join(folder, '03-metrics.csv'), 'Region,Stores\nEast,30\nSouth,20\n');
+
+  assert.throws(
+    () => ingestToInbox({ workspace: ws, sourcePath: xlsxPath }),
+    (err) => err.code === 'unsupported_standalone_excel',
+  );
+
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder });
+  assert.equal(res.summary.converted, 3);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ws, res.manifestRel), 'utf8'));
+  const xlsxRec = manifest.files.find((f) => f.relPath === '02-financials.xlsx');
+  assert.equal(xlsxRec?.status, 'converted');
+  assert.ok(fs.existsSync(path.join(ws, res.inboxRel, xlsxRec.rawRel)));
+  const extractedXlsx = fs.readFileSync(path.join(ws, res.inboxRel, xlsxRec.extractedRel), 'utf8');
+  assert.ok(extractedXlsx.includes('Revenue') && extractedXlsx.includes('4200'), extractedXlsx);
+  assert.doesNotMatch(extractedXlsx, /ignored/); // <rPh> phonetic furigana excluded
+  const bp = fs.readFileSync(path.join(ws, res.bpRel), 'utf8');
+  assert.ok(bp.includes('02-financials.xlsx') && bp.includes('03-metrics.csv'), bp);
+});
+
+// BUG-446 regression
+test('ingestToInbox does not count unsupported asset files toward maxFiles limit', () => {
+  const root = tempDir();
+  const ws = path.join(root, 'workspace');
+  const folder = path.join(root, 'assets-heavy');
+  fs.mkdirSync(ws, { recursive: true });
+  fs.mkdirSync(path.join(folder, 'images'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'plan.md'), '# Core Plan\nNarrative document.\n');
+  for (let i = 0; i < 12; i += 1) {
+    fs.writeFileSync(path.join(folder, 'images', `shot-${i}.png`), 'PNGDATA');
+  }
+  const res = ingestToInbox({ workspace: ws, sourcePath: folder, limits: { ...INGEST_LIMITS, maxFiles: 3 } });
+  assert.equal(res.summary.converted, 1);
+  assert.equal(res.summary.skipped, 12);
 });

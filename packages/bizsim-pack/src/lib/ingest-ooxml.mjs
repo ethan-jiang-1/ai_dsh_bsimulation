@@ -24,22 +24,126 @@ export function decodeXmlEntities(text) {
   });
 }
 
+function stripXmlComments(xml) {
+  return String(xml ?? '').replace(/<!--[\s\S]*?-->/g, '');
+}
+
+function unwrapAlternateContent(xml) {
+  let result = '';
+  let cursor = 0;
+  const openTag = '<mc:AlternateContent';
+  const closeTag = '</mc:AlternateContent>';
+  while (cursor < xml.length) {
+    const start = xml.indexOf(openTag, cursor);
+    if (start < 0) {
+      result += xml.slice(cursor);
+      break;
+    }
+    const nextChar = xml[start + openTag.length];
+    if (nextChar && !/[\s/>]/.test(nextChar)) {
+      result += xml.slice(cursor, start + openTag.length);
+      cursor = start + openTag.length;
+      continue;
+    }
+    result += xml.slice(cursor, start);
+    const gt = xml.indexOf('>', start);
+    if (gt < 0) {
+      result += xml.slice(start);
+      break;
+    }
+    if (xml[gt - 1] === '/') {
+      cursor = gt + 1;
+      continue;
+    }
+    let depth = 1;
+    let scan = gt + 1;
+    let end = -1;
+    while (scan < xml.length && depth > 0) {
+      const nextOpen = xml.indexOf(openTag, scan);
+      const nextClose = xml.indexOf(closeTag, scan);
+      if (nextClose < 0) break;
+      if (nextOpen >= 0 && nextOpen < nextClose) {
+        const ch = xml[nextOpen + openTag.length];
+        if (!ch || /[\s/>]/.test(ch)) depth += 1;
+        scan = nextOpen + openTag.length;
+      } else {
+        depth -= 1;
+        scan = nextClose + closeTag.length;
+        if (depth === 0) end = scan;
+      }
+    }
+    if (end < 0) {
+      result += xml.slice(start);
+      break;
+    }
+    const inner = xml.slice(gt + 1, end - closeTag.length);
+    const choices = [...inner.matchAll(/<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/g)].map((m) => m[1]);
+    if (choices.length > 0) {
+      result += unwrapAlternateContent(choices.join(''));
+    } else {
+      const fallbacks = [...inner.matchAll(/<mc:Fallback\b[^>]*>([\s\S]*?)<\/mc:Fallback>/g)].map((m) => m[1]);
+      result += unwrapAlternateContent(fallbacks.join(''));
+    }
+    cursor = end;
+  }
+  return result;
+}
+
+const TRACKED_DELETION_TAGS = ['w:del', 'w:moveFrom', 'w:rPrChange', 'w:pPrChange', 'w:tblPrChange', 'w:trPrChange', 'w:tcPrChange', 'w:sectPrChange'];
+
+function stripBalancedTagBlocks(xml, tagName) {
+  const re = new RegExp(`<(\\/?)${tagName}(?=[\\s/>])([^>]*)>`, 'g');
+  let out = '';
+  let depth = 0;
+  let lastKept = 0;
+  let match;
+  while ((match = re.exec(xml))) {
+    const isClose = match[1] === '/';
+    const isSelfClose = !isClose && match[2].trimEnd().endsWith('/');
+    if (isSelfClose) continue;
+    if (!isClose) {
+      if (depth === 0) out += xml.slice(lastKept, match.index);
+      depth += 1;
+    } else if (depth > 0) {
+      depth -= 1;
+      if (depth === 0) lastKept = re.lastIndex;
+    }
+  }
+  out += depth === 0 ? xml.slice(lastKept) : '';
+  return out;
+}
+
+function preprocessDocxXml(xml) {
+  let clean = unwrapAlternateContent(stripXmlComments(xml));
+  for (const tag of TRACKED_DELETION_TAGS) {
+    if (clean.includes(`<${tag}`)) clean = stripBalancedTagBlocks(clean, tag);
+  }
+  return clean;
+}
+
+function preprocessPptxXml(xml) {
+  return unwrapAlternateContent(stripXmlComments(xml));
+}
+
 /**
  * @param {string} xml
  * @param {string} textTag
  * @param {string | null} [breakTag]
  */
 function extractInlineText(xml, textTag, breakTag = null) {
-  const tokenRe = breakTag
-    ? new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>|<${breakTag}(?:\\s[^>]*)?(?:\\/>|>[\\s\\S]*?<\\/${breakTag}>)|<w:tab(?:\\s[^>]*)?\\/>`, 'g')
-    : new RegExp(`<${textTag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${textTag}>`, 'g');
+  const selfCloseText = `<${textTag}(?:\\s[^>]*)?\\/>`;
+  const openCloseText = `<${textTag}(?:\\s[^>]*)?>(?<text>[\\s\\S]*?)<\\/${textTag}>`;
+  const pattern = breakTag
+    ? `${selfCloseText}|${openCloseText}|(?<br><${breakTag}(?:\\s[^>]*)?(?:\\/>|>[\\s\\S]*?<\\/${breakTag}>))|(?<tab><w:tab(?:\\s[^>]*)?\\/>)`
+    : `${selfCloseText}|${openCloseText}`;
+  const tokenRe = new RegExp(pattern, 'g');
   const parts = [];
   for (const match of xml.matchAll(tokenRe)) {
-    if (match[1] !== undefined) {
-      parts.push(decodeXmlEntities(match[1]));
-    } else if (match[0].startsWith('<w:tab')) {
+    if (match.groups?.text !== undefined) {
+      parts.push(decodeXmlEntities(match.groups.text));
+    } else if (match.groups?.tab) {
       parts.push('\t');
-    } else {
+    } else if (match.groups?.br) {
       parts.push('\n');
     }
   }
@@ -158,8 +262,8 @@ function parseDocxTable(tableXml) {
     const rowInner = rowStart >= 0 && rowEnd > rowStart ? rowXml.slice(rowStart + 1, rowEnd) : rowXml;
     const cells = [];
     for (const cellXml of extractBalancedTags(rowInner, 'w:tc')) {
-      const paras = [...cellXml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)]
-        .map((p) => extractInlineText(p[1], 'w:t', 'w:br'))
+      const paras = extractBalancedTags(cellXml, 'w:p')
+        .map((p) => extractInlineText(p, 'w:t', 'w:br'))
         .filter(Boolean);
       cells.push(paras.join(' '));
     }
@@ -168,8 +272,28 @@ function parseDocxTable(tableXml) {
   return renderGfmTable(rows);
 }
 
+function extractDocxNotesSection(entries, entryPath, itemTag, heading) {
+  const buf = entries.get(entryPath);
+  if (!buf) return '';
+  const xml = preprocessDocxXml(buf.toString('utf8'));
+  const noteRe = new RegExp(`<${itemTag}(?:\\s([^>]*))?>([\\s\\S]*?)<\\/${itemTag}>`, 'g');
+  const items = [];
+  for (const match of xml.matchAll(noteRe)) {
+    const attrs = match[1] ?? '';
+    if (/\bw:type=["'](?:separator|continuationSeparator|continuationNotice)["']/i.test(attrs)) continue;
+    const paras = extractBalancedTags(match[2], 'w:p')
+      .map((p) => extractInlineText(p, 'w:t', 'w:br'))
+      .filter(Boolean);
+    const text = paras.join(' ').trim();
+    if (!text) continue;
+    const id = /\bw:id=["']([^"']+)["']/.exec(attrs)?.[1];
+    items.push(id ? `- [^${id}]: ${text}` : `- ${text}`);
+  }
+  return items.length > 0 ? `## ${heading}\n\n${items.join('\n')}` : '';
+}
+
 /**
- * Extract Markdown (headings, paragraphs, and GFM tables) from a `.docx` buffer.
+ * Extract Markdown (headings, paragraphs, footnotes/endnotes, and GFM tables) from a `.docx` buffer.
  * @param {Buffer} buf
  * @returns {string}
  */
@@ -179,7 +303,7 @@ export function extractDocxMarkdown(buf) {
   if (!docBuf) {
     throw Object.assign(new Error('DOCX archive is missing word/document.xml'), { code: 'corrupt_archive' });
   }
-  const xml = docBuf.toString('utf8');
+  const xml = preprocessDocxXml(docBuf.toString('utf8'));
   const bodyMatch = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/.exec(xml);
   const body = bodyMatch ? bodyMatch[1] : xml;
 
@@ -195,6 +319,10 @@ export function extractDocxMarkdown(buf) {
     const level = headingLevelOf(item.xml);
     blocks.push(level > 0 ? `${'#'.repeat(level)} ${text.replace(/\s*\n\s*/g, ' ')}` : text);
   }
+  const footnotes = extractDocxNotesSection(entries, 'word/footnotes.xml', 'w:footnote', 'Footnotes');
+  if (footnotes) blocks.push(footnotes);
+  const endnotes = extractDocxNotesSection(entries, 'word/endnotes.xml', 'w:endnote', 'Endnotes');
+  if (endnotes) blocks.push(endnotes);
   return `${blocks.join('\n\n').trim()}\n`;
 }
 
@@ -215,25 +343,33 @@ function resolveZipRelPath(baseDir, target) {
   return path.posix.normalize(path.posix.join(baseDir, target));
 }
 
+function isHiddenSlideXml(xml) {
+  const sldTag = /<p:sld\b([^>]*)>/i.exec(stripXmlComments(xml));
+  return Boolean(sldTag && /\bshow\s*=\s*["'](?:0|false)["']/i.test(sldTag[1]));
+}
+
 function orderedSlides(entries) {
   const presBuf = entries.get('ppt/presentation.xml');
   const relsBuf = entries.get('ppt/_rels/presentation.xml.rels');
+  let rawSlides = [];
   if (presBuf && relsBuf) {
-    const rels = parseRelsMap(relsBuf.toString('utf8'));
-    const ordered = [];
-    for (const match of presBuf.toString('utf8').matchAll(/<p:sldId\b[^>]*\br:id=["']([^"']+)["']/g)) {
+    const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')));
+    for (const match of stripXmlComments(presBuf.toString('utf8')).matchAll(/<p:sldId\b[^>]*\br:id=["']([^"']+)["']/g)) {
       const rel = rels.get(match[1]);
       if (!rel) continue;
       const target = resolveZipRelPath('ppt', rel.target);
       const slideBuf = entries.get(target);
-      if (slideBuf) ordered.push({ path: target, buf: slideBuf });
+      if (slideBuf) rawSlides.push({ path: target, buf: slideBuf });
     }
-    if (ordered.length > 0) return ordered;
   }
-  return [...entries.entries()]
-    .filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-    .sort(([a], [b]) => Number.parseInt(a.match(/\d+/)?.[0] ?? '0', 10) - Number.parseInt(b.match(/\d+/)?.[0] ?? '0', 10))
-    .map(([slidePath, buf]) => ({ path: slidePath, buf }));
+  if (rawSlides.length === 0) {
+    rawSlides = [...entries.entries()]
+      .filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+      .sort(([a], [b]) => Number.parseInt(a.match(/\d+/)?.[0] ?? '0', 10) - Number.parseInt(b.match(/\d+/)?.[0] ?? '0', 10))
+      .map(([slidePath, buf]) => ({ path: slidePath, buf }));
+  }
+  const visible = rawSlides.filter((s) => !isHiddenSlideXml(s.buf.toString('utf8')));
+  return { rawCount: rawSlides.length, slides: visible };
 }
 
 function extractDrawingTable(tblXml) {
@@ -241,8 +377,8 @@ function extractDrawingTable(tblXml) {
   for (const rowMatch of tblXml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)) {
     const cells = [];
     for (const cellMatch of rowMatch[1].matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)) {
-      const lines = [...cellMatch[1].matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)]
-        .map((p) => extractInlineText(p[1], 'a:t', 'a:br'))
+      const lines = extractBalancedTags(cellMatch[1], 'a:p')
+        .map((p) => extractInlineText(p, 'a:t', 'a:br'))
         .filter(Boolean);
       cells.push(lines.join(' '));
     }
@@ -259,8 +395,8 @@ function extractSlideContent(slideXml) {
     return '';
   });
   const lines = [];
-  for (const para of withoutTables.matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)) {
-    const text = extractInlineText(para[1], 'a:t', 'a:br');
+  for (const para of extractBalancedTags(withoutTables, 'a:p')) {
+    const text = extractInlineText(para, 'a:t', 'a:br');
     if (text) lines.push(text);
   }
   const parts = [];
@@ -273,14 +409,14 @@ function extractSlideNotes(entries, slidePath) {
   const relPath = `ppt/slides/_rels/${path.posix.basename(slidePath)}.rels`;
   const relBuf = entries.get(relPath);
   if (!relBuf) return '';
-  const rels = parseRelsMap(relBuf.toString('utf8'));
+  const rels = parseRelsMap(stripXmlComments(relBuf.toString('utf8')));
   for (const rel of rels.values()) {
     if (!rel.type.includes('notesSlide')) continue;
     const notesPath = resolveZipRelPath('ppt/slides', rel.target);
     const notesBuf = entries.get(notesPath);
     if (!notesBuf) continue;
-    const lines = [...notesBuf.toString('utf8').matchAll(/<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g)]
-      .map((p) => extractInlineText(p[1], 'a:t', 'a:br'))
+    const lines = extractBalancedTags(preprocessPptxXml(notesBuf.toString('utf8')), 'a:p')
+      .map((p) => extractInlineText(p, 'a:t', 'a:br'))
       .filter((line) => line && !/^\d+$/.test(line));
     if (lines.length > 0) return lines.join(' ');
   }
@@ -288,19 +424,19 @@ function extractSlideNotes(entries, slidePath) {
 }
 
 /**
- * Extract Markdown from a `.pptx` buffer in true presentation slide order, with speaker notes.
+ * Extract Markdown from a `.pptx` buffer in true visible presentation slide order, with speaker notes.
  * @param {Buffer} buf
  * @returns {{ markdown: string, slideCount: number }}
  */
 export function extractPptxMarkdown(buf) {
   const entries = readZipEntries(buf);
-  const slides = orderedSlides(entries);
-  if (slides.length === 0) {
+  const { rawCount, slides } = orderedSlides(entries);
+  if (rawCount === 0) {
     throw Object.assign(new Error('PPTX archive contains no readable slides'), { code: 'corrupt_archive' });
   }
   const sections = [];
   for (const [index, slide] of slides.entries()) {
-    const xml = slide.buf.toString('utf8');
+    const xml = preprocessPptxXml(slide.buf.toString('utf8'));
     const body = extractSlideContent(xml);
     const notes = extractSlideNotes(entries, slide.path);
     const parts = [`## Slide ${index + 1}`];
@@ -309,7 +445,138 @@ export function extractPptxMarkdown(buf) {
     sections.push(parts.join('\n\n'));
   }
   return {
-    markdown: `${sections.join('\n\n').trim()}\n`,
+    markdown: sections.length > 0 ? `${sections.join('\n\n').trim()}\n` : '',
     slideCount: slides.length,
+  };
+}
+
+const XLSX_MAX_ROWS = 200;
+const XLSX_MAX_COLS = 64;
+
+function parseSharedStringsXml(xml) {
+  const clean = stripXmlComments(xml);
+  const strings = [];
+  for (const si of clean.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+    const withoutPhonetic = si[1].replace(/<rPh\b[^>]*>[\s\S]*?<\/rPh>/g, '');
+    const parts = [];
+    for (const t of withoutPhonetic.matchAll(/<t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/t>)/g)) {
+      if (t[1] !== undefined) parts.push(decodeXmlEntities(t[1]));
+    }
+    strings.push(parts.join(''));
+  }
+  return strings;
+}
+
+function colIndexFromCellRef(ref) {
+  const letters = /^([A-Za-z]+)/.exec(String(ref ?? ''))?.[1];
+  if (!letters) return -1;
+  let col = 0;
+  for (let i = 0; i < letters.length; i += 1) {
+    col = col * 26 + (letters.toUpperCase().charCodeAt(i) - 64);
+  }
+  return col - 1;
+}
+
+function parseXlsxCellValue(attrs, body, sharedStrings) {
+  const type = /\bt=["']([^"']+)["']/.exec(attrs)?.[1] ?? '';
+  if (type === 'inlineStr') {
+    const parts = [];
+    for (const t of body.matchAll(/<t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/t>)/g)) {
+      if (t[1] !== undefined) parts.push(decodeXmlEntities(t[1]));
+    }
+    return parts.join('');
+  }
+  const v = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body)?.[1];
+  if (v === undefined) {
+    const f = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(body)?.[1];
+    return f ? `=${decodeXmlEntities(f)}` : '';
+  }
+  const decoded = decodeXmlEntities(v);
+  if (type === 's') {
+    const idx = Number.parseInt(decoded, 10);
+    return Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx] : decoded;
+  }
+  if (type === 'b') return decoded === '1' ? 'TRUE' : 'FALSE';
+  return decoded;
+}
+
+function parseXlsxSheetRows(xml, sharedStrings) {
+  const clean = stripXmlComments(xml);
+  const rows = [];
+  let truncated = false;
+  for (const rowMatch of clean.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    if (rows.length >= XLSX_MAX_ROWS) {
+      truncated = true;
+      break;
+    }
+    const row = [];
+    for (const cell of rowMatch[1].matchAll(/<c(?:\s([^>]*))?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = cell[1] ?? '';
+      const body = cell[2] ?? '';
+      if (!body) continue;
+      const ref = /\br=["']([^"']+)["']/.exec(attrs)?.[1];
+      const idx = colIndexFromCellRef(ref);
+      const col = idx >= 0 ? idx : row.length;
+      if (col >= XLSX_MAX_COLS) continue;
+      while (row.length <= col) row.push('');
+      row[col] = parseXlsxCellValue(attrs, body, sharedStrings);
+    }
+    if (row.some((cell) => String(cell).trim() !== '')) rows.push(row);
+  }
+  return { rows, truncated };
+}
+
+function orderedXlsxSheets(entries) {
+  const wbBuf = entries.get('xl/workbook.xml');
+  const relsBuf = entries.get('xl/_rels/workbook.xml.rels');
+  const sheets = [];
+  if (wbBuf && relsBuf) {
+    const rels = parseRelsMap(stripXmlComments(relsBuf.toString('utf8')));
+    for (const m of stripXmlComments(wbBuf.toString('utf8')).matchAll(/<sheet\b([^>]+)\/?>/g)) {
+      const attrs = m[1];
+      const name = decodeXmlEntities(/\bname=["']([^"']+)["']/.exec(attrs)?.[1] ?? `Sheet ${sheets.length + 1}`);
+      const rid = /\br:id=["']([^"']+)["']/.exec(attrs)?.[1];
+      const rel = rid ? rels.get(rid) : null;
+      if (!rel) continue;
+      const target = resolveZipRelPath('xl', rel.target);
+      const buf = entries.get(target);
+      if (buf) sheets.push({ name, buf });
+    }
+  }
+  if (sheets.length === 0) {
+    for (const [entryName, buf] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      if (/^xl\/worksheets\/sheet\d+\.xml$/.test(entryName)) {
+        sheets.push({ name: path.posix.basename(entryName, '.xml'), buf });
+      }
+    }
+  }
+  return sheets;
+}
+
+/**
+ * Extract Markdown tables from a `.xlsx` / `.xlsm` workbook buffer.
+ * @param {Buffer} buf
+ * @returns {{ markdown: string, sheetCount: number }}
+ */
+export function extractXlsxMarkdown(buf) {
+  const entries = readZipEntries(buf);
+  const sheets = orderedXlsxSheets(entries);
+  if (sheets.length === 0) {
+    throw Object.assign(new Error('XLSX archive contains no readable worksheets'), { code: 'corrupt_archive' });
+  }
+  const sstBuf = entries.get('xl/sharedStrings.xml');
+  const sharedStrings = sstBuf ? parseSharedStringsXml(sstBuf.toString('utf8')) : [];
+  const sections = [];
+  for (const sheet of sheets) {
+    const { rows, truncated } = parseXlsxSheetRows(sheet.buf.toString('utf8'), sharedStrings);
+    const table = renderGfmTable(rows);
+    if (!table) continue;
+    const part = [`## Sheet: ${sheet.name}`, '', table];
+    if (truncated) part.push('', `> Truncated to first ${XLSX_MAX_ROWS} rows; full workbook preserved in raw/.`);
+    sections.push(part.join('\n'));
+  }
+  return {
+    markdown: sections.length > 0 ? `${sections.join('\n\n').trim()}\n` : '',
+    sheetCount: sheets.length,
   };
 }

@@ -6,7 +6,7 @@ import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.mjs';
 import { assertWorkspace, runSetDir } from './workspace.mjs';
 import { ensureRunsDir } from './case-create.mjs';
 import { parseJsonObject } from './read.mjs';
-import { extractDocxMarkdown, extractPptxMarkdown } from './ingest-ooxml.mjs';
+import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from './ingest-ooxml.mjs';
 import { extractPdfText } from './ingest-pdf.mjs';
 
 export const STANDALONE_EXTENSIONS = new Set(['.md', '.markdown', '.txt', '.docx', '.pptx', '.pdf']);
@@ -202,11 +202,82 @@ function convertSupportedBuffer(buf, ext, relPath) {
   throw ingestError('unsupported_format', `unsupported file extension: ${ext}`);
 }
 
+function parseDelimitedTextRows(text, delim) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const clean = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"' && field === '') {
+      inQuotes = true;
+    } else if (ch === delim) {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && clean[i + 1] === '\n') i += 1;
+      row.push(field.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      field = '';
+      if (rows.length >= 200) break;
+    } else {
+      field += ch;
+    }
+  }
+  if (rows.length < 200 && (field !== '' || row.length > 0)) {
+    row.push(field.trim());
+    if (row.some((c) => c !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function convertFolderSpreadsheetBuffer(buf, ext, relPath) {
+  if (ext === '.xlsx' || ext === '.xlsm') {
+    const { markdown, sheetCount } = extractXlsxMarkdown(buf);
+    if (markdown.trim().length === 0) {
+      return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: { sheetCount } };
+    }
+    return { status: 'converted', format: ext.slice(1), markdown, meta: { sheetCount } };
+  }
+  if (ext === '.csv' || ext === '.tsv') {
+    const rawText = UTF8_STRICT.decode(buf);
+    const rows = parseDelimitedTextRows(rawText, ext === '.tsv' ? '\t' : ',');
+    if (rows.length === 0) {
+      return { status: 'empty_document', format: ext.slice(1), markdown: '', meta: {} };
+    }
+    const width = Math.min(64, Math.max(...rows.map((r) => r.length)));
+    const pad = (r) => Array.from({ length: width }, (_, idx) => escapeGfmCell(r[idx] ?? '').trim());
+    const lines = [
+      `| ${pad(rows[0]).join(' | ')} |`,
+      `| ${Array.from({ length: width }, () => '---').join(' | ')} |`,
+      ...rows.slice(1).map((r) => `| ${pad(r).join(' | ')} |`),
+    ];
+    return { status: 'converted', format: ext.slice(1), markdown: `# ${path.basename(relPath)}\n\n${lines.join('\n')}\n`, meta: {} };
+  }
+  // Binary spreadsheets (.xls, .xlsb) inside folders: preserve raw copy & emit reference note
+  const note = `# Supporting Spreadsheet: ${relPath}\n\nBinary spreadsheet preserved raw inside \`input/materials/raw/\`.\n`;
+  return { status: 'converted', format: ext.slice(1), markdown: note, meta: { rawOnly: true } };
+}
+
 function scanDirectoryEntries(rootDir, limits) {
   const discovered = [];
   const skipped = [];
-  const maxEntriesVisited = Math.max(limits.maxFiles * 4, 60);
+  const maxEntriesVisited = Math.max(limits.maxFiles * 20, 500);
   let visited = 0;
+  let actionableCount = 0;
   const walk = (dir, relPrefix, depth) => {
     if (depth > MAX_DIR_DEPTH) {
       throw ingestError('directory_too_deep', `folder nesting exceeds maximum depth (${MAX_DIR_DEPTH})`);
@@ -230,10 +301,14 @@ function scanDirectoryEntries(rootDir, limits) {
         continue;
       }
       if (!entry.isFile()) continue;
-      if (discovered.length >= limits.maxFiles) {
-        throw ingestError('file_limit_exceeded', `folder contains more than ${limits.maxFiles} files; narrow the folder to the core business materials`);
+      const cls = classifyExtension(path.extname(entry.name));
+      if (cls.kind === 'supported' || cls.kind === 'excel') {
+        if (actionableCount >= limits.maxFiles) {
+          throw ingestError('file_limit_exceeded', `folder contains more than ${limits.maxFiles} files; narrow the folder to the core business materials`);
+        }
+        actionableCount += 1;
       }
-      discovered.push({ abs, rel });
+      discovered.push({ abs, rel, cls });
     }
   };
   walk(rootDir, '', 0);
@@ -355,12 +430,13 @@ function processDirectory(source, inboxDir, limits) {
   const warnings = [];
   let totalBytes = 0;
   let scannedCount = 0;
+  let narrativeCount = 0;
   let skippedCount = skipped.length;
   let seq = 0;
 
   for (const item of discovered) {
-    const cls = classifyExtension(path.extname(item.rel));
-    if (cls.kind !== 'supported') {
+    const cls = item.cls ?? classifyExtension(path.extname(item.rel));
+    if (cls.kind !== 'supported' && cls.kind !== 'excel') {
       skippedCount += 1;
       const reason = cls.kind === 'legacy_office' ? 'unsupported_legacy_office' : 'unsupported_format';
       files.push({ relPath: item.rel, format: cls.ext.slice(1) || 'unknown', status: 'skipped', reason });
@@ -380,7 +456,9 @@ function processDirectory(source, inboxDir, limits) {
     const buf = fs.readFileSync(item.abs);
     let converted;
     try {
-      converted = convertSupportedBuffer(buf, cls.ext, item.rel);
+      converted = cls.kind === 'excel'
+        ? convertFolderSpreadsheetBuffer(buf, cls.ext, item.rel)
+        : convertSupportedBuffer(buf, cls.ext, item.rel);
     } catch (error) {
       skippedCount += 1;
       const reason = error?.code ?? 'convert_error';
@@ -400,6 +478,7 @@ function processDirectory(source, inboxDir, limits) {
       warnings.push(`Skipped ${item.rel} (${converted.status})`);
       continue;
     }
+    if (cls.kind === 'supported') narrativeCount += 1;
     seq += 1;
     const prefix = String(seq).padStart(2, '0');
     const stem = sanitizeStem(item.rel);
@@ -423,7 +502,7 @@ function processDirectory(source, inboxDir, limits) {
     convertedItems.push({ ...record, markdown: converted.markdown });
   }
 
-  if (convertedItems.length === 0) {
+  if (narrativeCount === 0) {
     if (scannedCount > 0) {
       throw ingestError('all_scanned_pdf', 'folder contains only scanned PDFs with no extractable text layer; run OCR or export text PDFs first', { files, warnings });
     }
