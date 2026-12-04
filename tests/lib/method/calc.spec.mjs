@@ -243,3 +243,32 @@ test('computeMetric catches prefixed-currency scales, compound rate scales, and 
     10,
   );
 });
+
+test('computeMetric rejects scaled count inputs and non-monthly ltv arpu units', () => {
+  assert.throws(
+    () => computeMetric('calc.human_efficiency.v1', { revenue: 200000000, headcount: 8 }, { inputUnits: { revenue: 'CNY', headcount: '万人' } }),
+    /base unit|scale|headcount/i,
+  );
+  assert.throws(
+    () => computeMetric('calc.revenue.v1', { customers: 5, arpu: 10 }, { inputUnits: { customers: 'K users', arpu: 'EUR' } }),
+    /base unit|scale|customers/i,
+  );
+  assert.throws(
+    () => computeMetric('calc.cac.v1', { spend: 1000, customers: 2 }, { inputUnits: { spend: 'EUR', customers: 'thousand customers' } }),
+    /base unit|scale|customers/i,
+  );
+  assert.throws(
+    () => computeMetric('calc.ltv.v1', { arpu: 120, margin: 0.5, lifetime_months: 24 }, { inputUnits: { arpu: 'EUR/year', margin: 'ratio', lifetime_months: 'months' } }),
+    /monthly/i,
+  );
+
+  // Boundary: base count units and monthly/periodless EUR arpu pass cleanly.
+  assert.equal(
+    computeMetric('calc.ltv.v1', { arpu: 100, margin: 0.5, lifetime_months: 24 }, { inputUnits: { arpu: 'EUR/month', margin: 'ratio', lifetime_months: 'months' } }).value,
+    1200,
+  );
+  assert.equal(
+    computeMetric('calc.cac.v1', { spend: 1000, customers: 20 }, { inputUnits: { spend: 'EUR', customers: 'users' } }).value,
+    50,
+  );
+});

@@ -93,6 +93,12 @@ const MONETARY_BASE_PIN = {
   'calc.ltv.v1': ['arpu', 'EUR'],
 };
 
+const COUNT_BASE_PIN = {
+  'calc.human_efficiency.v1': 'headcount',
+  'calc.revenue.v1': 'customers',
+  'calc.cac.v1': 'customers',
+};
+
 function parseUnitSpec(raw) {
   const text = typeof raw === 'string' ? raw.trim() : '';
   if (!text) return { raw: '', currency: null, scale: 'base', period: null };
@@ -137,12 +143,24 @@ export function validateMetricUnits(formulaRef, inputUnits) {
     return;
   }
   const pinned = MONETARY_BASE_PIN[formulaRef];
-  if (!pinned) return;
-  const [param, expectedCurrency] = pinned;
-  const spec = parseUnitSpec(inputUnits[param]);
-  if (!spec.raw) return;
-  if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
-    throw new Error(`${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`);
+  if (pinned) {
+    const [param, expectedCurrency] = pinned;
+    const spec = parseUnitSpec(inputUnits[param]);
+    if (spec.raw) {
+      if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
+        throw new Error(`${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`);
+      }
+      if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
+        throw new Error(`${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`);
+      }
+    }
+  }
+  const countParam = COUNT_BASE_PIN[formulaRef];
+  if (countParam) {
+    const countSpec = parseUnitSpec(inputUnits[countParam]);
+    if (countSpec.raw && countSpec.scale !== 'base') {
+      throw new Error(`${formulaRef} requires ${countParam} in base units without magnitude scaling (got "${countSpec.raw}")`);
+    }
   }
 }
 

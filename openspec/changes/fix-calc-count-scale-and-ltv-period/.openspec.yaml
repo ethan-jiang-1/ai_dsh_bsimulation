@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to: "artifacts/scenarios::Derived metrics use a registered formula"
+x-schema-rev: 4

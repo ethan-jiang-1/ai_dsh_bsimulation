@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-calc-count-scale-and-ltv-period
 family: none
 ---
 
@@ -34,7 +34,7 @@ console.log("ltv with EUR/year + months:", computeMetric("calc.ltv.v1", { arpu: 
 
 ## 本该红的检查
 
-`tests/` 仅测试了货币字段（`revenue`、`arpu`、`spend`、`cash`/`monthly_burn`）的单位量级校验，未覆盖计数参数缩放及 `calc.ltv.v1` `arpu` 周期一致性。
+`tests/lib/method/calc.spec.mjs` 仅测试了货币字段（`revenue`、`arpu`、`spend`、`cash`/`monthly_burn`）的单位量级校验，未覆盖计数参数（`headcount`、`customers`）缩放与 `calc.ltv.v1` `arpu` 周期一致性。
 
 ## 修复编组
 
@@ -43,20 +43,66 @@ console.log("ltv with EUR/year + months:", computeMetric("calc.ltv.v1", { arpu: 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/method/calc.spec.mjs :: computeMetric rejects scaled count inputs and non-monthly ltv arpu units
+- Boundary: unscaled count units (people, users, 人) and monthly or periodless EUR arpu inputs continue computing cleanly
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="computeMetric rejects scaled count inputs and non-monthly ltv arpu units" tests/lib/method/calc.spec.mjs` -> AssertionError: Missing expected exception
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-531-calc-misses-count-scale-and-ltv-period`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/calc.mjs
++++ b/packages/bizsim-pack/src/lib/calc.mjs
+@@ -93,12 +93,6 @@ const MONETARY_BASE_PIN = {
+   'calc.ltv.v1': ['arpu', 'EUR'],
+ };
+ 
+-const COUNT_BASE_PIN = {
+-  'calc.human_efficiency.v1': 'headcount',
+-  'calc.revenue.v1': 'customers',
+-  'calc.cac.v1': 'customers',
+-};
+-
+ function parseUnitSpec(raw) {
+   const text = typeof raw === 'string' ? raw.trim() : '';
+   if (!text) return { raw: '', currency: null, scale: 'base', period: null };
+@@ -143,23 +137,11 @@ export function validateMetricUnits(formulaRef, inputUnits) {
+     return;
+   }
+   const pinned = MONETARY_BASE_PIN[formulaRef];
+-  if (pinned) {
+-    const [param, expectedCurrency] = pinned;
+-    const spec = parseUnitSpec(inputUnits[param]);
+-    if (spec.raw) {
+-      if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
+-        throw new Error(`${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`);
+-      }
+-      if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
+-        throw new Error(`${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`);
+-      }
+-    }
+-  }
+-  const countParam = COUNT_BASE_PIN[formulaRef];
+-  if (countParam) {
+-    const countSpec = parseUnitSpec(inputUnits[countParam]);
+-    if (countSpec.raw && countSpec.scale !== 'base') {
+-      throw new Error(`${formulaRef} requires ${countParam} in base units without magnitude scaling (got "${countSpec.raw}")`);
+-    }
++  if (!pinned) return;
++  const [param, expectedCurrency] = pinned;
++  const spec = parseUnitSpec(inputUnits[param]);
++  if (!spec.raw) return;
++  if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
++    throw new Error(`${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`);
+   }
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-calc-count-scale-and-ltv-period/proposal.md`
+- `packages/bizsim-pack/src/lib/calc.mjs` (`COUNT_BASE_PIN`, `validateMetricUnits`)
+- `tests/lib/method/calc.spec.mjs`

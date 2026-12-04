@@ -843,7 +843,7 @@
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
-      "tests": 13
+      "tests": 14
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
