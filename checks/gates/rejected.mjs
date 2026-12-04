@@ -321,7 +321,7 @@ export function mentionsChangeId(text, changeId) {
   const datePart = datedPrefix ? `(?:${escapeRegExp(datedPrefix)})?` : '(?:\\d{4}-\\d{2}-\\d{2}-)?';
   const token = `${datePart}${escapeRegExp(bare)}`;
   const pathForm = new RegExp(`(?:^|[^A-Za-z0-9_-])(?:changes|archive)/${token}(?:/|(?![A-Za-z0-9_-]|\\.[A-Za-z0-9]))`);
-  const bareForm = new RegExp(`(?:^|(?<![A-Za-z0-9_./-]))${token}(?![A-Za-z0-9_./-])`);
+  const bareForm = new RegExp(`(?:^|(?<![A-Za-z0-9_./-]))${token}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])`);
   const src = String(text ?? '');
   return pathForm.test(src) || bareForm.test(src);
 }

@@ -365,6 +365,8 @@ test('mentionsChangeId enforces whole-token boundaries without matching prefixes
   assert.equal(mentionsChangeId('`cockpit/ui/spec.md`', '2026-10-22-cockpit'), false);
   assert.equal(mentionsChangeId('`2026-12-04-my-change.MD`', 'my-change'), false);
   assert.equal(mentionsChangeId('openspec/changes/archive/2026-10-22-cockpit/proposal.md', '2026-10-22-cockpit'), true);
+  assert.equal(mentionsChangeId('superseded by 2026-12-04-my-change.', 'my-change'), true);
+  assert.equal(mentionsChangeId('Origin: 2026-12-04-my-change.', '2026-12-04-my-change'), true);
 });
 
 test('placeholder detection rejects CJK, ellipsis, angle-bracket, and backticked placeholders', () => {

@@ -39,7 +39,7 @@ test('the distribution spec forbids a floor-only range', () => {
   assert.doesNotMatch(
     block,
     /SHALL NOT declare\s+an upper bound|floor alone/i,
-    'the requirement must not reintroduce the floor-only direction D98 amended',
+    'the requirement must not reintroduce the floor-only direction R-012 retired',
   );
   assert.match(block, /upper bound/i, 'the requirement must still state the upper bound');
 });

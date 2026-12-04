@@ -294,7 +294,7 @@ try {
   // Open the sidebar and its session list. Clicking the session row restores
   // its conversation and the Chat/Trajectory/Decision tabs without a model.
   // `--no-session-click` uses the session the page already created and made
-  // active (the D90 live shape), for a fixture that cannot carry an agent.
+  // active (the R-020 workspace-bound live shape), for a fixture that cannot carry an agent.
   if (!skipSessionClick) {
     await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['Search sessions', '搜索会话'].includes(x.getAttribute('aria-label'))); if (b) b.click(); return true; })()`);
     await sleep(1000);
@@ -333,7 +333,7 @@ try {
     await sleep(2500);
   }
 
-  // A D90 page session is created on the project and binds the run as its
+  // A workspace-bound page session (R-020) is created on the project and binds the run as its
   // working directory. A fixture session cannot carry that live binding, so
   // bind the recent live session(s) through the host route before opening the
   // Decision tab. This is fixture plumbing, not product state.

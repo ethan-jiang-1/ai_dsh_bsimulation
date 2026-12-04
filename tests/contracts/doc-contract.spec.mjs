@@ -262,7 +262,7 @@ test('the entry chain keeps its disclosure budget', () => {
     // matches checks/gates/process.mjs. Compress before raising again.
     'AGENTS.md': 100,
     'README.md': 130,
-    // CHARTER grew by the test-lane invariant (§11, D133), compressed to five
+    // CHARTER grew by the test-lane invariant (§11, R-052), compressed to five
     // lines; compress before raising again.
     'CHARTER.md': 135,
     'CONTEXT-MAP.md': 80,

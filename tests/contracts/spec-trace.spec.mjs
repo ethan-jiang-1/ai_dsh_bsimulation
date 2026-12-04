@@ -202,7 +202,7 @@ test('every live spec lives under a nested 5-domain capability and run-protocol-
   assert.equal(
     fs.existsSync(path.join(root, 'docs/reference/run-protocol-map.md')),
     false,
-    'docs/reference/run-protocol-map.md was retired when run-protocol decomposed into nested specs (D150)',
+    'docs/reference/run-protocol-map.md was retired when run-protocol decomposed into nested specs (R-048)',
   );
 });
 

@@ -55,7 +55,7 @@ export const PACK_META_FILES = new Set([
   'packages/bizsim-pack/src/lib/pack-id.mjs',
 ]);
 
-/** Reviewed structural exceptions. Empty by contract (D139). */
+/** Reviewed structural exceptions. Empty by contract (R-024). */
 export const ALLOW = {};
 
 const FS_METHODS = new Set([

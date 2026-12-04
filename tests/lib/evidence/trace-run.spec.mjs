@@ -77,6 +77,6 @@ test('findWorkspaceSessions sees modern project-workspace sessions and skips ano
   assert.deepEqual(
     sessions.map((session) => session.id).sort(),
     ['session-modern-0001', 'session-unbound-0002'],
-    'a D90 session has cwd = project workspace; another run\'s session must not appear',
+    'a workspace-bound session (R-020) has cwd = project workspace; another run\'s session must not appear',
   );
 });

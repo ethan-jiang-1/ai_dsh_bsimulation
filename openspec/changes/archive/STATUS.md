@@ -238,16 +238,17 @@ future cleanup may relabel them, but must keep them discoverable.
 - `2026-10-27-portable-present-evidence` — receipt fields and moved-case rationale.
 - `2026-10-29-new-simulation-entry` + `2026-10-30-case-entry-integrity` — the create-route contract.
 - `2026-10-30-bizsim-question-checkpoints` — which H0/Basis/H2 clauses it rewrote.
-- `2026-10-30-bizsim-candidate-pev` — the confirmed-set, per-candidate PEV history, retry cap, and aggregate gate (D85).
+- `2026-10-30-bizsim-candidate-pev` — the confirmed-set, per-candidate PEV history, retry cap, and aggregate gate ([R-023](../../rejected/run.md#r-023)).
 - `2026-10-28-executive-cockpit` — why the process tab hides gate detail.
-- `2026-10-25-cockpit-surface` — token-only stylesheet rule (D57).
+- `2026-10-25-cockpit-surface` — token-only stylesheet rule ([R-042](../../rejected/cockpit.md#r-042)).
 - `2026-10-22-host-boundary-vendor-mode` — why the old “no submodule” rule was removed.
 - `2026-10-26-pack-conformance` — the DSH FAQ 24 conformance lines.
 
-## Current-spec debt (resolved 2026-11-30, D150)
+## Current-spec debt (resolved 2026-11-30, R-048)
 
 The historical merge debt previously listed here was settled in full by the
-2026-11-30 Controlled Rebaseline (D150), which rebaselined `openspec/specs/` from
+2026-11-30 Controlled Rebaseline (`2026-11-30-openspec-specs-controlled-rebaseline`,
+[R-048](../../rejected/repo.md#r-048)), which rebaselined `openspec/specs/` from
 13 flat directories (327 requirements) to 5 domains / 17 nested capabilities
 (138 requirements, zero legacy ratchets, `v0..v6` dead clauses and 7 non-product
 requirements removed):

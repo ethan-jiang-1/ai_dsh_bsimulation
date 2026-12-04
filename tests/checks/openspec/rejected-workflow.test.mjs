@@ -261,6 +261,18 @@ test('enforcingArchive blocks Promote: yes without promoted entry and Supersedes
     /openspec\/rejected\/agent\.md has no Active R-NNN citing my-change/i,
   );
 
+  // Nested parentheses inside Promote: yes <route> pass while comma bypasses & unbalanced parens fail.
+  const nestedParens = '# Design\n\n## Context\n\n- Checked rejected: R-001\n\n## Alternatives\n\n- Promote to openspec/rejected/: yes (cockpit: modal (shadow state)); yes (agent: shell (bash))\n';
+  assert.deepEqual(
+    designRejectedErrors(rootMissingPromote, nestedParens, { changeId: 'np', revision: 4, seam: 'ui', skipSpecs: false }),
+    [],
+  );
+  const commaBypass = '# Design\n\n## Context\n\n- Checked rejected: R-001\n\n## Alternatives\n\n- Promote to openspec/rejected/: yes (cockpit: route A), yes (BOGUS: route B)\n';
+  assert.match(
+    designRejectedErrors(rootMissingPromote, commaBypass, { changeId: 'cb', revision: 4, seam: 'ui', skipSpecs: false }).join('; '),
+    /must be `yes \(<domain>: <route>\)`/i,
+  );
+
   // Backtick-wrapped values and range bounds.
   const backtickValid = '# Design\n\n## Context\n\n- Checked rejected: `none: checked cockpit`\n- Supersedes: `none`\n\n## Alternatives\n\n- Promote to openspec/rejected/: `no (local only)`\n';
   assert.deepEqual(
@@ -554,9 +566,26 @@ test('protected Approval.rejected_impact accepts backticked/multi supersedes and
   write(root, 'openspec/changes/reopen/tasks.md', '# Tasks\n\n- [ ] 1.1 test\n\n## Delivery Record\n\n- 外部行为: none\n- 影响面: `checks/gates/openspec.mjs`\n- 验收面: L0\n- 证据等级: deterministic test\n- 失败类: rule drift\n- 选层理由: unit\n- 台阶: n/a\n- 实际跑了什么: test\n- 证据坐标: test\n- 先红检查: test\n- 未执行的检查: none\n\n## Deviation Register\n\n- none: ok\n');
   assert.deepEqual(checkChangeShape(root, dir), []);
 
-  // Multi-ID backticked supersedes in rejected_impact also passes.
+  // Multi-ID backticked supersedes in rejected_impact passes when all tombstones belong to this change and design.md agrees.
+  const cockpitTwo = fs.readFileSync(path.join(root, 'openspec/rejected/cockpit.md'), 'utf8')
+    .replace('2026-11-01-x', '2026-12-05-reopen');
+  fs.writeFileSync(path.join(root, 'openspec/rejected/cockpit.md'), cockpitTwo, 'utf8');
   const propMulti = fs.readFileSync(path.join(dir, 'proposal.md'), 'utf8')
     .replace('- rejected_impact: R-001', '- rejected_impact: `supersedes R-001, R-002`');
   fs.writeFileSync(path.join(dir, 'proposal.md'), propMulti, 'utf8');
+  // Missing R-002 from design.md Supersedes must fail closed on revision 4.
+  assert.match(
+    checkChangeShape(root, dir).join('; '),
+    /Approval\.rejected_impact declares supersedes R-002, but design\.md ## Context omits `Supersedes: R-002`/,
+  );
+  const designBoth = fs.readFileSync(path.join(dir, 'design.md'), 'utf8')
+    .replace('- Supersedes: R-001', '- Supersedes: R-001, R-002');
+  fs.writeFileSync(path.join(dir, 'design.md'), designBoth, 'utf8');
   assert.deepEqual(checkChangeShape(root, dir), []);
+
+  // Reopening an R-NNN whose tombstone belongs to a different change fails closed on revision 4.
+  const cockpitForeign = fs.readFileSync(path.join(root, 'openspec/rejected/cockpit.md'), 'utf8')
+    .replace('| <a id="r-002"></a>R-002 | Old form | superseded by `2026-12-05-reopen`: unified entry |', '| <a id="r-002"></a>R-002 | Old form | superseded by `2026-11-01-other`: unified entry |');
+  fs.writeFileSync(path.join(root, 'openspec/rejected/cockpit.md'), cockpitForeign, 'utf8');
+  assert.match(checkChangeShape(root, dir).join('; '), /Approval\.rejected_impact supersedes R-002.*another change/i);
 });

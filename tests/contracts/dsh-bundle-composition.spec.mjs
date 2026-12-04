@@ -138,7 +138,7 @@ test('the composed BizSim profile defaults the ui-chat work-details mode to comp
   assert.deepEqual(warnings, []);
   const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
 
-  // D151: like the locale base, the bundle declares the business-reader default
+  // R-005 (platform/host-boundary): like the locale base, the bundle declares the business-reader default
   // through the ui-chat row Config; the row itself stays enabled.
   const chat = byId.get('ui-chat');
   assert.ok(chat, 'upstream ui-chat row must exist');

@@ -13,7 +13,7 @@ test('the bundle sets a Chinese locale base that a profile or user preference ov
   assert.match(
     patch,
     /^- id: locale\n  name: '@deepseek-ai\/dsh-client-locale'\n  config:\n    preference: zh$/m,
-    'the bundle must set the Chinese base (D117); a profile or user preference wins',
+    'the bundle must set the Chinese base (R-005); a profile or user preference wins',
   );
   assert.doesNotMatch(patch, /\bsetLocale\b/, 'the base is a default, not a forced locale');
 });

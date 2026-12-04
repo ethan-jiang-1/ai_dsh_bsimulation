@@ -8,7 +8,7 @@ import { projectionState } from '../../packages/bizsim-pack/src/client/helpers.m
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const BUNDLE = path.join(ROOT, 'packages/bizsim-pack/client/client.js');
 
-/** Onboarding picker contract (originally D88; first-screen form superseded by D145). */
+/** Onboarding picker contract (unified intake entry, R-039). */
 test('onboarding reuses the DSH picker and cancels without writing', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /uiWorkspace\.pickDirectory\(\)/, 'the picker must be the DSH one');

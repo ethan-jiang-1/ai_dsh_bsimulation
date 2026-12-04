@@ -236,11 +236,11 @@ process.exit(result.status ?? 1);
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'standalone profile');
-  // D117: a profile with no locale preference gets the Chinese bundle base.
+  // R-005 (platform/host-boundary): a profile with no locale preference gets the Chinese bundle base.
   if (!/preference:\s*'?zh'?\b/.test(config)) {
     throw new Error('standalone profile did not get the Chinese locale base');
   }
-  // D151: a profile with no work-details choice gets the compact bundle base.
+  // R-005 (platform/host-boundary): a profile with no work-details choice gets the compact bundle base.
   if (!/transcriptView:\s*'?compact'?\b/.test(config)) {
     throw new Error('standalone profile did not get the compact work-details base');
   }
@@ -297,7 +297,7 @@ function sharedSmoke(tarball) {
   if (rowBlock(config, 'locale') !== rowBlock(before, 'locale')) {
     throw new Error('shared install changed the locale row');
   }
-  // D151: a user's work-details choice (profile patch) survives the pack's compact base.
+  // R-005 (platform/host-boundary): a user's work-details choice (profile patch) survives the pack's compact base.
   if (rowBlock(config, 'ui-chat') !== rowBlock(before, 'ui-chat') || !rowBlock(config, 'ui-chat').includes('transcriptView: detailed')) {
     throw new Error('shared install overrode the user work-details choice');
   }

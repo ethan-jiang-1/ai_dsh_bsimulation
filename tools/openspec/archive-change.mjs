@@ -23,6 +23,7 @@ import {
   conformsToErrors,
   designRejectedErrors,
   impactReconciliationErrors,
+  proposalDeclaredSupersedes,
   resolveChangeModifiedFiles,
   resolveCli,
   skipSpecsRuntimeErrors,
@@ -191,6 +192,7 @@ export function closeout(root, {
       changeClass,
       skipSpecs: skipSpecs || /^skip_specs:\s*true/m.test(metaText),
       enforcingArchive: true,
+      proposalSupersededIds: proposalDeclaredSupersedes(proposalText),
     });
     if (rejectedErrors.length > 0) throw new Error(`cannot archive ${id}: ${rejectedErrors.join('; ')}`);
     if ((diffFiles ?? []).some((file) => String(file).startsWith('packages/bizsim-pack/'))) {

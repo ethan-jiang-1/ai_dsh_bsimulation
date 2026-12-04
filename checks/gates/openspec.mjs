@@ -271,7 +271,15 @@ function designDeclaredSupersedes(designText) {
   return new Set(extractRejectedIds(raw, 'design.md Supersedes', dummyErrors).refs);
 }
 
-function rejectedImpactErrors(root, rawValue, designSupersededIds = new Set()) {
+export function proposalDeclaredSupersedes(proposalText) {
+  if (!proposalText) return new Set();
+  const approval = stripComments(section(proposalText, 'Approval') ?? '');
+  const raw = field(approval, 'rejected_impact');
+  if (!raw) return new Set();
+  return extractSupersededIdsFromText(raw);
+}
+
+function rejectedImpactErrors(root, rawValue, designSupersededIds = new Set(), { changeId = '', revision = 1 } = {}) {
   const value = stripBackticks(rawValue);
   if (!value) return ['Approval.rejected_impact is empty; write `R-NNN` (or `supersedes R-NNN`) or `none: <reason>`'];
   if (/^none\b/i.test(value)) {
@@ -291,8 +299,15 @@ function rejectedImpactErrors(root, rawValue, designSupersededIds = new Set()) {
   for (const id of refs) {
     if (!corpus.byId.has(id)) {
       errors.push(`Approval.rejected_impact does not resolve: ${id}`);
-    } else if (!activeIds.has(id) && !supersededDeclared.has(id)) {
-      errors.push(`Approval.rejected_impact cites superseded ${id}; write \`supersedes ${id}\` if reopening`);
+    } else if (!activeIds.has(id)) {
+      if (!supersededDeclared.has(id)) {
+        errors.push(`Approval.rejected_impact cites superseded ${id}; write \`supersedes ${id}\` if reopening`);
+      } else if (revision >= 4 && changeId) {
+        const entry = corpus.byId.get(id);
+        if (!mentionsChangeId(entry?.supersededBy, changeId)) {
+          errors.push(`Approval.rejected_impact supersedes ${id}, which was already superseded by another change (${entry?.supersededBy ?? 'unknown'})`);
+        }
+      }
     }
   }
   return errors;
@@ -370,6 +385,26 @@ function validateSupersedes(supersedesRaw, corpus, activeIds, changeId, enforcin
   return declared;
 }
 
+function parsePromoteYesClause(clause) {
+  const trimmed = String(clause ?? '').trim();
+  const head = /^yes\s*\(/i.exec(trimmed);
+  if (!head || !trimmed.endsWith(')')) return null;
+  let depth = 0;
+  for (let i = head[0].length - 1; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0 && i < trimmed.length - 1) return null;
+    }
+  }
+  if (depth !== 0) return null;
+  const inner = trimmed.slice(head[0].length, -1).trim();
+  const split = /^([A-Za-z0-9-]+)\s*[:：]\s*(.+)$/.exec(inner);
+  if (!split) return null;
+  return { rawDomain: split[1].trim(), domain: split[1].trim().toLowerCase(), route: split[2].trim() };
+}
+
 function validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors) {
   const value = stripBackticks(promoteRaw);
   if (promoteRaw === null || value === '') {
@@ -392,15 +427,14 @@ function validatePromote(promoteRaw, required, corpus, domains, changeId, enforc
   }
   const clauses = value.split(/\s*[;；]\s*(?=yes\s*\()/i);
   for (const clause of clauses) {
-    const yesMatch = /^yes\s*\(\s*([A-Za-z0-9-]+)\s*[:：]\s*([^()]+?)\s*\)$/i.exec(clause.trim());
-    if (!yesMatch) {
+    const parsed = parsePromoteYesClause(clause);
+    if (!parsed) {
       errors.push(`design.md \`Promote to openspec/rejected/:\` must be \`yes (<domain>: <route>)\` or \`no (<reason>)\` (got ${clause.trim()})`);
       continue;
     }
-    const domain = yesMatch[1].trim().toLowerCase();
-    const route = yesMatch[2].trim();
+    const { rawDomain, domain, route } = parsed;
     if (!domains.includes(domain)) {
-      errors.push(`design.md Promote to openspec/rejected/ uses unknown domain '${yesMatch[1].trim()}' (expected one of ${domains.join(', ')})`);
+      errors.push(`design.md Promote to openspec/rejected/ uses unknown domain '${rawDomain}' (expected one of ${domains.join(', ')})`);
       continue;
     }
     if (!route || isPlaceholderValue(route)) {
@@ -431,6 +465,7 @@ export function designRejectedErrors(root, designText, {
   changeClass = null,
   skipSpecs = false,
   enforcingArchive = false,
+  proposalSupersededIds = new Set(),
 } = {}) {
   if (revision < 4) return [];
   const required = !skipSpecs || changeClass === 'protected' || DESIGN_REJECTED_SEAMS.has(String(seam ?? '').trim());
@@ -439,14 +474,23 @@ export function designRejectedErrors(root, designText, {
   const checkedRaw = field(contextBody, 'Checked rejected');
   const supersedesRaw = field(contextBody, 'Supersedes');
   const promoteRaw = field(alternativesBody, 'Promote to openspec/rejected/');
-  if (!required && checkedRaw === null && supersedesRaw === null && promoteRaw === null) return [];
+  const proposalSupersedes = new Set(proposalSupersededIds ?? []);
+  if (!required && checkedRaw === null && supersedesRaw === null && promoteRaw === null && proposalSupersedes.size === 0) return [];
 
   const corpus = loadRejectedCorpus(root);
   const activeIds = new Set(corpus.active.map((item) => item.id));
   const domains = expectedRejectedDomains(root);
   const errors = [];
   const supersededIds = validateSupersedes(supersedesRaw, corpus, activeIds, changeId, enforcingArchive, errors);
-  validateCheckedRejected(checkedRaw, required, corpus, activeIds, supersededIds, errors);
+  for (const id of proposalSupersedes) {
+    if (!supersededIds.has(id)) {
+      errors.push(`Approval.rejected_impact declares supersedes ${id}, but design.md ## Context omits \`Supersedes: ${id}\``);
+      if (enforcingArchive && activeIds.has(id)) {
+        errors.push(`Approval.rejected_impact supersedes ${id}, which is still Active in openspec/rejected/; move it to ## Superseded before archiving`);
+      }
+    }
+  }
+  validateCheckedRejected(checkedRaw, required, corpus, activeIds, new Set([...supersededIds, ...proposalSupersedes]), errors);
   validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors);
   return errors;
 }
@@ -1341,7 +1385,7 @@ export function checkChangeShape(root, changeDir, options = {}) {
     const rejectedImpact = field(approval, 'rejected_impact');
     const designPreviewFile = path.join(changeDir, 'design.md');
     const designPreview = exists(designPreviewFile) ? fs.readFileSync(designPreviewFile, 'utf8') : '';
-    errors.push(...rejectedImpactErrors(root, rejectedImpact, designDeclaredSupersedes(designPreview)));
+    errors.push(...rejectedImpactErrors(root, rejectedImpact, designDeclaredSupersedes(designPreview), { changeId, revision }));
   }
 
   const focus = stripComments(section(proposal, 'Change Focus') ?? '');
@@ -1435,7 +1479,15 @@ export function checkChangeShape(root, changeDir, options = {}) {
       if (section(design, name) === null) errors.push(`design.md missing section: ${name}`);
       else if (!hasContent(design, name)) errors.push(`design.md empty section: ${name}`);
     }
-    for (const error of designRejectedErrors(root, design, { changeId, revision, seam, changeClass, skipSpecs, enforcingArchive: false })) {
+    for (const error of designRejectedErrors(root, design, {
+      changeId,
+      revision,
+      seam,
+      changeClass,
+      skipSpecs,
+      enforcingArchive: false,
+      proposalSupersededIds: proposalDeclaredSupersedes(proposal),
+    })) {
       errors.push(error);
     }
   }
