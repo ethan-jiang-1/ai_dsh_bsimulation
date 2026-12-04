@@ -23,6 +23,11 @@ export const BASELINE_PATHS = {
   complexity: 'checks/quality/complexity-budget.json',
 };
 
+export const NEW_FILE_MAX_UNCOVERED = {
+  host: 8,
+  client: 12,
+};
+
 const RELAX_HINT = 'protected baseline relaxation: revert the loosening or obtain independent review and set BSIM_ALLOW_BASELINE_RELAX="<reason>"';
 
 function readJsonFile(filePath, label) {
@@ -177,9 +182,16 @@ function checkCoverageRelaxation(base, current, errors) {
         errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`);
       }
     }
+    const newFileCap = NEW_FILE_MAX_UNCOVERED[scopeLabel];
     for (const [file, currEntry] of Object.entries(currFiles)) {
-      if (!baseFiles[file] && currEntry?.ignore) {
+      if (Object.hasOwn(baseFiles, file)) continue;
+      if (currEntry?.ignore) {
         errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): new ignore entry added (${RELAX_HINT})`);
+      }
+      if (Number.isInteger(currEntry?.maxUncovered) && currEntry.maxUncovered > newFileCap) {
+        errors.push(
+          `${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): new file maxUncovered (${currEntry.maxUncovered}) exceeds cap ${newFileCap} (${RELAX_HINT})`,
+        );
       }
     }
   }

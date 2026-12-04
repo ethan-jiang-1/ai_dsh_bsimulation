@@ -91,7 +91,7 @@
     },
     "tests/checks/gates/baseline-guard.test.mjs": {
       "lane": "checks",
-      "tests": 6
+      "tests": 7
     },
     "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
@@ -573,6 +573,10 @@
       "lane": "spec",
       "tests": 4
     },
+    "tests/contracts/template-skill-gate-conformance.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/contracts/transcript-detail-default.spec.mjs": {
       "lane": "spec",
       "tests": 3
@@ -679,7 +683,7 @@
     },
     "tests/lib/cockpit/consistency-oracle.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 19
     },
     "tests/lib/cockpit/intake-import.spec.mjs": {
       "lane": "spec",

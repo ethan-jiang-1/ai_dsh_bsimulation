@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   BASELINE_PATHS,
+  NEW_FILE_MAX_UNCOVERED,
   baselineRelaxationProblems,
   checkBaselineGuard,
   staticBaselineProblems,
@@ -163,6 +164,57 @@ test('baselineRelaxationProblems allows tightening across all four baselines', (
   tightened.complexity.max = 35;
   tightened.complexity.allow['packages/bizsim-pack/src/lib/state.mjs::validateState'] = 42;
   assert.deepEqual(baselineRelaxationProblems({ base, current: tightened }), []);
+});
+
+test('baselineRelaxationProblems caps maxUncovered on newly added host and client files', () => {
+  assert.deepEqual(NEW_FILE_MAX_UNCOVERED, { host: 8, client: 12 });
+  const base = sampleBaselines();
+
+  // At-cap new files pass cleanly
+  const atCap = structuredClone(base);
+  atCap.coverage.files['packages/bizsim-pack/src/lib/new-host.mjs'] = { maxUncovered: 8 };
+  atCap.coverage.client.files['packages/bizsim-pack/src/client/new-client.mjs'] = { maxUncovered: 12 };
+  assert.deepEqual(baselineRelaxationProblems({ base, current: atCap }), []);
+
+  // Over-cap new files (host=9, client=13) are rejected
+  const overCap = structuredClone(base);
+  overCap.coverage.files['packages/bizsim-pack/src/lib/over-host.mjs'] = { maxUncovered: 9 };
+  overCap.coverage.client.files['packages/bizsim-pack/src/client/over-client.mjs'] = { maxUncovered: 13 };
+  const errs = baselineRelaxationProblems({ base, current: overCap }).join('\n');
+  assert.match(errs, /over-host\.mjs\): new file maxUncovered \(9\) exceeds cap 8/);
+  assert.match(errs, /over-client\.mjs\): new file maxUncovered \(13\) exceeds cap 12/);
+
+  // Explicit BSIM_ALLOW_BASELINE_RELAX / allowRelax waives the cap with a warning in checkBaselineGuard
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'baseline-guard-new-cap-'));
+  try {
+    const git = (args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: 'pipe' });
+    git(['init']);
+    git(['config', 'user.email', 'test@example.com']);
+    git(['config', 'user.name', 'Test']);
+    for (const [key, rel] of Object.entries(BASELINE_PATHS)) {
+      const abs = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, `${JSON.stringify(base[key], null, 2)}\n`, 'utf8');
+    }
+    git(['add', '-A']);
+    git(['commit', '-m', 'base']);
+
+    fs.writeFileSync(
+      path.join(tmp, BASELINE_PATHS.coverage),
+      `${JSON.stringify(overCap.coverage, null, 2)}\n`,
+      'utf8',
+    );
+    const blocked = checkBaselineGuard(tmp, { baseRef: 'HEAD' });
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.errors.join('\n'), /new file maxUncovered \(9\) exceeds cap 8/);
+    assert.match(blocked.errors.join('\n'), /new file maxUncovered \(13\) exceeds cap 12/);
+
+    const waived = checkBaselineGuard(tmp, { baseRef: 'HEAD', allowRelax: 'approved new parser waiver' });
+    assert.equal(waived.ok, true);
+    assert.match(waived.warnings.join('\n'), /acknowledged \(approved new parser waiver\)/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('checkBaselineGuard compares against git baseRef and supports explicit allowRelax warning', () => {

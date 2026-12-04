@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { comparisonSet, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.mjs';
@@ -104,6 +104,71 @@ function findFailingActivePevLane(runDir, state, members) {
   return null;
 }
 
+const OPTIONAL_DECISION_TYPES = new Set(['research_approve']);
+const MANDATORY_CHECKPOINT_ORDER = [
+  'frame_run',
+  'basis_authorize',
+  'review_route',
+  'candidate_selection',
+  'candidate_disposition',
+];
+
+function checkpointDueReason(runDir, type, allowedPhases) {
+  const latest = latestDecision(runDir, type, allowedPhases);
+  if (!latest) return `unanswered ${type}`;
+  if (type === 'frame_run') {
+    return latest.option === 'revise' ? 'frame_run=revise' : null;
+  }
+  if (type === 'candidate_selection') {
+    return latest.option === 'revise' || latest.option === 'build_alternatives'
+      ? `candidate_selection=${latest.option}`
+      : null;
+  }
+  if (type === 'basis_authorize') {
+    if (latest.option === 'revise') return 'basis_authorize=revise';
+    if (latest.option !== 'approve') return null;
+    const mdPath = path.join(runDir, 'basis/BASIS.md');
+    const jsonPath = path.join(runDir, 'basis/basis.json');
+    if (!fs.existsSync(mdPath) || !fs.existsSync(jsonPath)) return 'missing basis artifact for basis_authorize';
+    const expected = basisDigest(runDir);
+    if (decisionNoteValue(latest.note, 'basis_digest') !== expected) {
+      return 'stale basis_authorize digest';
+    }
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Writer-derived HITL completeness: traverse `DECISION_PHASES` x `DECISION_OPTIONS`
+ * x `decisionRejection` to determine the next mandatory human checkpoint that the
+ * state writer accepts and that no confirmed advancing row satisfies yet.
+ */
+export function expectedPendingHitl(runDir, state) {
+  const phase = String(state?.phase ?? '');
+  const orderedTypes = [
+    ...MANDATORY_CHECKPOINT_ORDER.filter((type) => Object.hasOwn(DECISION_PHASES, type)),
+    ...Object.keys(DECISION_PHASES).filter(
+      (type) => !MANDATORY_CHECKPOINT_ORDER.includes(type) && !OPTIONAL_DECISION_TYPES.has(type),
+    ),
+  ];
+  for (const type of orderedTypes) {
+    const allowedPhases = DECISION_PHASES[type] ?? [];
+    if (!allowedPhases.includes(phase)) continue;
+    // At `candidates`, `candidate_selection` is only optional comparison-set reconfirmation.
+    if (type === 'candidate_selection' && phase === 'candidates') continue;
+    // At `reviewed`, `candidate_selection` belongs exclusively to the `candidates` route.
+    if (type === 'candidate_selection' && phase === 'reviewed') {
+      const route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+      if (route?.option !== 'candidates') continue;
+    }
+    if (writerAccepts(runDir, state, type).length === 0) continue;
+    const reason = checkpointDueReason(runDir, type, allowedPhases);
+    if (reason) return { type, reason };
+  }
+  return null;
+}
+
 /**
  * The oracle: does this projection agree with what the state writer and gates
  * would accept? Exported so its own rules can be tested against known-bad
@@ -155,32 +220,15 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
   if (hitl && hitl.type !== 'blocked' && writerAccepts(runDir, state, hitl.type).length === 0) {
     problems.push(`projection offers hitl.type=${hitl.type} but the writer refuses every option`);
   }
-  // Non-advancing revise or stale basis_digest must not hide a due HITL on an active run.
+  // Writer-derived completeness: every active run with a mandatory writer-acceptable
+  // checkpoint not yet satisfied by a confirmed advancing row must project that HITL.
   if (!['blocked', 'superseded'].includes(status) && !exhausted && phase !== 'closed') {
     try {
-      if (phase === 'intake') {
-        const frame = latestDecision(runDir, 'frame_run', ['intake']);
-        if (frame?.option === 'revise' && hitl?.type !== 'frame_run') {
-          problems.push(`frame_run=revise at intake requires pending frame_run HITL (got ${hitl?.type ?? 'null'})`);
-        }
-      }
-      if (phase === 'basis') {
-        const auth = latestDecision(runDir, 'basis_authorize', ['basis']);
-        if (auth?.option === 'revise' && hitl?.type !== 'basis_authorize') {
-          problems.push(`basis_authorize=revise at basis requires pending basis_authorize HITL (got ${hitl?.type ?? 'null'})`);
-        } else if (auth?.option === 'approve' && hitl?.type !== 'basis_authorize') {
-          const expected = basisDigest(runDir);
-          if (decisionNoteValue(auth.note, 'basis_digest') !== expected) {
-            problems.push(`stale basis_authorize digest at basis requires pending basis_authorize HITL (got ${hitl?.type ?? 'null'})`);
-          }
-        }
-      }
-      if (phase === 'reviewed') {
-        const route = latestDecision(runDir, 'review_route', ['reviewed']);
-        const sel = latestDecision(runDir, 'candidate_selection', ['reviewed']);
-        if (route?.option === 'candidates' && (sel?.option === 'revise' || sel?.option === 'build_alternatives') && hitl?.type !== 'candidate_selection') {
-          problems.push(`candidate_selection=${sel.option} at reviewed requires pending candidate_selection HITL (got ${hitl?.type ?? 'null'})`);
-        }
+      const expected = expectedPendingHitl(runDir, state);
+      if (expected && hitl?.type !== expected.type) {
+        problems.push(
+          `${expected.reason} at ${phase} requires pending ${expected.type} HITL (got ${hitl?.type ?? 'null'})`,
+        );
       }
     } catch {
       /* unreadable ledger/basis is surfaced via projection.errors */

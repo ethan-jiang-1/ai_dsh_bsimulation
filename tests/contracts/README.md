@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Forty-five `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Forty-six `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -62,6 +62,7 @@ policy suites stay under `tests/checks/`.
 | `capability-guide.spec.mjs` | the capability guide exists with its six blocks, stays 1:1 with `openspec/specs/`, and is reachable from the entry chain |
 | `stale-phrases.spec.mjs` | live carriers do not repeat retired phrases |
 | `surface.spec.mjs` | the recorded surface matches the pack the tarball ships |
+| `template-skill-gate-conformance.spec.mjs` | shipped run templates (`ASSESSMENT`, `panel`, `PEV-A`, `CANDIDATE`, `PEV-C`, `FINAL`) pass real `runGate(...)` and `SKILL.md` required columns/paths/order match live gate contracts |
 | `transcript-detail-default.spec.mjs` | the bundle sets a compact work-details base that a profile or user preference overrides |
 
 ## See also

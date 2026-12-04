@@ -62,3 +62,7 @@ type: Task
 - why_this_many: 全部改动属门禁质量护栏、探针 oracle、变异体与契约测试（`skip_specs: true`，不改产品运行时行为），聚焦「新代码覆盖率封顶与双轨/写者一致性」一个内聚质量治理变更。
 - not_split_because: 覆盖率新文件封顶、模板-门禁可执行校验、写者驱动 oracle 与 5 个热点变异体均无外部产品行为 delta，合并为单变更可一次完成基线刷新与审核。
 - landing_order: 1. new-file-coverage-cap-and-dual-track-conformance
+
+## 落地关联
+
+- change: `new-file-coverage-cap-and-dual-track-conformance` (proposed)

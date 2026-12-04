@@ -6,7 +6,9 @@ import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
+import { expectedPendingHitl, judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
+import { writeBasis } from '../../helpers/run.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { BP, ROOT } from '../../helpers/paths.mjs';
 
 function makeRun(name, runType = 'decision_review') {
@@ -175,4 +177,82 @@ test('pendingHitl offers candidate_selection after build_alternatives and oracle
   appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' });
   const selected = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   assert.notEqual(pendingHitl(runDir, selected)?.type, 'candidate_selection');
+});
+
+test('writer-derived oracle completeness flags hidden HITLs across intake, basis, reviewed, and validated phases without false positives', () => {
+  // 1. intake: unanswered frame_run with ask.hitl=null -> flagged
+  const intakeCase = makeRun('case-complete-intake');
+  const intakeState = { ...intakeCase.state, phase: 'intake', status: 'draft_by_agent' };
+  assert.equal(expectedPendingHitl(intakeCase.runDir, intakeState)?.type, 'frame_run');
+  const intakeProblems = oracleProblems(intakeCase.runDir, intakeState, {
+    run: { id: intakeState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(intakeProblems.some((p) => /frame_run/.test(p)), JSON.stringify(intakeProblems));
+
+  // 2. basis: stale basis_digest after basis_authorize=approve -> flagged
+  const basisCase = makeRun('case-complete-basis');
+  writeBasis(basisCase.runDir);
+  const oldDigest = basisDigest(basisCase.runDir);
+  const basisState = { ...basisCase.state, phase: 'basis', status: 'draft_by_agent' };
+  fs.writeFileSync(
+    path.join(basisCase.runDir, 'decisions/DECISIONS.md'),
+    `| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | basis_digest=${oldDigest} |\n`,
+    'utf8',
+  );
+  // Fresh digest -> no due HITL
+  assert.equal(expectedPendingHitl(basisCase.runDir, basisState), null);
+  // Mutate BASIS.md so digest becomes stale -> basis_authorize due again
+  fs.appendFileSync(path.join(basisCase.runDir, 'basis/BASIS.md'), '\n<!-- changed -->\n', 'utf8');
+  assert.equal(expectedPendingHitl(basisCase.runDir, basisState)?.type, 'basis_authorize');
+  const staleBasisProblems = oracleProblems(basisCase.runDir, basisState, {
+    run: { id: basisState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(staleBasisProblems.some((p) => /stale basis_authorize digest/.test(p)), JSON.stringify(staleBasisProblems));
+
+  // 3. reviewed (route=finalize): unanswered candidate_disposition with ask.hitl=null -> flagged
+  const finCase = makeRun('case-complete-finalize');
+  fs.writeFileSync(
+    path.join(finCase.runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-003 | review_route | reviewed | finalize | none | user | confirmed | |\n',
+    'utf8',
+  );
+  assert.equal(expectedPendingHitl(finCase.runDir, finCase.state)?.type, 'candidate_disposition');
+  const finProblems = oracleProblems(finCase.runDir, finCase.state, {
+    run: { id: finCase.state.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(finProblems.some((p) => /candidate_disposition/.test(p)), JSON.stringify(finProblems));
+
+  // 4. candidates phase (active PEV-C work with confirmed set): optional candidate_selection reconfirm is NOT a due HITL
+  const candCase = makeRun('case-complete-candidates');
+  const candState = { ...candCase.state, phase: 'candidates', status: 'draft_by_agent', comparison_round: 1 };
+  fs.writeFileSync(
+    path.join(candCase.runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |\n| DEC-004 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+    'utf8',
+  );
+  assert.equal(expectedPendingHitl(candCase.runDir, candState), null);
+  assert.deepEqual(
+    oracleProblems(candCase.runDir, candState, {
+      run: { id: candState.run_id },
+      ask: { hitl: null },
+      process: { refusals: [] },
+    }),
+    [],
+  );
+
+  // 5. validated phase (candidates route): unanswered candidate_disposition with ask.hitl=null -> flagged
+  const valState = { ...candState, phase: 'validated', status: 'human_review_needed' };
+  assert.equal(expectedPendingHitl(candCase.runDir, valState)?.type, 'candidate_disposition');
+  const valProblems = oracleProblems(candCase.runDir, valState, {
+    run: { id: valState.run_id },
+    ask: { hitl: null },
+    process: { refusals: [] },
+  });
+  assert.ok(valProblems.some((p) => /candidate_disposition/.test(p)), JSON.stringify(valProblems));
 });

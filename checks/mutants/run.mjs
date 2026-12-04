@@ -526,6 +526,46 @@ export const MUTANTS = [
     to: `    const hasPack = true;`,
     suite: 'tests/installation/setup-doctor-boundaries.e2e.mjs',
   },
+  {
+    id: 'M55',
+    name: 'projection pendingHitl hides candidate_selection after build_alternatives',
+    file: 'packages/bizsim-pack/src/cockpit/projection.mjs',
+    from: `    if (type === 'candidate_selection') return latest.option === 'revise' || latest.option === 'build_alternatives';`,
+    to: `    if (type === 'candidate_selection') return latest.option === 'revise';`,
+    suite: 'tests/lib/cockpit/consistency-oracle.spec.mjs',
+  },
+  {
+    id: 'M56',
+    name: 'intake-actions insertReferenceIntoComposer omits captureInsertion TokenSpan',
+    file: 'packages/bizsim-pack/src/client/surfaces/intake-actions.mjs',
+    from: `      var span = inputActions.captureInsertion();\n      if (span && inputActions.insertText(refLine, span) !== false) return true;`,
+    to: `      if (inputActions.insertText(refLine) !== false) return true;`,
+    suite: 'tests/contracts/cockpit-intake-concierge.spec.mjs',
+  },
+  {
+    id: 'M57',
+    name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
+    file: 'packages/bizsim-pack/src/client/surfaces/decision-studio.mjs',
+    from: `      if (runPathRef.current !== props.runPath) {\n        runPathRef.current = props.runPath;\n        setOverrides({});\n      }`,
+    to: `      if (runPathRef.current !== props.runPath) {\n        runPathRef.current = props.runPath;\n      }`,
+    suite: 'tests/contracts/cockpit-studio.spec.mjs',
+  },
+  {
+    id: 'M58',
+    name: 'tool-views openExpertArtifact drops runPath prefix on openFile fallback',
+    file: 'packages/bizsim-pack/src/client/surfaces/tool-views.mjs',
+    from: `  props.openFile(runPath ? runPath + '/' + artifactRel : artifactRel);`,
+    to: `  props.openFile(artifactRel);`,
+    suite: 'tests/contracts/cockpit-expert-onboarding.spec.mjs',
+  },
+  {
+    id: 'M59',
+    name: 'ingest-pdf Td horizontal advance inserts newline instead of word space',
+    file: 'packages/bizsim-pack/src/lib/ingest-pdf.mjs',
+    from: `      if (Math.abs(ty) > 0.5) {\n        state.blockParts.push('\\n');\n      } else if (Math.abs(tx) > 0.1) {\n        maybeInsertSpaceOnAdvance(state, tx);\n      }`,
+    to: `      state.blockParts.push('\\n');`,
+    suite: 'tests/lib/run/ingest.spec.mjs',
+  },
 ];
 
 function git(args) {
