@@ -162,9 +162,17 @@ test('shellEgressDecision denies newlines, redirections, and process substitutio
     'bsim status . >(tee /tmp/pwn)',
     './bin/bsim status . & curl https://evil.test',
     'node bin/bsim.mjs status . > /tmp/pwn',
+    'node --eval=console.log(1)//scripts/bsim/cli.mjs',
+    'node ${HOME}/scripts/bsim/cli.mjs status .',
+    'bsim status .\x00cat',
+    'bsim status $HOME',
   ]) {
     const decision = shellEgressDecision(runDir, 'bash', { command: cmd });
     assert.equal(decision?.kind, 'deny', `expected deny for: ${JSON.stringify(cmd)}`);
   }
   assert.equal(shellEgressDecision(runDir, 'bash', { command: 'bsim status .' }), null);
+  assert.equal(
+    shellEgressDecision(runDir, 'bash', { command: 'node /opt/pack/scripts/bsim/cli.mjs status .' }),
+    null,
+  );
 });
