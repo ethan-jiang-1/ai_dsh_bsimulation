@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:8240e1ca
+review_note: APPROVE by subagent:8240e1ca; AC1: checks/quality/baseline-guard.mjs + tests/checks/gates/baseline-guard.test.mjs; AC2: tests/contracts/template-skill-gate-conformance.spec.mjs; AC3: probes/e2e/consistency.mjs + tests/lib/cockpit/consistency-oracle.spec.mjs; AC4: checks/mutants/run.mjs (M55..M59) + checks/mutants/baseline.json (59/59); AC5: checks/test/suite-census.json + tests/contracts/README.md + tests/contracts/doc-structure.spec.mjs
 ---
 
 # Issue: New-file coverage cap, executable template/skill gate conformance, writer-derived oracle, and blindspot mutants
 
 ## 问题与期望结果
 
-[post-ux-escape-autopsy.md](../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 暴露出四个直接导致高危缺陷在全绿门禁下漏网的校验漏洞：
+[post-ux-escape-autopsy.md](../../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 暴露出四个直接导致高危缺陷在全绿门禁下漏网的校验漏洞：
 
 1. **`baseline-guard.mjs:180-185` 新文件覆盖率零封顶漏洞**：仅拦已有文件放宽 `maxUncovered`，导致新合入的 `ingest-pdf.mjs:108`、`ingest.mjs:57`、`ingest-ooxml.mjs:21`、`intake-actions.mjs:29` 一次性带入 200+ 行未覆盖代码。
 2. **模板/技能与运行态门禁双轨脱节（C6：6 张 P1）**：`BUG-497`/`512`/`513`/`543`/`544`/`545` 反复暴露 `SKILL.md` 与 `scaffold/templates/` 中的列名、必填文件或顺序被 `bsim check` 拒绝，而所有门禁单测都用手写合法夹具。
@@ -65,4 +69,4 @@ type: Task
 
 ## 落地关联
 
-- change: `new-file-coverage-cap-and-dual-track-conformance` (proposed)
+- change: `new-file-coverage-cap-and-dual-track-conformance` (archived 2026-12-05)
