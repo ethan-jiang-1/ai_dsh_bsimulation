@@ -1,9 +1,13 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-expert-critic-dsh-icon
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:1debe3f9-7654-455a-bfba-1d0bfcadc9f2
+review_note: reviewed 270d1e03; backlog:prove-red RED->GREEN passed
 ---
 
 # BUG-435: ExpertToolCard critic role uses nonexistent IconAlertCircleOutlineRegular icon
