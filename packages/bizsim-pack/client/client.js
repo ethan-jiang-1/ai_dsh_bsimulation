@@ -3741,14 +3741,23 @@ function BasisRefChip(props) {
 		fallbackTitle: item ? refId + " · " + text(item.label, "") + " " + text(item.value, "") : refId
 	});
 }
+var EFFECT_MULTIPLIERS = {
+	k: 1e3,
+	m: 1e6,
+	b: 1e9,
+	"万": 1e4,
+	"亿": 1e8
+};
 function parseEffect(raw) {
 	if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
 	if (typeof raw !== "string") return null;
 	var trimmed = raw.trim();
 	if (!trimmed) return null;
-	var match = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, "$1").match(/^([+-]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:%|pp|bp|x|×|k|m|b|\u4e07|\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+	var match = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, "$1").match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143])(?:\u5143)?\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
 	if (!match) return null;
-	var num = Number((match[1] || "") + match[2]);
+	var sign = match[1] === "-" ? "-" : "";
+	var mult = match[3] ? EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1 : 1;
+	var num = Number(sign + match[2]) * mult;
 	return Number.isFinite(num) ? num : null;
 }
 function SensitivityTornado(props) {
@@ -4033,9 +4042,50 @@ function computeWhatIfMetric(formulaRef, values) {
 		decimals: formula.decimals
 	};
 }
+var DRIVER_DOMAIN_RULES = {
+	"calc.revenue.v1:customers": { min: 0 },
+	"calc.revenue.v1:arpu": { min: 0 },
+	"calc.cac.v1:spend": { min: 0 },
+	"calc.cac.v1:customers": {
+		min: 0,
+		strictPositive: true
+	},
+	"calc.ltv.v1:arpu": { min: 0 },
+	"calc.ltv.v1:margin": {
+		min: 0,
+		max: 1
+	},
+	"calc.ltv.v1:lifetime_months": { min: 0 },
+	"calc.runway.v1:cash": { min: 0 },
+	"calc.runway.v1:monthly_burn": {
+		min: 0,
+		strictPositive: true
+	},
+	"calc.human_efficiency.v1:revenue": { min: 0 },
+	"calc.human_efficiency.v1:headcount": {
+		min: 0,
+		strictPositive: true
+	}
+};
+function mergeDomainConstraint(existing, rule) {
+	var next = existing ? {
+		min: existing.min,
+		max: existing.max,
+		strictPositive: existing.strictPositive
+	} : {};
+	if (rule.min !== void 0) next.min = next.min !== void 0 ? Math.max(next.min, rule.min) : rule.min;
+	if (rule.max !== void 0) next.max = next.max !== void 0 ? Math.min(next.max, rule.max) : rule.max;
+	if (rule.strictPositive) next.strictPositive = true;
+	return next;
+}
 function niceStep(base) {
 	var abs = Math.abs(base);
 	if (abs === 0) return 1;
+	if (abs < .05) {
+		var mag = Math.pow(10, Math.floor(Math.log10(abs)) - 1);
+		return abs / mag >= 20 ? Number((mag * 5).toPrecision(1)) : Number(mag.toPrecision(1));
+	}
+	if (abs <= .2) return .01;
 	if (abs <= 2) return .1;
 	if (abs <= 20) return .5;
 	if (abs <= 200) return 5;
@@ -4044,16 +4094,39 @@ function niceStep(base) {
 	if (abs <= 2e5) return 1e3;
 	return 1e4;
 }
-function driverBounds(base) {
+function decimalPlaces(value) {
+	var s = String(value);
+	var expIdx = s.indexOf("e-");
+	if (expIdx >= 0) {
+		var frac = s.slice(0, expIdx).split(".")[1] || "";
+		return Number(s.slice(expIdx + 2)) + frac.length;
+	}
+	var dot = s.indexOf(".");
+	return dot >= 0 ? s.length - dot - 1 : 0;
+}
+function roundCoord(value, step, base) {
+	var dp = Math.min(12, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
+	return Number(value.toFixed(dp));
+}
+function driverBounds(base, domain) {
 	var abs = Math.abs(base);
 	var span = abs > 0 ? abs * .5 : 10;
-	var min = base >= 0 ? Math.max(0, base - span) : base - span;
-	var max = base + span;
 	var step = niceStep(abs);
-	min = Number(min.toFixed(2));
-	max = Number(max.toFixed(2));
-	if (base > 0 && min === 0) min = step < base ? step : Number((base * .1).toFixed(2));
-	if (max <= min) max = min + step * 4;
+	var domainMin = domain && domain.min !== void 0 ? domain.min : 0;
+	var lowLimit = base >= 0 ? domainMin : -Infinity;
+	var highLimit = domain && domain.max !== void 0 ? domain.max : Infinity;
+	var maxDownSteps = Number.isFinite(lowLimit) ? Math.floor((base - lowLimit) / step + 1e-9) : Infinity;
+	if (domain && domain.strictPositive && base > 0 && roundCoord(base - maxDownSteps * step, step, base) <= 0) maxDownSteps = Math.max(0, maxDownSteps - 1);
+	var maxUpSteps = Number.isFinite(highLimit) ? Math.floor((highLimit - base) / step + 1e-9) : Infinity;
+	var kDown = Math.min(Math.floor(span / step + 1e-9), Math.max(0, maxDownSteps));
+	var kUp = Math.min(Math.ceil(span / step), Math.max(0, maxUpSteps));
+	var min = roundCoord(base - kDown * step, step, base);
+	var max = roundCoord(base + kUp * step, step, base);
+	if (base > 0 && domain && domain.strictPositive && min <= 0) min = base;
+	if (max <= min) {
+		var fallbackUp = Number.isFinite(highLimit) ? Math.floor((highLimit - min) / step + 1e-9) : 4;
+		max = roundCoord(min + step * Math.max(1, Math.min(4, fallbackUp)), step, base);
+	}
 	return {
 		min,
 		max,
@@ -4067,6 +4140,15 @@ function extractWhatIfDrivers(studio) {
 	var byId = {};
 	items.forEach(function(item) {
 		if (item && item.id) byId[item.id] = item;
+	});
+	var domainById = {};
+	studio.model.derived.forEach(function(entry) {
+		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		WHAT_IF_FORMULAS[entry.formula_ref].params.forEach(function(p) {
+			var id = entry.inputs[p];
+			var rule = DRIVER_DOMAIN_RULES[entry.formula_ref + ":" + p];
+			if (id && rule) domainById[id] = mergeDomainConstraint(domainById[id], rule);
+		});
 	});
 	var seen = {};
 	var drivers = [];
@@ -4083,7 +4165,7 @@ function extractWhatIfDrivers(studio) {
 			seen[id] = true;
 			var base = Number(numeric[id]);
 			var meta = byId[id] || {};
-			var bounds = driverBounds(base);
+			var bounds = driverBounds(base, domainById[id]);
 			drivers.push({
 				id,
 				param: p,

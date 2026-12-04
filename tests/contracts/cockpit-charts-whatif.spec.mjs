@@ -163,3 +163,124 @@ test('EvidenceCoverageBar and PanelSpectrumMatrix degrade cleanly on empty, part
   const cards = findAll(matrix, (n) => n.props?.className === 'bsim-seat-card');
   assert.equal(cards.length, 2);
 });
+
+// BUG-439 regression
+test('WhatIf driverBounds respects margin <= 1 and strict-positive denominator domains without dropping KPIs', () => {
+  const studio = {
+    basis: {
+      items: [
+        { id: 'B-ARPU', label: 'ARPU', unit: 'EUR' },
+        { id: 'B-MARGIN', label: 'Gross Margin', unit: '' },
+        { id: 'B-LIFE', label: 'Lifetime', unit: 'months' },
+        { id: 'B-CASH', label: 'Cash', unit: 'EUR' },
+        { id: 'B-BURN', label: 'Burn', unit: 'EUR' },
+      ],
+    },
+    model: {
+      numericBasis: { 'B-ARPU': 200, 'B-MARGIN': 0.8, 'B-LIFE': 24, 'B-CASH': 1000, 'B-BURN': 1 },
+      derived: [
+        { metric_id: 'M-LTV', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-ARPU', margin: 'B-MARGIN', lifetime_months: 'B-LIFE' } },
+        { metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-CASH', monthly_burn: 'B-BURN' } },
+      ],
+    },
+  };
+  const drivers = extractWhatIfDrivers(studio);
+  const margin = drivers.find((d) => d.id === 'B-MARGIN');
+  assert.ok(margin, 'margin driver must exist');
+  assert.ok(margin.max <= 1, `margin max must be <= 1 (got ${margin.max})`);
+  assert.ok(margin.min >= 0, `margin min must be >= 0 (got ${margin.min})`);
+  const ltvAtMax = evaluateWhatIf(studio, { 'B-MARGIN': margin.max }).find((m) => m.metric_id === 'M-LTV');
+  assert.ok(ltvAtMax, 'LTV KPI must stay present across full [min, max] margin range');
+  assert.equal(ltvAtMax.currentValue, Number((200 * margin.max * 24).toFixed(2)));
+
+  const burn = drivers.find((d) => d.id === 'B-BURN');
+  assert.ok(burn && burn.min > 0, `strict-positive burn denominator min must be > 0 (got ${burn?.min})`);
+  const runwayAtMin = evaluateWhatIf(studio, { 'B-BURN': burn.min }).find((m) => m.metric_id === 'M-RUNWAY');
+  assert.ok(runwayAtMin, 'Runway KPI must stay present at min burn');
+});
+
+// BUG-469 regression
+test('WhatIf driverBounds aligns min and max on an exact step grid containing base', () => {
+  const studio = {
+    basis: {
+      items: [
+        { id: 'B-001', label: 'Opening cash', unit: 'EUR' },
+        { id: 'B-002', label: 'Monthly burn', unit: 'EUR' },
+        { id: 'B-003', label: 'Customers', unit: 'studios' },
+        { id: 'B-004', label: 'Monthly ARPU', unit: 'EUR' },
+        { id: 'B-MARGIN', label: 'Margin', unit: '' },
+        { id: 'B-BURN-TINY1', label: 'Micro burn', unit: 'EUR' },
+        { id: 'B-BURN-TINY5', label: 'Small burn', unit: 'EUR' },
+        { id: 'B-HIGH-PREC', label: 'Fine ARPU', unit: 'EUR' },
+      ],
+    },
+    model: {
+      numericBasis: {
+        'B-001': 600000,
+        'B-002': 45000,
+        'B-003': 120,
+        'B-004': 232,
+        'B-MARGIN': 0.999,
+        'B-BURN-TINY1': 0.001,
+        'B-BURN-TINY5': 0.005,
+        'B-HIGH-PREC': 12.345,
+      },
+      derived: [
+        { metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' } },
+        { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' } },
+        { metric_id: 'M-LTV', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-HIGH-PREC', margin: 'B-MARGIN', lifetime_months: 'B-003' } },
+        { metric_id: 'M-RUNWAY-T1', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-BURN-TINY1' } },
+        { metric_id: 'M-RUNWAY-T5', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-BURN-TINY5' } },
+      ],
+    },
+  };
+  for (const d of extractWhatIfDrivers(studio)) {
+    const baseSteps = (d.base - d.min) / d.step;
+    const maxSteps = (d.max - d.min) / d.step;
+    assert.ok(d.min <= d.base && d.base <= d.max, `driver ${d.id} base=${d.base} outside [${d.min}, ${d.max}]`);
+    assert.ok(
+      Math.abs(baseSteps - Math.round(baseSteps)) < 1e-9,
+      `driver ${d.id} base=${d.base} is off HTML5 step grid (min=${d.min}, step=${d.step}, steps=${baseSteps})`,
+    );
+    assert.ok(
+      Math.abs(maxSteps - Math.round(maxSteps)) < 1e-9,
+      `driver ${d.id} max=${d.max} is off HTML5 step grid (min=${d.min}, step=${d.step}, steps=${maxSteps})`,
+    );
+  }
+  const tinyBurn1 = extractWhatIfDrivers(studio).find((d) => d.id === 'B-BURN-TINY1');
+  const tinyBurn5 = extractWhatIfDrivers(studio).find((d) => d.id === 'B-BURN-TINY5');
+  assert.ok(tinyBurn1 && tinyBurn1.min > 0, `tiny burn 0.001 min must be > 0 (got ${tinyBurn1?.min})`);
+  assert.ok(tinyBurn5 && tinyBurn5.min > 0, `tiny burn 0.005 min must be > 0 (got ${tinyBurn5?.min})`);
+  assert.ok(evaluateWhatIf(studio, { 'B-BURN-TINY1': tinyBurn1.min }).some((m) => m.metric_id === 'M-RUNWAY-T1'));
+});
+
+// BUG-455 regression
+test('parseEffect scales k/M/B/万/亿 magnitude suffixes and supports plus-minus prefix while SensitivityTornado sorts proportionally', () => {
+  assert.equal(parseEffect('+200k'), 200000);
+  assert.equal(parseEffect('+1.5M'), 1500000);
+  assert.equal(parseEffect('-0.8b'), -800000000);
+  assert.equal(parseEffect('¥50万'), 500000);
+  assert.equal(parseEffect('¥2亿'), 200000000);
+  assert.equal(parseEffect('±10%'), 10);
+  assert.equal(parseEffect('+12.5pp'), 12.5);
+  assert.equal(parseEffect('-3.2 months'), -3.2);
+  assert.equal(parseEffect('+10bp'), 10);
+
+  setReact(elementReact);
+  const tree = SensitivityTornado({
+    t,
+    change: [
+      { variable: 'Smaller driver', current: '100', threshold: '150', effect: '+200k', unit: 'EUR', period: '12m' },
+      { variable: 'Larger driver', current: '1M', threshold: '2M', effect: '+1.5M', unit: 'EUR', period: '12m' },
+      { variable: 'Range driver', current: '10%', threshold: '15%', effect: '±10%', unit: '%', period: '12m' },
+    ],
+  });
+  const names = findAll(tree, (n) => n.props?.className === 'bsim-sens-name').map((n) => textOf(n));
+  assert.ok(names[0].includes('Larger driver'), `1.5M must rank first (got order: ${names.join(', ')})`);
+  assert.ok(names[1].includes('Smaller driver'));
+  const uncomputed = findAll(tree, (n) => n.props?.className === 'bsim-sens-uncomputed');
+  assert.equal(uncomputed.length, 0, '±10% must render computed bar rather than not_computed');
+  const bars = findAll(tree, (n) => n.type === 'rect' && n.props?.y === 7 && n.props?.fill && n.props.fill !== 'var(--dsw-alias-border-l1)');
+  assert.equal(bars.length, 3);
+  assert.ok(bars[0].props.width > bars[1].props.width, `1.5M bar (${bars[0].props.width}) must be wider than 200k bar (${bars[1].props.width})`);
+});

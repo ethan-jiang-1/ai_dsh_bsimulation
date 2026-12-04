@@ -90,15 +90,25 @@ export function BasisRefChip(props) {
   });
 }
 
+var EFFECT_MULTIPLIERS = {
+  k: 1e3,
+  m: 1e6,
+  b: 1e9,
+  '\u4e07': 1e4,
+  '\u4ebf': 1e8,
+};
+
 export function parseEffect(raw) {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   if (typeof raw !== 'string') return null;
   var trimmed = raw.trim();
   if (!trimmed) return null;
   var normalized = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, '$1');
-  var match = normalized.match(/^([+-]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:%|pp|bp|x|×|k|m|b|\u4e07|\u4ebf|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+  var match = normalized.match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143])(?:\u5143)?\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
   if (!match) return null;
-  var num = Number((match[1] || '') + match[2]);
+  var sign = match[1] === '-' ? '-' : '';
+  var mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1) : 1;
+  var num = Number(sign + match[2]) * mult;
   return Number.isFinite(num) ? num : null;
 }
 
