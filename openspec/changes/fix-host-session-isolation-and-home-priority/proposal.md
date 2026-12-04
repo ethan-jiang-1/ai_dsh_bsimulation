@@ -30,7 +30,7 @@ Single-run session resolution (`resolveRunForSession`) leaked a case already own
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/lib/session-log.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `checks/test/suite-census.json`
+- Owner files: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/host/session-link.mjs`, `packages/bizsim-pack/src/lib/session-log.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `checks/test/suite-census.json`
 - Compatibility: backward-compatible; unowned single runs continue resolving via `single` fallback and `BSIM_HOME`-only environments keep working.
 - Acceptance: `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/evidence/session-log.spec.mjs`, `tests/installation/home-resolution.spec.mjs`, `pnpm verify:fast`.
 

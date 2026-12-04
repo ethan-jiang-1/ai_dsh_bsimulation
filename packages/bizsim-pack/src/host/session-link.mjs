@@ -86,29 +86,32 @@ export function installSessionLink(ctx) {
       // Skip bare-UUID child subagents and already-linked sessions immediately.
       if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId)) return;
       if (event && typeof event.type === 'string' && !LINK_TRIGGER_EVENTS.has(event.type)) return;
-      caseDir = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) }).run ?? null;
-      if (!caseDir) {
+      const resolved = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) });
+      caseDir = resolved.run ?? null;
+      const candidateDir = caseDir ?? (resolved.runs?.length === 1 ? resolved.runs[0] : null);
+      if (!candidateDir) {
         // The H0 case is created later in this same session. Do not settle:
         // a later event re-resolves the workspace and can link it.
         return;
       }
       const prev = pendingState.get(sessionId);
-      if (prev && prev.caseDir === caseDir && prev.logPath) {
+      if (prev && prev.caseDir === candidateDir && prev.logPath) {
         const cur = statLogFile(prev.logPath);
         if (cur && cur.mtimeMs === prev.mtimeMs && cur.ctimeMs === prev.ctimeMs && cur.size === prev.size) return;
       }
-      const owner = sessionOwnerOf(caseDir);
-      const refusalKey = `${sessionId}\u0000${caseDir}`;
+      const owner = sessionOwnerOf(candidateDir);
+      const refusalKey = `${sessionId}\u0000${candidateDir}`;
       if (owner && owner !== sessionId) {
         // Do not settle the session: a later event may resolve a run created
         // by this session. Only this (session, run) pair is refused, once.
         if (!refused.has(refusalKey)) {
           refused.add(refusalKey);
-          warnRefused(caseDir, owner, sessionId);
+          warnRefused(candidateDir, owner, sessionId);
         }
         return;
       }
       refused.delete(refusalKey);
+      if (!caseDir) return;
       if (remember) {
         linked.add(sessionId);
         claimedKey = sessionId;

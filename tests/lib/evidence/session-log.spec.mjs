@@ -10,6 +10,7 @@ import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.mjs';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -535,6 +536,12 @@ test('DSH_HOME outranks ambient BSIM_HOME across session lookup, pev gate, and t
 
     const diag = diagnoseRun(runDir);
     assert.equal(diag.sessions.length, 2, 'diagnoseRun must load sessions from DSH_HOME when BSIM_HOME is set');
+
+    assert.equal(
+      portableCaseText(runDir, `${activeDshHome}/sessions/${leadId}`),
+      `$DSH_HOME/sessions/${leadId}`,
+      'portableCaseText must prefer DSH_HOME over ambient BSIM_HOME',
+    );
   } finally {
     if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
     if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;

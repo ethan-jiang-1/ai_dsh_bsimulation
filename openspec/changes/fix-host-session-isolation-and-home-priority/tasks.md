@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: Foreign sessions are isolated from owned single-run bundles; active `DSH_HOME` consistently takes precedence over ambient `BSIM_HOME` in session log and trace/PEV lookup.
-- 影响面: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/lib/session-log.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `checks/test/suite-census.json`.
+- 影响面: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/host/session-link.mjs`, `packages/bizsim-pack/src/lib/session-log.mjs`, `packages/bizsim-pack/src/lib/gates/pev.mjs`, `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `checks/test/suite-census.json`.
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: Cross-session HITL/egress leak and split-brain session lookup across `$BSIM_HOME`/`$DSH_HOME`.
