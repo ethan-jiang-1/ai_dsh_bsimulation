@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P1
 fix: fix-hitl-answer-integrity
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5-77f3-46e7-a1d7-a31e67d32016
+review_note: backlog:prove-red BUG-514 RED then GREEN; 49/49 module-surface/hitl/AgentLoop/defensive pass
 ---
 
 # BUG-514: tools/pre-execute allows Lead write to human/ANSWERS.json letting Lead self-approve H0 ask_user_question
