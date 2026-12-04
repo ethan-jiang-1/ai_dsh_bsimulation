@@ -1262,3 +1262,56 @@ test('ingestToInbox and assertContainedInbox cover empty formats, quoted CSV, bi
   fs.writeFileSync(path.join(cur, 'plan.md'), '# Deep');
   assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: deep }), (e) => e.code === 'directory_too_deep');
 });
+
+test('extractPdfText isolates per-page Type0 ToUnicode CMaps from standard Type1 fonts sharing F1', () => {
+  const cmap1 = 'begincmap\n1 beginbfchar\n<0001> <0058>\nendbfchar\nendcmap';
+  const p1 = 'BT /F1 12 Tf <0001> Tj ET';
+  const p2 = 'BT /F1 12 Tf (FY2026 Revenue: $42.5M, Gross Margin: 74% across enterprise accounts) Tj ET';
+  const pdf = Buffer.from([
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >> endobj',
+    '4 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 7 0 R >> >> /Contents 8 0 R >> endobj',
+    '5 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 9 0 R >> endobj',
+    `6 0 obj << /Length ${p1.length} >>\nstream\n${p1}\nendstream\nendobj`,
+    '7 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    `8 0 obj << /Length ${p2.length} >>\nstream\n${p2}\nendstream\nendobj`,
+    `9 0 obj << /Length ${cmap1.length} >>\nstream\n${cmap1}\nendstream\nendobj`,
+    'trailer << /Root 1 0 R >>\n%%EOF',
+  ].join('\n'), 'latin1');
+
+  const out = extractPdfText(pdf);
+  assert.equal(out.status, 'ok');
+  assert.match(out.text, /X/);
+  assert.match(out.text, /FY2026 Revenue: \$42\.5M, Gross Margin: 74%/);
+
+  // Boundary: parent page /Resources /Font ToUnicode overridden on child page by standard Type1 /F1.
+  const childOverridePdf = Buffer.from([
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Resources << /Font << /F1 4 0 R >> >> /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >> endobj',
+    '4 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 7 0 R >> endobj',
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    `6 0 obj << /Length ${p2.length} >>\nstream\n${p2}\nendstream\nendobj`,
+    `7 0 obj << /Length ${cmap1.length} >>\nstream\n${cmap1}\nendstream\nendobj`,
+    'trailer << /Root 1 0 R >>\n%%EOF',
+  ].join('\n'), 'latin1');
+  const childOut = extractPdfText(childOverridePdf);
+  assert.equal(childOut.status, 'ok');
+  assert.match(childOut.text, /FY2026 Revenue: \$42\.5M/);
+
+  // Inline Type1 font override without /ToUnicode also clears inherited CMap.
+  const inlineOverridePdf = Buffer.from([
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Resources << /Font << /F1 4 0 R >> >> /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 >> >> >> /Contents 5 0 R >> endobj',
+    '4 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 6 0 R >> endobj',
+    `5 0 obj << /Length ${p2.length} >>\nstream\n${p2}\nendstream\nendobj`,
+    `6 0 obj << /Length ${cmap1.length} >>\nstream\n${cmap1}\nendstream\nendobj`,
+    'trailer << /Root 1 0 R >>\n%%EOF',
+  ].join('\n'), 'latin1');
+  assert.equal(extractPdfText(inlineOverridePdf).status, 'ok');
+});

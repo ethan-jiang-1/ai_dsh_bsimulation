@@ -887,7 +887,7 @@
     },
     "tests/lib/run/ingest.spec.mjs": {
       "lane": "spec",
-      "tests": 28
+      "tests": 29
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

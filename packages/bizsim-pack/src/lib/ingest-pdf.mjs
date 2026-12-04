@@ -449,6 +449,9 @@ function parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId) {
       if (toUni) {
         const cmap = cmapByStreamId.get(Number.parseInt(toUni[1], 10));
         if (cmap) pageMap.set(fontName, cmap);
+        else pageMap.delete(fontName);
+      } else {
+        pageMap.delete(fontName);
       }
       continue;
     }
@@ -456,6 +459,7 @@ function parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId) {
     if (refMatch) {
       const cmap = byObjId.get(Number.parseInt(refMatch[1], 10));
       if (cmap) pageMap.set(fontName, cmap);
+      else pageMap.delete(fontName);
       i += refMatch[0].length;
     }
   }
@@ -477,12 +481,16 @@ function resolvePageFontCMaps(pageDict, objects, byObjId, cmapByStreamId) {
     cur = parentObj.dict;
   }
   const pageMap = new Map();
+  let hasFontResources = false;
   // Apply ancestors root-down so child page /Resources /Font overrides inherited keys.
   for (let idx = chain.length - 1; idx >= 0; idx -= 1) {
     const fontText = extractResourcesFontDict(chain[idx], objects);
-    if (fontText) parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId);
+    if (fontText) {
+      hasFontResources = true;
+      parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId);
+    }
   }
-  return pageMap;
+  return { pageMap, hasFontResources };
 }
 
 function resolvePageContentIds(pageDict) {
@@ -941,8 +949,8 @@ export function extractPdfText(buf) {
   for (const page of pageObjs) {
     const contentIds = resolvePageContentIds(page.dict);
     if (contentIds.length === 0) continue;
-    const pageCMaps = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId);
-    const effectiveCMaps = pageCMaps.size > 0 ? pageCMaps : byFontName;
+    const { pageMap, hasFontResources } = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId);
+    const effectiveCMaps = hasFontResources ? pageMap : byFontName;
     for (const cid of contentIds) {
       if (visitedStreams.has(cid)) continue;
       visitedStreams.add(cid);

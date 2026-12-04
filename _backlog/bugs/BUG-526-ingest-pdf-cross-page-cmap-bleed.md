@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-pdf-cmap-page-isolation
 family: none
 ---
 
@@ -48,7 +48,7 @@ console.log(JSON.stringify(extractPdfText(pdfBuf)));
 
 ## 本该红的检查
 
-`tests/` 对 `ingest-pdf.mjs` 的测试未覆盖同一 PDF 内“跨页复用相同字体资源名 `/F1`，一页带 `ToUnicode`、另一页为标准无 `ToUnicode` 字体”的场景。
+`tests/lib/run/ingest.spec.mjs` 对 `extractPdfText` 的测试未覆盖同一 PDF 内跨页复用相同字体资源名 `/F1`（第 1 页带 `/ToUnicode`、第 2 页为无 `/ToUnicode` 标准字体）时 `pageCMaps.size === 0` 触发全局 `byFontName` 回退串用 CMap 的情形。
 
 ## 修复编组
 
@@ -57,20 +57,71 @@ console.log(JSON.stringify(extractPdfText(pdfBuf)));
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/run/ingest.spec.mjs :: extractPdfText isolates per-page Type0 ToUnicode CMaps from standard Type1 fonts sharing F1
+- Boundary: orphan content streams lacking page /Resources /Font still decode using document font index while inherited Type1 overrides clear ancestor CMaps
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="extractPdfText isolates per-page Type0 ToUnicode CMaps from standard Type1 fonts sharing F1" tests/lib/run/ingest.spec.mjs` -> AssertionError: 'scanned_pdf' !== 'ok'
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-526-ingest-pdf-cross-page-cmap-bleed`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/ingest-pdf.mjs
++++ b/packages/bizsim-pack/src/lib/ingest-pdf.mjs
+@@ -449,9 +449,6 @@ function parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId) {
+       if (toUni) {
+         const cmap = cmapByStreamId.get(Number.parseInt(toUni[1], 10));
+         if (cmap) pageMap.set(fontName, cmap);
+-        else pageMap.delete(fontName);
+-      } else {
+-        pageMap.delete(fontName);
+       }
+       continue;
+     }
+@@ -459,7 +456,6 @@ function parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId) {
+     if (refMatch) {
+       const cmap = byObjId.get(Number.parseInt(refMatch[1], 10));
+       if (cmap) pageMap.set(fontName, cmap);
+-      else pageMap.delete(fontName);
+       i += refMatch[0].length;
+     }
+   }
+@@ -481,16 +477,12 @@ function resolvePageFontCMaps(pageDict, objects, byObjId, cmapByStreamId) {
+     cur = parentObj.dict;
+   }
+   const pageMap = new Map();
+-  let hasFontResources = false;
+   // Apply ancestors root-down so child page /Resources /Font overrides inherited keys.
+   for (let idx = chain.length - 1; idx >= 0; idx -= 1) {
+     const fontText = extractResourcesFontDict(chain[idx], objects);
+-    if (fontText) {
+-      hasFontResources = true;
+-      parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId);
+-    }
++    if (fontText) parseFontDictIntoMap(fontText, pageMap, byObjId, cmapByStreamId);
+   }
+-  return { pageMap, hasFontResources };
++  return pageMap;
+ }
+ 
+ function resolvePageContentIds(pageDict) {
+@@ -949,8 +941,8 @@ export function extractPdfText(buf) {
+   for (const page of pageObjs) {
+     const contentIds = resolvePageContentIds(page.dict);
+     if (contentIds.length === 0) continue;
+-    const { pageMap, hasFontResources } = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId);
+-    const effectiveCMaps = hasFontResources ? pageMap : byFontName;
++    const pageCMaps = resolvePageFontCMaps(page.dict, objects, byObjId, cmapByStreamId);
++    const effectiveCMaps = pageCMaps.size > 0 ? pageCMaps : byFontName;
+     for (const cid of contentIds) {
+       if (visitedStreams.has(cid)) continue;
+       visitedStreams.add(cid);
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-pdf-cmap-page-isolation/proposal.md`
+- `packages/bizsim-pack/src/lib/ingest-pdf.mjs` (`parseFontDictIntoMap`, `resolvePageFontCMaps`, `extractPdfText`)
+- `tests/lib/run/ingest.spec.mjs`
