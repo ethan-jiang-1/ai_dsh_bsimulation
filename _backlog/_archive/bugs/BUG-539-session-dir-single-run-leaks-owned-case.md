@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-host-session-isolation-and-home-priority
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:7f989fa8-5807-46ed-986d-005d1394a27d
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit 59c36998)
 ---
 
 # BUG-539: resolveRunForSession single-run fallback leaks owned case ANSWERS and egress across sessions

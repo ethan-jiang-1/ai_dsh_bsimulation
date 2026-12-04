@@ -1,0 +1,73 @@
+---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-530: ledger cell escaping turns \| into \\| causing G11 table corruption after exit 0
+
+## 症状
+
+`bsim decide --note "ratio a\\|b ok"`、`bsim feedback --text ...` 或失败门禁写入的文本中包含 `\|` 时，`bsim decide` 正常退出（`exit 0`）并写表，但生成包含 `\\|` 的 Markdown 表格行。依据 `G10`/`G11` 语法，`\\|` 中偶数个反斜杠后的 `|` 被解析为真实列分隔符，导致该行多出 1 列并触发 `G11`，彻底卡死该案件后续所有 `bsim decide`、`bsim advance` 与 `bsim check`。
+
+## 根因
+
+`ledger.mjs` 中的 `cell(value)` 仅执行 `String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ')`，未先将反斜杠 `\` 转义为 `\\`（对比 `brief-render.mjs::cell` 先替换 `\\` 再替换 `\|`）。输入中的 `\|` 被二次转义为 `\\|`，破坏 `document.mjs::splitRow` 的奇偶反斜杠判定。
+
+- Boundary：普通含 `|` 或普通文字的 `note`/`text` 写入与解析继续保持 8 列（`DECISIONS.md`）或对应列宽，不引入多余转义字符。
+- Falsification：若 `--note "ratio a\\|b ok"` 写入后 `bsim advance` 与二次 `bsim decide` 不报 `G11` 错误，则此卡不成立。
+
+## 复现
+
+```sh
+node --input-type=module -e '
+import fs from "node:fs"; import path from "node:path"; import os from "node:os"; import { execFileSync } from "node:child_process";
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "bug530-"));
+const bp = path.join(root, "bp.md"); fs.writeFileSync(bp, "# BP\nRevenue 100 EUR.\n");
+const cli = path.resolve("packages/bizsim-pack/scripts/bsim/cli.mjs");
+const run = (args) => execFileSync("node", [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+run(["init", "--workspace", root, "--slug", "demo", "--bp", bp, "--type", "quick_review", "--language", "en", "--question", "Q?"]);
+const runDir = path.join(root, "runs/case-demo");
+run(["decide", runDir, "--type", "frame_run", "--option", "confirm", "--note", "ratio a\\|b ok"]);
+try {
+  run(["advance", runDir, "--to", "framed"]);
+} catch (e) {
+  console.log("advance err:", e.stderr.trim());
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+'
+```
+
+实测输出：`advance err: bsim: G11: table under document header row 1 has 9 cells, header has 8`。
+
+## 本该红的检查
+
+`tests/` 仅测试了含裸 `|` 字符的转义（BUG-462/ledger），未测试 `\|` 经 `ledger.mjs::cell` 写入后被 `document.mjs` `G10`/`G11` 读回时的环路一致性。
+
+## 修复编组
+
+- 编组: solo
+
+## 修好判据
+
+<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
+- 永久回归: <file> :: <test title>
+
+## 红绿证据
+
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+
+```diff
+<reverse patch of the fix; must apply to HEAD>
+```
+
+## 修复关联
+
+<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
+     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
