@@ -9,6 +9,7 @@ import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/pr
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.mjs';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -489,6 +490,56 @@ test('BSIM_HOME without DSH_HOME is honored consistently across lookup, trace, o
   } finally {
     if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
     if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+  }
+});
+
+test('DSH_HOME outranks ambient BSIM_HOME across session lookup, pev gate, and trajectory diagnosis', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const leadId = 'session-dsh-priority-lead';
+  const childId = '22222222-3333-4444-8555-666666666666';
+  const activeDshHome = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-active-home-'));
+  const staleBsimHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-stale-home-'));
+  const groupDir = path.join(activeDshHome, 'sessions', '--ws--');
+  fs.mkdirSync(path.join(groupDir, leadId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, leadId, 'session.v4.jsonl'), `${[
+    { type: 'session', id: leadId, agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'subagent/catalog', data: { childId, mode: 'one-shot', label: 'validator' } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+  fs.mkdirSync(path.join(groupDir, childId), { recursive: true });
+  fs.writeFileSync(path.join(groupDir, childId, 'session.v4.jsonl'), `${[
+    { type: 'session', id: childId, agentPreset: 'validator', origin: 'subagent', parentSession: leadId, cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'validated' }] } } },
+    { type: 'turn/end' },
+  ].map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+
+  const prevBsim = process.env.BSIM_HOME;
+  const prevDsh = process.env.DSH_HOME;
+  try {
+    process.env.DSH_HOME = activeDshHome;
+    process.env.BSIM_HOME = staleBsimHome;
+
+    assert.equal(sessionsRoot(), path.resolve(activeDshHome, 'sessions'));
+    const lookup = describeSessionLookup(leadId);
+    assert.equal(lookup.home, activeDshHome);
+    assert.ok(lookup.log, 'describeSessionLookup must prefer DSH_HOME over ambient BSIM_HOME');
+
+    attachSession(runDir, leadId);
+    writePevLane(runDir, 'pev/a', 1, 'pass', { validatedBy: childId });
+    const pev = checkPev(runDir);
+    assert.ok(!pev.errors.some((e) => /no validator child session/.test(e)),
+      `checkPev must resolve validator child in DSH_HOME even when BSIM_HOME is set: ${JSON.stringify(pev.errors)}`);
+
+    const diag = diagnoseRun(runDir);
+    assert.equal(diag.sessions.length, 2, 'diagnoseRun must load sessions from DSH_HOME when BSIM_HOME is set');
+  } finally {
+    if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
+    if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
+    fs.rmSync(activeDshHome, { recursive: true, force: true });
+    fs.rmSync(staleBsimHome, { recursive: true, force: true });
   }
 });
 

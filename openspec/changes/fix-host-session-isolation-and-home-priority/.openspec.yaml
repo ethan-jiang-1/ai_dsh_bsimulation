@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host half binds a session to its run bundle"
+  - "run/evidence::Session-log adapter reads supported generations safely and skips corrupt JSONL rows"
+x-schema-rev: 4

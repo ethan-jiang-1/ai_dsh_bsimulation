@@ -680,7 +680,7 @@ export function diagnoseRun(runDir, options = {}) {
   const resolvedRun = path.resolve(runDir);
   const state = readState(resolvedRun);
   const home = options.home
-    ?? (String(process.env.BSIM_HOME ?? '').trim() || String(process.env.DSH_HOME ?? '').trim() || null);
+    ?? (String(process.env.DSH_HOME ?? '').trim() || String(process.env.BSIM_HOME ?? '').trim() || null);
   const sessionsDir = home ? path.join(path.resolve(home), 'sessions') : null;
   const tree = state.session_id && sessionsDir
     ? loadBucketTree(state.session_id, sessionsDir)

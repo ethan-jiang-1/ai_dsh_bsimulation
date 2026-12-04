@@ -88,7 +88,18 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
   if (!allowSingle) {
     return { error: 'no run bound to this session', runs };
   }
-  if (runs.length === 1) return { run: runs[0], source: 'single' };
+  if (runs.length === 1) {
+    let owner = null;
+    try {
+      owner = sessionOwnerOf(runs[0]);
+    } catch {
+      return { error: 'single run state is unreadable; bind explicitly after inspection', runs };
+    }
+    if (owner && owner !== sessionId) {
+      return { error: 'single run is bound to another session; bind one with /bizsim/session/enter', runs };
+    }
+    return { run: runs[0], source: 'single' };
+  }
   if (runs.length > 1) {
     return { error: 'multiple runs in this workspace; bind one with /bizsim/session/enter', runs };
   }

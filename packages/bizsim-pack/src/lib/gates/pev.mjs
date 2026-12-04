@@ -274,7 +274,7 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes, l
   } else if (validatedBy !== 'validator' && !isSessionId(validatedBy)) {
     errors.push(`${rel}: VALIDATE.md validated_by ${validatedBy} must be validator or a validator child session id`);
   }
-  const configuredHome = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  const configuredHome = (process.env.DSH_HOME || '').trim() || (process.env.BSIM_HOME || '').trim();
   if (!configuredHome) {
     notes.push('validator child evidence unavailable: DSH_HOME unset');
   } else if (!state?.session_id) {

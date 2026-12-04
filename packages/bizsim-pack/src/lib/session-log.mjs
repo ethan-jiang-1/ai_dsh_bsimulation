@@ -25,7 +25,7 @@ export function isSessionId(sessionId) {
 }
 
 function configuredHome() {
-  return (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  return (process.env.DSH_HOME || '').trim() || (process.env.BSIM_HOME || '').trim();
 }
 
 function isProbeFsError(error) {

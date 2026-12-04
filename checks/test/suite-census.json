@@ -719,7 +719,7 @@
     },
     "tests/lib/evidence/session-log.spec.mjs": {
       "lane": "spec",
-      "tests": 26
+      "tests": 28
     },
     "tests/lib/evidence/trace-run.spec.mjs": {
       "lane": "spec",
@@ -839,7 +839,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 21
+      "tests": 22
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

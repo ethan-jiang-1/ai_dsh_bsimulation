@@ -314,6 +314,33 @@ test('unbound fresh session in single-run workspace does not project unrelated s
   assert.equal(resolvedBound.source, 'binding');
 });
 
+test('single-run fallback refuses owned case for foreign session while keeping unowned fallback', () => {
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-1' }));
+
+  const foreign = resolveRunForSession({ header: { id: 'session-foreign-2', cwd: ws } });
+  assert.equal(foreign.run, undefined, 'single-run fallback must refuse case already owned by another session');
+  assert.match(foreign.error ?? '', /bound to another session/);
+
+  const owner = resolveRunForSession({ header: { id: 'session-owner-1', cwd: ws } });
+  assert.equal(owner.run, owned, 'owning session still resolves its single case');
+  assert.equal(owner.source, 'owner');
+
+  const unownedWs = tmp();
+  const unowned = run(unownedWs, 'case-unowned');
+  const unownedResolved = resolveRunForSession({ header: { id: 'session-foreign-2', cwd: unownedWs } });
+  assert.equal(unownedResolved.run, unowned, 'single-run fallback still resolves unowned case');
+  assert.equal(unownedResolved.source, 'single');
+
+  const corruptWs = tmp();
+  const corrupt = run(corruptWs, 'case-corrupt');
+  fs.writeFileSync(path.join(corrupt, 'state.json'), '{not-json');
+  const corruptRes = resolveRunForSession({ header: { id: 'session-foreign-2', cwd: corruptWs } });
+  assert.equal(corruptRes.run, undefined, 'corrupt single-run state must fail closed');
+  assert.match(corruptRes.error ?? '', /unreadable|cannot read|bound/i);
+});
+
 test('resolveStartupWorkspace prefers env and returns null when unconfigured', () => {
   assert.deepEqual(resolveStartupWorkspace({ env: '/tmp/custom-ws' }), { workspace: path.resolve('/tmp/custom-ws'), source: 'env' });
   assert.deepEqual(resolveStartupWorkspace({}), { workspace: null, source: null });

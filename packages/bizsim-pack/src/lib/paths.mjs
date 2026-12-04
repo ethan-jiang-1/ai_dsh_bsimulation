@@ -205,7 +205,7 @@ export function portableCaseText(runDir, text) {
 
 /** The explicitly configured DSH home, or null when the caller did not set one. */
 function dshHome() {
-  const raw = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  const raw = (process.env.DSH_HOME || '').trim() || (process.env.BSIM_HOME || '').trim();
   return raw === '' ? null : path.resolve(raw);
 }
 
