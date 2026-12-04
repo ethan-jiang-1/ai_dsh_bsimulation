@@ -40,6 +40,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { expandHome } from '../lib/setup-record.mjs';
+import { resolveHostHomeAndProfile } from './default-workspace.mjs';
 
 /** Credentials document name inside a harness home (`credentials-local`). */
 const CREDENTIALS_FILE = '.credentials.yaml';
@@ -185,8 +187,13 @@ export async function inheritCredentials(ctx, options = {}) {
   }
 
   const defaultHome = path.join(homedir, DEFAULT_HOME);
-  const currentHome = options.home ?? (env.DSH_HOME?.trim() || defaultHome);
-  const sourceHome = options.sourceHome ?? (env.BSIM_CREDENTIALS_HOME?.trim() || defaultHome);
+  const currentHome = resolveHostHomeAndProfile(ctx, { ...options, env, homedir }).home;
+  const rawSource = typeof options.sourceHome === 'string' && options.sourceHome.trim() !== ''
+    ? options.sourceHome.trim()
+    : (typeof env.BSIM_CREDENTIALS_HOME === 'string' && env.BSIM_CREDENTIALS_HOME.trim() !== ''
+      ? env.BSIM_CREDENTIALS_HOME.trim()
+      : null);
+  const sourceHome = rawSource ? path.resolve(expandHome(rawSource, homedir)) : defaultHome;
   const sourceFile = path.join(sourceHome, CREDENTIALS_FILE);
   // The user's own home is its own source; a composition that shares one home
   // already shares credentials (distribution/contract §Boundaries).

@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-04
+skip_specs: true
+x-conforms-to:
+  - "platform/host-boundary::The host entry satisfies Cordis Loader contract and config validation"
+  - "platform/host-boundary::Fresh homes inherit model credentials within strict boundaries"
+x-schema-rev: 3

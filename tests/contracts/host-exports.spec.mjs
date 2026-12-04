@@ -49,3 +49,25 @@ test('the Config predicate rejects a wrong-typed value and an unknown key', () =
   const badLogDir = validate({ hostLog: { logDir: 42 } });
   assert.ok(badLogDir.issues?.length > 0, 'a non-string logDir must be refused');
 });
+
+test('Config accepts credentials.inherit/sourceHome and defaultWorkspace.env object while rejecting invalid types', () => {
+  const validate = host.Config['~standard'].validate;
+  const credsRes = validate({ credentials: { inherit: true, sourceHome: '/tmp/h' } });
+  assert.equal(credsRes.issues, undefined, `expected valid credentials config, got ${JSON.stringify(credsRes)}`);
+
+  const badInherit = validate({ credentials: { inherit: 'yes' } });
+  assert.ok(badInherit.issues?.some((issue) => /credentials\.inherit.*expected boolean/.test(issue.message)));
+
+  const badSource = validate({ credentials: { sourceHome: 123 } });
+  assert.ok(badSource.issues?.some((issue) => /credentials\.sourceHome.*expected string/.test(issue.message)));
+});
+
+test('Config rejects string defaultWorkspace.env and accepts env dictionary object', () => {
+  const validate = host.Config['~standard'].validate;
+  const strEnv = validate({ defaultWorkspace: { env: 'x' } });
+  assert.ok(strEnv.issues?.some((issue) => /defaultWorkspace\.env.*expected object/.test(issue.message)),
+    `expected object type error, got ${JSON.stringify(strEnv)}`);
+
+  const objEnv = validate({ defaultWorkspace: { env: { DSH_HOME: '/tmp/h' } } });
+  assert.equal(objEnv.issues, undefined, `expected valid env object, got ${JSON.stringify(objEnv)}`);
+});

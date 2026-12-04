@@ -19,9 +19,9 @@ export function resolveHome(flags = {}) {
 }
 
 /** Expand the same narrow tilde forms DSH accepts; leave other values alone. */
-export function expandHome(value) {
-  if (value === '~') return os.homedir();
-  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(os.homedir(), value.slice(2));
+export function expandHome(value, homedir = os.homedir()) {
+  if (value === '~') return homedir;
+  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(homedir, value.slice(2));
   return value;
 }
 

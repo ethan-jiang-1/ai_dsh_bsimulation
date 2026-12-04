@@ -176,19 +176,20 @@ export function defaultBsimWorkspacePath(options = {}) {
 export function resolveHostHomeAndProfile(ctx, options = {}) {
   const profileCtx = hostService(ctx, 'profileContext');
   const env = options.env ?? process.env;
+  const homedir = options.homedir ?? os.homedir();
   const explicitHome = typeof options.home === 'string' && options.home.trim() !== ''
-    ? path.resolve(expandHome(options.home.trim()))
+    ? path.resolve(expandHome(options.home.trim(), homedir))
     : null;
   const ctxHome = typeof profileCtx?.home === 'string' && profileCtx.home.trim() !== ''
-    ? path.resolve(expandHome(profileCtx.home.trim()))
+    ? path.resolve(expandHome(profileCtx.home.trim(), homedir))
     : null;
   const envDshHome = typeof env?.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
-    ? path.resolve(expandHome(env.DSH_HOME.trim()))
+    ? path.resolve(expandHome(env.DSH_HOME.trim(), homedir))
     : null;
   const envBsimHome = typeof env?.BSIM_HOME === 'string' && env.BSIM_HOME.trim() !== ''
-    ? path.resolve(expandHome(env.BSIM_HOME.trim()))
+    ? path.resolve(expandHome(env.BSIM_HOME.trim(), homedir))
     : null;
-  const home = explicitHome ?? ctxHome ?? envDshHome ?? envBsimHome ?? path.resolve(options.homedir ?? os.homedir(), '.dsh');
+  const home = explicitHome ?? ctxHome ?? envDshHome ?? envBsimHome ?? path.resolve(homedir, '.dsh');
   const explicitProfile = typeof options.profile === 'string' && options.profile.trim() !== ''
     ? options.profile.trim()
     : null;

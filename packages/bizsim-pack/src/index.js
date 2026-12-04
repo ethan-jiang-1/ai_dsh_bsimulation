@@ -108,15 +108,18 @@ export const Config = {
           if (type === 'boolean' && typeof candidate !== 'boolean') {
             issues.push({ message: `$.${group}.${leaf} expected boolean`, path: [group, leaf] });
           }
+          if (type === 'object' && !isPlainObject(candidate)) {
+            issues.push({ message: `$.${group}.${leaf} expected object`, path: [group, leaf] });
+          }
         }
       };
 
       checkLeaf('hostLog', { logDir: 'string', home: 'string', enabled: 'boolean', maxBytes: 'number' });
-      checkLeaf('credentials', { enabled: 'boolean', home: 'string' });
+      checkLeaf('credentials', { enabled: 'boolean', inherit: 'boolean', home: 'string', sourceHome: 'string' });
       checkLeaf('defaultWorkspace', {
         enabled: 'boolean',
         home: 'string',
-        env: 'string',
+        env: 'object',
         documentsDir: 'string',
         directoryName: 'string',
       });

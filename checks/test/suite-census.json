@@ -507,7 +507,7 @@
     },
     "tests/contracts/host-exports.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 10
     },
     "tests/contracts/install-surface.spec.mjs": {
       "lane": "spec",
@@ -807,7 +807,7 @@
     },
     "tests/lib/host/host-credentials.spec.mjs": {
       "lane": "spec",
-      "tests": 20
+      "tests": 21
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",

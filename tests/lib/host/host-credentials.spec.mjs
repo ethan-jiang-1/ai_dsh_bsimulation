@@ -407,3 +407,46 @@ test('unusable Context or Provider constructors degrade cleanly to unreadable-so
     assert.equal((warnings2[0] ?? '').includes(USER_KEY), false);
   });
 });
+
+test('inheritCredentials falls back to BSIM_HOME and expands ~ in BSIM_CREDENTIALS_HOME and sourceHome', async (t) => {
+  await withHomes(t, { sourceBody: undefined }, async ({ userHome, currentHome }) => {
+    const fakeOsHome = path.join(userHome, 'os-home');
+    writeStore(path.join(fakeOsHome, '.dsh'), userStore());
+    const ctx = await bootHost(currentHome);
+    t.after(() => ctx.fiber.dispose());
+
+    const rBsimHome = await inheritCredentials(ctx, {
+      homedir: fakeOsHome,
+      env: { BSIM_HOME: currentHome },
+    });
+    assert.deepEqual(rBsimHome, { copied: ['DEEPSEEK_API_KEY'], reason: 'inherited' });
+    assert.equal((await ctx.credentials.describe('DEEPSEEK_API_KEY')).configured, true);
+  });
+
+  await withHomes(t, { sourceBody: undefined }, async ({ userHome, currentHome }) => {
+    const fakeOsHome = path.join(userHome, 'os-home');
+    writeStore(path.join(fakeOsHome, '.dsh'), userStore());
+    const ctx = await bootHost(currentHome);
+    t.after(() => ctx.fiber.dispose());
+
+    const rTildeEnv = await inheritCredentials(ctx, {
+      homedir: fakeOsHome,
+      env: { DSH_HOME: currentHome, BSIM_CREDENTIALS_HOME: '~/.dsh' },
+    });
+    assert.deepEqual(rTildeEnv, { copied: ['DEEPSEEK_API_KEY'], reason: 'inherited' });
+  });
+
+  await withHomes(t, { sourceBody: undefined }, async ({ userHome, currentHome }) => {
+    const fakeOsHome = path.join(userHome, 'os-home');
+    writeStore(path.join(fakeOsHome, 'custom-creds'), userStore());
+    const ctx = await bootHost(currentHome);
+    t.after(() => ctx.fiber.dispose());
+
+    const rTildeOpt = await inheritCredentials(ctx, {
+      homedir: fakeOsHome,
+      home: currentHome,
+      sourceHome: '~/custom-creds',
+    });
+    assert.deepEqual(rTildeOpt, { copied: ['DEEPSEEK_API_KEY'], reason: 'inherited' });
+  });
+});
