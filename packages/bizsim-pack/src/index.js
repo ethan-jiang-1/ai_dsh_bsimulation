@@ -13,24 +13,31 @@ import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 import { installSessionLink } from './host/session-link.mjs';
 import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.mjs';
-import { resolveRunForSession } from './host/workspace.mjs';
+import { isRunDir, resolveRunForSession } from './host/workspace.mjs';
 
 
 /**
  * The effective run directory for host-side lookups.
  *
  * DSH owns the current directory in `workingDirectory`; the session header is
- * only the immutable original project. Use the public service when it is
- * mounted and fall back to the header for headless/test contexts.
+ * only the immutable original project. Use the public service when it returns a
+ * valid run directory (including legacy sessions whose header cwd equals the run),
+ * and fall back to resolveRunForSession (ownership/single-run) when `workingDirectory`
+ * still points at a project workspace or is unset.
  */
 export function sessionDirectoryOf(ctx, agent) {
   const session = agent?.session;
   if (!session) return null;
   let service = null;
+  let fromService = null;
   try {
     service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+    fromService = service && typeof service.get === 'function' ? service.get(session) : null;
   } catch {
-    service = null;
+    // Fall through cleanly if the optional service throws.
+  }
+  if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
+    return fromService;
   }
   try {
     const resolved = resolveRunForSession(session, { workingDirectory: service });

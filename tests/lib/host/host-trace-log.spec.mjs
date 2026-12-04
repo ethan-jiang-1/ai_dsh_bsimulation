@@ -297,6 +297,7 @@ test('apply(ctx) wires exporter, egress denial, headless HITL, Cockpit 4xx, and 
   fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
   fs.mkdirSync(path.join(runDir, 'human'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({ run_schema_version: 11, phase: 'framed' }));
+  fs.writeFileSync(path.join(runDir, 'RUN_RECORD.md'), '# Run record\n');
   fs.writeFileSync(path.join(runDir, 'basis', 'sources.json'), JSON.stringify({
     sources: [{ source_id: 'SRC-1', sensitivity: 'restricted' }],
   }));

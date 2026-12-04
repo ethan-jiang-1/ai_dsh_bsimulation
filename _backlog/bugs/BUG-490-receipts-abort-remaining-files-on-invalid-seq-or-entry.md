@@ -14,7 +14,7 @@ family: none
 
 ## 根因
 
-`recordPresentEvent`（`packages/bizsim-pack/src/host/receipts.mjs`）把 `makePresentReceipt` 放在了循环内 `try/catch` 块的外面，异常未被单条隔离吞并/降级，而是穿透中断整个呈现回执记录流程。
+`recordPresentEvent`（`packages/bizsim-pack/src/host/receipts.mjs`）把 `readState(caseDir)` 与 `makePresentReceipt(...)` 放在了循环内 `try/catch` 块的外面，异常未被单条隔离吞并/降级，而是穿透中断整个呈现回执记录流程。
 
 - Boundary：正常合法的 `seq >= 0` 且有效 `files[]` 的写入逻辑不受影响。
 - Falsification：若对 `seq: undefined` 或列表中前条构造异常的记录，`recordPresentEvent` 能安全返回或跳过故障条目继续落盘有效文件，则此卡不成立。

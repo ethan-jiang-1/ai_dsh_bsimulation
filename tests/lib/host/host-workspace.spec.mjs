@@ -481,6 +481,24 @@ test('dormant enterSession refuses mismatched persistedBound run instead of retu
   const matched = await enterSession(ctx, { sessionId: 'session-dorm-1', run: caseB, mode: 'view' });
   assert.equal(matched.error, undefined);
   assert.equal(matched.run, caseB);
+
+  const ownedNullWs = tmp();
+  const ownedCase = run(ownedNullWs, 'case-owned');
+  fs.writeFileSync(path.join(ownedCase, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-dorm-null' }));
+  const ownedCtx = {
+    get: (name) => ownedCtx[name] ?? null,
+    agents: { get: () => null },
+    sessionQuery: {
+      observeSession: async () => ({
+        header: { id: 'session-dorm-null', cwd: ownedNullWs },
+        events: [],
+        [Symbol.dispose]() {},
+      }),
+    },
+  };
+  const allowed = await enterSession(ownedCtx, { sessionId: 'session-dorm-null', run: ownedCase, mode: 'bind' });
+  assert.equal(allowed.error, undefined);
+  assert.equal(allowed.run, ownedCase);
 });
 
 

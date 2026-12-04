@@ -85,42 +85,17 @@ fs.rmSync(tmp, { recursive: true, force: true });
 - 变异: `pnpm backlog:prove-red BUG-477-session-directory-returns-workspace-bypassing-egress-and-hitl`（反向补丁见下）
 
 ```diff
---- b/packages/bizsim-pack/src/index.js
-+++ a/packages/bizsim-pack/src/index.js
-@@ -25,18 +25,27 @@ import { resolveRunForSession } from './host/workspace.mjs';
-  */
- export function sessionDirectoryOf(ctx, agent) {
-   const session = agent?.session;
--  if (!session) return null;
-   let service = null;
-   try {
-     service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+--- a/packages/bizsim-pack/src/index.js
++++ b/packages/bizsim-pack/src/index.js
+@@ -34,7 +34,7 @@ export function sessionDirectoryOf(ctx, agent) {
    } catch {
-     service = null;
+     // Fall through cleanly if the optional service throws.
    }
--  try {
--    const resolved = resolveRunForSession(session, { workingDirectory: service });
--    if (typeof resolved.run === 'string') return resolved.run;
--  } catch {
--    /* no run: the host consumer must not treat the project as a run */
-+  if (session && service && typeof service.get === 'function') {
-+    try {
-+      const directory = service.get(session);
-+      if (typeof directory === 'string' && directory.trim() !== '') return directory;
-+    } catch {
-+      // Fall through to the header; a broken optional service must not break a turn.
-+    }
-+  }
-+  if (session) {
-+    try {
-+      const resolved = resolveRunForSession(session, { workingDirectory: service });
-+      if (typeof resolved.run === 'string') return resolved.run;
-+    } catch {
-+      /* no run: the host consumer must not treat the project as a run */
-+    }
+-  if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
++  if (typeof fromService === 'string' && fromService.trim() !== '') {
+     return fromService;
    }
-   return null;
- }
+   try {
 ```
 
 ## 修复关联

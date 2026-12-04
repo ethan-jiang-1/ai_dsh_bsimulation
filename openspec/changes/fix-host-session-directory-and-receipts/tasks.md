@@ -14,14 +14,14 @@
 ## Delivery Record
 
 - 外部行为: `sessionDirectoryOf` resolves only real run directories (`isRunDir` -> `owner` -> `single`), dormant `enterSession` refuses mismatched persisted bindings, and `recordPresentEvent` isolates per-entry `readState`/`makePresentReceipt` failures.
-- 影响面: `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/host/receipts.mjs`, `tests/lib/host/host-directory.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/host/receipts.mjs`, `tests/lib/host/host-directory.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/host/host-trace-log.spec.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: protocol / host session directory & receipt isolation
-- 选层理由: `tests/lib/host/*.spec.mjs` exercise `sessionDirectoryOf`, `enterSession`, and `recordPresentEvent` in-process against real run bundles without spawning child processes.
+- 选层理由: `tests/lib/host/*.spec.mjs` exercise `sessionDirectoryOf`, `enterSession`, and `recordPresentEvent` in-process against real run bundles and DSH AgentLoop (`dsh-agent-loop-host.spec.mjs`).
 - 台阶: 2
-- 实际跑了什么: `node --import ./checks/test/preload.mjs --test tests/lib/host/host-directory.spec.mjs tests/lib/host/host-workspace.spec.mjs tests/lib/host/host-receipt.spec.mjs tests/hitl/*.spec.mjs tests/contracts/defensive-coverage.spec.mjs` (59/59 pass), `pnpm verify:fast` (pending commit), `pnpm backlog:prove-red` x3 (pending commit)
-- 证据坐标: `tests/lib/host/host-directory.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`
+- 实际跑了什么: `node --import ./checks/test/preload.mjs --test tests/lib/host/*.spec.mjs tests/hitl/*.spec.mjs tests/contracts/host-*.spec.mjs tests/contracts/dsh-*.spec.mjs tests/contracts/defensive-coverage.spec.mjs`, `pnpm verify:fast`, `pnpm backlog:prove-red` x3
+- 证据坐标: `tests/lib/host/host-directory.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/host/dsh-agent-loop-host.spec.mjs`, `tests/lib/host/host-trace-log.spec.mjs`
 - 先红检查: All 3 regressions confirmed RED before implementation (`host-directory`: returned ws path; `host-receipt`: threw `invalid phase: BOGUS_PHASE`; `host-workspace`: `mismatched.error` was `undefined`).
 - 未执行的检查: `pnpm test`, `pnpm test:coverage`, `pnpm test:mutants` (deferred to final settlement)
 
