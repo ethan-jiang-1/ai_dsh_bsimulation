@@ -56,7 +56,7 @@ function registerCommands(ctx, commandUi, t) {
       onSelect: function (option) {
         if (option && option.id === 'cases') {
           var layout = getService(ctx, 'layout');
-          if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
+          if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(CASES_ID);
           return undefined;
         }
         var section = option && option.id ? option.id : 'brief';

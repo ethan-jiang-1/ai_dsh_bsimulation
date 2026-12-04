@@ -614,3 +614,59 @@ test('ExpertToolCard uses valid DSH ui-primitives icons across all four roles', 
     runtime.dispose();
   }
 });
+
+test('ExpertToolCard resolves open artifact against cached runPath on workspace cwd', () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', null, props.children),
+    StateDot: (props) => runtime.React.createElement('span', null),
+  });
+  try {
+    assert.equal(extractArtifactPath('Inspect runs/case-rich/basis/BASIS.md'), 'basis/BASIS.md');
+
+    storeEntry('session:sess-cached-run').data = { run: { path: '/ws/runs/case-cached' } };
+    const openedDocs = [];
+    const cachedTree = renderFull(ExpertToolCard({
+      t,
+      toolName: 'panelist',
+      sessionId: 'sess-cached-run',
+      cwd: '/ws',
+      block: {
+        kind: 'tool-result',
+        isError: false,
+        call: { args: { description: 'Panel', prompt: 'Inspect runs/case-cached/basis/BASIS.md' } },
+        content: [{ type: 'text', text: 'started subagent child-cached' }],
+      },
+      openDocument: (sid, rPath, rel) => { openedDocs.push({ sid, rPath, rel }); return true; },
+      openFile: () => { throw new Error('should prefer openDocument when runPath is available'); },
+      openResource: () => {},
+    }));
+    const docButtons = findAll(cachedTree, (n) => n.type === 'button');
+    assert.equal(docButtons.length, 2);
+    docButtons[1].props.onClick();
+    assert.deepEqual(openedDocs, [{ sid: 'sess-cached-run', rPath: '/ws/runs/case-cached', rel: 'basis/BASIS.md' }]);
+
+    const openedFallback = [];
+    const fallbackTree = renderFull(ExpertToolCard({
+      t,
+      toolName: 'panelist',
+      sessionId: 'sess-cached-run',
+      cwd: '/ws',
+      block: {
+        kind: 'tool-result',
+        isError: false,
+        call: { args: { description: 'Panel', prompt: 'Write panel/verdicts/cfo.json' } },
+        content: [{ type: 'text', text: 'started subagent child-cached' }],
+      },
+      openFile: (p) => openedFallback.push(p),
+    }));
+    findAll(fallbackTree, (n) => n.type === 'button')[0].props.onClick();
+    assert.deepEqual(openedFallback, ['/ws/runs/case-cached/panel/verdicts/cfo.json']);
+  } finally {
+    resetStore();
+    runtime.dispose();
+  }
+});

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-client-dsh-host-contracts
 family: none
 ---
 
@@ -53,25 +53,107 @@ console.log("ExpertToolCard openFile called with:", JSON.stringify(opened));
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-cockpit-client-dsh-host-contracts)
+- 共同契约: see BUG-546-client-open-cases-calls-missing-open-main-panel
+- 同组: BUG-546-client-open-cases-calls-missing-open-main-panel, BUG-547-expert-tool-card-open-artifact-wrong-cwd-path
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-expert-onboarding.spec.mjs :: ExpertToolCard resolves open artifact against cached runPath on workspace cwd
+- Boundary: openResource subagent chat link and plain run-relative unit cards without cached runPath continue working unchanged
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="ExpertToolCard resolves open artifact against cached runPath on workspace cwd" tests/contracts/cockpit-expert-onboarding.spec.mjs` -> AssertionError (`U2=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-547`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/registration.mjs
++++ b/packages/bizsim-pack/src/client/registration.mjs
+@@ -309,7 +309,7 @@ import { resetSettings } from './settings.mjs';
+           });
+         });
+       }, 'bizsim: quickstart dock');
+-      registerExpertToolViews(ctx, { ns: NS, t: t, openResource: openResource, openDocument: openDocument });
++      registerExpertToolViews(ctx, { ns: NS, t: t, openResource: openResource });
+       ctx.effect(function () {
+         return ctx.slots.inject('sidebar.right.tab.document.actions', function () {
+           return ctx.slots.register({
+--- a/packages/bizsim-pack/src/client/surfaces/tool-views.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/tool-views.mjs
+@@ -2,7 +2,7 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../dsh-primitives.mjs';
+-import { cwdKey, getCachedProjection, store } from '../store.mjs';
++import { cwdKey, store } from '../store.mjs';
+ import { cachedStudioVerdicts } from '../studio-store.mjs';
+ import { text, tr, verdictLabel } from '../style.mjs';
+ import { subagentChatAddress } from './process.mjs';
+@@ -58,28 +58,6 @@ export function extractArtifactPath(prompt) {
+   return rel;
+ }
+ 
+-function cachedRunPathOf(props) {
+-  if (props && typeof props.runPath === 'string' && props.runPath) return props.runPath.replace(/\/+$/, '');
+-  var passive = props && props.sessionId ? getCachedProjection(props.sessionId) : null;
+-  if (passive && passive.data && passive.data.run && typeof passive.data.run.path === 'string' && passive.data.run.path) {
+-    return passive.data.run.path.replace(/\/+$/, '');
+-  }
+-  var key = cwdKey(props, props && props.cwd);
+-  var entry = key && store[key];
+-  if (entry && entry.data && entry.data.run && typeof entry.data.run.path === 'string' && entry.data.run.path) {
+-    return entry.data.run.path.replace(/\/+$/, '');
+-  }
+-  return '';
+-}
+-
+-function openExpertArtifact(props, artifactRel, runPath) {
+-  if (props.sessionId && runPath && typeof props.openDocument === 'function') {
+-    if (props.openDocument(props.sessionId, runPath, artifactRel)) return;
+-  }
+-  if (typeof props.openFile !== 'function') return;
+-  props.openFile(runPath ? runPath + '/' + artifactRel : artifactRel);
+-}
+-
+ function verdictTone(verdict) {
+   if (verdict === 'support' || verdict === 'strong_support') return 'success';
+   if (verdict === 'oppose' || verdict === 'strong_oppose') return 'danger';
+@@ -134,11 +112,10 @@ export function ExpertToolCard(props) {
+   var statusLabel = tr(t, statusKey);
+   var desc = text(args.description, '');
+   var artifactRel = extractArtifactPath(args.prompt);
+-  var runPath = cachedRunPathOf(props);
+   var duration = elapsedLabel(t, block, phase);
+   var panelVerdict = cachedPanelistVerdict(props, args);
+   var canInspectChild = Boolean(childId && props.sessionId && typeof props.openResource === 'function');
+-  var canOpenArtifact = Boolean(artifactRel && (typeof props.openFile === 'function' || (typeof props.openDocument === 'function' && runPath && props.sessionId)));
++  var canOpenArtifact = Boolean(artifactRel && typeof props.openFile === 'function');
+ 
+   return React.createElement('div', {
+     className: 'bsim-expert-card' + (isError ? ' bsim-expert-card--error' : ''),
+@@ -170,7 +147,7 @@ export function ExpertToolCard(props) {
+         variant: 'ghost',
+         size: 'sm',
+         onClick: function () {
+-          openExpertArtifact(props, artifactRel, runPath);
++          props.openFile(artifactRel);
+         },
+       }, tr(t, 'tool.openArtifact') + ': ' + artifactRel) : null)
+     : null);
+@@ -189,7 +166,6 @@ export function registerExpertToolViews(ctx, deps) {
+             t: deps.t,
+             toolName: props.toolName || roleName,
+             openResource: deps.openResource,
+-            openDocument: deps.openDocument,
+           }));
+         });
+       });
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-cockpit-client-dsh-host-contracts`
+- Implementation: `packages/bizsim-pack/src/client/surfaces/tool-views.mjs` (`ExpertToolCard`, `registerExpertToolViews`), `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/client/client.js`
+- Regression: `tests/contracts/cockpit-expert-onboarding.spec.mjs`

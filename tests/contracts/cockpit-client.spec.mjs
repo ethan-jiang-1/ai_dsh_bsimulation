@@ -2188,7 +2188,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
   try {
     mod.apply({
       effect: (fn) => fn(),
-      get: (n) => n === 'layout' ? { openMainPanel: (id) => openedCases.push(id) } : undefined,
+      get: (n) => n === 'layout' ? { selectPanel: (id) => openedCases.push(id) } : undefined,
       locale: {
         bind: () => (k) => (boundDicts && boundDicts.zh && boundDicts.zh[k]) || k,
         register: (_ns, d) => { boundDicts = d; return () => {}; },
@@ -2394,7 +2394,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
         effect: (fn) => fn(),
       }),
       on: (ev, fn) => { onHandlers[ev] = fn; return () => {}; },
-      get: (n) => n === 'layout' ? { openMainPanel: (id) => mainOpens.push(id) } : undefined,
+      get: (n) => n === 'layout' ? { selectPanel: (id) => mainOpens.push(id) } : undefined,
       locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
       sessions: services.sessions,
       workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }], phase: 'ready' }), subscribe: () => () => {} } },
@@ -3373,5 +3373,58 @@ test('Brief and DecisionView fall back cleanly when projection payload omits rea
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
+  }
+});
+
+test('openCasesHub and slash command bizsim cases call layout selectPanel instead of openMainPanel', async () => {
+  const runtime = hooksRuntime();
+  const mod = createClient(runtime.React, { Button: (p) => ({ type: 'dsh-btn', props: p }), MenuSurface: (p) => ({ type: 'dsh-menu', props: p }) });
+  const selectedPanels = [];
+  const openedTabs = [];
+  const regs = [];
+  const cmds = [];
+  // Real DSH LayoutController exposes selectPanel(panelId), never openMainPanel.
+  const dshLayout = { selectPanel: (id) => selectedPanels.push(id) };
+  try {
+    mod.apply({
+      effect: (fn) => fn(),
+      inject: (_names, cb) => cb({
+        get: (n) => (n === 'commandUi' ? { register: (def) => { cmds.push(def); return () => {}; } } : n === 'layout' ? dshLayout : undefined),
+        on: () => () => {},
+        effect: (fn) => fn(),
+      }),
+      get: (n) => (n === 'layout' ? dshLayout : undefined),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-cases': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: { getSnapshot: () => 's-cases', subscribe: () => () => {} },
+        openTab: (k, opts) => openedTabs.push({ k, opts }),
+      },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+
+    const headerReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
+    const quickstartReg = regs.find((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart');
+    assert.ok(headerReg && quickstartReg, 'header utilities and quickstart dock register');
+    const headerEl = headerReg.component({ sessionId: 's-cases' });
+    const qsEl = quickstartReg.component({ sessionId: 's-cases' });
+    headerEl.props.openCases();
+    qsEl.props.onOpenCases();
+
+    const bizsimCmd = cmds.find((c) => c.name === 'bizsim');
+    assert.ok(bizsimCmd, '/bizsim command registered');
+    bizsimCmd.ui.onSelect({ id: 'cases' });
+    assert.deepEqual(selectedPanels, ['dsh-bizsim-cases', 'dsh-bizsim-cases', 'dsh-bizsim-cases']);
+
+    // Boundary: /bizsim process still opens right-sidebar tab without touching layout.selectPanel.
+    bizsimCmd.ui.onSelect({ id: 'process' });
+    assert.deepEqual(openedTabs, [{ k: 'bizsim-cockpit', opts: { params: { section: 'process' } } }]);
+    assert.equal(selectedPanels.length, 3);
+  } finally {
+    runtime.dispose();
+    resetStore();
+    resetSettings();
   }
 });

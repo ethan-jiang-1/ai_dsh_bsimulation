@@ -44,7 +44,7 @@ import { resetSettings } from './settings.mjs';
       };
       var openCasesHub = function () {
         var layout = typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout;
-        if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
+        if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(CASES_ID);
       };
       var localeId = function () {
         try {
@@ -309,7 +309,7 @@ import { resetSettings } from './settings.mjs';
           });
         });
       }, 'bizsim: quickstart dock');
-      registerExpertToolViews(ctx, { ns: NS, t: t, openResource: openResource });
+      registerExpertToolViews(ctx, { ns: NS, t: t, openResource: openResource, openDocument: openDocument });
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.tab.document.actions', function () {
           return ctx.slots.register({

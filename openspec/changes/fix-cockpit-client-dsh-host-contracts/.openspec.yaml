@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/ui::Live Expert Room renders role-specific subagent tool views"
+x-schema-rev: 4

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-client-dsh-host-contracts
 family: none
 ---
 
@@ -37,25 +37,48 @@ console.log("openMainPanel:", typeof LayoutController.prototype.openMainPanel);
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-cockpit-client-dsh-host-contracts)
+- 共同契约: `openspec/specs/cockpit/ui/spec.md` — BizSim 客户端插件调用的 DSH 宿主 API 与文件路径解析必须与 `vendor/dsh` 真实运行态接口（`LayoutController.selectPanel`、`fileAddressFor` + `session.cwd`）严格一致。
+- 同组: BUG-546-client-open-cases-calls-missing-open-main-panel, BUG-547-expert-tool-card-open-artifact-wrong-cwd-path
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: openCasesHub and slash command bizsim cases call layout selectPanel instead of openMainPanel
+- Boundary: other bizsim command options brief process settings continue opening the right-sidebar tab via sidebarRight openTab without touching layout selectPanel
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="openCasesHub and slash command bizsim cases call layout selectPanel instead of openMainPanel" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`U1=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-546`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/enhancements.mjs
++++ b/packages/bizsim-pack/src/client/enhancements.mjs
+@@ -56,7 +56,7 @@ function registerCommands(ctx, commandUi, t) {
+       onSelect: function (option) {
+         if (option && option.id === 'cases') {
+           var layout = getService(ctx, 'layout');
+-          if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(CASES_ID);
++          if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
+           return undefined;
+         }
+         var section = option && option.id ? option.id : 'brief';
+--- a/packages/bizsim-pack/src/client/registration.mjs
++++ b/packages/bizsim-pack/src/client/registration.mjs
+@@ -44,7 +44,7 @@ import { resetSettings } from './settings.mjs';
+       };
+       var openCasesHub = function () {
+         var layout = typeof ctx.get === 'function' ? ctx.get('layout') : ctx.layout;
+-        if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(CASES_ID);
++        if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel(CASES_ID);
+       };
+       var localeId = function () {
+         try {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-cockpit-client-dsh-host-contracts`
+- Implementation: `packages/bizsim-pack/src/client/registration.mjs` (`openCasesHub`), `packages/bizsim-pack/src/client/enhancements.mjs` (`registerCommands`), `packages/bizsim-pack/client/client.js`
+- Regression: `tests/contracts/cockpit-client.spec.mjs`

@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../dsh-primitives.mjs';
-import { cwdKey, store } from '../store.mjs';
+import { cwdKey, getCachedProjection, store } from '../store.mjs';
 import { cachedStudioVerdicts } from '../studio-store.mjs';
 import { text, tr, verdictLabel } from '../style.mjs';
 import { subagentChatAddress } from './process.mjs';
@@ -56,6 +56,28 @@ export function extractArtifactPath(prompt) {
     return null;
   }
   return rel;
+}
+
+function cachedRunPathOf(props) {
+  if (props && typeof props.runPath === 'string' && props.runPath) return props.runPath.replace(/\/+$/, '');
+  var passive = props && props.sessionId ? getCachedProjection(props.sessionId) : null;
+  if (passive && passive.data && passive.data.run && typeof passive.data.run.path === 'string' && passive.data.run.path) {
+    return passive.data.run.path.replace(/\/+$/, '');
+  }
+  var key = cwdKey(props, props && props.cwd);
+  var entry = key && store[key];
+  if (entry && entry.data && entry.data.run && typeof entry.data.run.path === 'string' && entry.data.run.path) {
+    return entry.data.run.path.replace(/\/+$/, '');
+  }
+  return '';
+}
+
+function openExpertArtifact(props, artifactRel, runPath) {
+  if (props.sessionId && runPath && typeof props.openDocument === 'function') {
+    if (props.openDocument(props.sessionId, runPath, artifactRel)) return;
+  }
+  if (typeof props.openFile !== 'function') return;
+  props.openFile(runPath ? runPath + '/' + artifactRel : artifactRel);
 }
 
 function verdictTone(verdict) {
@@ -112,10 +134,11 @@ export function ExpertToolCard(props) {
   var statusLabel = tr(t, statusKey);
   var desc = text(args.description, '');
   var artifactRel = extractArtifactPath(args.prompt);
+  var runPath = cachedRunPathOf(props);
   var duration = elapsedLabel(t, block, phase);
   var panelVerdict = cachedPanelistVerdict(props, args);
   var canInspectChild = Boolean(childId && props.sessionId && typeof props.openResource === 'function');
-  var canOpenArtifact = Boolean(artifactRel && typeof props.openFile === 'function');
+  var canOpenArtifact = Boolean(artifactRel && (typeof props.openFile === 'function' || (typeof props.openDocument === 'function' && runPath && props.sessionId)));
 
   return React.createElement('div', {
     className: 'bsim-expert-card' + (isError ? ' bsim-expert-card--error' : ''),
@@ -147,7 +170,7 @@ export function ExpertToolCard(props) {
         variant: 'ghost',
         size: 'sm',
         onClick: function () {
-          props.openFile(artifactRel);
+          openExpertArtifact(props, artifactRel, runPath);
         },
       }, tr(t, 'tool.openArtifact') + ': ' + artifactRel) : null)
     : null);
@@ -166,6 +189,7 @@ export function registerExpertToolViews(ctx, deps) {
             t: deps.t,
             toolName: props.toolName || roleName,
             openResource: deps.openResource,
+            openDocument: deps.openDocument,
           }));
         });
       });
