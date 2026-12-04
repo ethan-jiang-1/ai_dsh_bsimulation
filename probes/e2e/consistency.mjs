@@ -175,6 +175,12 @@ export function oracleProblems(runDir, state, projection, processDetail = null) 
           }
         }
       }
+      if (phase === 'reviewed') {
+        const sel = latestDecision(runDir, 'candidate_selection', ['reviewed']);
+        if ((sel?.option === 'revise' || sel?.option === 'build_alternatives') && hitl?.type !== 'candidate_selection') {
+          problems.push(`candidate_selection=${sel.option} at reviewed requires pending candidate_selection HITL (got ${hitl?.type ?? 'null'})`);
+        }
+      }
     } catch {
       /* unreadable ledger/basis is surfaced via projection.errors */
     }

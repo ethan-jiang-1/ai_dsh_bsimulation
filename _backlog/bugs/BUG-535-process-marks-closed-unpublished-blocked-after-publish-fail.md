@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-projection-and-route-parity
 family: none
 ---
 
@@ -43,29 +43,41 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了历史 `check:brief FAIL` 被 `advance:closed PASS` 清除，未测试 `publish | FAIL` 后再 `advance:closed PASS` 的 `closed_unpublished` 案件。
+`tests/lib/cockpit/cockpit-process.spec.mjs` 仅测试了历史 `check:brief FAIL` 被 `advance:closed PASS` 清除，未测试 `publish | FAIL` 后再 `advance:closed PASS` 的 `closed_unpublished` 案件。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-cockpit-projection-and-route-parity)
+- 共同契约: Cockpit 投影层（`projection.mjs`, `process.mjs`, `routes.mjs`）必须与真实运行状态、写入器权限及一致性格言严格对齐，消除假空闲、假阻塞与错位异常绑定。
+- 同组: BUG-533-projection-hides-candidate-selection-after-build-alternatives, BUG-534-cases-route-drops-current-run-for-live-owner, BUG-535-process-marks-closed-unpublished-blocked-after-publish-fail, BUG-536-process-attaches-pevc-fail-to-completed-reviewed-phase, BUG-537-process-counts-non-object-verdict-json-as-seat
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-process.spec.mjs :: buildProcessDetail marks closed_unpublished done after prior publish fail and advance closed pass
+- Boundary: unresolved gate failure in pre-closed phases still renders stage blocked
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="buildProcessDetail marks closed_unpublished done after prior publish fail and advance closed pass" tests/lib/cockpit/cockpit-process.spec.mjs` -> AssertionError (`E3=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-535`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/process.mjs
++++ b/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -65,7 +65,6 @@ function markCoveredGates(unresolved, row, state) {
+     const target = row.gate.slice('advance:'.length);
+     const covered = phaseGates(state?.run_type ?? 'decision_review', target, state?.run_schema_version ?? 0);
+     for (const name of covered) unresolved.delete(`check:${name}`);
+-    if (target === 'closed') unresolved.delete('publish');
+     unresolved.delete(row.gate);
+     return;
+   }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-cockpit-projection-and-route-parity`
+- Implementation: `packages/bizsim-pack/src/cockpit/process.mjs` (`markCoveredGates`)
+- Regression: `tests/lib/cockpit/cockpit-process.spec.mjs`

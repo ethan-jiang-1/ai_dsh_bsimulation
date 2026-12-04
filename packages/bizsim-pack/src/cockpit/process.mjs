@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { selectLatestPevLane } from './projection.mjs';
-import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError, parseJsonObject, readJsonObject } from '../lib/read.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
 import { GrammarError, parseDocument } from '../lib/document.mjs';
@@ -65,6 +65,7 @@ function markCoveredGates(unresolved, row, state) {
     const target = row.gate.slice('advance:'.length);
     const covered = phaseGates(state?.run_type ?? 'decision_review', target, state?.run_schema_version ?? 0);
     for (const name of covered) unresolved.delete(`check:${name}`);
+    if (target === 'closed') unresolved.delete('publish');
     unresolved.delete(row.gate);
     return;
   }
@@ -162,18 +163,19 @@ function readVerdicts(runDir, errors) {
   for (const name of names.slice(0, MAX_VERDICTS)) {
     const text = readBounded(files, path.join(dir, name), errors);
     if (text === null) continue;
-    try {
-      const data = JSON.parse(text);
-      verdicts.push({
-        lens: String(data.lens ?? name.replace(/\.json$/, '')),
-        verdict: data.verdict ?? null,
-        confidence: data.confidence ?? null,
-        dissent: typeof data.dissent_note === 'string' ? data.dissent_note.slice(0, SUMMARY_CHARS) : '',
-        risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
-      });
-    } catch (error) {
-      errors.push(`panel/verdicts/${name}: ${error.message}`);
+    const parsed = parseJsonObject(text, `panel/verdicts/${name}`);
+    if (!parsed.ok) {
+      errors.push(`panel/verdicts/${name}: ${parsed.error.message}`);
+      continue;
     }
+    const data = parsed.value;
+    verdicts.push({
+      lens: String(data.lens ?? name.replace(/\.json$/, '')),
+      verdict: data.verdict ?? null,
+      confidence: data.confidence ?? null,
+      dissent: typeof data.dissent_note === 'string' ? data.dissent_note.slice(0, SUMMARY_CHARS) : '',
+      risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
+    });
   }
   return { verdicts, truncated };
 }
@@ -215,7 +217,7 @@ function readFindings(doc) {
 
 function readPev(runDir, state, errors) {
   const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS, maxFileBytes: MAX_FILE_BYTES });
-  if (!picked) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
+  if (!picked) return { lane: null, iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
   const { dir, iteration: latest, truncated } = picked;
   const file = path.join(dir, latest, 'VALIDATE.md');
   const files = caseFiles(runDir);
@@ -244,6 +246,7 @@ function readPev(runDir, state, errors) {
   }
   const count = (severity) => items.filter((item) => item.severity === severity).length;
   return {
+    lane: picked.lane ?? null,
     iteration: latest,
     verdict,
     findings: { total: items.length, minor: count('MINOR'), major: count('MAJOR'), critical: count('CRITICAL') },
@@ -411,10 +414,13 @@ function summaryOf(phase, context) {
 }
 
 function exceptionOf(phase, state, pev, exhausted = false) {
-  if (phase.id === 'reviewed' && pev && pev.verdict === 'fail') {
-    return { key: 'validation', params: { iteration: pev.iteration } };
-  }
   if ((state.status === 'blocked' || exhausted) && phase.state === 'blocked') return { key: 'blocked' };
+  if (pev && pev.verdict === 'fail') {
+    const pevPhase = pev.lane === 'c' ? 'candidates' : 'reviewed';
+    if (phase.id === pevPhase) {
+      return { key: 'validation', params: { iteration: pev.iteration } };
+    }
+  }
   if (phase.stage === 'blocked') return { key: 'gate' };
   return null;
 }

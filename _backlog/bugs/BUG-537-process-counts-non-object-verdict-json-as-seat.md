@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-projection-and-route-parity
 family: none
 ---
 
@@ -43,29 +43,73 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`probes/e2e/consistency.mjs` 与 `tests/` 仅测试了语法损坏（不可 parse）的裁决 JSON，未测试合法 JSON 数组/标量导致的 `buildProjection` vs `buildProcessDetail` 席位计数分歧。
+`tests/lib/cockpit/cockpit-process.spec.mjs` 仅测试了语法损坏的裁决 JSON，未测试合法 JSON 数组/标量导致的 `buildProjection` vs `buildProcessDetail` 席位计数分歧。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-cockpit-projection-and-route-parity)
+- 共同契约: Cockpit 投影层（`projection.mjs`, `process.mjs`, `routes.mjs`）必须与真实运行状态、写入器权限及一致性格言严格对齐，消除假空闲、假阻塞与错位异常绑定。
+- 同组: BUG-533-projection-hides-candidate-selection-after-build-alternatives, BUG-534-cases-route-drops-current-run-for-live-owner, BUG-535-process-marks-closed-unpublished-blocked-after-publish-fail, BUG-536-process-attaches-pevc-fail-to-completed-reviewed-phase, BUG-537-process-counts-non-object-verdict-json-as-seat
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-process.spec.mjs :: buildProcessDetail rejects non-object JSON verdict arrays and scalars instead of counting seats
+- Boundary: valid plain-object panel verdict JSON files continue counting seats and distributions accurately
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="buildProcessDetail rejects non-object JSON verdict arrays and scalars instead of counting seats" tests/lib/cockpit/cockpit-process.spec.mjs` -> AssertionError (`E5=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-537`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/process.mjs
++++ b/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { basisCounts } from './basis-counts.mjs';
+ import { selectLatestPevLane } from './projection.mjs';
+-import { caseFiles, finalFile, isArtifactReadError, parseJsonObject, readJsonObject } from '../lib/read.mjs';
++import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+ import { panelVerdictClass } from '../lib/gates/panel.mjs';
+ import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
+ import { GrammarError, parseDocument } from '../lib/document.mjs';
+@@ -164,19 +164,18 @@ function readVerdicts(runDir, errors) {
+   for (const name of names.slice(0, MAX_VERDICTS)) {
+     const text = readBounded(files, path.join(dir, name), errors);
+     if (text === null) continue;
+-    const parsed = parseJsonObject(text, `panel/verdicts/${name}`);
+-    if (!parsed.ok) {
+-      errors.push(`panel/verdicts/${name}: ${parsed.error.message}`);
+-      continue;
++    try {
++      const data = JSON.parse(text);
++      verdicts.push({
++        lens: String(data.lens ?? name.replace(/\.json$/, '')),
++        verdict: data.verdict ?? null,
++        confidence: data.confidence ?? null,
++        dissent: typeof data.dissent_note === 'string' ? data.dissent_note.slice(0, SUMMARY_CHARS) : '',
++        risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
++      });
++    } catch (error) {
++      errors.push(`panel/verdicts/${name}: ${error.message}`);
+     }
+-    const data = parsed.value;
+-    verdicts.push({
+-      lens: String(data.lens ?? name.replace(/\.json$/, '')),
+-      verdict: data.verdict ?? null,
+-      confidence: data.confidence ?? null,
+-      dissent: typeof data.dissent_note === 'string' ? data.dissent_note.slice(0, SUMMARY_CHARS) : '',
+-      risks: Array.isArray(data.top_risks) ? data.top_risks.length : 0,
+-    });
+   }
+   return { verdicts, truncated };
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-cockpit-projection-and-route-parity`
+- Implementation: `packages/bizsim-pack/src/cockpit/process.mjs` (`readVerdicts`)
+- Regression: `tests/lib/cockpit/cockpit-process.spec.mjs`

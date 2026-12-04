@@ -247,7 +247,7 @@ async function casesRoute(ctx, req, res) {
         const resolved = resolveRunForSession(agent.session, { workingDirectory: service });
         // Only an explicit binding counts: the resolver's single-run fallback is a
         // projection convenience, and the project path alone must not mark a run.
-        if (resolved?.source === 'binding' && typeof resolved.run === 'string' && resolved.run !== '') {
+        if ((resolved?.source === 'binding' || resolved?.source === 'owner') && typeof resolved.run === 'string' && resolved.run !== '') {
           currentRun = resolved.run;
         }
       } else {

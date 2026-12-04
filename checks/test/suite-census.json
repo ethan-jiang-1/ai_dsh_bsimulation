@@ -659,11 +659,11 @@
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
-      "tests": 21
+      "tests": 22
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 55
+      "tests": 58
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
@@ -671,7 +671,7 @@
     },
     "tests/lib/cockpit/consistency-oracle.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 13
     },
     "tests/lib/cockpit/intake-import.spec.mjs": {
       "lane": "spec",

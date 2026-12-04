@@ -115,6 +115,25 @@ test("the cases route marks the session's bound run", async () => {
   assert.equal(unbound.body.currentRun, null, 'the project path alone marks no run');
 });
 
+test('cases route returns currentRun for live session owning case without workingDirectory binding', async () => {
+  const owned = makeRun('case-live-owned', 'Owner question?');
+  const project = projectOf(owned);
+  const st = JSON.parse(fs.readFileSync(path.join(owned, 'state.json'), 'utf8'));
+  st.session_id = 'session-live-owner';
+  fs.writeFileSync(path.join(owned, 'state.json'), `${JSON.stringify(st, null, 2)}\n`, 'utf8');
+
+  const ctx = {
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 'session-live-owner' ? { session: { id, header: { id, cwd: project } } } : null) };
+      if (name === 'workingDirectory') return { get: () => project };
+      return undefined;
+    },
+  };
+  const res = await postCases(caseHandler(ctx), { paths: [project], session: 'session-live-owner' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.currentRun, path.resolve(owned));
+});
+
 test('the cases route returns project metadata and writes nothing', async () => {
   const runDir = makeRun('case-alpha', 'Should we open a second store?');
   const sibling = makeRun('case-beta', 'Should we expand?');

@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "cockpit/projection::The pending decision a projection reports is one the writer accepts"
+  - "cockpit/projection::Process projection narrates phases, gate state, and child subagents read-only"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+x-schema-rev: 4

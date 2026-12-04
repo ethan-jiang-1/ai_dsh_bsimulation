@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-projection-and-route-parity
 family: none
 ---
 
@@ -46,29 +46,67 @@ fs.rmSync(tmp, { recursive: true, force: true });
 
 ## 本该红的检查
 
-`tests/` 仅测试了 `reviewed` 阶段 `pev/a` 失败的异常绑定，未测试 `candidates` 阶段 `pev/c` 失败时的异常归属。
+`tests/lib/cockpit/cockpit-process.spec.mjs` 仅测试了 `reviewed` 阶段 `pev/a` 失败的异常绑定，未测试进入 `candidates` 阶段后 `pev/c` 失败时的异常归属与 `reviewed` 阶段免除。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster (fix-cockpit-projection-and-route-parity)
+- 共同契约: Cockpit 投影层（`projection.mjs`, `process.mjs`, `routes.mjs`）必须与真实运行状态、写入器权限及一致性格言严格对齐，消除假空闲、假阻塞与错位异常绑定。
+- 同组: BUG-533-projection-hides-candidate-selection-after-build-alternatives, BUG-534-cases-route-drops-current-run-for-live-owner, BUG-535-process-marks-closed-unpublished-blocked-after-publish-fail, BUG-536-process-attaches-pevc-fail-to-completed-reviewed-phase, BUG-537-process-counts-non-object-verdict-json-as-seat
 
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-process.spec.mjs :: buildProcessDetail binds pev c fail exception to active candidates phase and leaves done reviewed clean
+- Boundary: active reviewed phase with pev a failure continues binding validation exception to reviewed
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="buildProcessDetail binds pev c fail exception to active candidates phase and leaves done reviewed clean" tests/lib/cockpit/cockpit-process.spec.mjs` -> AssertionError (`E4=1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-536`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/process.mjs
++++ b/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -216,7 +216,7 @@ function readFindings(doc) {
+ 
+ function readPev(runDir, state, errors) {
+   const picked = selectLatestPevLane(runDir, state, errors, { maxDirs: MAX_PEV_DIRS, maxFileBytes: MAX_FILE_BYTES });
+-  if (!picked) return { lane: null, iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
++  if (!picked) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated: false };
+   const { dir, iteration: latest, truncated } = picked;
+   const file = path.join(dir, latest, 'VALIDATE.md');
+   const files = caseFiles(runDir);
+@@ -245,7 +245,6 @@ function readPev(runDir, state, errors) {
+   }
+   const count = (severity) => items.filter((item) => item.severity === severity).length;
+   return {
+-    lane: picked.lane ?? null,
+     iteration: latest,
+     verdict,
+     findings: { total: items.length, minor: count('MINOR'), major: count('MAJOR'), critical: count('CRITICAL') },
+@@ -413,13 +412,10 @@ function summaryOf(phase, context) {
+ }
+ 
+ function exceptionOf(phase, state, pev, exhausted = false) {
+-  if ((state.status === 'blocked' || exhausted) && phase.state === 'blocked') return { key: 'blocked' };
+-  if (pev && pev.verdict === 'fail') {
+-    const pevPhase = pev.lane === 'c' ? 'candidates' : 'reviewed';
+-    if (phase.id === pevPhase) {
+-      return { key: 'validation', params: { iteration: pev.iteration } };
+-    }
++  if (phase.id === 'reviewed' && pev && pev.verdict === 'fail') {
++    return { key: 'validation', params: { iteration: pev.iteration } };
+   }
++  if ((state.status === 'blocked' || exhausted) && phase.state === 'blocked') return { key: 'blocked' };
+   if (phase.stage === 'blocked') return { key: 'gate' };
+   return null;
+ }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- Change: `openspec/changes/fix-cockpit-projection-and-route-parity`
+- Implementation: `packages/bizsim-pack/src/cockpit/process.mjs` (`readPev`, `exceptionOf`)
+- Regression: `tests/lib/cockpit/cockpit-process.spec.mjs`

@@ -797,3 +797,42 @@ test('buildProcessDetail never labels blocked or current candidates or validated
   assert.notEqual(candPhase?.summary?.key, 'candidatesDone');
   assert.equal(candPhase?.summary?.key, 'candidatesPending');
 });
+
+test('buildProcessDetail marks closed_unpublished done after prior publish fail and advance closed pass', () => {
+  const runDir = processRun();
+  writeFile(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n');
+  writeFile(path.join(runDir, 'logs/checks.md'), [
+    '| time | gate | result | detail |',
+    '|---|---|---|---|',
+    '| 2026-12-04T00:00:00Z | publish | FAIL | not presented |',
+    '| 2026-12-04T00:01:00Z | advance:closed | PASS | ok |',
+    '',
+  ].join('\n'));
+  const closed = buildProcessDetail(runDir, { ...stateOf(runDir), phase: 'closed', status: 'closed_unpublished' })
+    .phases.find((p) => p.id === 'closed');
+  assert.equal(closed?.stage, 'done');
+  assert.equal(closed?.exception, null);
+});
+
+test('buildProcessDetail binds pev c fail exception to active candidates phase and leaves done reviewed clean', () => {
+  const runDir = processRun();
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  writeFile(path.join(runDir, 'candidates/C1/pev/c/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  const detail = buildProcessDetail(runDir, { ...stateOf(runDir), run_type: 'decision_review', phase: 'candidates', active_candidate: 'C1' });
+  const rev = detail.phases.find((p) => p.id === 'reviewed');
+  const cand = detail.phases.find((p) => p.id === 'candidates');
+  assert.equal(rev?.exception, null);
+  assert.deepEqual(cand?.exception, { key: 'validation', params: { iteration: 'iter-1' } });
+});
+
+test('buildProcessDetail rejects non-object JSON verdict arrays and scalars instead of counting seats', () => {
+  const runDir = processRun();
+  fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+  writeFile(path.join(runDir, 'panel/verdicts/finance.json'), '[1,2,3]');
+  writeFile(path.join(runDir, 'panel/verdicts/market.json'), '123');
+  writeFile(path.join(runDir, 'panel/verdicts/legal.json'), JSON.stringify({ lens: 'legal', verdict: 'support' }));
+  const detail = buildProcessDetail(runDir, stateOf(runDir));
+  assert.equal(detail.verdicts.length, 1);
+  assert.ok(detail.errors.some((e) => e.includes('panel/verdicts/finance.json')), JSON.stringify(detail.errors));
+  assert.ok(detail.errors.some((e) => e.includes('panel/verdicts/market.json')), JSON.stringify(detail.errors));
+});

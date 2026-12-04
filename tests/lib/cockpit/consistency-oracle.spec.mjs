@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
 import { BP, ROOT } from '../../helpers/paths.mjs';
 
@@ -139,4 +141,26 @@ test('judge accepts clean/superseded fixture cases and fails case-bad in consist
   assert.ok(judged['case-bad'].problems.length > 0, 'case-bad must fail judge()');
   const failing = names.filter((name) => judged[name].problems.length > 0);
   assert.deepEqual(failing, ['case-bad']);
+});
+
+test('pendingHitl offers candidate_selection after build_alternatives and oracle flags hidden ask', () => {
+  const { runDir, state } = makeRun('case-build-alts');
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| decision_id | type | node | option | candidate_id | owner | status | note |\n|---|---|---|---|---|---|---|---|\n| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | |\n| DEC-003 | review_route | reviewed | candidates | none | user | confirmed | |\n',
+    'utf8',
+  );
+  appendDecision(runDir, { type: 'candidate_selection', option: 'build_alternatives', owner: 'human' });
+  const after = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const hitl = pendingHitl(runDir, after);
+  assert.equal(hitl?.type, 'candidate_selection', 'build_alternatives keeps candidate_selection due');
+
+  const problems = oracleProblems(runDir, after, { run: { id: after.run_id }, ask: { hitl: null }, process: { refusals: [] } });
+  assert.ok(problems.some((p) => /candidate_selection|build_alternatives/i.test(p)), JSON.stringify(problems));
+
+  // Boundary: confirming select stops offering candidate_selection.
+  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
+  appendDecision(runDir, { type: 'candidate_selection', option: 'select', candidates: 'C1', owner: 'human' });
+  assert.notEqual(pendingHitl(runDir, state)?.type, 'candidate_selection');
 });

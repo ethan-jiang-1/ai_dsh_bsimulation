@@ -368,7 +368,7 @@ export function pendingHitl(runDir, state, errors = []) {
     }
     if (!latest) return true;
     if (type === 'frame_run') return latest.option === 'revise';
-    if (type === 'candidate_selection') return latest.option === 'revise';
+    if (type === 'candidate_selection') return latest.option === 'revise' || latest.option === 'build_alternatives';
     if (type === 'basis_authorize') {
       if (latest.option === 'revise') return true;
       if (latest.option !== 'approve') return false;
