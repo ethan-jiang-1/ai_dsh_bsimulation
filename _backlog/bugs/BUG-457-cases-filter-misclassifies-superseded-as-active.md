@@ -1,0 +1,66 @@
+---
+status: 调查中
+opened: 2026-12-04
+severity: P2
+fix: none
+family: none
+---
+
+# BUG-457: Cases 筛选栏 filterItems 漏判 status=superseded，已替代终态案件在“进行中”显示而在“已关闭”隐藏，与 All 分组矛盾
+
+## 症状
+
+对于 `status: "superseded"` 且 `phase !== "closed"`（如在 `intake`/`basis` 阶段被替代的终态案件，`pending: null`）的案件：
+- 在 `Cases` 默认 `All`（全部）分组下，被归类在 `Closed`（已关闭）分组；
+- 切换到顶部筛选标签 `Active`（进行中）时，该已替代终态案件错误出现在“进行中”列表里；
+- 切换到 `Closed`（已关闭）筛选标签时，该案件又完全消失，与 `All` 分组及案件终态语义矛盾。
+
+## 根因
+
+`packages/bizsim-pack/src/client/cases.mjs` 的 `groupCases` 将 `phase === 'closed' || status === 'superseded'` 统一划入 `groups.closed`（与 `cockpit/projection.mjs`、`cockpit/process.mjs`、`lib/navigation.mjs` 的终态定义一致）；但同一视图的 `packages/bizsim-pack/src/client/surfaces/cases.mjs` 中 `filterItems` 在处理 `active` 与 `closed` 过滤时只检查了 `item.row.phase === 'closed'`，漏掉了 `item.row.status === 'superseded'`。trigger 为存在任意于非 `closed` 阶段被 `supersede` 的案件，mechanism 为 `filterItems` 与 `groupCases` 对终态判断不一致，symptom 为“进行中”和“已关闭”筛选视图互相矛盾且与 `All` 分组冲突。Adjacent boundary：`pending` 案件优先归 `needsYou`、`phase === 'closed'` 归 `closed` 的行为须保持不变；可通过向 `groupCases` 与 `Cases` 组件传入 `{ phase: 'basis', status: 'superseded', pending: null }` 并分别切换 `All`/`Active`/`Closed` 过滤标签证伪。
+
+## 复现
+
+```sh
+node --input-type=module -e '
+import { groupCases } from "./packages/bizsim-pack/src/client/cases.mjs";
+const rows = [{ workspace: { path: "/ws" }, row: { path: "/ws/runs/case-sup", phase: "basis", status: "superseded", pending: null, updatedAt: "2026-12-01T00:00:00Z" } }];
+console.log("groupCases.closed count:", groupCases(rows, "").closed.length); // 1
+// 而 surfaces/cases.mjs filterItems(..., "closed", "") 仅判 item.row.phase !== "closed"，返回 0 项；"active" 返回 1 项。
+'
+```
+
+## 本该红的检查
+
+`tests/client/` 对 `Cases` 筛选的测试仅构造了 `phase: 'closed'` 的已关闭案件，未包含 `status: 'superseded'` 但 `phase !== 'closed'` 的案件。
+
+## 修复编组
+
+<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
+     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
+     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
+- 编组: <solo | cluster>
+- 共同契约: <one sentence; cluster only>
+- 同组: <BUG-xxx, ...; cluster only>
+- 不并组: <BUG-yyy: different contract; optional>
+
+## 修好判据
+
+<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
+- 永久回归: <file> :: <test title>
+
+## 红绿证据
+
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+
+```diff
+<reverse patch of the fix; must apply to HEAD>
+```
+
+## 修复关联
+
+<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
+     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
