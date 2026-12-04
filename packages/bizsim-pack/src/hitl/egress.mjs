@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { SHELL_TOOLS } from '../host/trace-log.mjs';
+import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathOf } from '../host/trace-log.mjs';
 import { canonicalPath, packRoot } from '../lib/paths.mjs';
 import { readJsonObject } from '../lib/read.mjs';
 import { expandHome } from '../lib/setup-record.mjs';
@@ -86,6 +86,33 @@ export function askTimeoutDecision(toolName, args = {}) {
     kind: 'deny',
     reason: "ask_user_question timeout -1 is refused: an unbounded ask parks the turn and strands the queued answer; call it without timeout so the preset's 600s timed budget returns pending",
   };
+}
+
+const ANSWERS_FILE = 'human/ANSWERS.json';
+const ANSWERS_SHELL_MUTATION_RE = /(?:>>?\s*[^\n;&|]*human[/\\]ANSWERS\.json|\b(?:tee|cp|mv|rm|truncate|install|Set-Content|Out-File|writeFileSync|writeFile)\b[^\n]*human[/\\]ANSWERS\.json|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n]*human[/\\]ANSWERS\.json)/i;
+
+/**
+ * Guard `human/ANSWERS.json` from agent writes so the model cannot forge
+ * operator HITL approvals before calling `ask_user_question`.
+ */
+export function answersWriteDecision(runDir, toolName, args = {}) {
+  if (typeof runDir !== 'string' || runDir.trim() === '') return null;
+  if (WRITE_TOOLS.has(toolName) || (toolName === 'str_replace_editor' && args?.command !== 'view')) {
+    const target = argPathOf(args);
+    if (target && canonicalPath(path.resolve(runDir, target)) === canonicalPath(path.join(runDir, ANSWERS_FILE))) {
+      return {
+        kind: 'deny',
+        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents',
+      };
+    }
+  }
+  if (SHELL_TOOLS.has(toolName) && ANSWERS_SHELL_MUTATION_RE.test(argCommandOf(args))) {
+    return {
+      kind: 'deny',
+      reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
+    };
+  }
+  return null;
 }
 
 export function webEgressDecision(runDir, toolName, args = {}) {

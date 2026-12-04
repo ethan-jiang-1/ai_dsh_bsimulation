@@ -21,13 +21,18 @@ export function readOperatorAnswerBatch(runDir, questions) {
     if (!isRecord(question) || typeof question.id !== 'string' || question.id.length === 0) return null;
     const entry = data.answers[question.id];
     if (!isRecord(entry)) return null;
-    const selected = Array.isArray(entry.selected)
-      ? entry.selected.filter((item) => typeof item === 'string')
-      : [];
+    let selected = [];
+    if (entry.selected !== undefined) {
+      if (!Array.isArray(entry.selected) || entry.selected.some((item) => typeof item !== 'string')) return null;
+      selected = entry.selected;
+    }
+    if (new Set(selected).size !== selected.length) return null;
     const custom = typeof entry.custom === 'string' && entry.custom.trim() !== '' ? entry.custom : undefined;
     if (selected.length === 0 && custom === undefined) return null;
     if (selected.length > 0) {
-      if (!Array.isArray(question.options)) return null;
+      if (!Array.isArray(question.options) || question.options.some((opt) => !isRecord(opt) || typeof opt.label !== 'string')) {
+        return null;
+      }
       const labels = new Set(question.options.map((option) => option.label));
       if (selected.some((label) => !labels.has(label))) return null;
       if (question.multiSelect !== true && selected.length !== 1) return null;

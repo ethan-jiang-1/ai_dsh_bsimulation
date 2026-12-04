@@ -6,7 +6,7 @@
  * `bizsim-hitl-answerer` row in cordis.patch.yml.
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
-import { askTimeoutDecision, shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
+import { answersWriteDecision, askTimeoutDecision, shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 import { installCredentialInheritance } from './host/credentials.mjs';
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs';
@@ -214,7 +214,8 @@ export function apply(ctx, config = {}) {
     }
     const runDir = sessionDirectoryOf(ctx, exec?.agent);
     if (typeof runDir !== 'string') return next();
-    const decision = shellEgressDecision(runDir, exec.name, exec.arguments)
+    const decision = answersWriteDecision(runDir, exec.name, exec.arguments)
+      ?? shellEgressDecision(runDir, exec.name, exec.arguments)
       ?? webEgressDecision(runDir, exec.name, exec.arguments);
     if (decision) {
       const sessionId = typeof exec?.agent?.session?.header?.id === 'string'

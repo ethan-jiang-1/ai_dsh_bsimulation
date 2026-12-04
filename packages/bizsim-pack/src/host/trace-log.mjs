@@ -257,7 +257,7 @@ export function installHostLogExporter(ctx, options = {}) {
   }
 }
 
-function argPathOf(args) {
+export function argPathOf(args) {
   if (!args || typeof args !== 'object') return '';
   for (const key of ['file_path', 'path', 'file', 'filePath', 'target', 'target_file', 'TargetFile', 'Path']) {
     if (typeof args[key] === 'string' && args[key].trim() !== '') return args[key].trim();
@@ -265,7 +265,7 @@ function argPathOf(args) {
   return '';
 }
 
-function argCommandOf(args) {
+export function argCommandOf(args) {
   if (!args || typeof args !== 'object') return '';
   if (typeof args.command === 'string') return args.command;
   if (typeof args.CommandLine === 'string') return args.CommandLine;

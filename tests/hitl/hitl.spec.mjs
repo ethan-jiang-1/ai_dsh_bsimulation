@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { apply } from '../../packages/bizsim-pack/src/index.js';
 import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 function runDir() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-'));
@@ -101,4 +103,74 @@ test('headless HITL fails closed on an unreadable run state', () => {
   // The phase cannot be proven, so the H0 window cannot be proven either.
   assert.equal(readHeadlessAnswerBatch(dir, questions), null);
   assert.ok(readOperatorAnswerBatch(dir, questions), 'the operator batch itself stays readable');
+});
+
+test('tools/pre-execute blocks Lead writes and str_replace_editor mutations to human/ANSWERS.json while allowing reads', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-guard-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const ws = path.join(tmp, 'ws');
+  const caseDir = path.join(ws, 'runs', 'case-h');
+  const bp = path.join(tmp, 'bp.md');
+  fs.writeFileSync(bp, '# BP\nQ\n', 'utf8');
+  initRun({ runDir: caseDir, bpPath: bp, runType: 'decision_review', question: 'EU?' });
+
+  const handlers = {};
+  apply({
+    get: (name) => (name === 'workingDirectory' ? { get: () => caseDir } : null),
+    inject: () => {},
+    on: (ev, fn) => {
+      (handlers[ev] ||= []).push(fn);
+      return () => {};
+    },
+    effect: () => {},
+  });
+  const preExec = handlers['tools/pre-execute'][0];
+  const agent = { session: { header: { id: 'session-lead', cwd: ws, agentPreset: 'lead' } } };
+
+  for (const call of [
+    { name: 'write', arguments: { file_path: path.join(caseDir, 'human/ANSWERS.json') } },
+    { name: 'edit', arguments: { path: 'human/ANSWERS.json' } },
+    { name: 'str_replace_editor', arguments: { command: 'create', path: path.join(caseDir, 'human/ANSWERS.json') } },
+    { name: 'bash', arguments: { command: 'echo "{}" > human/ANSWERS.json' } },
+    { name: 'pwsh', arguments: { command: 'Set-Content human/ANSWERS.json "{}"' } },
+  ]) {
+    const decision = await preExec({ ...call, agent }, () => null);
+    assert.equal(decision?.kind, 'deny', `expected deny for ${call.name}`);
+  }
+  const viewDecision = await preExec(
+    { name: 'str_replace_editor', arguments: { command: 'view', path: path.join(caseDir, 'human/ANSWERS.json') }, agent },
+    () => null,
+  );
+  assert.equal(viewDecision, null);
+  const regularWrite = await preExec(
+    { name: 'write', arguments: { file_path: path.join(caseDir, 'work/notes.md') }, agent },
+    () => null,
+  );
+  assert.equal(regularWrite, null);
+});
+
+test('readOperatorAnswerBatch rejects non-string selections, duplicates, and malformed question options', () => {
+  const dir = runDir();
+  const multiQ = [{ id: 'q1', multiSelect: true, options: [{ label: 'OptA' }, { label: 'OptB' }] }];
+
+  writeAnswers(dir, {
+    schema: 1,
+    operatorSupplied: true,
+    answers: { q1: { selected: ['OptA', 123] } },
+  });
+  assert.equal(readOperatorAnswerBatch(dir, multiQ), null);
+
+  writeAnswers(dir, {
+    schema: 1,
+    operatorSupplied: true,
+    answers: { q1: { selected: ['OptA', 'OptA'] } },
+  });
+  assert.equal(readOperatorAnswerBatch(dir, multiQ), null);
+
+  writeAnswers(dir, {
+    schema: 1,
+    operatorSupplied: true,
+    answers: { q1: { selected: ['OptA'] } },
+  });
+  assert.equal(readOperatorAnswerBatch(dir, [{ id: 'q1', options: [null] }]), null);
 });
