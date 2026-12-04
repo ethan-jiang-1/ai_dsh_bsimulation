@@ -94,7 +94,7 @@ implementation-level ones are:
    | run receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the run is the bound working directory, not the session's header workspace |
    | `.credentials.yaml` `refs:` scan + detached `LocalCredentialProvider` mount | `src/host/credentials.mjs` | cross-home `ctx.credentials` enumeration | `credentials-local` exposes `describe(name)`/`resolve(name)` on the active home only, with no key-list API |
 
-   One boundary, five call sites. An unknown session generation fails loud (D72);
+   One boundary, five call sites. An unknown session generation fails loud ([R-021](../../openspec/rejected/run.md#r-021));
    the credential adapter validates the host `Context`/`Provider` constructors
    and degrades cleanly to `unreadable-source` if the host changes shape;
    the profile patch refuses an unsupported shape instead of appending a second
@@ -115,7 +115,7 @@ implementation-level ones are:
 
 5. **User and project skill roots stay closed.** Every preset sets
    `includeDefaultRoots: false` and points `bundledSkillDir` at the pack, so a
-   run's procedure is version-bound (D77). The expression is anchored at the
+   run's procedure is version-bound ([R-011](../../openspec/rejected/platform.md#r-011)). The expression is anchored at the
    profile root: the bundle layer mounts at `<profile>/`, so the installed pack
    is `<profile>/node_modules/<pack>` and the path is deliberately relative to
    it, not to the patch file. `tests/contracts/presets.spec.mjs` resolves the
@@ -130,8 +130,7 @@ implementation-level ones are:
    `@deepseek-ai/dsh-experimental-agent-team-profile` still conflicts because it
    disables `tool-subagent*`, which those role tools need. `bsim setup`, `bsim
    doctor`, and `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`)
-   and refuse the combination on every path they control. D4 is superseded by
-   D115 while D100 remains active for the `tool-subagent*` conflict; the refusal
+   and refuse the combination on every path they control ([R-004](../../openspec/rejected/platform.md#r-004)); the refusal
    stays as an incompatible tool face rather than Agent Teams row ownership. The
    one path it cannot hook is the host's own install moment; a profile built that way
    is refused at the next launch instead of running half-configured.

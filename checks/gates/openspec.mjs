@@ -6,7 +6,7 @@ import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
 import { statusAuditErrors } from './archive-status.mjs';
 import { deltaCounts } from '../../tools/openspec/delta.mjs';
 import { discoverSpecFiles, exists, repoRoot, resolveChange, stripSourceComments } from './lib.mjs';
-import { expectedRejectedDomains, loadRejectedCorpus } from './rejected.mjs';
+import { expectedRejectedDomains, loadRejectedCorpus, mentionsChangeId } from './rejected.mjs';
 import {
   acceptanceIds,
   extractDeclaredPaths,
@@ -114,7 +114,7 @@ export const SUPPORTED_SCHEMA_MIN = supportedSchemaMin();
 export const MAX_SPEC_REQUIREMENTS = 25;
 export const MAX_SPEC_NONEMPTY_LINES = 500;
 
-/** No legacy main-spec exemptions remain after the 2026-11-30 Controlled Rebaseline (D150). */
+/** No legacy main-spec exemptions remain after the 2026-11-30 Controlled Rebaseline (R-048). */
 export const LEGACY_SPEC_RATCHET = {};
 
 const PACK_PREFIX = 'packages/bizsim-pack/';
@@ -215,10 +215,6 @@ function nonScope(proposal) {
 
 const DESIGN_REJECTED_SEAMS = new Set(['gate', 'protocol', 'state', 'ui', 'distribution', 'skill']);
 
-function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function extractRejectedIds(rawValue, label, errors) {
   const refs = [];
   for (const match of rawValue.matchAll(/\bR-(\d{3,})\.\.R-(\d{3,})\b/g)) {
@@ -266,7 +262,7 @@ function rejectedImpactErrors(root, rawValue) {
   return errors;
 }
 
-function validateCheckedRejected(checkedRaw, required, corpus, activeIds, errors) {
+function validateCheckedRejected(checkedRaw, required, corpus, activeIds, supersededIds, errors) {
   if (checkedRaw === null || checkedRaw === '') {
     if (required) {
       errors.push('design.md missing `Checked rejected:` in ## Context (schema_rev: 4) — cite active R-NNN id(s) or `none: <reason>`');
@@ -292,37 +288,33 @@ function validateCheckedRejected(checkedRaw, required, corpus, activeIds, errors
   for (const id of refs) {
     if (!corpus.byId.has(id)) {
       errors.push(`design.md Checked rejected does not resolve: ${id}`);
-    } else if (!activeIds.has(id)) {
+    } else if (!activeIds.has(id) && !supersededIds.has(id)) {
       errors.push(`design.md Checked rejected cites superseded ${id}; cite active guardrails only (reopen via Supersedes)`);
     }
   }
 }
 
 function validateSupersedes(supersedesRaw, corpus, activeIds, enforcingArchive, errors) {
-  if (supersedesRaw === null || supersedesRaw === '' || /^none\b/i.test(supersedesRaw)) return;
+  const declared = new Set();
+  if (supersedesRaw === null || supersedesRaw === '' || /^none\b/i.test(supersedesRaw)) return declared;
   if (isPlaceholderValue(supersedesRaw)) {
     errors.push('design.md `Supersedes:` is a placeholder');
-    return;
+    return declared;
   }
   const refs = extractRejectedIds(supersedesRaw, 'design.md Supersedes', errors);
   if (refs.length === 0) {
     errors.push(`design.md \`Supersedes:\` must cite R-NNN id(s) (got ${supersedesRaw})`);
-    return;
+    return declared;
   }
   for (const id of refs) {
+    declared.add(id);
     if (!corpus.byId.has(id)) {
       errors.push(`design.md Supersedes does not resolve: ${id}`);
     } else if (enforcingArchive && activeIds.has(id)) {
       errors.push(`design.md Supersedes ${id} is still Active in openspec/rejected/; move it to ## Superseded before archiving`);
     }
   }
-}
-
-function originMatchesChange(origin, changeId) {
-  const bare = String(changeId ?? '').replace(/^\d{4}-\d{2}-\d{2}-/, '').trim();
-  if (!bare) return false;
-  const pattern = new RegExp(`(?:^|[^a-z0-9-]|\\d{4}-\\d{2}-\\d{2}-)${escapeRegExp(bare)}(?![a-z0-9-])`);
-  return pattern.test(String(origin ?? ''));
+  return declared;
 }
 
 function validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors) {
@@ -361,7 +353,7 @@ function validatePromote(promoteRaw, required, corpus, domains, changeId, enforc
   }
   if (enforcingArchive) {
     const vol = corpus.volumes.get(domain);
-    const promoted = (vol?.active ?? []).some((entry) => originMatchesChange(entry.origin, changeId));
+    const promoted = (vol?.active ?? []).some((entry) => mentionsChangeId(entry.origin, changeId));
     if (!promoted) {
       errors.push(`design.md Promote to openspec/rejected/ declared yes (${domain}: ...) for ${changeId}, but openspec/rejected/${domain}.md has no Active R-NNN citing ${changeId} in Origin`);
     }
@@ -370,7 +362,7 @@ function validatePromote(promoteRaw, required, corpus, domains, changeId, enforc
 
 /**
  * Schema revision 4 reconciliation between `design.md` and `openspec/rejected/`:
- * - `Checked rejected:` cites active `R-NNN` entries or `none: <reason>`;
+ * - `Checked rejected:` cites active `R-NNN` entries (or IDs declared in `Supersedes:`) or `none: <reason>`;
  * - optional `Supersedes:` cites `R-NNN` entries that must leave `## Active` before archive;
  * - `Promote to openspec/rejected/:` declares `yes (<domain>: <route>)` or `no (<reason>)`
  *   and at archive time verifies a promoted Active `R-NNN` cites `changeId` in `Origin`.
@@ -379,11 +371,12 @@ export function designRejectedErrors(root, designText, {
   changeId = '',
   revision = 1,
   seam = null,
+  changeClass = null,
   skipSpecs = false,
   enforcingArchive = false,
 } = {}) {
   if (revision < 4) return [];
-  const required = !skipSpecs || DESIGN_REJECTED_SEAMS.has(String(seam ?? '').trim());
+  const required = !skipSpecs || changeClass === 'protected' || DESIGN_REJECTED_SEAMS.has(String(seam ?? '').trim());
   const contextBody = stripComments(section(designText ?? '', 'Context') ?? '');
   const alternativesBody = stripComments(section(designText ?? '', 'Alternatives') ?? '');
   const checkedRaw = field(contextBody, 'Checked rejected');
@@ -395,8 +388,8 @@ export function designRejectedErrors(root, designText, {
   const activeIds = new Set(corpus.active.map((item) => item.id));
   const domains = expectedRejectedDomains(root);
   const errors = [];
-  validateCheckedRejected(checkedRaw, required, corpus, activeIds, errors);
-  validateSupersedes(supersedesRaw, corpus, activeIds, enforcingArchive, errors);
+  const supersededIds = validateSupersedes(supersedesRaw, corpus, activeIds, enforcingArchive, errors);
+  validateCheckedRejected(checkedRaw, required, corpus, activeIds, supersededIds, errors);
   validatePromote(promoteRaw, required, corpus, domains, changeId, enforcingArchive, errors);
   return errors;
 }
@@ -1383,7 +1376,7 @@ export function checkChangeShape(root, changeDir, options = {}) {
       if (section(design, name) === null) errors.push(`design.md missing section: ${name}`);
       else if (!hasContent(design, name)) errors.push(`design.md empty section: ${name}`);
     }
-    for (const error of designRejectedErrors(root, design, { changeId, revision, seam, skipSpecs, enforcingArchive: false })) {
+    for (const error of designRejectedErrors(root, design, { changeId, revision, seam, changeClass, skipSpecs, enforcingArchive: false })) {
       errors.push(error);
     }
   }

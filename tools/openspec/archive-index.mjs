@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../../checks/gates/lib.mjs';
-import { loadRejectedCorpus } from '../../checks/gates/rejected.mjs';
+import { loadRejectedCorpus, mentionsChangeId } from '../../checks/gates/rejected.mjs';
 import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';
@@ -81,13 +81,8 @@ export function renderArchiveIndex(root = repoRoot()) {
     const counts = deltaCounts(changeDir);
     const why = section(proposal, 'Why');
     const shortWhy = why.length > 150 ? `${why.slice(0, 149)}…` : why;
-    const bare = name.replace(/^\d{4}-\d{2}-\d{2}-/, '');
     const related = [...new Set(rejected
-      .filter((row) => row.text.includes(name)
-        || row.text.includes(`/${name}/`)
-        || row.text.includes(`/${bare}/`)
-        || row.text.includes(`\`${bare}\``)
-        || row.text.includes(`\`${name}\``))
+      .filter((row) => mentionsChangeId(row.text, name))
       .map((row) => row.id))]
       .sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
     rows.push(

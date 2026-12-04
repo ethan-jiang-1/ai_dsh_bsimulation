@@ -116,8 +116,12 @@ function parseActiveEntries(sectionObj, domain, rawErrors) {
       rawErrors.push(`${domain}.md:${lineNum}: malformed active heading (expected '### <a id="r-NNN"></a>R-NNN — <title>')`);
       continue;
     }
-    const id = `R-${match[2]}`;
     const num = Number(match[2]);
+    const canonical = String(num).padStart(3, '0');
+    if (match[2] !== canonical) {
+      rawErrors.push(`${domain}.md:${lineNum}: non-canonical id R-${match[2]} (expected R-${canonical})`);
+    }
+    const id = `R-${match[2]}`;
     const blockLines = lines.slice(start + 1, end);
     const fields = parseFieldMap(blockLines);
     const origin = fields.get('Origin') ?? '';
@@ -183,6 +187,11 @@ function parseSupersededRows(sectionObj, domain, rawErrors) {
     if (!match || match[1] !== match[2]) {
       rawErrors.push(`${domain}.md:${item.lineNum}: ## Superseded first cell must be '<a id="r-NNN"></a>R-NNN'`);
       continue;
+    }
+    const num = Number(match[2]);
+    const canonical = String(num).padStart(3, '0');
+    if (match[2] !== canonical) {
+      rawErrors.push(`${domain}.md:${item.lineNum}: non-canonical id R-${match[2]} (expected R-${canonical})`);
     }
     const route = cells[1];
     const supersededBy = cells[2];
@@ -274,12 +283,34 @@ export function loadRejectedCorpus(root = repoRoot()) {
   };
 }
 
-function seamTokens(value) {
+export function seamTokens(value) {
   return String(value ?? '')
     .replaceAll('`', '')
     .split(/[,|/]/)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * True when an `Origin` or `Superseded by` field names `changeId` as a whole
+ * token (accepting either the bare slug or `<YYYY-MM-DD>-<slug>`), avoiding
+ * prefix false positives such as `workspace-session` matching
+ * `workspace-session-identity`.
+ */
+export function mentionsChangeId(text, changeId) {
+  const raw = String(changeId ?? '').trim();
+  const bare = raw.replace(/^\d{4}-\d{2}-\d{2}-/, '').trim();
+  if (!bare) return false;
+  const datedPrefix = /^\d{4}-\d{2}-\d{2}-/.test(raw) ? raw.slice(0, 11) : null;
+  const datePart = datedPrefix ? `(?:${escapeRegExp(datedPrefix)})?` : '(?:\\d{4}-\\d{2}-\\d{2}-)?';
+  const pattern = new RegExp(
+    `(?:^|(?<=\\b(?:changes|archive)/)|(?<![A-Za-z0-9_./-]))${datePart}${escapeRegExp(bare)}(?![A-Za-z0-9_-]|\\.[a-z0-9])`,
+  );
+  return pattern.test(String(text ?? ''));
 }
 
 function validateEntry(entry, errors) {
@@ -350,11 +381,12 @@ function validateGlobalIds(corpus, errors) {
   }
   const seen = new Map();
   for (const item of corpus.all) {
-    if (seen.has(item.id)) {
-      const prev = seen.get(item.id);
-      errors.push(`duplicate ${item.id} in ${prev.domain}.md and ${item.domain}.md`);
+    if (seen.has(item.num)) {
+      const prev = seen.get(item.num);
+      errors.push(`duplicate ${item.id} (conflicts with ${prev.id}) in ${prev.domain}.md and ${item.domain}.md`);
+    } else {
+      seen.set(item.num, item);
     }
-    seen.set(item.id, item);
   }
   const nums = [...seen.values()].map((item) => item.num).sort((a, b) => a - b);
   if (nums[0] !== 1) errors.push(`R-NNN ids start at R-${String(nums[0]).padStart(3, '0')}; they must start at R-001`);

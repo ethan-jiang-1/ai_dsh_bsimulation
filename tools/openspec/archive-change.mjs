@@ -173,12 +173,16 @@ export function closeout(root, {
     const designFile = path.join(activeDir, 'design.md');
     const designText = fs.existsSync(designFile) ? fs.readFileSync(designFile, 'utf8') : '';
     const revision = Number(/^x-schema-rev:\s*(\d+)/m.exec(metaText)?.[1] ?? 1);
-    const focus = section(proposalText, 'Change Focus') ?? '';
+    const stripHtml = (value) => String(value ?? '').replace(/<!--[\s\S]*?-->/g, '');
+    const focus = stripHtml(section(proposalText, 'Change Focus') ?? '');
+    const routing = stripHtml(section(proposalText, 'Routing') ?? '');
     const seam = field(focus, 'seam');
+    const changeClass = field(routing, 'class');
     const rejectedErrors = designRejectedErrors(root, designText, {
       changeId: id,
       revision,
       seam,
+      changeClass,
       skipSpecs: skipSpecs || /^skip_specs:\s*true/m.test(metaText),
       enforcingArchive: true,
     });

@@ -203,7 +203,7 @@ keyless smoke.
 ## Publishing (the artifact is ready; the publish is a human step)
 
 Release/GA acceptance requires the L4 human walkthrough (T-023) signed by a
-named human (D114). R&D acceptance is L0-L3 and does not require a per-evaluation
+named human ([R-054](../../openspec/rejected/repo.md#r-054)). R&D acceptance is L0-L3 and does not require a per-evaluation
 signature; an operator or agent cannot sign the release gate.
 
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a

@@ -93,7 +93,7 @@ names `PLAN.md`.
 
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init --workspace <project>`), not an edit of an existing bundle. The
-flat model is deliberate (D89/D90); T-006 was re-scoped and is not a re-open condition for a project
+flat model is deliberate ([R-009](../../openspec/rejected/platform.md#r-009), [R-020](../../openspec/rejected/run.md#r-020)); T-006 was re-scoped and is not a re-open condition for a project
 baseline. A material rerun on the same question is not a new question.
 
 ## Continue an existing run

@@ -173,8 +173,8 @@ and make any remaining human judgment explicit.
 ## Step 4 — create the change
 
 ```sh
-pnpm openspec:new <change-name> --issue <card-id> [--carried <card-id>]... \
-  [--count N] [--this-change n/N] [--no-spec]
+pnpm openspec:new <change-name> --issue <card-id> [--domain <d>]... [--carried <card-id>]... \
+  [--count N] [--this-change n/N] [--no-spec | --conforms-to <cap>::<req>]...
 ```
 
 The wrapper creates through `openspec new change --schema bizsim`, renders the

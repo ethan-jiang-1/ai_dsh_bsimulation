@@ -7,7 +7,7 @@ import { BP, ROOT, at } from '../helpers/paths.mjs';
 const root = ROOT;
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-// D1 (docs/decisions.md) says vendor/dsh is a pinned submodule. The P0 scaffold
+// R-001 (openspec/rejected/platform.md) says vendor/dsh is a pinned submodule. The P0 scaffold
 // copied a rejected "tracked copy, no submodule" design into the authority
 // carriers, so two documents still describe an architecture the vendor gate
 // fails. These exact claims must not come back; negativity is cheap and a

@@ -47,7 +47,8 @@ with a note (`skipped` is never verified). Cards touching `seam: gate|protocol|s
 pnpm backlog:new issue|bug|research --slug <slug>
 pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...] [--blocked-by <who>]
 pnpm backlog:status
-pnpm openspec:new <change> --issue <id>
+pnpm openspec:rejected --domain <d> [--seam <s>] [--cap <domain/cap>]
+pnpm openspec:new <change> --issue <id> [--domain <d>]
 pnpm openspec:archive <change> --issue <id> --close --review ...
 ```
 

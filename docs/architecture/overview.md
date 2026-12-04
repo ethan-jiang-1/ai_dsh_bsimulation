@@ -63,13 +63,13 @@ legacy session and is rejected; there is no compatibility branch.
 
 `state.json` remains the only mutable state and `bsim` the only writer. There is
 no shared mutable state between runs: a new question starts a new run, and a
-rerun stays in its run (D32, D89).
+rerun stays in its run ([R-009](../../openspec/rejected/platform.md#r-009), [R-020](../../openspec/rejected/run.md#r-020)).
 
 The run is portable, but not self-executing: a v10+ run records the agent pack
 identity, and `bin/bsim` resolves an installed pack rather than an absolute
 path. The DSH session log stays execution state, linked by
 `state.json#session_id`, never copied in; execution evidence is local to the DSH
-home (D59). Old case roots are not a discovery source: `bsim adopt` copies a
+home ([R-021](../../openspec/rejected/run.md#r-021)). Old case roots are not a discovery source: `bsim adopt` copies a
 legacy run into `<workspace>/runs/` once, and legacy run directory names are not
 renamed.
 

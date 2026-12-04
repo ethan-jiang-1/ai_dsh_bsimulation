@@ -115,7 +115,7 @@
     },
     "tests/checks/gates/rejected.test.mjs": {
       "lane": "checks",
-      "tests": 16
+      "tests": 18
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
@@ -147,7 +147,7 @@
     },
     "tests/checks/openspec/archive-index.test.mjs": {
       "lane": "checks",
-      "tests": 5
+      "tests": 6
     },
     "tests/checks/openspec/map-guard.test.mjs": {
       "lane": "checks",

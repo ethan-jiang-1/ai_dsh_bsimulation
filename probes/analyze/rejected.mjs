@@ -14,20 +14,14 @@ import { fileURLToPath } from 'node:url';
 import { exists, repoRoot, splitLedgerRow } from '../../checks/gates/lib.mjs';
 import {
   ALLOWED_SEAMS,
+  REJECTED_DOMAINS,
   expectedRejectedDomains,
   loadRejectedCorpus,
+  seamTokens,
 } from '../../checks/gates/rejected.mjs';
 
 const SEPARATOR_CELL = /^:?-{3,}:?$/;
 const TRIGGER_ID_RE = /\bT-\d{3}\b/g;
-
-function seamTokens(value) {
-  return String(value ?? '')
-    .replaceAll('`', '')
-    .split(/[,|/]/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
 
 /** Parse active rows from `openspec/triggers.md`. Pure over file contents. */
 export function readActiveTriggers(root = repoRoot()) {
@@ -185,7 +179,7 @@ const USAGE = [
   'usage: node probes/analyze/rejected.mjs [--domain <d>] [--seam <s>] [--cap <domain/cap>] [--json] [--help]',
   '',
   'Query active openspec/rejected/<domain>.md guardrails and linked active openspec/triggers.md rows.',
-  `  --domain <d>        filter by domain (${['platform', 'agent', 'run', 'artifacts', 'cockpit', 'repo'].join('|')})`,
+  `  --domain <d>        filter by domain (${REJECTED_DOMAINS.join('|')})`,
   `  --seam <s>          filter by seam (${ALLOWED_SEAMS.join('|')})`,
   '  --cap <domain/cap>  resolve domain from a capability path (e.g. cockpit/brief)',
   '  --json              emit structured JSON',

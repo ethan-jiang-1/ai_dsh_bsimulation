@@ -144,3 +144,41 @@ Text.
   const rendered = renderArchiveIndex(root);
   assert.match(rendered, /\| 1 \| 1 \| 2 \| move \|/);
 });
+
+test('archive index does not false-match prefix change names or doc filenames in Origin', () => {
+  const root = tempRoot();
+  archive(root, '2026-11-01-workspace-session', 'short');
+  archive(root, '2026-11-01-workspace-session-identity', 'long');
+  archive(root, '2026-10-26-pack-conformance', 'doc-like');
+  fs.mkdirSync(path.join(root, 'openspec/rejected'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, 'openspec/rejected/run.md'),
+    [
+      '# Rejected: run',
+      '',
+      '## Scope',
+      '',
+      'Run scope.',
+      '',
+      '## Active',
+      '',
+      '### <a id="r-009"></a>R-009 — Identity rule',
+      '- **Seam**: `protocol`',
+      '- **Rejected**: x',
+      '- **Why**: y',
+      '- **Instead**: z',
+      '- **Reopen when**: never: invariant',
+      '- **Origin**: `2026-11-01-workspace-session-identity`, `docs/distribution/pack-conformance.md`',
+      '',
+      '## Superseded',
+      '',
+      '- none',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const rendered = renderArchiveIndex(root);
+  assert.match(rendered, /\[2026-11-01-workspace-session\].*\| short \| — \|/);
+  assert.match(rendered, /\[2026-11-01-workspace-session-identity\].*\| long \| R-009 \|/);
+  assert.match(rendered, /\[2026-10-26-pack-conformance\].*\| doc-like \| — \|/);
+});

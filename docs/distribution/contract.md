@@ -77,8 +77,7 @@ the pack or writes a profile row/patch.
 
 The root README carries the shortest user path; the generated
 [`_dist/安装手册.md`](../../_dist/安装手册.md) is the complete install and usage
-contract; this page owns the six-axis delivery contract. D113 records that
-split.
+contract; this page owns the six-axis delivery contract.
 
 ## Deliberate deviations
 

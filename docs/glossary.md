@@ -64,16 +64,16 @@ directory; the product creates only `runs/` in it. The **run set** is
 One business question is one **case**, carried by one **run bundle** directory
 `runs/case-<slug>/`; the directory holds the case's product state. Execution
 evidence (the DSH session log) stays in the DSH home and is not copied into the
-case (D59). A new question is a new case; a rerun stays in its case (D32, D89).
+case ([R-021](../openspec/rejected/run.md#r-021)). A new question is a new case; a rerun stays in its case ([R-009](../openspec/rejected/platform.md#r-009), [R-020](../openspec/rejected/run.md#r-020)).
 Case is the product word; run bundle is the technical carrier. `_*` stays
-run-set meta, and legacy names are not renamed (D33).
+run-set meta, and legacy names are not renamed.
 
 A new Lead session is created on the project workspace (`header.cwd`), then
 bound to the run as its effective working directory through
 `POST /bizsim/session/enter`; the run is never registered as a DSH workspace.
 A session whose `cwd` is the run is legacy and rejected. Old case roots are not
 a discovery source: `bsim adopt <case> --workspace <dir>` copies one run in
-once (D90).
+once ([R-009](../openspec/rejected/platform.md#r-009)).
 
 The case **compass** is `CURRENT.md`: question, phase, plain-language status,
 next action, entry skill, gate, and FINAL path, derived by `bsim`. The question

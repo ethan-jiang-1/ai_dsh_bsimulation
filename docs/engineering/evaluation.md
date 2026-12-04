@@ -10,7 +10,7 @@ Independent evaluation faces (plus `L3.5` agent evaluation). **A green face neve
 operator E2E is a labeled controlled observation, not a human signature.
 **Release/GA acceptance** adds L4 and T-023, which only a named human signs; an
 agent or operator never substitutes. The owner's 2026-11-11 instruction moved
-L4 out of the per-evaluation path (D114). Runtime H0/H1/H2/FINAL sign-off
+L4 out of the per-evaluation path ([R-054](../../openspec/rejected/repo.md#r-054)). Runtime H0/H1/H2/FINAL sign-off
 remains human-owned (CHARTER §6).
 
 | Face | Proves | Owner | Evidence status | Evidence class | Minimum check |

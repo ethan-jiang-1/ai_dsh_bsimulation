@@ -8,6 +8,7 @@ import {
   WARN_DOMAIN_BYTES,
   checkRejected,
   loadRejectedCorpus,
+  mentionsChangeId,
   parseRejectedVolume,
 } from '../../../checks/gates/rejected.mjs';
 import { ROOT, tempRoot, write } from '../../helpers/paths.mjs';
@@ -333,4 +334,30 @@ test('malformed superseded table rows fail closed', () => {
     repo: volume('repo', [entry(6)]),
   });
   assert.match(checkRejected(placeholderSup).errors.join('; '), /placeholder Superseded by/i);
+});
+
+test('non-canonical zero-padded R-0001 and numeric ID duplicates fail closed', () => {
+  const padded = entry(1).replace('r-001', 'r-0001').replace('R-001', 'R-0001');
+  const root = validTree({
+    platform: volume('platform', [entry(1)]),
+    agent: volume('agent', [padded]),
+    run: volume('run', [entry(2)]),
+    artifacts: volume('artifacts', [entry(3)]),
+    cockpit: volume('cockpit', [entry(4)]),
+    repo: volume('repo', [entry(5)]),
+  });
+  const res = checkRejected(root);
+  assert.equal(res.ok, false);
+  assert.match(res.errors.join('; '), /non-canonical id R-0001/i);
+  assert.match(res.errors.join('; '), /duplicate R-001.*conflicts with R-0001/i);
+});
+
+test('mentionsChangeId enforces whole-token boundaries without matching prefixes or doc paths', () => {
+  assert.equal(mentionsChangeId('`2026-11-01-workspace-session-identity`', '2026-11-01-workspace-session'), false);
+  assert.equal(mentionsChangeId('`2026-11-01-workspace-session-identity`', '2026-11-01-workspace-session-identity'), true);
+  assert.equal(mentionsChangeId('`docs/distribution/pack-conformance.md`', '2026-10-26-pack-conformance'), false);
+  assert.equal(mentionsChangeId('`2026-10-26-pack-conformance`', '2026-10-26-pack-conformance'), true);
+  assert.equal(mentionsChangeId('`2026-12-04-my-change`', 'my-change'), true);
+  assert.equal(mentionsChangeId('`2026-12-04-my-change-extra`', 'my-change'), false);
+  assert.equal(mentionsChangeId('`2026-11-01-foo`', '2026-10-22-foo'), false);
 });

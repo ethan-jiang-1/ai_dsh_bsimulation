@@ -6,7 +6,7 @@
 **Term note.** A *maintenance surface*（维护面）is one entry you run by hand, named
 after the one thing it mainly produces. It is **not** the acceptance face
 (`验收面`, L0–L4) of [evaluation](evaluation.md), and not the client surface or
-the model-visible surface (D29, D130). Those are different words for different
+the model-visible surface ([R-037](../../openspec/rejected/cockpit.md#r-037), [R-054](../../openspec/rejected/repo.md#r-054)). Those are different words for different
 objects; this page never means those.
 
 ## Two layers

@@ -209,7 +209,7 @@ host-owned. No shell fork, no vendor edit.
 The pack bundle sets a **Chinese locale base** through DSH's public `locale`
 entry (`preference: zh`); a profile patch or a user Settings preference is
 applied after the bundle and wins, and the pack never writes a profile/settings
-row or calls `setLocale` (D117). A fresh profile therefore opens `zh`; a user
+row or calls `setLocale` ([R-005](../../openspec/rejected/platform.md#r-005)). A fresh profile therefore opens `zh`; a user
 who prefers English selects it once in Settings → General, and the preference
 persists. A shared profile with no preference also opens Chinese; that effect is
 documented in the install manual.

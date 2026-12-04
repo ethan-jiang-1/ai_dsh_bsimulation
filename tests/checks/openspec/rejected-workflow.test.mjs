@@ -206,6 +206,29 @@ test('enforcingArchive blocks Promote: yes without promoted entry and Supersedes
     designRejectedErrors(rootSuperseded, supersedeDesign, { changeId: 'reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: true }),
     [],
   );
+
+  // Catch-22 guard: citing the same R-001 in BOTH Checked rejected and Supersedes
+  // must stay valid both before and after moving R-001 into ## Superseded.
+  const bothDesign = `# Design\n\n## Context\n\n- Checked rejected: R-001\n- Supersedes: R-001\n\n## Alternatives\n\n- Promote to openspec/rejected/: no (superseding existing entry)\n`;
+  assert.deepEqual(
+    designRejectedErrors(rootMissingPromote, bothDesign, { changeId: 'reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: false }),
+    [],
+  );
+  assert.deepEqual(
+    designRejectedErrors(rootSuperseded, bothDesign, { changeId: 'reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: true }),
+    [],
+  );
+  assert.deepEqual(
+    designRejectedErrors(rootSuperseded, bothDesign, { changeId: 'reopen', revision: 4, seam: 'ui', skipSpecs: false, enforcingArchive: false }),
+    [],
+  );
+
+  // Protected changes always enforce designRejectedErrors even with skip_specs + config seam.
+  const emptyDesign = '# Design\n\n## Context\n\nProtected config change.\n\n## Alternatives\n\n- none: direct\n';
+  assert.match(
+    designRejectedErrors(rootMissingPromote, emptyDesign, { changeId: 'prot', revision: 4, seam: 'config', changeClass: 'protected', skipSpecs: true }).join('; '),
+    /Checked rejected/,
+  );
 });
 
 test('closeout refuses archiving revision-4 change with unfulfilled Promote: yes', () => {

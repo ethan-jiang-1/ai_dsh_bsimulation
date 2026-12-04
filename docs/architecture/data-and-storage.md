@@ -134,7 +134,7 @@ covers the installed pack's `package.json`, `cordis.patch.yml`, `client/`, `pres
 `src/` and `scripts/` — it pins the pack, not the profile or the resolved
 composition. A profile-level `preset-lead` override changes behavior without
 changing the digest or tripping `accept-pack`; that is a deployment choice the
-user owns (D78, T-020).
+user owns ([R-011](../../openspec/rejected/platform.md#r-011), `T-020`).
 
 The move to `<workspace>/runs/` and the session identity are the 0.3.0 break.
 There is no legacy discovery or cwd-is-run compatibility; an old run is
@@ -166,7 +166,7 @@ imported once with `bsim adopt`, and a cwd-is-run session is rejected.
 - A run with a `restricted` source denies web tools and fences `bash` to the run
   CLI; shell chaining is denied. A public run is not fenced.
 
-**User extension has exactly two doors** (D77): a per-run snapshot (`AGENTS.md`
+**User extension has exactly two doors** ([R-011](../../openspec/rejected/platform.md#r-011)): a per-run snapshot (`AGENTS.md`
 or the method copy), or a deployer-added profile row with
 `@deepseek-ai/dsh-skill-filesystem` and `includeDefaultRoots: true` or
 `customSkillDirs`. The pack's presets keep those roots closed so a run's
