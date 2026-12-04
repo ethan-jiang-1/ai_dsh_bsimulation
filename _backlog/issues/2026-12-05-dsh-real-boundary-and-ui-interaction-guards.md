@@ -71,3 +71,7 @@ type: Task
 - why_this_many: 全部改动均属测试资产、浏览器探针与本地 hook/工程文档（`skip_specs: true`，不改产品源码），围绕「客户端/宿主 DSH 真实边界与 UI 交互防线」单一目标原子交付。
 - not_split_because: 静态 DSH 边界校验、66 插件整机交互旅程与 390px 几何检查共同构成 UI/UX 真实防线闭环，拆分不会产生独立可验证的外部能力边界。
 - landing_order: 1. dsh-real-boundary-and-ui-interaction-guards
+
+## 落地关联
+
+- change: `dsh-real-boundary-and-ui-interaction-guards` (proposed)
