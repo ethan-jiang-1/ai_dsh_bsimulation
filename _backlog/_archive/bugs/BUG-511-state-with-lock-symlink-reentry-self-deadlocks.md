@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P2
 fix: fix-state-lock-canonical-reentry
 family: none
+review: agent
+reviewed: 2026-12-04
+reviewer: subagent:e20a4bd5
+review_note: Independent PASS by e20a4bd5 on 779bbca8: canonicalPath(runDir) in withLock prevents symlink/alias reentry deadlock; 39/39 + verify:fast + backlog:prove-red RED->GREEN
 ---
 
 # BUG-511: lib/state withLock tracks path.resolve(runDir) instead of canonicalPath, self-deadlocking re-entry via symlink
