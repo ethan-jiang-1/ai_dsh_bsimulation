@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-skills-and-pevc-template-alignment
 family: none
 ---
 
@@ -39,28 +39,43 @@ console.log(decisionRejection(null, { phase: "candidates", status: "draft_by_age
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: Lead/Validator skill workflows and PEV-C templates align with `decisions.mjs`, `ledger.mjs`, `gates/plan.mjs`, and `gates/pev.mjs`.
+- 同组: BUG-497-candidate-skill-orders-advance-before-candidate-selection, BUG-512-pevc-templates-and-skills-omit-comparison-round-and-readiness-summary, BUG-513-deliver-skill-omits-candidate-flag-and-cites-missing-step-2b
+- 不并组: none (final Batch C cluster; BUG-477..518 all resolved)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/presets.spec.mjs :: candidate skill orders candidate_selection decide at reviewed before advance to candidates
+- 边界保持绿色: `DECISION_PHASES.candidate_selection` (`reviewed`) and aggregate PEV-C comparison gates stay unchanged.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="candidate skill orders candidate_selection decide at reviewed before advance to candidates" tests/contracts/presets.spec.mjs` -> failed (`Route` ordered `advance --to candidates` before `decide --type candidate_selection`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-497-candidate-skill-orders-advance-before-candidate-selection`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
+@@ -43,8 +43,8 @@
+ 
+ - After `bsim check <run> --gate plan` passes and the H1 `review_route` is
+-  `candidates`, record the H1 set at `reviewed` first with
+-  `bsim decide <run> --type candidate_selection --option select --candidates <ids>`,
+-  then `bsim advance <run> --to candidates` enters the comparison. Each member
+-  needs a passing `bsim check --gate pev` lane in the current comparison round.
++  `candidates`, `bsim advance <run> --to candidates` enters the comparison.
++- Record the H1 set with `bsim decide --type candidate_selection --option select
++  --candidates <ids>`; each member needs a passing `bsim check --gate pev` lane in
++  the current comparison round.
+ - When every member passes, `bsim advance <run> --to validated`; H2 then records
+   the disposition in `deliver`.
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md` (`## Route`)
+- `packages/bizsim-pack/src/lib/decisions.mjs` (`DECISION_PHASES`)
+- `tests/contracts/presets.spec.mjs`

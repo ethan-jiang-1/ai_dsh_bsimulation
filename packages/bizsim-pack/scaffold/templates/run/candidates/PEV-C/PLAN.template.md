@@ -2,6 +2,7 @@
 
 - source_iteration: <n>
 - plan_digest: <64-hex>
+- comparison_round: <n>
 
 ## Candidate
 - candidate:

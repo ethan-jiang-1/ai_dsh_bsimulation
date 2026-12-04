@@ -11,14 +11,17 @@ description: Use when the human has decided to close or adopt and the Lead must 
    again.
 2. Record H2 only at the route's allowed phase: a candidate route at
    `validated` after the aggregate PEV gate passes for every confirmed member;
-   a no-candidate `finalize` route at `reviewed` (see step 2b). A
+   a no-candidate `finalize` route at `reviewed`. A
    retry-exhausted candidate route is terminal-blocked: record no H2 and hand
    off to human review or a new case.
    `./bin/bsim decide <run> --type candidate_disposition --option <adopt|revise|alternative|reject>`
    (`--owner operator` when the answer was prepared). Pass the optional
    "what tipped it" rationale as `--note <text>`. For `decision_review`, run
-   PEV-C on the active candidate and record the disposition without a second
-   `--candidate` unless it is the active one; a non-candidate run records `none`.
+   PEV-C on each confirmed set member and pass `--candidate <id>` for a
+   multi-member comparison set (`comparison_round >= 1`, no single
+   `state.active_candidate`; omit or match `--candidate` only when
+   `state.active_candidate` is already fixed); a non-candidate run records
+   `none`.
    For a run without candidates, H1 route and H2 disposition are separate
    cards: after the H1 `finalize` answer, ask one independent H2 card offering
    `adopt|revise|alternative|reject`, then record that row with candidate

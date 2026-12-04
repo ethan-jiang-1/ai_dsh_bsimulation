@@ -12,7 +12,7 @@ description: Use when the H1 route is candidates and the Lead must build or revi
    `plan_level`:
    - `sketch`: Plan At A Glance, Decision Basis, Scenario Fit.
    - `draft`: + Workstreams, KPI And Guardrails, Risks, Triggers, And Contingencies.
-   - `candidate`: + Validation And Open Decisions, Execution Readiness,
+   - `candidate`: + Validation And Open Decisions, Execution Readiness Summary,
      Objective And Boundary, Main Bets, Cadence And Decision Rights,
      Dependencies And Preconditions.
 3. Fill every required table cell with a concrete value; no `TBD`, `TODO`,
@@ -42,9 +42,9 @@ description: Use when the H1 route is candidates and the Lead must build or revi
 ## Route
 
 - After `bsim check <run> --gate plan` passes and the H1 `review_route` is
-  `candidates`, `bsim advance <run> --to candidates` enters the comparison.
-- Record the H1 set with `bsim decide --type candidate_selection --option select
-  --candidates <ids>`; each member needs a passing `bsim check --gate pev` lane in
-  the current comparison round.
+  `candidates`, record the H1 set at `reviewed` first with
+  `bsim decide <run> --type candidate_selection --option select --candidates <ids>`,
+  then `bsim advance <run> --to candidates` enters the comparison. Each member
+  needs a passing `bsim check --gate pev` lane in the current comparison round.
 - When every member passes, `bsim advance <run> --to validated`; H2 then records
   the disposition in `deliver`.

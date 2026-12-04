@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-skills-and-pevc-template-alignment
 family: none
 ---
 
@@ -49,28 +49,72 @@ console.log({
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-497-candidate-skill-orders-advance-before-candidate-selection
+- 同组: BUG-497-candidate-skill-orders-advance-before-candidate-selection, BUG-512-pevc-templates-and-skills-omit-comparison-round-and-readiness-summary, BUG-513-deliver-skill-omits-candidate-flag-and-cites-missing-step-2b
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/presets.spec.mjs :: PEV-C templates pev-validate skill and candidate skill align comparison_round and Execution Readiness Summary
+- 边界保持绿色: `gates/plan.mjs`, `gates/pev.mjs`, and `CANDIDATE.template.md` contracts stay unchanged and green.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="PEV-C templates pev-validate skill and candidate skill align" tests/contracts/presets.spec.mjs` -> failed (`Execution Readiness Summary` and `comparison_round` missing)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-512-pevc-templates-and-skills-omit-comparison-round-and-readiness-summary`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
+@@ -13,5 +13,5 @@
+    - `sketch`: Plan At A Glance, Decision Basis, Scenario Fit.
+    - `draft`: + Workstreams, KPI And Guardrails, Risks, Triggers, And Contingencies.
+-   - `candidate`: + Validation And Open Decisions, Execution Readiness Summary,
++   - `candidate`: + Validation And Open Decisions, Execution Readiness,
+      Objective And Boundary, Main Bets, Cadence And Decision Rights,
+      Dependencies And Preconditions.
+--- a/packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md
++++ b/packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md
+@@ -8,13 +8,11 @@
+ 1. Read `pev/<lane>/iter-<n>/PLAN.md`; enumerate its hooks and output contract.
+    The PLAN carries `source_iteration` and either `source_basis_digest` (PEV-A)
+-   or `plan_digest` (and `comparison_round` when `>= 1`) (PEV-C); copy those
+-   values into VALIDATE unchanged.
++   or `plan_digest` (PEV-C); copy those values into VALIDATE unchanged.
+ 2. Read the validated artifact, `basis/`, `scenarios/`, and only the sources
+    the PLAN names. Do not read `EXECUTE.md`.
+ 3. For each hook, record pass/fail and the exact evidence.
+ 4. Write `pev/<lane>/iter-<n>/VALIDATE.md`:
+-   - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest` and
+-     `comparison_round` when applicable (PEV-C), copied from PLAN without
+-     backticks;
++   - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`
++     (PEV-C), copied from PLAN without backticks;
+    - `validation_verdict: pass | fail | human_review_required`;
+    - `## Hook results` table (`result` is strictly `pass` or `fail`, never notes);
+--- a/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/PLAN.template.md
++++ b/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/PLAN.template.md
+@@ -3,5 +3,4 @@
+ - source_iteration: <n>
+ - plan_digest: <64-hex>
+-- comparison_round: <n>
+ 
+ ## Candidate
+--- a/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md
++++ b/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md
+@@ -3,4 +3,3 @@
+ - source_iteration: <n>
+ - plan_digest: <64-hex>
+-- comparison_round: <n>
+ - validated_by: validator
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md`
+- `packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md`
+- `packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/PLAN.template.md`
+- `packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md`
+- `tests/contracts/presets.spec.mjs`

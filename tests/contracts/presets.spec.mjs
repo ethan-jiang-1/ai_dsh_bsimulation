@@ -278,3 +278,30 @@ test('the Lead ask tool stays on a finite timed budget and the prompts never pas
   const start = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
   assert.match(start, /Never pass `timeout` to `ask_user_question`/, 'the H0 skill must forbid per-call timeouts on asks');
 });
+
+test('candidate skill orders candidate_selection decide at reviewed before advance to candidates', () => {
+  const skill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
+  const route = skill.slice(skill.indexOf('## Route'));
+  const decideIdx = route.indexOf('candidate_selection');
+  const advanceIdx = route.indexOf('advance <run> --to candidates');
+  assert.ok(decideIdx !== -1 && advanceIdx !== -1, 'Route must mention both candidate_selection and advance --to candidates');
+  assert.ok(decideIdx < advanceIdx, 'Route must record candidate_selection decide at reviewed before advance --to candidates');
+});
+
+test('PEV-C templates pev-validate skill and candidate skill align comparison_round and Execution Readiness Summary', () => {
+  const candidate = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
+  assert.match(candidate, /Execution Readiness Summary\b/, 'candidate SKILL.md must use exact ## Execution Readiness Summary heading');
+  const pevcPlan = fs.readFileSync(path.join(root, 'packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/PLAN.template.md'), 'utf8');
+  const pevcValidate = fs.readFileSync(path.join(root, 'packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md'), 'utf8');
+  const pevValidateSkill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md'), 'utf8');
+  assert.match(pevcPlan, /^-\s*comparison_round:\s*</m, 'PEV-C PLAN.template.md must declare comparison_round header');
+  assert.match(pevcValidate, /^-\s*comparison_round:\s*</m, 'PEV-C VALIDATE.template.md must declare comparison_round header');
+  assert.match(pevValidateSkill, /comparison_round/, 'pev-validate SKILL.md must carry comparison_round forward into VALIDATE.md');
+});
+
+test('deliver skill requires explicit candidate flag for multi-member comparison sets and drops missing step 2b ref', () => {
+  const deliver = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md'), 'utf8');
+  assert.doesNotMatch(deliver, /step\s+2b\b/i, 'deliver SKILL.md must not cite missing step 2b');
+  assert.doesNotMatch(deliver, /without a second `--candidate`/i, 'deliver SKILL.md must not advise omitting --candidate on multi-member sets');
+  assert.match(deliver, /--candidate <id>/, 'deliver SKILL.md must document passing --candidate <id> for multi-member comparison sets');
+});

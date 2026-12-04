@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-skills-and-pevc-template-alignment
 family: none
 ---
 
@@ -48,28 +48,48 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-497-candidate-skill-orders-advance-before-candidate-selection
+- 同组: BUG-497-candidate-skill-orders-advance-before-candidate-selection, BUG-512-pevc-templates-and-skills-omit-comparison-round-and-readiness-summary, BUG-513-deliver-skill-omits-candidate-flag-and-cites-missing-step-2b
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/presets.spec.mjs :: deliver skill requires explicit candidate flag for multi-member comparison sets and drops missing step 2b ref
+- 边界保持绿色: single active candidate and non-candidate `finalize` dispositions keep `ledger.mjs` behavior unchanged.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="deliver skill requires explicit candidate flag" tests/contracts/presets.spec.mjs` -> failed (`deliver SKILL.md` cited missing `step 2b` and advised omitting `--candidate`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-513-deliver-skill-omits-candidate-flag-and-cites-missing-step-2b`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md
+@@ -12,5 +12,5 @@
+ 2. Record H2 only at the route's allowed phase: a candidate route at
+    `validated` after the aggregate PEV gate passes for every confirmed member;
+-   a no-candidate `finalize` route at `reviewed`. A
++   a no-candidate `finalize` route at `reviewed` (see step 2b). A
+    retry-exhausted candidate route is terminal-blocked: record no H2 and hand
+    off to human review or a new case.
+@@ -18,9 +18,6 @@
+    (`--owner operator` when the answer was prepared). Pass the optional
+    "what tipped it" rationale as `--note <text>`. For `decision_review`, run
+-   PEV-C on each confirmed set member and pass `--candidate <id>` for a
+-   multi-member comparison set (`comparison_round >= 1`, no single
+-   `state.active_candidate`; omit or match `--candidate` only when
+-   `state.active_candidate` is already fixed); a non-candidate run records
+-   `none`.
++   PEV-C on the active candidate and record the disposition without a second
++   `--candidate` unless it is the active one; a non-candidate run records `none`.
+    For a run without candidates, H1 route and H2 disposition are separate
+    cards: after the H1 `finalize` answer, ask one independent H2 card offering
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-skills-and-pevc-template-alignment/`
+- `packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md`
+- `packages/bizsim-pack/src/lib/ledger.mjs` (`resolveDispositionCandidate`)
+- `tests/contracts/presets.spec.mjs`
