@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-05-post-ux-escape-autopsy/](2026-12-05-post-ux-escape-autopsy/README.md) | 为什么在已有 23 道门禁、235 个测试套件、54/54 变异体与五轮预防研究之后，近期 UI/UX 变革与探索测试仍集中暴露 180+ 缺陷（含 13 个 P0）；根因在哪些结构盲区，今后测试与工程建设应如何调整以获得更高长期复利？ | [dsh-real-boundary](../issues/2026-12-05-dsh-real-boundary-and-ui-interaction-guards.md) 等 3 张 | 2 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
