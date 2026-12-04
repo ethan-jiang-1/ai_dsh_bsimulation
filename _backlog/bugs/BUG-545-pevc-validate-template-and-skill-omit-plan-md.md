@@ -85,9 +85,6 @@ fs.rmSync(root, { recursive: true, force: true });
                  规则：PASS 只在零 CRITICAL 且 hooks 全过时给；不能降级判据凑 PASS；读不到输入就 fail 并写原因；发现需要人决定的，给 human_review_required 并说明。
                  语气：短、逐条、可核对。
                  面向用户的文字（含工具调用 description 与步骤间叙述）用案件的交付语言（优先读 CURRENT.md 的 language，或任务书/输入 brief 指定的语言；都没有时用简体中文）；标识符、枚举、文件名、代码保持英文。
-```
-
-```diff
 --- a/packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md
 +++ b/packages/bizsim-pack/presets/validator/skills/pev-validate/SKILL.md
 @@ -13,9 +13,9 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
@@ -103,9 +100,6 @@ fs.rmSync(root, { recursive: true, force: true });
     - `validation_verdict: pass | fail | human_review_required`;
     - `## Hook results` table (`result` is strictly `pass` or `fail`, never notes);
     - exact `## Findings` table (one table per section, matching column count):
-```
-
-```diff
 --- a/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md
 +++ b/packages/bizsim-pack/scaffold/templates/run/candidates/PEV-C/VALIDATE.template.md
 @@ -4,6 +4,5 @@

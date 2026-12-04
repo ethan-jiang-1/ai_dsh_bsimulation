@@ -394,7 +394,7 @@ test('PEV-C VALIDATE template pev-validate skill and validator preset include PL
   const validatorPatch = preset('validator');
   assert.match(valTpl, /PLAN\.md/, 'PEV-C VALIDATE.template.md must reference PLAN.md');
   assert.match(pevSkill, /VALIDATE\.md[\s\S]*PLAN\.md/m, 'pev-validate/SKILL.md must require PLAN.md in VALIDATE.md');
-  assert.match(validatorPatch, /PLAN\.md[\s\S]*VALIDATE\.md|VALIDATE\.md[\s\S]*PLAN\.md|source_set.*PLAN\.md/i, 'validator preset must remind including PLAN.md in PEV-C VALIDATE.md');
+  assert.match(validatorPatch, /source_set[^\n]*PLAN\.md/i, 'validator preset must remind including PLAN.md in PEV-C VALIDATE.md');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pevc-tpl-'));
   try {
