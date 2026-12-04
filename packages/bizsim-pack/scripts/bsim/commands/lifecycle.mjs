@@ -89,10 +89,16 @@ export const init = {
     }
     const runs = runSetDir(workspace);
     const runDir = path.join(runs, `case-${slug}`);
-    // bizsim-lint-allow no-raw-case-fs: pre-checks collision before creating new run directory
+    // bizsim-lint-allow no-raw-case-fs: pre-checks collision and symlinked bootstrap state before creating new run directory
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
-    ensureRunsDir(workspace);
-    writeRunSetMarker(runs);
+    // When runs/ already exists, keep the pre-init bootstrap check (refuses symlinked runs/.gitignore or runs/.bizsim.json
+    // before writing a case); on a clean workspace, defer creating runs/ and its marker until initRun succeeds.
+    // bizsim-lint-allow no-raw-case-fs: checks whether workspace runs/ pre-exists before bootstrap write
+    const runsExisted = fs.existsSync(runs);
+    if (runsExisted) {
+      ensureRunsDir(workspace);
+      writeRunSetMarker(runs);
+    }
     const state = initRun({
       runDir,
       bpPath,
@@ -102,6 +108,10 @@ export const init = {
       languageSource: /** @type {any} */ (delivery.source),
       question,
     });
+    if (!runsExisted) {
+      ensureRunsDir(workspace);
+      writeRunSetMarker(runs);
+    }
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },

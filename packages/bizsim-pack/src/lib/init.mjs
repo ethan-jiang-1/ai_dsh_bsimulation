@@ -171,6 +171,19 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
   // bizsim-lint-allow no-raw-case-fs: reads external --bp or staged inbox BP.md bytes
   const bpText = assertSafeTextBpBuffer(fs.readFileSync(bp), path.basename(bp));
   const bpSha = sha256(bpText);
+  // Pre-validate question syntax against the RUN.md template before creating runs/.
+  // bizsim-lint-allow no-raw-case-fs: reads shipped scaffold template before creating runs/
+  const runMdTemplate = fs.readFileSync(path.join(templateDir(), 'RUN.md'), 'utf8');
+  renderValidatedRunMd(
+    runMdTemplate,
+    {
+      run_id: path.basename(dir),
+      run_type: runType,
+      created_at: '1970-01-01T00:00:00Z',
+      bp_sha256: bpSha,
+    },
+    question,
+  );
   const parent = path.dirname(dir);
   // bizsim-lint-allow no-raw-case-fs: creates parent runs/ dir before staging new case
   fs.mkdirSync(parent, { recursive: true });
@@ -246,10 +259,7 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
   }
 }
 
-export function writeRunMd(runDir, state, question = 'TBD in H0.') {
-  const file = path.join(runDir, 'RUN.md');
-  // bizsim-lint-allow no-raw-case-fs: reads RUN.md template inside staging bundle
-  const template = fs.readFileSync(file, 'utf8');
+function renderValidatedRunMd(template, state, question = 'TBD in H0.') {
   const text = template
     .replaceAll('{{RUN_ID}}', state.run_id)
     .replaceAll('{{RUN_TYPE}}', state.run_type)
@@ -274,6 +284,14 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
   if (readBack === null || readBack.trim() !== String(question).trim()) {
     throw new Error(`question cannot be written into RUN.md: "${String(question).slice(0, 40)}" would not read back from ## Decision question`);
   }
+  return text;
+}
+
+export function writeRunMd(runDir, state, question = 'TBD in H0.') {
+  const file = path.join(runDir, 'RUN.md');
+  // bizsim-lint-allow no-raw-case-fs: reads RUN.md template inside staging bundle
+  const template = fs.readFileSync(file, 'utf8');
+  const text = renderValidatedRunMd(template, state, question);
   // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
   fs.writeFileSync(file, text, 'utf8');
 }

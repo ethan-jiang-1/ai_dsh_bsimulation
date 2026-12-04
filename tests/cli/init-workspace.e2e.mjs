@@ -188,3 +188,21 @@ test('init keeps an existing bootstrap file and a second run rewrites neither', 
   assert.equal(fs.readFileSync(marker, 'utf8'), markerBefore, 'the marker is never rewritten');
 });
 
+test('init refuses structural --question without creating runs/ or .bizsim.json', () => {
+  const base = tmp();
+  const ws = path.join(base, 'fresh-project');
+  fs.mkdirSync(ws);
+  const bp = path.join(base, 'bp.md');
+  fs.writeFileSync(bp, '# Test BP\n\nBody.\n');
+  const refused = bsim([
+    'init',
+    '--workspace', ws,
+    '--bp', bp,
+    '--type', 'quick_review',
+    '--question', '## Not a valid question',
+  ]);
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /question would be read as structure/);
+  assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'clean workspace must have no leftover runs/ dir');
+});
+
