@@ -4,6 +4,7 @@
 - plan_digest: <64-hex>
 - comparison_round: <n>
 - validated_by: validator
+- source_set: candidates/<candidate-id>/PLAN.md, pev/c/iter-<n>/PLAN.md
 
 validation_verdict: pass | fail
 

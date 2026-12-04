@@ -96,6 +96,7 @@ test('a legacy run without H0 confirm stays pending and cannot advance', () => {
     delete state.run_schema_version;
     delete state.created_with;
     fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+    fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true });
     const runBefore = fs.readFileSync(path.join(runDir, 'RUN.md'), 'utf8');
 
     const blocked = bsim(['advance', runDir, '--to', 'framed']);

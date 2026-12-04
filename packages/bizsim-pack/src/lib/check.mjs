@@ -1,4 +1,3 @@
-import { readJsonObject } from './read.mjs';
 import { checkAgentPack } from './gates/agent-pack.mjs';
 import { checkAssessment } from './gates/assessment.mjs';
 import { checkAuthorize } from './gates/authorize.mjs';
@@ -9,7 +8,8 @@ import { checkFrame } from './gates/frame.mjs';
 import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
 import { checkPlan } from './gates/plan.mjs';
-import { checkRecord, declaredRecordVersion } from './gates/record.mjs';
+import { runSchemaVersion } from './gates/read-state.mjs';
+import { checkRecord } from './gates/record.mjs';
 import { checkReview } from './gates/review.mjs';
 import { checkScenario } from './gates/scenario.mjs';
 import { checkSources } from './gates/sources.mjs';
@@ -66,16 +66,6 @@ const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 function gateApplies(gate, version) {
   if (version === null || version === undefined) return true;
   return (GATE_MIN_SCHEMA[gate] ?? 0) <= version;
-}
-
-/** The run's contract version; 0 for a legacy run, null when state is absent. */
-export function runSchemaVersion(runDir) {
-  const res = readJsonObject(runDir, 'state.json');
-  if (!res.ok) return null;
-  if (Number.isInteger(res.value.run_schema_version)) return res.value.run_schema_version;
-  // A version-declaring record means the state lost its version, not that the
-  // run is legacy: use the record so the gates run and the mismatch is reported.
-  return declaredRecordVersion(runDir) ?? 0;
 }
 
 /**

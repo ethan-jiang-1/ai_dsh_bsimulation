@@ -12,7 +12,8 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
-import { phaseGates, runGates, runSchemaVersion } from '../../../src/lib/check.mjs';
+import { phaseGates, runGates } from '../../../src/lib/check.mjs';
+import { runSchemaVersion } from '../../../src/lib/gates/read-state.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
 import {
   assertCaseSlug,

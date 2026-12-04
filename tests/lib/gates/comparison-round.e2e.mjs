@@ -5,6 +5,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { at } from '../../helpers/paths.mjs';
 import { advanceViaCli, bsim, confirmFrame, initViaCli, seedReviewed, writeCandidate, writePanel, writePevLane } from '../../helpers/run.mjs';
 
 function candidatesPhaseRun(ids) {
@@ -176,7 +177,7 @@ test('checkPev rejects empty candidate pev-c directory without iter folders unde
 });
 
 test('candidate_selection retry reconfirmation succeeds at candidates phase and candidate skill orders selection before plan gate', () => {
-  const skill = fs.readFileSync(path.resolve('packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
   const selectPos = skill.indexOf('--type candidate_selection');
   const planCheckPos = skill.indexOf('--gate plan');
   assert.ok(selectPos !== -1 && planCheckPos !== -1 && selectPos < planCheckPos,
