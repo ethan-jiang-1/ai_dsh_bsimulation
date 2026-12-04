@@ -855,7 +855,7 @@
     },
     "tests/lib/method/research.e2e.mjs": {
       "lane": "e2e",
-      "tests": 9
+      "tests": 10
     },
     "tests/lib/run/adoption-guard.e2e.mjs": {
       "lane": "e2e",

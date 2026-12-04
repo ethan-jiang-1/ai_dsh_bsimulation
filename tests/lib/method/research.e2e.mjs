@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { readResults, readSources, validatePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
+import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { appendSourceRow, readResults, readSources, updateSourceReadiness, validatePlan, writePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
 import { advanceViaCli, bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, seedReviewed } from '../../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';
@@ -180,4 +181,69 @@ test('research plan and approve succeed in basis phase before basis_authorize', 
   const approveAtSimulated = await runCliInProcess(['research', 'approve', lateRun, '--plan', 'RP-1', '--owner', 'human']);
   assert.equal(approveAtSimulated.status, 2);
   assert.match(approveAtSimulated.stderr, /intake, framed, or basis.*simulated|current: simulated/);
+});
+
+// BUG-462 regression
+test('writePlan and writeResults escape pipes and newlines inside markdown tables', () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  writePlan(runDir, {
+    schema: 1,
+    plan_id: 'RP-2',
+    gap_basis_refs: ['B-001'],
+    purpose: 'check competitor tiers',
+    urls: [
+      { url: URL_A, purpose: 'A | B competitor\nline two' },
+      { url: 'https://example.test/clean', purpose: 'normal purpose' },
+    ],
+    limits: { max_requests: 2, timeout_ms: 5000 },
+    output_handling: 'metadata only',
+    status: 'draft',
+  });
+  const planDoc = parseDocument(fs.readFileSync(path.join(runDir, 'research/RESEARCH_PLAN.md'), 'utf8'));
+  assert.deepEqual(planDoc.documentTableIssues, []);
+  const planTable = planDoc.documentTables[0];
+  assert.equal(planTable.data.length, 2);
+  assert.equal(planTable.data[0].length, 2);
+  assert.match(planTable.data[0][1], /A \\\| B competitor line two/);
+  assert.equal(planTable.data[1][1], 'normal purpose');
+
+  writeResults(runDir, {
+    schema: 1,
+    results: [{
+      source_id: 'SRC-2',
+      url: URL_A,
+      retrieved_at: '2026-12-01T00:00:00Z',
+      sha256: HASH,
+      license: 'CC-BY | MIT',
+      freshness: '2026',
+      quality: 'high',
+      note: 'Q1 | Q2\r\nInjected \\| literal',
+    }],
+  });
+  const resultsDoc = parseDocument(fs.readFileSync(path.join(runDir, 'research/RESULTS.md'), 'utf8'));
+  assert.deepEqual(resultsDoc.documentTableIssues, []);
+  const resultsTable = resultsDoc.documentTables[0];
+  assert.equal(resultsTable.data.length, 1);
+  assert.equal(resultsTable.data[0].length, 8);
+  assert.match(resultsTable.data[0][4], /CC-BY \\\| MIT/);
+  assert.match(resultsTable.data[0][7], /Q1 \\\| Q2 Injected \\\\\\\| literal/);
+
+  appendSourceRow(runDir, {
+    source_id: 'SRC-3',
+    kind: 'url',
+    locator: URL_A,
+    owner: 'team | ops',
+    sha256: HASH,
+    readiness: 'reference_only',
+    sensitivity: 'public',
+    note: 'row1\nrow2 | tail',
+  });
+  updateSourceReadiness(runDir, 'SRC-3', 'evidence_ready');
+  const basisDoc = parseDocument(fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8'));
+  assert.deepEqual(basisDoc.documentTableIssues, []);
+  assert.deepEqual(basisDoc.byName.get('sources').tableIssues, []);
+  const src3Row = basisDoc.byName.get('sources').tables[0].data.find((row) => row[0] === 'SRC-3');
+  assert.equal(src3Row?.length, 8);
+  assert.equal(src3Row[5], 'evidence_ready');
+  assert.match(src3Row[7], /row1 row2 \\\| tail/);
 });

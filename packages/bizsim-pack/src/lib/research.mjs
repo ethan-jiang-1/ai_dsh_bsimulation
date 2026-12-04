@@ -20,6 +20,14 @@ function writeJson(runDir, relFile, data) {
   writeAtomic(runDir, relFile, `${JSON.stringify(data, null, 2)}\n`);
 }
 
+function escapeMdCell(value) {
+  return String(value ?? '').replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/[\r\n]+/g, ' ');
+}
+
+function tableRow(cells) {
+  return `| ${cells.map(escapeMdCell).join(' | ')} |`;
+}
+
 export function readPlan(runDir) {
   return readJson(runDir, PLAN_FILE);
 }
@@ -38,7 +46,7 @@ export function writePlan(runDir, plan) {
     '',
     '| url | purpose |',
     '|---|---|',
-    ...(plan.urls ?? []).map((entry) => `| ${entry.url} | ${entry.purpose} |`),
+    ...(plan.urls ?? []).map((entry) => tableRow([entry.url, entry.purpose])),
     '',
     `Limits: ${JSON.stringify(plan.limits ?? {})}`,
     '',
@@ -80,7 +88,7 @@ export function writeResults(runDir, data) {
     '',
     '| source_id | url | retrieved_at | sha256 | license | freshness | quality | note |',
     '|---|---|---|---|---|---|---|---|',
-    ...(data.results ?? []).map((row) => `| ${row.source_id} | ${row.url} | ${row.retrieved_at} | ${row.sha256} | ${row.license} | ${row.freshness} | ${row.quality} | ${row.note ?? ''} |`),
+    ...(data.results ?? []).map((row) => tableRow([row.source_id, row.url, row.retrieved_at, row.sha256, row.license, row.freshness, row.quality, row.note ?? ''])),
     '',
   ];
   writeAtomic(runDir, 'research/RESULTS.md', lines.join('\n'));
@@ -95,7 +103,7 @@ export function writeSources(runDir, data) {
 }
 
 function sourceRow(source) {
-  return `| ${source.source_id} | ${source.kind} | ${source.locator} | ${source.owner} | ${source.sha256} | ${source.readiness} | ${source.sensitivity} | ${source.note ?? ''} |`;
+  return tableRow([source.source_id, source.kind, source.locator, source.owner, source.sha256, source.readiness, source.sensitivity, source.note ?? '']);
 }
 
 /** Append one source row to the `## Sources` human table; the JSON is the machine view. */
