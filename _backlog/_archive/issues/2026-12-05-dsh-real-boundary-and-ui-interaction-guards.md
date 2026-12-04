@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:5dbe9d7c
+review_note: APPROVE by subagent:5dbe9d7c; AC1: tests/contracts/dsh-client-contracts.spec.mjs; AC2: tests/contracts/dsh-whole-client.vitest.ts; AC3: tools/dev/hooks/pre-push; AC4: probes/e2e/dom-replay.mjs + tests/checks/e2e/dom-replay-geometry.test.mjs; AC5: docs/engineering/testing.md + tests/contracts/README.md + tests/checks/README.md + checks/test/suite-census.json
 ---
 
 # Issue: DSH real-boundary client contracts, whole-client interaction journeys, and 390px geometry guard
 
 ## 问题与期望结果
 
-近 10 天 `packages/bizsim-pack/src/client/` 扩张 +138%（3,220 → 7,650 行），随后在 12-04 ~ 12-05 集中暴露 10 张 DSH 宿主/客户端契约失配缺陷（`BUG-425` P0、`BUG-458` P0、`BUG-546`、`BUG-547`、`BUG-435`、`BUG-478`、`BUG-503` 等）与 21 张 UI/UX 交互/状态/窄屏几何缺陷（`BUG-433`、`BUG-434`、`BUG-481`、`BUG-515`、`BUG-516` 等）。实证根因见 [post-ux-escape-autopsy.md](../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md)：
+近 10 天 `packages/bizsim-pack/src/client/` 扩张 +138%（3,220 → 7,650 行），随后在 12-04 ~ 12-05 集中暴露 10 张 DSH 宿主/客户端契约失配缺陷（`BUG-425` P0、`BUG-458` P0、`BUG-546`、`BUG-547`、`BUG-435`、`BUG-478`、`BUG-503` 等）与 21 张 UI/UX 交互/状态/窄屏几何缺陷（`BUG-433`、`BUG-434`、`BUG-481`、`BUG-515`、`BUG-516` 等）。实证根因见 [post-ux-escape-autopsy.md](../../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md)：
 
 1. **假 Stub + 静默 `typeof` + `--noImplicitAny false` 三重假绿陷阱**：`tests/contracts/` 下 14 套客户端测试中有 7 套自造假 `ctx`、6 套自造假 `React`，验证作者脑中的假 DSH API（如不存在的 `layout.openMainPanel`、单参 `inputActions.insertText`、不存在的 `IconAlertCircleOutlineRegular`）。
 2. **整机测试只是 1 个挂载冒烟且脱离本地防线**：`tests/contracts/dsh-whole-client.vitest.ts` 仅有 1 个 `it(...)` 用例，且未纳入 `tools/dev/hooks/pre-push`，历史 538 张缺陷中 `wholeClient=0`。
@@ -74,4 +78,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dsh-real-boundary-and-ui-interaction-guards` (proposed)
+- change: `dsh-real-boundary-and-ui-interaction-guards` (archived 2026-12-05)
