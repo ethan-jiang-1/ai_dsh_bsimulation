@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
 ---
 
@@ -56,28 +56,60 @@ console.log("1e-13:", extractWhatIfDrivers({
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-481-pace-command-clobbers-evidence-and-output-before-hydration
+- 同组: BUG-481-pace-command-clobbers-evidence-and-output-before-hydration, BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min, BUG-483-group-cases-sorts-null-updatedat-above-valid-dates, BUG-484-parse-effect-rejects-rate-and-cjk-currency-suffixes, BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked, BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches, BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-charts-whatif.spec.mjs :: extractWhatIfDrivers excludes out-of-domain inputs and handles 1e-13 strictPositive bounds without max lt min
+- 边界保持绿色: negative basis values (`B-NEG: -100` in `tests/contracts/cockpit-charts-whatif.spec.mjs`) without a violating rule remain intact.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="handles 1e-13 strictPositive bounds" tests/contracts/cockpit-charts-whatif.spec.mjs` -> failed (emitted impossible domain drivers and max < min at 1e-13)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/what-if-calc.mjs
++++ b/packages/bizsim-pack/src/client/what-if-calc.mjs
+@@ -122,5 +122,5 @@
+ 
+ function roundCoord(value, step, base) {
+-  var dp = Math.min(20, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
++  var dp = Math.min(12, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
+   return Number(value.toFixed(dp));
+ }
+@@ -172,23 +172,9 @@
+     if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+     var formula = WHAT_IF_FORMULAS[entry.formula_ref];
+-    var args = {};
+     var allNumeric = formula.params.every(function (p) {
+       var id = entry.inputs[p];
+-      if (!id || !Number.isFinite(Number(numeric[id]))) return false;
+-      args[p] = Number(numeric[id]);
+-      return true;
++      return id && Number.isFinite(Number(numeric[id]));
+     });
+     if (!allNumeric) return;
+-    var domainCheck = WHAT_IF_DOMAIN_CHECKS[entry.formula_ref];
+-    if (domainCheck && !domainCheck(args)) {
+-      var impossible = formula.params.some(function (p) {
+-        var id = entry.inputs[p];
+-        var rule = domainById[id];
+-        if (!rule) return false;
+-        return (rule.max !== undefined && args[p] > rule.max)
+-          || (rule.strictPositive && args[p] <= 0);
+-      });
+-      if (impossible) return;
+-    }
+     formula.params.forEach(function (p) {
+       var id = entry.inputs[p];
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `packages/bizsim-pack/src/client/what-if-calc.mjs` (`roundCoord`, `extractWhatIfDrivers`)
+- `tests/contracts/cockpit-charts-whatif.spec.mjs`

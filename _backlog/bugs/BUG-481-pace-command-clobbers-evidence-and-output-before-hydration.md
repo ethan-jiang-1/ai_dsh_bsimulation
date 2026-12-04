@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
 ---
 
@@ -70,28 +70,78 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: Cockpit settings updates, What-If bounds/reset, case ordering, effect parsing, process phase state, and brief readiness projection guards across `src/lib/run-settings.mjs`, `src/client/**`, and `src/cockpit/process.mjs`.
+- 同组: BUG-481-pace-command-clobbers-evidence-and-output-before-hydration, BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min, BUG-483-group-cases-sorts-null-updatedat-above-valid-dates, BUG-484-parse-effect-rejects-rate-and-cjk-currency-suffixes, BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked, BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches, BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness
+- 不并组: BUG-497/512/513 (skills & PEV-C templates)
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-settings-client.spec.mjs :: pace slash command and SettingsEntry.choosePace send partial pace update before hydration without resetting evidence or output
+- 边界保持绿色: pre-hydrated settings save (`SETTINGS_FIELDS`) and backend `writeRunSettings` partial merge (`tests/lib/run/run-settings.spec.mjs`) pass cleanly.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="pace slash command and SettingsEntry.choosePace send partial pace update before hydration without resetting evidence or output" tests/contracts/cockpit-settings-client.spec.mjs` -> failed (sent `evidence: 'auto', output: 'auto'` before hydration)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-481-pace-command-clobbers-evidence-and-output-before-hydration`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/enhancements.mjs
++++ b/packages/bizsim-pack/src/client/enhancements.mjs
+@@ -89,8 +89,9 @@
+         if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, 'settings.dshDefaultWorkspace'));
+         var rec = settingsEntry(cwd);
+-        var loaded = rec && (rec.persisted || rec.settings);
+-        var base = loaded ? Object.assign({}, loaded) : null;
+-        var next = base ? Object.assign(base, { pace: option.id }) : { pace: option.id };
+-        if (base) updateSettings(cwd, next);
++        var base = rec && (rec.persisted || rec.settings)
++          ? Object.assign({}, rec.persisted || rec.settings)
++          : { pace: 'auto', evidence: 'auto', output: 'auto' };
++        var next = Object.assign(base, { pace: option.id });
++        updateSettings(cwd, next);
+         return Promise.resolve(saveSettingsDraft(cwd, next));
+       },
+--- a/packages/bizsim-pack/src/client/surfaces/settings.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/settings.mjs
+@@ -228,7 +228,6 @@
+           return;
+         }
+-        var loaded = view && (view.persisted || view.settings);
+-        var next = loaded ? Object.assign({}, loaded, { pace: pace }) : { pace: pace };
+-        if (loaded) updateSettings(workspace, next);
++        var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
++        updateSettings(workspace, next);
+         saveSettingsDraft(workspace, next);
+       };
+--- a/packages/bizsim-pack/src/lib/run-settings.mjs
++++ b/packages/bizsim-pack/src/lib/run-settings.mjs
+@@ -283,14 +283,11 @@
+   fs.mkdirSync(dir, { recursive: true });
+   const recordedResult = readRunSettingsResult(workspace);
+-  const recordedSettings = recordedResult.ok ? recordedResult.settings : defaultRunSettings();
+-  const recorded = recordedSettings.locale;
+-  const inputRecord = input && typeof input === 'object' && !Array.isArray(input) ? /** @type {Record<string, any>} */ (input) : {};
+-  const merged = { ...recordedSettings, ...inputRecord };
+-  const requested = 'locale' in inputRecord ? inputRecord.locale : undefined;
++  const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
++  const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
+   const cleaned = typeof requested === 'string' ? requested.trim() : '';
+   // Surrounding whitespace is the same value, not an unknown one that silently
+   // keeps the old locale; an unknown value still preserves the recorded one.
+   const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded;
+-  const next = normalizeRunSettings({ ...merged, locale, updatedAt: new Date().toISOString() });
++  const next = normalizeRunSettings({ ...input, locale, updatedAt: new Date().toISOString() });
+   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+   let committed = false;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `packages/bizsim-pack/src/lib/run-settings.mjs` (`writeRunSettings`)
+- `packages/bizsim-pack/src/client/enhancements.mjs` (`/pace`)
+- `packages/bizsim-pack/src/client/surfaces/settings.mjs` (`SettingsEntry.choosePace`)
+- `tests/lib/run/run-settings.spec.mjs`
+- `tests/contracts/cockpit-settings-client.spec.mjs`

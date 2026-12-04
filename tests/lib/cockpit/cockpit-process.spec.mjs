@@ -784,3 +784,16 @@ test('buildProcessDetail marks closed stage done for both accepted_working_view 
     assert.equal(closed?.stage, 'done', `expected closed stage done for status=${status}, got ${closed?.stage}`);
   }
 });
+
+test('buildProcessDetail never labels blocked or current candidates or validated phases as done', () => {
+  const runDir = processRun();
+  const blockedVal = buildProcessDetail(runDir, { ...stateOf(runDir), run_type: 'decision_review', phase: 'validated', status: 'blocked' });
+  const valPhase = blockedVal.phases.find((p) => p.id === 'validated');
+  assert.notEqual(valPhase?.summary?.key, 'validatedDone');
+  assert.equal(valPhase?.summary?.key, 'validatedPending');
+
+  const currentCand = buildProcessDetail(runDir, { ...stateOf(runDir), run_type: 'decision_review', phase: 'candidates', status: 'draft_by_agent' });
+  const candPhase = currentCand.phases.find((p) => p.id === 'candidates');
+  assert.notEqual(candPhase?.summary?.key, 'candidatesDone');
+  assert.equal(candPhase?.summary?.key, 'candidatesPending');
+});

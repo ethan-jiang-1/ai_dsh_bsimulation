@@ -8,9 +8,10 @@ import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
-import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { BasisRefChip } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
 import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
+import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
@@ -424,4 +425,39 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
   assert.match(zhProcText, /F-2 重要 —/);
   assert.match(zhProcText, /F-3 轻微 —/);
   assert.match(zhProcText, /F-4 CUSTOM_NOTE —/);
+});
+
+test('WhatIfLab resets stale slider overrides when switching runPath while preserving same-case polling updates', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const studioA = {
+    basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
+    model: {
+      numericBasis: { 'B-1': 1000, 'B-2': 100 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
+    },
+  };
+  const studioB = {
+    basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
+    model: {
+      numericBasis: { 'B-1': 100, 'B-2': 10 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
+    },
+  };
+  const findSlider = (node, driverId) => findAll(node, (n) => n.type === 'input' && n.props?.['data-driver'] === driverId)[0] ?? null;
+  try {
+    const treeA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} });
+    const sliderA = findSlider(treeA, 'B-1');
+    assert.ok(sliderA, 'slider B-1 must render for case-a');
+    sliderA.props.onChange({ target: { value: '1400' } });
+    const updatedA = await settle(runtime, WhatIfLab, { t, studio: studioA, runPath: '/ws/runs/case-a', basisMap: {}, sourceMap: {} });
+    assert.ok(textOf(updatedA).includes('14 months'), 'same-case poll keeps modified 14 months KPI');
+
+    const treeB = await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} });
+    const afterSwitchB = await settle(runtime, WhatIfLab, { t, studio: studioB, runPath: '/ws/runs/case-b', basisMap: {}, sourceMap: {} });
+    const sliderB = findSlider(afterSwitchB, 'B-1');
+    assert.equal(sliderB.props.value, '100', 'switching runPath must reset stale override from case-a');
+  } finally {
+    runtime.dispose();
+  }
 });

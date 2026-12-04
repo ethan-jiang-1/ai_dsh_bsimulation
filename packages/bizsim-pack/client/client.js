@@ -2797,13 +2797,10 @@ function registerCommands(ctx, commandUi, t) {
 				if (!cwd) throw new Error(tr(t, "settings.noWorkspace"));
 				if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, "settings.dshDefaultWorkspace"));
 				var rec = settingsEntry(cwd);
-				var base = rec && (rec.persisted || rec.settings) ? Object.assign({}, rec.persisted || rec.settings) : {
-					pace: "auto",
-					evidence: "auto",
-					output: "auto"
-				};
-				var next = Object.assign(base, { pace: option.id });
-				updateSettings(cwd, next);
+				var loaded = rec && (rec.persisted || rec.settings);
+				var base = loaded ? Object.assign({}, loaded) : null;
+				var next = base ? Object.assign(base, { pace: option.id }) : { pace: option.id };
+				if (base) updateSettings(cwd, next);
 				return Promise.resolve(saveSettingsDraft(cwd, next));
 			}
 		}
@@ -3754,7 +3751,7 @@ function parseEffect(raw) {
 	if (typeof raw !== "string") return null;
 	var trimmed = raw.trim();
 	if (!trimmed) return null;
-	var match = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, "$1").match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143])(?:\u5143)?\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+	var match = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, "$1").match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143\u4eba])(?:\u5143|\u4eba\u6c11\u5e01)?\s*)?(?:(?:%|pp|bp|x|×|EUR|USD|CNY|RMB|\u4eba\u6c11\u5e01|\u5143)\s*)?(?:(?:\/|\u6bcf)?\s*(?:months?|mo|days?|yrs?|years?|\u4e2a?\u6708|\u5e74|\u5929|\u65e5))?$/i);
 	if (!match) return null;
 	var sign = match[1] === "-" ? "-" : "";
 	var mult = match[3] ? EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1 : 1;
@@ -4106,7 +4103,7 @@ function decimalPlaces(value) {
 	return dot >= 0 ? s.length - dot - 1 : 0;
 }
 function roundCoord(value, step, base) {
-	var dp = Math.min(12, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
+	var dp = Math.min(20, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
 	return Number(value.toFixed(dp));
 }
 function driverBounds(base, domain) {
@@ -4156,10 +4153,21 @@ function extractWhatIfDrivers(studio) {
 	studio.model.derived.forEach(function(entry) {
 		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
 		var formula = WHAT_IF_FORMULAS[entry.formula_ref];
+		var args = {};
 		if (!formula.params.every(function(p) {
 			var id = entry.inputs[p];
-			return id && Number.isFinite(Number(numeric[id]));
+			if (!id || !Number.isFinite(Number(numeric[id]))) return false;
+			args[p] = Number(numeric[id]);
+			return true;
 		})) return;
+		var domainCheck = WHAT_IF_DOMAIN_CHECKS[entry.formula_ref];
+		if (domainCheck && !domainCheck(args)) {
+			if (formula.params.some(function(p) {
+				var rule = domainById[entry.inputs[p]];
+				if (!rule) return false;
+				return rule.max !== void 0 && args[p] > rule.max || rule.strictPositive && args[p] <= 0;
+			})) return;
+		}
 		formula.params.forEach(function(p) {
 			var id = entry.inputs[p];
 			if (!id || seen[id]) return;
@@ -4248,6 +4256,13 @@ function WhatIfLab(props) {
 	var state = typeof React.useState === "function" ? React.useState({}) : [{}, function() {}];
 	var overrides = state[0];
 	var setOverrides = state[1];
+	var runPathRef = typeof React.useRef === "function" ? React.useRef(props.runPath) : { current: props.runPath };
+	if (typeof React.useEffect === "function") React.useEffect(function() {
+		if (runPathRef.current !== props.runPath) {
+			runPathRef.current = props.runPath;
+			setOverrides({});
+		}
+	}, [props.runPath]);
 	if (drivers.length === 0) return null;
 	var results = evaluateWhatIf(studio, overrides);
 	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
@@ -4389,6 +4404,7 @@ function decisionDocument(props) {
 		runPath,
 		openDocument: props.openDocument
 	})), hasWhatIf ? React.createElement(WhatIfLab, {
+		key: runPath || "whatif",
 		t,
 		studio,
 		basisMap,
@@ -4493,7 +4509,7 @@ function DecisionView(props) {
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	else if (p.readiness.state === "not_ready") body = briefNotReady({
+	else if (!p.readiness || p.readiness.state === "not_ready") body = briefNotReady({
 		t,
 		p,
 		cwd,
@@ -4711,7 +4727,7 @@ function Brief(props) {
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	else if (p.readiness.state === "not_ready") body = briefNotReady({
+	else if (!p.readiness || p.readiness.state === "not_ready") body = briefNotReady({
 		t,
 		p,
 		cwd,
@@ -4902,7 +4918,7 @@ function groupCases(cases, currentCwd) {
 		var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
 		var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
 		if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
-		return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
+		return String(right.row && right.row.updatedAt || "").localeCompare(String(left.row && left.row.updatedAt || ""));
 	});
 	return groups;
 }
@@ -5863,8 +5879,9 @@ function SettingsEntry(props) {
 			if (typeof props.open === "function") props.open();
 			return;
 		}
-		var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace });
-		updateSettings(workspace, next);
+		var loaded = view && (view.persisted || view.settings);
+		var next = loaded ? Object.assign({}, loaded, { pace }) : { pace };
+		if (loaded) updateSettings(workspace, next);
 		saveSettingsDraft(workspace, next);
 	};
 	return React.createElement("span", {

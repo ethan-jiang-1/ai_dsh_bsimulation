@@ -104,7 +104,7 @@ export function parseEffect(raw) {
   var trimmed = raw.trim();
   if (!trimmed) return null;
   var normalized = trimmed.replace(/(\d),(?=\d{3}(?:\b|[^\d]))/g, '$1');
-  var match = normalized.match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143])(?:\u5143)?\s*)?(?:%|pp|bp|x|×|months?|mo|days?|yrs?|years?|EUR|USD|CNY|RMB)?$/i);
+  var match = normalized.match(/^([+\-\u00b1]?)\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\s*(\d+(?:\.\d+)?)\s*(?:(k|m|b|\u4e07|\u4ebf)(?=$|[\s/$€£¥%\u5143\u4eba])(?:\u5143|\u4eba\u6c11\u5e01)?\s*)?(?:(?:%|pp|bp|x|×|EUR|USD|CNY|RMB|\u4eba\u6c11\u5e01|\u5143)\s*)?(?:(?:\/|\u6bcf)?\s*(?:months?|mo|days?|yrs?|years?|\u4e2a?\u6708|\u5e74|\u5929|\u65e5))?$/i);
   if (!match) return null;
   var sign = match[1] === '-' ? '-' : '';
   var mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1) : 1;

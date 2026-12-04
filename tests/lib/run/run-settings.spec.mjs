@@ -248,3 +248,16 @@ test('a POST carrying an unknown enum value is refused and leaves the file uncha
   assert.throws(() => writeRunSettings(workspace, { ...first, pace: 'warp' }), /pace .*warp|unknown pace/i);
   assert.equal(fs.readFileSync(runSettingsPath(workspace), 'utf8'), before);
 });
+
+test('partial writeRunSettings preserves existing evidence and output fields instead of overwriting with auto', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    writeRunSettings(workspace, { pace: 'auto', evidence: 'internal_data', output: 'board_memo' });
+    const updated = writeRunSettings(workspace, { pace: 'fast' });
+    assert.equal(updated.pace, 'fast');
+    assert.equal(updated.evidence, 'internal_data');
+    assert.equal(updated.output, 'board_memo');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

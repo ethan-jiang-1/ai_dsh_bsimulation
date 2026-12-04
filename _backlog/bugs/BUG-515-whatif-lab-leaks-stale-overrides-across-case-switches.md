@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
 ---
 
@@ -42,28 +42,48 @@ console.log("Verified via headless Chromium DOM: before={1400 EUR, 14 months}, a
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-481-pace-command-clobbers-evidence-and-output-before-hydration
+- 同组: BUG-481-pace-command-clobbers-evidence-and-output-before-hydration, BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min, BUG-483-group-cases-sorts-null-updatedat-above-valid-dates, BUG-484-parse-effect-rejects-rate-and-cjk-currency-suffixes, BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked, BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches, BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-studio.spec.mjs :: WhatIfLab resets stale slider overrides when switching runPath while preserving same-case polling updates
+- 边界保持绿色: same-case polling re-renders preserve active user slider overrides.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="WhatIfLab resets stale slider overrides when switching runPath" tests/contracts/cockpit-studio.spec.mjs` -> failed (retained stale value `'1400'` instead of `'100'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+@@ -32,13 +32,4 @@
+   var overrides = state[0];
+   var setOverrides = state[1];
+-  var runPathRef = typeof React.useRef === 'function' ? React.useRef(props.runPath) : { current: props.runPath };
+-  if (typeof React.useEffect === 'function') {
+-    React.useEffect(function () {
+-      if (runPathRef.current !== props.runPath) {
+-        runPathRef.current = props.runPath;
+-        setOverrides({});
+-      }
+-    }, [props.runPath]);
+-  }
+   if (drivers.length === 0) return null;
+   var results = evaluateWhatIf(studio, overrides);
+@@ -209,5 +200,4 @@
+         })),
+       hasWhatIf ? React.createElement(WhatIfLab, {
+-        key: runPath || 'whatif',
+         t: t, studio: studio, basisMap: basisMap, sourceMap: sourceMap,
+         sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument,
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`WhatIfLab`, `decisionDocument`)
+- `tests/contracts/cockpit-studio.spec.mjs`

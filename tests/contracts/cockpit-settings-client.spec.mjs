@@ -1317,3 +1317,109 @@ test('slash /pace command honors session.cwd fallback and rejects dsh-default-wo
   }
 });
 
+test('pace slash command and SettingsEntry.choosePace send partial pace update before hydration without resetting evidence or output', async () => {
+  const WORKSPACE = '/ws/unhydrated-pace';
+  const runtime = hooksRuntime();
+  resetSettings();
+  const posted = [];
+  const origFetch = globalThis.fetch;
+  const pendingGets = [];
+  globalThis.fetch = async (url, init) => {
+    const body = init && init.body ? JSON.parse(init.body) : null;
+    if (!body) {
+      return new Promise((resolve) => {
+        pendingGets.push(() => resolve({ ok: true, status: 200, json: async () => ({ settings: null }) }));
+      });
+    }
+    posted.push(body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        settings: {
+          v: 1,
+          pace: (body && body.settings && body.settings.pace) || 'auto',
+          pace_text: '',
+          evidence: (body && body.settings && body.settings.evidence) || 'internal_data',
+          evidence_text: '',
+          output: (body && body.settings && body.settings.output) || 'board_memo',
+          output_text: '',
+          locale: null,
+          updatedAt: null,
+        },
+      }),
+    };
+  };
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', className: props.className, onClick: props.onClick }, props.children),
+      MenuSurface: (props) => runtime.React.createElement('div', { className: props.className }, props.children),
+    });
+    let paceCmd = null;
+    mountEnhancements({
+      sessions: { list: { getSnapshot: () => ({ byId: { s1: { sessionId: 's1', cwd: WORKSPACE } } }) } },
+      inject: (deps, fn) => deps.includes('commandUi') && fn({
+        get: (k) => (k === 'commandUi' ? { register: (def) => { if (def.name === 'pace') paceCmd = def; return () => {}; } } : null),
+        effect: (cb) => cb(),
+      }),
+    }, (k) => EN[k] ?? k);
+    await paceCmd.ui.onSelect({ id: 'fast' }, { sessionId: 's1', cwd: WORKSPACE });
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].settings.pace, 'fast');
+    assert.equal('evidence' in posted[0].settings, false, 'unhydrated /pace must not send evidence: auto');
+    assert.equal('output' in posted[0].settings, false, 'unhydrated /pace must not send output: auto');
+
+    // SettingsEntry.choosePace before GET hydration also sends partial pace update
+    const entryWs = '/ws/unhydrated-entry';
+    const findByClass = (node, cls) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          const hit = findByClass(item, cls);
+          if (hit) return hit;
+        }
+        return null;
+      }
+      if (node.props && String(node.props.className || '').includes(cls)) return node;
+      for (const child of node.kids ?? []) {
+        const hit = findByClass(child, cls);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const expandTree = (el) => {
+      if (!el || typeof el !== 'object') return el;
+      if (Array.isArray(el)) return el.map(expandTree);
+      if (typeof el.type === 'function') return expandTree(el.type({ ...el.props, children: el.kids }));
+      return { ...el, kids: (el.kids ?? []).map(expandTree) };
+    };
+    const t = (key) => EN[key] ?? key;
+    const useEntrySessions = (fn) => fn({ byId: { s2: { cwd: entryWs } } });
+    const entryTree0 = expandTree(runtime.render(SettingsEntry, { t, sessionId: 's2', useSessions: useEntrySessions, open: () => {} }));
+    findByClass(entryTree0, 'bsim-pace-toggle').props.onClick();
+    const entryTreeOpen = expandTree(runtime.render(SettingsEntry, { t, sessionId: 's2', useSessions: useEntrySessions, open: () => {} }));
+    const menu = findByClass(entryTreeOpen, 'bsim-pace-menu');
+    assert.ok(menu, 'pace menu must render');
+    const collectButtons = (node, out = []) => {
+      if (!node || typeof node !== 'object') return out;
+      if (Array.isArray(node)) { node.forEach((n) => collectButtons(n, out)); return out; }
+      if (node.type === 'button') out.push(node);
+      (node.kids ?? []).forEach((k) => collectButtons(k, out));
+      return out;
+    };
+    const menuButtons = collectButtons(menu);
+    assert.ok(menuButtons.length >= 4, 'pace menu must include pace option buttons');
+    menuButtons[1].props.onClick(); // 'fast'
+    await flushSettings();
+    assert.equal(posted.length, 2);
+    assert.equal(posted[1].settings.pace, 'fast');
+    assert.equal('evidence' in posted[1].settings, false, 'unhydrated SettingsEntry.choosePace must not send evidence: auto');
+    assert.equal('output' in posted[1].settings, false, 'unhydrated SettingsEntry.choosePace must not send output: auto');
+  } finally {
+    pendingGets.forEach((resolve) => resolve());
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+

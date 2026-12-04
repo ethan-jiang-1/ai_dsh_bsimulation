@@ -69,7 +69,7 @@ export function isClosedCaseRow(row) {
           var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
           var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
           if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
-          return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
+          return String((right.row && right.row.updatedAt) || '').localeCompare(String((left.row && left.row.updatedAt) || ''));
         });
       }
       return groups;

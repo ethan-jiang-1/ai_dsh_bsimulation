@@ -294,3 +294,34 @@ test('parseEffect scales k/M/B/万/亿 magnitude suffixes and supports plus-minu
   assert.equal(bars.length, 3);
   assert.ok(bars[0].props.width > bars[1].props.width, `1.5M bar (${bars[0].props.width}) must be wider than 200k bar (${bars[1].props.width})`);
 });
+
+test('extractWhatIfDrivers excludes out-of-domain inputs and handles 1e-13 strictPositive bounds without max lt min', () => {
+  const invalidDomainStudio = {
+    basis: { items: [{ id: 'B-1' }, { id: 'B-2' }, { id: 'B-3' }] },
+    model: {
+      derived: [{ metric_id: 'M-LTV', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-1', margin: 'B-2', lifetime_months: 'B-3' } }],
+      numericBasis: { 'B-1': 200, 'B-2': 64, 'B-3': 24 },
+    },
+  };
+  assert.deepEqual(extractWhatIfDrivers(invalidDomainStudio), []);
+
+  const tinyStrictStudio = {
+    basis: { items: [{ id: 'B-1' }, { id: 'B-2' }] },
+    model: {
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' } }],
+      numericBasis: { 'B-1': 100, 'B-2': 1e-13 },
+    },
+  };
+  const tinyBurn = extractWhatIfDrivers(tinyStrictStudio).find((d) => d.id === 'B-2');
+  assert.ok(tinyBurn && tinyBurn.min > 0 && tinyBurn.max > tinyBurn.min && tinyBurn.base >= tinyBurn.min && tinyBurn.base <= tinyBurn.max);
+});
+
+test('parseEffect supports Chinese currency and slash rate suffixes while preserving uncomputed non-scalars', () => {
+  assert.equal(parseEffect('+10万元/月'), 100000);
+  assert.equal(parseEffect('+50万人民币'), 500000);
+  assert.equal(parseEffect('+6个月'), 6);
+  assert.equal(parseEffect('+50k/mo'), 50000);
+  assert.equal(parseEffect('+200k EUR/yr'), 200000);
+  assert.equal(parseEffect('+100元/月'), 100);
+  assert.equal(parseEffect('TBD'), null);
+});

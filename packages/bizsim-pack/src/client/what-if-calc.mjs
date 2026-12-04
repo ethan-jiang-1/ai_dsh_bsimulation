@@ -121,7 +121,7 @@ function decimalPlaces(value) {
 }
 
 function roundCoord(value, step, base) {
-  var dp = Math.min(12, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
+  var dp = Math.min(20, Math.max(2, decimalPlaces(step), decimalPlaces(base)));
   return Number(value.toFixed(dp));
 }
 
@@ -171,11 +171,25 @@ export function extractWhatIfDrivers(studio) {
   studio.model.derived.forEach(function (entry) {
     if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
     var formula = WHAT_IF_FORMULAS[entry.formula_ref];
+    var args = {};
     var allNumeric = formula.params.every(function (p) {
       var id = entry.inputs[p];
-      return id && Number.isFinite(Number(numeric[id]));
+      if (!id || !Number.isFinite(Number(numeric[id]))) return false;
+      args[p] = Number(numeric[id]);
+      return true;
     });
     if (!allNumeric) return;
+    var domainCheck = WHAT_IF_DOMAIN_CHECKS[entry.formula_ref];
+    if (domainCheck && !domainCheck(args)) {
+      var impossible = formula.params.some(function (p) {
+        var id = entry.inputs[p];
+        var rule = domainById[id];
+        if (!rule) return false;
+        return (rule.max !== undefined && args[p] > rule.max)
+          || (rule.strictPositive && args[p] <= 0);
+      });
+      if (impossible) return;
+    }
     formula.params.forEach(function (p) {
       var id = entry.inputs[p];
       if (!id || seen[id]) return;

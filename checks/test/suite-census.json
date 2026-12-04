@@ -427,11 +427,11 @@
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 12
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 65
+      "tests": 67
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -451,7 +451,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 30
+      "tests": 31
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -459,7 +459,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -659,7 +659,7 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 54
+      "tests": 55
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
@@ -927,7 +927,7 @@
     },
     "tests/lib/run/run-settings.spec.mjs": {
       "lane": "spec",
-      "tests": 17
+      "tests": 18
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",

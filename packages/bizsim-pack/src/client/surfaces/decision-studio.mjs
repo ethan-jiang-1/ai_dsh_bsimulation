@@ -31,6 +31,15 @@ export function WhatIfLab(props) {
   var state = hasState ? React.useState({}) : [{}, function () {}];
   var overrides = state[0];
   var setOverrides = state[1];
+  var runPathRef = typeof React.useRef === 'function' ? React.useRef(props.runPath) : { current: props.runPath };
+  if (typeof React.useEffect === 'function') {
+    React.useEffect(function () {
+      if (runPathRef.current !== props.runPath) {
+        runPathRef.current = props.runPath;
+        setOverrides({});
+      }
+    }, [props.runPath]);
+  }
   if (drivers.length === 0) return null;
   var results = evaluateWhatIf(studio, overrides);
   var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
@@ -199,6 +208,7 @@ export function decisionDocument(props) {
           sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument,
         })),
       hasWhatIf ? React.createElement(WhatIfLab, {
+        key: runPath || 'whatif',
         t: t, studio: studio, basisMap: basisMap, sourceMap: sourceMap,
         sessionId: props.sessionId, runPath: runPath, openDocument: props.openDocument,
         inputActions: props.inputActions, openView: props.openView,
@@ -287,7 +297,7 @@ export function DecisionView(props) {
     body = React.createElement(StateBox, null,
       React.createElement('div', null, tr(t, 'brief.legacy')),
       React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
-  } else if (p.readiness.state === 'not_ready') {
+  } else if (!p.readiness || p.readiness.state === 'not_ready') {
     body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions, openView: props.openView });
   } else {
     body = decisionDocument({

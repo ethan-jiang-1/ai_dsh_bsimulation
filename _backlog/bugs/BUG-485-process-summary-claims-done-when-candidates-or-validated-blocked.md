@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P2
-fix: none
+fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
 ---
 
@@ -51,28 +51,50 @@ fs.rmSync(tmp, { recursive: true, force: true });
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-481-pace-command-clobbers-evidence-and-output-before-hydration
+- 同组: BUG-481-pace-command-clobbers-evidence-and-output-before-hydration, BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min, BUG-483-group-cases-sorts-null-updatedat-above-valid-dates, BUG-484-parse-effect-rejects-rate-and-cjk-currency-suffixes, BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked, BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches, BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/lib/cockpit/cockpit-process.spec.mjs :: buildProcessDetail never labels blocked or current candidates or validated phases as done
+- 边界保持绿色: completed `done`, `n/a`, `skipped`, and `blocked` candidate summaries continue mapping accurately.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="buildProcessDetail never labels blocked or current" tests/lib/cockpit/cockpit-process.spec.mjs` -> failed (`summary.key` returned `'validatedDone'` / `'candidatesDone'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/cockpit/process.mjs
++++ b/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -393,7 +393,7 @@
+           : phase.state === 'blocked'
+             ? { key: 'candidatesBlocked' }
+-            : phase.state === 'done'
+-              ? { key: 'candidatesDone' }
+-              : { key: 'candidatesPending' };
++            : phase.state === 'pending'
++              ? { key: 'candidatesPending' }
++              : { key: 'candidatesDone' };
+     case 'validated':
+       return phase.state === 'n/a'
+@@ -401,7 +401,7 @@
+         : phase.state === 'skipped'
+           ? { key: 'validatedSkipped' }
+-          : phase.state === 'done'
+-            ? { key: 'validatedDone' }
+-            : { key: 'validatedPending' };
++          : phase.state === 'pending'
++            ? { key: 'validatedPending' }
++            : { key: 'validatedDone' };
+     case 'closed':
+       return phase.state !== 'pending' && present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `packages/bizsim-pack/src/cockpit/process.mjs` (`summaryOf`)
+- `tests/lib/cockpit/cockpit-process.spec.mjs`

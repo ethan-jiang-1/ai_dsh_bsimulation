@@ -392,17 +392,17 @@ function summaryOf(phase, context) {
           ? { key: 'candidatesSkipped' }
           : phase.state === 'blocked'
             ? { key: 'candidatesBlocked' }
-            : phase.state === 'pending'
-              ? { key: 'candidatesPending' }
-              : { key: 'candidatesDone' };
+            : phase.state === 'done'
+              ? { key: 'candidatesDone' }
+              : { key: 'candidatesPending' };
     case 'validated':
       return phase.state === 'n/a'
         ? null
         : phase.state === 'skipped'
           ? { key: 'validatedSkipped' }
-          : phase.state === 'pending'
-            ? { key: 'validatedPending' }
-            : { key: 'validatedDone' };
+          : phase.state === 'done'
+            ? { key: 'validatedDone' }
+            : { key: 'validatedPending' };
     case 'closed':
       return phase.state !== 'pending' && present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
     default:

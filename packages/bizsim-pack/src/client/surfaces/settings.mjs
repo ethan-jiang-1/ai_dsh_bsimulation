@@ -227,8 +227,9 @@ import { fill, tr } from '../style.mjs';
           if (typeof props.open === 'function') props.open();
           return;
         }
-        var next = Object.assign({}, view && view.settings ? view.settings : {}, { pace: pace });
-        updateSettings(workspace, next);
+        var loaded = view && (view.persisted || view.settings);
+        var next = loaded ? Object.assign({}, loaded, { pace: pace }) : { pace: pace };
+        if (loaded) updateSettings(workspace, next);
         saveSettingsDraft(workspace, next);
       };
       return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },

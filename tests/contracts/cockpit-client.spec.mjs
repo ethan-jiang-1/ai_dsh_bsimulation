@@ -21,6 +21,8 @@ import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
 import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
+import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
+import { Brief, DecisionView } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 
@@ -3337,4 +3339,39 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
     }
   }
   globalThis.fetch = prevFetch;
+});
+
+test('groupCases sorts null and undefined updatedAt rows after valid ISO timestamps', () => {
+  const sorted = groupCases([
+    { workspace: { path: '/ws', title: 'w' }, row: { path: '/ws/runs/case-valid', slug: 'case-valid', updatedAt: '2026-12-04T00:00:00Z', phase: 'intake', isRun: true } },
+    { workspace: { path: '/ws', title: 'w' }, row: { path: '/ws/runs/case-null', slug: 'case-null', updatedAt: null, phase: 'intake', isRun: true } },
+    { workspace: { path: '/ws', title: 'w' }, row: { path: '/ws/runs/case-undef', slug: 'case-undef', updatedAt: undefined, phase: 'intake', isRun: true } },
+  ], '/ws');
+  assert.equal(sorted.active[0].row.slug, 'case-valid');
+});
+
+test('Brief and DecisionView fall back cleanly when projection payload omits readiness', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ run: { id: 'case-noready', path: '/ws/runs/case-noready' }, missing: [] }),
+  });
+  try {
+    entry('/ws/runs/case-noready').data = { run: { id: 'case-noready', path: '/ws/runs/case-noready' }, missing: [] };
+    entry('/ws/runs/case-noready').loading = false;
+    const t = (key, fallback) => EN[key] ?? fallback ?? key;
+    const useSessions = (fn) => fn({ byId: { 's-nr': { cwd: '/ws/runs/case-noready' } } });
+    const briefTree = await settle(runtime, Brief, { t, embedded: true, sessionId: 's-nr', useSessions });
+    const decTree = await settle(runtime, DecisionView, { t, sessionId: 's-nr', cwd: '/ws/runs/case-noready' });
+    assert.ok(textOf(briefTree, { separator: ' ', props: true }).length > 0);
+    assert.ok(textOf(decTree, { separator: ' ', props: true }).length > 0);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
 });

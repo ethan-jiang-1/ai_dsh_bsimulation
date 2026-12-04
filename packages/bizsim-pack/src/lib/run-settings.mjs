@@ -282,13 +282,16 @@ export function writeRunSettings(workspace, input) {
   // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
   fs.mkdirSync(dir, { recursive: true });
   const recordedResult = readRunSettingsResult(workspace);
-  const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
-  const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
+  const recordedSettings = recordedResult.ok ? recordedResult.settings : defaultRunSettings();
+  const recorded = recordedSettings.locale;
+  const inputRecord = input && typeof input === 'object' && !Array.isArray(input) ? /** @type {Record<string, any>} */ (input) : {};
+  const merged = { ...recordedSettings, ...inputRecord };
+  const requested = 'locale' in inputRecord ? inputRecord.locale : undefined;
   const cleaned = typeof requested === 'string' ? requested.trim() : '';
   // Surrounding whitespace is the same value, not an unknown one that silently
   // keeps the old locale; an unknown value still preserves the recorded one.
   const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded;
-  const next = normalizeRunSettings({ ...input, locale, updatedAt: new Date().toISOString() });
+  const next = normalizeRunSettings({ ...merged, locale, updatedAt: new Date().toISOString() });
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   let committed = false;
   try {

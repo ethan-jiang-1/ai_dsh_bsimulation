@@ -88,11 +88,10 @@ function registerCommands(ctx, commandUi, t) {
         if (!cwd) throw new Error(tr(t, 'settings.noWorkspace'));
         if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, 'settings.dshDefaultWorkspace'));
         var rec = settingsEntry(cwd);
-        var base = rec && (rec.persisted || rec.settings)
-          ? Object.assign({}, rec.persisted || rec.settings)
-          : { pace: 'auto', evidence: 'auto', output: 'auto' };
-        var next = Object.assign(base, { pace: option.id });
-        updateSettings(cwd, next);
+        var loaded = rec && (rec.persisted || rec.settings);
+        var base = loaded ? Object.assign({}, loaded) : null;
+        var next = base ? Object.assign(base, { pace: option.id }) : { pace: option.id };
+        if (base) updateSettings(cwd, next);
         return Promise.resolve(saveSettingsDraft(cwd, next));
       },
     },

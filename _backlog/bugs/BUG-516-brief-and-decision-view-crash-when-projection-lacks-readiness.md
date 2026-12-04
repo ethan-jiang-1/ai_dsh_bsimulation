@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-04
 severity: P1
-fix: none
+fix: fix-cockpit-settings-whatif-and-surfaces
 family: none
 ---
 
@@ -47,28 +47,45 @@ try {
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: see BUG-481-pace-command-clobbers-evidence-and-output-before-hydration
+- 同组: BUG-481-pace-command-clobbers-evidence-and-output-before-hydration, BUG-482-whatif-calc-out-of-domain-kpi-drop-and-tiny-max-lt-min, BUG-483-group-cases-sorts-null-updatedat-above-valid-dates, BUG-484-parse-effect-rejects-rate-and-cjk-currency-suffixes, BUG-485-process-summary-claims-done-when-candidates-or-validated-blocked, BUG-515-whatif-lab-leaks-stale-overrides-across-case-switches, BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: Brief and DecisionView fall back cleanly when projection payload omits readiness
+- 边界保持绿色: normal `not_ready` and `ready` projections render as before.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="Brief and DecisionView fall back cleanly" tests/contracts/cockpit-client.spec.mjs` -> failed (`TypeError: Cannot read properties of undefined (reading 'state')`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-516-brief-and-decision-view-crash-when-projection-lacks-readiness`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/brief.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/brief.mjs
+@@ -188,5 +188,5 @@
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+-      } else if (!p.readiness || p.readiness.state === 'not_ready') {
++      } else if (p.readiness.state === 'not_ready') {
+         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions });
+       } else {
+--- a/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+@@ -298,5 +298,5 @@
+       React.createElement('div', null, tr(t, 'brief.legacy')),
+       React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+-  } else if (!p.readiness || p.readiness.state === 'not_ready') {
++  } else if (p.readiness.state === 'not_ready') {
+     body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions, openView: props.openView });
+   } else {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `openspec/changes/fix-cockpit-settings-whatif-and-surfaces/`
+- `packages/bizsim-pack/src/client/surfaces/brief.mjs` (`Brief`)
+- `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`DecisionView`)
+- `tests/contracts/cockpit-client.spec.mjs`
