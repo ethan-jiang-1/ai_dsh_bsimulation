@@ -8,3 +8,4 @@ cd "$ROOT"
 pnpm verify --strict-warnings
 pnpm test:coverage
 pnpm test:mutants
+pnpm test:client:whole

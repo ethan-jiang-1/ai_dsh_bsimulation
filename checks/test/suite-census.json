@@ -57,6 +57,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/e2e/dom-replay-geometry.test.mjs": {
+      "lane": "checks",
+      "tests": 6
+    },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
       "tests": 4
@@ -492,6 +496,10 @@
     "tests/contracts/dsh-bundle-composition.spec.mjs": {
       "lane": "spec",
       "tests": 4
+    },
+    "tests/contracts/dsh-client-contracts.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",

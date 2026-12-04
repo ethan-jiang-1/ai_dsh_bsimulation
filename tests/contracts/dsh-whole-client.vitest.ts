@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as realPrimitives from '../../vendor/dsh/packages/client/ui-primitives/src/index.ts';
 import {
   ClientRoster,
   TestClient,
@@ -11,11 +12,17 @@ import {
 } from '../../vendor/dsh/packages/test-support/client-runtime/src/assembly/index.ts';
 import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/src/index.ts';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
+import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
+import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
 const rootReq = createRequire(path.join(ROOT, 'package.json'));
 const React = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react');
+const ReactDOMClient = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react-dom/client');
 const packPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/package.json'), 'utf8'));
 
 /**
@@ -221,7 +228,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         {
           roster: roster as typeof webApp,
           provide: {
-            'dsh-bizsim-pack': createClient(React) as unknown as Record<string, unknown>,
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
           },
         },
         mock,
@@ -325,7 +332,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         {
           roster: roster as typeof webApp,
           provide: {
-            'dsh-bizsim-pack': createClient(React) as unknown as Record<string, unknown>,
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
           },
         },
         mock2,
@@ -351,5 +358,293 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     }
 
     expect(hasBizSimStyle()).toBe(false);
+  });
+
+  it('exercises real DSH slash commands (/bizsim cases, /pace pre-hydration), real InputFacade folder import, ExpertToolCard icons/runPath, WhatIfLab case switch, and missing-readiness degradation', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const postedBodies: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchedUrls: string[] = [];
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fetchedUrls.push(url);
+      if (init?.method === 'POST' && typeof init.body === 'string') {
+        postedBodies.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+      }
+      if (url.includes('/bizsim/intake/import')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            sourceName: 'bp-folder',
+            inboxDir: '/ws/runs/_inbox-01',
+            manifestRel: 'runs/_inbox-01/manifest.json',
+            summary: { converted: 2, scannedPdf: 0, skipped: 0 },
+          }),
+          { status: 201, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+        const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+        return new Response(
+          JSON.stringify({ settings: { pace: body.pace ?? 'auto', evidence: body.evidence ?? 'strict', output: body.output ?? 'memo', locale: null } }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/bizsim/projection') && url.includes('sess-intake-1')) {
+        return new Response(
+          JSON.stringify({ run: null, errors: [], missing: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub(fetchedUrls)(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+
+      // Journey 1 (BUG-546): real ctx.commandUi `/bizsim` -> `cases` calls real `ctx.layout.selectPanel('bizsim-cases')`.
+      const commandUi = ctx.get?.('commandUi') ?? ctx.commandUi;
+      expect(commandUi).toBeTruthy();
+      const bizsimCmd = commandUi.live?.contributions?.get('bizsim');
+      expect(bizsimCmd).toBeTruthy();
+      expect(typeof ctx.layout?.selectPanel).toBe('function');
+      expect((ctx.layout as Record<string, unknown>).openMainPanel).toBeUndefined();
+      bizsimCmd.ui.onSelect({ id: 'cases', label: 'Cases' });
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-cases-master')),
+        4000,
+        'slash /bizsim cases switches real layout to Cases hub',
+      );
+      expect(document.querySelector('.bsim-cases-master')).toBeTruthy();
+
+      // Journey 2 (BUG-481): `/pace` invoked on a fresh workspace before run-settings hydration sends `{ pace }` without clobbering `evidence`/`output`.
+      const paceCmd = commandUi.live?.contributions?.get('pace');
+      expect(paceCmd).toBeTruthy();
+      await paceCmd.ui.onSelect({ id: 'fast', label: 'Fast' }, { sessionId: 'sess-unhydrated', cwd: '/ws-unhydrated' });
+      const pacePost = postedBodies.find((entry) => entry.url.includes('/bizsim/run-settings') && entry.body.workspace === '/ws-unhydrated');
+      expect(pacePost).toBeTruthy();
+      const paceSettings = (pacePost!.body.settings ?? {}) as Record<string, unknown>;
+      expect(paceSettings.pace).toBe('fast');
+      expect(paceSettings.evidence).toBeUndefined();
+      expect(paceSettings.output).toBeUndefined();
+
+      // Journey 3 (BUG-425 + BUG-427 + BUG-472): Real DSH InputFacade TokenSpan contract + dismissed QuickstartDock still renders folder feedback.
+      resetIntakeState();
+      resetQuickstartState();
+      let composerDraft = 'Keep my existing question\n';
+      const draftRev = 7;
+      const realInputFacade = {
+        captureInsertion: () => ({ start: composerDraft.length, end: composerDraft.length, draftRev }),
+        insertText: (text: string, span: { start: number; end: number; draftRev: number }) => {
+          if (!span || span.draftRev !== draftRev) throw new TypeError("Cannot read properties of undefined (reading 'draftRev')");
+          composerDraft = composerDraft.slice(0, span.start) + text + composerDraft.slice(span.end);
+          return true;
+        },
+        setDraft: (text: string) => {
+          composerDraft = text;
+        },
+      };
+
+      const fakePickerCtx = {
+        get: (name: string) => (name === 'uiWorkspace' ? { pickDirectory: async () => '/external/bp-folder' } : ctx.get?.(name)),
+      };
+      root = ReactDOMClient.createRoot(mountEl);
+      root.render(
+        React.createElement(QuickstartDock, {
+          t,
+          sessionId: 'sess-intake-1',
+          cwd: '/ws',
+          session: {
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            blank: true,
+            projectionValues: { agentPreset: 'lead' },
+          },
+          input: { draft: '' },
+          inputActions: realInputFacade,
+          onOpenCases: () => ctx.layout.selectPanel('bizsim-cases'),
+          onImportFolder: () => importFolderForSession({
+            ctx: fakePickerCtx,
+            sessionId: 'sess-intake-1',
+            workspace: '/ws',
+            inputActions: realInputFacade,
+            t,
+          }),
+        }),
+      );
+      // Dismiss QuickstartDock first, then trigger folder import directly (BUG-427).
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('button[aria-label]')),
+        4000,
+        'QuickstartDock dismiss button mount',
+      );
+      const dismissBtn = mountEl.querySelector('button[aria-label]') as HTMLButtonElement;
+      dismissBtn.click();
+      await waitForCondition(
+        () => !mountEl.querySelector('.bsim-intake-row'),
+        4000,
+        'QuickstartDock dismissed',
+      );
+      const res = await importFolderForSession({
+        ctx: fakePickerCtx,
+        sessionId: 'sess-intake-1',
+        workspace: '/ws',
+        inputActions: realInputFacade,
+        t,
+      });
+      expect(res.ok).toBe(true);
+      expect(composerDraft).toContain('Keep my existing question');
+      expect(composerDraft).toContain('runs/_inbox-01/manifest.json');
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-intake-cue--ready')) && (mountEl.textContent ?? '').includes('bp-folder'),
+        4000,
+        'folder import feedback stays visible after QuickstartDock dismiss (BUG-427)',
+      );
+
+      // Journey 4 (BUG-435 + BUG-547): ExpertToolCard mounts all 4 roles with real ui-primitives SVG icons and resolves open artifact against runPath.
+      const openedArtifacts: string[] = [];
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          ...EXPERT_TOOL_NAMES.map((roleName: string) =>
+            React.createElement(ExpertToolCard, {
+              key: roleName,
+              t,
+              toolName: roleName,
+              sessionId: 'sess-alpha-1',
+              runPath: '/ws/runs/case-alpha',
+              block: {
+                kind: 'tool-result',
+                isError: false,
+                call: { args: { description: `Run ${roleName}`, prompt: 'Inspect runs/case-alpha/basis/BASIS.md' } },
+                content: [],
+              },
+              openFile: (filePath: string) => openedArtifacts.push(filePath),
+            }),
+          ),
+        ),
+      );
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-expert-card').length === 4,
+        4000,
+        'all 4 ExpertToolCard roles mount',
+      );
+      const cards = [...mountEl.querySelectorAll('.bsim-expert-card')];
+      for (const card of cards) {
+        expect(card.querySelector('svg')).toBeTruthy();
+      }
+      const firstOpenBtn = cards[0]!.querySelector('button') as HTMLButtonElement | null;
+      expect(firstOpenBtn).toBeTruthy();
+      firstOpenBtn!.click();
+      expect(openedArtifacts).toEqual(['/ws/runs/case-alpha/basis/BASIS.md']);
+
+      // Journey 5 (BUG-515 + BUG-516): WhatIfLab resets overrides on runPath switch & brief decisionDocument tolerates missing readiness.
+      const makeStudio = (cash: number, burn: number) => ({
+        basis: {
+          items: [
+            { id: 'B-1', label: 'Cash', value: String(cash), unit: 'EUR', range: `${cash * 0.5}..${cash * 1.5}` },
+            { id: 'B-2', label: 'Burn', value: String(burn), unit: 'EUR', range: `${burn * 0.5}..${burn * 1.5}` },
+          ],
+        },
+        sources: [],
+        model: {
+          numericBasis: { 'B-1': cash, 'B-2': burn },
+          derived: [
+            {
+              metric_id: 'M-RUNWAY',
+              formula_ref: 'calc.runway.v1',
+              unit: 'months',
+              output: cash / burn,
+              inputs: { cash: 'B-1', monthly_burn: 'B-2' },
+            },
+          ],
+        },
+      });
+      root.render(
+        React.createElement(WhatIfLab, {
+          t,
+          runPath: '/ws/runs/case-a',
+          studio: makeStudio(1000, 100),
+          basisMap: {},
+          sourceMap: {},
+        }),
+      );
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('input[data-driver="B-1"]')),
+        4000,
+        'WhatIfLab slider mount for case-a',
+      );
+      const sliderA = mountEl.querySelector('input[data-driver="B-1"]') as HTMLInputElement;
+      const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      nativeSetter.call(sliderA, '1400');
+      sliderA.dispatchEvent(new Event('input', { bubbles: true }));
+      sliderA.dispatchEvent(new Event('change', { bubbles: true }));
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes('1400 EUR'),
+        4000,
+        'WhatIfLab reflects slider override on case-a',
+      );
+      root.render(
+        React.createElement(WhatIfLab, {
+          t,
+          runPath: '/ws/runs/case-b',
+          studio: makeStudio(100, 10),
+          basisMap: {},
+          sourceMap: {},
+        }),
+      );
+      await waitForCondition(
+        () => !(mountEl.textContent ?? '').includes('1400 EUR') && (mountEl.textContent ?? '').includes('100 EUR'),
+        4000,
+        'WhatIfLab resets overrides across runPath switch (BUG-515)',
+      );
+
+      // Missing readiness must not crash decisionDocument (BUG-516).
+      root.render(
+        React.createElement(decisionDocument, {
+          t,
+          p: {
+            run: { id: 'case-partial', type: 'decision_review', schema: 11, iteration: 0 },
+            brief: { call: { recommendation: 'go', confidence: 'medium', confidence_reason: 'Partial readiness smoke' } },
+            errors: [],
+            missing: [],
+          },
+          cwd: '/ws/runs/case-partial',
+          locale: 'en',
+        }),
+      );
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes('Partial readiness smoke'),
+        4000,
+        () => `decisionDocument missing-readiness render (html=${mountEl.innerHTML.slice(0, 200)})`,
+      );
+
+      mock.assertNoUnmatched();
+    } finally {
+      root?.unmount();
+      mountEl.remove();
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
   });
 });

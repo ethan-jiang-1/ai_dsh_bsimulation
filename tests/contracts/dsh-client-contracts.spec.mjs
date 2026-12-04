@@ -1,0 +1,298 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const require = createRequire(path.join(ROOT, 'package.json'));
+const ts = require('typescript');
+
+const CLIENT_SRC_DIR = path.join(ROOT, 'packages/bizsim-pack/src/client');
+
+function readRequired(relPath) {
+  const full = path.join(ROOT, relPath);
+  assert.equal(fs.existsSync(full), true, `expected vendor/dsh contract file to exist: ${relPath}`);
+  return { full, text: fs.readFileSync(full, 'utf8') };
+}
+
+function walkMjs(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkMjs(full, out);
+    else if (entry.name.endsWith('.mjs')) out.push(full);
+  }
+  return out.sort();
+}
+
+/** Collect every exported value symbol name from a TS/TSX file (following local re-exports one hop). */
+function collectTsValueExports(relPath, visited = new Set()) {
+  const normalized = relPath.replaceAll('\\', '/');
+  if (visited.has(normalized)) return new Set();
+  visited.add(normalized);
+  const { full, text } = readRequired(normalized);
+  const sf = ts.createSourceFile(full, text, ts.ScriptTarget.Latest, true, normalized.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const names = new Set();
+
+  const isExported = (node) => Boolean(node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+
+  for (const stmt of sf.statements) {
+    if (ts.isExportDeclaration(stmt)) {
+      if (stmt.isTypeOnly) continue;
+      if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+        for (const el of stmt.exportClause.elements) {
+          if (!el.isTypeOnly) names.add(el.name.text);
+        }
+      } else if (!stmt.exportClause && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+        const spec = stmt.moduleSpecifier.text;
+        if (spec.startsWith('.')) {
+          const base = path.dirname(normalized);
+          const candidate = path.posix.normalize(path.posix.join(base, spec));
+          for (const ext of ['', '.ts', '.tsx', '/index.ts', '/index.tsx']) {
+            const target = candidate.endsWith('.ts') || candidate.endsWith('.tsx') ? candidate : `${candidate}${ext}`;
+            if (fs.existsSync(path.join(ROOT, target))) {
+              for (const n of collectTsValueExports(target, visited)) names.add(n);
+              break;
+            }
+          }
+        }
+      }
+      continue;
+    }
+    if (!isExported(stmt)) continue;
+    if (ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) {
+      if (stmt.name) names.add(stmt.name.text);
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) names.add(decl.name.text);
+      }
+    }
+  }
+  return names;
+}
+
+/** Collect `{ methodName -> { minArgs, maxArgs } | { prop: true } }` from a TS class/interface declaration. */
+function collectTsTypeMembers(relPath, typeNames) {
+  const { full, text } = readRequired(relPath);
+  const sf = ts.createSourceFile(full, text, ts.ScriptTarget.Latest, true);
+  const targetSet = new Set(typeNames);
+  const members = new Map();
+
+  function hasExplicitArityGuard(callNode, svc, method) {
+    let cur = callNode.parent;
+    while (cur) {
+      if (ts.isIfStatement(cur)) {
+        const condText = cur.expression.getText(sf).replace(/\s+/g, '');
+        if (condText.includes(`${svc}.${method}.length<=1`) || condText.includes(`ctx.${svc}.${method}.length<=1`)) {
+          return true;
+        }
+      }
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  function visit(node) {
+    if ((ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) && node.name && targetSet.has(node.name.text)) {
+      for (const m of node.members ?? []) {
+        if (!m.name) continue;
+        const name = ts.isIdentifier(m.name) || ts.isStringLiteral(m.name) ? m.name.text : m.name.getText(sf);
+        if (ts.isMethodDeclaration(m) || ts.isMethodSignature(m)) {
+          const minArgs = m.parameters.filter((p) => !p.questionToken && !p.initializer && !p.dotDotDotToken).length;
+          const hasRest = m.parameters.some((p) => Boolean(p.dotDotDotToken));
+          members.set(name, { kind: 'method', minArgs, maxArgs: hasRest ? Infinity : m.parameters.length });
+        } else if (ts.isPropertyDeclaration(m) || ts.isPropertySignature(m) || ts.isGetAccessorDeclaration(m)) {
+          if (m.type && ts.isFunctionTypeNode(m.type)) {
+            const minArgs = m.type.parameters.filter((p) => !p.questionToken && !p.dotDotDotToken).length;
+            const hasRest = m.type.parameters.some((p) => Boolean(p.dotDotDotToken));
+            members.set(name, { kind: 'method', minArgs, maxArgs: hasRest ? Infinity : m.type.parameters.length });
+          } else {
+            members.set(name, { kind: 'prop' });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  assert.ok(members.size > 0, `expected non-empty member contract for ${typeNames.join(',')} in ${relPath}`);
+  return members;
+}
+
+/**
+ * Inspect a JS/MJS source string for:
+ * 1) `dshIcon('...')` string literals & `ROLE_ICONS` string values
+ * 2) `PRIMITIVES.<prop>` property accesses
+ * 3) Direct method calls on named DSH service receivers (`layout`, `inputActions`, `sidebarRight`, `sidebarRightTabs`, `commandUi`, `uiWorkspace`)
+ */
+function findClientBoundaryViolations(fileLabel, sourceText, { primitivesExports, serviceContracts }) {
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const violations = [];
+
+  function receiverServiceName(expr) {
+    if (ts.isIdentifier(expr) && serviceContracts.has(expr.text)) return expr.text;
+    if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'ctx' && serviceContracts.has(expr.name.text)) {
+      return expr.name.text;
+    }
+    return null;
+  }
+
+  function hasExplicitArityGuard(callNode, svc, method) {
+    let cur = callNode.parent;
+    while (cur) {
+      if (ts.isIfStatement(cur)) {
+        const condText = cur.expression.getText(sf).replace(/\s+/g, '');
+        if (condText.includes(`${svc}.${method}.length<=1`) || condText.includes(`ctx.${svc}.${method}.length<=1`)) {
+          return true;
+        }
+      }
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  function visit(node) {
+    // 1. dshIcon('IconName', ...)
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'dshIcon') {
+      const first = node.arguments[0];
+      if (first && ts.isStringLiteral(first) && !primitivesExports.has(first.text)) {
+        violations.push(`${fileLabel}: dshIcon('${first.text}') does not exist in @deepseek-ai/dsh-client-ui-primitives`);
+      }
+    }
+
+    // 2. ROLE_ICONS = { role: 'IconName', ... }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && /ICONS$/i.test(node.name.text) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
+      for (const prop of node.initializer.properties) {
+        if (ts.isPropertyAssignment(prop) && ts.isStringLiteral(prop.initializer) && /^Icon[A-Z]/.test(prop.initializer.text)) {
+          if (!primitivesExports.has(prop.initializer.text)) {
+            violations.push(`${fileLabel}: ${node.name.text}.${prop.name.getText(sf)}='${prop.initializer.text}' does not exist in @deepseek-ai/dsh-client-ui-primitives`);
+          }
+        }
+      }
+    }
+
+    // 3. PRIMITIVES.<prop>
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'PRIMITIVES') {
+      const prop = node.name.text;
+      if (!primitivesExports.has(prop)) {
+        violations.push(`${fileLabel}: PRIMITIVES.${prop} is not exported by @deepseek-ai/dsh-client-ui-primitives`);
+      }
+    }
+
+    // 4. Service method calls: layout.foo(...), ctx.sidebarRight.bar(...), inputActions.insertText(...)
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const svc = receiverServiceName(node.expression.expression);
+      if (svc) {
+        const method = node.expression.name.text;
+        const contract = serviceContracts.get(svc);
+        const sig = contract.get(method);
+        if (!sig) {
+          violations.push(`${fileLabel}: ${svc}.${method}() does not exist on real vendor/dsh ${svc} contract`);
+        } else if (sig.kind === 'method') {
+          const argc = node.arguments.length;
+          if (argc < sig.minArgs && !hasExplicitArityGuard(node, svc, method)) {
+            violations.push(`${fileLabel}: ${svc}.${method}() called with ${argc} arg(s), but real vendor/dsh requires >= ${sig.minArgs}`);
+          } else if (argc > sig.maxArgs) {
+            violations.push(`${fileLabel}: ${svc}.${method}() called with ${argc} arg(s), but real vendor/dsh accepts <= ${sig.maxArgs}`);
+          }
+        }
+      }
+    }
+
+    // 5. typeof <service>.<method> === 'function' guards must still name real DSH methods (prevents BUG-546 silent dead no-ops)
+    if (
+      ts.isTypeOfExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+    ) {
+      const svc = receiverServiceName(node.expression.expression);
+      if (svc) {
+        const member = node.expression.name.text;
+        const contract = serviceContracts.get(svc);
+        if (!contract.has(member)) {
+          violations.push(`${fileLabel}: typeof ${svc}.${member} checks nonexistent real vendor/dsh ${svc} member`);
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+  return violations;
+}
+
+const PRIMITIVES_EXPORTS = collectTsValueExports('vendor/dsh/packages/client/ui-primitives/src/index.ts');
+const SERVICE_CONTRACTS = new Map([
+  ['layout', collectTsTypeMembers('vendor/dsh/packages/client/ui-layout/src/client/service.ts', ['LayoutController'])],
+  ['inputActions', collectTsTypeMembers('vendor/dsh/packages/client/ui-conversation/src/client/contract/input.ts', ['InputActions'])],
+  ['sidebarRight', collectTsTypeMembers('vendor/dsh/packages/client/ui-sidebar-right/src/client/service.ts', ['SidebarRightController'])],
+  ['sidebarRightTabs', collectTsTypeMembers('vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts', ['SidebarRightTabRegistry'])],
+  ['commandUi', collectTsTypeMembers('vendor/dsh/packages/client/ui-commands/src/client/service.ts', ['CommandUiRuntime'])],
+  ['uiWorkspace', collectTsTypeMembers('vendor/dsh/packages/client/ui-workspace/src/client/navigation.ts', ['UiWorkspace'])],
+]);
+
+test('every dshIcon, PRIMITIVES property, and DSH client service call in src/client/ matches real vendor/dsh contracts', () => {
+  assert.ok(PRIMITIVES_EXPORTS.size >= 40, `expected >= 40 real ui-primitives exports, got ${PRIMITIVES_EXPORTS.size}`);
+  const files = walkMjs(CLIENT_SRC_DIR);
+  assert.ok(files.length >= 20, `expected >= 20 client source modules, got ${files.length}`);
+
+  const allViolations = [];
+  for (const file of files) {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/');
+    const text = fs.readFileSync(file, 'utf8');
+    allViolations.push(...findClientBoundaryViolations(rel, text, {
+      primitivesExports: PRIMITIVES_EXPORTS,
+      serviceContracts: SERVICE_CONTRACTS,
+    }));
+  }
+  assert.deepEqual(allViolations, [], `DSH client contract violations:\n${allViolations.join('\n')}`);
+});
+
+test('negative controls: AST boundary checker catches nonexistent icon, layout.openMainPanel, and 1-arg inputActions.insertText', () => {
+  const badIcon = findClientBoundaryViolations('synthetic/tool-views.mjs', `
+    var ROLE_ICONS = { critic: 'IconAlertCircleOutlineRegular' };
+    export function x() { return dshIcon('IconDoesNotExistRegular'); }
+  `, { primitivesExports: PRIMITIVES_EXPORTS, serviceContracts: SERVICE_CONTRACTS });
+  assert.equal(badIcon.length, 2, `expected 2 icon errors, got ${JSON.stringify(badIcon)}`);
+  assert.match(badIcon[0], /IconAlertCircleOutlineRegular/);
+  assert.match(badIcon[1], /IconDoesNotExistRegular/);
+
+  const badLayout = findClientBoundaryViolations('synthetic/registration.mjs', `
+    export function openCasesHub(ctx) {
+      var layout = ctx.get('layout');
+      if (layout && typeof layout.openMainPanel === 'function') layout.openMainPanel('cases');
+    }
+  `, { primitivesExports: PRIMITIVES_EXPORTS, serviceContracts: SERVICE_CONTRACTS });
+  assert.ok(badLayout.length >= 2, `expected both typeof and call violations for layout.openMainPanel, got ${JSON.stringify(badLayout)}`);
+  assert.match(badLayout.join('\n'), /layout\.openMainPanel/);
+
+  const badInsertText = findClientBoundaryViolations('synthetic/intake-actions.mjs', `
+    export function insert(inputActions, line) {
+      inputActions.insertText(line);
+    }
+  `, { primitivesExports: PRIMITIVES_EXPORTS, serviceContracts: SERVICE_CONTRACTS });
+  assert.equal(badInsertText.length, 1, `expected arity error on 1-arg insertText, got ${JSON.stringify(badInsertText)}`);
+  assert.match(badInsertText[0], /requires >= 2/);
+});
+
+test('host Config schema accepts real DSH credentials and defaultWorkspace config shapes and rejects invalid types', async () => {
+  const hostMod = await import('../../packages/bizsim-pack/src/index.js');
+  const validate = hostMod.Config?.['~standard']?.validate;
+  assert.equal(typeof validate, 'function', 'host plugin must export Standard-Schema Config["~standard"].validate');
+
+  const valid = validate({
+    defaultWorkspace: { directoryName: 'my-bizsim-ws', env: { BSIM_DEFAULT_WORKSPACE_NAME: 'override-ws' } },
+    credentials: { inherit: true, sourceHome: '/tmp/dsh-source-home' },
+  });
+  assert.equal(valid.issues, undefined, `valid config should produce no issues, got ${JSON.stringify(valid.issues)}`);
+  assert.equal(valid.value.defaultWorkspace.directoryName, 'my-bizsim-ws');
+  assert.equal(valid.value.credentials.inherit, true);
+  assert.equal(valid.value.credentials.sourceHome, '/tmp/dsh-source-home');
+
+  const badEnv = validate({ defaultWorkspace: { env: 'not-an-object' } });
+  assert.ok(Array.isArray(badEnv.issues) && badEnv.issues.length > 0, 'Config must reject string defaultWorkspace.env (BUG-503 regression guard)');
+
+  const badInherit = validate({ credentials: { inherit: 'yes' } });
+  assert.ok(Array.isArray(badInherit.issues) && badInherit.issues.length > 0, 'Config must reject non-boolean credentials.inherit (BUG-478 regression guard)');
+});

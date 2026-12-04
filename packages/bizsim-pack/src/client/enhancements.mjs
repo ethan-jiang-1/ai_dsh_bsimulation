@@ -1,7 +1,6 @@
 // Client module: enhancements.js.
 
 import { React } from './react.mjs';
-import { dshIcon } from './dsh-primitives.mjs';
 import { CASES_ID, KIND } from './constants.mjs';
 import { BizSimMark } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
@@ -12,7 +11,7 @@ import { tr } from './style.mjs';
 
 function BizSimCommandIcon(props) {
   var size = props && props.size ? props.size : 14;
-  return dshIcon('IconCompassOutlineRegular', { size: size }) || React.createElement(BizSimMark, { size: size });
+  return React.createElement(BizSimMark, { size: size });
 }
 
 function warnOptional(scope, err) {

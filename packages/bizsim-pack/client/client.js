@@ -2704,7 +2704,7 @@ function QuickstartDock(props) {
 //#region packages/bizsim-pack/src/client/enhancements.mjs
 function BizSimCommandIcon(props) {
 	var size = props && props.size ? props.size : 14;
-	return dshIcon("IconCompassOutlineRegular", { size }) || React.createElement(BizSimMark, { size });
+	return React.createElement(BizSimMark, { size });
 }
 function warnOptional(scope, err) {
 	if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: optional " + scope + " unavailable", err);
