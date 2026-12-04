@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-pdf-cmap-page-isolation
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:1f74e8a1-432c-4753-bc31-9dc1d93d6b94
+review_note: backlog:prove-red RED->GREEN passed; subagent review PASS (commit 3ce28280)
 ---
 
 # BUG-526: ingest-pdf leaks custom ToUnicode CMap across pages onto standard-font pages dropping text
