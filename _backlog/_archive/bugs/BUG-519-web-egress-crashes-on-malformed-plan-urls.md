@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P0
 fix: fix-pre-execute-containment-and-egress
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:b0489d73-93d4-4edd-b57e-b6da7bd4a1e3
+review_note: backlog:prove-red BUG-519 RED then GREEN; 50/50 hitl/host/defensive pass; independent subagent PASS
 ---
 
 # BUG-519: webEgressDecision throws TypeError on null or non-array urls in research/plan.json

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-04
 severity: P0
 fix: fix-pre-execute-containment-and-egress
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:b0489d73-93d4-4edd-b57e-b6da7bd4a1e3
+review_note: backlog:prove-red BUG-520 RED then GREEN; answersWriteDecision shell variants pass
 ---
 
 # BUG-520: answersWriteDecision shell guard bypassed via path variants symlinks and python
