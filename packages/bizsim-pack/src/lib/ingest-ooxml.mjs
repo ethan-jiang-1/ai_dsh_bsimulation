@@ -28,6 +28,12 @@ function stripXmlComments(xml) {
   return String(xml ?? '').replace(/<!--[\s\S]*?-->/g, '');
 }
 
+function unwrapOuterTag(tagXml) {
+  const gt = tagXml.indexOf('>');
+  const lt = tagXml.lastIndexOf('</');
+  return gt >= 0 && lt > gt ? tagXml.slice(gt + 1, lt) : '';
+}
+
 function unwrapAlternateContent(xml) {
   let result = '';
   let cursor = 0;
@@ -77,11 +83,11 @@ function unwrapAlternateContent(xml) {
       break;
     }
     const inner = xml.slice(gt + 1, end - closeTag.length);
-    const choices = [...inner.matchAll(/<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/g)].map((m) => m[1]);
+    const choices = extractBalancedTags(inner, 'mc:Choice').map(unwrapOuterTag);
     if (choices.length > 0) {
       result += unwrapAlternateContent(choices.join(''));
     } else {
-      const fallbacks = [...inner.matchAll(/<mc:Fallback\b[^>]*>([\s\S]*?)<\/mc:Fallback>/g)].map((m) => m[1]);
+      const fallbacks = extractBalancedTags(inner, 'mc:Fallback').map(unwrapOuterTag);
       result += unwrapAlternateContent(fallbacks.join(''));
     }
     cursor = end;
@@ -276,12 +282,12 @@ function extractDocxNotesSection(entries, entryPath, itemTag, heading) {
   const buf = entries.get(entryPath);
   if (!buf) return '';
   const xml = preprocessDocxXml(buf.toString('utf8'));
-  const noteRe = new RegExp(`<${itemTag}(?:\\s([^>]*))?>([\\s\\S]*?)<\\/${itemTag}>`, 'g');
   const items = [];
-  for (const match of xml.matchAll(noteRe)) {
-    const attrs = match[1] ?? '';
+  for (const noteXml of extractBalancedTags(xml, itemTag)) {
+    const gt = noteXml.indexOf('>');
+    const attrs = gt > 0 ? noteXml.slice(0, gt) : '';
     if (/\bw:type=["'](?:separator|continuationSeparator|continuationNotice)["']/i.test(attrs)) continue;
-    const paras = extractBalancedTags(match[2], 'w:p')
+    const paras = extractBalancedTags(unwrapOuterTag(noteXml), 'w:p')
       .map((p) => extractInlineText(p, 'w:t', 'w:br'))
       .filter(Boolean);
     const text = paras.join(' ').trim();
@@ -374,10 +380,10 @@ function orderedSlides(entries) {
 
 function extractDrawingTable(tblXml) {
   const rows = [];
-  for (const rowMatch of tblXml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)) {
+  for (const rowXml of extractBalancedTags(tblXml, 'a:tr')) {
     const cells = [];
-    for (const cellMatch of rowMatch[1].matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)) {
-      const lines = extractBalancedTags(cellMatch[1], 'a:p')
+    for (const cellXml of extractBalancedTags(rowXml, 'a:tc')) {
+      const lines = extractBalancedTags(cellXml, 'a:p')
         .map((p) => extractInlineText(p, 'a:t', 'a:br'))
         .filter(Boolean);
       cells.push(lines.join(' '));
@@ -504,13 +510,13 @@ function parseXlsxSheetRows(xml, sharedStrings) {
   const clean = stripXmlComments(xml);
   const rows = [];
   let truncated = false;
-  for (const rowMatch of clean.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  for (const rowXml of extractBalancedTags(clean, 'row')) {
     if (rows.length >= XLSX_MAX_ROWS) {
       truncated = true;
       break;
     }
     const row = [];
-    for (const cell of rowMatch[1].matchAll(/<c(?:\s([^>]*))?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const cell of rowXml.matchAll(/<c(?:\s([^>]*))?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = cell[1] ?? '';
       const body = cell[2] ?? '';
       if (!body) continue;

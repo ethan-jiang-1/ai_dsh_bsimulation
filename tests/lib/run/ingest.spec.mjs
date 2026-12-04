@@ -368,10 +368,10 @@ test('ingestToInbox handles multi-file directories safely: converts docs, skips 
     (err) => err.code === 'file_limit_exceeded',
   );
 
-  // Directory with only Excel files fails cleanly with no_readable_documents
+  // Directory with only valid Excel/CSV files (zero narrative docs) still fails cleanly with no_readable_documents
   const excelOnly = path.join(root, 'excel-only');
   fs.mkdirSync(excelOnly, { recursive: true });
-  fs.writeFileSync(path.join(excelOnly, 'a.xlsx'), '1');
+  fs.writeFileSync(path.join(excelOnly, 'a.xlsx'), sampleXlsxBuffer());
   assert.throws(
     () => ingestToInbox({ workspace: ws, sourcePath: excelOnly }),
     (err) => err.code === 'no_readable_documents',
@@ -1037,7 +1037,8 @@ test('extractDocxMarkdown appends user footnotes and endnotes while skipping sep
     {
       name: 'word/footnotes.xml',
       content: `<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:t>SEP-IGNORE</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:type="separator" w:id="-1"/>
+        <w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:t>SEP-IGNORE</w:t></w:r></w:p></w:footnote>
         <w:footnote w:id="1"><w:p><w:r><w:t>Unit economics assume $18 CAC.</w:t></w:r></w:p></w:footnote>
       </w:footnotes>`,
     },

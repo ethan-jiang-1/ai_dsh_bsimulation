@@ -267,8 +267,8 @@ function convertFolderSpreadsheetBuffer(buf, ext, relPath) {
     ];
     return { status: 'converted', format: ext.slice(1), markdown: `# ${path.basename(relPath)}\n\n${lines.join('\n')}\n`, meta: {} };
   }
-  // Binary spreadsheets (.xls, .xlsb) inside folders: preserve raw copy & emit reference note
-  const note = `# Supporting Spreadsheet: ${relPath}\n\nBinary spreadsheet preserved raw inside \`input/materials/raw/\`.\n`;
+  // Binary spreadsheets (.xls, .xlsb) inside folders: preserve raw copy in inbox & emit reference note
+  const note = `# Supporting Spreadsheet: ${relPath}\n\nBinary spreadsheet preserved raw inside inbox \`raw/\`; consult source file for tabular figures.\n`;
   return { status: 'converted', format: ext.slice(1), markdown: note, meta: { rawOnly: true } };
 }
 
