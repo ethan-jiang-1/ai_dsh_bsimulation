@@ -623,7 +623,7 @@
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/case/compat.e2e.mjs": {
       "lane": "e2e",

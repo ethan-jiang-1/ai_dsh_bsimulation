@@ -12,8 +12,8 @@ Pure deterministic TAR reader/writer in `packages/bizsim-pack/src/lib/case-tar.m
 ## Decisions
 
 1. `trySplitUstar(rel)` returns `{ name, prefix }` if `rel` fits USTAR (<=100 UTF-8 bytes or split at `/` with `prefix <= 155` & `name <= 100`), or `null`.
-2. When `trySplitUstar` returns `null`, reject paths > `4096` UTF-8 bytes (`tar path is too long`), otherwise emit a PAX `'x'` header + `<len> path=<rel>\n` payload before a fallback USTAR header (`PaxFallback` UTF-8 truncated basename <= 90 bytes).
-3. `readTar` handles type `'x'` (0x78) and type `'L'` (0x4c) metadata blocks scoped strictly to the next regular file header, rejecting malformed/unclosed PAX lines or trailing unattached extended headers.
+2. When `trySplitUstar` returns `null`, reject paths > `4096` UTF-8 bytes (`tar path is too long`), otherwise emit a PAX `'x'` header (`PaxHeader`) + `<len> path=<rel>\n` payload before a fallback USTAR header (UTF-8 truncated basename <= 96 bytes).
+3. `readTar` handles type `'x'` (0x78) and type `'L'` (0x4c) metadata blocks (bounded by `64 KiB` header limit and `4096`B path limit) scoped strictly to the next regular file header, rejecting malformed/unclosed PAX lines, nested extended headers, or trailing unattached extended headers.
 
 ## Alternatives
 

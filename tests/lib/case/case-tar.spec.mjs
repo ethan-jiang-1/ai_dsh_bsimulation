@@ -71,3 +71,77 @@ test('buildTar and readTar round-trip long single-segment CJK filenames via PAX 
   assert.equal(files.get(longDirRel)?.toString('utf8'), 'nested\n');
   assert.equal(files.get('state.json')?.toString('utf8'), '{"ok":true}\n');
 });
+
+function rawHeader(name, size, typeByte) {
+  const b = Buffer.alloc(512, 0);
+  b.write(name, 0, 100, 'utf8');
+  b.write('0000644\0', 100, 8, 'ascii');
+  b.write('0000000\0', 108, 8, 'ascii');
+  b.write('0000000\0', 116, 8, 'ascii');
+  b.write(`${size.toString(8).padStart(11, '0')}\0`, 124, 12, 'ascii');
+  b.write('00000000000\0', 136, 12, 'ascii');
+  b.fill(0x20, 148, 156);
+  b[156] = typeByte;
+  b.write('ustar\0', 257, 6, 'ascii');
+  b.write('00', 263, 2, 'ascii');
+  let sum = 0;
+  for (const byte of b) sum += byte;
+  b.write(sum.toString(8).padStart(6, '0'), 148, 6, 'ascii');
+  b[154] = 0;
+  b[155] = 0x20;
+  return b;
+}
+
+function tarBlockPad(buf) {
+  const rem = buf.length % 512;
+  return rem === 0 ? Buffer.alloc(0) : Buffer.alloc(512 - rem, 0);
+}
+
+test('readTar decodes GNU LongLink and rejects unsafe, malformed, nested, dangling, and oversized extended headers', () => {
+  const dir = tmp();
+  const gnuName = `work/${'中文长路径测试'.repeat(20)}.md\0`;
+  const gnuPayload = Buffer.from(gnuName, 'utf8');
+  const fileData = Buffer.from('ok\n', 'utf8');
+  const gnuTar = path.join(dir, 'gnu.tar');
+  fs.writeFileSync(gnuTar, Buffer.concat([
+    rawHeader('././@LongLink', gnuPayload.length, 0x4c), gnuPayload, tarBlockPad(gnuPayload),
+    rawHeader('fallback.md', fileData.length, 0x30), fileData, tarBlockPad(fileData),
+    Buffer.alloc(1024, 0),
+  ]));
+  assert.equal(readTar(gnuTar).get(gnuName.slice(0, -1))?.toString('utf8'), 'ok\n');
+
+  const writePax = (name, paxBuf, trailingFile = true) => {
+    const out = path.join(dir, name);
+    const parts = [rawHeader('PaxHeader', paxBuf.length, 0x78), paxBuf, tarBlockPad(paxBuf)];
+    if (trailingFile) parts.push(rawHeader('f.txt', fileData.length, 0x30), fileData, tarBlockPad(fileData));
+    parts.push(Buffer.alloc(1024, 0));
+    fs.writeFileSync(out, Buffer.concat(parts));
+    return out;
+  };
+
+  assert.throws(() => readTar(writePax('bad-malformed.tar', Buffer.from('12abc path=a\n'))), /malformed PAX/);
+  assert.throws(() => readTar(writePax('bad-unclosed.tar', Buffer.from('11 path=abc'))), /malformed PAX/);
+  assert.throws(() => readTar(writePax('bad-escape.tar', Buffer.from('15 path=../x\n\n'.slice(0, 15).replace(/^15/, String('15 path=../x\n'.length - 1).length === 2 ? '13' : '15')).subarray(0, 13))), /malformed|unsafe/);
+
+  const escLine = '13 path=../x\n';
+  assert.throws(() => readTar(writePax('bad-esc.tar', Buffer.from(escLine))), /unsafe archive path/);
+
+  const longRel = 'a'.repeat(4200);
+  const longLine = `${Buffer.byteLength(` path=${longRel}\n`) + 4} path=${longRel}\n`;
+  assert.throws(() => readTar(writePax('bad-long.tar', Buffer.from(longLine))), /tar path is too long/);
+
+  const nestedTar = path.join(dir, 'nested.tar');
+  const okPax = Buffer.from('12 path=ok1\n');
+  fs.writeFileSync(nestedTar, Buffer.concat([
+    rawHeader('PaxHeader', okPax.length, 0x78), okPax, tarBlockPad(okPax),
+    rawHeader('PaxHeader', okPax.length, 0x78), okPax, tarBlockPad(okPax),
+    Buffer.alloc(1024, 0),
+  ]));
+  assert.throws(() => readTar(nestedTar), /nested tar extended header/);
+  assert.throws(() => readTar(writePax('dangling.tar', okPax, false)), /dangling tar extended header/);
+
+  const hugeTar = path.join(dir, 'huge.tar');
+  const hugeLen = 65 * 1024;
+  fs.writeFileSync(hugeTar, Buffer.concat([rawHeader('PaxHeader', hugeLen, 0x78), Buffer.alloc(hugeLen, 0x20), Buffer.alloc(1024, 0)]));
+  assert.throws(() => readTar(hugeTar), /tar extended header is too large/);
+});

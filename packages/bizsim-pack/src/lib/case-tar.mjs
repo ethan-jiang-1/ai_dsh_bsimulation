@@ -5,6 +5,7 @@ const BLOCK = 512;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const MAX_FILE_BYTES = 256 * 1024 * 1024;
 const MAX_PATH_BYTES = 4096;
+const MAX_EXTENDED_HEADER_BYTES = 64 * 1024;
 
 function writeOctal(buffer, offset, length, value) {
   const text = Math.max(0, Math.floor(value)).toString(8);
@@ -48,10 +49,13 @@ function parsePaxPath(payload) {
   let found = null;
   while (pos < payload.length) {
     const sp = payload.indexOf(0x20, pos);
-    if (sp <= pos) break;
-    const recLen = Number.parseInt(payload.subarray(pos, sp).toString('ascii'), 10);
-    if (!Number.isInteger(recLen) || recLen <= 0 || pos + recLen > payload.length) break;
-    const record = payload.subarray(sp + 1, pos + recLen).toString('utf8').replace(/\n$/, '');
+    const lenText = sp > pos ? payload.subarray(pos, sp).toString('ascii') : '';
+    if (!/^\d+$/.test(lenText)) throw new Error('malformed PAX extended header');
+    const recLen = Number.parseInt(lenText, 10);
+    if (recLen <= 0 || pos + recLen > payload.length || payload[pos + recLen - 1] !== 0x0a) {
+      throw new Error('malformed PAX extended header');
+    }
+    const record = payload.subarray(sp + 1, pos + recLen - 1).toString('utf8');
     if (record.startsWith('path=')) found = record.slice(5);
     pos += recLen;
   }
@@ -187,25 +191,26 @@ export function readTar(file) {
     const size = readOctal(block, 124, 12);
     if (!Number.isInteger(size) || size < 0 || size > MAX_FILE_BYTES) throw new Error(`invalid tar size for ${headerRel}`);
     const type = block[156];
+    const isExtended = type === 0x78 || type === 0x4c;
+    if (isExtended && size > MAX_EXTENDED_HEADER_BYTES) throw new Error('tar extended header is too large');
     offset += BLOCK;
     if (offset + size > raw.length) throw new Error(`truncated tar entry: ${headerRel}`);
     const payload = raw.subarray(offset, offset + size);
     offset += size + pad(size);
-    if (type === 0x78) {
-      pendingPath = parsePaxPath(payload);
-      continue;
-    }
-    if (type === 0x4c) {
-      pendingPath = payload.toString('utf8').replace(/\0+$/, '');
+    if (isExtended) {
+      if (pendingPath !== null) throw new Error('nested tar extended header');
+      pendingPath = type === 0x78 ? parsePaxPath(payload) : payload.toString('utf8').replace(/\0+$/, '');
       continue;
     }
     const rel = pendingPath ?? headerRel;
     pendingPath = null;
+    if (Buffer.byteLength(rel, 'utf8') > MAX_PATH_BYTES) throw new Error(`tar path is too long: ${rel}`);
     if (!safeArchivePath(rel)) throw new Error(`unsafe archive path: ${rel}`);
     if (type !== 0 && type !== 0x30) throw new Error(`unsupported tar entry type for ${rel}`);
     if (files.has(rel)) throw new Error(`duplicate tar entry: ${rel}`);
     files.set(rel, Buffer.from(payload));
   }
   if (!sawEnd) throw new Error('tar archive has no end marker');
+  if (pendingPath !== null) throw new Error('dangling tar extended header');
   return files;
 }
