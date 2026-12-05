@@ -818,6 +818,7 @@ test('DEFAULT_HITL_OPTIONS in client helpers matches server DECISION_OPTIONS 1:1
 test('direct-lane PEV pass never renders validated-skipped without a candidate-lane qualifier', async () => {
   const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
   const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  react.setReact(elementReact);
   const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bsim-576-'));
   try {
     const runDir = path.join(dir, 'ws', 'runs', 'case-direct');
@@ -880,6 +881,7 @@ test('a major open PEV condition renders in Brief and Process', async () => {
 
 test('process detail errors render a degraded banner naming the artifact', async () => {
   const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  react.setReact(elementReact);
   const tree = processDocument({
     t,
     p: projection,
