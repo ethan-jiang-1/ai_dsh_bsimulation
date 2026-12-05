@@ -198,17 +198,9 @@ export function localeOf(props) {
       if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
       if (raw > 0 && raw < 1) {
         var pct = Math.round(raw * 100) + '%';
-        return {
-          text: pct,
-          spaced: pct,
-          level: raw >= 0.75 ? 'high' : raw >= 0.4 ? 'medium' : 'low',
-        };
+        return { text: pct, spaced: pct, level: raw >= 0.75 ? 'high' : raw >= 0.4 ? 'medium' : 'low' };
       }
-      return {
-        text: raw + '/5',
-        spaced: raw + ' / 5',
-        level: raw >= 4 ? 'high' : raw >= 2 ? 'medium' : 'low',
-      };
+      return { text: raw + '/5', spaced: raw + ' / 5', level: raw >= 4 ? 'high' : raw >= 2 ? 'medium' : 'low' };
     }
 
     // Resolve Desktop Electron native picker bridge first, then Host uiWorkspace.pickDirectory(),

@@ -75,7 +75,7 @@
 ```text
 问题：是否采纳"<候选/结论>"？
 选项：
-1. 采纳（Recommended）—— 附条件：<2-3 条必须满足的条件>
+1. 采纳 —— 附条件：<2-3 条必须满足的条件>
 2. 修订后采纳 —— 你改哪一条？
 3. 选替代 —— 看另外的候选
 4. 拒绝 —— 记录理由，转复盘
@@ -89,7 +89,7 @@
 卡片规则：
 
 - 标题是问题本身，不是"请确认"。
-- 每个选项一句"选它会怎样"；推荐项置首，label 末尾带 `(Recommended)`。
+- 每个选项一句"选它会怎样"；H0/H1/例外等存在建议路径时推荐项置首，label 末尾带 `(Recommended)`；H2 采纳决定不得标 `(Recommended)`（由人拍板）。
 - `option` 值必须用 `OPERATIONS.md` 声明的枚举，不自造。
 - 允许暂缓：写明"暂缓期间不推进"，并记录原因。
 - 不上来就给证据列表；卡内只给一行"依据：…"。
@@ -172,7 +172,7 @@ Notes: cost and time of each route; one line on why the recommendation
 ```text
 Question: Adopt "<candidate or conclusion>"?
 Options:
-1. Adopt (Recommended) — conditions: <2-3 conditions that must hold>
+1. Adopt — conditions: <2-3 conditions that must hold>
 2. Adopt with revision — which condition do you change?
 3. Choose an alternative — see the other candidates
 4. Reject — record the reason, move to retro
@@ -198,5 +198,6 @@ Open: 2 gaps; owner and due date are on the case page
 ```
 
 Card rules are the same as section 3: the title is the question, each option has
-one consequence sentence, the recommended option is first and ends with
-`(Recommended)`, and there is no mid-phase ask.
+one consequence sentence, recommended options lead with `(Recommended)` on H0/H1
+and exception cards (H2 adoption cards never mark `(Recommended)`), and there is
+no mid-phase ask.

@@ -39,6 +39,7 @@ no tab label is a literal.
 | `what-if-calc.mjs` | client-side isomorphic closed calculator mirroring `calc.mjs` 5 `FORMULAS` |
 | `cases.mjs` | pure case helpers (readiness, question, grouping) |
 | `settings.mjs` | run-settings cache, save queue, locale handoff |
+| `settings-sync.mjs` | cross-tab run-settings storage/focus sync and session/locale hooks |
 | `primitives.mjs` | small components shared by the surfaces |
 | `shell.mjs` | `CockpitShell`, `SHELL`, and the surface CSS |
 | `helpers.mjs` | time, ask fold, tone, sidebar & hero brand marks (`BizSimHeroMark`) |
@@ -46,7 +47,9 @@ no tab label is a literal.
 | `surfaces/charts.mjs` | token-native SVG sensitivity tornado, coverage bar, expert spectrum, and `HoverCard` chips |
 | `surfaces/decision-studio.mjs` | multi-column Decision Studio main view and local read-only What-If lab |
 | `surfaces/cases.mjs` | the Cases page |
+| `surfaces/case-card.mjs` | the Cases list card & nav icon |
 | `surfaces/actions.mjs` | open/choose/create entry actions |
+| `surfaces/viewer-lock.mjs` | viewer reuse guard, blank read-only composer lock, and dead-session chat handoff |
 | `surfaces/process.mjs` | the Process section and document (incl. subagent chat links) |
 | `surfaces/settings.mjs` | the Run settings section, composer entry, and quick-pace menu |
 | `surfaces/cockpit-hub.mjs` | unified right-sidebar `BizSim` `SegmentedTabs` hub |

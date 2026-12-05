@@ -35,42 +35,37 @@ function dshIcon(name, props) {
 	if (isHostPrimitive(Icon)) return React.createElement(Icon, props || { size: 16 });
 	return null;
 }
-function DshButton(props) {
-	var variant = props.variant || "ghost";
-	var HostButton = PRIMITIVES && PRIMITIVES.Button;
-	if (isHostPrimitive(HostButton)) {
-		var nextProps = {
-			variant,
-			size: props.size || "sm",
-			className: props.className,
-			disabled: props.disabled,
-			onClick: props.onClick,
-			title: props.title,
-			type: props.type || "button",
-			"aria-label": props["aria-label"],
-			"aria-expanded": props["aria-expanded"],
-			"aria-haspopup": props["aria-haspopup"]
-		};
-		if (props.buttonRef !== void 0) nextProps.ref = props.buttonRef;
-		if (props.role !== void 0) nextProps.role = props.role;
-		if (props.onKeyDown !== void 0) nextProps.onKeyDown = props.onKeyDown;
-		if (props.icon !== void 0) nextProps.icon = props.icon;
-		return React.createElement(HostButton, nextProps, props.children);
-	}
-	var fallbackClass = mergeClass("bsim-button", variant === "primary" ? "bsim-button--primary" : "", props.className);
-	var fallbackProps = {
+function applyOptionalButtonProps(target, props) {
+	if (props.buttonRef !== void 0) target.ref = props.buttonRef;
+	if (props.role !== void 0) target.role = props.role;
+	if (props.onKeyDown !== void 0) target.onKeyDown = props.onKeyDown;
+	return target;
+}
+function commonButtonProps(props) {
+	return applyOptionalButtonProps({
 		type: props.type || "button",
-		className: fallbackClass,
 		disabled: props.disabled,
 		onClick: props.onClick,
 		title: props.title,
 		"aria-label": props["aria-label"],
 		"aria-expanded": props["aria-expanded"],
 		"aria-haspopup": props["aria-haspopup"]
-	};
-	if (props.buttonRef !== void 0) fallbackProps.ref = props.buttonRef;
-	if (props.role !== void 0) fallbackProps.role = props.role;
-	if (props.onKeyDown !== void 0) fallbackProps.onKeyDown = props.onKeyDown;
+	}, props);
+}
+function DshButton(props) {
+	var variant = props.variant || "ghost";
+	var HostButton = PRIMITIVES && PRIMITIVES.Button;
+	if (isHostPrimitive(HostButton)) {
+		var nextProps = commonButtonProps(props);
+		nextProps.variant = variant;
+		nextProps.size = props.size || "sm";
+		nextProps.className = props.className;
+		if (props.icon !== void 0) nextProps.icon = props.icon;
+		return React.createElement(HostButton, nextProps, props.children);
+	}
+	var fallbackClass = mergeClass("bsim-button", variant === "primary" ? "bsim-button--primary" : "", props.className);
+	var fallbackProps = commonButtonProps(props);
+	fallbackProps.className = fallbackClass;
 	return React.createElement("button", fallbackProps, props.icon ? React.createElement("span", { className: "bsim-btn-icon" }, props.icon) : null, props.children);
 }
 var TAG_TONES = {
@@ -2377,6 +2372,139 @@ function useDefaultWorkspaceName(enabled) {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/settings-sync.mjs
+var CROSS_TAB_KEY_PREFIX = "bizsim:run-settings:";
+var SETTINGS_FIELDS = [
+	"pace",
+	"evidence",
+	"output"
+];
+function persistedFieldValue(persisted, field) {
+	var previous = persisted ? persisted[field] : null;
+	var previousText = persisted ? String(persisted[field + "_text"] || "").trim() : "";
+	if (previous && !(previous === "custom" && previousText === "")) return {
+		value: previous,
+		text: previous === "custom" ? previousText : ""
+	};
+	return {
+		value: "auto",
+		text: ""
+	};
+}
+function settingsForSave(draft, persisted) {
+	if (!draft) return null;
+	var next = {};
+	for (var key in draft) if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
+	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+		var field = SETTINGS_FIELDS[i];
+		if (next[field] !== "custom" || String(next[field + "_text"] || "").trim() !== "") continue;
+		var restored = persistedFieldValue(persisted, field);
+		next[field] = restored.value;
+		next[field + "_text"] = restored.text;
+	}
+	return next;
+}
+function settingsLocalePatch(settings, locale) {
+	if (!settings) return null;
+	var want = locale === "en" ? "en" : "zh";
+	if (settings.locale === want) return null;
+	var next = {};
+	for (var key in settings) if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
+	next.locale = want;
+	return next;
+}
+function hasPendingCustomDraft(current) {
+	var s = current && current.settings;
+	if (!s) return false;
+	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+		var f = SETTINGS_FIELDS[i];
+		if (s[f] === "custom" && String(s[f + "_text"] || "").trim() === "") return true;
+	}
+	return false;
+}
+function notifyCrossTabSettings(workspace) {
+	try {
+		if (typeof window !== "undefined" && window.localStorage && typeof window.localStorage.setItem === "function") window.localStorage.setItem(CROSS_TAB_KEY_PREFIX + workspace, String(Date.now()));
+	} catch (e) {}
+}
+function attachCrossTabSync(current, canSync, onRefresh) {
+	if (current.unsubscribeSync || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+	var win = window;
+	var doc = typeof document !== "undefined" ? document : null;
+	var refresh = function() {
+		if (canSync()) onRefresh();
+	};
+	var onStorage = function(event) {
+		if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
+	};
+	var onVisible = function() {
+		if (!doc || !doc.hidden) refresh();
+	};
+	win.addEventListener("focus", refresh);
+	win.addEventListener("storage", onStorage);
+	if (doc && typeof doc.addEventListener === "function") doc.addEventListener("visibilitychange", onVisible);
+	current.unsubscribeSync = function() {
+		if (typeof win.removeEventListener === "function") {
+			win.removeEventListener("focus", refresh);
+			win.removeEventListener("storage", onStorage);
+		}
+		if (doc && typeof doc.removeEventListener === "function") doc.removeEventListener("visibilitychange", onVisible);
+		current.unsubscribeSync = null;
+	};
+}
+function useSessionWorkspace(props) {
+	var currentCwd = props && props.useSessions ? props.useSessions(function(state) {
+		var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : void 0;
+		return session ? session.cwd : void 0;
+	}) : void 0;
+	var state = React.useState(currentCwd || "");
+	var workspace = state[0];
+	var setWorkspace = state[1];
+	React.useEffect(function() {
+		setWorkspace(currentCwd || "");
+	}, [currentCwd]);
+	React.useEffect(function() {
+		if (workspace || typeof fetch !== "function") return void 0;
+		var alive = true;
+		fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
+			return response.ok ? response.json() : null;
+		}).then(function(data) {
+			if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
+		}).catch(function() {});
+		return function() {
+			alive = false;
+		};
+	}, [workspace]);
+	return workspace;
+}
+function useLocaleValue(getter, subscribe) {
+	var state = React.useState(function() {
+		try {
+			return typeof getter === "function" ? getter() : "zh";
+		} catch (error) {
+			return "zh";
+		}
+	});
+	var locale = state[0];
+	var setActiveLocale = state[1];
+	React.useEffect(function() {
+		if (typeof subscribe !== "function") return void 0;
+		var alive = true;
+		var sync = function() {
+			if (!alive) return;
+			try {
+				setActiveLocale(typeof getter === "function" ? getter() : "zh");
+			} catch (error) {
+				setActiveLocale("zh");
+			}
+		};
+		sync();
+		return subscribe(sync);
+	}, [getter, subscribe]);
+	return locale;
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/settings.mjs
 var settingsCache = {};
 var settingsGeneration = createGeneration();
@@ -2500,49 +2628,6 @@ function loadSettings(workspace) {
 		scheduleReadRetry(current);
 	});
 }
-var CROSS_TAB_KEY_PREFIX = "bizsim:run-settings:";
-function notifyCrossTabSettings(workspace) {
-	try {
-		if (typeof window !== "undefined" && window.localStorage && typeof window.localStorage.setItem === "function") window.localStorage.setItem(CROSS_TAB_KEY_PREFIX + workspace, String(Date.now()));
-	} catch (e) {}
-}
-function hasPendingCustomDraft(current) {
-	var s = current && current.settings;
-	if (!s) return false;
-	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
-		var f = SETTINGS_FIELDS[i];
-		if (s[f] === "custom" && String(s[f + "_text"] || "").trim() === "") return true;
-	}
-	return false;
-}
-function attachCrossTabSync(current) {
-	if (current.unsubscribeSync || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
-	var win = window;
-	var doc = typeof document !== "undefined" ? document : null;
-	var generation = settingsGeneration.value;
-	var refresh = function() {
-		if (generation !== settingsGeneration.value || current.listeners.length === 0) return;
-		if (current.saving || current.loading || hasPendingCustomDraft(current)) return;
-		loadSettings(current.workspace);
-	};
-	var onStorage = function(event) {
-		if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
-	};
-	var onVisible = function() {
-		if (!doc || !doc.hidden) refresh();
-	};
-	win.addEventListener("focus", refresh);
-	win.addEventListener("storage", onStorage);
-	if (doc && typeof doc.addEventListener === "function") doc.addEventListener("visibilitychange", onVisible);
-	current.unsubscribeSync = function() {
-		if (typeof win.removeEventListener === "function") {
-			win.removeEventListener("focus", refresh);
-			win.removeEventListener("storage", onStorage);
-		}
-		if (doc && typeof doc.removeEventListener === "function") doc.removeEventListener("visibilitychange", onVisible);
-		current.unsubscribeSync = null;
-	};
-}
 function saveSettings(workspace, next, patch) {
 	var current = settingsEntry(workspace);
 	if (!current) return Promise.resolve(null);
@@ -2616,41 +2701,6 @@ function saveSettings(workspace, next, patch) {
 	current.writeChain = pending;
 	return pending;
 }
-var SETTINGS_FIELDS = [
-	"pace",
-	"evidence",
-	"output"
-];
-function persistedFieldValue(persisted, field) {
-	var previous = persisted ? persisted[field] : null;
-	var previousText = persisted ? String(persisted[field + "_text"] || "").trim() : "";
-	if (previous && !(previous === "custom" && previousText === "")) return {
-		value: previous,
-		text: previous === "custom" ? previousText : ""
-	};
-	return {
-		value: "auto",
-		text: ""
-	};
-}
-/**
-* The payload a save can send: an empty custom is not a requirement, so it
-* falls back to the last persisted value (or `auto`) instead of blocking the
-* other groups. The draft on screen is untouched.
-*/
-function settingsForSave(draft, persisted) {
-	if (!draft) return null;
-	var next = {};
-	for (var key in draft) if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
-	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
-		var field = SETTINGS_FIELDS[i];
-		if (next[field] !== "custom" || String(next[field + "_text"] || "").trim() !== "") continue;
-		var restored = persistedFieldValue(persisted, field);
-		next[field] = restored.value;
-		next[field + "_text"] = restored.text;
-	}
-	return next;
-}
 function revertSettingsField(workspace, field) {
 	var current = settingsEntry(workspace);
 	if (!current || !current.settings) return;
@@ -2681,7 +2731,11 @@ function subscribeSettings(workspace, listener) {
 	var active = true;
 	var generation = settingsGeneration.value;
 	current.listeners.push(listener);
-	attachCrossTabSync(current);
+	attachCrossTabSync(current, function() {
+		return generation === settingsGeneration.value && current.listeners.length > 0 && !current.saving && !current.loading && !hasPendingCustomDraft(current);
+	}, function() {
+		loadSettings(current.workspace);
+	});
 	if (!current.started || current.error && !current.loading) {
 		current.started = true;
 		loadSettings(workspace).then(function() {
@@ -2733,15 +2787,6 @@ function useSettings(workspace) {
 		});
 	}, [workspace]);
 	return view;
-}
-function settingsLocalePatch(settings, locale) {
-	if (!settings) return null;
-	var want = locale === "en" ? "en" : "zh";
-	if (settings.locale === want) return null;
-	var next = {};
-	for (var key in settings) if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
-	next.locale = want;
-	return next;
 }
 function clearLocaleRetry(current) {
 	if (current && current.localeRetryTimer) {
@@ -2817,57 +2862,6 @@ function useRunSettings(workspace, locale) {
 		view.loading
 	]);
 	return view;
-}
-function useSessionWorkspace(props) {
-	var currentCwd = props && props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : void 0;
-		return session ? session.cwd : void 0;
-	}) : void 0;
-	var state = React.useState(currentCwd || "");
-	var workspace = state[0];
-	var setWorkspace = state[1];
-	React.useEffect(function() {
-		setWorkspace(currentCwd || "");
-	}, [currentCwd]);
-	React.useEffect(function() {
-		if (workspace || typeof fetch !== "function") return void 0;
-		var alive = true;
-		fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
-			return response.ok ? response.json() : null;
-		}).then(function(data) {
-			if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
-		}).catch(function() {});
-		return function() {
-			alive = false;
-		};
-	}, [workspace]);
-	return workspace;
-}
-function useLocaleValue(getter, subscribe) {
-	var state = React.useState(function() {
-		try {
-			return typeof getter === "function" ? getter() : "zh";
-		} catch (error) {
-			return "zh";
-		}
-	});
-	var locale = state[0];
-	var setActiveLocale = state[1];
-	React.useEffect(function() {
-		if (typeof subscribe !== "function") return void 0;
-		var alive = true;
-		var sync = function() {
-			if (!alive) return;
-			try {
-				setActiveLocale(typeof getter === "function" ? getter() : "zh");
-			} catch (error) {
-				setActiveLocale("zh");
-			}
-		};
-		sync();
-		return subscribe(sync);
-	}, [getter, subscribe]);
-	return locale;
 }
 /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
 function resetSettings() {
@@ -3717,12 +3711,17 @@ function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepI
 }
 
 //#endregion
-//#region packages/bizsim-pack/src/client/surfaces/actions.mjs
+//#region packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
 var viewSessions = {};
 var composerBlockSyncers = [];
-var openGeneration = 0;
-var activeAutoOpenCleanups = [];
-var pendingAutoOpenBySidebar = /* @__PURE__ */ new WeakMap();
+function markViewSession(sessionId, active) {
+	if (!sessionId) return;
+	if (active) viewSessions[sessionId] = true;
+	else delete viewSessions[sessionId];
+}
+function getViewSessionsMap() {
+	return viewSessions;
+}
 function notifyComposerBlockSyncers() {
 	composerBlockSyncers.slice().forEach(function(fn) {
 		try {
@@ -3732,116 +3731,16 @@ function notifyComposerBlockSyncers() {
 }
 onStoreReset(function() {
 	viewSessions = {};
-	openGeneration += 1;
 	setTabActiveViewer("");
 	notifyComposerBlockSyncers();
-	activeAutoOpenCleanups.splice(0).forEach(function(fn) {
-		fn();
-	});
 });
-function readHttpError(response) {
-	return response.json().catch(function() {
-		return null;
-	}).then(function(body) {
-		throw new Error(body && body.error ? body.error : "HTTP " + response.status);
+function postSessionEnter(body) {
+	return fetch("/bizsim/session/enter", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+		cache: "no-store"
 	});
-}
-function liveLinkedSessionId(sessions, listed, options) {
-	var linkedId = options && options.view && typeof options.sessionId === "string" ? options.sessionId : "";
-	if (!linkedId || !sessions || !sessions.list || typeof sessions.list.getSnapshot !== "function") return "";
-	return isLinkedSessionLive(sessions.list.getSnapshot(), listed, linkedId) ? linkedId : "";
-}
-var AUTO_OPEN_DELAYS_MS = [
-	20,
-	50,
-	100,
-	200,
-	400,
-	800
-];
-function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
-	if (!sidebarRight || typeof sidebarRight.openTab !== "function") return;
-	var previous = pendingAutoOpenBySidebar.get(sidebarRight);
-	if (typeof previous === "function") previous();
-	if (hasAutoOpenedSession(sessionId) && !openDoc) return;
-	var mounted = sidebarRight.mounted;
-	var dispose = null;
-	var timer = null;
-	var attemptIndex = 0;
-	var cleaned = false;
-	var cleanup = function() {
-		if (cleaned) return;
-		cleaned = true;
-		var idx = activeAutoOpenCleanups.indexOf(cleanup);
-		if (idx >= 0) activeAutoOpenCleanups.splice(idx, 1);
-		if (pendingAutoOpenBySidebar.get(sidebarRight) === cleanup) pendingAutoOpenBySidebar.delete(sidebarRight);
-		if (typeof dispose === "function") {
-			dispose();
-			dispose = null;
-		}
-		if (timer !== null) {
-			clearTimeout(timer);
-			timer = null;
-		}
-	};
-	activeAutoOpenCleanups.push(cleanup);
-	pendingAutoOpenBySidebar.set(sidebarRight, cleanup);
-	var isMountedForSession = function() {
-		return !mounted || typeof mounted.getSnapshot !== "function" || mounted.getSnapshot() === sessionId;
-	};
-	var attempt = function() {
-		if (cleaned) return;
-		if (!isMountedForSession()) {
-			if (timer !== null) {
-				clearTimeout(timer);
-				timer = null;
-			}
-			return;
-		}
-		var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
-		var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
-		if (tabOk && docOk) {
-			cleanup();
-			return;
-		}
-		if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === "function") {
-			var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
-			timer = setTimeout(function() {
-				timer = null;
-				attempt();
-			}, delay);
-		} else if (timer === null && attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
-	};
-	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") {
-		dispose = mounted.subscribe(function() {
-			if (!cleaned && isMountedForSession()) attempt();
-		});
-		if (cleaned && typeof dispose === "function") {
-			dispose();
-			dispose = null;
-		}
-	}
-	attempt();
-}
-function activateCaseSession(ctx, sessionId, runPath, options) {
-	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") throw new Error("uiWorkspace.openSession is unavailable");
-	setTabActiveViewer(sessionId);
-	uiWorkspace.openSession(sessionId);
-	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : void 0);
-	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, options && options.openDoc);
-	return sessionId;
-}
-function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
-	if (typeof workspaceId === "string" && workspaceId.trim() !== "") return workspaceId;
-	if (match && (match.workspaceId || match.id)) return match.workspaceId || match.id;
-	if (listed && Array.isArray(listed.items) && workspacePath) {
-		var byPath = listed.items.find(function(item) {
-			return item && item.path === workspacePath;
-		});
-		if (byPath && (byPath.workspaceId || byPath.id)) return byPath.workspaceId || byPath.id;
-	}
-	return "";
 }
 function syncRetiredSessions(workspaces, retired) {
 	var list = Array.isArray(retired) ? retired : [];
@@ -3859,14 +3758,6 @@ function syncRetiredSessions(workspaces, retired) {
 			return Promise.resolve();
 		}
 	})).then(function() {});
-}
-function postSessionEnter(body) {
-	return fetch("/bizsim/session/enter", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
-		cache: "no-store"
-	});
 }
 function resolveTargetWorkspace(ctx, workspaceId) {
 	var workspaces = ctx && (ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0));
@@ -4134,6 +4025,122 @@ function resumePendingCaseInChat(ctx, runPath, hitl, t) {
 	}
 	return Promise.reject(new Error(tr(translate, "cases.noService")));
 }
+
+//#endregion
+//#region packages/bizsim-pack/src/client/surfaces/actions.mjs
+var openGeneration = 0;
+var activeAutoOpenCleanups = [];
+var pendingAutoOpenBySidebar = /* @__PURE__ */ new WeakMap();
+onStoreReset(function() {
+	openGeneration += 1;
+	activeAutoOpenCleanups.splice(0).forEach(function(fn) {
+		fn();
+	});
+});
+function readHttpError(response) {
+	return response.json().catch(function() {
+		return null;
+	}).then(function(body) {
+		throw new Error(body && body.error ? body.error : "HTTP " + response.status);
+	});
+}
+function liveLinkedSessionId(sessions, listed, options) {
+	var linkedId = options && options.view && typeof options.sessionId === "string" ? options.sessionId : "";
+	if (!linkedId || !sessions || !sessions.list || typeof sessions.list.getSnapshot !== "function") return "";
+	return isLinkedSessionLive(sessions.list.getSnapshot(), listed, linkedId) ? linkedId : "";
+}
+var AUTO_OPEN_DELAYS_MS = [
+	20,
+	50,
+	100,
+	200,
+	400,
+	800
+];
+function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
+	if (!sidebarRight || typeof sidebarRight.openTab !== "function") return;
+	var previous = pendingAutoOpenBySidebar.get(sidebarRight);
+	if (typeof previous === "function") previous();
+	if (hasAutoOpenedSession(sessionId) && !openDoc) return;
+	var mounted = sidebarRight.mounted;
+	var dispose = null;
+	var timer = null;
+	var attemptIndex = 0;
+	var cleaned = false;
+	var cleanup = function() {
+		if (cleaned) return;
+		cleaned = true;
+		var idx = activeAutoOpenCleanups.indexOf(cleanup);
+		if (idx >= 0) activeAutoOpenCleanups.splice(idx, 1);
+		if (pendingAutoOpenBySidebar.get(sidebarRight) === cleanup) pendingAutoOpenBySidebar.delete(sidebarRight);
+		if (typeof dispose === "function") {
+			dispose();
+			dispose = null;
+		}
+		if (timer !== null) {
+			clearTimeout(timer);
+			timer = null;
+		}
+	};
+	activeAutoOpenCleanups.push(cleanup);
+	pendingAutoOpenBySidebar.set(sidebarRight, cleanup);
+	var isMountedForSession = function() {
+		return !mounted || typeof mounted.getSnapshot !== "function" || mounted.getSnapshot() === sessionId;
+	};
+	var attempt = function() {
+		if (cleaned) return;
+		if (!isMountedForSession()) {
+			if (timer !== null) {
+				clearTimeout(timer);
+				timer = null;
+			}
+			return;
+		}
+		var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
+		var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
+		if (tabOk && docOk) {
+			cleanup();
+			return;
+		}
+		if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === "function") {
+			var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
+			timer = setTimeout(function() {
+				timer = null;
+				attempt();
+			}, delay);
+		} else if (timer === null && attemptIndex >= AUTO_OPEN_DELAYS_MS.length) cleanup();
+	};
+	if (typeof mounted === "object" && mounted !== null && typeof mounted.subscribe === "function") {
+		dispose = mounted.subscribe(function() {
+			if (!cleaned && isMountedForSession()) attempt();
+		});
+		if (cleaned && typeof dispose === "function") {
+			dispose();
+			dispose = null;
+		}
+	}
+	attempt();
+}
+function activateCaseSession(ctx, sessionId, runPath, options) {
+	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
+	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") throw new Error("uiWorkspace.openSession is unavailable");
+	setTabActiveViewer(sessionId);
+	uiWorkspace.openSession(sessionId);
+	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : void 0);
+	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, options && options.openDoc);
+	return sessionId;
+}
+function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
+	if (typeof workspaceId === "string" && workspaceId.trim() !== "") return workspaceId;
+	if (match && (match.workspaceId || match.id)) return match.workspaceId || match.id;
+	if (listed && Array.isArray(listed.items) && workspacePath) {
+		var byPath = listed.items.find(function(item) {
+			return item && item.path === workspacePath;
+		});
+		if (byPath && (byPath.workspaceId || byPath.id)) return byPath.workspaceId || byPath.id;
+	}
+	return "";
+}
 function openCase(ctx, workspaceId, runPath, options) {
 	var myGen = ++openGeneration;
 	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
@@ -4169,14 +4176,14 @@ function openCase(ctx, workspaceId, runPath, options) {
 			mode
 		};
 		if (mode === "view") {
-			var selection = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath, false, viewSessions, currentTabViewer());
+			var selection = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath, false, getViewSessionsMap(), currentTabViewer());
 			body.candidates = selection.candidates;
 			if (selection.activeSessions.length > 0) body.activeSessions = selection.activeSessions;
 		}
 		return postSessionEnter(body).then(function(response) {
 			if (!response.ok) return readHttpError(response);
 			if (mode === "view") {
-				viewSessions[sessionId] = true;
+				markViewSession(sessionId, true);
 				notifyComposerBlockSyncers();
 			}
 			return response.json().then(function(body) {
@@ -5947,7 +5954,7 @@ function briefDocument(props) {
 }
 
 //#endregion
-//#region packages/bizsim-pack/src/client/surfaces/cases.mjs
+//#region packages/bizsim-pack/src/client/surfaces/case-card.mjs
 function CasesNavIcon(props) {
 	return React.createElement(BizSimMark, { size: props && props.size || 16 });
 }
@@ -5992,16 +5999,14 @@ function CaseCard(props) {
 		}, tr(t, "cases.open"))));
 	}
 	var recLabel = row.recommendation ? tr(t, "recommendation." + row.recommendation, row.recommendation) : null;
+	var liveness = props.sessionLiveness || (row.session === "linked" ? "live" : "unlinked");
+	var tagTone = liveness === "live" ? "success" : "warn";
+	var tagKey = liveness === "live" ? "cases.linked" : liveness === "stale" ? "cases.sessionStale" : "cases.unlinked";
 	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending === "human_review" || !row.pending && rowNeedsHuman(row) ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.humanReview")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—")), React.createElement("span", null, phase), React.createElement("time", {
 		className: "bsim-time",
 		dateTime: text(row.updatedAt, ""),
 		title: text(row.updatedAt, "")
-	}, updated), React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), (function() {
-		var liveness = props.sessionLiveness || (row.session === "linked" ? "live" : "unlinked");
-		var tagTone = liveness === "live" ? "success" : "warn";
-		var tagKey = liveness === "live" ? "cases.linked" : liveness === "stale" ? "cases.sessionStale" : "cases.unlinked";
-		return React.createElement(Tag, { tone: tagTone }, tr(t, tagKey));
-	})())), React.createElement(DshButton, {
+	}, updated), React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: tagTone }, tr(t, tagKey)))), React.createElement(DshButton, {
 		type: "button",
 		disabled: Boolean(busy || props.disableOpen),
 		variant: "primary",
@@ -6013,6 +6018,9 @@ function CaseCard(props) {
 		}
 	}, busy ? tr(t, "cases.opening") : tr(t, "cases.open"))));
 }
+
+//#endregion
+//#region packages/bizsim-pack/src/client/surfaces/cases.mjs
 function CaseDetailPane(props) {
 	var t = props.t;
 	var selected = props.selected;
@@ -7720,7 +7728,70 @@ var ZH_INTAKE = {
 	"md.code.copy": "复制代码",
 	"md.code.copied": "已复制",
 	"md.footnotes": "脚注",
-	"settings.retry": "重试"
+	"settings.retry": "重试",
+	"studio.status.usable": "可用",
+	"studio.status.conditional": "有条件",
+	"studio.status.missing": "缺失",
+	"studio.status.conflicting": "冲突",
+	"studio.status.stale": "过期",
+	"studio.status.excluded": "已排除",
+	"studio.materiality": "重要度",
+	"studio.materiality.decision_critical": "决定性",
+	"studio.materiality.scenario_material": "情景关键",
+	"studio.materiality.supporting": "支撑性",
+	"studio.notComputed": "未重算",
+	"studio.panelTitle": "独立专家评审团",
+	"studio.panelSupport": "支持",
+	"studio.panelConditional": "有条件",
+	"studio.panelOppose": "反对",
+	"studio.whatIfTitle": "What-If 交互试算器",
+	"studio.whatIfReadOnly": "本地只读 · 不改案件状态",
+	"studio.whatIfReset": "重置基准",
+	"studio.whatIfAsk": "带参数回对话追问",
+	"studio.whatIfDraft": "请基于以下只读 What-If 假设评估结论影响（不直接写 state）：{inputs}。当前试算结果：{metrics}。",
+	"studio.vsBase": "较基准",
+	"studio.scenariosTitle": "情景矩阵",
+	"studio.scenarioCol": "情景",
+	"studio.outputCol": "关键输出",
+	"studio.criteriaTitle": "决策偏好（Criteria）",
+	"studio.backToChat": "回到对话拍板 →",
+	"panel.support": "支持",
+	"panel.strong_support": "强烈支持",
+	"panel.conditional": "有条件",
+	"panel.oppose": "反对",
+	"panel.strong_oppose": "强烈反对",
+	"brief.hitlFocus": "待你审查反方分歧并拍板",
+	"tool.role.analyst": "证据分析师",
+	"tool.role.critic": "红队质疑官",
+	"tool.role.panelist": "独立评审席",
+	"tool.role.validator": "独立验证官",
+	"tool.status.running": "推演分析中…",
+	"tool.status.done": "已提交记录",
+	"tool.status.error": "执行异常",
+	"tool.elapsed": "耗时",
+	"tool.preparing": "正在组装任务指令…",
+	"tool.openSubagent": "查看子会话",
+	"tool.openArtifact": "打开产出",
+	"quickstart.title": "商业推演快速启动",
+	"quickstart.bpHint": "可直接粘贴或拖入 BP 文件",
+	"quickstart.dismiss": "收起",
+	"quickstart.pill.expansion": "新市场扩张评估",
+	"quickstart.pill.pricing": "新品定价与毛利测算",
+	"quickstart.pill.channel": "渠道转型与现金流压力测试",
+	"quickstart.prompt.expansion": "请基于我的商业计划（可直接在此补充或粘贴 BP），做一次新市场扩张可行性与现金流护栏推演。",
+	"quickstart.prompt.pricing": "请评估当前产品的定价梯度、获客成本回收周期（CAC/LTV）与毛利敏感性，找出最可能改变决策的关键假设。",
+	"quickstart.prompt.channel": "请模拟从直销转向渠道合伙后的现金流承压情况、关键违约风险与红队翻盘条件。",
+	"docActions.menu": "操作 ▾",
+	"docActions.menuTitle": "文档操作菜单",
+	"docActions.backToBrief": "简报",
+	"docActions.backToBriefTitle": "回到决策简报",
+	"docActions.copyFinal": "一页纸",
+	"docActions.copyFinalTitle": "复制一页纸决策摘要",
+	"docActions.copied": "已复制",
+	"docActions.copyFailed": "复制失败",
+	"docActions.emptyFinal": "暂无可复制的一页纸摘要",
+	"hero.headline": "商业推演工作台",
+	"hero.badge": "BizSim"
 };
 
 //#endregion
@@ -7856,7 +7927,7 @@ var ZH = Object.assign({
 	"cases.unreadableDecisionsHint": "这个案件的 decisions/DECISIONS.md 无法读取；修复后刷新再打开",
 	"cases.unlinked": "会话未挂接",
 	"cases.sessionStale": "会话已失效",
-	"viewer.composerBlocked": "当前为只读历史查看器；如需继续或新建推演，请使用下方入口或右上「开启全新商业推演」。",
+	"viewer.composerBlocked": "当前为只读历史查看器；如需继续，请使用下方入口或在项目工作区点击右上「开启全新商业推演」。",
 	"viewer.resumePendingInChat": "在新建对话中继续回答",
 	"viewer.resumePendingDraft": "请继续处理案件 {caseName}（{runPath}）的待决人类决策 {hitlType}：{question}",
 	"ambient.readonlyPendingHint": "该案件有待你决定的步骤，但原挂接会话已失效；点击「在新建对话中继续回答」可开启新会话继续处理。",
@@ -8097,70 +8168,7 @@ var ZH = Object.assign({
 	"studio.covUsable": "可用",
 	"studio.covConditional": "有条件",
 	"studio.covMissing": "缺失",
-	"studio.covConflicting": "冲突",
-	"studio.status.usable": "可用",
-	"studio.status.conditional": "有条件",
-	"studio.status.missing": "缺失",
-	"studio.status.conflicting": "冲突",
-	"studio.status.stale": "过期",
-	"studio.status.excluded": "已排除",
-	"studio.materiality": "重要度",
-	"studio.materiality.decision_critical": "决定性",
-	"studio.materiality.scenario_material": "情景关键",
-	"studio.materiality.supporting": "支撑性",
-	"studio.notComputed": "未重算",
-	"studio.panelTitle": "独立专家评审团",
-	"studio.panelSupport": "支持",
-	"studio.panelConditional": "有条件",
-	"studio.panelOppose": "反对",
-	"studio.whatIfTitle": "What-If 交互试算器",
-	"studio.whatIfReadOnly": "本地只读 · 不改案件状态",
-	"studio.whatIfReset": "重置基准",
-	"studio.whatIfAsk": "带参数回对话追问",
-	"studio.whatIfDraft": "请基于以下只读 What-If 假设评估结论影响（不直接写 state）：{inputs}。当前试算结果：{metrics}。",
-	"studio.vsBase": "较基准",
-	"studio.scenariosTitle": "情景矩阵",
-	"studio.scenarioCol": "情景",
-	"studio.outputCol": "关键输出",
-	"studio.criteriaTitle": "决策偏好（Criteria）",
-	"studio.backToChat": "回到对话拍板 →",
-	"panel.support": "支持",
-	"panel.strong_support": "强烈支持",
-	"panel.conditional": "有条件",
-	"panel.oppose": "反对",
-	"panel.strong_oppose": "强烈反对",
-	"brief.hitlFocus": "待你审查反方分歧并拍板",
-	"tool.role.analyst": "证据分析师",
-	"tool.role.critic": "红队质疑官",
-	"tool.role.panelist": "独立评审席",
-	"tool.role.validator": "独立验证官",
-	"tool.status.running": "推演分析中…",
-	"tool.status.done": "已提交记录",
-	"tool.status.error": "执行异常",
-	"tool.elapsed": "耗时",
-	"tool.preparing": "正在组装任务指令…",
-	"tool.openSubagent": "查看子会话",
-	"tool.openArtifact": "打开产出",
-	"quickstart.title": "商业推演快速启动",
-	"quickstart.bpHint": "可直接粘贴或拖入 BP 文件",
-	"quickstart.dismiss": "收起",
-	"quickstart.pill.expansion": "新市场扩张评估",
-	"quickstart.pill.pricing": "新品定价与毛利测算",
-	"quickstart.pill.channel": "渠道转型与现金流压力测试",
-	"quickstart.prompt.expansion": "请基于我的商业计划（可直接在此补充或粘贴 BP），做一次新市场扩张可行性与现金流护栏推演。",
-	"quickstart.prompt.pricing": "请评估当前产品的定价梯度、获客成本回收周期（CAC/LTV）与毛利敏感性，找出最可能改变决策的关键假设。",
-	"quickstart.prompt.channel": "请模拟从直销转向渠道合伙后的现金流承压情况、关键违约风险与红队翻盘条件。",
-	"docActions.menu": "操作 ▾",
-	"docActions.menuTitle": "文档操作菜单",
-	"docActions.backToBrief": "简报",
-	"docActions.backToBriefTitle": "回到决策简报",
-	"docActions.copyFinal": "一页纸",
-	"docActions.copyFinalTitle": "复制一页纸决策摘要",
-	"docActions.copied": "已复制",
-	"docActions.copyFailed": "复制失败",
-	"docActions.emptyFinal": "暂无可复制的一页纸摘要",
-	"hero.headline": "商业推演工作台",
-	"hero.badge": "BizSim"
+	"studio.covConflicting": "冲突"
 }, ZH_INTAKE);
 
 //#endregion
@@ -8206,7 +8214,70 @@ var EN_INTAKE = {
 	"md.code.copy": "Copy code",
 	"md.code.copied": "Copied",
 	"md.footnotes": "Footnotes",
-	"settings.retry": "Retry"
+	"settings.retry": "Retry",
+	"studio.status.usable": "Usable",
+	"studio.status.conditional": "Conditional",
+	"studio.status.missing": "Missing",
+	"studio.status.conflicting": "Conflicting",
+	"studio.status.stale": "Stale",
+	"studio.status.excluded": "Excluded",
+	"studio.materiality": "Materiality",
+	"studio.materiality.decision_critical": "Decision-critical",
+	"studio.materiality.scenario_material": "Scenario-material",
+	"studio.materiality.supporting": "Supporting",
+	"studio.notComputed": "Not computed",
+	"studio.panelTitle": "Independent expert panel",
+	"studio.panelSupport": "Support",
+	"studio.panelConditional": "Conditional",
+	"studio.panelOppose": "Oppose",
+	"studio.whatIfTitle": "What-If sandbox",
+	"studio.whatIfReadOnly": "Local read-only · state untouched",
+	"studio.whatIfReset": "Reset baseline",
+	"studio.whatIfAsk": "Ask in chat",
+	"studio.whatIfDraft": "Please evaluate the impact of these read-only What-If assumptions without writing state directly: {inputs}. Estimated metrics: {metrics}.",
+	"studio.vsBase": "vs base",
+	"studio.scenariosTitle": "Scenario matrix",
+	"studio.scenarioCol": "Scenario",
+	"studio.outputCol": "Outputs",
+	"studio.criteriaTitle": "Decision criteria",
+	"studio.backToChat": "Back to chat to decide →",
+	"panel.support": "Support",
+	"panel.strong_support": "Strong support",
+	"panel.conditional": "Conditional",
+	"panel.oppose": "Oppose",
+	"panel.strong_oppose": "Strong oppose",
+	"brief.hitlFocus": "Review countercase and decide",
+	"tool.role.analyst": "Analyst",
+	"tool.role.critic": "Red-team Critic",
+	"tool.role.panelist": "Panelist",
+	"tool.role.validator": "Validator",
+	"tool.status.running": "Running analysis…",
+	"tool.status.done": "Recorded",
+	"tool.status.error": "Execution failed",
+	"tool.elapsed": "Elapsed",
+	"tool.preparing": "Preparing delegation…",
+	"tool.openSubagent": "Open subagent",
+	"tool.openArtifact": "Open artifact",
+	"quickstart.title": "BizSim Quickstart",
+	"quickstart.bpHint": "Paste or drop your BP anytime",
+	"quickstart.dismiss": "Dismiss",
+	"quickstart.pill.expansion": "New market expansion",
+	"quickstart.pill.pricing": "Pricing & unit economics",
+	"quickstart.pill.channel": "Channel shift stress test",
+	"quickstart.prompt.expansion": "Please evaluate new market expansion feasibility and cash-burn guardrails for our business plan (paste or attach BP context below).",
+	"quickstart.prompt.pricing": "Please test our pricing tiers, CAC payback, LTV/margin sensitivity, and the key assumptions most likely to flip the decision.",
+	"quickstart.prompt.channel": "Please stress-test cash runway, channel ramp timing, and kill criteria if we shift acquisition toward partner channels.",
+	"docActions.menu": "Actions ▾",
+	"docActions.menuTitle": "Document actions menu",
+	"docActions.backToBrief": "Brief",
+	"docActions.backToBriefTitle": "Back to decision brief",
+	"docActions.copyFinal": "Copy",
+	"docActions.copyFinalTitle": "Copy one-pager decision brief",
+	"docActions.copied": "Copied",
+	"docActions.copyFailed": "Failed",
+	"docActions.emptyFinal": "No one-pager summary available",
+	"hero.headline": "Business Simulation",
+	"hero.badge": "BizSim"
 };
 
 //#endregion
@@ -8583,70 +8654,7 @@ var EN = Object.assign({
 	"studio.covUsable": "Usable",
 	"studio.covConditional": "Conditional",
 	"studio.covMissing": "Missing",
-	"studio.covConflicting": "Conflicting",
-	"studio.status.usable": "Usable",
-	"studio.status.conditional": "Conditional",
-	"studio.status.missing": "Missing",
-	"studio.status.conflicting": "Conflicting",
-	"studio.status.stale": "Stale",
-	"studio.status.excluded": "Excluded",
-	"studio.materiality": "Materiality",
-	"studio.materiality.decision_critical": "Decision-critical",
-	"studio.materiality.scenario_material": "Scenario-material",
-	"studio.materiality.supporting": "Supporting",
-	"studio.notComputed": "Not computed",
-	"studio.panelTitle": "Independent expert panel",
-	"studio.panelSupport": "Support",
-	"studio.panelConditional": "Conditional",
-	"studio.panelOppose": "Oppose",
-	"studio.whatIfTitle": "What-If sandbox",
-	"studio.whatIfReadOnly": "Local read-only · state untouched",
-	"studio.whatIfReset": "Reset baseline",
-	"studio.whatIfAsk": "Ask in chat",
-	"studio.whatIfDraft": "Please evaluate the impact of these read-only What-If assumptions without writing state directly: {inputs}. Estimated metrics: {metrics}.",
-	"studio.vsBase": "vs base",
-	"studio.scenariosTitle": "Scenario matrix",
-	"studio.scenarioCol": "Scenario",
-	"studio.outputCol": "Outputs",
-	"studio.criteriaTitle": "Decision criteria",
-	"studio.backToChat": "Back to chat to decide →",
-	"panel.support": "Support",
-	"panel.strong_support": "Strong support",
-	"panel.conditional": "Conditional",
-	"panel.oppose": "Oppose",
-	"panel.strong_oppose": "Strong oppose",
-	"brief.hitlFocus": "Review countercase and decide",
-	"tool.role.analyst": "Analyst",
-	"tool.role.critic": "Red-team Critic",
-	"tool.role.panelist": "Panelist",
-	"tool.role.validator": "Validator",
-	"tool.status.running": "Running analysis…",
-	"tool.status.done": "Recorded",
-	"tool.status.error": "Execution failed",
-	"tool.elapsed": "Elapsed",
-	"tool.preparing": "Preparing delegation…",
-	"tool.openSubagent": "Open subagent",
-	"tool.openArtifact": "Open artifact",
-	"quickstart.title": "BizSim Quickstart",
-	"quickstart.bpHint": "Paste or drop your BP anytime",
-	"quickstart.dismiss": "Dismiss",
-	"quickstart.pill.expansion": "New market expansion",
-	"quickstart.pill.pricing": "Pricing & unit economics",
-	"quickstart.pill.channel": "Channel shift stress test",
-	"quickstart.prompt.expansion": "Please evaluate new market expansion feasibility and cash-burn guardrails for our business plan (paste or attach BP context below).",
-	"quickstart.prompt.pricing": "Please test our pricing tiers, CAC payback, LTV/margin sensitivity, and the key assumptions most likely to flip the decision.",
-	"quickstart.prompt.channel": "Please stress-test cash runway, channel ramp timing, and kill criteria if we shift acquisition toward partner channels.",
-	"docActions.menu": "Actions ▾",
-	"docActions.menuTitle": "Document actions menu",
-	"docActions.backToBrief": "Brief",
-	"docActions.backToBriefTitle": "Back to decision brief",
-	"docActions.copyFinal": "Copy",
-	"docActions.copyFinalTitle": "Copy one-pager decision brief",
-	"docActions.copied": "Copied",
-	"docActions.copyFailed": "Failed",
-	"docActions.emptyFinal": "No one-pager summary available",
-	"hero.headline": "Business Simulation",
-	"hero.badge": "BizSim"
+	"studio.covConflicting": "Conflicting"
 }, EN_INTAKE);
 
 //#endregion

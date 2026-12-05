@@ -32,46 +32,39 @@ export function dshIcon(name, props) {
   return null;
 }
 
-export function DshButton(props) {
-  var variant = props.variant || 'ghost';
-  var HostButton = PRIMITIVES && PRIMITIVES.Button;
-  if (isHostPrimitive(HostButton)) {
-    var nextProps = {
-      variant: variant,
-      size: props.size || 'sm',
-      className: props.className,
-      disabled: props.disabled,
-      onClick: props.onClick,
-      title: props.title,
-      type: props.type || 'button',
-      'aria-label': props['aria-label'],
-      'aria-expanded': props['aria-expanded'],
-      'aria-haspopup': props['aria-haspopup'],
-    };
-    if (props.buttonRef !== undefined) nextProps.ref = props.buttonRef;
-    if (props.role !== undefined) nextProps.role = props.role;
-    if (props.onKeyDown !== undefined) nextProps.onKeyDown = props.onKeyDown;
-    if (props.icon !== undefined) nextProps.icon = props.icon;
-    return React.createElement(HostButton, nextProps, props.children);
-  }
-  var fallbackClass = mergeClass(
-    'bsim-button',
-    variant === 'primary' ? 'bsim-button--primary' : '',
-    props.className,
-  );
-  var fallbackProps = {
+function applyOptionalButtonProps(target, props) {
+  if (props.buttonRef !== undefined) target.ref = props.buttonRef;
+  if (props.role !== undefined) target.role = props.role;
+  if (props.onKeyDown !== undefined) target.onKeyDown = props.onKeyDown;
+  return target;
+}
+
+function commonButtonProps(props) {
+  return applyOptionalButtonProps({
     type: props.type || 'button',
-    className: fallbackClass,
     disabled: props.disabled,
     onClick: props.onClick,
     title: props.title,
     'aria-label': props['aria-label'],
     'aria-expanded': props['aria-expanded'],
     'aria-haspopup': props['aria-haspopup'],
-  };
-  if (props.buttonRef !== undefined) fallbackProps.ref = props.buttonRef;
-  if (props.role !== undefined) fallbackProps.role = props.role;
-  if (props.onKeyDown !== undefined) fallbackProps.onKeyDown = props.onKeyDown;
+  }, props);
+}
+
+export function DshButton(props) {
+  var variant = props.variant || 'ghost';
+  var HostButton = PRIMITIVES && PRIMITIVES.Button;
+  if (isHostPrimitive(HostButton)) {
+    var nextProps = commonButtonProps(props);
+    nextProps.variant = variant;
+    nextProps.size = props.size || 'sm';
+    nextProps.className = props.className;
+    if (props.icon !== undefined) nextProps.icon = props.icon;
+    return React.createElement(HostButton, nextProps, props.children);
+  }
+  var fallbackClass = mergeClass('bsim-button', variant === 'primary' ? 'bsim-button--primary' : '', props.className);
+  var fallbackProps = commonButtonProps(props);
+  fallbackProps.className = fallbackClass;
   return React.createElement('button', fallbackProps, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
 }
 

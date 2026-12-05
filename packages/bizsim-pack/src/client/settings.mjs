@@ -4,6 +4,11 @@ import { React } from './react.mjs';
 import { resetDefaultWorkspaceName } from './helpers.mjs';
 import { normalizePath } from './store.mjs';
 import { bump, createGeneration } from './async-guard.mjs';
+import {
+  SETTINGS_FIELDS, attachCrossTabSync, hasPendingCustomDraft, notifyCrossTabSettings,
+  persistedFieldValue, settingsForSave, settingsLocalePatch, useLocaleValue, useSessionWorkspace,
+} from './settings-sync.mjs';
+export { SETTINGS_FIELDS, persistedFieldValue, settingsForSave, settingsLocalePatch, useLocaleValue, useSessionWorkspace };
 
 // Run settings store: one cached workspace read/write shared by the page and
     // the composer entry. It sits beside the projection store because both are
@@ -106,55 +111,6 @@ import { bump, createGeneration } from './async-guard.mjs';
           scheduleReadRetry(current);
         });
     }
-    var CROSS_TAB_KEY_PREFIX = 'bizsim:run-settings:';
-    function notifyCrossTabSettings(workspace) {
-      try {
-        if (typeof window !== 'undefined' && window.localStorage && typeof window.localStorage.setItem === 'function') {
-          window.localStorage.setItem(CROSS_TAB_KEY_PREFIX + workspace, String(Date.now()));
-        }
-      } catch (e) { /* ignore storage access errors in restricted environments */ }
-    }
-    function hasPendingCustomDraft(current) {
-      var s = current && current.settings;
-      if (!s) return false;
-      for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
-        var f = SETTINGS_FIELDS[i];
-        if (s[f] === 'custom' && String(s[f + '_text'] || '').trim() === '') return true;
-      }
-      return false;
-    }
-    function attachCrossTabSync(current) {
-      if (current.unsubscribeSync || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
-      var win = window;
-      var doc = typeof document !== 'undefined' ? document : null;
-      var generation = settingsGeneration.value;
-      var refresh = function () {
-        if (generation !== settingsGeneration.value || current.listeners.length === 0) return;
-        if (current.saving || current.loading || hasPendingCustomDraft(current)) return;
-        loadSettings(current.workspace);
-      };
-      var onStorage = function (event) {
-        if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
-      };
-      var onVisible = function () {
-        if (!doc || !doc.hidden) refresh();
-      };
-      win.addEventListener('focus', refresh);
-      win.addEventListener('storage', onStorage);
-      if (doc && typeof doc.addEventListener === 'function') {
-        doc.addEventListener('visibilitychange', onVisible);
-      }
-      current.unsubscribeSync = function () {
-        if (typeof win.removeEventListener === 'function') {
-          win.removeEventListener('focus', refresh);
-          win.removeEventListener('storage', onStorage);
-        }
-        if (doc && typeof doc.removeEventListener === 'function') {
-          doc.removeEventListener('visibilitychange', onVisible);
-        }
-        current.unsubscribeSync = null;
-      };
-    }
     export function saveSettings(workspace, next, patch) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve(null);
@@ -238,35 +194,6 @@ import { bump, createGeneration } from './async-guard.mjs';
       current.writeChain = pending;
       return pending;
     }
-    export var SETTINGS_FIELDS = ['pace', 'evidence', 'output'];
-    export function persistedFieldValue(persisted, field) {
-      var previous = persisted ? persisted[field] : null;
-      var previousText = persisted ? String(persisted[field + '_text'] || '').trim() : '';
-      if (previous && !(previous === 'custom' && previousText === '')) {
-        return { value: previous, text: previous === 'custom' ? previousText : '' };
-      }
-      return { value: 'auto', text: '' };
-    }
-    /**
-     * The payload a save can send: an empty custom is not a requirement, so it
-     * falls back to the last persisted value (or `auto`) instead of blocking the
-     * other groups. The draft on screen is untouched.
-     */
-    export function settingsForSave(draft, persisted) {
-      if (!draft) return null;
-      var next = {};
-      for (var key in draft) {
-        if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
-      }
-      for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
-        var field = SETTINGS_FIELDS[i];
-        if (next[field] !== 'custom' || String(next[field + '_text'] || '').trim() !== '') continue;
-        var restored = persistedFieldValue(persisted, field);
-        next[field] = restored.value;
-        next[field + '_text'] = restored.text;
-      }
-      return next;
-    }
     export function revertSettingsField(workspace, field) {
       var current = settingsEntry(workspace);
       if (!current || !current.settings) return;
@@ -297,7 +224,14 @@ import { bump, createGeneration } from './async-guard.mjs';
       var active = true;
       var generation = settingsGeneration.value;
       current.listeners.push(listener);
-      attachCrossTabSync(current);
+      attachCrossTabSync(
+        current,
+        function () {
+          return generation === settingsGeneration.value && current.listeners.length > 0
+            && !current.saving && !current.loading && !hasPendingCustomDraft(current);
+        },
+        function () { loadSettings(current.workspace); },
+      );
       if (!current.started || (current.error && !current.loading)) {
         current.started = true;
         loadSettings(workspace).then(function () {
@@ -333,19 +267,6 @@ import { bump, createGeneration } from './async-guard.mjs';
         return subscribeSettings(workspace, function (next) { setView(next); });
       }, [workspace]);
       return view;
-    }
-    // The delivery language has two values; an interface locale outside `en`
-    // reads as `zh`, matching D118 rather than inventing a third language.
-    export function settingsLocalePatch(settings, locale) {
-      if (!settings) return null;
-      var want = locale === 'en' ? 'en' : 'zh';
-      if (settings.locale === want) return null;
-      var next = {};
-      for (var key in settings) {
-        if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
-      }
-      next.locale = want;
-      return next;
     }
     export function clearLocaleRetry(current) {
       if (current && current.localeRetryTimer) { clearTimeout(current.localeRetryTimer); current.localeRetryTimer = null; }
@@ -427,56 +348,6 @@ import { bump, createGeneration } from './async-guard.mjs';
       }, [workspace, locale, view.settings, view.loading]);
       return view;
     }
-    // A tab and the composer entry are session-scoped; the session cwd is the
-    // workspace. Without a session, the startup workspace is the only source.
-    export function useSessionWorkspace(props) {
-      var currentCwd = props && props.useSessions
-        ? props.useSessions(function (state) {
-          var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : undefined;
-          return session ? session.cwd : undefined;
-        })
-        : undefined;
-      var state = React.useState(currentCwd || '');
-      var workspace = state[0];
-      var setWorkspace = state[1];
-      React.useEffect(function () {
-        setWorkspace(currentCwd || '');
-      }, [currentCwd]);
-      React.useEffect(function () {
-        if (workspace || typeof fetch !== 'function') return undefined;
-        var alive = true;
-        fetch('/bizsim/workspace', { cache: 'no-store' })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (data) {
-            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
-          })
-          .catch(function () { /* the page shows no workspace */ });
-        return function () { alive = false; };
-      }, [workspace]);
-      return workspace;
-    }
-
-    // The active locale id, not only its translations: the settings handoff and
-    // the entry label need the id (`zh` | `en`) and must follow a live switch.
-    export function useLocaleValue(getter, subscribe) {
-      var state = React.useState(function () {
-        try { return typeof getter === 'function' ? getter() : 'zh'; } catch (error) { return 'zh'; }
-      });
-      var locale = state[0];
-      var setActiveLocale = state[1];
-      React.useEffect(function () {
-        if (typeof subscribe !== 'function') return undefined;
-        var alive = true;
-        var sync = function () {
-          if (!alive) return;
-          try { setActiveLocale(typeof getter === 'function' ? getter() : 'zh'); } catch (error) { setActiveLocale('zh'); }
-        };
-        sync();
-        return subscribe(sync);
-      }, [getter, subscribe]);
-      return locale;
-    }
-
     /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
     export function resetSettings() {
       bump(settingsGeneration);
