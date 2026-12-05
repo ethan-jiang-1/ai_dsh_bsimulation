@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:349ed615-b476-42f6-9a1c-336367b4b3e3
+review_note: backlog:prove-red BUG-588-h1-card-lists-unrecordable-options RED then GREEN
 ---
 
 # BUG-588: H1 路线选择卡 4 个选项里有 2 个（rework/abandon）不是 review_route 合法协议选项，合法的 stop 反而缺席

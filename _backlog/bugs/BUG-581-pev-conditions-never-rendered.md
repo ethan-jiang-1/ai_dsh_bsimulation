@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: cockpit-projection-truth
 ---
 
 # BUG-581: PEV 未关闭条件从不渲染：Brief/Process 显示『验证 通过 · 发现 0』，却藏着 major open 条件 PEV-C-1
@@ -42,9 +42,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 任何带 open/major 验证条件的案件，不得在 Brief/Process 上呈现为无保留的「验证通过」。
-- 不并组: BUG-576（validated 阶段词与 PEV 口径矛盾）不同：那是阶段词；本卡是 conditions 字段完全不可见。
+- 编组: cluster
+- 共同契约: Cockpit Projection / Process / Cases 必须如实反映运行状态与验证依据：非空 PEV conditions 在 Brief 与 Process 均须渲染，不得静默丢失。
+- 同组: `BUG-576` (primary), `BUG-582`, `BUG-585`
+- 不并组: BUG-569/580/584 属不同表面。
 
 ## 修好判据
 

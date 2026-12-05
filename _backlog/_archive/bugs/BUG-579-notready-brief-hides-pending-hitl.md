@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:349ed615-b476-42f6-9a1c-336367b4b3e3
+review_note: backlog:prove-red BUG-579-notready-brief-hides-pending-hitl RED then GREEN
 ---
 
 # BUG-579: 未就绪案件的 Cockpit 简报不渲染 pending HITL（frame_run），只说『简报还没准备好』

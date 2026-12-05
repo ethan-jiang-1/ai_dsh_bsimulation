@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: cockpit-projection-truth
 ---
 
 # BUG-576: 过程面板同时显示『已验证 未走验证流程』与『验证 通过』（直接线 PEV 已通过却把 validated 阶段标 skipped）
@@ -42,9 +42,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 过程阶段的 `validated` 词必须与 `pev`/可靠性验证段同口径；直达线的 PEV-A 不能被阶段列表说成「未走」。
-- 不并组: BUG-569（studio 错误被吞）不同：那是错误可见性；BUG-572（置信度）无关。
+- 编组: cluster
+- 共同契约: Cockpit Projection / Process / Cases 必须如实反映运行状态与验证依据：直达线 `validated` 阶段词明确区分直达线 PEV-A 与候选线跳过，PEV conditions 在 Brief/Process 可见，`detail=process` errors 横幅可见且 FINAL 可用性与交付声明一致，`human_review_needed` 纳入待人工确认分组。
+- 同组: `BUG-576` (primary), `BUG-581`, `BUG-582`, `BUG-585`
+- 不并组: BUG-569（studio 错误）与 HITL 选项绑定（BUG-587..590）不属同一投影渲染契约。
 
 ## 修好判据
 

@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: cockpit-projection-truth
 ---
 
 # BUG-582: Process 吞掉 detail=process 的 errors：FINAL 被 G18 拒绝仍显示『已关闭/完成』且无 FINAL 链接
@@ -41,8 +41,9 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: `detail=process` 的 errors 必须在过程页可见，且交付声明要与 FINAL 可用性一致。
+- 编组: cluster
+- 共同契约: Cockpit Projection / Process / Cases 必须如实反映运行状态与验证依据：`detail=process` 的 errors 在过程页可见且交付声明与 FINAL 可用性一致。
+- 同组: `BUG-576` (primary), `BUG-581`, `BUG-585`
 - 不并组: BUG-569（studio 错误被吞）不同表面；BUG-580（settings）无关。
 
 ## 修好判据

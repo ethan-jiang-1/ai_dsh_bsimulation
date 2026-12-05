@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: cockpit-projection-truth
 ---
 
 # BUG-585: status=human_review_needed 的运行在 Cases 被归到『进行中』、预览只说等系统产出；不提示需人工回答
@@ -34,17 +34,14 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **状态分组真值面**：现有 `cockpit-cases-client` 与 `cockpit-documents` 测试只测了协议 `pending`（`review_route` 等）的 `needsYou` 分组，从未传入 `state.status === 'human_review_needed'` 且无协议 HITL 的运行。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 任何「等人」的运行都必须在 Cases/Cockpit 上可辨认并给出去处（打开会话回答），不得归入「进行中/等系统产出」。
-- 不并组: BUG-579（not_ready Brief 不渲染协议 HITL）不同：本卡是 chat-only 待回答 + status 映射；BUG-576/581 无关。
+- 编组: cluster
+- 共同契约: Cockpit Projection / Process / Cases 必须如实反映运行状态与验证依据：任何 `human_review_needed` 的运行都必须在 Cases/Brief 上可辨认并归入待人关注分组。
+- 同组: `BUG-576` (primary), `BUG-581`, `BUG-582`
+- 不并组: BUG-579（not_ready Brief 不渲染协议 HITL）属 HITL 选项面板。
 
 ## 修好判据
 

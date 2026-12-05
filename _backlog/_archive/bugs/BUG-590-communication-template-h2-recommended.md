@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:349ed615-b476-42f6-9a1c-336367b4b3e3
+review_note: backlog:prove-red BUG-590-communication-template-h2-recommended RED then GREEN
 ---
 
 # BUG-590: COMMUNICATION.md 的 H2 示例仍写『采纳（Recommended）』，与 preset/OPERATIONS 的『H2 不加推荐』硬规则直接冲突

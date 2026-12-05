@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:349ed615-b476-42f6-9a1c-336367b4b3e3
+review_note: backlog:prove-red BUG-589-decision-studio-missing-hitl-cue RED then GREEN
 ---
 
 # BUG-589: 决策工作台/Decision 视图不呈现 pending HITL 的类型与『下一步』（Brief 有、Studio 没有）
