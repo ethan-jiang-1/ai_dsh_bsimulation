@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-readonly-case-viewer-and-studio-access
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-548-cases-detail-evidence-doc-buttons-dead RED then GREEN (2026-12-05-fix-readonly-case-viewer-and-studio-access)
 ---
 
 # BUG-548: Cases 详情预览面板中的 BASIS/SCENARIOS/ASSESSMENT/PANEL 证据按钮点击无响应（sidebarRight 未挂载会话面）
@@ -38,19 +42,51 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md`（Cases hub lists, groups, previews, and opens cases read-only + Unified right-sidebar tab is read-only, discoverable, and session-local；`openspec/rejected/cockpit.md` checked: none）
+- 同组: `BUG-549`, `BUG-556`, `BUG-562`, `BUG-566`, `BUG-570`
+- 说明: 同属只读案件浏览与右侧栏/文档预览链路（`fix-readonly-case-viewer-and-studio-access`）。
 
 ## 修好判据
 
-- 永久回归: 待定（真实 DSH `sidebarRight` 未挂载态下 `Cases` 预览窗格不得暴露静默失效的证据按钮，或点击前自动进入对应会话并打开文档）
+- 永久回归: tests/contracts/cockpit-cases-client.spec.mjs :: BUG-548: CaseDetailPane evidence button opens case session and previews document when sidebarRight surface is unmounted
 
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-548: CaseDetailPane evidence button opens case session and previews document when sidebarRight surface is unmounted" tests/contracts/cockpit-cases-client.spec.mjs` -> `AssertionError: clicking evidence button while unmounted opens the case session (0 !== 1)`
+- 后绿: 同一命令 -> pass (`BUG-548` + 18/18 in `cockpit-cases-client.spec.mjs`)
+- 变异: `pnpm backlog:prove-red BUG-548-cases-detail-evidence-doc-buttons-dead`
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -89,13 +89,6 @@ function CaseDetailPane(props) {
+   var view = useProjection(key);
+   if (!selected) return null;
+   var docSessionId = (selected.row && selected.row.sessionId) || props.sessionId || null;
+-  var openDetailDocument = typeof props.openDocument === 'function'
+-    ? function (sid, rpath, rel) {
+-      if (props.openDocument(sid, rpath, rel) !== false) return true;
+-      if (typeof props.openWithDoc === 'function') { props.openWithDoc(rel); return true; }
+-      return false;
+-    }
+-    : undefined;
+   var p = view.data;
+   var state = projectionState(view);
+   var body = view.loading && !p
+@@ -109,8 +102,8 @@ function CaseDetailPane(props) {
+           : p.legacy
+             ? React.createElement(StateBox, null,
+               React.createElement('div', null, tr(t, 'brief.legacy')),
+-              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: openDetailDocument, label: tr(t, 'brief.final') }))
++              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
+             : p.readiness && p.readiness.state === 'not_ready'
+-              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: openDetailDocument })
+-              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: openDetailDocument });
++              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument })
++              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument });
+   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
+```
 
 ## 修复关联
 

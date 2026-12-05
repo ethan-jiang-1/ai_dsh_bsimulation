@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-readonly-case-viewer-and-studio-access
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-556-dsh-markdown-wrong-labels-shape-and-dropped-classname RED then GREEN (2026-12-05-fix-readonly-case-viewer-and-studio-access)
 ---
 
 # BUG-556: DshMarkdown 传入错误 labels 结构（code 为字符串而非对象）并丢弃 className，破坏代码块无障碍与 Hero 样式
@@ -34,19 +38,52 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md`（Client uses DSH native primitives, brand identity, and accessible responsive layout；`openspec/rejected/cockpit.md` checked: none）
+- 同组: `BUG-548`, `BUG-549`, `BUG-562`, `BUG-566`, `BUG-570`
+- 说明: 同属只读案件展示面（`Brief` / `DecisionView` 宿主原语渲染与排版）修复集（`fix-readonly-case-viewer-and-studio-access`）。
 
 ## 修好判据
 
-- 永久回归: 待定（真实 `MarkdownText` 渲染 `DshMarkdown` 保留 `className` 包裹并传入完整双语 `MarkdownLabels`）
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footnotes labels and preserves className wrapper under host MarkdownText
 
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footnotes labels and preserves className wrapper under host MarkdownText" tests/contracts/cockpit-client.spec.mjs` -> `AssertionError: labels.code must be MarkdownCodeLabels object, not string`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-556-dsh-markdown-wrong-labels-shape-and-dropped-classname`
+
+```diff
+--- a/packages/bizsim-pack/src/client/dsh-primitives.mjs
++++ b/packages/bizsim-pack/src/client/dsh-primitives.mjs
+@@ -127,7 +127,7 @@ export function DshStateDot(props) {
+   });
+ }
+ 
+-var MD_LABELS = { code: { copyLabel: 'Copy code', copiedLabel: 'Copied' }, footnotes: 'Footnotes' };
++var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+ 
+ export function escapeCurrencyDollars(raw) {
+   var value = String(raw || '');
+@@ -143,11 +143,12 @@ export function DshMarkdown(props) {
+   var content = props.text === null || props.text === undefined ? '' : String(props.text);
+   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
+   if (isHostPrimitive(HostMd)) {
+-    var labels = props.labels || (typeof props.t === 'function'
+-      ? { code: { copyLabel: props.t('md.code.copy'), copiedLabel: props.t('md.code.copied') }, footnotes: props.t('md.footnotes') }
+-      : MD_LABELS);
+-    var md = React.createElement(HostMd, { text: escapeCurrencyDollars(content), streaming: false, labels: labels, variant: props.variant || 'body' });
+-    return props.className ? React.createElement('div', { className: props.className }, md) : md;
++    return React.createElement(HostMd, {
++      text: escapeCurrencyDollars(content),
++      streaming: false,
++      labels: MD_LABELS,
++      variant: props.variant || 'body',
++    });
+   }
+   return React.createElement('p', { className: props.className || 'bsim-hero-reason' }, content);
+ }
+```
 
 ## 修复关联
 

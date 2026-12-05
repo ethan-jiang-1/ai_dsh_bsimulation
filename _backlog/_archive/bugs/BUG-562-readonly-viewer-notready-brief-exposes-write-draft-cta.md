@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-readonly-case-viewer-and-studio-access
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-562-readonly-viewer-notready-brief-exposes-write-draft-cta RED then GREEN (2026-12-05-fix-readonly-case-viewer-and-studio-access)
 ---
 
 # BUG-562: 只读查看未就绪历史案件时，右栏简报仍渲染「带到对话去补齐」并向只读会话写入提问草稿
@@ -36,19 +40,43 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md`（Blank historical case viewer shows read-only handoff banner instead of active progress steps + Case session binding, viewer retirement, and new-case entry stay isolated；`openspec/rejected/cockpit.md` checked: none）
+- 同组: `BUG-548`, `BUG-549`, `BUG-556`, `BUG-566`, `BUG-570`
+- 说明: 与 `BUG-549` 共处空白只读历史查看器（`isBlankViewer`）边界，统一对齐只读查看器的只读操作面。
 
 ## 修好判据
 
-- 永久回归: 待定（空白只读历史案件查看器中 `Brief` 的 `briefNotReady` 不向只读会话暴露 `带到对话去补齐` 草稿 CTA）
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on not_ready brief while preserving it on active non-blank sessions
 
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on not_ready brief while preserving it on active non-blank sessions" tests/contracts/cockpit-client.spec.mjs` -> `AssertionError: blank read-only viewer must suppress write-intent askInChat button`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-562-readonly-viewer-notready-brief-exposes-write-draft-cta`
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/brief.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/brief.mjs
+@@ -45,7 +45,7 @@ function objectRows(value) {
+       });
+       if (humanItems.length === 0) humanItems.push('brief.missingOther');
+       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
+-      var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
++      var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
+       return React.createElement(StateBox, null,
+         React.createElement('div', { className: 'bsim-notready-head' },
+           React.createElement('strong', null, tr(t, 'brief.notReady')),
+@@ -189,7 +189,7 @@
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+       } else if (!p.readiness || p.readiness.state === 'not_ready') {
+-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions });
++        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions });
+       } else {
+         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision });
+       }
+```
 
 ## 修复关联
 

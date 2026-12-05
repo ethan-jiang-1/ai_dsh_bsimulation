@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-readonly-case-viewer-and-studio-access
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-570-split-pane-doc-actions-duplicates-cockpit-tab-and-aria-ids RED then GREEN (2026-12-05-fix-readonly-case-viewer-and-studio-access)
 ---
 
 # BUG-570: 分屏预览文档后点「简报」或深链触发重复打开第二个 BizSim Cockpit 标签并造成 DOM/ARIA ID 冲突
@@ -38,19 +42,43 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md`（Unified right-sidebar tab is read-only, discoverable, and session-local + Client uses DSH native primitives, brand identity, and accessible responsive layout；`openspec/rejected/cockpit.md` checked: none）
+- 同组: `BUG-548`, `BUG-549`, `BUG-556`, `BUG-562`, `BUG-566`
+- 说明: 同属只读案件预览、右侧栏文档动作与枢纽交互修复集（`fix-readonly-case-viewer-and-studio-access`）。
 
 ## 修好判据
 
-- 永久回归: 待定（分屏打开文档后触发 `openTab(KIND, ...)` 优先复用已存在的 `BizSim` 标签所在分栏，不重复创建第二个 `BizSim` 标签，且 `CockpitHub` 使用实例唯一 ID）
+- 永久回归: tests/contracts/cockpit-expert-onboarding.spec.mjs :: BUG-570: openCockpitTab focuses existing BizSim pane before openTab across split panes and CockpitHub assigns unique ARIA ids per mount
 
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-570: openCockpitTab focuses existing BizSim pane before openTab across split panes and CockpitHub assigns unique ARIA ids per mount" tests/contracts/cockpit-expert-onboarding.spec.mjs` -> `AssertionError: 'openTab' !== 'focus'`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-570-split-pane-doc-actions-duplicates-cockpit-tab-and-aria-ids`
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
+@@ -2,7 +2,7 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, dshIcon, dshWriteClipboard } from '../dsh-primitives.mjs';
+-import { openCockpitTab } from '../helpers.mjs';
++import { KIND } from '../constants.mjs';
+ import { normalizePath, store } from '../store.mjs';
+ import { tr } from '../style.mjs';
+ 
+@@ -125,7 +125,7 @@ export function CaseDocActions(props) {
+         title: tr(t, 'docActions.backToBriefTitle'),
+         'aria-label': tr(t, 'docActions.backToBriefTitle'),
+         onClick: function () {
+-          openCockpitTab(props.sidebarRight, 'brief');
++          props.sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+         },
+       }, tr(t, 'docActions.backToBrief'))
+       : null,
+```
 
 ## 修复关联
 

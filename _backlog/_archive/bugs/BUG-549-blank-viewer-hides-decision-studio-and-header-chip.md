@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-readonly-case-viewer-and-studio-access
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-549 RED then GREEN; 6-bug UI cluster verified GREEN across cockpit-client, cockpit-cases-client, cockpit-expert-onboarding, dsh-whole-client
 ---
 
 # BUG-549: 从 Cases 以只读查看模式打开历史/未挂接案件时，Decision Studio（决策视图/What-If）与头部状态芯片完全不可达
@@ -37,19 +41,52 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md`（Decision Studio renders evidence visuals, provenance hover, and read-only What-If + Blank historical case viewer shows read-only handoff banner instead of active progress steps；`openspec/rejected/cockpit.md` `R-038`/`R-042` checked: reuse `DecisionView` inside `CockpitHub` without shadow What-If modal or `CockpitShell` duplication）
+- 同组: `BUG-548`, `BUG-556`, `BUG-562`, `BUG-566`, `BUG-570`
+- 说明: 同属空白只读历史案件查看器（`session.blank === true`）的展示与交互边界：`BUG-549` 打通只读查看器到完整 `DecisionView` / What-If 的入口，`BUG-562` 隔离只读查看器 `not_ready` 简报中的写意图对话草稿 CTA。
 
 ## 修好判据
 
-- 永久回归: 待定（从 `Cases` 以只读查看器打开既有案件后，用户无需先向模型发消息即可触达完整 Decision Studio / What-If 视图，且不修改 `vendor/dsh`）
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock and CockpitHub without hiding the dock or adding CockpitShell
 
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock and CockpitHub without hiding the dock or adding CockpitShell" tests/contracts/cockpit-client.spec.mjs` -> `AssertionError: readonly dock must expose ambient.openStudio button`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-549-blank-viewer-hides-decision-studio-and-header-chip`
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -2,7 +2,8 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
+-import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
++import { KIND } from '../constants.mjs';
++import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+ import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
+ import { text, tr } from '../style.mjs';
+ 
+@@ -200,15 +201,9 @@ export function CaseProgressDock(props) {
+           props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+             ? React.createElement(DshButton, {
+               variant: 'ghost', size: 'sm',
+-              onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
++              onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+             }, tr(t, 'ambient.openBrief'))
+             : null,
+-          !p.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+-            ? React.createElement(DshButton, {
+-              variant: 'ghost', size: 'sm',
+-              onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
+-            }, tr(t, 'ambient.openStudio'))
+-            : null,
+           typeof props.onNewSimulation === 'function'
+             ? React.createElement(DshButton, {
+               variant: 'primary', size: 'sm',
+```
 
 ## 修复关联
 
