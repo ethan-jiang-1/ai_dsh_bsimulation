@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-05-ui-ux-regression-prevention/](2026-12-05-ui-ux-regression-prevention/README.md) | 为什么在 2026-12-05-post-ux-escape-autopsy 及其 3 张修复 Issue 全部落地之后，UI/UX 变动仍连续引发 Wave 3A/3B（BUG-548..593，45 张 P0/P1 UI/UX 缺陷）；除继续堆单测和 Gate 之外，如何通过架构、编译期契约、横向不变量测试资产、工具链闭环与变更前协议系统性降低未来 UI/UX 改造的缺陷漏出率？ | — | [主分析](2026-12-05-ui-ux-regression-prevention/ui-ux-regression-prevention.md)、[实证取证](2026-12-05-ui-ux-regression-prevention/2026-12-05-wave3-post-autopsy-forensics.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
