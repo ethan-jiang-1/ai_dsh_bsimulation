@@ -33,7 +33,7 @@ Two accessibility and narrow-layout defects remained in Cockpit UI controls:
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/client/studio-styles.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/dsh-primitives.mjs`, `packages/bizsim-pack/client/client.js`, `probes/e2e/dom-replay.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-577-narrow-doc-actions-offscreen.md`, `_backlog/bugs/BUG-578-ask-fold-focus-loss-and-escape.md`
+- Owner files: `packages/bizsim-pack/src/client/studio-styles.mjs`, `packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`, `packages/bizsim-pack/src/client/dictionaries-zh.mjs`, `packages/bizsim-pack/src/client/dictionaries-en.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/dsh-primitives.mjs`, `packages/bizsim-pack/client/client.js`, `probes/e2e/dom-replay.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-577-narrow-doc-actions-offscreen.md`, `_backlog/bugs/BUG-578-ask-fold-focus-loss-and-escape.md`
 - Compatibility: Backwards-compatible CSS responsiveness and DOM focus preservation; existing `aria-expanded` selectors and doc-action buttons unchanged.
 - Acceptance: `tests/contracts/cockpit-client.spec.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `pnpm test:page`, `pnpm test:bilingual`.
 

@@ -46,31 +46,26 @@ family: cockpit-narrow-focus
 
 ## 红绿证据
 
-- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="390px split document actions stay inside the viewport" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`flex-wrap: nowrap; flex-shrink: 0`)
-- 后绿: 同一命令 -> pass；`pnpm test:page` (`probes/e2e/dom-replay.mjs`) -> `docActionsClean: true`
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="390px split document actions stay inside the viewport" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`at 390px FINAL.md doc-actions folds into one compact menu trigger`)
+- 后绿: 同一命令 -> pass；`pnpm test:page` + `--locale en` -> `docActionsClean: true`, `desktopDocHeaderClean: true`
 - 变异: `pnpm backlog:prove-red BUG-577`（反向补丁见下）
 
 ```diff
-diff --git b/packages/bizsim-pack/src/client/studio-styles.mjs a/packages/bizsim-pack/src/client/studio-styles.mjs
-index 0b4066e8..543c0fd7 100644
---- b/packages/bizsim-pack/src/client/studio-styles.mjs
-+++ a/packages/bizsim-pack/src/client/studio-styles.mjs
-@@ -75,10 +75,9 @@ export var STUDIO_CSS = [
-   '.bsim-quickstart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
-   '.bsim-quickstart-title { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }',
-   '.bsim-quickstart-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
--  '.bsim-doc-actions-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; max-width: 100%; min-width: 0; flex-shrink: 1; }',
--  '.bsim-doc-actions-bar button { white-space: nowrap; min-width: 0; max-width: 100%; flex-shrink: 1; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; }',
-+  '.bsim-doc-actions-bar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }',
-+  '.bsim-doc-actions-bar button { white-space: nowrap; flex-shrink: 0; padding: 2px 6px; }',
-   '@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',
-   '@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }',
--  '@media (max-width: 480px) { .bsim-doc-actions-bar { max-width: 100%; gap: 2px; } .bsim-doc-actions-bar button { font-size: 11px; padding: 2px 5px; } }',
-   '@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',
- ].join('\n');
+diff --git b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
+--- b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
+@@ -189,7 +189,7 @@ export function CaseDocActions(props) {
+   var hasCopyAction = Boolean(matched.isFinal);
+   var actionCount = (canBackToBrief ? 1 : 0) + (hasCopyAction ? 1 : 0);
+ 
+-  if (compact && actionCount > 1) {
++  if (false && compact && actionCount > 1) {
+     var focusTrigger = function () {
+       if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+         triggerRef.current.focus();
 ```
 
 ## 修复关联
 
-- owner：`packages/bizsim-pack/src/client/studio-styles.mjs`、`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`、`probes/e2e/dom-replay.mjs`、`tests/contracts/cockpit-client.spec.mjs`、`tests/checks/e2e/dom-replay-geometry.test.mjs`。
+- owner：`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`、`packages/bizsim-pack/src/client/studio-styles.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`probes/e2e/dom-replay.mjs`、`tests/contracts/cockpit-client.spec.mjs`、`tests/checks/e2e/dom-replay-geometry.test.mjs`。
 - fix change：`openspec/changes/fix-cockpit-narrow-layout-and-keyboard-focus/`。

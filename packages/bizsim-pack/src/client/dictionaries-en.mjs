@@ -424,6 +424,8 @@ export var EN = Object.assign({
       'quickstart.prompt.expansion': 'Please evaluate new market expansion feasibility and cash-burn guardrails for our business plan (paste or attach BP context below).',
       'quickstart.prompt.pricing': 'Please test our pricing tiers, CAC payback, LTV/margin sensitivity, and the key assumptions most likely to flip the decision.',
       'quickstart.prompt.channel': 'Please stress-test cash runway, channel ramp timing, and kill criteria if we shift acquisition toward partner channels.',
+      'docActions.menu': 'Actions ▾',
+      'docActions.menuTitle': 'Document actions menu',
       'docActions.backToBrief': 'Brief',
       'docActions.backToBriefTitle': 'Back to decision brief',
       'docActions.copyFinal': 'Copy',

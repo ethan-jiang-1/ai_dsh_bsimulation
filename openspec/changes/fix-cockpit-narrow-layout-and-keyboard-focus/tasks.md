@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: Document actions in a 390px split header wrap cleanly inside viewport bounds with zero horizontal overflow; toggling `AskOptions` keeps keyboard focus on one persistent control and collapses + refocuses on `Escape`.
-- 影响面: `packages/bizsim-pack/src/client/studio-styles.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/dsh-primitives.mjs`, `packages/bizsim-pack/client/client.js`, `probes/e2e/dom-replay.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-577-narrow-doc-actions-offscreen.md`, `_backlog/bugs/BUG-578-ask-fold-focus-loss-and-escape.md`
+- 影响面: `packages/bizsim-pack/src/client/studio-styles.mjs`, `packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`, `packages/bizsim-pack/src/client/dictionaries-zh.mjs`, `packages/bizsim-pack/src/client/dictionaries-en.mjs`, `packages/bizsim-pack/src/client/primitives.mjs`, `packages/bizsim-pack/src/client/dsh-primitives.mjs`, `packages/bizsim-pack/client/client.js`, `probes/e2e/dom-replay.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-577-narrow-doc-actions-offscreen.md`, `_backlog/bugs/BUG-578-ask-fold-focus-loss-and-escape.md`
 - 验收面: L2
 - 证据等级: deterministic test
 - 失败类: CSS horizontal viewport clipping / React key-swap focus drop

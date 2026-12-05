@@ -62,26 +62,53 @@ test('evaluateComposerGeometry rejects collapsed card and missing pace menu', ()
   assert.ok(collapsed.problems.some((p) => /pace menu did not mount/i.test(p)), JSON.stringify(collapsed.problems));
 });
 
-test('evaluateDocActionsGeometry passes wrapped 390px split doc-actions and catches offscreen clipping', () => {
-  const pass = evaluateDocActionsGeometry({
+test('evaluateDocActionsGeometry passes narrow 390px compact menu + desktop inline header and catches vertical wrap/truncation/offscreen clipping', () => {
+  const passCompact = evaluateDocActionsGeometry({
     viewportWidth: 390,
-    header: { clientWidth: 195, scrollWidth: 195, right: 207 },
+    minButtons: 1,
+    header: { clientWidth: 195, scrollWidth: 195, top: 8, bottom: 46, right: 207 },
     buttons: [
-      { label: 'Brief', left: 95, right: 142, top: 10, bottom: 32, width: 47, height: 22 },
-      { label: 'One-pager', left: 95, right: 170, top: 34, bottom: 56, width: 75, height: 22 },
+      { label: 'Actions ▾', left: 112, right: 174, top: 14, bottom: 40, width: 62, height: 26, scrollWidth: 62, clientWidth: 62 },
     ],
+    menu: { left: 55, right: 207, top: 46, bottom: 110, items: 2 },
   });
-  assert.equal(pass.ok, true);
+  assert.equal(passCompact.ok, true);
 
-  const fail = evaluateDocActionsGeometry({
-    viewportWidth: 390,
-    header: { clientWidth: 195, scrollWidth: 284, right: 207 },
+  const passDesktop = evaluateDocActionsGeometry({
+    viewportWidth: 1280,
+    minButtons: 2,
+    header: { clientWidth: 400, scrollWidth: 400, top: 8, bottom: 46, right: 1260 },
     buttons: [
-      { label: 'Brief', left: 160, right: 205, top: 10, bottom: 32, width: 45, height: 22 },
-      { label: 'One-pager', left: 208, right: 280, top: 10, bottom: 32, width: 72, height: 22 },
+      { label: 'Brief', left: 1080, right: 1127, top: 14, bottom: 40, width: 47, height: 26, scrollWidth: 47, clientWidth: 47 },
+      { label: 'Copy', left: 1130, right: 1185, top: 14, bottom: 40, width: 55, height: 26, scrollWidth: 55, clientWidth: 55 },
     ],
   });
-  assert.equal(fail.ok, false);
-  assert.ok(fail.problems.some((p) => /overflows horizontally/i.test(p)), JSON.stringify(fail.problems));
-  assert.ok(fail.problems.some((p) => /clips right edge/i.test(p)), JSON.stringify(fail.problems));
+  assert.equal(passDesktop.ok, true);
+
+  const failWrapTruncate = evaluateDocActionsGeometry({
+    viewportWidth: 1280,
+    minButtons: 2,
+    header: { clientWidth: 400, scrollWidth: 400, top: 8, bottom: 46, right: 1260 },
+    buttons: [
+      { label: 'Brief', left: 1180, right: 1201, top: -1, bottom: 27, width: 21, height: 28, scrollWidth: 43, clientWidth: 17 },
+      { label: 'Copy', left: 1180, right: 1201, top: 27, bottom: 55, width: 21, height: 28, scrollWidth: 32, clientWidth: 17 },
+    ],
+  });
+  assert.equal(failWrapTruncate.ok, false);
+  assert.ok(failWrapTruncate.problems.some((p) => /overflows header top/i.test(p)), JSON.stringify(failWrapTruncate.problems));
+  assert.ok(failWrapTruncate.problems.some((p) => /overflows header bottom/i.test(p)), JSON.stringify(failWrapTruncate.problems));
+  assert.ok(failWrapTruncate.problems.some((p) => /label truncated/i.test(p)), JSON.stringify(failWrapTruncate.problems));
+
+  const failClip = evaluateDocActionsGeometry({
+    viewportWidth: 390,
+    minButtons: 2,
+    header: { clientWidth: 195, scrollWidth: 284, top: 8, bottom: 46, right: 207 },
+    buttons: [
+      { label: 'Brief', left: 160, right: 205, top: 14, bottom: 40, width: 45, height: 26, scrollWidth: 45, clientWidth: 45 },
+      { label: 'One-pager', left: 208, right: 280, top: 14, bottom: 40, width: 72, height: 26, scrollWidth: 72, clientWidth: 72 },
+    ],
+  });
+  assert.equal(failClip.ok, false);
+  assert.ok(failClip.problems.some((p) => /overflows horizontally/i.test(p)), JSON.stringify(failClip.problems));
+  assert.ok(failClip.problems.some((p) => /clips right edge/i.test(p)), JSON.stringify(failClip.problems));
 });

@@ -424,6 +424,8 @@ export var ZH = Object.assign({
       'quickstart.prompt.expansion': '请基于我的商业计划（可直接在此补充或粘贴 BP），做一次新市场扩张可行性与现金流护栏推演。',
       'quickstart.prompt.pricing': '请评估当前产品的定价梯度、获客成本回收周期（CAC/LTV）与毛利敏感性，找出最可能改变决策的关键假设。',
       'quickstart.prompt.channel': '请模拟从直销转向渠道合伙后的现金流承压情况、关键违约风险与红队翻盘条件。',
+      'docActions.menu': '操作 ▾',
+      'docActions.menuTitle': '文档操作菜单',
       'docActions.backToBrief': '简报',
       'docActions.backToBriefTitle': '回到决策简报',
       'docActions.copyFinal': '一页纸',

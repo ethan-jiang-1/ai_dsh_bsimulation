@@ -22,8 +22,8 @@
 
 ## Decisions
 
-1. Allow `.bsim-doc-actions-bar` to wrap (`flex-wrap: wrap; max-width: 100%; min-width: 0; flex-shrink: 1`) and its buttons to shrink/truncate (`min-width: 0; max-width: 100%; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis`) with compact `@media (max-width: 480px)` sizing in `packages/bizsim-pack/src/client/studio-styles.mjs`, and verify pixel bounds live in Chrome via `evaluateDocActionsGeometry` in `probes/e2e/dom-replay.mjs`.
-2. Unify `'more'`/`'less'` into a single `key: 'ask-fold'` `<DshButton buttonRef={toggleRef}>` in `packages/bizsim-pack/src/client/primitives.mjs`, forward `onKeyDown` in `packages/bizsim-pack/src/client/dsh-primitives.mjs`, and handle `Escape` when expanded to collapse and invoke `toggleRef.current.focus()`.
+1. Preserve single-line `flex-shrink: 0; flex-wrap: nowrap;` on `.bsim-doc-actions-bar` at desktop widths (`> 480px` and header `>= 300px`) in `packages/bizsim-pack/src/client/studio-styles.mjs` so `PathLabel` (`flex: 1 1 auto`) shrinks cleanly without crushing or wrapping inside the 38px header; in narrow viewports (`<= 480px`) or headers (`< 300px` via `ResizeObserver`), fold multi-action `CaseDocActions` (`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`) into one compact `DshButton` (`docActions.menu`, ~50px) with `DshMenuSurface`, adaptive `--start`/`--end` edge flip, `usePopoverDismiss`, and `Escape` refocus.
+2. Unify `'more'`/`'less'` into a single `key: 'ask-fold'` `<DshButton buttonRef={toggleRef}>` in `packages/bizsim-pack/src/client/primitives.mjs`, forward `onKeyDown` and `role` in `packages/bizsim-pack/src/client/dsh-primitives.mjs`, and handle `Escape` when expanded to collapse and invoke `toggleRef.current.focus()`.
 
 ## Alternatives
 

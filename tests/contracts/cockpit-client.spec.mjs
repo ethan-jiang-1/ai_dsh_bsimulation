@@ -3780,37 +3780,76 @@ test('390px split document actions stay inside the viewport', async () => {
   const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
   const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
   const barRule = /\.bsim-doc-actions-bar\s*\{[^}]*\}/.exec(STUDIO_CSS)?.[0] ?? '';
-  const btnRule = /\.bsim-doc-actions-bar\s+button\s*\{[^}]*\}/.exec(STUDIO_CSS)?.[0] ?? '';
-  assert.match(barRule, /flex-wrap:\s*wrap/, 'doc-actions bar must wrap instead of overflowing 390px split panes');
-  assert.doesNotMatch(barRule, /flex-shrink:\s*0\b/, 'doc-actions bar must shrink inside narrow split headers');
-  assert.match(barRule, /max-width:\s*100%/, 'doc-actions bar must bound max-width to 100%');
-  assert.match(barRule, /min-width:\s*0\b/, 'doc-actions bar must allow min-width: 0 flex shrinking');
-  assert.doesNotMatch(btnRule, /flex-shrink:\s*0\b/, 'doc-actions buttons must not refuse shrinking in narrow split panes');
-  assert.match(STUDIO_CSS, /@(?:media|container)\s*\(max-width:\s*480px\)[^{]*\{[^}]*\.bsim-doc-actions-bar/, 'narrow <=480px responsive rule must compact .bsim-doc-actions-bar');
-  setReact(hookedReact);
+  assert.match(barRule, /flex-shrink:\s*0\b/, 'desktop doc-actions bar must stay flex-shrink: 0 alongside PathLabel (1 1 auto)');
+  assert.match(barRule, /flex-wrap:\s*nowrap/, 'doc-actions bar stays single-row within DSH 38px header');
+  assert.match(STUDIO_CSS, /\.bsim-doc-actions-menu\s*\{[^}]*right:\s*0/, 'compact doc-actions menu anchors cleanly right: 0');
+
+  const runtimeNarrow = hooksRuntime();
+  const prevWindow = globalThis.window;
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
   try {
-    const rendered = JSON.stringify(CaseDocActions({
+    globalThis.window = { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} };
+    setReact(runtimeNarrow.React);
+    const props = {
       t: (k) => k,
       absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
       sidebarRight: { openTab: () => {} },
-    }));
-    assert.match(rendered, /bsim-doc-actions-bar/, 'CaseDocActions renders with bsim-doc-actions-bar class');
+    };
+    const collapsed = await settle(runtimeNarrow, CaseDocActions, props);
+    const trigger = findAll(collapsed, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
+    assert.ok(trigger, 'at 390px FINAL.md doc-actions folds into one compact menu trigger instead of overflowing');
+    assert.equal(trigger.props['aria-haspopup'], 'menu');
+    assert.equal(trigger.props['aria-expanded'], false);
+
+    let focusCalls = 0;
+    trigger.props.buttonRef.current = { focus: () => { focusCalls += 1; } };
+    trigger.props.onClick();
+    const opened = await settle(runtimeNarrow, CaseDocActions, props);
+    const items = findAll(opened, (n) => n.props && n.props.role === 'menuitem');
+    assert.equal(items.length, 2, 'compact doc-actions menu exposes both Brief and Copy menu items');
+
+    let prevented = false;
+    let stopped = false;
+    opened.props.onKeyDown({ key: 'Escape', preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
+    assert.equal(prevented && stopped, true, 'Escape stops propagation and closes compact doc-actions menu');
+    assert.ok(focusCalls >= 1, 'Escape returns focus to trigger');
   } finally {
+    runtimeNarrow.dispose();
+    globalThis.window = prevWindow;
+    setReact(hookedReact);
+  }
+
+  // Desktop (>480px) renders inline without compact folding
+  const runtimeDesktop = hooksRuntime();
+  try {
+    globalThis.window = { innerWidth: 1280, addEventListener: () => {}, removeEventListener: () => {} };
+    setReact(runtimeDesktop.React);
+    const desktopTree = await settle(runtimeDesktop, CaseDocActions, {
+      t: (k) => k,
+      absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    });
+    const desktopTrigger = findAll(desktopTree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
+    assert.equal(desktopTrigger, undefined, 'desktop width keeps inline doc-action buttons unfolded');
+  } finally {
+    runtimeDesktop.dispose();
+    globalThis.window = prevWindow;
     setReact(hookedReact);
   }
 });
 
 test('ask fold keeps focus on the replacement control and closes on Escape', async () => {
   const { AskOptions } = await import('../../packages/bizsim-pack/src/client/primitives.mjs');
+  const { DshButton, PRIMITIVES, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
   const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
   const runtime = hooksRuntime();
   setReact(runtime.React);
-  const expand = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (Array.isArray(el)) return el.map(expand);
-    if (typeof el.type === 'function') return expand(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-    return { ...el, kids: (el.kids ?? []).map(expand) };
-  };
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
@@ -3828,7 +3867,20 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
     ],
   };
   const t = (k) => k;
+  const origPrimitives = PRIMITIVES;
   try {
+    // Verify DshButton forwards onKeyDown in both HostButton and fallback button modes
+    const keySpy = () => {};
+    setDshPrimitives(null);
+    const fallbackEl = DshButton({ onKeyDown: keySpy }, 'btn');
+    assert.equal(fallbackEl.props.onKeyDown, keySpy, 'fallback DshButton forwards onKeyDown');
+    const HostButton = () => null;
+    HostButton.$$typeof = Symbol.for('react.element');
+    setDshPrimitives({ Button: HostButton });
+    const hostEl = DshButton({ onKeyDown: keySpy }, 'btn');
+    assert.equal(hostEl.props.onKeyDown, keySpy, 'HostButton DshButton forwards onKeyDown');
+    setDshPrimitives(origPrimitives);
+
     const collapsedRaw = await settle(runtime, AskOptions, { t, ask });
     const collapsedToggle = findAll(collapsedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
     assert.ok(collapsedToggle, 'collapsed AskOptions renders toggle button');
@@ -3846,16 +3898,23 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
     assert.equal(expandedToggle.props.key ?? expandedToggle.key, collapsedToggle.props.key ?? collapsedToggle.key, 'expanded toggle must keep the same React key so DOM focus is never dropped to body');
 
     let prevented = false;
+    let stopped = false;
     const container = expandedRaw;
     assert.equal(typeof container.props?.onKeyDown, 'function', 'expanded AskOptions exposes Escape handler');
-    container.props.onKeyDown({ key: 'Escape', preventDefault: () => { prevented = true; }, stopPropagation: () => {} });
+    container.props.onKeyDown({
+      key: 'Escape',
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; },
+    });
     assert.equal(prevented, true, 'Escape calls preventDefault when collapsing');
+    assert.equal(stopped, true, 'Escape calls stopPropagation when collapsing');
     assert.ok(focusedCount >= 1, 'collapsing via Escape returns focus to toggle button');
 
     const recollapsedRaw = await settle(runtime, AskOptions, { t, ask });
     const recollapsedToggle = findAll(recollapsedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
     assert.equal(recollapsedToggle.props['aria-expanded'], false, 'Escape collapses expanded AskOptions');
   } finally {
+    setDshPrimitives(origPrimitives);
     runtime.dispose();
     setReact(hookedReact);
   }

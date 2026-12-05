@@ -460,7 +460,7 @@ async function settingsReplay({ css, expected, renderView }) {
  * horizontal overflow on `.bsim-studio` / `.bsim-sens-row` and no fabricated
  * SVG tornado bar for multi-number prose).
  */
-async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, renderView }) {
+async function studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) {
   const proseBrief = {
     ...projection.brief,
     change: [
@@ -512,7 +512,20 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, re
   });
   const surface = CockpitShell({ kind: 'decision', wide: true, children: node });
   const markup = renderToStaticMarkup(surface);
-  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body><div id="pane" style="width:505px;box-sizing:border-box;">${markup}</div><script>
+  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
+  const docActionsMarkup = renderToStaticMarkup(
+    React.createElement(CaseDocActions, {
+      t,
+      absolutePath: '/fixture/workspaces/acme-series-a/deep/nested/project/runs/case-acme-2026/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    }),
+  );
+  const headerCss = `
+.dsh-desktop-doc-header { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; box-sizing: border-box; height: 38px; padding: 0 6px 0 16px; width: 400px; overflow: hidden; border: 1px solid var(--dsw-alias-border-l3); margin-top: 8px; }
+.dsh-doc-title { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; font-size: 12px; white-space: nowrap; margin-right: 12px; }
+.dsh-host-tool { flex: none; padding: 2px 6px; font-size: 12px; }
+`;
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}${headerCss}</style></head><body><div id="pane" style="width:505px;box-sizing:border-box;">${markup}<div class="dsh-desktop-doc-header"><div class="dsh-doc-title">/fixture/workspaces/acme-series-a/deep/nested/project/runs/case-acme-2026/deliverables/FINAL.md</div><div style="display:contents">${docActionsMarkup}</div><button type="button" class="dsh-host-tool">⋯</button></div></div><script>
 (function () {
   var pageErrors = [];
   window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
@@ -526,7 +539,18 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, re
       overflows.push(el.className + ':' + el.clientWidth + '/' + el.scrollWidth);
     }
   }
+  var dh = document.querySelector('.dsh-desktop-doc-header');
+  var dhr = dh ? dh.getBoundingClientRect() : null;
+  var dhBtns = Array.from(document.querySelectorAll('.bsim-doc-actions-bar button')).map(function (el) {
+    var r = el.getBoundingClientRect();
+    return { label: (el.textContent || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+  });
   var svgs = pane ? pane.querySelectorAll('.bsim-sens-row svg').length : -1;
+  document.body.setAttribute('data-desktop-doc-header', JSON.stringify({
+    header: dh ? { clientWidth: dh.clientWidth, scrollWidth: dh.scrollWidth, top: dhr.top, bottom: dhr.bottom, right: dhr.right } : null,
+    buttons: dhBtns,
+    viewportWidth: window.innerWidth,
+  }));
   document.body.setAttribute('data-studio-overflows', overflows.join('|'));
   document.body.setAttribute('data-studio-sens-svgs', String(svgs));
   document.body.setAttribute('data-page-errors', pageErrors.join('|'));
@@ -549,11 +573,19 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, re
   const overflowAttr = /data-studio-overflows="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
   const svgCountAttr = /data-studio-sens-svgs="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
   const pageErrorsAttr = /data-page-errors="([^"]*)"/.exec(dom)?.[1] ?? 'missing-attr';
+  const desktopDocAttr = /data-desktop-doc-header="([^"]*)"/.exec(dom)?.[1] ?? null;
+  const desktopDocParsed = desktopDocAttr
+    ? JSON.parse(desktopDocAttr.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'))
+    : null;
+  const desktopDocGeom = desktopDocParsed
+    ? evaluateDocActionsGeometry({ ...desktopDocParsed, minButtons: 2 })
+    : { ok: false, problems: ['missing desktop doc header telemetry'] };
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
     studioMounted: dom.includes('bsim-studio'),
     zeroHorizontalOverflow: overflowAttr === '',
+    desktopDocHeaderClean: desktopDocGeom.ok,
     onlyScalarSensSvg: svgCountAttr === '1',
     noPageErrors: pageErrorsAttr === '' && view.exceptions.length === 0,
     noUndefined: !/undefined|\[object Object\]|NaN/.test(dom),
@@ -563,6 +595,7 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, t, projection, re
       ok: Object.values(checks).every(Boolean),
       locale: active,
       overflows: overflowAttr,
+      desktopDocProblems: desktopDocGeom.problems,
       sensSvgs: svgCountAttr,
       html: path.relative(ROOT, htmlFile),
       screenshot: path.relative(ROOT, png),
@@ -621,7 +654,7 @@ export function evaluateComposerGeometry({ card, buttons = [], menu = null, view
  * headers (BUG-577): verifies header overflow-freedom and that every doc-action
  * button stays within the split header & viewport bounds without clipping.
  */
-export function evaluateDocActionsGeometry({ header, buttons = [], viewportWidth = 390 } = {}) {
+export function evaluateDocActionsGeometry({ header, buttons = [], minButtons = 1, menu = null, viewportWidth = 390 } = {}) {
   const problems = [];
   if (!header || typeof header.clientWidth !== 'number' || typeof header.scrollWidth !== 'number') {
     problems.push('missing split doc header dimensions');
@@ -631,8 +664,8 @@ export function evaluateDocActionsGeometry({ header, buttons = [], viewportWidth
     problems.push(`split doc header overflows horizontally: scrollWidth=${header.scrollWidth} > clientWidth=${header.clientWidth}`);
   }
   const boundRight = header && typeof header.right === 'number' ? Math.min(viewportWidth, header.right) : viewportWidth;
-  if (buttons.length < 2) {
-    problems.push(`expected >= 2 doc action buttons for FINAL.md, got ${buttons.length}`);
+  if (buttons.length < minButtons) {
+    problems.push(`expected >= ${minButtons} doc action buttons, got ${buttons.length}`);
   }
   for (let i = 0; i < buttons.length; i += 1) {
     const b = buttons[i];
@@ -643,6 +676,24 @@ export function evaluateDocActionsGeometry({ header, buttons = [], viewportWidth
     if (b.left < -1) problems.push(`doc action "${b.label || i}" clips left edge: left=${b.left}`);
     if (b.right > boundRight + 1) {
       problems.push(`doc action "${b.label || i}" clips right edge: right=${b.right} > boundRight=${boundRight}`);
+    }
+    if (typeof header?.top === 'number' && b.top < header.top - 1) {
+      problems.push(`doc action "${b.label || i}" overflows header top: top=${b.top} < headerTop=${header.top}`);
+    }
+    if (typeof header?.bottom === 'number' && b.bottom > header.bottom + 1) {
+      problems.push(`doc action "${b.label || i}" overflows header bottom: bottom=${b.bottom} > headerBottom=${header.bottom}`);
+    }
+    if (typeof b.scrollWidth === 'number' && typeof b.clientWidth === 'number' && b.scrollWidth > b.clientWidth + 1) {
+      problems.push(`doc action "${b.label || i}" label truncated: scrollWidth=${b.scrollWidth} > clientWidth=${b.clientWidth}`);
+    }
+  }
+  if (menu) {
+    if (menu.left < -1) problems.push(`doc actions menu clips left viewport: left=${menu.left}`);
+    if (menu.right > viewportWidth + 1) {
+      problems.push(`doc actions menu clips right viewport: right=${menu.right} > viewportWidth=${viewportWidth}`);
+    }
+    if ((menu.items || 0) < 2) {
+      problems.push(`expected >= 2 doc actions in menu, got ${menu.items || 0}`);
     }
   }
   return { ok: problems.length === 0, problems };
@@ -663,8 +714,8 @@ async function composerNarrow390Replay({ css, renderView }) {
 [data-composer-card] { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px; background: var(--dsw-alias-bg-layer-1); }
 .dsh-tools-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; }
 .dsh-native-btn { white-space: nowrap; flex-shrink: 0; padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; font-size: 12px; }
-.dsh-split-doc-header { display: flex; align-items: center; gap: 4px; width: 195px; max-width: 100%; box-sizing: border-box; overflow-x: hidden; margin-top: 12px; border: 1px solid var(--dsw-alias-border-l2); padding: 4px 6px; }
-.dsh-doc-title { min-width: 36px; flex: 1 1 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.dsh-split-doc-header { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 38px; width: 195px; max-width: 100%; box-sizing: border-box; margin-top: 12px; border: 1px solid var(--dsw-alias-border-l2); padding: 0 6px 0 16px; }
+.dsh-doc-title { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; margin-right: 12px; font-size: 12px; }
 </style></head><body>
 <div class="dsh-shell-390">
   <div data-composer-card>
@@ -676,7 +727,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     </div>
   </div>
   <div class="dsh-split-doc-header">
-    <span class="dsh-doc-title">deliverables/FINAL.md</span>
+    <span class="dsh-doc-title">/fixture/workspaces/acme-series-a/deep/nested/project/runs/case-acme-2026/deliverables/FINAL.md</span>
     <div data-slot="sidebar.right.tab.document.actions" id="slot-doc-actions" style="display:contents"></div>
     <button type="button" class="dsh-native-btn">⋯</button>
   </div>
@@ -771,7 +822,16 @@ async function composerNarrow390Replay({ css, renderView }) {
       document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'pace toggle missing', pageErrors: pageErrors }));
       return;
     }
+    var docHeader = document.querySelector('.dsh-split-doc-header');
+    var docHeaderRect = docHeader ? docHeader.getBoundingClientRect() : null;
+    var docButtons = Array.from(document.querySelectorAll('.bsim-doc-actions-bar > button')).map(function (el) {
+      var r = el.getBoundingClientRect();
+      return { label: (el.textContent || el.getAttribute('aria-label') || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    });
+    var closedDocHeader = docHeader ? { clientWidth: docHeader.clientWidth, scrollWidth: docHeader.scrollWidth, top: docHeaderRect.top, bottom: docHeaderRect.bottom, right: docHeaderRect.right } : null;
     toggle.click();
+    var docTrigger = document.querySelector('.bsim-doc-actions-trigger');
+    if (docTrigger) docTrigger.click();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         var card = document.querySelector('[data-composer-card]');
@@ -782,19 +842,17 @@ async function composerNarrow390Replay({ css, renderView }) {
         });
         var menuEl = document.querySelector('.bsim-pace-menu');
         var mr = menuEl ? menuEl.getBoundingClientRect() : null;
-        var docHeader = document.querySelector('.dsh-split-doc-header');
-        var docHeaderRect = docHeader ? docHeader.getBoundingClientRect() : null;
-        var docButtons = Array.from(document.querySelectorAll('.bsim-doc-actions-bar button')).map(function (el) {
-          var r = el.getBoundingClientRect();
-          return { label: (el.textContent || el.getAttribute('aria-label') || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
-        });
+        var docMenuEl = document.querySelector('.bsim-doc-actions-menu');
+        var dmr = docMenuEl ? docMenuEl.getBoundingClientRect() : null;
+        var docMenuItems = docMenuEl ? docMenuEl.querySelectorAll('button').length : 0;
         var payload = {
           viewportWidth: window.innerWidth,
           card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
           buttons: buttons,
           menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
-          docHeader: docHeader ? { clientWidth: docHeader.clientWidth, scrollWidth: docHeader.scrollWidth, right: docHeaderRect.right } : null,
+          docHeader: closedDocHeader,
           docButtons: docButtons,
+          docMenu: dmr ? { left: dmr.left, right: dmr.right, top: dmr.top, bottom: dmr.bottom, items: docMenuItems } : null,
           dockMounted: Boolean(document.querySelector('.bsim-intake-strip')),
           importMounted: Boolean(document.querySelector('.bsim-toolbar-entry')),
           pageErrors: pageErrors,
@@ -829,7 +887,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     ? evaluateComposerGeometry(measured)
     : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
   const docGeom = measured && !measured.error
-    ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, viewportWidth: measured.viewportWidth })
+    ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, minButtons: 1, menu: measured.docMenu, viewportWidth: measured.viewportWidth })
     : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
   const allProblems = [...geom.problems, ...docGeom.problems];
   const checks = {
@@ -839,6 +897,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     importMounted: Boolean(measured && measured.importMounted),
     toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
     menuMeasured: Boolean(measured && measured.menu),
+    docMenuMeasured: Boolean(measured && measured.docMenu && measured.docMenu.items >= 2),
     geometryClean: geom.ok,
     docActionsClean: docGeom.ok,
     noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
@@ -903,7 +962,7 @@ async function run() {
   const { docView, settings, studioNarrow, composerNarrow390 } = await withChromeSession(async ({ renderView }) => {
     const docView = await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 });
     const settings = await settingsReplay({ css, expected, renderView });
-    const studioNarrow = await studioNarrowReplay({ css, renderToStaticMarkup, t, projection, renderView });
+    const studioNarrow = await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView });
     const composerNarrow390 = await composerNarrow390Replay({ css, renderView });
     return { docView, settings, studioNarrow, composerNarrow390 };
   });
