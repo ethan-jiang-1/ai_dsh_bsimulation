@@ -140,6 +140,7 @@ pnpm dev:gui --workspace ~/my-project
 pnpm dev:gui --verify           # + one curl of the page and /bizsim/workspace
 pnpm dev:gui --status           # pid/port/url, no side effects
 pnpm dev:gui --stop
+pnpm dev:gui --reap-ghosts      # safely clean verified same-home ghost session.lock holders before start/stop
 pnpm dev:gui --source            # force the tsx CLI (parity/debug)
 pnpm dev:gui --dsh-bin dsh --verify   # fresh clone without vendor Web build
 pnpm dev:gui --check             # readiness only; no server
@@ -148,7 +149,13 @@ pnpm dev:gui --check             # readiness only; no server
 It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
 prints the token URL. A healthy recorded server is reused as-is, so the launcher
 never starts a second host on the dev home and the URL stays stable; `--restart`
-replaces it. A cold start picks the first free port from 3132, waits for the
+replaces it. When `ps` is restricted by a caller sandbox (`EPERM`), `tools/dev/lib/dev-instance.mjs`
+falls back to `lsof` open-handle attribution inside `runtime/harness-home` before
+reusing or stopping a recorded server, and refuses to signal any PID whose port ownership
+cannot be safely verified. Before spawning a new server, `gui.sh` also checks
+`runtime/harness-home/sessions/**/session.lock` for active ghost holders outside
+`runtime/gui.state` and blocks fail-loud with PID/lock diagnostics unless `--reap-ghosts`
+is passed. A cold start picks the first free port from 3132, waits for the
 URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
 present) with `BSIM_WORKSPACE` set (defaulting to the gitignored
 `runtime/default-bsim-workspace` so dev runs do not pollute the repository root

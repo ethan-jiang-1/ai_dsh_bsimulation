@@ -40,12 +40,13 @@ function freePort() {
  */
 function freshRoot() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fresh-gui-'));
-  fs.mkdirSync(path.join(temp, 'tools/dev'), { recursive: true });
+  fs.mkdirSync(path.join(temp, 'tools/dev/lib'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'vendor/dsh/apps/cli/src'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'packages/bizsim-pack'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'project'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'tools/dev/gui.sh'), path.join(temp, 'tools/dev/gui.sh'));
   fs.copyFileSync(path.join(ROOT, 'tools/dev/env.sh'), path.join(temp, 'tools/dev/env.sh'));
+  fs.copyFileSync(path.join(ROOT, 'tools/dev/lib/dev-instance.mjs'), path.join(temp, 'tools/dev/lib/dev-instance.mjs'));
   fs.chmodSync(path.join(temp, 'tools/dev/gui.sh'), 0o755);
   fs.writeFileSync(path.join(temp, 'vendor/dsh/apps/cli/src/bin.ts'), '// fresh-clone placeholder\n');
   fs.writeFileSync(path.join(temp, 'packages/bizsim-pack/package.json'), '{"name":"dsh-bizsim-pack"}\n');

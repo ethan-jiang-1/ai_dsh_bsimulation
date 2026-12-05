@@ -29,6 +29,7 @@
 #                        (default: runtime/dev-permission-mode if present, else workspace-write)
 #     --check            print launch readiness; do not start
 #     --no-reuse         start a fresh server even if the recorded one is healthy
+#     --reap-ghosts      terminate verified same-home ghost session.lock holders before start/stop
 #     --verify           curl the page and /bizsim/workspace after start/reuse
 #     --json             one JSON object on stdout (status/url/port/pid/workspace/mode)
 #     -h, --help
@@ -57,6 +58,7 @@ port=""
 workspace="$ROOT/runtime/default-bsim-workspace"
 workspace_set=0
 reuse=1
+reap_ghosts=0
 verify=0
 json=0
 overlays=0
@@ -65,6 +67,7 @@ force_source=0
 cli_mode=""
 dsh_bin=""
 WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
+DEV_INSTANCE="$ROOT/tools/dev/lib/dev-instance.mjs"
 
 say() { printf 'tools/dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
@@ -85,6 +88,7 @@ while [ $# -gt 0 ]; do
     --dsh-bin) [ $# -ge 2 ] || die "--dsh-bin needs a value"; dsh_bin="$2"; shift 2 ;;
     --permission-mode) [ $# -ge 2 ] || die "--permission-mode needs a value"; permission_mode="$2"; shift 2 ;;
     --no-reuse) reuse=0; shift ;;
+    --reap-ghosts) reap_ghosts=1; shift ;;
     --verify) verify=1; shift ;;
     --json) json=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -156,6 +160,7 @@ if [ "$force_source" = "1" ] && [ -n "$dsh_bin" ]; then
 fi
 
 [ -f "$ROOT/tools/dev/env.sh" ] || die "missing tools/dev/env.sh"
+[ -f "$DEV_INSTANCE" ] || die "missing tools/dev/lib/dev-instance.mjs"
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
@@ -359,37 +364,71 @@ url_port_matches() {
   [ -n "$found" ] && [ "$found" = "$expected_port" ]
 }
 
+PID_PORT_OWNED=0
+PID_PORT_SAFE_TO_SIGNAL=0
+PID_PORT_REASON=""
+PID_PORT_ATTRIBUTED_PIDS=""
+
 pid_owns_port() {
-  local target_pid="$1" target_port="$2" listeners="" lpid="" pgid="" cur="" hops=0
-  case "$target_pid" in
-    ''|*[!0-9]*) return 1 ;;
-  esac
-  case "$target_port" in
-    ''|*[!0-9]*) return 1 ;;
-  esac
-  [ "$target_pid" -gt 1 ] || return 1
-  [ "$target_port" -ge 1 ] && [ "$target_port" -le 65535 ] && [ "$target_port" -ne 3080 ] || return 1
-  kill -0 "$target_pid" 2>/dev/null || return 1
-  if command -v lsof >/dev/null 2>&1; then
-    listeners="$(lsof -nP -iTCP:"$target_port" -sTCP:LISTEN -t 2>/dev/null || true)"
-  elif command -v ss >/dev/null 2>&1; then
-    listeners="$(ss -ltnp "sport = :$target_port" 2>/dev/null | grep -o 'pid=[0-9][0-9]*' | sed 's/^pid=//' || true)"
-  else
+  local target_pid="$1" target_port="$2" out="" rc=0
+  PID_PORT_OWNED=0
+  PID_PORT_SAFE_TO_SIGNAL=0
+  PID_PORT_REASON=""
+  PID_PORT_ATTRIBUTED_PIDS=""
+  out="$(node "$DEV_INSTANCE" check-port \
+    --pid "$target_pid" \
+    --port "$target_port" \
+    --home "$DSH_HOME" \
+    --repo-root "$ROOT" \
+    --url "${GUI_URL:-}" \
+    --flat 2>/dev/null)" || rc=$?
+  if [ -n "$out" ]; then
+    IFS='|' read -r PID_PORT_OWNED PID_PORT_SAFE_TO_SIGNAL PID_PORT_REASON PID_PORT_ATTRIBUTED_PIDS <<<"$out"
+  fi
+  [ "$PID_PORT_OWNED" = "1" ] && [ "$rc" -eq 0 ]
+}
+
+check_ghost_locks() {
+  local args=(check-locks --home "$DSH_HOME" --state "$STATE" --repo-root "$ROOT")
+  local out="" rc=0
+  if [ "$reap_ghosts" = "1" ]; then
+    args+=(--reap)
+  fi
+  out="$(node "$DEV_INSTANCE" "${args[@]}" 2>&1)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    node -e '
+      let data = {};
+      try { data = JSON.parse(process.argv[1]); } catch { process.exit(1); }
+      if (Array.isArray(data.reaped) && data.reaped.length > 0) {
+        const pids = data.reaped.map((r) => `${r.pid}(${r.signal})`).join(", ");
+        process.stderr.write(`tools/dev/gui.sh: reaped ghost session.lock holder(s): ${pids}\n`);
+      }
+      if (Array.isArray(data.refused) && data.refused.length > 0) {
+        for (const r of data.refused) {
+          process.stderr.write(`tools/dev/gui.sh: refused to reap pid ${r.pid}: ${r.reason}\n`);
+        }
+      }
+      if (data.degraded && Array.isArray(data.degradedReasons) && data.degradedReasons.length > 0) {
+        process.stderr.write(`tools/dev/gui.sh: warning: lock/process scan degraded (${data.degradedReasons.join(", ")})\n`);
+      }
+    ' "$out" || true
     return 0
   fi
-  [ -n "$listeners" ] || return 1
-  for lpid in $listeners; do
-    if [ "$lpid" = "$target_pid" ]; then return 0; fi
-    pgid="$(ps -o pgid= -p "$lpid" 2>/dev/null | tr -d '[:space:]')"
-    if [ -n "$pgid" ] && [ "$pgid" = "$target_pid" ]; then return 0; fi
-    cur="$lpid"
-    hops=0
-    while [ "$hops" -lt 8 ] && [ -n "$cur" ] && [ "$cur" != "1" ] && [ "$cur" != "0" ]; do
-      cur="$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d '[:space:]')"
-      if [ "$cur" = "$target_pid" ]; then return 0; fi
-      hops=$((hops + 1))
-    done
-  done
+  if [ "$rc" -eq 3 ]; then
+    node -e '
+      let data = {};
+      try { data = JSON.parse(process.argv[1]); } catch { process.exit(1); }
+      const conflicts = data.locks?.conflicts ?? data.remainingContention ?? [];
+      process.stderr.write("tools/dev/gui.sh: refusing to start: active ghost session.lock holder(s) in isolated DSH_HOME\n");
+      for (const c of conflicts) {
+        const holders = (c.holders ?? []).map((h) => `pid=${h.pid} cmd=${h.command} ports=${(h.ports ?? []).join(",") || "none"}`).join("; ");
+        process.stderr.write(`  - ${c.path} -> ${holders}\n`);
+      }
+      process.stderr.write("tools/dev/gui.sh: re-run with --reap-ghosts or stop the listed PID(s) first\n");
+    ' "$out" || say "ghost session.lock contention detected (exit $rc)"
+    return 1
+  fi
+  say "lock inspection failed ($rc): $out"
   return 1
 }
 
@@ -590,6 +629,7 @@ start_server() {
   if [ -z "$dsh_bin" ] && [ ! -f "$ROOT/vendor/dsh/apps/cli/src/bin.ts" ]; then
     die "vendor/dsh is not initialized (git submodule update --init --recursive), or pass --dsh-bin <installed-dsh>"
   fi
+  check_ghost_locks || exit 1
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
   if [ -n "$caller_sandbox" ]; then
     say "warning: this shell is sandboxed, so the host inherits it: the host can only write where this shell can"
@@ -658,6 +698,7 @@ start_server() {
     i=$((i + 1))
   done
   if [ -z "$url" ]; then
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     tail -n 20 "$LOG" >&2 2>/dev/null
     die "timed out waiting for the token URL (60s); see $LOG"
   fi
@@ -704,17 +745,23 @@ status_gui() {
 }
 
 stop_gui() {
-  local pid i
+  local pid i extra_pid
   if ! read_state; then
     rm -f "$STATE"
     say "no recorded dev GUI"
+    if [ "$reap_ghosts" = "1" ]; then
+      check_ghost_locks || return 1
+    fi
     return 0
   fi
   pid="$GUI_PID"
   if kill -0 "$pid" 2>/dev/null; then
-    if ! pid_owns_port "$pid" "$GUI_PORT"; then
-      rm -f "$STATE"
-      say "recorded pid $pid does not own port $GUI_PORT; refusing to signal unrelated process"
+    pid_owns_port "$pid" "$GUI_PORT" || true
+    if [ "$PID_PORT_SAFE_TO_SIGNAL" != "1" ]; then
+      if [ "$PID_PORT_OWNED" != "1" ]; then
+        rm -f "$STATE"
+      fi
+      say "recorded pid $pid does not own port $GUI_PORT (${PID_PORT_REASON:-unverified}); refusing to signal unrelated process"
       return 0
     fi
     if [ "${GUI_GROUP:-0}" = "1" ]; then
@@ -722,6 +769,11 @@ stop_gui() {
     else
       kill -TERM "$pid" 2>/dev/null
     fi
+    for extra_pid in $PID_PORT_ATTRIBUTED_PIDS; do
+      if [ "$extra_pid" != "$pid" ] && kill -0 "$extra_pid" 2>/dev/null; then
+        kill -TERM "$extra_pid" 2>/dev/null || true
+      fi
+    done
     i=0
     while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.25; i=$((i + 1)); done
     if kill -0 "$pid" 2>/dev/null; then
@@ -731,9 +783,17 @@ stop_gui() {
         kill -KILL "$pid" 2>/dev/null
       fi
     fi
+    for extra_pid in $PID_PORT_ATTRIBUTED_PIDS; do
+      if [ "$extra_pid" != "$pid" ] && kill -0 "$extra_pid" 2>/dev/null; then
+        kill -KILL "$extra_pid" 2>/dev/null || true
+      fi
+    done
   fi
   rm -f "$STATE"
   say "stopped dev GUI pid $pid"
+  if [ "$reap_ghosts" = "1" ]; then
+    check_ghost_locks || return 1
+  fi
 }
 
 case "$action" in
