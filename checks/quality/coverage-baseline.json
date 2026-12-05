@@ -96,7 +96,7 @@
       "maxUncovered": 11
     },
     "packages/bizsim-pack/src/cockpit/routes.mjs": {
-      "maxUncovered": 40
+      "maxUncovered": 15
     },
     "packages/bizsim-pack/src/cockpit/studio.mjs": {
       "maxUncovered": 2
@@ -394,7 +394,7 @@
         "maxUncovered": 9
       },
       "packages/bizsim-pack/src/client/surfaces/brief.mjs": {
-        "maxUncovered": 30
+        "maxUncovered": 15
       },
       "packages/bizsim-pack/src/client/surfaces/cases.mjs": {
         "maxUncovered": 17

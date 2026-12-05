@@ -60,7 +60,13 @@ curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3132/bizsim/projectio
 curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3132/bizsim/projection'                # 404
 ```
 
+## 本该红的检查
+
+`tests/contracts/cockpit-client.spec.mjs` 缺少对 `store` `snapshot()` 携带分类失败对象 `failure`（如 `no-run`）的断言，client 把空状态展示成 `HTTP 404` 红框。
+
 ## 修好判据
+
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: the store snapshot carries the classified failure
 
 1. 没有案件的会话切到决策/Brief/过程：显示**空状态 + 下一步**（"这个会话还没有打开案件"，
    给出到 Cases/新建的指引），**不是**错误色，**不含**任何 `HTTP <code>` 文本。

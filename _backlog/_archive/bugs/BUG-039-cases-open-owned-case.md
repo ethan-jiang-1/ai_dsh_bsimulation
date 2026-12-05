@@ -44,7 +44,13 @@ session 绑到该 run。D122 的 owner guard 正确地拒绝了这次重绑，�
 with 400 and binds nothing`；`tests/contracts/cockpit-client.test.mjs ::
 opening an owned case asks the host for a view, not a rebind`（修复后）。
 
+## 本该红的检查
+
+`tests/contracts/cockpit-client.spec.mjs` 未覆盖 `openCase` 对已绑定 `session === 'linked'` 案件必须发 `mode: 'view'` 而非 rebind 的契约。
+
 ## 修好判据
+
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: opening an owned case asks the host for a view, not a rebind
 
 - `POST /bizsim/session/enter` 接受 `mode: view`：把 live session 的 working
   directory 指到 run，供 projection 读取；不改变 `state.session_id`，不调用

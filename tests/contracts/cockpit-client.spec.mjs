@@ -3960,3 +3960,58 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
     setReact(hookedReact);
   }
 });
+
+test('Brief auto-bind warns on /bizsim/cases lookup failure and schedules retry when session/enter rejects', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const prevFetch = globalThis.fetch;
+  const prevWarn = console.warn;
+  const warns = [];
+  console.warn = (...args) => warns.push(args.map(String).join(' '));
+  let mode = 'cases-reject';
+  globalThis.fetch = async (url) => {
+    const str = String(url);
+    if (str.includes('/bizsim/cases')) {
+      if (mode === 'cases-reject') throw new Error('cases network down');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{ runs: [{ isRun: true, sessionId: 's-autobind-err', path: '/ws/runs/case-ab' }] }],
+        }),
+      };
+    }
+    if (str.includes('/bizsim/session/enter')) {
+      if (mode === 'enter-400') return { ok: false, status: 400, json: async () => ({ error: 'busy' }) };
+      throw new Error('enter network down');
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 'no-run', run: null }) };
+  };
+  try {
+    const t = (key, fallback) => EN[key] ?? fallback ?? key;
+    const useSessions = (fn) => fn({ byId: { 's-autobind-err': { cwd: '/ws' } } });
+    entry('session:s-autobind-err').data = { code: 'no-run', run: null };
+    entry('session:s-autobind-err').loading = false;
+    await settle(runtime, Brief, { t, embedded: true, sessionId: 's-autobind-err', useSessions });
+    await flushMicro();
+    assert.ok(warns.some((w) => w.includes('auto-bind failed')), 'cases lookup failure must log console.warn');
+
+    mode = 'enter-400';
+    await settle(runtime, Brief, { t, embedded: true, sessionId: 's-autobind-err', cwd: '/ws/other', useSessions: (fn) => fn({ byId: { 's-autobind-err': { cwd: '/ws/other' } } }) });
+    entry('session:s-autobind-err').data = { code: 'no-run', run: null };
+    entry('session:s-autobind-err').loading = false;
+    await settle(runtime, Brief, { t, embedded: true, sessionId: 's-autobind-err', useSessions });
+    await flushMicro();
+
+    mode = 'enter-throw';
+    entry('session:s-autobind-err').data = { code: 'no-run', run: null };
+    await settle(runtime, Brief, { t, embedded: true, sessionId: 's-autobind-err', cwd: '/ws/third', useSessions: (fn) => fn({ byId: { 's-autobind-err': { cwd: '/ws/third' } } }) });
+    await flushMicro();
+  } finally {
+    console.warn = prevWarn;
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

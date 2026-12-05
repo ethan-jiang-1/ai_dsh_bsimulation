@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.mjs';
+import { ALLOW, MAX_PACK_LINT_ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../../checks/gates/document-only.mjs';
 import { ROOT } from '../../helpers/run.mjs';
 
 test('a table-row scan in any src/lib module is named, including Probe P4 pipe regexes', () => {
@@ -290,4 +290,12 @@ test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse
     violationsIn(guardedMultiStmtJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
     [],
   );
+});
+
+test('checkDocumentOnly enforces the monotonic MAX_PACK_LINT_ALLOW ceiling', () => {
+  assert.ok(Number.isInteger(MAX_PACK_LINT_ALLOW) && MAX_PACK_LINT_ALLOW > 0);
+  assert.equal(checkDocumentOnly(ROOT).ok, true);
+  const strict = checkDocumentOnly(ROOT, { maxPackLintAllow: 1 });
+  assert.equal(strict.ok, false);
+  assert.match(strict.errors.join('\n'), /bizsim-lint-allow count \(\d+\) exceeds ceiling 1/);
 });

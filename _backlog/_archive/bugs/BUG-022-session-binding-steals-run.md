@@ -56,7 +56,13 @@ node runtime/tmp/explore/round2-enter-session.mjs
 两个脚本都只用了临时目录与真实 run bundle；第一个走 host 的
 `session/created` + `session/event`，第二个直接调用 `enterSession`。
 
+## 本该红的检查
+
+`tests/lib/host/host-session-link.spec.mjs`、`enterSession` 与 `attachSession` 缺少既有 `session_id` 所有权守卫负控，允许第二会话抢绑已属他人的 run。
+
 ## 修好判据
+
+- 永久回归: tests/lib/host/host-session-link.spec.mjs :: a different session cannot steal a run that already has an owner
 
 - `attachSession`：若 `state.session_id` 已存在且不等于请求的 session id，拒绝并给出
   「already linked to <id>」；同 id 保持幂等。`bsim session` 也走这条 guard。

@@ -733,6 +733,13 @@ test('the parity table is required and its rows name evidence', () => {
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
   write(root, 'tools/dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
+
+  // Negative & positive control: vendor/dsh install command drift across carriers
+  write(root, 'tools/dev/README.md', readme(all));
+  write(root, 'checks/test/run.mjs', "const hint = 'pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh';\n");
+  expectError(checkDevParity(root), /checks\/test\/run\.mjs:1:.*--pm-on-fail=ignore/, 'bare vendor install');
+  write(root, 'checks/test/run.mjs', "const hint = 'CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh';\n");
+  assert.deepEqual(checkDevParity(root).errors, []);
 });
 
 test('docs-links gate scans dev and snapshots, not only the core roots', () => {

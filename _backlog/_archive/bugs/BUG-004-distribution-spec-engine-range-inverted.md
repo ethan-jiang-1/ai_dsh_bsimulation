@@ -43,7 +43,13 @@ grep -n 'D98' docs/decisions.md                            # 要求 bounded
 pnpm verify                                                # 绿：三处矛盾无人发现
 ```
 
+## 本该红的检查
+
+`tests/checks/release/tag-manifest.test.mjs` 与 `docs/spec-trace.md` 未把 `openspec/specs/platform/distribution/spec.md` 与 `engines.dsh` 有上限区间契约耦合起来。
+
 ## 修好判据
+
+- 永久回归: tests/checks/release/tag-manifest.test.mjs :: a package bin or an unbounded engine range fails
 
 - `specs/distribution/spec.md` 的 requirement 与三个 scenario 与 D98 一致（bounded
   tested range，gate 拒绝"缺上限"），并删除"拒绝上限"的 scenario。

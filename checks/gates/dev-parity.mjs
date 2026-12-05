@@ -60,5 +60,27 @@ export function checkDevParity(root) {
       }
     }
   }
+  const vendorInstallCarriers = [
+    'AGENTS.md',
+    'tools/dev/README.md',
+    'tools/dev/vendor-build.sh',
+    'docs/engineering/dev-environment.md',
+    'docs/engineering/evaluation.md',
+    'checks/test/run.mjs',
+    'checks/test/run-whole-client.mjs',
+    '.github/workflows/release-canary.yml',
+  ];
+  for (const rel of vendorInstallCarriers) {
+    const file = path.join(root, rel);
+    if (!exists(file)) continue;
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    for (let idx = 0; idx < lines.length; idx += 1) {
+      const line = lines[idx];
+      if (!/pnpm\s+--dir\s+vendor\/dsh\s+install\b/.test(line)) continue;
+      if (!line.includes('--frozen-lockfile') || !line.includes('--pm-on-fail=ignore')) {
+        errors.push(`${rel}:${idx + 1}: vendor/dsh install command must include --frozen-lockfile and --pm-on-fail=ignore`);
+      }
+    }
+  }
   return { ok: errors.length === 0, errors };
 }

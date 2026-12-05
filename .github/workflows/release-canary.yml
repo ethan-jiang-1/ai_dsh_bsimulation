@@ -36,7 +36,7 @@ jobs:
           key: vendor-build-${{ runner.os }}-${{ hashFiles('vendor/MANIFEST.json', 'tools/dev/vendor-build.sh', 'pnpm-lock.yaml') }}
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
-        run: pnpm --dir vendor/dsh install --frozen-lockfile && bash tools/dev/vendor-build.sh
+        run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh
       - run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
@@ -81,7 +81,7 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir vendor/dsh install --frozen-lockfile
+      - run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
       - name: Cache vendored DSH build artifacts
         id: vendor-build-cache
         uses: actions/cache@v4
@@ -99,27 +99,58 @@ jobs:
       - run: pnpm test:client:whole
 
   dsh-page:
-    name: real DSH page (manual, no model)
-    if: github.event_name == 'workflow_dispatch'
+    name: real DSH page (no model)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 2
+      - name: Detect UI/client/patch changes for page smoke
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE="HEAD~1"
+          fi
+          if git diff --name-only "$BASE" HEAD -- \
+            packages/bizsim-pack/src/client \
+            packages/bizsim-pack/client \
+            packages/bizsim-pack/src/cockpit \
+            packages/bizsim-pack/src/index.js \
+            packages/bizsim-pack/cordis.patch.yml \
+            packages/bizsim-pack/package.json \
+            probes/e2e/dsh-page.mjs \
+            .github/workflows/release-canary.yml | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
+        if: steps.filter.outputs.run == 'true'
         with:
           node-version: 22
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      - if: steps.filter.outputs.run == 'true'
+        run: corepack enable
+      - if: steps.filter.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
       # Test the declared floor of engines.dsh, not an arbitrary middle version:
       # a pack that mounts on a newer rc but not on its own floor has a lying
       # range. Developers exercise the current release (rc.5) in their own home;
       # see probes/e2e/README.md.
-      - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.5
-      - run: pnpm test:page:dsh
+      - if: steps.filter.outputs.run == 'true'
+        run: npm install -g @deepseek-ai/dsh@0.2.1-rc.5
+      - if: steps.filter.outputs.run == 'true'
+        run: pnpm test:page:dsh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.filter.outputs.run == 'true'
         with:
           name: dsh-page
           path: runtime/e2e/dsh-page/

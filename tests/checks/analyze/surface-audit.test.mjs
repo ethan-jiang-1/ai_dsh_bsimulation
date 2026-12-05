@@ -19,6 +19,8 @@ test('auditModelSurface inspects live surface, DSH spill/pruner primitives, and 
   assert.equal(report.dshPrimitives.spillPolicy.maxInlineTokens, 12500);
   assert.equal(report.dshPrimitives.toolResultPruner.thresholdChars, 8192);
   assert.equal(report.summary.kvCacheRiskCount, 0, `unexpected KV-cache risks: ${JSON.stringify(report.kvCacheRisks)}`);
+  assert.equal(report.summary.budgetViolationCount, 0, `unexpected surface budget violations: ${JSON.stringify(report.budgetViolations)}`);
+  assert.equal(report.summary.status, 'clean');
 
   const text = formatSurfaceAuditText(report);
   assert.match(text, /surface-audit:/);
@@ -26,7 +28,7 @@ test('auditModelSurface inspects live surface, DSH spill/pruner primitives, and 
   assert.match(text, /tool-result-pruner/);
 });
 
-test('auditModelSurface detects >4KB hotspots and KV-Cache prefix invalidation risks', async () => {
+test('auditModelSurface detects >4KB hotspots, unbudgeted surface violations, and KV-Cache prefix invalidation risks', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'surface-audit-risk-'));
   try {
     fs.mkdirSync(path.join(tmp, 'packages/bizsim-pack/presets/lead/skills/sample'), { recursive: true });
@@ -38,6 +40,7 @@ test('auditModelSurface detects >4KB hotspots and KV-Cache prefix invalidation r
     const report = await auditModelSurface(tmp);
     assert.equal(report.summary.status, 'warn');
     assert.ok(report.hotspots.some((h) => h.relPath.endsWith('SKILL.md') && h.bytes > 4096));
+    assert.ok(report.budgetViolations.some((v) => v.relPath.endsWith('SKILL.md')));
     assert.ok(report.kvCacheRisks.some((r) => r.kind === 'volatile-runtime-expression'));
     assert.ok(report.kvCacheRisks.some((r) => r.kind === 'root-agents-line-budget'));
   } finally {

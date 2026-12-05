@@ -245,7 +245,7 @@ function main() {
   if (missingVendor.length > 0) {
     fail(
       `vendor build missing (${missingVendor.join(', ')}); run:\n`
-      + '  pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh',
+      + '  CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh',
     );
     return;
   }

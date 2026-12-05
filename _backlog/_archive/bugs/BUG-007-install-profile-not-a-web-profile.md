@@ -45,7 +45,13 @@ mkdir -p /tmp/h2/profiles/bizsim && echo keep-me > /tmp/h2/profiles/bizsim/notes
 node packages/bizsim-pack/scripts/bsim/cli.mjs setup --home /tmp/h2 --profile bizsim
 ```
 
+## 本该红的检查
+
+`bsim doctor` 未断言 profile 包含 `@deepseek-ai/dsh-web-app`，且 `tests/cli/setup.e2e.mjs` 缺少非 Web profile 与非空非 profile 目录守卫负控。
+
 ## 修好判据
+
+- 永久回归: tests/cli/setup.e2e.mjs :: doctor fails a profile that carries the pack but no Web surface
 
 - `bsim doctor` 增加一条 `web-surface` 检查：profile 的 `dsh.profile.bundles` 不含
   `@deepseek-ai/dsh-web-app` 时报错并说明 `bsim start` 开不出页面。

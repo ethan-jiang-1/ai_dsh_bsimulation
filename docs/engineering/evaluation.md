@@ -15,7 +15,7 @@ remains human-owned (CHARTER §6).
 
 | Face | Proves | Owner | Evidence status | Evidence class | Minimum check |
 |---|---|---|---|---|---|
-| L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` + `pnpm test:coverage:client` hold the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
+| L0 structure | repo/pack/preset/docs structure | [checks](../../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` (single-pass; `posttest:coverage` checks both host and client) holds the per-file uncovered ledger and branch floors in `checks/quality/coverage-baseline.json` |
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../../probes/e2e/README.md) | R&D green (live model turn is a controlled observation) | controlled observation | Keyless real host: `node probes/e2e/dsh-page.mjs` (npm `dsh` on `PATH` or `--dsh-bin`; Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs`; static DOM smoke: `probes/e2e/dom-replay.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. |
 | L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` records a second isolated deployment | [release](../distribution/release.md) | R&D green | deterministic test | `pnpm verify` (`pack-install` gate: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor, and served boot payload assertion for `dsh-bizsim-pack/client.js`); `pnpm handoff` prints the four-tuple. |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../../tests/README.md) | R&D green | deterministic test | Keyless contract suites + fixture BP (`pnpm test`). |
@@ -29,7 +29,7 @@ Mutation kill-rate baseline lives in `checks/mutants/baseline.json` (`pnpm test:
 
 A fresh checkout with the pinned submodule and local pnpm store passes
 `pnpm install --frozen-lockfile` + `pnpm verify` (auto-discovers an installed `dsh` on `PATH`, or set `DSH_BIN=/path/to/dsh`) +
-`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `recorded-turn*.mjs`, and `trajectory-interrupted.spec.mjs`) or `pnpm test:client:whole` requires the vendored DSH build first (`pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
+`pnpm export-dist` without a vendored Web build. Running `pnpm test` (`spec`/`e2e` suites importing `vendor/dsh/**/lib/*.js`, including `client-modules.spec.mjs`, `dsh-bundle-composition.spec.mjs`, `dsh-plugin-lifecycle.spec.mjs`, `recorded-turn*.mjs`, and `trajectory-interrupted.spec.mjs`) or `pnpm test:client:whole` requires the vendored DSH build first (`CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh`; cached in CI by `vendor/MANIFEST.json`).
 
 | Step | Command |
 |---|---|

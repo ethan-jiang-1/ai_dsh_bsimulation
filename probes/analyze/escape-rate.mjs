@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localDate, repoRoot } from '../../checks/gates/lib.mjs';
 import { assignLane } from '../../checks/test/lanes.mjs';
-import { parseHeader, permanentRegression, section } from '../../tools/backlog/card.mjs';
+import { parseHeader, permanentRegression, permanentRegressionFiles, section } from '../../tools/backlog/card.mjs';
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 
 const DEFAULT_DAYS = 30;
@@ -60,16 +60,34 @@ function dayDiff(fromIso, toIso) {
   return Math.floor((b - a) / 86_400_000);
 }
 
-function classifyLane(regression) {
-  if (!regression) return 'untagged';
-  if (regression.direct) return 'direct';
-  const file = String(regression.file ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
-  if (!file) return 'untagged';
-  if (/\.vitest\.ts$/i.test(file)) return 'wholeClient';
-  const assigned = assignLane(file);
+const LANE_PRIORITY = ['wholeClient', 'entry', 'mutant', 'e2e', 'checks', 'spec', 'other', 'direct', 'untagged'];
+
+function classifyFileLane(file) {
+  const normalized = String(file ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+  if (!normalized) return 'untagged';
+  if (/\.vitest\.ts$/i.test(normalized)) return 'wholeClient';
+  const assigned = assignLane(normalized);
   if (assigned.lane) return assigned.lane.id;
-  if (/^checks\/mutants\//.test(file)) return 'mutant';
+  if (/^checks\/mutants\//.test(normalized)) return 'mutant';
   return 'other';
+}
+
+function classifyLane(regression, files = []) {
+  const candidates = [];
+  if (regression?.direct) candidates.push('direct');
+  else if (regression?.file) candidates.push(classifyFileLane(regression.file));
+  for (const file of files) candidates.push(classifyFileLane(file));
+  if (candidates.length === 0) return 'untagged';
+  let best = 'untagged';
+  let bestRank = LANE_PRIORITY.indexOf(best);
+  for (const lane of candidates) {
+    const rank = LANE_PRIORITY.indexOf(lane);
+    if (rank >= 0 && rank < bestRank) {
+      best = lane;
+      bestRank = rank;
+    }
+  }
+  return best;
 }
 
 function regressionPrefix(regression) {
@@ -112,7 +130,8 @@ function parseBugRecord(filePath, archived, ledger = { families: {}, bugs: {} })
   const shouldRed = section(text, '本该红的检查');
   const hasShouldRed = hasNonEmptySection(text, '本该红的检查');
   const regression = permanentRegression(text);
-  const lane = classifyLane(regression);
+  const regressionFiles = permanentRegressionFiles(text);
+  const lane = classifyLane(regression, regressionFiles);
   const mentionsMutant = /\bM\d+\b|checks\/mutants|backlog:prove-red/i.test(text);
   const id = path.basename(filePath, '.md');
   const family = resolveFamily(parsed?.data?.family, id, ledger);

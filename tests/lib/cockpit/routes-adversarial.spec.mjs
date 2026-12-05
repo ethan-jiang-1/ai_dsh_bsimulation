@@ -706,3 +706,73 @@ test('POST /bizsim/cases/new rejects non-POST methods, corrupt JSON, and non-obj
   const nonObj = await callRoute(routes, '/bizsim/cases/new', { method: 'POST', body: 'null' });
   assert.equal(nonObj.status, 400);
 });
+
+test('HTTP routes enforce HTTP methods, handle malformed payloads, and degrade cleanly on host service throws', async () => {
+  const { project, runDir } = makeProject();
+  const throwingCtx = {
+    get: (name) => {
+      if (name === 'workingDirectory') throw new Error('workingDirectory offline');
+      if (name === 'agents') throw new Error('agents offline');
+      return undefined;
+    },
+  };
+  const { routes } = makeRouter({ ...throwingCtx });
+
+  // 1. /bizsim/final when deliverables/FINAL.md is a directory -> 400 symlink-final; unreadable 0000 file -> 400 unreadable-final
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  fs.mkdirSync(finalPath, { recursive: true });
+  const dirFinal = await callRoute(routes, '/bizsim/final', {
+    query: `run=${encodeURIComponent(runDir)}`,
+  });
+  assert.equal(dirFinal.status, 400);
+  assert.equal(dirFinal.json?.code, 'symlink-final');
+  fs.rmSync(finalPath, { recursive: true, force: true });
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    fs.writeFileSync(finalPath, '# locked\n', 'utf8');
+    fs.chmodSync(finalPath, 0o000);
+    try {
+      const lockedFinal = await callRoute(routes, '/bizsim/final', {
+        query: `run=${encodeURIComponent(runDir)}`,
+      });
+      assert.equal(lockedFinal.status, 400);
+      assert.equal(lockedFinal.json?.code, 'unreadable-final');
+    } finally {
+      fs.chmodSync(finalPath, 0o600);
+    }
+  }
+
+  // 2. /bizsim/workspace rejects non-GET with 405
+  const wsPost = await callRoute(routes, '/bizsim/workspace', { method: 'POST' });
+  assert.equal(wsPost.status, 405);
+
+  // 3. /bizsim/run-settings rejects PUT with 405 and corrupt JSON body with 400
+  const settingsPut = await callRoute(routes, '/bizsim/run-settings', { method: 'PUT' });
+  assert.equal(settingsPut.status, 405);
+  const settingsBadJson = await callRoute(routes, '/bizsim/run-settings', { method: 'POST', body: '{bad' });
+  assert.equal(settingsBadJson.status, 400);
+
+  // 4. /bizsim/intake/import rejects invalid/missing workspace with 400 invalid-workspace
+  const badIntake = await callRoute(routes, '/bizsim/intake/import', {
+    method: 'POST',
+    body: { workspace: 'relative/path', sourcePath: path.join(project, 'bp.md') },
+  });
+  assert.equal(badIntake.status, 400);
+  assert.equal(badIntake.json?.code, 'invalid-workspace');
+
+  // 5. /bizsim/session/enter rejects non-object JSON payload with 400
+  const nullEnter = await callRoute(routes, '/bizsim/session/enter', { method: 'POST', body: 'null' });
+  assert.equal(nullEnter.status, 400);
+
+  // 6. bindRoute tolerates throwing ctx.get('workingDirectory') / ctx.get('agents')
+  const boundThrow = await callRoute(routes, '/bizsim/projection', { query: 'session=session-throw-test' });
+  assert.equal(boundThrow.status, 200);
+  assert.equal(boundThrow.json?.code, 'no-run');
+
+  // 7. POST /bizsim/cases with throwing resolveSessionRun degrades currentRun to null
+  const casesRes = await callRoute(routes, '/bizsim/cases', {
+    method: 'POST',
+    body: { paths: [project], session: 'session-throw-test' },
+  });
+  assert.equal(casesRes.status, 200);
+  assert.equal(casesRes.json?.currentRun, null);
+});

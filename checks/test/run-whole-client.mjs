@@ -15,7 +15,7 @@ const vitestBin = path.join(DSH, 'node_modules/.bin', binName);
 if (!fs.existsSync(vitestBin)) {
   process.stderr.write(
     `test:client:whole: missing ${path.relative(ROOT, vitestBin)}\n`
-    + 'Run `pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh` first.\n',
+    + 'Run `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh` first.\n',
   );
   process.exit(2);
 }
@@ -24,7 +24,7 @@ const includeBuild = path.join(DSH, 'vendor/include/lib/index.js');
 if (!fs.existsSync(includeBuild)) {
   process.stderr.write(
     `test:client:whole: vendor build missing (${path.relative(ROOT, includeBuild)})\n`
-    + 'Run `pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh` first.\n',
+    + 'Run `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh` first.\n',
   );
   process.exit(2);
 }

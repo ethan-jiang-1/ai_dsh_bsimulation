@@ -83,30 +83,50 @@ test('analyzeBugEscapes computes denominator, severity, barrier, regression lane
     '- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: mounts cleanly',
   ].join('\n'));
 
+  write(root, '_backlog/_archive/bugs/BUG-005-multi.md', [
+    '---',
+    'status: 已修',
+    'opened: 2026-11-29',
+    'severity: P2',
+    'fix: fix-multi',
+    '---',
+    '',
+    '# BUG-005: multi-lane regression',
+    '',
+    '## 本该红的检查',
+    'client ui mount missed wholeClient',
+    '',
+    '## 修好判据',
+    '- 永久回归: tests/contracts/cockpit-client.spec.mjs :: basic',
+    '',
+    '## 修复关联',
+    '- 回归测试: `tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`',
+  ].join('\n'));
+
   const report = analyzeBugEscapes(root, { days: 10, now: '2026-11-29' });
-  assert.equal(report.all.total, 5);
-  assert.equal(report.all.archived, 4);
+  assert.equal(report.all.total, 6);
+  assert.equal(report.all.archived, 5);
   assert.equal(report.all.live, 1);
   assert.equal(report.all.p0p1, 3);
   assert.equal(report.all.bySeverity.P0, 1);
   assert.equal(report.all.bySeverity.P1, 2);
-  assert.equal(report.all.bySeverity.P2, 2);
-  assert.equal(report.all.attribution.withShouldRed, 3);
-  assert.equal(report.all.attribution.withPermanentRegression, 3);
+  assert.equal(report.all.bySeverity.P2, 3);
+  assert.equal(report.all.attribution.withShouldRed, 4);
+  assert.equal(report.all.attribution.withPermanentRegression, 4);
   assert.equal(report.all.lanes.spec, 1);
   assert.equal(report.all.lanes.e2e, 1);
-  assert.equal(report.all.lanes.wholeClient, 1);
+  assert.equal(report.all.lanes.wholeClient, 2);
   assert.equal(report.all.lanes.untagged, 2);
   assert.equal(report.all.barriers['containment-and-fs'], 1);
   assert.equal(report.all.barriers['cli-and-e2e'], 1);
-  assert.equal(report.all.barriers['client-and-host-ui'], 1);
+  assert.equal(report.all.barriers['client-and-host-ui'], 2);
   assert.equal(report.all.barriers.unattributed, 2);
-  assert.equal(report.recent.total, 4, 'recent legacy 发现: 2026-11-26 is included while 2026-10-23 is excluded');
+  assert.equal(report.recent.total, 5, 'recent legacy 发现: 2026-11-26 is included while 2026-10-23 is excluded');
 
   const text = formatEscapeReport(report);
   assert.match(text, /All History/);
   assert.match(text, /Recent 10 Days/);
-  assert.match(text, /regression lanes: spec=1 e2e=1 .* other=0 untagged=2/);
+  assert.match(text, /regression lanes: spec=1 e2e=1 .* wholeClient=2 .* other=0 untagged=2/);
 });
 
 test('analyzeBugEscapes scans the live repository bug archive cleanly', () => {

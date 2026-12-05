@@ -32,7 +32,7 @@ if [ ! -f "$TSC" ]; then
   exit 1
 fi
 if [ ! -x "$TSDOWN" ]; then
-  echo "tsdown missing at $TSDOWN — run pnpm --dir vendor/dsh install" >&2
+  echo "tsdown missing at $TSDOWN — run CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore" >&2
   exit 1
 fi
 
@@ -45,7 +45,7 @@ if [ ! -e "$ROOT/node_modules/@types/react" ] && [ ! -d "$VENDOR/node_modules" ]
 vendor-build.sh: full vendor build needs the vendor tree's devDependencies.
   Source CLI works without it:  pnpm dsh --version
   To build the full host/client artifacts:
-    pnpm --dir vendor/dsh install
+    CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
     bash tools/dev/vendor-build.sh
 MSG
   exit 2
@@ -64,16 +64,54 @@ echo "③ typert host 产物（本仓驱动：按 manifest 过滤后逐包生成
 node "$ROOT/tools/dev/vendor-typert-emit.mjs" host
 
 echo "④ tsc client 遍（叶项目 lib/types 发射；聚合自身 = noEmit 纯 typecheck）…"
-if ! node --max-old-space-size=4096 "$TSC" -b tsconfig.client.json; then
+tsc_client_log="$(mktemp "${TMPDIR:-/tmp}/vendor-tsc-client.XXXXXX")"
+if ! node --max-old-space-size=4096 "$TSC" -b tsconfig.client.json >"$tsc_client_log" 2>&1; then
   # 0.2.0 实测（升 pin Note 记档）：聚合程序的 tests 夹具红 TS2883（@vitest/spy Procedure
   # 不可命名——tests 靠上游单层安装的 hoist 解析 vitest，本仓双层安装下不可命名），而本步
-  # 真正需要的叶项目 lib/types 发射先于聚合程序完成。fail-loud：金丝雀叶产物缺失 = 真失败。
-  canary='packages/client/ui-sidebar-right/lib/types/index.d.ts'
-  if [ ! -f "$canary" ]; then
-    echo "tsc client 红：叶产物缺失（$canary）——真构建失败，中止" >&2
+  # 真正需要的叶项目 lib/types 发射先于聚合程序完成。fail-loud：任何非 tests/TS2883 错误，
+  # 或 packages/bizsim-pack/package.json#dsh.client.inject 任一声明包缺 lib/types/index.d.ts，均判真失败。
+  unexpected="$(grep -E 'error TS[0-9]+' "$tsc_client_log" | grep -v -E '/tests/.*error TS2883:' || true)"
+  ts2883_count="$(grep -c -E '/tests/.*error TS2883:' "$tsc_client_log" || true)"
+  if [ -n "$unexpected" ] || [ "${ts2883_count:-0}" -eq 0 ]; then
+    cat "$tsc_client_log" >&2
+    rm -f "$tsc_client_log"
+    echo "tsc client 红：存在非 tests/TS2883 的编译错误 — 中止" >&2
     exit 1
   fi
-  echo "  聚合 typecheck 红（TS2883，tests 夹具，上游面偏差）——叶 lib/types 发射齐全，继续"
+  rm -f "$tsc_client_log"
+  ROOT="$ROOT" node -e '
+    const fs = require("node:fs"), path = require("node:path");
+    const root = process.env.ROOT;
+    const pack = JSON.parse(fs.readFileSync(path.join(root, "packages/bizsim-pack/package.json"), "utf8"));
+    const inject = pack?.dsh?.client?.inject ?? [];
+    const byName = new Map();
+    const pkgsDir = path.join(root, "vendor/dsh/packages");
+    for (const grp of fs.readdirSync(pkgsDir)) {
+      const gdir = path.join(pkgsDir, grp);
+      if (!fs.statSync(gdir).isDirectory()) continue;
+      for (const name of fs.readdirSync(gdir)) {
+        const pj = path.join(gdir, name, "package.json");
+        if (!fs.existsSync(pj)) continue;
+        try {
+          const m = JSON.parse(fs.readFileSync(pj, "utf8"));
+          if (m?.name) byName.set(m.name, path.join(gdir, name));
+        } catch {}
+      }
+    }
+    const missing = [];
+    for (const spec of inject) {
+      const dir = byName.get(spec);
+      const dts = dir ? path.join(dir, "lib/types/index.d.ts") : null;
+      if (!dts || !fs.existsSync(dts)) missing.push(`${spec} (${dts ?? "unmapped"})`);
+    }
+    if (missing.length > 0) {
+      console.error("tsc client 红：dsh.client.inject 声明包缺 lib/types/index.d.ts：\n  " + missing.join("\n  "));
+      process.exit(1);
+    }
+  '
+  echo "  聚合 typecheck 红（仅 ${ts2883_count} 条 tests/ TS2883 上游面偏差）——全部 dsh.client.inject 叶包 lib/types 齐全，继续"
+else
+  rm -f "$tsc_client_log"
 fi
 
 # ④a root host 遍（**0.2.1 轮新增步骤**）：上游把 host 半产物交给了 root tsdown 的 workspace

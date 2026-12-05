@@ -41,7 +41,13 @@ bsim init --workspace "$T/proj/runs" --slug probe --bp tests/fixtures/bp/sample.
 find "$T/proj" -maxdepth 3 -type d     # 出现 $T/proj/runs/runs/case-probe
 ```
 
+## 本该红的检查
+
+`assertWorkspace` 写路径缺少 `refuseRunSet` 检查，且 `tests/cli/workspace-resolve.spec.mjs` 未对 `init` / `new-case` 等写入口的 run-set 输入红灯拦截。
+
 ## 修好判据
+
+- 永久回归: tests/cli/workspace-resolve.spec.mjs :: a run set is refused as a workspace and the parent is named
 
 - run-set 判据只写一处（`refuseRunSet`），`assertWorkspace` 与 `workspaceOfInput` 都调用它。
 - 因此 `init`/`setup`/`adopt`/`new-case` 对 run set 输入一律拒绝，并点名父目录；不写任何文件。

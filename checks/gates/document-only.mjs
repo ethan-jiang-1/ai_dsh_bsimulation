@@ -58,6 +58,9 @@ export const PACK_META_FILES = new Set([
 /** Reviewed structural exceptions. Empty by contract (R-024). */
 export const ALLOW = {};
 
+/** Non-increasing ceiling on inline `bizsim-lint-allow` exemptions in shipped pack code. */
+export const MAX_PACK_LINT_ALLOW = 116;
+
 const FS_METHODS = new Set([
   'access', 'accessSync', 'appendFile', 'appendFileSync', 'chmod', 'chmodSync',
   'copyFile', 'copyFileSync', 'cp', 'cpSync', 'createReadStream', 'createWriteStream',
@@ -808,18 +811,24 @@ export function violationsIn(source, rel, allow = ALLOW, options = {}) {
   return applyAllows(raw, allows, malformErrors, rel, allow);
 }
 
-export function checkDocumentOnly(root) {
+export function checkDocumentOnly(root, { maxPackLintAllow = MAX_PACK_LINT_ALLOW } = {}) {
   const errors = [];
   const predicates = new Map();
   const prodFiles = [];
+  let packLintAllowCount = 0;
   for (const dir of PROD_SCAN_DIRS) {
     prodFiles.push(...collectJsFiles(path.join(root, dir), root));
   }
   for (const rel of prodFiles) {
     if (rel === 'packages/bizsim-pack/client/client.js') continue;
     const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    const sourceFile = parseSource(source, rel);
+    packLintAllowCount += parseLineAllows(sourceFile, source, rel).allows.length;
     errors.push(...violationsIn(source, rel));
-    collectExportedPredicates(parseSource(source, rel), rel, predicates);
+    collectExportedPredicates(sourceFile, rel, predicates);
+  }
+  if (Number.isInteger(maxPackLintAllow) && packLintAllowCount > maxPackLintAllow) {
+    errors.push(`packages/bizsim-pack: bizsim-lint-allow count (${packLintAllowCount}) exceeds ceiling ${maxPackLintAllow}; remove dead exemptions or settle the ceiling explicitly`);
   }
   for (const [name, locs] of predicates) {
     const files = new Set(locs.map((l) => l.rel));

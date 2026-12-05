@@ -168,7 +168,11 @@ function objectRows(value) {
               if (alive) scheduleBindRetry();
             });
           })
-          .catch(function () {});
+          .catch(function (err) {
+            if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+              console.warn('bizsim: case lookup for auto-bind failed', err);
+            }
+          });
         return function () {
           alive = false;
           if (retryTimer !== null) {

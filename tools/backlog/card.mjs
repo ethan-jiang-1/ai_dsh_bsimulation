@@ -461,6 +461,35 @@ export function permanentRegression(text) {
   return { direct: false, file, title, raw: line };
 }
 
+/** Collect every test/gate file path cited in `## 修好判据` or `## 红绿证据` (`- 永久回归:` / `- 回归测试:`). */
+export function permanentRegressionFiles(text) {
+  const files = [];
+  const seen = new Set();
+  const add = (candidate) => {
+    const clean = String(candidate ?? '').trim().replaceAll('`', '').replace(/^\.\//, '');
+    if (!clean || /^direct\s*:/i.test(clean) || seen.has(clean)) return;
+    seen.add(clean);
+    files.push(clean);
+  };
+  const primary = permanentRegression(text);
+  if (primary && !primary.direct && primary.file) {
+    for (const part of primary.file.split(/[,;]/)) {
+      if (/\.(?:mjs|ts|js)$/i.test(part.trim())) add(part);
+    }
+    if (files.length === 0) add(primary.file);
+  }
+  for (const secName of ['修好判据', '红绿证据', '修复关联']) {
+    const body = section(text, secName) ?? '';
+    for (const line of body.split('\n')) {
+      if (!/(?:永久回归|回归测试)\s*:/.test(line)) continue;
+      for (const match of line.matchAll(/(?:tests|checks)\/[A-Za-z0-9_./-]+\.(?:spec\.mjs|e2e\.mjs|entry\.mjs|test\.mjs|vitest\.ts|mjs)/g)) {
+        add(match[0]);
+      }
+    }
+  }
+  return files;
+}
+
 /** The red→green evidence block: the three fields and the first reverse diff. */
 export function redGreenEvidence(text) {
   const body = section(text, '红绿证据');

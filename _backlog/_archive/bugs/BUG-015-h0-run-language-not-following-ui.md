@@ -77,7 +77,13 @@ grep -n "bsim init" packages/bizsim-pack/presets/lead/skills/start/SKILL.md
 grep -n "language" packages/bizsim-pack/src/cockpit/new-case.mjs
 ```
 
+## 本该红的检查
+
+`tests/cli/case-creation.e2e.mjs` 与 `run-settings` 链路未校验 H0 建案沿用界面 `locale` 写入 `state.language` 及记录 `language_source`。
+
 ## 修好判据
+
+- 永久回归: tests/cli/case-creation.e2e.mjs :: init resolves the interface locale, records its provenance, and warns on the default
 
 - **一个确定的来源**：英文界面走 H0 时，`state.language` 必须是 `en`；中文界面必须是
   `zh`。接口可以是 Lead 在 H0 前读到界面 locale（例如首条消息的结构化前缀 / 会话元数据），

@@ -18,6 +18,19 @@ const req = createRequire(path.join(REPO_ROOT, 'package.json'));
 
 const DEFAULT_THRESHOLD_BYTES = 4096;
 
+/**
+ * Audited byte ceilings for non-skill surface carriers that legitimately hold
+ * multi-section reference tables or pinned DSH replay prompts above 4KB.
+ * Resident SKILL.md files and PHASES.md are never allowlisted above 4KB.
+ */
+export const SURFACE_HOTSPOT_CEILINGS = {
+  'AGENTS.md': 7200,
+  'packages/bizsim-pack/presets/lead/preset.patch.yml': 6200,
+  'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md': 8000,
+  'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md': 11200,
+  'packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md': 5200,
+};
+
 const USAGE = `Usage: pnpm probe:surface-audit -- [options]
 
 Options:
@@ -142,8 +155,32 @@ export async function auditModelSurface(rootDir = REPO_ROOT, options = {}) {
 
   const hotspots = surfaceFiles
     .filter((f) => f.bytes > thresholdBytes)
-    .map(({ relPath, bytes, lines }) => ({ relPath, bytes, lines }))
+    .map(({ relPath, bytes, lines }) => ({
+      relPath,
+      bytes,
+      lines,
+      ceilingBytes: SURFACE_HOTSPOT_CEILINGS[relPath] ?? null,
+    }))
     .sort((a, b) => b.bytes - a.bytes || a.relPath.localeCompare(b.relPath));
+
+  const budgetViolations = [];
+  for (const spot of hotspots) {
+    if (spot.ceilingBytes === null) {
+      budgetViolations.push({
+        relPath: spot.relPath,
+        bytes: spot.bytes,
+        ceilingBytes: thresholdBytes,
+        reason: 'unbudgeted surface file exceeds thresholdBytes',
+      });
+    } else if (spot.bytes > spot.ceilingBytes) {
+      budgetViolations.push({
+        relPath: spot.relPath,
+        bytes: spot.bytes,
+        ceilingBytes: spot.ceilingBytes,
+        reason: 'surface file exceeds audited ceilingBytes',
+      });
+    }
+  }
 
   const kvCacheRisks = [];
   for (const file of surfaceFiles) {
@@ -198,11 +235,13 @@ export async function auditModelSurface(rootDir = REPO_ROOT, options = {}) {
     fileCount: surfaceFiles.length,
     totalLiveSurfaceBytes,
     hotspots,
+    budgetViolations,
     kvCacheRisks,
     dshPrimitives,
     summary: {
-      status: kvCacheRisks.length === 0 ? 'clean' : 'warn',
+      status: kvCacheRisks.length === 0 && budgetViolations.length === 0 ? 'clean' : 'warn',
       hotspotCount: hotspots.length,
+      budgetViolationCount: budgetViolations.length,
       kvCacheRiskCount: kvCacheRisks.length,
     },
   };
@@ -219,9 +258,13 @@ export function formatSurfaceAuditText(report) {
     const presetLine = report.assembledSnapshot.presets.map((p) => `${p.id}=${p.patchBytes}B/${p.skillCount}sk`).join(', ');
     lines.push(`  assembled.json: ${report.assembledSnapshot.bytes}B (${presetLine})`);
   }
-  lines.push(`  hotspots (> ${report.thresholdBytes}B): ${report.hotspots.length}`);
+  lines.push(`  hotspots (> ${report.thresholdBytes}B): ${report.hotspots.length} (violations: ${report.budgetViolations.length})`);
   for (const spot of report.hotspots) {
-    lines.push(`    - ${spot.relPath}: ${spot.bytes}B (${spot.lines}L)`);
+    const cap = spot.ceilingBytes ? ` [cap=${spot.ceilingBytes}B]` : ' [UNBUDGETED]';
+    lines.push(`    - ${spot.relPath}: ${spot.bytes}B (${spot.lines}L)${cap}`);
+  }
+  for (const violation of report.budgetViolations) {
+    lines.push(`    ! budget: ${violation.relPath} (${violation.bytes}B > ${violation.ceilingBytes}B: ${violation.reason})`);
   }
   lines.push(`  kv-cache prefix risks: ${report.kvCacheRisks.length}`);
   for (const risk of report.kvCacheRisks) {

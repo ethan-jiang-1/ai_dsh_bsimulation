@@ -68,7 +68,13 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs init \
 ls "$TMP/project/runs/case-outer/runs"   # case-inner
 ```
 
+## 本该红的检查
+
+`assertWorkspace` 缺少 `isRunDir` 与文件系统根校验，`tests/cli/case-creation.e2e.mjs` 未拦截在 run bundle 目录内再次 `bsim init`。
+
 ## 修好判据
+
+- 永久回归: tests/cli/case-creation.e2e.mjs :: init refuses a run bundle as workspace and writes nothing inside it
 
 - `assertWorkspace` 在 `requireDirectory` 后拒绝 `isRunDir(target)`（含 `state.json`），
   错误点名「这是 case，父目录是 workspace」；拒绝文件系统根（`parent === target`）。

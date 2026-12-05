@@ -260,7 +260,7 @@ test('shipped client bundle mounts all 21 entries into real DSH SlotRegistry and
   }
 });
 
-test('host plugin mounts all 8 /bizsim/* routes on a real Cordis Context and unregisters all routes and hooks on dispose', async () => {
+test('host plugin mounts all 9 /bizsim/* routes on a real Cordis Context and unregisters all routes and hooks on dispose', async () => {
   const ctx = new Context();
   const routes = new Map();
   ctx.provide('webServer', {
@@ -286,11 +286,11 @@ test('host plugin mounts all 8 /bizsim/* routes on a real Cordis Context and unr
   ];
   assert.deepEqual([...routes.keys()].sort(), expectedRoutes.slice().sort());
 
-  // Disposing the host fiber must cleanly remove all 8 HTTP routes (HMR/reload safety).
+  // Disposing the host fiber must cleanly remove all 9 HTTP routes (HMR/reload safety).
   await fiber.dispose();
   assert.equal(routes.size, 0, `HMR leak: host routes retained after dispose: ${[...routes.keys()].join(', ')}`);
 
-  // Remount cycle must cleanly re-register all 8 routes.
+  // Remount cycle must cleanly re-register all 9 routes.
   const fiber2 = ctx.plugin({ apply: applyHost });
   await fiber2.await();
   assert.equal(routes.size, expectedRoutes.length);

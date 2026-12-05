@@ -149,7 +149,9 @@ browser profiles and caches to `runtime/cache/`, non-default workspaces to
 | `tmp/` | `disposable` | `tools/backlog/prove-red.mjs`, `probes/e2e/dsh-page.mjs`, `probes/e2e/journey.mjs` | Short-lived worktrees, patches, scratch dirs (`<topic>/`); TTL 7 days |
 | `archive/` | `archive` | manual operator moves | Retired local data moved out of tracked paths; never auto-delete |
 
-## Reclaiming local runtime
+## Reclaiming local runtime & archive search hygiene
+
+Tracked historical records live in the OpenSpec change archive and the backlog archive (keeping `openspec:audit` and historical links intact). Root `.rgignore` excludes both archive directories from default `rg` scans so daily code and spec searches stay fast and low-noise (`rg --no-ignore` searches them explicitly).
 
 Chrome profiles belong in `runtime/cache/chrome/`, never inside `runtime/e2e/`.
 `runtime/reports/verify/` keeps every failed report and the latest ten

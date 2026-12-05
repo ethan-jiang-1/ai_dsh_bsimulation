@@ -59,7 +59,13 @@ live 会话 `session-<redacted>`：
 证据：`runtime/tmp/explore/live-h0-confirm/result.json`；session log 在
 `runtime/harness-home/sessions/--private-tmp-bizsim-operator-project--/session-<redacted>/`。
 
+## 本该红的检查
+
+`tests/lib/run/run-settings.spec.mjs` 未校验 `start/SKILL.md` 在 `bsim session` 之前必须先切 `working_directory` 以产生 `working-directory/change`。
+
 ## 修好判据
+
+- 永久回归: tests/lib/run/run-settings.spec.mjs :: the start skill sets the working directory before the bind
 
 - `start` skill 第 6 步在建案后、`bsim session` 前，明确要求用 DSH 的
   `working_directory` 工具把 session cwd 设为 `<run>`（这会产生 trace gate 需要的

@@ -55,7 +55,13 @@ node --test --test-name-pattern="writeTrace derives" tests/lib/evidence/trace.te
 env DSH_HOME="$(mktemp -d)" node --test --test-name-pattern="writeTrace derives" tests/lib/evidence/trace.test.mjs
 ```
 
+## 本该红的检查
+
+`tests/checks/test/test-home.test.mjs` 缺少“测试进程禁止落回全局 `~/.dsh`”的隔离护栏。
+
 ## 修好判据
+
+- 永久回归: tests/checks/test/test-home.test.mjs :: a test process never runs against the developer global home
 
 1. 在真实 home 下跑官方测试命令，墙钟不超过空 home 的 1.5×；上述两条用例各 < 1s；
    两种环境都是 1,122 pass / 0 fail。

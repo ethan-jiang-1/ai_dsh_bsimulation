@@ -38,7 +38,13 @@ node --test --experimental-test-coverage \
                                          # 92.0/82.1/95.2（分支红）
 ```
 
+## 本该红的检查
+
+`tests/checks/test/coverage-scope.test.mjs` 缺少覆盖率范围断言，导致 `test:coverage` 把 `tests/**` 计入分母掩盖真实源码分支缺口。
+
 ## 修好判据
+
+- 永久回归: tests/checks/test/coverage-scope.test.mjs :: the coverage floor measures the shipped pack, not the test corpus
 
 - 覆盖率命令显式声明源码范围（`--test-coverage-include`），并把 floor 定在能长期
   守住的值；若下调，在 `package.json` 或 `tests/README` 写清代价与理由。
