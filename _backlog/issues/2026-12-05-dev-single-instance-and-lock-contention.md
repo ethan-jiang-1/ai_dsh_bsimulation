@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-05
 type: Task
 ---
@@ -21,14 +21,22 @@ type: Task
 - **缺口 1（脱离账本的幽灵持锁进程）**：`gui.sh` 只认 `runtime/gui.state` 记录的单个 `GUI_PID`。若发生启动 60s 超时写状态前已拉起后台进程、手工执行 `source tools/dev/env.sh && pnpm -s dsh --profile bizsim`、或 `gui.state` 被清理/被 `--no-reuse` 绕过且旧 `pid_owns_port` 未命中，则旧进程会继续持有 `runtime/harness-home/sessions/**/session.lock`，导致新实例触发 `writer-held`。
 - **缺口 2（`pid_owns_port` 的沙箱与缺工具边界）**：[`tools/dev/gui.sh`](../../tools/dev/gui.sh#L362-L394) 在 `lsof` 与 `ss` 均不可用时直接 `return 0`；在 `lpid != target_pid`（如通过 `pnpm -s dsh` 派生子进程监听端口）且 `/bin/ps` 受沙箱限制报 `EPERM` 时，`ps -o pgid=` / `ps -o ppid=` 返回空导致误判健康检查失败，进而误起第二个实例或放弃停旧实例。
 
-## 未决问题
+## 未决问题（已定案）
 
-1. 发现脱离 `runtime/gui.state` 的同 home 幽灵持锁进程时，冷启动默认策略选「仅在校验确属本仓 `runtime/harness-home` 且可安全识别时自动清理（类似 `--stop-home-holders`）」还是「默认 fail-loud 阻塞并提示 `--reap-ghosts`」？
-2. 是否需要把该能力抽成 `tools/dev/lib/` 下的小 helper，以便 `probes/e2e/session.mjs` 等多路径启动前也能复用，而不重复写 `lsof`/`ps` 解析？
+1. **幽灵持锁进程默认策略**：默认 **fail-loud 阻塞告警**（输出幽灵 PID、监听端口、持锁 `session.lock` 路径与恢复命令），并提供显式 opt-in `--reap-ghosts` 开关；开启后仅在强校验确属本仓隔离 `DSH_HOME` 且非 `3080` 端口时安全终止幽灵持锁进程。
+2. **共享辅助模块**：抽取纯 Node 零外部依赖辅助库置于 `tools/dev/lib/`，供 `tools/dev/gui.sh` 与下游 `probes/analyze/` 共同复用，消除重复 `lsof`/`ps` 解析。
+
+## Change map
+
+- change_count: 1
+- changes: `dev-single-instance-and-lock-contention`
+- why_this_many: single cohesive dev-tooling change covering shared home/lock attribution helper, `gui.sh` sandbox-safe health/stop/ghost-lock guards, docs, and policy tests.
+- not_split_because: helper library and `gui.sh` caller share one atomic operational contract; splitting leaves half-wired guards.
+- landing_order: 1/1 (prerequisite for `2026-12-05-dev-tab-live-incident-probe`)
 
 ## 下一步
 
-- 暂不改动代码，先保留在 backlog；待排期处理本地 dev 稳定性或遇到 `session/writer-held` 复发时，确认上述两个未决问题并检查 [`tests/checks/`](../../tests/checks/) 对应测试位置，再转 `待落地` 与单变更方案。
+- 已定性，按 `dev-single-instance-and-lock-contention` 变更推进落地；归档后作为 `2026-12-05-dev-tab-live-incident-probe` 的前置依赖。
 
 ## 方案与取舍
 
@@ -45,3 +53,7 @@ type: Task
 - **AC1（沙箱 `ps` 受限不误判）**：当 `/bin/ps` 返回 `EPERM`（可用 stub `ps` 在临时隔离目录下复现）而进程实际监听记录端口且属于本仓隔离 `DSH_HOME` 时，`gui.sh` 复用/状态校验仍识别其存活，不另起第二个实例。
 - **AC2（同 home 幽灵持锁防御）**：在隔离 temp `DSH_HOME` 中制造一个脱离 `gui.state` 但持有 `sessions/<id>/session.lock` 的假/孤立进程（经本仓 `DSH_HOME` 校验可归因），启动流程可准确识别并处理，同时绝不误伤无关 PID 或 `~/.dsh` / `:3080`。
 - **AC3（防误杀与无锁/无工具降级）**：当账本 PID 已被无关进程复用或 `lsof` 无法确认归属时，拒绝发送 `SIGTERM`/`SIGKILL` 并给出明确诊断信息，隔离单测与 `pnpm verify:fast` 全绿。
+
+## 落地关联
+
+- change: `dev-single-instance-and-lock-contention` (proposed)
