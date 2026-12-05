@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,13 +12,19 @@ import {
 } from '../../vendor/dsh/packages/test-support/client-runtime/src/assembly/index.ts';
 import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-support/remote-mock/src/index.ts';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { CASES_ID } from '../../packages/bizsim-pack/src/client/constants.mjs';
+import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/constants.mjs';
+import { setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
+import { openCockpitTab } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { resetSettings, saveSettingsDraft } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/src/client/input/facade.ts';
+import { PartialArguments } from '../../vendor/dsh/packages/util/values/src/partial-json.ts';
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { SettingsEntry, SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { markViewSession } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
@@ -139,8 +145,10 @@ function makeBizSimFetchStub(fetchedUrls: string[]) {
     if (url.includes('/bizsim/projection')) {
       return new Response(
         JSON.stringify({
-          run: { id: 'case-alpha', type: 'decision_review', schema: 11, iteration: 0 },
+          run: { id: 'case-alpha', path: '/ws/runs/case-alpha', type: 'decision_review', schema: 11, iteration: 0 },
           readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+          process: { steps: [{ id: 'basis', state: 'ran' }] },
+          final: { path: 'deliverables/FINAL.md', exists: true },
           errors: [],
           missing: [],
         }),
@@ -158,8 +166,13 @@ function makeWholeClientMock() {
     .load({
       unary: {
         'session/create': () => ok({ sessionId: 'sess-alpha-1' }),
+        'session/canOpenWorkspacePath': ok(true),
+        'session/workspacePathApplications': ok([]),
+        'workspaceFiles/stat': ok({ absolutePath: '/ws/runs/case-alpha/basis/BASIS.md', version: 'v1', bytes: 120 }),
+        'workspaceFiles/read': ok({ absolutePath: '/ws/runs/case-alpha/basis/BASIS.md', version: 'v1', offset: 1, text: '# Basis\n', lines: 1, eof: true }),
       },
       stream: {
+        'workspaceFiles/changes': openStream([{ kind: 'ready' }]),
         'session/follow': openStream([]),
         'workspace/follow': openStream([
           {
@@ -190,6 +203,12 @@ function makeWholeClientMock() {
 }
 
 describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)', () => {
+  beforeAll(() => {
+    setStrictPrimitivesCheck(true);
+  });
+  afterAll(() => {
+    setStrictPrimitivesCheck(false);
+  });
   it('mounts the composed 66-plugin roster, switches locale live, opens Cases, asserts zero unmatched RPCs, and disposes/remounts cleanly', async () => {
     const { roster, disabledNames } = await composeBizSimWebRoster();
 
@@ -785,6 +804,410 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(retirePosts.length).toBe(1);
       await fork2.dispose();
     } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('locks readonly case viewer via real conversation.blocks, opens evidence from Cases when sidebarRight is unmounted, and resets workspace cwd on new simulation (BUG-548/549/574/591)', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const enterPosts: Array<Record<string, unknown>> = [];
+    const fetchedUrls: string[] = [];
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fetchedUrls.push(url);
+      if (url.includes('/bizsim/session/enter') && init?.method === 'POST') {
+        const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+        enterPosts.push(body as Record<string, unknown>);
+        return new Response(JSON.stringify({ run: body.run ?? null, retired: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/bizsim/cases')) {
+        return new Response(
+          JSON.stringify({
+            cases: [
+              {
+                path: '/ws',
+                isWorkspace: true,
+                runs: [
+                  {
+                    isRun: true,
+                    path: '/ws/runs/case-alpha',
+                    slug: 'case-alpha',
+                    phase: 'reviewed',
+                    runType: 'decision_review',
+                    question: 'Should Alpha enter DACH in Q4?',
+                    recommendation: 'conditional_go',
+                    ready: 'ready',
+                    session: 'linked',
+                    sessionId: 'sess-owner-dead',
+                    updatedAt: '2026-11-29T00:00:00.000Z',
+                  },
+                ],
+              },
+            ],
+            currentRun: null,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub(fetchedUrls)(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let createdCounter = 0;
+    let viewerCreated = false;
+    mock.load({
+      unary: {
+        'session/create': (params?: { sessionId?: string }) => {
+          if (params?.sessionId) return ok({ sessionId: params.sessionId });
+          createdCounter += 1;
+          return ok({ sessionId: `sess-viewer-${createdCounter}` });
+        },
+        'session/list': () => ok({
+          items: viewerCreated
+            ? [
+              {
+                sessionId: 'sess-viewer-1',
+                title: 'Case Viewer',
+                displayTitle: 'Case Viewer',
+                cwd: '/ws',
+                blank: true,
+                running: false,
+                updatedAt: 0,
+              },
+            ]
+            : [],
+        }),
+        'session/projections': () => ok({ kind: 'control', asOfSeq: 1, values: {} }),
+      },
+      stream: {
+        'session/control': openStream([
+          {
+            type: 'baseline',
+            value: {
+              projections: {
+                'sess-viewer-1': {
+                  asOfSeq: 1,
+                  values: { workingDirectory: '/ws/runs/case-alpha' },
+                },
+              },
+            },
+          },
+        ]),
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: {
+              items: [
+                {
+                  workspaceId: 'ws-alpha',
+                  path: '/ws',
+                  title: 'Alpha Project',
+                  sessionIds: ['sess-viewer-1'],
+                  createdAt: '2026-11-29T00:00:00.000Z',
+                  updatedAt: '2026-11-29T00:00:00.000Z',
+                },
+              ],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          },
+        ]),
+      },
+    });
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+
+      // Open Cases with no mounted session in sidebarRight, select case-alpha, and click BASIS.md evidence button (BUG-548).
+      const casesButton = document.querySelector('button[aria-label="Cases"]') as HTMLElement;
+      casesButton.click();
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-case')),
+        4000,
+        'Cases list renders case-alpha',
+      );
+      (document.querySelector('.bsim-case') as HTMLElement).click();
+      await waitForCondition(
+        () => [...document.querySelectorAll('.bsim-cases-detail button')].some((b) => (b.textContent ?? '').includes('BASIS')),
+        4000,
+        'CaseDetailPane shows BASIS evidence button',
+      );
+      viewerCreated = true;
+      const basisBtn = [...document.querySelectorAll('.bsim-cases-detail button')].find((b) => (b.textContent ?? '').includes('BASIS')) as HTMLButtonElement;
+      basisBtn.click();
+      await waitForCondition(
+        () => enterPosts.some((body) => body.run === '/ws/runs/case-alpha' && body.mode === 'view'),
+        4000,
+        'evidence button opens case viewer via /bizsim/session/enter mode=view (BUG-548)',
+      );
+
+      // Verify real conversation.blocks locks a run-bound blank viewer composer (BUG-591).
+      const conv = ctx.get?.('conversation') ?? ctx.conversation;
+      expect(conv?.blocks).toBeTruthy();
+      await ctx.sessions.refresh();
+      await waitForCondition(
+        () => Boolean(ctx.sessions?.list?.getSnapshot?.()?.byId?.['sess-viewer-1']),
+        4000,
+        'seed readonly viewer session in snapshot',
+      );
+      markViewSession('sess-viewer-1', true);
+      await waitForCondition(
+        () => conv.blocks.storeFor('sess-viewer-1').getSnapshot()?.reason === t('viewer.composerBlocked'),
+        4000,
+        'conversation.blocks locks readonly viewer composer',
+      );
+
+      // Starting a new simulation via real uiWorkspace.openWorkspace must send /bizsim/session/enter mode=reset back to /ws (BUG-574).
+      await ctx.uiWorkspace.openWorkspace('ws-alpha');
+      await waitForCondition(
+        () => enterPosts.some((body) => body.mode === 'reset' && body.workspace === '/ws'),
+        4000,
+        'openWorkspace resets viewer working directory back to project workspace (BUG-574)',
+      );
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('deduplicates openCockpitTab across split panes and renders ExpertToolCard with real PartialArguments, ToolResultNode.callTime, and useSessionStatus (BUG-551/552/554/570)', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = makeBizSimFetchStub([]);
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+
+      // Split-pane openCockpitTab focuses existing tab id instead of opening a duplicate BizSim tab (BUG-570).
+      const focused: string[] = [];
+      const opened: unknown[] = [];
+      const fakeSplitSidebar = {
+        mounted: { getSnapshot: () => 'sess-split-1' },
+        tabsIn: () => [{ id: 'tab-bizsim-existing', kind: KIND }],
+        focus: (id: string) => focused.push(id),
+        openTab: (...args: unknown[]) => opened.push(args),
+      };
+      openCockpitTab(fakeSplitSidebar, 'brief', 'sess-split-1');
+      expect(focused).toEqual(['tab-bizsim-existing']);
+      expect(opened.length).toBe(1);
+
+      // Real PartialArguments + ToolResultNode.callTime + useSessionStatus running=true while SessionSummary.running=false (BUG-551/552/554).
+      root = ReactDOMClient.createRoot(mountEl);
+      const partialArgs = PartialArguments.fromObject({
+        description: 'Inspect market sizing',
+        prompt: 'Check runs/case-alpha/basis/BASIS.md',
+      });
+      const useSessionsStub = (sel: (s: unknown) => unknown) =>
+        sel({
+          byId: {
+            'sess-child-bg': { id: 'sess-child-bg', running: false, blank: false },
+          },
+        });
+      const useSessionStatusStub = (sel: (m: Map<string, { running: boolean }>) => unknown) =>
+        sel(new Map([['sess-child-bg', { running: true }]]));
+
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(ExpertToolCard, {
+            t,
+            toolName: 'analyst',
+            phase: 'start',
+            sessionId: 'sess-alpha-1',
+            runPath: '/ws/runs/case-alpha',
+            block: { phase: 'start', args: partialArgs, argsRaw: '{}' },
+          }),
+          React.createElement(ExpertToolCard, {
+            t,
+            toolName: 'critic',
+            phase: 'result',
+            sessionId: 'sess-alpha-1',
+            runPath: '/ws/runs/case-alpha',
+            useSessions: useSessionsStub,
+            useSessionStatus: useSessionStatusStub,
+            block: {
+              kind: 'tool-result',
+              isError: false,
+              time: 10_000,
+              callTime: 4_500,
+              call: { name: 'critic', argsRaw: '{}' },
+              args: partialArgs,
+              content: [{ type: 'text', text: 'started subagent sess-child-bg' }],
+            },
+          }),
+        ),
+      );
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-expert-card').length === 2,
+        4000,
+        'ExpertToolCard start + result cards mount',
+      );
+      const renderedText = mountEl.textContent ?? '';
+      expect(renderedText).toContain('Inspect market sizing');
+      expect(renderedText).toContain('5.5s');
+      expect(renderedText).toContain(t('tool.status.running'));
+    } finally {
+      root?.unmount();
+      mountEl.remove();
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('keeps SettingsEntry truthful during unpersisted custom draft, rolls back on 500/empty blur, and preserves cross-tab fields (BUG-550/571/580/584)', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    let postAttempt = 0;
+    let diskSettings = { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'en' };
+    const postedBodies: Array<Record<string, unknown>> = [];
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+        postAttempt += 1;
+        const body = JSON.parse(String(init.body || '{}')) as { settings?: Record<string, unknown> };
+        postedBodies.push(body.settings ?? {});
+        if (postAttempt === 1) {
+          return new Response(JSON.stringify({ error: 'disk readonly' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        diskSettings = { ...diskSettings, ...(body.settings ?? {}) } as typeof diskSettings;
+        return new Response(
+          JSON.stringify({ settings: diskSettings }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/bizsim/run-settings')) {
+        return new Response(
+          JSON.stringify({ settings: diskSettings }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+      resetSettings();
+
+      const useSessionsSettings = (sel: (s: unknown) => unknown) =>
+        sel({ byId: { 'sess-s1': { id: 'sess-s1', cwd: '/ws' } } });
+      root = ReactDOMClient.createRoot(mountEl);
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(SettingsEntry, { t, cwd: '/ws', sessionId: 'sess-s1', useSessions: useSessionsSettings, locale: () => 'en', open: () => {} }),
+          React.createElement(SettingsTab, { t, cwd: '/ws', sessionId: 'sess-s1', useSessions: useSessionsSettings, locale: () => 'en' }),
+        ),
+      );
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('button[data-field="pace"][data-value="custom"]')),
+        4000,
+        'SettingsTab mounts choices',
+      );
+
+      // Clicking custom shows input without lying on SettingsEntry before POST succeeds (BUG-550).
+      (mountEl.querySelector('button[data-field="pace"][data-value="custom"]') as HTMLButtonElement).click();
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('input[aria-invalid]')),
+        4000,
+        'custom input mounts',
+      );
+      const entryTextBeforeSave = mountEl.querySelector('.bsim-toolbar-entry')?.textContent ?? '';
+      expect(entryTextBeforeSave).not.toContain(t('settings.pace.custom'));
+
+      // Blurring empty custom input rolls checked radio back to persisted 'auto' (BUG-580).
+      const customInput = mountEl.querySelector('input[aria-invalid]') as HTMLInputElement;
+      customInput.focus();
+      customInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      customInput.blur();
+      await waitForCondition(
+        () => mountEl.querySelector('button[data-field="pace"][data-value="auto"]')?.getAttribute('aria-checked') === 'true',
+        4000,
+        'empty custom blur rolls radio back to persisted auto (BUG-580)',
+      );
+
+      // Clicking fast fails with HTTP 500 on first POST -> rolls back selection and shows retry (BUG-571).
+      (mountEl.querySelector('button[data-field="pace"][data-value="fast"]') as HTMLButtonElement).click();
+      await waitForCondition(
+        () => mountEl.querySelector('button[data-field="pace"][data-value="auto"]')?.getAttribute('aria-checked') === 'true'
+          && Boolean(mountEl.querySelector('.bsim-state--error')),
+        4000,
+        '500 save rolls back fast to auto and renders error banner (BUG-571)',
+      );
+
+      // Simulate another tab updating `pace='fast'` on disk while this tab still holds stale `pace='auto'`.
+      // Clicking `evidence='bp_only'` refetches disk state and merges only `{ evidence: 'bp_only' }` without reverting `pace` (BUG-584).
+      diskSettings = { ...diskSettings, pace: 'fast' };
+      (mountEl.querySelector('button[data-field="evidence"][data-value="bp_only"]') as HTMLButtonElement).click();
+      await waitForCondition(
+        () => postedBodies.some((p) => p.evidence === 'bp_only'),
+        4000,
+        'evidence=bp_only posts merged patch preserving other tab pace=fast (BUG-584)',
+      );
+      const mergedPost = postedBodies.find((p) => p.evidence === 'bp_only')!;
+      expect(mergedPost.evidence).toBe('bp_only');
+      expect(mergedPost.pace).toBe('fast');
+    } finally {
+      root?.unmount();
+      mountEl.remove();
       await client?.dispose();
       globalThis.fetch = prevFetch;
     }

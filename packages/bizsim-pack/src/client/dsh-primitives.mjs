@@ -5,9 +5,14 @@ import { React } from './react.mjs';
 
 /** @type {any} */
 export let PRIMITIVES = null;
+var strictPrimitivesCheck = false;
 
 export function setDshPrimitives(mod) {
   PRIMITIVES = mod && typeof mod === 'object' ? mod : null;
+}
+
+export function setStrictPrimitivesCheck(enabled) {
+  strictPrimitivesCheck = Boolean(enabled);
 }
 
 export function isHostPrimitive(comp) {
@@ -29,6 +34,9 @@ function mergeClass() {
 export function dshIcon(name, props) {
   var Icon = PRIMITIVES && PRIMITIVES[name];
   if (isHostPrimitive(Icon)) return React.createElement(Icon, props || { size: 16 });
+  if (strictPrimitivesCheck && PRIMITIVES) {
+    throw new Error('bizsim: unknown DSH primitive icon: ' + String(name));
+  }
   return null;
 }
 
@@ -162,26 +170,17 @@ export function DshSegmentedTabs(props) {
   var HostTabs = PRIMITIVES && PRIMITIVES.SegmentedTabs;
   if (isHostPrimitive(HostTabs)) {
     return React.createElement(HostTabs, {
-      items: props.items,
-      value: props.value,
-      onChange: props.onChange,
-      label: props.label || '',
-      className: props.className,
+      items: props.items, value: props.value, onChange: props.onChange,
+      label: props.label || '', className: props.className,
     });
   }
   return React.createElement('div', {
-    role: 'tablist',
-    'aria-label': props.label || '',
-    className: mergeClass('bsim-seg-tabs', props.className),
+    role: 'tablist', 'aria-label': props.label || '', className: mergeClass('bsim-seg-tabs', props.className),
   }, (props.items || []).map(function (item) {
     var active = item.value === props.value;
     return React.createElement('button', {
-      key: item.value,
-      id: item.id,
-      type: 'button',
-      role: 'tab',
-      'aria-selected': active,
-      'aria-controls': item.panelId,
+      key: item.value, id: item.id, type: 'button', role: 'tab',
+      'aria-selected': active, 'aria-controls': item.panelId,
       className: mergeClass('bsim-seg-tab', active ? 'bsim-seg-tab--active' : ''),
       onClick: function () { props.onChange(item.value); },
     }, item.label);
@@ -212,29 +211,17 @@ export function DshSegmentedControl(props) {
   var HostCtrl = PRIMITIVES && PRIMITIVES.SegmentedControl;
   if (isHostPrimitive(HostCtrl)) {
     return React.createElement(HostCtrl, {
-      id: props.id,
-      value: props.value,
-      options: props.options,
-      onChange: props.onChange,
-      label: props.label || '',
-      disabled: props.disabled,
-      className: props.className,
+      id: props.id, value: props.value, options: props.options, onChange: props.onChange,
+      label: props.label || '', disabled: props.disabled, className: props.className,
     });
   }
   return React.createElement('div', {
-    role: 'tablist',
-    'aria-label': props.label || '',
-    className: mergeClass('bsim-seg-tabs', props.className),
+    role: 'tablist', 'aria-label': props.label || '', className: mergeClass('bsim-seg-tabs', props.className),
   }, (props.options || []).map(function (option) {
     var active = option.value === props.value;
     return React.createElement('button', {
-      key: option.value,
-      id: props.id ? props.id + '-' + option.value : undefined,
-      type: 'button',
-      role: 'tab',
-      'aria-selected': active,
-      disabled: props.disabled || option.disabled === true,
-      title: option.title,
+      key: option.value, id: props.id ? props.id + '-' + option.value : undefined, type: 'button', role: 'tab',
+      'aria-selected': active, disabled: props.disabled || option.disabled === true, title: option.title,
       className: mergeClass('bsim-seg-tab', active ? 'bsim-seg-tab--active' : ''),
       onClick: function () { if (!active && typeof props.onChange === 'function') props.onChange(option.value); },
     }, option.label);

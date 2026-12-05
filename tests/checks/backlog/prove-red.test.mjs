@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { proveRed } from '../../../tools/backlog/prove-red.mjs';
+import { matchesFailure, proveRed, selectRunner } from '../../../tools/backlog/prove-red.mjs';
 import { redGreenEvidence } from '../../../tools/backlog/card.mjs';
 import { write } from '../../helpers/paths.mjs';
 
@@ -147,4 +147,29 @@ test('prove-red refuses dirty code and a missing reverse patch', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsupported files', () => {
+  const specRunner = selectRunner('/repo', 'tests/contracts/foo.spec.mjs', 'my case');
+  assert.equal(specRunner.kind, 'node-test');
+  assert.equal(specRunner.needsVendorSymlink, false);
+  assert.deepEqual(specRunner.args, ['--test', '--test-name-pattern', 'my case', 'tests/contracts/foo.spec.mjs']);
+
+  const vitestRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'real journey');
+  assert.equal(vitestRunner.kind, 'vitest');
+  assert.equal(vitestRunner.needsVendorSymlink, true);
+  assert.match(vitestRunner.command, /vendor\/dsh\/node_modules\/\.bin\/vitest/);
+  assert.ok(vitestRunner.args.includes('-t') && vitestRunner.args.includes('real journey'));
+
+  const domRunner = selectRunner('/repo', 'probes/e2e/dom-replay.mjs', 'surfaceMatrix');
+  assert.equal(domRunner.kind, 'dom-replay');
+  assert.equal(domRunner.needsVendorSymlink, false);
+  assert.deepEqual(domRunner.args, ['probes/e2e/dom-replay.mjs', '--only', 'surfaceMatrix']);
+
+  const escRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'locks readonly (BUG-548/591)');
+  assert.ok(escRunner.args.includes('locks readonly \\(BUG-548/591\\)'));
+  assert.equal(matchesFailure({ kind: 'vitest', out: 'Tests  1 failed (1)\n × locks readonly (BUG-548/591)' }, 'locks readonly (BUG-548/591)'), true);
+  assert.equal(matchesFailure({ kind: 'vitest', out: 'Tests  6 skipped (6)' }, 'locks readonly (BUG-548/591)'), false);
+
+  assert.throws(() => selectRunner('/repo', 'packages/bizsim-pack/src/client/helpers.mjs', 'x'), /unsupported permanent regression runner/);
 });

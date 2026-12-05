@@ -26,15 +26,117 @@ function run(command, args, cwd) {
   // is an independent test process, so it must start without that context.
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env });
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    env,
+    shell: process.platform === 'win32' && /\.cmd$/i.test(command),
+  });
+  const errorNote = result.error ? `${result.error.message}\n` : '';
   return {
     status: result.status ?? -1,
-    out: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim(),
+    out: `${errorNote}${result.stdout ?? ''}${result.stderr ?? ''}`.trim(),
   };
 }
 
+function normalizeRel(file) {
+  return String(file ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+}
+
+export function escapeRegex(text) {
+  return String(text ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Resolve which test runner executes `file :: title` so `prove-red` supports
+ * Node test suites, Vitest 66-plugin whole-client suites, and single-Chrome
+ * `dom-replay.mjs --only <view>` regressions without forcing UI fixes back
+ * into fake-stub `.spec.mjs` files.
+ */
+export function selectRunner(root, file, title) {
+  const normalized = normalizeRel(file);
+  const pattern = escapeRegex(title);
+  if (/\.vitest\.ts$/i.test(normalized)) {
+    const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest';
+    const vitestBin = path.join(root, 'vendor/dsh/node_modules/.bin', binName);
+    const configPath = path.join(root, 'checks/test/whole-client.vitest.config.ts');
+    return {
+      kind: 'vitest',
+      command: vitestBin,
+      args: ['run', '--config', configPath, '-t', pattern, path.join(root, normalized)],
+      needsVendorSymlink: true,
+    };
+  }
+  if (normalized === 'probes/e2e/dom-replay.mjs') {
+    return {
+      kind: 'dom-replay',
+      command: process.execPath,
+      args: [normalized, '--only', title],
+      needsVendorSymlink: false,
+    };
+  }
+  if (/\.(?:spec|e2e|entry|test)\.mjs$/i.test(normalized)) {
+    return {
+      kind: 'node-test',
+      command: process.execPath,
+      args: ['--test', '--test-name-pattern', pattern, normalized],
+      needsVendorSymlink: false,
+    };
+  }
+  throw new Error(`unsupported permanent regression runner for ${file}`);
+}
+
 function runTest(root, file, title) {
-  return run(process.execPath, ['--test', '--test-name-pattern', title, file], root);
+  const spec = selectRunner(root, file, title);
+  return { ...run(spec.command, spec.args, root), kind: spec.kind };
+}
+
+export function vitestCounts(out) {
+  const line = String(out ?? '').split('\n').find((row) => /^\s*Tests\s+/.test(row)) ?? '';
+  const readCount = (label) => {
+    const match = line.match(new RegExp(`(\\d+)\\s+${label}\\b`));
+    return match ? Number(match[1]) : 0;
+  };
+  return {
+    passed: readCount('passed'),
+    failed: readCount('failed'),
+    skipped: readCount('skipped'),
+  };
+}
+
+export function matchesFailure(red, title) {
+  if (red.kind === 'vitest') {
+    const counts = vitestCounts(red.out);
+    return (counts.failed > 0 || red.out.includes('FAIL') || red.out.includes('×') || red.out.includes('AssertionError'))
+      && red.out.includes(title);
+  }
+  if (red.kind === 'dom-replay') {
+    return red.out.includes(title) || /failed|Error/i.test(red.out);
+  }
+  return red.out.includes('not ok') && red.out.includes(title);
+}
+
+function linkWorktreeSupport(root, worktree, needsVendorSymlink) {
+  const modules = path.join(root, 'node_modules');
+  if (fs.existsSync(modules) && !fs.existsSync(path.join(worktree, 'node_modules'))) {
+    fs.symlinkSync(modules, path.join(worktree, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
+  }
+  if (!needsVendorSymlink) return;
+  const srcVendor = path.join(root, 'vendor/dsh');
+  const dstVendor = path.join(worktree, 'vendor/dsh');
+  if (!fs.existsSync(srcVendor)) return;
+  fs.mkdirSync(path.dirname(dstVendor), { recursive: true });
+  // `git worktree add` leaves an empty submodule mount dir at `vendor/dsh`; replace
+  // only an empty dir in the throwaway worktree so Vitest resolves `vendor/dsh` read-only.
+  if (fs.existsSync(dstVendor)) {
+    const stat = fs.lstatSync(dstVendor);
+    if (stat.isDirectory() && fs.readdirSync(dstVendor).length === 0) {
+      fs.rmdirSync(dstVendor);
+    } else {
+      return;
+    }
+  }
+  fs.symlinkSync(srcVendor, dstVendor, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
 function patchPaths(patch) {
@@ -93,10 +195,8 @@ export function proveRed(root, id, { keep = false } = {}) {
   try {
     const added = run('git', ['worktree', 'add', '--detach', worktree, 'HEAD'], root);
     if (added.status !== 0) throw new Error(`${id}: git worktree add failed: ${added.out}`);
-    const modules = path.join(root, 'node_modules');
-    if (fs.existsSync(modules) && !fs.existsSync(path.join(worktree, 'node_modules'))) {
-      fs.symlinkSync(modules, path.join(worktree, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
-    }
+    const runner = selectRunner(worktree, regression.file, regression.title);
+    linkWorktreeSupport(root, worktree, runner.needsVendorSymlink);
     const checked = run('git', ['apply', '--check', patchFile], worktree);
     if (checked.status !== 0) {
       throw new Error(`${id}: the reverse patch does not apply to HEAD: ${checked.out}`);
@@ -107,7 +207,7 @@ export function proveRed(root, id, { keep = false } = {}) {
     if (red.status === 0) {
       throw new Error(`${id}: the named test passed with the reverse patch applied; it does not bite`);
     }
-    if (!red.out.includes('not ok') || !red.out.includes(regression.title)) {
+    if (!matchesFailure(red, regression.title)) {
       throw new Error(`${id}: the failure does not name the permanent regression "${regression.title}": ${red.out}`);
     }
   } finally {
@@ -122,6 +222,12 @@ export function proveRed(root, id, { keep = false } = {}) {
   const green = runTest(root, regression.file, regression.title);
   if (green.status !== 0) {
     throw new Error(`${id}: the named test is not green on the clean tree: ${green.out}`);
+  }
+  if (green.kind === 'vitest') {
+    const counts = vitestCounts(green.out);
+    if (counts.passed === 0) {
+      throw new Error(`${id}: vitest executed 0 passing tests for "${regression.title}": ${green.out}`);
+    }
   }
   return {
     ok: true,

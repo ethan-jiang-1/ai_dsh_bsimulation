@@ -121,7 +121,7 @@ function findClientBoundaryViolations(fileLabel, sourceText, { primitivesExports
     if (
       ts.isPropertyAccessExpression(expr)
       && ts.isIdentifier(expr.expression)
-      && ['ctx', 'props', 'scope'].includes(expr.expression.text)
+      && ['ctx', 'props', 'scope', 'remote'].includes(expr.expression.text)
       && serviceContracts.has(expr.name.text)
     ) {
       return expr.name.text;
@@ -226,6 +226,11 @@ const SERVICE_CONTRACTS = new Map([
   ['commandUi', collectTsTypeMembers('vendor/dsh/packages/client/ui-commands/src/client/service.ts', ['CommandUiRuntime'])],
   ['shortcuts', collectTsTypeMembers('vendor/dsh/packages/client/shortcuts/src/client/types.ts', ['Shortcuts'])],
   ['uiWorkspace', collectTsTypeMembers('vendor/dsh/packages/client/ui-workspace/src/client/navigation.ts', ['UiWorkspace'])],
+  ['conversation', collectTsTypeMembers('vendor/dsh/packages/client/ui-conversation/src/client/service.ts', ['IConversation'])],
+  ['blocks', collectTsTypeMembers('vendor/dsh/packages/client/ui-conversation/src/client/contract/composer-blocks.ts', ['ComposerBlocks'])],
+  ['sessions', collectTsTypeMembers('vendor/dsh/packages/api/session-controller/src/client/contract/sessions.ts', ['ISessions'])],
+  ['workspaces', collectTsTypeMembers('vendor/dsh/packages/api/workspace-controller/src/client/service.ts', ['IWorkspaces'])],
+  ['workspaceFiles', collectTsTypeMembers('vendor/dsh/packages/api/workspace-files/src/index.ts', ['WorkspaceFiles'])],
 ]);
 
 test('every dshIcon, PRIMITIVES property, and DSH client service call in src/client/ matches real vendor/dsh contracts', () => {
@@ -293,6 +298,107 @@ test('host Config schema accepts real DSH credentials and defaultWorkspace confi
   const badEnv = validate({ defaultWorkspace: { env: 'not-an-object' } });
   assert.ok(Array.isArray(badEnv.issues) && badEnv.issues.length > 0, 'Config must reject string defaultWorkspace.env (BUG-503 regression guard)');
 
-  const badInherit = validate({ credentials: { inherit: 'yes' } });
-  assert.ok(Array.isArray(badInherit.issues) && badInherit.issues.length > 0, 'Config must reject non-boolean credentials.inherit (BUG-478 regression guard)');
+  const badBadInherit = validate({ credentials: { inherit: 'yes' } });
+  assert.ok(Array.isArray(badBadInherit.issues) && badBadInherit.issues.length > 0, 'Config must reject non-boolean credentials.inherit (BUG-478 regression guard)');
+});
+
+let cachedBridgeConfig = null;
+let cachedBridgeProgram = null;
+function compileVirtualBridgeProbe(probeName, probeSource) {
+  if (!cachedBridgeConfig) {
+    const cfgPath = path.join(ROOT, 'checks/types/tsconfig.client-bridge.json');
+    const read = ts.readConfigFile(cfgPath, ts.sys.readFile);
+    assert.equal(read.error, undefined, 'tsconfig.client-bridge.json must load cleanly');
+    cachedBridgeConfig = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(cfgPath));
+  }
+  const parsed = cachedBridgeConfig;
+  const virtualPath = path.join(ROOT, 'checks/types', probeName).replaceAll('\\', '/');
+  const baseHost = ts.createCompilerHost(parsed.options, true);
+  const host = {
+    ...baseHost,
+    fileExists: (fileName) => fileName.replaceAll('\\', '/') === virtualPath || baseHost.fileExists(fileName),
+    readFile: (fileName) => (fileName.replaceAll('\\', '/') === virtualPath ? probeSource : baseHost.readFile(fileName)),
+    getSourceFile: (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
+      if (fileName.replaceAll('\\', '/') === virtualPath) {
+        return ts.createSourceFile(fileName, probeSource, languageVersion, true, ts.ScriptKind.TS);
+      }
+      return baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
+    },
+  };
+  const program = ts.createProgram([...parsed.fileNames, virtualPath], parsed.options, host, cachedBridgeProgram ?? undefined);
+  cachedBridgeProgram = program;
+  return ts.getPreEmitDiagnostics(program).map((d) => ({
+    code: d.code,
+    file: d.file?.fileName?.replaceAll('\\', '/') ?? '',
+    message: ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+  }));
+}
+
+test('real vendor/dsh TS bridge compiles with zero errors and catches ToolResultNode, MarkdownLabels, PartialArguments, and conversation shape regressions', () => {
+  const okDiags = compileVirtualBridgeProbe('__probe-ok.ts', `
+    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
+    export function verifyOk(b: BizSimDshClientBridge, sid: Parameters<BizSimDshClientBridge['composerBlocks']['set']>[0], ac: AbortSignal) {
+      const t: number | null = b.toolResultNode.callTime;
+      const desc: string | undefined = b.partialArguments.text('description');
+      const labels: BizSimDshClientBridge['markdownLabels'] = {
+        code: { copyLabel: 'Copy', copiedLabel: 'Copied' },
+        footnotes: 'Footnotes',
+      };
+      b.conversation.blocks.set(sid, { reason: 'Read-only viewer' });
+      const stream = b.workspaceFiles.changes(sid as never, '/ws', ac);
+      return { t, desc, labels, stream };
+    }
+  `);
+  assert.deepEqual(okDiags, [], `valid DSH TS bridge probe must have 0 diagnostics:\n${JSON.stringify(okDiags, null, 2)}`);
+
+  const badCallTime = compileVirtualBridgeProbe('__probe-bad-calltime.ts', `
+    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
+    export function bad(node: BizSimDshClientBridge['toolResultNode']) {
+      return node.call?.time;
+    }
+  `);
+  assert.ok(badCallTime.some((d) => /time/.test(d.message)), `expected TS error on ToolResultNode.call.time, got ${JSON.stringify(badCallTime)}`);
+
+  const badMdLabels = compileVirtualBridgeProbe('__probe-bad-mdlabels.ts', `
+    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
+    export const labels: BizSimDshClientBridge['markdownLabels'] = { code: 'Copy', footnotes: 'Footnotes' };
+  `);
+  assert.ok(badMdLabels.some((d) => /code|string/i.test(d.message)), `expected TS error on string MarkdownLabels.code, got ${JSON.stringify(badMdLabels)}`);
+
+  const badPartialArgs = compileVirtualBridgeProbe('__probe-bad-partialargs.ts', `
+    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
+    export function bad(call: BizSimDshClientBridge['startedToolCall']) {
+      return call.args.description;
+    }
+  `);
+  assert.ok(badPartialArgs.some((d) => /description/.test(d.message)), `expected TS error on raw PartialArguments property access, got ${JSON.stringify(badPartialArgs)}`);
+
+  const badConv = compileVirtualBridgeProbe('__probe-bad-conv.ts', `
+    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
+    export function bad(conv: BizSimDshClientBridge['conversation']) {
+      return conv.nonexistent();
+    }
+  `);
+  assert.ok(badConv.some((d) => /nonexistent/.test(d.message)), `expected TS error on missing IConversation method, got ${JSON.stringify(badConv)}`);
+});
+
+test('client sources use MarkdownCodeLabels object and primary block.callTime, and strict primitives mode fails loud on unknown icons', async () => {
+  const primSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/dsh-primitives.mjs'), 'utf8');
+  assert.match(primSource, /var MD_LABELS = \{\s*code:\s*\{\s*copyLabel:/, 'MD_LABELS.code must be a MarkdownCodeLabels object');
+  const toolViewsSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/surfaces/tool-views.mjs'), 'utf8');
+  assert.match(toolViewsSource, /typeof block\.callTime === 'number'/, 'ExpertToolCard elapsedLabel must read primary ToolResultNode.callTime');
+
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const { dshIcon, setDshPrimitives, setStrictPrimitivesCheck } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
+  setReact({ createElement: (type, props) => ({ type, props }) });
+  setDshPrimitives({ Button: () => null, Tag: () => null, StateDot: () => null });
+  try {
+    setStrictPrimitivesCheck(false);
+    assert.equal(dshIcon('IconDoesNotExistRegular'), null, 'production fallback returns null when strict mode is off');
+    setStrictPrimitivesCheck(true);
+    assert.throws(() => dshIcon('IconDoesNotExistRegular'), /unknown DSH primitive icon: IconDoesNotExistRegular/);
+  } finally {
+    setStrictPrimitivesCheck(false);
+    setDshPrimitives(null);
+  }
 });

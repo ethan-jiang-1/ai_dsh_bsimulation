@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:dd4d9dee-4aa1-4282-864c-fea34decb723
+review_note: AC1: tools/backlog/prove-red.mjs + tests/checks/backlog/prove-red.test.mjs + probes/analyze/escape-rate.mjs PASS; AC2: checks/types/dsh-client-bridge.d.ts + tests/contracts/dsh-client-contracts.spec.mjs + packages/bizsim-pack/src/client/dsh-primitives.mjs PASS; AC3: tests/contracts/cockpit-surface-parity.spec.mjs + tests/contracts/dsh-whole-client.vitest.ts PASS; AC4: probes/e2e/dom-replay.mjs + tools/dev/hooks/pre-push PASS; AC5: openspec/schemas/bizsim/templates/design.md + docs/engineering/testing.md + pnpm openspec:check + pnpm verify:fast PASS
 ---
 
 # Issue: 打通 UI 真入口验证工具链、DSH 真实 TS 边界桥接与三套横向不变量测试矩阵
 
 ## 问题与期望结果
 
-[2026-12-05-ui-ux-regression-prevention](../research/2026-12-05-ui-ux-regression-prevention/README.md) 取证表明，在上一轮 `post-ux-escape-autopsy` 三卡落地后紧接爆发的 Wave 3（45 张 UI/UX 缺陷，含 `BUG-552`、`BUG-574` 两张 P0）中：
+[2026-12-05-ui-ux-regression-prevention](../../research/2026-12-05-ui-ux-regression-prevention/README.md) 取证表明，在上一轮 `post-ux-escape-autopsy` 三卡落地后紧接爆发的 Wave 3（45 张 UI/UX 缺陷，含 `BUG-552`、`BUG-574` 两张 P0）中：
 
 1. **工具链逆向锁死假 Stub**：`tools/backlog/prove-red.mjs` 硬编码只运行 `node --test --test-name-pattern`，导致 `.vitest.ts`（66 插件整机）与 `probes/e2e/dom-replay.mjs`（真 Chrome 390px 几何）无法作为 bug 卡的 `- 永久回归:`，Wave 3 46 张卡中有 43 张退回假 React/假 `ctx` `.spec.mjs`（`wholeClient=0`、`domReplay=0`）。
 2. **手写 AST 边界检查盲区**：`tests/contracts/dsh-client-contracts.spec.mjs` 仅枚举 7 个服务的方法名/参数个数，漏掉 `conversation`/`sessions`/`workspaces`/`workspaceFiles`，也看不到 `PartialArguments`/`ToolResultNode.callTime`/`MarkdownLabels` 等嵌套类型形状；同时 `dshIcon` 在测试态静默返回 `null` 掩盖缺失图标。
@@ -53,3 +57,7 @@ type: Task
 - why_this_many: 工具链解阻、真实 DSH TS 边界校验、三套横向测试矩阵与 UI 变更前设计契约共同构成「真入口验证基础设施」同一闭合目标，其中仅 `dsh-primitives.mjs` 增加极薄的 `setStrictPrimitivesCheck` 测试开关（保持产品对外契约不变）。
 - not_split_because: 工具链支持 Vitest/dom-replay 与扩充两套测试矩阵互为前置，拆成多卡会产生无法独立闭环证明的中间态。
 - landing_order: 1. ui-real-seam-tooling-and-invariant-oracles
+
+## 落地关联
+
+- change: `ui-real-seam-tooling-and-invariant-oracles` (archived 2026-12-05)

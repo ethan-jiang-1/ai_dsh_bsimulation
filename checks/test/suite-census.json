@@ -39,7 +39,7 @@
     },
     "tests/checks/backlog/prove-red.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/dev/dev-headless.test.mjs": {
       "lane": "checks",
@@ -481,6 +481,10 @@
       "lane": "spec",
       "tests": 14
     },
+    "tests/contracts/cockpit-surface-parity.spec.mjs": {
+      "lane": "spec",
+      "tests": 1
+    },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
       "tests": 11
@@ -511,7 +515,7 @@
     },
     "tests/contracts/dsh-client-contracts.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 11
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",

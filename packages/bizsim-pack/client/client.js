@@ -16,6 +16,7 @@ function setReact(react) {
 //#region packages/bizsim-pack/src/client/dsh-primitives.mjs
 /** @type {any} */
 let PRIMITIVES = null;
+var strictPrimitivesCheck = false;
 function setDshPrimitives(mod) {
 	PRIMITIVES = mod && typeof mod === "object" ? mod : null;
 }
@@ -33,6 +34,7 @@ function mergeClass() {
 function dshIcon(name, props) {
 	var Icon = PRIMITIVES && PRIMITIVES[name];
 	if (isHostPrimitive(Icon)) return React.createElement(Icon, props || { size: 16 });
+	if (strictPrimitivesCheck && PRIMITIVES) throw new Error("bizsim: unknown DSH primitive icon: " + String(name));
 	return null;
 }
 function applyOptionalButtonProps(target, props) {

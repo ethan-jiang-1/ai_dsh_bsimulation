@@ -9,3 +9,20 @@ pnpm verify --strict-warnings
 pnpm test:coverage
 pnpm test:mutants
 pnpm test:client:whole
+
+changed_ui_files() {
+  if git rev-parse --verify --quiet '@{u}' >/dev/null 2>&1; then
+    git diff --name-only '@{u}...HEAD'
+  else
+    base=$(git merge-base HEAD main 2>/dev/null || git rev-parse --verify --quiet 'HEAD~1' 2>/dev/null || true)
+    if [[ -n "$base" ]]; then
+      git diff --name-only "$base..HEAD"
+    fi
+  fi
+  git diff --name-only
+  git diff --cached --name-only
+}
+
+if changed_ui_files | grep -Eq '^packages/bizsim-pack/(src/client|client|src/cockpit)/'; then
+  pnpm test:page
+fi

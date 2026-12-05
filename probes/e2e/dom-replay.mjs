@@ -34,6 +34,13 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'));
 const timeoutMs = Number(flag('--timeout-ms', '60000'));
 const active = flag('--locale', 'zh');
 const dark = process.argv.includes('--dark');
+const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix'];
+const hasOnlyFlag = process.argv.includes('--only');
+const onlyView = hasOnlyFlag ? flag('--only', '') : null;
+if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
+  process.stderr.write(`--only must be one of ${VALID_VIEWS.join(', ')}; got ${JSON.stringify(onlyView)}\n`);
+  process.exit(1);
+}
 if (!['zh', 'en'].includes(active)) throw new Error(`--locale must be zh or en, got ${active}`);
 // The clock starts here, before the client is loaded and before Chrome is
 // spawned. Both report stamps used to be adjacent `new Date()` calls at write
@@ -295,7 +302,7 @@ async function withChromeSession(fn) {
     await send('Page.enable');
     await send('Runtime.enable');
 
-    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000 }) => {
+    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000, afterNavigate = null }) => {
       viewExceptions = [];
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       const loaded = new Promise((resolve, reject) => {
@@ -311,12 +318,14 @@ async function withChromeSession(fn) {
           await sleep(20);
         }
       }
+      const after = typeof afterNavigate === 'function' ? await afterNavigate({ send, evaluate }) : null;
       const dom = String(await evaluate('document.documentElement.outerHTML') ?? '');
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(pngFile, Buffer.from(shot.data, 'base64'));
       return {
         ok: true,
         dom,
+        after,
         exceptions: viewExceptions.slice(),
         stderr: stderrChunks.join('').split('\n').slice(-3).join('\n'),
       };
@@ -917,6 +926,317 @@ async function composerNarrow390Replay({ css, renderView }) {
   };
 }
 
+/**
+ * Render SettingsTab (with real 32px DSH `.dsh-input-wrap > input` custom field),
+ * Brief not_ready + pending HITL AskOptions (interactive Enter expand / Escape collapse
+ * focus retention), degraded Process error banner, and CaseCard at both 390x820 and
+ * 1280x800 in one Chrome CDP session.
+ */
+async function surfaceMatrixReplay({ css, renderView }) {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); }
+.bsim-matrix-root { width: 100%; max-width: 100%; padding: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 960px) { .bsim-matrix-root { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 16px; } }
+.bsim-matrix-card { width: 100%; min-width: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 8px; overflow-x: hidden; }
+.dsh-input-wrap { height: 32px; width: 100%; display: flex; align-items: center; padding: 0 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 6px; background: var(--dsw-alias-bg-base); }
+.dsh-input-wrap > input { width: 100%; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: inherit; font: inherit; }
+</style></head><body>
+<div class="bsim-matrix-root">
+  <section class="bsim-matrix-card" id="matrix-settings"></section>
+  <section class="bsim-matrix-card" id="matrix-brief"></section>
+  <section class="bsim-matrix-card" id="matrix-process"></section>
+  <section class="bsim-matrix-card" id="matrix-cases"></section>
+</div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var hostPrimitives = {
+    Input: function DshInputStub(props) {
+      return React.createElement('div', { className: 'dsh-input-wrap' }, React.createElement('input', Object.assign({}, props)));
+    },
+  };
+  var dictionaries = null;
+  var hubComp = null;
+  var casesComp = null;
+  var wsListSnap = {
+    items: [{ workspaceId: 'ws-matrix', path: '/fixture/ws', title: 'Matrix Workspace', sessionIds: ['s-settings', 's-brief', 's-proc'], createdAt: '2026-11-29T00:00:00.000Z', updatedAt: '2026-11-29T00:00:00.000Z' }],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  };
+  var sessionsSnap = {
+    ids: ['s-settings', 's-brief', 's-proc'],
+    byId: {
+      's-settings': { id: 's-settings', sessionId: 's-settings', cwd: '/fixture/ws', blank: true },
+      's-brief': { id: 's-brief', sessionId: 's-brief', cwd: '/fixture/ws/runs/case-hitl', blank: false },
+      's-proc': { id: 's-proc', sessionId: 's-proc', cwd: '/fixture/ws/runs/case-proc-err', blank: false },
+    },
+  };
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_ns, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, callback) { return callback(); },
+      register: function (definition, component) {
+        var key = definition && (definition.key || definition.id);
+        if (definition && definition.name === 'sidebar.right.pane.tab' && key === 'dsh-bizsim-pack') hubComp = component;
+        if (definition && definition.name === 'main' && key === 'dsh-bizsim-cases') casesComp = component;
+        return function () {};
+      },
+    },
+    sessions: { list: { getSnapshot: function () { return sessionsSnap; } } },
+    sidebarRight: { openTab: function () {} },
+    workspaces: { list: { getSnapshot: function () { return wsListSnap; } } },
+  };
+  window.fetch = function (url) {
+    var u = String(url);
+    if (u.indexOf('/bizsim/run-settings') >= 0) {
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'custom', pace_text: 'Custom 48h board prep', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
+    }
+    if (u.indexOf('detail=process') >= 0 && u.indexOf('s-proc') >= 0) {
+      return Promise.resolve({ ok: false, status: 500, json: function () { return Promise.resolve({ error: 'process log corrupt' }); } });
+    }
+    if (u.indexOf('/bizsim/projection') >= 0 && u.indexOf('s-proc') >= 0) {
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: { id: 'case-proc-err', path: '/fixture/ws/runs/case-proc-err', type: 'decision_review', schema: 11, iteration: 0 }, readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] }, process: { steps: [{ id: 'basis', state: 'ran' }] }, errors: [], missing: [] }); } });
+    }
+    if (u.indexOf('/bizsim/projection') >= 0 && (u.indexOf('s-brief') >= 0 || u.indexOf('s-settings') >= 0 || u.indexOf('case-hitl') >= 0)) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: function () {
+          return Promise.resolve({
+            run: { id: 'case-hitl', path: '/fixture/ws/runs/case-hitl', type: 'decision_review', phase: 'intake', schema: 11, iteration: 0 },
+            readiness: { state: 'not_ready', completeness: 'missing_scope', evidence: 'gaps', judgments: 'open', missing: [{ field: 'ask.hitl', why: 'human scope choice required' }], errors: [] },
+            ask: {
+              question: 'Choose scope of counterparty stress test for Q4?',
+              options: [
+                { label: 'Tier-1 OEM only' },
+                { label: 'Tier-1 + channel distributors' },
+                { label: 'Full DACH direct enterprise' },
+                { label: 'Pilot 20 mid-market logos' },
+                { label: 'Defer expansion to Q1' },
+              ],
+              hitl: { id: 'H1', type: 'candidate_disposition', options: 'merge | new_candidate | widen_scope | defer | stop' },
+            },
+            errors: [],
+            missing: [{ field: 'ask.hitl', why: 'human scope choice required' }],
+          });
+        },
+      });
+    }
+    if (u.indexOf('/bizsim/cases') >= 0) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: function () {
+          return Promise.resolve({
+            cases: [{
+              path: '/fixture/ws',
+              isWorkspace: true,
+              runs: [{
+                isRun: true,
+                path: '/fixture/ws/runs/case-hitl',
+                slug: 'case-hitl',
+                phase: 'reviewed',
+                runType: 'decision_review',
+                question: 'Should Alpha expand into DACH with channel partners and extended SLA guarantees?',
+                recommendation: 'conditional_go',
+                ready: 'not_ready',
+                pending: 'blocked',
+                session: 'linked',
+                updatedAt: '2026-11-29T00:00:00.000Z',
+              }],
+            }],
+            currentRun: '/fixture/ws/runs/case-hitl',
+          });
+        },
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return hostPrimitives;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  var useSessions = function (select) { return select(sessionsSnap); };
+  if (!hubComp || !casesComp) {
+    document.body.setAttribute('data-matrix-ready', 'error');
+    return;
+  }
+  ReactDOM.createRoot(document.getElementById('matrix-settings')).render(React.createElement(hubComp, { sessionId: 's-settings', section: 'settings', useSessions: useSessions }));
+  ReactDOM.createRoot(document.getElementById('matrix-brief')).render(React.createElement(hubComp, { sessionId: 's-brief', section: 'brief', useSessions: useSessions }));
+  ReactDOM.createRoot(document.getElementById('matrix-process')).render(React.createElement(hubComp, { sessionId: 's-proc', section: 'process', useSessions: useSessions }));
+  ReactDOM.createRoot(document.getElementById('matrix-cases')).render(React.createElement(casesComp, { sessionId: 's-brief' }));
+  window.__surfaceMatrixErrors = pageErrors;
+  document.body.setAttribute('data-matrix-ready', 'mounted');
+})();
+</script></body></html>`;
+
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-surface-matrix-${active}.html`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+
+  const measureViewport = async ({ width, height, tag }) => {
+    const png = out.replace(/\.png$/, `-surface-matrix-${tag}-${active}.png`);
+    const view = await renderView({
+      htmlFile,
+      pngFile: png,
+      width,
+      height,
+      waitUntil: "Boolean(document.querySelector('#matrix-settings .dsh-input-wrap > input') && document.querySelector('#matrix-brief [aria-expanded]') && document.querySelector('#matrix-process .bsim-state--error') && document.querySelector('#matrix-cases .bsim-case'))",
+      waitTimeoutMs: 4000,
+      afterNavigate: async ({ send, evaluate }) => {
+        const waitForDom = async (expr, ms = 2000) => {
+          const end = Date.now() + ms;
+          while (Date.now() < end) {
+            if (await evaluate(expr)) return true;
+            await sleep(15);
+          }
+          return false;
+        };
+        await send('Page.bringToFront');
+        await waitForDom("Boolean(document.querySelector('#matrix-brief [aria-expanded]'))");
+        const initialExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
+        await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.focus()");
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'true'");
+        const afterEnterExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
+        const afterEnterHasFocus = await evaluate("document.activeElement !== document.body && document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')");
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+        await waitForDom("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded') === 'false'");
+        const afterEscapeExpanded = await evaluate("document.querySelector('#matrix-brief [aria-expanded]')?.getAttribute('aria-expanded')");
+        const afterEscapeFocusReturned = await evaluate("document.activeElement === document.querySelector('#matrix-brief [aria-expanded]')");
+        const geom = await evaluate(`(() => {
+          const cards = Array.from(document.querySelectorAll('.bsim-matrix-card')).map((el) => ({
+            id: el.id,
+            clientWidth: el.clientWidth,
+            scrollWidth: el.scrollWidth,
+          }));
+          const overlapButtons = [];
+          document.querySelectorAll('.bsim-seg-row, .bsim-seg-tabs, .bsim-cases-actions, .bsim-case-meta').forEach((group) => {
+            const btns = Array.from(group.querySelectorAll('button')).map((b) => {
+              const r = b.getBoundingClientRect();
+              return { label: (b.textContent || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+            }).filter((b) => b.width > 1 && b.height > 1);
+            for (let i = 0; i < btns.length; i += 1) {
+              for (let j = i + 1; j < btns.length; j += 1) {
+                const ox = Math.min(btns[i].right, btns[j].right) - Math.max(btns[i].left, btns[j].left);
+                const oy = Math.min(btns[i].bottom, btns[j].bottom) - Math.max(btns[i].top, btns[j].top);
+                if (ox > 1 && oy > 1) overlapButtons.push(btns[i].label + ' vs ' + btns[j].label);
+              }
+            }
+          });
+          const wrap = document.querySelector('#matrix-settings .dsh-input-wrap');
+          const input = wrap ? wrap.querySelector('input') : null;
+          const wr = wrap ? wrap.getBoundingClientRect() : null;
+          const ir = input ? input.getBoundingClientRect() : null;
+          const ws = wrap ? getComputedStyle(wrap) : null;
+          const is = input ? getComputedStyle(input) : null;
+          return {
+            matrixReady: document.body.getAttribute('data-matrix-ready'),
+            docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+            docScrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            cardOverflows: cards.filter((c) => c.scrollWidth > c.clientWidth + 2),
+            overlapButtons,
+            dshInput: {
+              present: Boolean(wrap && input),
+              wrapBorderTop: ws ? ws.borderTopWidth : '',
+              inputBorderTop: is ? is.borderTopWidth : '',
+              contained: Boolean(wr && ir && ir.left >= wr.left - 1 && ir.right <= wr.right + 1),
+            },
+            pageErrors: window.__surfaceMatrixErrors || [],
+            textSample: (document.body.innerText || ''),
+          };
+        })()`);
+        return {
+          focus: {
+            initialExpanded,
+            afterEnterExpanded,
+            afterEnterHasFocus,
+            afterEscapeExpanded,
+            afterEscapeFocusReturned,
+          },
+          geom,
+        };
+      },
+    });
+    const after = view.after;
+    const g = after?.geom;
+    const f = after?.focus;
+    const checks = {
+      exit: view.ok,
+      screenshot: fs.existsSync(png),
+      zeroDocOverflow: Boolean(g && !g.docOverflow),
+      zeroCardOverflow: Boolean(g && g.cardOverflows.length === 0),
+      pairwiseZeroOverlap: Boolean(g && g.overlapButtons.length === 0),
+      dshInputSingleBorderContained: Boolean(g && g.dshInput.present && parseFloat(g.dshInput.wrapBorderTop) > 0 && parseFloat(g.dshInput.inputBorderTop) === 0 && g.dshInput.contained),
+      askOptionsEnterExpandsAndKeepsFocus: Boolean(f && f.initialExpanded === 'false' && f.afterEnterExpanded === 'true' && f.afterEnterHasFocus === true),
+      askOptionsEscapeCollapsesAndRestoresFocus: Boolean(f && f.afterEscapeExpanded === 'false' && f.afterEscapeFocusReturned === true),
+      noPageErrors: Boolean(g && g.pageErrors.length === 0) && view.exceptions.length === 0,
+      noUndefined: Boolean(g && !/undefined|\[object Object\]|NaN/.test(g.textSample)),
+    };
+    return {
+      png,
+      report: {
+        ok: Object.values(checks).every(Boolean),
+        viewport: `${width}x${height}`,
+        screenshot: path.relative(ROOT, png),
+        checks,
+        after,
+        exceptions: view.exceptions,
+      },
+    };
+  };
+
+  const narrow = await measureViewport({ width: 390, height: 820, tag: '390' });
+  const wide = await measureViewport({ width: 1280, height: 800, tag: '1280' });
+  const ok = narrow.report.ok && wide.report.ok;
+  return {
+    report: {
+      ok,
+      locale: active,
+      html: path.relative(ROOT, htmlFile),
+      screenshot: wide.report.screenshot,
+      checks: {
+        narrow390: narrow.report.ok,
+        wide1280: wide.report.ok,
+      },
+      viewports: {
+        narrow390: narrow.report,
+        wide1280: wide.report,
+      },
+      exceptions: [...narrow.report.exceptions, ...wide.report.exceptions],
+      stderr: '',
+    },
+    png: wide.png,
+  };
+}
+
 async function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
@@ -959,40 +1279,47 @@ async function run() {
     .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
     .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
 
-  const { docView, settings, studioNarrow, composerNarrow390 } = await withChromeSession(async ({ renderView }) => {
-    const docView = await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 });
-    const settings = await settingsReplay({ css, expected, renderView });
-    const studioNarrow = await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView });
-    const composerNarrow390 = await composerNarrow390Replay({ css, renderView });
-    return { docView, settings, studioNarrow, composerNarrow390 };
-  });
+  const want = (viewName) => !onlyView || onlyView === viewName;
+  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix } = await withChromeSession(async ({ renderView }) => ({
+    docView: want('doc') ? await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 }) : null,
+    settings: want('settings') ? await settingsReplay({ css, expected, renderView }) : null,
+    studioNarrow: want('studioNarrow') ? await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) : null,
+    composerNarrow390: want('composerNarrow390') ? await composerNarrow390Replay({ css, renderView }) : null,
+    surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
+  }));
 
-  const dom = docView.dom;
-  const visible = dom
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&[a-z]+;/gi, ' ');
-  // A dictionary key rendered as text is a missing value, never copy. Several
-  // keys are dotted; content may contain legitimate dotted identifiers, so only
-  // keys that actually exist in the registered dictionary count as leaks.
-  const leaked = Object.keys(dictionary).filter((key) => key.includes('.') && visible.includes(key));
-  const checks = {
-    exit: docView.ok,
-    screenshot: fs.existsSync(out),
-    doc: dom.includes('bsim-doc'),
-    run: dom.includes('case-fixture'),
-    copy: active === 'zh'
-      ? visible.includes('不进入') && visible.includes('决策')
-      : visible.includes('No-go') && visible.includes('Decision'),
-    noLeakedKey: leaked.length === 0,
-    relativeTime: !visible.includes('2026-10-28T00:00:00.000Z'),
-    noPageErrors: docView.exceptions.length === 0,
-    noUndefined: !/undefined|\[object Object\]/.test(dom),
-  };
+  let checks = null;
+  let leaked = [];
+  if (docView) {
+    const dom = docView.dom;
+    const visible = dom
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&[a-z]+;/gi, ' ');
+    leaked = Object.keys(dictionary).filter((key) => key.includes('.') && visible.includes(key));
+    checks = {
+      exit: docView.ok,
+      screenshot: fs.existsSync(out),
+      doc: dom.includes('bsim-doc'),
+      run: dom.includes('case-fixture'),
+      copy: active === 'zh'
+        ? visible.includes('不进入') && visible.includes('决策')
+        : visible.includes('No-go') && visible.includes('Decision'),
+      noLeakedKey: leaked.length === 0,
+      relativeTime: !visible.includes('2026-10-28T00:00:00.000Z'),
+      noPageErrors: docView.exceptions.length === 0,
+      noUndefined: !/undefined|\[object Object\]/.test(dom),
+    };
+  }
   const report = {
-    ok: Object.values(checks).every(Boolean) && settings.report.ok && studioNarrow.report.ok && composerNarrow390.report.ok,
+    ok: (!checks || Object.values(checks).every(Boolean))
+      && (!settings || settings.report.ok)
+      && (!studioNarrow || studioNarrow.report.ok)
+      && (!composerNarrow390 || composerNarrow390.report.ok)
+      && (!surfaceMatrix || surfaceMatrix.report.ok),
     mode: 'dom-replay',
+    ...(onlyView ? { only: onlyView } : {}),
     chromeSpawns: 1,
     locale: active,
     dictionaryKeys: Object.keys(dictionary).length,
@@ -1003,17 +1330,18 @@ async function run() {
     argv: process.argv.slice(2),
     html: path.relative(ROOT, htmlFile),
     screenshot: path.relative(ROOT, out),
-    checks,
-    settings: settings.report,
-    studioNarrow: studioNarrow.report,
-    composerNarrow390: composerNarrow390.report,
+    ...(checks ? { checks } : {}),
+    ...(settings ? { settings: settings.report } : {}),
+    ...(studioNarrow ? { studioNarrow: studioNarrow.report } : {}),
+    ...(composerNarrow390 ? { composerNarrow390: composerNarrow390.report } : {}),
+    ...(surfaceMatrix ? { surfaceMatrix: surfaceMatrix.report } : {}),
     leaked,
-    exceptions: docView.exceptions,
-    stderr: docView.stderr,
+    exceptions: docView ? docView.exceptions : (surfaceMatrix ? surfaceMatrix.report.exceptions : []),
+    stderr: docView ? docView.stderr : '',
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify(checks)} settings=${JSON.stringify(settings.report.checks)} studioNarrow=${JSON.stringify(studioNarrow.report.checks)} composerNarrow390=${JSON.stringify(composerNarrow390.report)} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
+    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }
