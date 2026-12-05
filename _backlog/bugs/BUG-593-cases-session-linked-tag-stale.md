@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
 ---
 
@@ -33,37 +33,46 @@ family: case-session-liveness
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **状态真值/UI 一致性面**：现有 `cockpit-cases-client.spec.mjs` 的 stale case 测试只测了 `CaseDetailPane` fallback 预览，未验证 `CaseCard` 标签是否结合 DSH `sessions.list` / `archivedSessionIds` 把死链 `sessionId` 标为失效而非「会话已挂接」。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
 - 编组: cluster
 - 共同契约: Cases/打开入口必须用同一套会话 liveness 判断：dead linked 会话既不能标「已挂接」，也不能成为待决案件的死路。
-- 同组: BUG-592（pending HITL + dead session 的 viewer 死路）
-- 不并组: BUG-591（viewer composer 可发送）是写入口；BUG-574（新建会话继承 run）是新建入口。
+- 同组: `BUG-574` (primary), `BUG-592`
+- 不并组: BUG-562/579 属不同面板渲染。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `a dead linked session is not labelled linked in Cases`
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `BUG-593: a dead linked session is not labelled linked in Cases`
 - 保持 live linked 显示已挂接并可复用、未挂接显示未挂接。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-593" tests/contracts/cockpit-cases-client.spec.mjs` -> `expected /cases\.sessionStale/` (showed `cases.linked`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-593-cases-session-linked-tag-stale`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -68,11 +68,6 @@ export function CaseCard(props) {
+           React.createElement('span', null, phase),
+           React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
+           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
+-          (function () {
+-            var liveness = props.sessionLiveness || (row.session === 'linked' ? 'live' : 'unlinked');
+-            var tagTone = liveness === 'live' ? 'success' : 'warn';
+-            var tagKey = liveness === 'live' ? 'cases.linked' : (liveness === 'stale' ? 'cases.sessionStale' : 'cases.unlinked');
+-            return React.createElement(Tag, { tone: tagTone }, tr(t, tagKey));
+-          })())),
++          React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')))),
+       React.createElement(DshButton, {
+         type: 'button',
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- Primary owners: `packages/bizsim-pack/src/client/cases.mjs` (`isLinkedSessionLive`, `sessionLivenessOf`), `packages/bizsim-pack/src/client/surfaces/{cases,actions}.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-593: a dead linked session is not labelled linked in Cases`)

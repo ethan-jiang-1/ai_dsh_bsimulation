@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
-import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { BizSimMark, hasResumablePendingHitl, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
@@ -191,13 +191,22 @@ export function CaseProgressDock(props) {
   var p = view.data;
   var isBlankViewer = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
   if (isBlankViewer) {
+    var resumableHitl = hasResumablePendingHitl(p);
+    var pendingHitlLabel = resumableHitl ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
     return React.createElement('div', { className: 'bsim-dock bsim-dock--readonly' },
       React.createElement('div', { className: 'bsim-dock-head' },
         React.createElement('span', { className: 'bsim-dock-title bsim-dock-title--nowrap' },
           React.createElement(BizSimMark, { size: 14 }),
           React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
+          pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
           React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title')))),
         React.createElement('div', { className: 'bsim-dock-actions' },
+          resumableHitl && typeof props.onResumePendingCase === 'function'
+            ? React.createElement(DshButton, {
+              variant: 'primary', size: 'sm',
+              onClick: function () { props.onResumePendingCase(p.run.path, p.ask.hitl); },
+            }, tr(t, 'viewer.resumePendingInChat'))
+            : null,
           props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
             ? React.createElement(DshButton, {
               variant: 'ghost', size: 'sm',
@@ -212,11 +221,12 @@ export function CaseProgressDock(props) {
             : null,
           typeof props.onNewSimulation === 'function'
             ? React.createElement(DshButton, {
-              variant: 'primary', size: 'sm',
+              variant: resumableHitl && typeof props.onResumePendingCase === 'function' ? 'ghost' : 'primary', size: 'sm',
               onClick: function () { props.onNewSimulation(); },
             }, tr(t, 'ambient.startNewSim'))
             : null)),
-      React.createElement('div', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'ambient.readonlyHint')));
+      React.createElement('div', { className: 'bsim-note', style: { margin: 0 } },
+        tr(t, resumableHitl ? 'ambient.readonlyPendingHint' : 'ambient.readonlyHint')));
   }
   var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
   var steps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });

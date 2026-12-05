@@ -50,6 +50,10 @@ export function setTabActiveViewer(sessionId) {
   }, false);
 }
 
+export function currentTabViewer() {
+  return currentTabSessionId;
+}
+
 export function otherTabActiveSessions() {
   return withTabStorage(function (storage) {
     var map = readTabMap(storage);
@@ -114,7 +118,7 @@ export function trackTabMainView(ctx) {
  * Select blank workspace viewer candidates while sparing sessions retained in
  * other tabs or external mainView mounts.
  */
-export function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers, viewSessions) {
+export function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers, viewSessions, selfViewerId) {
   try {
     if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return { candidates: [], activeSessions: [] };
     var snapshot = sessions.list && typeof sessions.list.getSnapshot === 'function'
@@ -131,10 +135,11 @@ export function blankWorkspaceMembers(sessions, listed, workspace, workspacePath
       if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0 || otherActive[id]) continue;
       var summary = snapshot.byId[id];
       if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
-      if (summary.retainedBy && summary.retainedBy.mainView > 0 && !(viewSessions && viewSessions[id])) continue;
+      var isSelfViewer = Boolean((viewSessions && viewSessions[id]) || (selfViewerId && id === selfViewerId));
+      if (summary.retainedBy && summary.retainedBy.mainView > 0 && !isSelfViewer) continue;
       var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
       var boundElsewhere = typeof workingDirectory === 'string' && workingDirectory !== '' && workingDirectory !== workspacePath;
-      if (onlyViewers && !(viewSessions && viewSessions[id]) && !boundElsewhere) continue;
+      if (onlyViewers && !isSelfViewer && !boundElsewhere) continue;
       if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
       else rest.push(id);
     }

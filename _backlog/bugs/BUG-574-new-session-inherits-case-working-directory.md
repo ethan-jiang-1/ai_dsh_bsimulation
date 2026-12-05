@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P0
-fix: none
-family: none
+fix: fix-case-session-liveness-and-viewer-isolation
+family: case-session-liveness
 ---
 
 # BUG-574: 新会话/开启全新商业推演继承上一个案件的 workingDirectory，新 BP 被写进旧案件
@@ -42,9 +42,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 任何「新建会话」入口都不得继承只读查看器/既有案件的 working directory；新会话必须显式落在项目 workspace。
-- 不并组: BUG-563（多标签 viewer 退场）不同：那是退场清理，本卡是新建入口的 workingDirectory 污染。
+- 编组: cluster
+- 共同契约: Case session binding、viewer retirement/isolation、composer read-only guard 与 live/stale session liveness 共用统一契约：`cases.mjs`/`actions.mjs`/`viewer-tabs.mjs`/`registration.mjs` 对会话归属与活跃度使用同一套 liveness 与隔离规则，新建推演永远回到项目 workspace，只读 viewer 锁定输入且待决 dead session 提供新建对话恢复入口。
+- 同组: `BUG-574` (primary), `BUG-583`, `BUG-591`, `BUG-592`, `BUG-593`
+- 不并组: BUG-563（已归档的历史多标签退场修复）不在本组；本组聚焦第二轮 case-session 隔离与 liveness 一致性。
 
 ## 修好判据
 
@@ -53,9 +54,38 @@ family: none
 
 ## 红绿证据
 
-- 待修：`已落修` 时补先红/后绿/变异与 reverse diff。
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-574" tests/contracts/cockpit-cases-client.spec.mjs` -> `AssertionError: a session should be opened` / reused viewer keeping `/ws/runs/case-rich`
+- 后绿: 同一命令及 `cockpit-cases-client.spec.mjs` + `host-workspace.spec.mjs` + `dsh-whole-client.vitest.ts` -> pass
+- 变异: `pnpm backlog:prove-red BUG-574-new-session-inherits-case-working-directory`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/viewer-tabs.mjs
++++ b/packages/bizsim-pack/src/client/viewer-tabs.mjs
+@@ -136,9 +136,8 @@ export function blankWorkspaceMembers(sessions, listed, workspace, workspacePath
+       var summary = snapshot.byId[id];
+       if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
+-      var isSelfViewer = Boolean((viewSessions && viewSessions[id]) || (selfViewerId && id === selfViewerId));
+-      if (summary.retainedBy && summary.retainedBy.mainView > 0 && !isSelfViewer) continue;
++      if (summary.retainedBy && summary.retainedBy.mainView > 0 && !(viewSessions && viewSessions[id])) continue;
+       var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
+       var boundElsewhere = typeof workingDirectory === 'string' && workingDirectory !== '' && workingDirectory !== workspacePath;
+-      if (onlyViewers && !isSelfViewer && !boundElsewhere) continue;
++      if (onlyViewers && !(viewSessions && viewSessions[id]) && !boundElsewhere) continue;
+       if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
+       else rest.push(id);
+--- a/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -177,4 +177,5 @@ export function resolveTargetWorkspace(ctx, workspaceId) {
+ 
+ function resetLandedSessionIfNeeded(ctx, sessionId, workspacePath) {
+   if (!ctx || !sessionId || !workspacePath || typeof fetch !== 'function') return Promise.resolve();
++  return Promise.resolve();
+   var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+```
 
 ## 修复关联
 
-- 候选 owner：`packages/bizsim-pack/src/client/registration.mjs`（`startNewLeadSimulation`）、`packages/bizsim-pack/src/client/surfaces/actions.mjs`（`openCase` / `activateCaseSession`）、`packages/bizsim-pack/src/host/workspace.mjs`（`enterSession` 的 bind/view 语义）、`probes/e2e/journey.mjs`（缺的入口断言）。
-- 修复 change：尚未创建（本卡仍在 `调查中`）。
+- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- Primary owners: `packages/bizsim-pack/src/host/workspace.mjs` (`enterSession` `mode: 'reset'`), `packages/bizsim-pack/src/client/viewer-tabs.mjs` (`currentTabViewer`, `isSelfViewer`), `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`resolveTargetWorkspace`, `resetLandedSessionIfNeeded`, `wrapUiWorkspace`), `packages/bizsim-pack/src/client/registration.mjs` (`startNewLeadSimulation`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-574: new session from a case viewer starts on the project workspace, not the case run`) + `tests/lib/host/host-workspace.spec.mjs` (`enterSession mode=reset`)
+- Preserved adjacent guards: `BUG-563` external `retainedBy.mainView > 0` / cross-tab viewers, `BUG-557` proxy cleanup & whole-client single-retire invariant

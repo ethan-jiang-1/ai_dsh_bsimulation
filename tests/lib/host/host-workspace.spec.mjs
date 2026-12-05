@@ -578,4 +578,28 @@ test('BUG-563: retirePriorViewers skips activeSessions and running agents while 
   assert.deepEqual(archived, ['viewer-idle'], 'must protect activeSessions and running agents while still retiring idle orphans');
 });
 
+test('enterSession mode=reset clears a blank viewer run binding back to its project workspace and refuses run directories', async () => {
+  const ws = tmp();
+  const caseRun = run(ws, 'case-reset');
+  const setCalls = [];
+  const agent = { session: { header: { cwd: ws } } };
+  const ctx = {
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 's-reset' ? agent : null) };
+      if (name === 'workingDirectory') return { set: async (_a, target) => { setCalls.push(target); return target; } };
+      return null;
+    },
+  };
+  const ok = await enterSession(ctx, { sessionId: 's-reset', mode: 'reset', workspace: ws });
+  assert.equal(ok.reset, canonicalOrResolved(ws));
+  assert.deepEqual(setCalls, [canonicalOrResolved(ws)], 'workingDirectory resets back to the project workspace');
+
+  const refused = await enterSession(ctx, { sessionId: 's-no-agent', mode: 'reset', workspace: caseRun });
+  assert.match(refused.error, /must not be a run directory/);
+});
+
+function canonicalOrResolved(p) {
+  return fs.realpathSync(p);
+}
+
 

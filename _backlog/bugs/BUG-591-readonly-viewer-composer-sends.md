@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-case-session-liveness-and-viewer-isolation
+family: case-session-liveness
 ---
 
 # BUG-591: 只读查看器仍可输入并发送消息：发送后只读横幅消失、会话变成 run-bound live 会话（Agent 可在旧案件上执行/写入）
@@ -32,36 +32,43 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **协议/UI 隔离面**：现有 `cockpit-cases-client.spec.mjs` 只验证了只读 Brief 不渲染写按钮，未验证 DSH `conversation.blocks.set(sessionId, { reason })` 是否被调用来锁定 blank case viewer 的原生输入框。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 只读 viewer 的 composer 不得把消息送进 run-bound Lead；任何「从此处继续对话」都必须显式转为新推演或用户确认。
-- 不并组: BUG-562（readonly brief 的写 CTA，已修）是同类但不同入口；BUG-574（新会话继承 workingDirectory）是新建入口；BUG-579 是 HITL 可见性。
+- 编组: cluster
+- 共同契约: Case session binding、viewer retirement/isolation、composer read-only guard 与 live/stale session liveness 共用统一契约；只读 viewer 通过 DSH `conversation.blocks` 阻止原生 composer 向 run-bound 上下文发消息。
+- 同组: `BUG-574` (primary)
+- 不并组: BUG-562（readonly brief 的写 CTA，已修）是卡片内按钮；BUG-579 是 HITL 可见性。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `a read-only case viewer cannot send a message into the run-bound session`
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `BUG-591: a read-only case viewer locks the composer via conversation.blocks until retired or non-blank`
 - 保持正常 live 会话可发送、`开启全新商业推演` 可用、viewer 只读浏览不变。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-591" tests/contracts/cockpit-cases-client.spec.mjs` -> `AssertionError: blank case viewer must be locked via conversation.blocks`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-591-readonly-viewer-composer-sends`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/registration.mjs
++++ b/packages/bizsim-pack/src/client/registration.mjs
+@@ -72,9 +72,7 @@
+       ctx.effect(function () {
+         var disposeStyles = injectSurfaceStyles();
+         var disposeGuard = installViewerReuseGuard(ctx);
+-        var disposeComposerLock = installReadOnlyViewerComposerLock(ctx, t);
+         return function () {
+-          if (typeof disposeComposerLock === 'function') disposeComposerLock();
+           if (typeof disposeGuard === 'function') disposeGuard();
+           if (typeof disposeStyles === 'function') disposeStyles();
+           resetStore();
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- Primary owners: `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`installReadOnlyViewerComposerLock` via DSH `conversation.blocks`), `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs` (`viewer.composerBlocked`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-591: a read-only case viewer locks the composer via conversation.blocks until retired or non-blank`)

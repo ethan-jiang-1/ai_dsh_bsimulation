@@ -1543,4 +1543,331 @@ test('trackTabMainView tracks mainView retain transitions and binds window lifec
   }
 });
 
+test('BUG-574: new session from a case viewer starts on the project workspace, not the case run', async () => {
+  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const regs = [];
+  const enterCalls = [];
+  const sessionsById = {
+    'sess-viewer': {
+      id: 'sess-viewer',
+      blank: true,
+      cwd: '/ws',
+      retainedBy: { mainView: 1 },
+      projectionValues: { workingDirectory: '/ws/runs/case-rich', agentPreset: 'lead' },
+    },
+  };
+  const ids = ['sess-viewer'];
+  const archivedSessionIds = [];
+  let seq = 0;
+  let activeOpened = '';
+  const uiWorkspace = {
+    openSession: (sid) => { activeOpened = sid; },
+    openWorkspace: async (wsId, beforeOpen, opts) => {
+      const targetWs = wsId === 'w1' ? '/ws' : '';
+      const blank = ids.find((id) => {
+        const s = sessionsById[id];
+        return s && s.blank && s.cwd === targetWs && !archivedSessionIds.includes(id)
+          && (!opts?.agentPreset || !s.projectionValues?.agentPreset || s.projectionValues.agentPreset === opts.agentPreset);
+      });
+      let sid = blank;
+      if (!sid) {
+        seq += 1;
+        sid = `sess-fresh-${seq}`;
+        sessionsById[sid] = { id: sid, blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws', agentPreset: 'lead' } };
+        ids.push(sid);
+      }
+      if (typeof beforeOpen === 'function') beforeOpen(sid);
+      activeOpened = sid;
+    },
+    startSession: (wsId, opts) => uiWorkspace.openWorkspace(wsId || 'w1', undefined, opts),
+  };
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    if (target.includes('/bizsim/session/enter')) {
+      const body = JSON.parse(String(init?.body || '{}'));
+      enterCalls.push(body);
+      if (body.mode === 'retire' && Array.isArray(body.candidates)) {
+        for (const c of body.candidates) {
+          if (!archivedSessionIds.includes(c)) archivedSessionIds.push(c);
+        }
+        return { ok: true, status: 200, json: async () => ({ run: null, retired: body.candidates }) };
+      }
+      if (body.mode === 'reset' && body.sessionId && sessionsById[body.sessionId]) {
+        sessionsById[body.sessionId].projectionValues.workingDirectory = body.workspace || '/ws';
+        return { ok: true, status: 200, json: async () => ({ run: null, reset: body.workspace || '/ws' }) };
+      }
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const ctx = {
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') test.after(d); return d; },
+    locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: { list: { getSnapshot: () => ({ ids, byId: sessionsById }), subscribe: () => () => {} }, create: async () => 'sess-fallback' },
+    workspaces: {
+      list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'WS', sessionIds: ids }], archivedSessionIds, phase: 'ready' }), subscribe: () => () => {} },
+      archiveSession: async (id) => { if (!archivedSessionIds.includes(id)) archivedSessionIds.push(id); },
+    },
+    get: (name) => (name === 'uiWorkspace' ? uiWorkspace : undefined),
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+  };
+  try {
+    apply(ctx);
+    const casesReg = regs.find((r) => r.name === 'main' && r.key === CASES_ID);
+    const el = casesReg.component({ sessionId: 'sess-viewer', t: (k) => k });
+    await el.props.onNewSimulation();
+    assert.ok(activeOpened, 'a session should be opened');
+    assert.equal(
+      sessionsById[activeOpened].projectionValues.workingDirectory,
+      '/ws',
+      'landed new session must have workingDirectory on project workspace, not case run',
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    setTabActiveViewer('');
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('BUG-583: a stale case open cannot activate over the latest one', async () => {
+  const { openCase } = await import('../../packages/bizsim-pack/src/client/surfaces/actions.mjs');
+  const prevFetch = globalThis.fetch;
+  const opened = [];
+  const resolvers = {};
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/session/enter')) {
+      const body = JSON.parse(String(init?.body || '{}'));
+      return new Promise((resolve) => {
+        resolvers[body.run] = () => resolve({ ok: true, status: 200, json: async () => ({ run: body.run, retired: [] }) });
+      });
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  let seq = 0;
+  const ctx = {
+    sessions: {
+      list: { getSnapshot: () => ({ ids: [], byId: {} }) },
+      create: async () => `sess-${++seq}`,
+    },
+    workspaces: {
+      list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: [] }], archivedSessionIds: [] }) },
+    },
+    get: (name) => (name === 'uiWorkspace' ? { openSession: (id) => opened.push(id) } : undefined),
+    sidebarRight: { openTab: () => {} },
+  };
+  try {
+    const first = openCase(ctx, 'w1', '/ws/runs/case-1', { workspacePath: '/ws', openBrief: false });
+    const second = openCase(ctx, 'w1', '/ws/runs/case-2', { workspacePath: '/ws', openBrief: false });
+    await new Promise((r) => setImmediate(r));
+    if (resolvers['/ws/runs/case-2']) resolvers['/ws/runs/case-2']();
+    await second;
+    if (resolvers['/ws/runs/case-1']) resolvers['/ws/runs/case-1']();
+    await first;
+    assert.deepEqual(opened, ['sess-2'], 'only the latest open request may activate its session');
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('BUG-591: a read-only case viewer locks the composer via conversation.blocks until retired or non-blank', async () => {
+  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const blockCalls = [];
+  const blockState = new Map();
+  let sessionsById = {
+    'sess-viewer': {
+      id: 'sess-viewer',
+      blank: true,
+      cwd: '/ws',
+      retainedBy: { mainView: 1 },
+      projectionValues: { workingDirectory: '/ws/runs/case-ro', agentPreset: 'lead' },
+    },
+    'sess-live': {
+      id: 'sess-live',
+      blank: false,
+      cwd: '/ws',
+      projectionValues: { workingDirectory: '/ws/runs/case-live', agentPreset: 'lead' },
+    },
+  };
+  let listener = null;
+  const cleanups = [];
+  const ctx = {
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') cleanups.push(d); return d; },
+    locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: {
+      list: {
+        getSnapshot: () => ({ ids: Object.keys(sessionsById), byId: sessionsById }),
+        subscribe: (cb) => { listener = cb; return () => { listener = null; }; },
+      },
+    },
+    workspaces: {
+      list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: Object.keys(sessionsById) }], archivedSessionIds: [] }), subscribe: () => () => {} },
+    },
+    get: (name) => (name === 'conversation'
+      ? { blocks: { set: (sid, val) => { blockCalls.push({ sid, val }); if (val) blockState.set(sid, val); else blockState.delete(sid); } } }
+      : undefined),
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: { inject: () => () => {}, register: () => () => {} },
+  };
+  try {
+    apply(ctx);
+    assert.ok(blockState.get('sess-viewer')?.reason, 'blank case viewer must be locked via conversation.blocks');
+    assert.equal(blockState.get('sess-live'), undefined, 'active non-blank session must stay unlocked');
+    sessionsById['sess-viewer'] = { ...sessionsById['sess-viewer'], blank: false };
+    if (listener) listener();
+    assert.equal(blockState.get('sess-viewer'), undefined, 'becoming non-blank clears the composer block');
+  } finally {
+    cleanups.splice(0).forEach((fn) => fn());
+    setTabActiveViewer('');
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('BUG-592: a pending HITL with a dead linked session offers a way to open and answer it', async () => {
+  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
+  const { briefNotReady } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  const { resumePendingCaseInChat } = await import('../../packages/bizsim-pack/src/client/surfaces/actions.mjs');
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/bizsim/projection')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-h1', path: '/ws/runs/case-h1', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+          readiness: { state: 'not_ready', completeness: 'incomplete', missing: [{ field: 'brief', why: 'not settled' }] },
+          ask: { hitl: { type: 'review_route', question: 'Ready for review route?' } },
+          final: { exists: false },
+          errors: [],
+          missing: [{ field: 'brief', why: 'not settled' }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const resumed = [];
+  const findDeep = (node, pred) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) {
+      for (const item of node) { const hit = findDeep(item, pred); if (hit) return hit; }
+      return null;
+    }
+    if (pred(node)) return node;
+    return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+  };
+  try {
+    const dockTree = await settle(runtime, CaseProgressDock, {
+      t: (k) => k,
+      sessionId: 'sess-orphan-viewer',
+      cwd: '/ws/runs/case-h1',
+      session: { blank: true, cwd: '/ws' },
+      onResumePendingCase: (rp, hitl) => resumed.push({ rp, hitl }),
+      onNewSimulation: () => {},
+    });
+    const resumeBtn = findDeep(dockTree, (n) => n && typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('viewer.resumePendingInChat'));
+    assert.ok(resumeBtn, 'CaseProgressDock on orphaned pending HITL viewer offers viewer.resumePendingInChat');
+    resumeBtn.props.onClick();
+    assert.equal(resumed.length, 1);
+    assert.equal(resumed[0].rp, '/ws/runs/case-h1');
+
+    const notReadyTree = briefNotReady({
+      t: (k) => k,
+      readonly: true,
+      p: {
+        run: { id: 'case-h1', path: '/ws/runs/case-h1', phase: 'reviewed' },
+        readiness: { state: 'not_ready', completeness: 'incomplete' },
+        missing: [{ field: 'brief', why: 'missing' }],
+        ask: { hitl: { type: 'review_route', question: 'Ready?' } },
+        final: { exists: false },
+      },
+      onResumePendingCase: (rp, hitl) => resumed.push({ rp, hitl }),
+    });
+    assert.match(JSON.stringify(notReadyTree), /viewer\.resumePendingInChat/, 'not_ready readonly brief also surfaces viewer.resumePendingInChat for pending HITL');
+
+    const started = [];
+    await resumePendingCaseInChat({
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws' }], archivedSessionIds: [] }) } },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      get: (n) => (n === 'uiWorkspace' ? { startSession: (id, opts) => started.push({ id, opts }) } : undefined),
+    }, '/ws/runs/case-h1', { type: 'review_route', question: 'Ready?' }, (k) => EN[k] || k);
+    assert.equal(started.length, 1, 'resumePendingCaseInChat starts a fresh Lead session with a prefilled draft');
+    assert.match(String(started[0].opts.prompt), /case-h1/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('BUG-593: a dead linked session is not labelled linked in Cases', async () => {
+  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/surfaces/cases.mjs');
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      cases: [{
+        path: '/ws',
+        isWorkspace: true,
+        runs: [
+          { path: '/ws/runs/case-live', isRun: true, slug: 'case-live', question: 'Live Q', phase: 'reviewed', ready: 'ready', session: 'linked', sessionId: 'sess-live', pending: null, updatedAt: '2026-12-05T02:00:00Z', error: null },
+          { path: '/ws/runs/case-dead', isRun: true, slug: 'case-dead', question: 'Dead Q', phase: 'reviewed', ready: 'ready', session: 'linked', sessionId: 'sess-dead', pending: null, updatedAt: '2026-12-05T01:00:00Z', error: null },
+        ],
+      }],
+    }),
+  });
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  try {
+    const props = {
+      t: (k) => k,
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'WS', sessionIds: ['sess-live'] }], archivedSessionIds: ['sess-dead'], phase: 'ready' }), subscribe: () => () => {} } },
+      sessions: { list: { getSnapshot: () => ({ ids: ['sess-live'], byId: { 'sess-live': { id: 'sess-live', blank: false, cwd: '/ws' } } }), subscribe: () => () => {} } },
+    };
+    const tree = expand(await settle(runtime, Cases, props));
+    const findCards = (node, out = []) => {
+      if (!node || typeof node !== 'object') return out;
+      if (Array.isArray(node)) { node.forEach((c) => findCards(c, out)); return out; }
+      if (typeof node.className === 'string' || typeof node.props?.className === 'string') {
+        const cls = node.className || node.props?.className || '';
+        if (cls.includes('bsim-case') && !cls.includes('bsim-cases')) out.push(node);
+      }
+      if (node.kids) findCards(node.kids, out);
+      if (node.props?.children) findCards(node.props.children, out);
+      return out;
+    };
+    const jsonText = JSON.stringify(tree);
+    assert.match(jsonText, /cases\.linked/, 'live linked session still renders cases.linked');
+    assert.match(jsonText, /cases\.sessionStale/, 'dead linked session renders cases.sessionStale instead of cases.linked');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+
 

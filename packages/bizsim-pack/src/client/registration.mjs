@@ -7,7 +7,7 @@ import { mountEnhancements } from './enhancements.mjs';
 import { BizSimHeroMark, BizSimMark, BizSimName, openCockpitTab } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
-import { chooseProject, installViewerReuseGuard, openCase, useDefaultBsimWorkspace } from './surfaces/actions.mjs';
+import { chooseProject, installReadOnlyViewerComposerLock, installViewerReuseGuard, openCase, resolveTargetWorkspace, resumePendingCaseInChat, retireWorkspaceViewers, useDefaultBsimWorkspace } from './surfaces/actions.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover, SessionRowMark } from './surfaces/ambient.mjs';
 import { DecisionView } from './surfaces/brief.mjs';
 import { Cases, CasesNavIcon } from './surfaces/cases.mjs';
@@ -72,7 +72,9 @@ import { resetSettings } from './settings.mjs';
       ctx.effect(function () {
         var disposeStyles = injectSurfaceStyles();
         var disposeGuard = installViewerReuseGuard(ctx);
+        var disposeComposerLock = installReadOnlyViewerComposerLock(ctx, t);
         return function () {
+          if (typeof disposeComposerLock === 'function') disposeComposerLock();
           if (typeof disposeGuard === 'function') disposeGuard();
           if (typeof disposeStyles === 'function') disposeStyles();
           resetStore();
@@ -115,6 +117,9 @@ import { resetSettings } from './settings.mjs';
       var switchToDefaultWorkspace = function () {
         return useDefaultBsimWorkspace(ctx);
       };
+      var resumePendingInChat = function (runPath, hitl) {
+        return resumePendingCaseInChat(ctx, runPath, hitl, t);
+      };
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
@@ -125,6 +130,7 @@ import { resetSettings } from './settings.mjs';
               openDocument: openDocument,
               openResource: openResource,
               onUseDefaultWorkspace: switchToDefaultWorkspace,
+              onResumePendingCase: resumePendingInChat,
             }));
           });
         });
@@ -148,20 +154,27 @@ import { resetSettings } from './settings.mjs';
       }, 'bizsim-cases: sidebar panellist');
       var startNewLeadSimulation = function () {
         var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+        var target = resolveTargetWorkspace(ctx);
+        var ws = target.workspace;
+        var wsId = ws && (ws.workspaceId || ws.id);
+        if (uiWorkspace && typeof uiWorkspace.openWorkspace === 'function') {
+          if (wsId) {
+            return Promise.resolve(uiWorkspace.openWorkspace(wsId, undefined, { agentPreset: 'lead' }));
+          }
+          if (typeof uiWorkspace.startSession === 'function') {
+            return Promise.resolve(uiWorkspace.startSession(undefined, { agentPreset: 'lead' }));
+          }
+        }
         if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
           uiWorkspace.startSession(undefined, { agentPreset: 'lead' });
           return Promise.resolve({ started: true });
         }
-        var list = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
-          ? workspaces.list.getSnapshot()
-          : null;
-        var items = list && Array.isArray(list.items) ? list.items : [];
-        var firstWorkspace = items[0] || null;
-        var wsId = firstWorkspace && (firstWorkspace.workspaceId || firstWorkspace.id);
         if (wsId && ctx.sessions && typeof ctx.sessions.create === 'function') {
-          return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
-            if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
-            return sessionId;
+          return retireWorkspaceViewers(ctx, wsId).then(function () {
+            return Promise.resolve(ctx.sessions.create({ workspaceId: wsId, agentPreset: 'lead' })).then(function (sessionId) {
+              if (uiWorkspace && typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+              return sessionId;
+            });
           });
         }
         if (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function') {
@@ -193,6 +206,7 @@ import { resetSettings } from './settings.mjs';
               t: t,
               locale: localeId,
               workspaces: workspaces,
+              sessions: ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined),
               openCase: openSelected,
               openDocument: openDocument,
               onNewSimulation: startNewLeadSimulation,
@@ -252,7 +266,7 @@ import { resetSettings } from './settings.mjs';
                 ? ctx.sessions.list.getSnapshot()
                 : null;
               var summary = list && list.byId ? list.byId[sessionId] : null;
-              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId, openDocument: openDocument, openResource: openResource };
+              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId, openDocument: openDocument, openResource: openResource, onResumePendingCase: resumePendingInChat };
             },
           }, DecisionView);
         });
@@ -286,6 +300,7 @@ import { resetSettings } from './settings.mjs';
               t: t,
               sidebarRight: ctx.sidebarRight,
               onNewSimulation: startNewLeadSimulation,
+              onResumePendingCase: resumePendingInChat,
             }));
           });
         });

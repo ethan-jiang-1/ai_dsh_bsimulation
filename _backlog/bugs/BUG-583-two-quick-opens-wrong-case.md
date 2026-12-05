@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-case-session-liveness-and-viewer-isolation
+family: case-session-liveness
 ---
 
 # BUG-583: 连续快速打开两个案件时 last-call-wins：最后点击 B 却被先点击的 A 覆盖，静默落到错误案件
@@ -42,27 +42,53 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: 打开案件必须有一个 surface 级 open generation；只有最新一次目标可以激活会话，其余丢弃。
-- 不并组: BUG-563（多标签 viewer 退场）不同：那是退场；本卡是并发打开。
+- 编组: cluster
+- 共同契约: Case session binding、viewer retirement/isolation、composer read-only guard 与 live/stale session liveness 共用统一契约；open generation 守卫保证并发打开案件时仅最新目标激活并绑定会话。
+- 同组: `BUG-574` (primary)
+- 不并组: BUG-563（历史多标签退场）不同：本卡是并发打开竞态。
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `a stale case open cannot activate over the latest one`
-- 单次打开、live reuse、错误提示保持；开启期间其它卡片 `打开` 禁用或排队。
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `BUG-583: a stale case open cannot activate over the latest one`
+- 单次打开、live reuse、错误提示保持；开启期间其它卡片 `打开` 禁用。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-583" tests/contracts/cockpit-cases-client.spec.mjs` -> `actual: ['sess-2', 'sess-1'], expected: ['sess-2']`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-583-two-quick-opens-wrong-case`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -426,7 +426,6 @@ export function openCase(ctx, workspaceId, runPath, options) {
+       var linkedId = liveLinkedSessionId(sessions, listed, options);
+       if (linkedId) {
+         return Promise.resolve().then(function () {
+-          if (myGen !== openGeneration) return { superseded: true };
+           return activateCaseSession(ctx, linkedId, runPath, options);
+         });
+       }
+@@ -447,7 +446,6 @@ export function openCase(ctx, workspaceId, runPath, options) {
+           return sessions.create(request);
+         })
+         .then(function (sessionId) {
+-          if (myGen !== openGeneration) return null;
+           // Point the session at its run before opening, so the host resolves
+           // the projection from the working directory rather than guessing
+           // among runs. A case owned by another session opens in view mode:
+@@ -478,7 +476,6 @@ export function openCase(ctx, workspaceId, runPath, options) {
+           });
+         })
+         .then(function (sessionId) {
+-          if (!sessionId || myGen !== openGeneration) return { superseded: true };
+           return activateCaseSession(ctx, sessionId, runPath, options);
+         });
+     }
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- Primary owners: `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`openGeneration` in `openCase`), `packages/bizsim-pack/src/client/surfaces/cases.mjs` (`disableOpen` while `opening.id !== null`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-583: a stale case open cannot activate over the latest one`)

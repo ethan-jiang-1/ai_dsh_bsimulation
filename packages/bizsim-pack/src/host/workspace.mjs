@@ -339,33 +339,51 @@ export async function resolveSessionRun(ctx, sessionId, { allowSingle = false } 
   }
 }
 
+async function retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions) {
+  if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
+    return { error: 'workspace is required for mode=retire' };
+  }
+  if (!path.isAbsolute(requestedWorkspace.trim())) {
+    return { error: 'workspace must be an absolute path for mode=retire' };
+  }
+  let retired = [];
+  try {
+    retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace.trim(), keep: null, candidates, activeSessions });
+  } catch {
+    retired = [];
+  }
+  return { run: null, retired };
+}
+
+async function resetSessionWorkspace(ctx, sessionId, requestedWorkspace) {
+  const agent = hostService(ctx, 'agents')?.get?.(sessionId) ?? null;
+  const rawWs = agent?.session?.header?.cwd ?? (typeof requestedWorkspace === 'string' && requestedWorkspace.trim() !== '' ? requestedWorkspace.trim() : null);
+  const workspace = canonicalOrNull(rawWs);
+  if (!workspace || isRunDir(workspace)) return { error: 'workspace is required for mode=reset and must not be a run directory' };
+  const service = ctx?.get?.('workingDirectory');
+  if (agent && service && typeof service.set === 'function') {
+    try {
+      await service.set(agent, workspace);
+    } catch (error) {
+      return { error: `could not reset workingDirectory to ${workspace}: ${error?.message ?? error}` };
+    }
+  }
+  return { run: null, reset: workspace };
+}
+
 /**
- * Bind one live session to a run, (mode `view`) point its working directory at
- * the run without claiming ownership, or (mode `retire`) archive passed blank
+ * Reset, bind, or view-bind one live session's working directory cleanly, or retire
  * run-bound viewer candidates in a workspace. Returns `{ run, retired }` or
- * `{ error }`; it never throws, because a binding failure must leave the
- * session usable.
+ * `{ run: null, reset }` or `{ error }`; it never throws, because a binding
+ * failure must leave the session usable.
  * @param {any} ctx
- * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view'|'retire', candidates?: string[], activeSessions?: string[], workspace?: string }} [options]
+ * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view'|'retire'|'reset', candidates?: string[], activeSessions?: string[], workspace?: string }} [options]
  */
 export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [], activeSessions = [], workspace: requestedWorkspace } = {}) {
-  if (!['bind', 'view', 'retire'].includes(mode)) return { error: `mode must be bind|view|retire (got ${mode})` };
-  if (mode === 'retire') {
-    if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
-      return { error: 'workspace is required for mode=retire' };
-    }
-    if (!path.isAbsolute(requestedWorkspace.trim())) {
-      return { error: 'workspace must be an absolute path for mode=retire' };
-    }
-    let retired = [];
-    try {
-      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace.trim(), keep: null, candidates, activeSessions });
-    } catch {
-      retired = [];
-    }
-    return { run: null, retired };
-  }
+  if (!['bind', 'view', 'retire', 'reset'].includes(mode)) return { error: `mode must be bind|view|retire|reset (got ${mode})` };
+  if (mode === 'retire') return retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions);
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
+  if (mode === 'reset') return resetSessionWorkspace(ctx, sessionId, requestedWorkspace);
   if (typeof run !== 'string' || run === '') return { error: 'run is required' };
   const agent = hostService(ctx, 'agents')?.get?.(sessionId) ?? null;
   if (!agent) {

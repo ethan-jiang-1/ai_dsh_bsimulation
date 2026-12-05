@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
 ---
 
@@ -34,37 +34,57 @@ family: case-session-liveness
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **入口/恢复面**：现有契约测试只检查只读 viewer 不显示直接回答按钮，未验证当案件存在待决 HITL 且无活跃挂接会话时是否提供显式「在新建对话中继续回答」可恢复入口。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
 - 编组: cluster
-- 共同契约: Cases/打开入口必须用同一套会话 liveness 判断：dead linked 会话既不能标「已挂接」，也不能成为待决案件的死路；pending HITL 必须有一个可达、可回答的会话入口。
-- 同组: BUG-593（dead linked 仍标「会话已挂接」）
-- 不并组: BUG-591（viewer composer 可发送）是绕过只读的写入口；BUG-562（CTA 移除）是历史；BUG-579（HITL 可见性）是 Brief 不渲染。
+- 共同契约: Cases/打开入口/Viewer 必须用同一套会话 liveness 判断：dead linked 会话既不能标「已挂接」，也不能成为待决案件的死路；pending HITL 必须有一个可达的恢复会话入口。
+- 同组: `BUG-574` (primary), `BUG-593`
+- 不并组: BUG-562（CTA 移除）是历史；BUG-579（HITL 可见性）是 notReady Brief 不渲染 ask。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `a pending HITL with a dead linked session offers a way to open and answer it`
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `BUG-592: a pending HITL with a dead linked session offers a way to open and answer it`
 - 保持 live 会话复用、closed viewer 只读、新推演入口不变。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-592" tests/contracts/cockpit-cases-client.spec.mjs` -> `AssertionError: CaseProgressDock on orphaned pending HITL viewer offers viewer.resumePendingInChat`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-592-pending-hitl-orphaned-viewer-deadend`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -191,22 +191,13 @@ export function CaseProgressDock(props) {
+   var p = view.data;
+   var isBlankViewer = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
+   if (isBlankViewer) {
+-    var resumableHitl = hasResumablePendingHitl(p);
+-    var pendingHitlLabel = resumableHitl ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
+     return React.createElement('div', { className: 'bsim-dock bsim-dock--readonly' },
+       React.createElement('div', { className: 'bsim-dock-head' },
+         React.createElement('span', { className: 'bsim-dock-title bsim-dock-title--nowrap' },
+           React.createElement(BizSimMark, { size: 14 }),
+           React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
+-          pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
+           React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title')))),
+         React.createElement('div', { className: 'bsim-dock-actions' },
+-          resumableHitl && typeof props.onResumePendingCase === 'function'
+-            ? React.createElement(DshButton, {
+-              variant: 'primary', size: 'sm',
+-              onClick: function () { props.onResumePendingCase(p.run.path, p.ask.hitl); },
+-            }, tr(t, 'viewer.resumePendingInChat'))
+-            : null,
+           props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+             ? React.createElement(DshButton, {
+               variant: 'ghost', size: 'sm',
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-case-session-liveness-and-viewer-isolation`
+- Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`hasResumablePendingHitl`), `packages/bizsim-pack/src/client/surfaces/actions.mjs` (`resumePendingCaseInChat`), `packages/bizsim-pack/src/client/surfaces/{ambient,brief,decision-studio}.mjs`, `packages/bizsim-pack/src/client/registration.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-cases-client.spec.mjs` (`BUG-592: a pending HITL with a dead linked session offers a way to open and answer it`)
+- Preserved boundaries: `BUG-562` non-HITL readonly brief omits CTA; `R-020` never rewrites `state.session_id`; `R-037` never writes case files from UI

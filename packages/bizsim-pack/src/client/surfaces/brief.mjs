@@ -3,7 +3,7 @@
 import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, hasResumablePendingHitl, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
@@ -46,6 +46,7 @@ function objectRows(value) {
       if (humanItems.length === 0) humanItems.push('brief.missingOther');
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
       var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
+      var canResumePending = Boolean(props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function');
       return React.createElement(StateBox, null,
         React.createElement('div', { className: 'bsim-notready-head' },
           React.createElement('strong', null, tr(t, 'brief.notReady')),
@@ -54,6 +55,14 @@ function objectRows(value) {
         React.createElement('ul', { className: 'bsim-notready-list' }, humanItems.map(function (key) {
           return React.createElement('li', { key: key }, tr(t, key));
         })),
+        canResumePending
+          ? React.createElement('div', { className: 'bsim-notready-actions' },
+            React.createElement(DshButton, {
+              variant: 'primary',
+              size: 'sm',
+              onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+            }, tr(t, 'viewer.resumePendingInChat')))
+          : null,
         canDraft
           ? React.createElement('div', { className: 'bsim-notready-actions' },
             React.createElement(DshButton, {
@@ -189,9 +198,9 @@ function objectRows(value) {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (!p.readiness || p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, onResumePendingCase: props.onResumePendingCase });
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase });
       }
       if (props.embedded) {
         return React.createElement('div', { className: 'bsim-embedded' }, body);
@@ -305,7 +314,15 @@ function objectRows(value) {
             React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.hitlFocus'))) : null,
           React.createElement('div', { className: 'bsim-ask' },
             React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
-            React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),
+            React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }),
+            props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+              ? React.createElement('div', { className: 'bsim-notready-actions' },
+                React.createElement(DshButton, {
+                  variant: 'primary',
+                  size: 'sm',
+                  onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+                }, tr(t, 'viewer.resumePendingInChat')))
+              : null)),
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         EvidenceFooter({

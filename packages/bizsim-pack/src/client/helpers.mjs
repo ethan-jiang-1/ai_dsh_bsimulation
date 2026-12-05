@@ -10,6 +10,19 @@ import { text, tr } from './style.mjs';
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     export var ASK_LIMIT = 3;
 
+export function hasResumablePendingHitl(p) {
+  return Boolean(
+    p
+    && p.run
+    && p.run.phase !== 'closed'
+    && p.ask
+    && p.ask.hitl
+    && p.ask.hitl.type
+    && p.ask.hitl.type !== 'blocked'
+    && !p.ask.recorded,
+  );
+}
+
 export function openCockpitTab(sidebarRight, section, explicitSessionId) {
   if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
   var existingTabId = null;

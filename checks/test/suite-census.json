@@ -431,7 +431,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 22
+      "tests": 27
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
@@ -851,7 +851,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 23
+      "tests": 24
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

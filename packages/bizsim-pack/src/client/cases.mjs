@@ -54,6 +54,40 @@ export function isClosedCaseRow(row) {
       return Boolean(row && (row.phase === 'closed' || row.status === 'superseded'));
     }
 
+    /**
+     * Check whether a linked session ID is currently live in DSH stores
+     * (`!archived && summary && summary.blank === false && !summary.archived`).
+     */
+    export function isLinkedSessionLive(sessionSnapshot, listed, sessionId) {
+      if (typeof sessionId !== 'string' || !sessionId) return false;
+      var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+      if (archived.indexOf(sessionId) >= 0) return false;
+      var byId = sessionSnapshot && sessionSnapshot.byId;
+      if (!byId) return false;
+      var summary = byId[sessionId];
+      return Boolean(summary && summary.blank === false && !summary.archived);
+    }
+
+    /**
+     * Shared liveness verdict for a case row: `'live' | 'stale' | 'unlinked'`.
+     * When DSH stores are loaded, dead/archived/blank linked IDs report `'stale'`
+     * rather than optimistically claiming the session is still attached.
+     */
+    export function sessionLivenessOf(row, sessionSnapshot, listed) {
+      if (!row || row.session === 'unlinked' || !row.sessionId) return 'unlinked';
+      var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+      if (archived.indexOf(row.sessionId) >= 0) return 'stale';
+      if (!sessionSnapshot || !sessionSnapshot.byId) return row.session === 'linked' ? 'live' : 'unlinked';
+      var summary = sessionSnapshot.byId[row.sessionId];
+      if (summary) {
+        return summary.blank !== true && !summary.archived ? 'live' : 'stale';
+      }
+      var hasLoadedRoster = Array.isArray(sessionSnapshot.ids)
+        || sessionSnapshot.phase === 'ready'
+        || Object.keys(sessionSnapshot.byId).length > 0;
+      return hasLoadedRoster ? 'stale' : (row.session === 'linked' ? 'live' : 'unlinked');
+    }
+
     export function groupCases(cases, currentCwd) {
       /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
       var groups = { needsYou: [], active: [], closed: [] };

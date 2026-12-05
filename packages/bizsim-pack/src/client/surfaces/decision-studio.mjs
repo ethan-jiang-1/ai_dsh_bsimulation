@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, localeOf, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, hasResumablePendingHitl, localeOf, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { useStudio } from '../studio-store.mjs';
@@ -175,7 +175,15 @@ export function decisionDocument(props) {
           variant: 'primary',
           size: 'sm',
           onClick: function () { props.openView('chat', ''); },
-        }, tr(t, 'studio.backToChat')) : null)),
+        }, tr(t, 'studio.backToChat')) : null,
+        props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+          ? React.createElement(DshButton, {
+            type: 'button',
+            variant: 'primary',
+            size: 'sm',
+            onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+          }, tr(t, 'viewer.resumePendingInChat'))
+          : null)),
     React.createElement('section', { className: 'bsim-studio-hero' + heroTone },
       React.createElement('div', null,
         React.createElement('div', { className: 'bsim-hero-meta' },
@@ -258,7 +266,15 @@ export function decisionDocument(props) {
           variant: 'primary',
           size: 'sm',
           onClick: function () { props.openView('chat', ''); },
-        }, tr(t, 'studio.backToChat')) : null)),
+        }, tr(t, 'studio.backToChat')) : null,
+        props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+          ? React.createElement(DshButton, {
+            type: 'button',
+            variant: 'primary',
+            size: 'sm',
+            onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+          }, tr(t, 'viewer.resumePendingInChat'))
+          : null)),
     React.createElement('section', { className: 'bsim-card bsim-card--plain' },
       React.createElement(Section, { title: tr(t, 'view.evidence') },
         React.createElement('div', null,
@@ -307,12 +323,12 @@ export function DecisionView(props) {
       React.createElement('div', null, tr(t, 'brief.legacy')),
       React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
   } else if (!p.readiness || p.readiness.state === 'not_ready') {
-    body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView });
+    body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView, onResumePendingCase: props.onResumePendingCase });
   } else {
     body = decisionDocument({
       t: t, p: p, studio: studioView.data, studioError: studioView.error, cwd: cwd, sessionId: props.sessionId,
       locale: localeOf(props), openDocument: props.openDocument, openResource: props.openResource,
-      inputActions: props.inputActions, openView: props.openView,
+      inputActions: props.inputActions, openView: props.openView, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase,
     });
   }
   return React.createElement('div', { className: 'bsim-view bsim-view--wide' }, body);

@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases } from '../cases.mjs';
+import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases, sessionLivenessOf } from '../cases.mjs';
 import { BizSimMark, RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
 import { FinalLink, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
@@ -68,10 +68,15 @@ export function CaseCard(props) {
           React.createElement('span', null, phase),
           React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
-          React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')))),
+          (function () {
+            var liveness = props.sessionLiveness || (row.session === 'linked' ? 'live' : 'unlinked');
+            var tagTone = liveness === 'live' ? 'success' : 'warn';
+            var tagKey = liveness === 'live' ? 'cases.linked' : (liveness === 'stale' ? 'cases.sessionStale' : 'cases.unlinked');
+            return React.createElement(Tag, { tone: tagTone }, tr(t, tagKey));
+          })())),
       React.createElement(DshButton, {
         type: 'button',
-        disabled: busy,
+        disabled: Boolean(busy || props.disableOpen),
         variant: 'primary',
         size: 'sm',
         className: 'bsim-ml-auto',
@@ -121,7 +126,7 @@ function CaseDetailPane(props) {
           React.createElement('span', { className: 'bsim-case-ws-pill' }, text(selected.workspace.title, selected.workspace.workspaceId)),
           React.createElement('span', { className: 'bsim-case-slug' }, text(selected.row.slug, '')))),
       React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
-        React.createElement(DshButton, { type: 'button', variant: 'primary', size: 'sm', disabled: Boolean(selected.row.error) || props.busy, onClick: props.open }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
+        React.createElement(DshButton, { type: 'button', variant: 'primary', size: 'sm', disabled: Boolean(selected.row.error) || props.busy || props.disableOpen, onClick: props.open }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
         React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: props.close }, tr(t, 'cases.closePreview')))),
     body);
 }
@@ -167,6 +172,16 @@ export function Cases(props) {
       return keys.length > 0 ? ((byId[keys[0]] && byId[keys[0]].id) || keys[0]) : undefined;
     })
     : undefined;
+  var hookSessionSnapshot = props.useSessions ? props.useSessions(function (state) { return state; }) : null;
+  var sessionsList = props.sessions && props.sessions.list ? props.sessions.list : null;
+  var sessionTickState = React.useState(0);
+  var setSessionTick = sessionTickState[1];
+  React.useEffect(function () {
+    if (!sessionsList || typeof sessionsList.subscribe !== 'function') return undefined;
+    return sessionsList.subscribe(function () { setSessionTick(function (v) { return v + 1; }); });
+  }, [sessionsList]);
+  var listSessionSnapshot = sessionsList && typeof sessionsList.getSnapshot === 'function' ? sessionsList.getSnapshot() : null;
+  var sessionSnapshot = listSessionSnapshot || hookSessionSnapshot;
   var refreshState = React.useState(0);
   var refresh = refreshState[0];
   var setRefresh = refreshState[1];
@@ -345,14 +360,18 @@ export function Cases(props) {
     if (!item || item.row.error) return;
     openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
   };
+  var anyOpening = opening.id !== null;
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
     return React.createElement(Section, { key: key, title: label }, React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
       return React.createElement(CaseCard, {
         key: item.row.path, t: t, locale: props.locale, workspace: item.workspace, row: item.row,
+        sessionLiveness: sessionLivenessOf(item.row, sessionSnapshot, snapshot),
         selected: Boolean(selectedItem && normalizePath(item.row.path) === normalizePath(selectedItem.row.path)),
         current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
-        busy: opening.id === item.row.path, onSelect: function (nextPath) { setSelectedPath(nextPath); }, open: function () { openItem(item); },
+        busy: opening.id === item.row.path,
+        disableOpen: anyOpening && opening.id !== item.row.path,
+        onSelect: function (nextPath) { setSelectedPath(nextPath); }, open: function () { openItem(item); },
       });
     })));
   };
@@ -386,6 +405,7 @@ export function Cases(props) {
       openDocument: props.openDocument,
       openWithDoc: function (rel) { openItem(selectedItem, rel); },
       busy: Boolean(opening.id === selectedItem.row.path),
+      disableOpen: anyOpening && opening.id !== selectedItem.row.path,
       open: function () { openItem(selectedItem); },
       close: function () { setSelectedPath(null); },
     })
