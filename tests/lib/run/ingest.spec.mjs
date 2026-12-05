@@ -1420,12 +1420,15 @@ test('deterministic seeded fuzzing over PDF content-stream operators and OOXML X
     assert.ok(out.text.includes(marker), `seeded PDF fuzz #${i} lost marker ${marker}: got ${JSON.stringify(out.text)}`);
   }
 
-  // 2. 40 seeded OOXML DOCX permutations (comments, <w:del>, <mc:AlternateContent>, self-closing <w:t/>, entities, nested tables)
+  // 2. 40 PRNG-seeded OOXML DOCX permutations (comments wrapping <w:p><w:r><w:t>, <w:del> wrapping <w:r><w:t>, <mc:AlternateContent>, self-closing <w:t/>, entities, nested tables)
   for (let i = 0; i < 40; i += 1) {
     const marker = `FUZZ_DOCX_${i}_VAL_${200 + i}`;
-    const noiseComment = i % 2 === 0 ? `<!-- noisy <w:t>LEAK_${i}</w:t> -->` : '';
-    const delBlock = i % 3 === 0 ? `<w:del w:id="${i}"><w:r><w:delText>DEL_${i}</w:delText></w:r></w:del>` : '';
-    const altBlock = i % 2 === 1
+    const hasComment = nextInt(2) === 0;
+    const hasDel = nextInt(2) === 0;
+    const hasAlt = nextInt(2) === 0;
+    const noiseComment = hasComment ? `<!-- <w:p><w:r><w:t>LEAK_${i}</w:t></w:r></w:p> -->` : '';
+    const delBlock = hasDel ? `<w:del w:id="${i}"><w:r><w:t>DEL_${i}</w:t></w:r></w:del>` : '';
+    const altBlock = hasAlt
       ? `<mc:AlternateContent><mc:Choice Requires="w14"><w:p><w:r><w:t>ALT_${i}</w:t></w:r></w:p></mc:Choice><mc:Fallback><w:p><w:r><w:t>FB_${i}</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent>`
       : '';
     const selfClose = '<w:r><w:t xml:space="preserve"/></w:r>';
@@ -1444,7 +1447,7 @@ test('deterministic seeded fuzzing over PDF content-stream operators and OOXML X
     assert.ok(md.includes(`CELL_${i}`), `seeded DOCX fuzz #${i} lost table cell: ${md}`);
     assert.ok(!md.includes(`LEAK_${i}`), `seeded DOCX fuzz #${i} leaked XML comment`);
     assert.ok(!md.includes(`DEL_${i}`), `seeded DOCX fuzz #${i} leaked <w:del>`);
-    if (i % 2 === 1) {
+    if (hasAlt) {
       assert.ok(md.includes(`ALT_${i}`) && !md.includes(`FB_${i}`), `seeded DOCX fuzz #${i} mis-handled AlternateContent`);
     }
   }

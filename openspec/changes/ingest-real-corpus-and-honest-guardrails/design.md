@@ -21,7 +21,7 @@
 
 1. **Real-producer golden ingest corpus (<150KB) + seeded fuzz (`tests/lib/run/ingest.spec.mjs`)**:
    - Generate `bp-zh-en-chrome.pdf` using real local headless Chrome CDP `Page.printToPDF` from a clean bilingual (ZH + EN) multi-page BP HTML document containing CJK headings/body, `$2.4M`, `2026`, and a financial table, producing genuine Chrome Skia PDF objects, compressed streams, and `/ToUnicode` CMaps under ~60KB.
-   - Build spec-rich `bp-rich.docx` (real ZIP container with nested `<w:tbl>`, self-closing `<w:t xml:space="preserve"/>`, `<mc:AlternateContent><mc:Choice>...<mc:Fallback>`, `<w:del>`, XML comments, and `word/footnotes.xml`) and `bp-deck.pptx` (hidden slide `show="0"`, visible slides with `<a:br/>`, and `ppt/notesSlides/notesSlide1.xml`), keeping total fixture size well under 150KB.
+   - Build spec-rich `bp-rich.docx` (real ZIP container with nested `<w:tbl>`, self-closing `<w:t xml:space="preserve"/>`, `<mc:AlternateContent><mc:Choice>...<mc:Fallback>`, `<w:del>`, XML comments, and `word/footnotes.xml`) and `bp-deck.pptx` (hidden slide `show="0"`, visible slides with `<a:br/>`, and `ppt/notesSlides/notesSlide3.xml`), keeping total fixture size well under 150KB.
    - Register the fixture directory in `tests/README.md` (enforced by `tests/contracts/doc-structure.spec.mjs`) with a concise README documenting provenance and size.
    - Add deterministic PRNG-seeded fuzz tests (LCG seed `0x5eed2026`, 40 PDF content-stream variants + 40 OOXML XML variants) in `tests/lib/run/ingest.spec.mjs` verifying zero uncaught crashes and preserved payload markers.
 2. **Honest threat-model boundary, `T-032`, and UI/UX pre-merge contract**:

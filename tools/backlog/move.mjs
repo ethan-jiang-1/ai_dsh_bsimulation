@@ -224,18 +224,19 @@ function bugGroupingMode(text) {
   const body = section(text, '修复编组');
   if (!body) return null;
   const cleaned = body.replace(/<!--[\s\S]*?-->/g, '');
-  const match = /^-\s*编组\s*[:：]\s*`?([a-zA-Z]+)`?/m.exec(cleaned);
+  const match = /^\s*[-*]\s*编组\s*[:：]\s*`?([a-zA-Z]+)`?/m.exec(cleaned);
   return match ? match[1].toLowerCase() : null;
 }
 
 function guardBugReady(text, card) {
-  if (!hasText(text, '根因')) throw new Error(`${card.id}: 修就绪 needs ## 根因`);
-  if (!hasText(text, '修好判据')) throw new Error(`${card.id}: 修就绪 needs ## 修好判据`);
+  const label = card.id ?? path.basename(card.file, '.md');
+  if (!hasText(text, '根因')) throw new Error(`${label}: 修就绪 needs ## 根因`);
+  if (!hasText(text, '修好判据')) throw new Error(`${label}: 修就绪 needs ## 修好判据`);
   if (bugGroupingMode(text) === 'cluster') {
     const family = String(card.fm?.family ?? '').replaceAll('`', '').trim();
     if (!family || family === 'none' || !FAMILY_SLUG.test(family)) {
       throw new Error(
-        `${card.id}: 修就绪 with 编组: cluster requires frontmatter family as a non-none lowercase kebab-case slug (got ${family || 'missing'})`,
+        `${label}: 修就绪 with 编组: cluster requires frontmatter family as a non-none lowercase kebab-case slug (got ${family || 'missing'})`,
       );
     }
   }

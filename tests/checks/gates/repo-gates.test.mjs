@@ -572,12 +572,20 @@ test('hygiene gate rejects a tracked file over the size budget', () => {
 });
 
 test('hygiene gate rejects archived data', () => {
-  const errors = hygieneViolations(['docs/export.pdf', 'notes/data.sqlite', 'bundle.zip', 'tests/fixtures/other/a.pdf', 'tests/fixtures/ingest/bad.zip']);
+  const errors = hygieneViolations([
+    'docs/export.pdf',
+    'notes/data.sqlite',
+    'bundle.zip',
+    'tests/fixtures/other/a.pdf',
+    'tests/fixtures/ingest/sub/a.pdf',
+    'tests/fixtures/ingest/bad.zip',
+  ]);
   const joined = errors.join('\n');
   assert.match(joined, /export\.pdf/);
   assert.match(joined, /data\.sqlite/);
   assert.match(joined, /bundle\.zip/);
   assert.match(joined, /other\/a\.pdf/);
+  assert.match(joined, /ingest\/sub\/a\.pdf/);
   assert.match(joined, /ingest\/bad\.zip/);
 
   // Compact synthetic ingest golden corpus (flat pdf/docx/pptx <= 150 KiB total) is allowed; over-budget is rejected.

@@ -358,4 +358,48 @@ Shared contract defect.
   const soloFile = makeClusterBug('bug-solo-none', { family: 'none', grouping: 'solo' });
   moveCard(root, { id: 'bug-solo-none', status: '修就绪' });
   assert.match(fs.readFileSync(soloFile, 'utf8'), /^status: 修就绪$/m);
+
+  // 5. full-width colon, backticked `cluster`, and `* ` bullet still enforce family; commented cluster inside solo is ignored
+  write(root, '_backlog/bugs/bug-cluster-fullwidth.md', `---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: none
+---
+
+# Bug: bug-cluster-fullwidth
+
+## 根因
+r
+## 修复编组
+  * 编组：\`cluster\`
+## 修好判据
+- 永久回归: tests/fixture.spec.mjs :: r
+`);
+  assert.throws(
+    () => moveCard(root, { id: 'bug-cluster-fullwidth', status: '修就绪' }),
+    /bug-cluster-fullwidth: 修就绪 with 编组: cluster requires frontmatter family/,
+  );
+
+  const commentedSolo = write(root, '_backlog/bugs/bug-solo-commented-cluster.md', `---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: none
+---
+
+# Bug: bug-solo-commented-cluster
+
+## 根因
+r
+## 修复编组
+<!-- - 编组: cluster -->
+- 编组: solo
+## 修好判据
+- 永久回归: tests/fixture.spec.mjs :: r
+`);
+  moveCard(root, { id: 'bug-solo-commented-cluster', status: '修就绪' });
+  assert.match(fs.readFileSync(commentedSolo, 'utf8'), /^status: 修就绪$/m);
 });
