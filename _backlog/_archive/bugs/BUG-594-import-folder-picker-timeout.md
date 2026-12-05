@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-directory-picker-timeout-classification
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: agent
+review_note: backlog:prove-red BUG-594-import-folder-picker-timeout RED then GREEN
 ---
 
 # BUG-594: 导入资料文件夹：10 秒超时把人正常选目录误报为「不支持目录选择器」并丢弃结果
