@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:5eb2b2d8-3aff-49a1-83d4-f0eba0e6cc58
+review_note: backlog:prove-red BUG-593-cases-session-linked-tag-stale RED then GREEN
 ---
 
 # BUG-593: Cases 的『会话已挂接』不校验会话存活：dead linked session 仍标已挂接，点开却只能进只读 viewer

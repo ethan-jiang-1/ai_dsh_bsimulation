@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: hitl-option-binding
 ---
 
 # BUG-579: 未就绪案件的 Cockpit 简报不渲染 pending HITL（frame_run），只说『简报还没准备好』
@@ -33,17 +33,16 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+## 本该红的检查
+
+- **早期态可见性面**：现有 `cockpit-documents.spec.mjs` 测试了无 HITL 的 `not_ready` Brief，从未把 `ask.hitl`（如 `frame_run`）喂给 `briefNotReady`，掩盖了早停分支完全丢失待决决策与下一步提示的问题。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 任何 readiness 分支都必须把 `ask.hitl` 当作下一步动作呈现，不得只在 ready 分支消费。
-- 不并组: BUG-562（只读 viewer 的写 CTA）不同：那是 CTA 范围；本卡是 HITL 缺失。
+- 编组: cluster
+- 共同契约: 任何 readiness 分支（含 `not_ready`、`ready` Brief 与 DecisionView）都必须一致呈现 `ask.hitl` 类型、选项与下一步动作。
+- 同组: `BUG-587` (primary), `BUG-575`, `BUG-588`, `BUG-589`, `BUG-590`
+- 不并组: BUG-562（只读 viewer 的写 CTA）为只读写入边界。
 
 ## 修好判据
 

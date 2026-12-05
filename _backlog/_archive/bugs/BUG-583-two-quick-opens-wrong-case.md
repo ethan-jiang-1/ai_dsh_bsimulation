@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:5eb2b2d8-3aff-49a1-83d4-f0eba0e6cc58
+review_note: backlog:prove-red BUG-583-two-quick-opens-wrong-case RED then GREEN
 ---
 
 # BUG-583: 连续快速打开两个案件时 last-call-wins：最后点击 B 却被先点击的 A 覆盖，静默落到错误案件

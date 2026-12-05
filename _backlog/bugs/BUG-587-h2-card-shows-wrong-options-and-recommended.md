@@ -37,18 +37,14 @@ family: hitl-option-binding
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **选项绑定/推荐规范面**：`tests/contracts/cockpit-documents.spec.mjs` 仅用合成 `ask` 测试 `noRecommendation`，从未传入 `ask.hitl.type === 'candidate_disposition'` 配合 `brief.ask` 建议选项，导致 H2 卡片漏透出采纳决定真实枚举与禁推荐约束。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
 - 编组: cluster
-- 共同契约: 「你的决定」只能呈现当前 HITL 类型可落账的选项集；H2 使用 adopt/revise/alternative/reject 且不得出现默认推荐；H1 非法 protocol_option 必须被过滤/禁用。
-- 同组: BUG-588（H1 路线选择卡列出 rework/abandon 两个不可落账选项）、BUG-590（H2 模板仍示范 (Recommended)）
-- 不并组: BUG-575（recorded 标签不出现）不同：那是已记录徽章；BUG-579（not_ready 不渲染 HITL）不同分支；BUG-576/581 无关。
+- 共同契约: 决策卡（Brief / not_ready Brief / DecisionView / 沟通模板）必须与 HITL 协议类型及已记录决策一致：H2 `candidate_disposition` 固定使用 `adopt/revise/alternative/reject` 且无默认推荐（模板与渲染一致），H1 `review_route` 过滤非法选项，unmatched recorded 显式展示，not_ready 与 DecisionView 同步呈现待决 HITL cue。
+- 同组: `BUG-587` (primary), `BUG-575`, `BUG-579`, `BUG-588`, `BUG-589`, `BUG-590`
+- 不并组: BUG-576/581/582/585 属于 Process/Cases 投影真值，与 HITL 选项绑定与提示无关。
 
 ## 修好判据
 

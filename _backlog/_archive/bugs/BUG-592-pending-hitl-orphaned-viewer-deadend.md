@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:5eb2b2d8-3aff-49a1-83d4-f0eba0e6cc58
+review_note: backlog:prove-red BUG-592-pending-hitl-orphaned-viewer-deadend RED then GREEN
 ---
 
 # BUG-592: 有 pending H1 的历史案件在只读 viewer 里没有可回答入口：『在对话里回答』指向已不存在的会话，唯一动作是新建推演

@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: hitl-option-binding
 ---
 
 # BUG-589: 决策工作台/Decision 视图不呈现 pending HITL 的类型与『下一步』（Brief 有、Studio 没有）
@@ -32,17 +32,16 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+## 本该红的检查
+
+- **跨工作台对齐面**：现有 `cockpit-documents.spec.mjs` 只检查了 `Brief` 与 `DecisionView` 独立快照，未对两面呈现同一 `p.ask.hitl` 进行跨面等价断言（类型标签 + 下一步动作）。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 任何呈现决策简报的面（Brief 与 Decision/Studio）都必须呈现同一 pending HITL 的类型与下一步；缺失即失败。
-- 不并组: BUG-579（not_ready Brief 不渲染 HITL）是另一分支/另一面；BUG-587/588（HITL 选项绑定）是选项内容，本卡是类型/下一步的可见性。
+- 编组: cluster
+- 共同契约: 决策卡（Brief 与 DecisionView）必须统一呈现同一 `ask.hitl` 类型标签、选项与下一步提示，不能仅在 Brief 显示而 Studio 缺失。
+- 同组: `BUG-587` (primary), `BUG-575`, `BUG-579`, `BUG-588`, `BUG-590`
+- 不并组: BUG-576/581/582/585 属于 Process/Cases 投影真值。
 
 ## 修好判据
 

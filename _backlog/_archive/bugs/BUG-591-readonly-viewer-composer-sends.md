@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-case-session-liveness-and-viewer-isolation
 family: case-session-liveness
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:5eb2b2d8-3aff-49a1-83d4-f0eba0e6cc58
+review_note: backlog:prove-red BUG-591-readonly-viewer-composer-sends RED then GREEN
 ---
 
 # BUG-591: 只读查看器仍可输入并发送消息：发送后只读横幅消失、会话变成 run-bound live 会话（Agent 可在旧案件上执行/写入）

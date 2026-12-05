@@ -3,7 +3,7 @@ status: 调查中
 opened: 2026-12-05
 severity: P1
 fix: none
-family: none
+family: hitl-option-binding
 ---
 
 # BUG-575: 『✓ 已记录』仍永不出现：recorded 是 candidate_disposition（adopt），与 ask.options 分类法不匹配
@@ -39,9 +39,10 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: ask 的「已记录」必须来自能映射到 ask 选项的记录，或作为独立的已记录行展示（含 owner/note），两者不能互相假装。
-- 不并组: BUG-565（字段从未传入）不同：本卡是分类法不匹配；BUG-572（置信度量纲）无关。
+- 编组: cluster
+- 共同契约: 决策卡必须与 HITL 协议类型及已记录决策一致：ask 的「已记录」要么匹配选项行，要么在 `AskOptions` 中作为独立已记录摘要行显式展示（含 owner/note），绝不静默丢失。
+- 同组: `BUG-587` (primary), `BUG-579`, `BUG-588`, `BUG-589`, `BUG-590`
+- 不并组: BUG-565（字段从未传入）为历史原因；BUG-572（置信度量纲）无关。
 
 ## 修好判据
 

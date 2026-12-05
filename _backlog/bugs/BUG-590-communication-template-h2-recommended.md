@@ -36,18 +36,14 @@ family: hitl-option-binding
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **模板契约一致面**：`tests/contracts/executive-language.spec.mjs` 仅泛泛检查 `COMMUNICATION.md` 是否存在 `(Recommended)` 字样，未校验 H2 `candidate_disposition` 模板（中英文）不得出现 `(Recommended)`。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
 - 编组: cluster
-- 共同契约: H2 `candidate_disposition` 不得出现默认推荐（聊天卡、模板、Brief、Studio 一致）；H0/H1 的推荐保留。
-- 同组: BUG-587（H2 Brief/Studio 显示建议项 + 推荐）、BUG-588（H1 选项集非法）——同一「HITL 选项/推荐绑定」契约家族。
-- 不并组: BUG-579（not_ready 不渲染 HITL）是可见性；BUG-586（PEV 门禁误报）无关。
+- 共同契约: H2 `candidate_disposition` 不得出现默认推荐（沟通模板、Brief、Studio 三端一致），H0/H1 合法推荐保留，且 H1/H2 选项集合严格与协议一致。
+- 同组: `BUG-587` (primary), `BUG-575`, `BUG-579`, `BUG-588`, `BUG-589`
+- 不并组: BUG-586（PEV 门禁误报）无关。
 
 ## 修好判据
 
