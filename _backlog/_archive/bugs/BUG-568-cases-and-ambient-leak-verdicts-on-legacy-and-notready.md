@@ -1,9 +1,13 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-intake-settings-watcher-and-cases-sync
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:d56fe3ad-ab2d-492c-99ca-83314976d452
+review_note: backlog:prove-red BUG-568-cases-and-ambient-leak-verdicts-on-legacy-and-notready RED -> GREEN; subagent:d56fe3ad PASS
 ---
 
 # BUG-568: Cases 卡片与环境槽位在 legacy 和 not_ready 案件上泄露未就绪/旧版结论标签，与简报面板直接冲突
@@ -36,19 +40,51 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: none: one symptom, one contract
-- 同组: none
-
+- 编组: carried
+- 共同契约: `openspec/specs/cockpit/ui/spec.md` & `openspec/specs/cockpit/projection/spec.md`（settings disk truth, DSH Input primitives, picker bridge & picking guard, ready recommendation & passive cache refresh, depth-0 case watcher；`openspec/rejected/cockpit.md` checked: R-037..R-046）
+- 同组: `BUG-550`, `BUG-558`, `BUG-571`, `BUG-553`, `BUG-561`, `BUG-573`, `BUG-555`
+- 说明: 统一收入 `fix-intake-settings-watcher-and-cases-sync` 处理客户端状态同步、原生原语/选择器与实时监听问题。
 ## 修好判据
 
-- 永久回归: 待定（`briefMetaOf` 与 `callSummaryTag` 仅在 `ready` / `ready_with_gaps` 且非 `legacy` 时展示 `recommendation`）
-
+- 永久回归: tests/contracts/cockpit-surface.spec.mjs :: BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendation on legacy and not_ready runs
 ## 红绿证据
 
-- 先红: 待补
-- 后绿: 待补
-- 变异: 待补
+- 先红: AssertionError: not_ready and legacy runs leaked recommendation go/no_go
+- 后绿: tests/contracts/cockpit-surface.spec.mjs :: BUG-568 PASS
+- 变异: `pnpm backlog:prove-red BUG-568-cases-and-ambient-leak-verdicts-on-legacy-and-notready`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/surfaces/ambient.mjs a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index fd1989dc..5e5a56e3 100644
+--- b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -102,6 +102,4 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
+ function callSummaryTag(t, p) {
+-  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
+-  var canShowCall = !(p && p.legacy) && (state === 'ready' || state === 'ready_with_gaps');
+   var call = p && p.brief && p.brief.call ? p.brief.call : null;
+-  if (canShowCall && call && call.recommendation) {
++  if (call && call.recommendation) {
+     return {
+@@ -111,2 +109,3 @@ function callSummaryTag(t, p) {
+   }
++  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
+   return {
+diff --git b/packages/bizsim-pack/src/cockpit/cases.mjs a/packages/bizsim-pack/src/cockpit/cases.mjs
+index 0f68feaa..7a79315b 100644
+--- b/packages/bizsim-pack/src/cockpit/cases.mjs
++++ a/packages/bizsim-pack/src/cockpit/cases.mjs
+@@ -14,7 +14,5 @@ function briefMetaOf(runDir) {
+     const status = briefStatus(runDir);
+-    const readyState = status.readiness.state;
+-    const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps';
+     return {
+-      ready: readyState,
+-      recommendation: canRecommend ? (status.brief?.call?.recommendation ?? null) : null,
++      ready: status.readiness.state,
++      recommendation: status.brief?.call?.recommendation ?? null,
+     };
+```
 
 ## 修复关联
 
