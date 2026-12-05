@@ -982,6 +982,44 @@ function NotReadyTechDetails(props) {
 		return React.createElement("li", { key: idx }, detail);
 	})));
 }
+function ValidationConditions(props) {
+	var list = Array.isArray(props.conditions) ? props.conditions.filter(Boolean) : [];
+	if (list.length === 0) return null;
+	var t = props.t;
+	return React.createElement("div", {
+		className: "bsim-conditions",
+		style: {
+			marginTop: 8,
+			display: "grid",
+			gap: 4
+		}
+	}, React.createElement("div", {
+		className: "bsim-note",
+		style: {
+			margin: 0,
+			fontWeight: 600
+		}
+	}, tr(t, "process.conditions")), React.createElement("ul", {
+		className: "bsim-notready-list",
+		style: { margin: 0 }
+	}, list.map(function(item, index) {
+		var id = item && item.id ? String(item.id) : "";
+		var sev = item && item.severity ? String(item.severity).toLowerCase() : "";
+		var status = item && item.status ? String(item.status).toLowerCase() : "";
+		var condText = item && item.text ? String(item.text) : "";
+		var tone = sev === "critical" ? "danger" : sev === "major" || status === "open" ? "warn" : "neutral";
+		var tags = [sev ? tr(t, "process." + sev, sev) : null, status ? tr(t, "process.conditionStatus." + status, status) : null].filter(Boolean).join(" · ");
+		return React.createElement("li", {
+			key: id || index,
+			style: {
+				display: "flex",
+				alignItems: "baseline",
+				gap: 6,
+				flexWrap: "wrap"
+			}
+		}, tags ? React.createElement(Tag, { tone }, tags) : null, React.createElement("span", null, (id ? id + " — " : "") + condText));
+	})));
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/async-guard.mjs
@@ -3398,6 +3436,9 @@ function sessionLivenessOf(row, sessionSnapshot, listed) {
 	if (summary) return summary.blank !== true && !summary.archived ? "live" : "stale";
 	return Array.isArray(sessionSnapshot.ids) || sessionSnapshot.phase === "ready" || Object.keys(sessionSnapshot.byId).length > 0 ? "stale" : row.session === "linked" ? "live" : "unlinked";
 }
+function rowNeedsHuman(row) {
+	return Boolean(row && (row.pending || !isClosedCaseRow(row) && row.status === "human_review_needed"));
+}
 function groupCases(cases, currentCwd) {
 	/** @type {{ needsYou: any[], active: any[], closed: any[] }} */
 	var groups = {
@@ -3408,7 +3449,7 @@ function groupCases(cases, currentCwd) {
 	var current = normalizePath(currentCwd);
 	for (var index = 0; index < cases.length; index += 1) {
 		var item = cases[index];
-		if (item.row && item.row.pending) groups.needsYou.push(item);
+		if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
 		else if (isClosedCaseRow(item.row)) groups.closed.push(item);
 		else groups.active.push(item);
 	}
@@ -5749,7 +5790,10 @@ function briefDocument(props) {
 		t,
 		evidence: p.reliability.evidence,
 		compact: true
-	}) : null, React.createElement("p", { className: "bsim-note bsim-reliability" }, React.createElement("strong", null, tr(t, "process.reliability") + ": "), reliabilityText(t, p.reliability))), crux.length ? React.createElement(Section, { title: tr(t, "brief.crux") }, crux.slice(0, 3).map(function(item, index) {
+	}) : null, React.createElement("p", { className: "bsim-note bsim-reliability" }, React.createElement("strong", null, tr(t, "process.reliability") + ": "), reliabilityText(t, p.reliability)), React.createElement(ValidationConditions, {
+		t,
+		conditions: p.process && p.process.conditions
+	})), crux.length ? React.createElement(Section, { title: tr(t, "brief.crux") }, crux.slice(0, 3).map(function(item, index) {
 		var status = item.status ? tr(t, "crux." + item.status, item.status) : null;
 		return React.createElement("div", {
 			key: index,
@@ -5844,7 +5888,7 @@ function CaseCard(props) {
 		}, tr(t, "cases.open"))));
 	}
 	var recLabel = row.recommendation ? tr(t, "recommendation." + row.recommendation, row.recommendation) : null;
-	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—")), React.createElement("span", null, phase), React.createElement("time", {
+	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending === "human_review" || !row.pending && rowNeedsHuman(row) ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.humanReview")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—")), React.createElement("span", null, phase), React.createElement("time", {
 		className: "bsim-time",
 		dateTime: text(row.updatedAt, ""),
 		title: text(row.updatedAt, "")
@@ -5943,8 +5987,8 @@ function CaseDetailPane(props) {
 function filterItems(items, filter, query) {
 	var q = String(query || "").trim().toLowerCase();
 	return items.filter(function(item) {
-		if (filter === "needsYou" && !item.row.pending) return false;
-		if (filter === "active" && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+		if (filter === "needsYou" && !rowNeedsHuman(item.row)) return false;
+		if (filter === "active" && (isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
 		if (filter === "closed" && !isClosedCaseRow(item.row)) return false;
 		if (!q) return true;
 		return [
@@ -6454,7 +6498,18 @@ function processDocument(props) {
 		fails
 	});
 	var subagents = collectSubagents(d);
-	return React.createElement("div", { className: "bsim-doc" }, React.createElement("div", { style: {
+	var conditions = Array.isArray(d.conditions) && d.conditions.length ? d.conditions : p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : [];
+	var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
+	return React.createElement("div", { className: "bsim-doc" }, detailErrors.length ? React.createElement("div", {
+		className: "bsim-state bsim-state--error",
+		style: { marginBottom: 10 }
+	}, React.createElement("div", null, tr(t, "process.degraded")), React.createElement("div", {
+		className: "bsim-note",
+		style: {
+			marginTop: 4,
+			marginBottom: 0
+		}
+	}, detailErrors.slice(0, 5).join("; "))) : null, React.createElement("div", { style: {
 		display: "flex",
 		alignItems: "center",
 		gap: 8,
@@ -6529,7 +6584,13 @@ function processDocument(props) {
 			key: item.id,
 			muted: true
 		}, item.id + " " + sevLabel + " — " + item.summary);
-	})) : null) : null, d.hitl && d.hitl.length ? React.createElement(Section, { title: tr(t, "process.hitl") }, d.hitl.map(function(row) {
+	})) : null, React.createElement(ValidationConditions, {
+		t,
+		conditions
+	})) : conditions.length ? React.createElement(Section, { title: tr(t, "process.conditions") }, React.createElement(ValidationConditions, {
+		t,
+		conditions
+	})) : null, d.hitl && d.hitl.length ? React.createElement(Section, { title: tr(t, "process.hitl") }, d.hitl.map(function(row) {
 		return React.createElement(Row, {
 			key: row.id,
 			label: row.id + " · " + tr(t, "hitl." + row.type, row.type),
@@ -7602,6 +7663,7 @@ var ZH = Object.assign({
 	"process.summary.candidatesBlocked": "候选路线已阻塞",
 	"process.summary.candidatesDone": "候选已生成",
 	"process.summary.validatedSkipped": "未走验证流程",
+	"process.summary.validatedDirectOnly": "未走候选验证（直达线已完成 PEV-A）",
 	"process.summary.validatedPending": "待验证",
 	"process.summary.validatedDone": "验证已完成",
 	"process.summary.closedDelivered": "已关闭并交付",
@@ -7630,6 +7692,11 @@ var ZH = Object.assign({
 	"process.minor": "轻微",
 	"process.major": "重要",
 	"process.critical": "关键",
+	"process.degraded": "部分运行文件未能读取，过程视图可能不完整：",
+	"process.conditions": "验证前置条件",
+	"process.conditionStatus.open": "待满足",
+	"process.conditionStatus.closed": "已关闭",
+	"process.conditionStatus.resolved": "已解决",
 	"process.verdict.missing": "未跑",
 	"verdict.support": "支持",
 	"verdict.conditional": "有条件",
@@ -7701,6 +7768,7 @@ var ZH = Object.assign({
 	"cases.active": "进行中",
 	"cases.closed": "已关闭",
 	"cases.pending": "待你决定",
+	"cases.humanReview": "待人工复核",
 	"cases.blocked": "已阻塞",
 	"cases.current": "当前",
 	"common.loading": "正在读取…",
@@ -8076,6 +8144,7 @@ var EN = Object.assign({
 	"process.summary.candidatesBlocked": "Candidate route blocked",
 	"process.summary.candidatesDone": "Candidates produced",
 	"process.summary.validatedSkipped": "Validation skipped",
+	"process.summary.validatedDirectOnly": "Candidate lane skipped (direct PEV-A completed)",
 	"process.summary.validatedPending": "Validation pending",
 	"process.summary.validatedDone": "Validation complete",
 	"process.summary.closedDelivered": "Closed and delivered",
@@ -8104,6 +8173,11 @@ var EN = Object.assign({
 	"process.minor": "minor",
 	"process.major": "major",
 	"process.critical": "critical",
+	"process.degraded": "Some run artifacts could not be read; process view may be incomplete:",
+	"process.conditions": "Validation conditions",
+	"process.conditionStatus.open": "open",
+	"process.conditionStatus.closed": "closed",
+	"process.conditionStatus.resolved": "resolved",
 	"process.verdict.missing": "not run",
 	"verdict.support": "Support",
 	"verdict.conditional": "Conditional",
@@ -8175,6 +8249,7 @@ var EN = Object.assign({
 	"cases.active": "In progress",
 	"cases.closed": "Closed",
 	"cases.pending": "Needs you",
+	"cases.humanReview": "Needs human review",
 	"cases.blocked": "Blocked",
 	"cases.current": "Current",
 	"common.loading": "Loading…",

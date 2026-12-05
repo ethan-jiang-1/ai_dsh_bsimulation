@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases, sessionLivenessOf } from '../cases.mjs';
+import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
 import { BizSimMark, RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
 import { FinalLink, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { normalizePath, useCases, useProjection } from '../store.mjs';
@@ -61,7 +61,9 @@ export function CaseCard(props) {
           recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null,
           row.pending === 'blocked'
             ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.blocked'))
-            : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
+            : row.pending === 'human_review' || (!row.pending && rowNeedsHuman(row))
+              ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.humanReview'))
+              : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
           React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
           React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—')),
@@ -134,8 +136,8 @@ function CaseDetailPane(props) {
 function filterItems(items, filter, query) {
   var q = String(query || '').trim().toLowerCase();
   return items.filter(function (item) {
-    if (filter === 'needsYou' && !item.row.pending) return false;
-    if (filter === 'active' && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+    if (filter === 'needsYou' && !rowNeedsHuman(item.row)) return false;
+    if (filter === 'active' && (isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
     if (filter === 'closed' && !isClosedCaseRow(item.row)) return false;
     if (!q) return true;
     var hay = [item.workspace.title, item.workspace.workspaceId, item.row.slug, item.row.question].join(' ').toLowerCase();

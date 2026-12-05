@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
 ---
 
@@ -54,14 +54,40 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="a major open PEV condition renders in Brief and Process" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`COND-1` absent in Brief/Process)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-581`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/surfaces/brief.mjs a/packages/bizsim-pack/src/client/surfaces/brief.mjs
+index 18c8a105..4546c3e5 100644
+--- b/packages/bizsim-pack/src/client/surfaces/brief.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/brief.mjs
+@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
+ import { POLL_MS } from '../constants.mjs';
+ import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+ import { RunSetState, askWithRecorded, hasResumablePendingHitl, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+-import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions, missingCategoryKey } from '../primitives.mjs';
++import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
+ import { CockpitShell } from '../shell.mjs';
+ import { cwdKey, useProjection } from '../store.mjs';
+ import { reliabilityText, reversibilityLabel, text, tr } from '../style.mjs';
+@@ -283,8 +283,7 @@ function objectRows(value) {
+           p.reliability && p.reliability.evidence ? React.createElement(EvidenceCoverageBar, { t: t, evidence: p.reliability.evidence, compact: true }) : null,
+           React.createElement('p', { className: 'bsim-note bsim-reliability' },
+             React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
+-            reliabilityText(t, p.reliability)),
+-          React.createElement(ValidationConditions, { t: t, conditions: p.process && p.process.conditions })),
++            reliabilityText(t, p.reliability))),
+         crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
+           crux.slice(0, 3).map(function (item, index) {
+             var status = item.status ? tr(t, 'crux.' + item.status, item.status) : null;
 ```
+
+## 修复关联
+
+- owner：`packages/bizsim-pack/src/client/primitives.mjs`、`packages/bizsim-pack/src/client/surfaces/{brief,process}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
+- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。
 
 ## 修复关联
 

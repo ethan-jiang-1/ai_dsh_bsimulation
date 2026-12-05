@@ -443,7 +443,7 @@
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 23
+      "tests": 27
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",

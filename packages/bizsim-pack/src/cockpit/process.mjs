@@ -342,8 +342,9 @@ function verdictDistribution(verdicts) {
 }
 
 /** One manager-facing stage, kept separate from the machine `state`. */
-function stageOf(phase, state, unresolved) {
+function stageOf(phase, state, unresolved, pev) {
   if (phase.state === 'n/a') return 'na';
+  if (phase.id === 'validated' && phase.state === 'skipped' && pev && pev.iteration) return 'na';
   if (phase.state === 'skipped') return 'skipped';
   if (phase.state === 'superseded') return 'superseded';
   if (phase.state === 'blocked') return 'blocked';
@@ -402,7 +403,9 @@ function summaryOf(phase, context) {
       return phase.state === 'n/a'
         ? null
         : phase.state === 'skipped'
-          ? { key: 'validatedSkipped' }
+          ? context.pev && context.pev.iteration
+            ? { key: 'validatedDirectOnly' }
+            : { key: 'validatedSkipped' }
           : phase.state === 'done'
             ? { key: 'validatedDone' }
             : { key: 'validatedPending' };
@@ -471,11 +474,11 @@ export function buildProcessDetail(runDir, state, options = {}) {
       artifacts: artifacts[phase.id] ?? [],
       gates: gates.filter((gate) => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
     };
-    const stage = stageOf(withGates, state, unresolved);
+    const stage = stageOf(withGates, state, unresolved, pev);
     return {
       ...withGates,
       stage,
-      summary: summaryOf(withGates, { basis, verdicts, distribution, quick: state.run_type === 'quick_review' }),
+      summary: summaryOf(withGates, { basis, verdicts, distribution, pev, quick: state.run_type === 'quick_review' }),
       exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
     };
   });

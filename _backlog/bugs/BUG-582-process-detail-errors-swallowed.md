@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
 ---
 
@@ -53,16 +53,62 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="process detail errors render a degraded banner naming the artifact" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`process.degraded` missing)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-582`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/surfaces/process.mjs a/packages/bizsim-pack/src/client/surfaces/process.mjs
+index e720cbcf..004a367f 100644
+--- b/packages/bizsim-pack/src/client/surfaces/process.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/process.mjs
+@@ -3,7 +3,7 @@
+ import { React } from '../react.mjs';
+ import { DshButton, DshStateDot } from '../dsh-primitives.mjs';
+ import { RunSetState, confidenceDisplay, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
+-import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions } from '../primitives.mjs';
++import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+ import { CockpitShell } from '../shell.mjs';
+ import { cwdKey, useProcess, useProjection } from '../store.mjs';
+ import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
+@@ -103,16 +103,7 @@ export function ProcessTab(props) {
+       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
+       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
+       var subagents = collectSubagents(d);
+-      var conditions = Array.isArray(d.conditions) && d.conditions.length
+-        ? d.conditions
+-        : (p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []);
+-      var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
+       return React.createElement('div', { className: 'bsim-doc' },
+-        detailErrors.length
+-          ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } },
+-            React.createElement('div', null, tr(t, 'process.degraded')),
+-            React.createElement('div', { className: 'bsim-note', style: { marginTop: 4, marginBottom: 0 } }, detailErrors.slice(0, 5).join('; ')))
+-          : null,
+         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
+           React.createElement(Tag, { tone: scopeTone }, scopeText),
+           React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'process.notBoard'))),
+@@ -200,12 +191,8 @@ export function ProcessTab(props) {
+                 return React.createElement(Paragraph, { key: item.id, muted: true },
+                   item.id + ' ' + sevLabel + ' — ' + item.summary);
+               }))
+-              : null,
+-            React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+-          : (conditions.length
+-            ? React.createElement(Section, { title: tr(t, 'process.conditions') },
+-              React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+-            : null),
++              : null)
++          : null,
+         d.hitl && d.hitl.length
+           ? React.createElement(Section, { title: tr(t, 'process.hitl') },
+             d.hitl.map(function (row) {
 ```
 
 ## 修复关联
+
+- owner：`packages/bizsim-pack/src/client/surfaces/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
+- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->

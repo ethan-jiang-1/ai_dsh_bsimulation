@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
 ---
 
@@ -50,16 +50,85 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="human_review_needed without a protocol HITL is grouped as needing the human" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`0 !== 1`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-585`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/cases.mjs a/packages/bizsim-pack/src/cockpit/cases.mjs
+index 2f5f94a7..0f68feaa 100644
+--- b/packages/bizsim-pack/src/cockpit/cases.mjs
++++ a/packages/bizsim-pack/src/cockpit/cases.mjs
+@@ -67,7 +67,7 @@ function readCase(pathValue) {
+     recommendation: briefMeta.recommendation,
+     session: state?.session_id ? 'linked' : 'unlinked',
+     sessionId: state?.session_id ?? null,
+-    pending: pending ? pending.type : (state?.status === 'human_review_needed' && state?.phase !== 'closed' && state?.status !== 'superseded' ? 'human_review' : null),
++    pending: pending ? pending.type : null,
+     error,
+   };
+ }
+diff --git b/packages/bizsim-pack/src/client/cases.mjs a/packages/bizsim-pack/src/client/cases.mjs
+index 2c31abb5..143432ab 100644
+--- b/packages/bizsim-pack/src/client/cases.mjs
++++ a/packages/bizsim-pack/src/client/cases.mjs
+@@ -88,17 +88,13 @@ export function isClosedCaseRow(row) {
+       return hasLoadedRoster ? 'stale' : (row.session === 'linked' ? 'live' : 'unlinked');
+     }
+ 
+-    export function rowNeedsHuman(row) {
+-      return Boolean(row && (row.pending || (!isClosedCaseRow(row) && row.status === 'human_review_needed')));
+-    }
+-
+     export function groupCases(cases, currentCwd) {
+       /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
+       var groups = { needsYou: [], active: [], closed: [] };
+       var current = normalizePath(currentCwd);
+       for (var index = 0; index < cases.length; index += 1) {
+         var item = cases[index];
+-        if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
++        if (item.row && item.row.pending) groups.needsYou.push(item);
+         else if (isClosedCaseRow(item.row)) groups.closed.push(item);
+         else groups.active.push(item);
+       }
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index dcb36d5e..c6ffab84 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -2,7 +2,7 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+-import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
++import { caseQuestion, caseReadiness, groupCases, isClosedCaseRow, joinCases, sessionLivenessOf } from '../cases.mjs';
+ import { BizSimMark, RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation, useDefaultWorkspaceName } from '../helpers.mjs';
+ import { FinalLink, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
+ import { normalizePath, useCases, useProjection } from '../store.mjs';
+@@ -61,9 +61,7 @@ export function CaseCard(props) {
+           recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null,
+           row.pending === 'blocked'
+             ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.blocked'))
+-            : row.pending === 'human_review' || (!row.pending && rowNeedsHuman(row))
+-              ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.humanReview'))
+-              : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
++            : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
+           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
+           React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
+           React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—')),
+@@ -136,8 +134,8 @@ function CaseDetailPane(props) {
+ function filterItems(items, filter, query) {
+   var q = String(query || '').trim().toLowerCase();
+   return items.filter(function (item) {
+-    if (filter === 'needsYou' && !rowNeedsHuman(item.row)) return false;
+-    if (filter === 'active' && (isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
++    if (filter === 'needsYou' && !item.row.pending) return false;
++    if (filter === 'active' && (isClosedCaseRow(item.row) || item.row.pending)) return false;
+     if (filter === 'closed' && !isClosedCaseRow(item.row)) return false;
+     if (!q) return true;
+     var hay = [item.workspace.title, item.workspace.workspaceId, item.row.slug, item.row.question].join(' ').toLowerCase();
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- owner：`packages/bizsim-pack/src/cockpit/cases.mjs`、`packages/bizsim-pack/src/client/cases.mjs`、`packages/bizsim-pack/src/client/surfaces/cases.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
+- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。

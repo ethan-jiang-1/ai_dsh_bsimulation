@@ -88,13 +88,17 @@ export function isClosedCaseRow(row) {
       return hasLoadedRoster ? 'stale' : (row.session === 'linked' ? 'live' : 'unlinked');
     }
 
+    export function rowNeedsHuman(row) {
+      return Boolean(row && (row.pending || (!isClosedCaseRow(row) && row.status === 'human_review_needed')));
+    }
+
     export function groupCases(cases, currentCwd) {
       /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
       var groups = { needsYou: [], active: [], closed: [] };
       var current = normalizePath(currentCwd);
       for (var index = 0; index < cases.length; index += 1) {
         var item = cases[index];
-        if (item.row && item.row.pending) groups.needsYou.push(item);
+        if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
         else if (isClosedCaseRow(item.row)) groups.closed.push(item);
         else groups.active.push(item);
       }

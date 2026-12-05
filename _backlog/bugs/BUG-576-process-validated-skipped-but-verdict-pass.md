@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
 ---
 
@@ -54,9 +54,54 @@ family: cockpit-projection-truth
 
 ## 红绿证据
 
-- 待修：`已落修` 时补先红/后绿/变异与 reverse diff。
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="direct-lane PEV pass never renders validated-skipped without a candidate-lane qualifier" tests/contracts/cockpit-documents.spec.mjs` -> AssertionError (`validated.summary.key === 'validatedSkipped'`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-576`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
+index 82841f2e..fb2497c6 100644
+--- b/packages/bizsim-pack/src/cockpit/process.mjs
++++ a/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -342,9 +342,8 @@ function verdictDistribution(verdicts) {
+ }
+ 
+ /** One manager-facing stage, kept separate from the machine `state`. */
+-function stageOf(phase, state, unresolved, pev) {
++function stageOf(phase, state, unresolved) {
+   if (phase.state === 'n/a') return 'na';
+-  if (phase.id === 'validated' && phase.state === 'skipped' && pev && pev.iteration) return 'na';
+   if (phase.state === 'skipped') return 'skipped';
+   if (phase.state === 'superseded') return 'superseded';
+   if (phase.state === 'blocked') return 'blocked';
+@@ -403,9 +402,7 @@ function summaryOf(phase, context) {
+       return phase.state === 'n/a'
+         ? null
+         : phase.state === 'skipped'
+-          ? context.pev && context.pev.iteration
+-            ? { key: 'validatedDirectOnly' }
+-            : { key: 'validatedSkipped' }
++          ? { key: 'validatedSkipped' }
+           : phase.state === 'done'
+             ? { key: 'validatedDone' }
+             : { key: 'validatedPending' };
+@@ -474,11 +471,11 @@ export function buildProcessDetail(runDir, state, options = {}) {
+       artifacts: artifacts[phase.id] ?? [],
+       gates: gates.filter((gate) => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
+     };
+-    const stage = stageOf(withGates, state, unresolved, pev);
++    const stage = stageOf(withGates, state, unresolved);
+     return {
+       ...withGates,
+       stage,
+-      summary: summaryOf(withGates, { basis, verdicts, distribution, pev, quick: state.run_type === 'quick_review' }),
++      summary: summaryOf(withGates, { basis, verdicts, distribution, quick: state.run_type === 'quick_review' }),
+       exception: exceptionOf({ ...withGates, stage }, state, pev, exhausted),
+     };
+   });
+```
 
 ## 修复关联
 
-- 候选 owner：`packages/bizsim-pack/src/cockpit/process.mjs`（`validated` 阶段与 `pev` 的口径）、`packages/bizsim-pack/src/client/surfaces/process.mjs`（`processDocument` 的阶段/PEV 渲染）、`docs/architecture/cockpit.md`（Process 契约）。
-- 修复 change：尚未创建（本卡仍在 `调查中`）。
+- owner：`packages/bizsim-pack/src/cockpit/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`、`tests/contracts/cockpit-documents.spec.mjs`。
+- fix change：`openspec/changes/fix-cockpit-process-cases-and-projection-truth/`。

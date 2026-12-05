@@ -11,6 +11,8 @@ import * as react from '../../packages/bizsim-pack/src/client/react.mjs';
 import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
 
 const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/client/client.js', import.meta.url));
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
@@ -811,4 +813,124 @@ test('DEFAULT_HITL_OPTIONS in client helpers matches server DECISION_OPTIONS 1:1
   const { DEFAULT_HITL_OPTIONS } = await import('../../packages/bizsim-pack/src/client/helpers.mjs');
   const { DECISION_OPTIONS } = await import('../../packages/bizsim-pack/src/lib/decisions.mjs');
   assert.deepEqual(DEFAULT_HITL_OPTIONS, DECISION_OPTIONS);
+});
+
+test('direct-lane PEV pass never renders validated-skipped without a candidate-lane qualifier', async () => {
+  const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bsim-576-'));
+  try {
+    const runDir = path.join(dir, 'ws', 'runs', 'case-direct');
+    initRun({ runDir, bpPath: BP, runType: 'decision_review' });
+    const baseState = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+      ...baseState,
+      phase: 'closed',
+      status: 'closed_unpublished',
+      language: 'zh',
+    }, null, 2));
+    fs.mkdirSync(path.join(runDir, 'pev', 'a', 'iter-1'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'decisions', 'DECISIONS.md'), [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | review_route | reviewed | finalize | none | user | confirmed | |',
+      '',
+    ].join('\n'));
+    fs.writeFileSync(path.join(runDir, 'pev', 'a', 'iter-1', 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+    const detail = buildProcessDetail(runDir, JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')));
+    const validated = detail.phases.find((phase) => phase.id === 'validated');
+    assert.notEqual(validated.summary.key, 'validatedSkipped', 'direct-lane PEV pass must not label validated as unqualified skipped');
+    const tZh = (key) => ZH[key] ?? key;
+    const rendered = textOf(processDocument({ t: tZh, p: buildProjection(runDir), d: detail, cwd: runDir }));
+    assert.doesNotMatch(rendered, /未走验证流程/, 'Chinese process page must not claim validation was skipped when direct PEV-A passed');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a major open PEV condition renders in Brief and Process', async () => {
+  const { briefDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  react.setReact(hookedReact);
+  try {
+    const condProj = {
+      ...projection,
+      process: {
+        steps: [{ id: 'intake', state: 'done' }],
+        conditions: [{ id: 'COND-1', severity: 'major', status: 'open', text: 'Cap churn below 4% during Q1 pilot' }],
+      },
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const briefTxt = textOf(expand(briefDocument({ t, p: condProj, cwd: '/ws' })));
+    const procTxt = textOf(expand(processDocument({ t, p: condProj, d: process, cwd: '/ws' })));
+    assert.match(briefTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Brief must render non-empty PEV validation conditions');
+    assert.match(procTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Process must render non-empty PEV validation conditions');
+  } finally {
+    react.setReact(elementReact);
+  }
+});
+
+test('process detail errors render a degraded banner naming the artifact', async () => {
+  const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  const tree = processDocument({
+    t,
+    p: projection,
+    d: { ...process, errors: ['deliverables/FINAL.md: symlink escapes run directory'] },
+    cwd: '/ws',
+  });
+  const text = textOf(tree);
+  assert.match(text, /process\.degraded/, 'Process view must show degraded banner when d.errors is non-empty');
+  assert.match(text, /deliverables\/FINAL\.md/, 'Process error banner must name the unreadable artifact');
+});
+
+test('human_review_needed without a protocol HITL is grouped as needing the human', async () => {
+  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  const { groupCases } = await import('../../packages/bizsim-pack/src/client/cases.mjs');
+  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/surfaces/cases.mjs');
+  const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.mjs');
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bsim-585-'));
+  try {
+    const ws = path.join(dir, 'ws');
+    const runDir = path.join(ws, 'runs', 'case-hrn');
+    initRun({ runDir, bpPath: BP, runType: 'decision_review' });
+    const baseState = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+      ...baseState,
+      phase: 'simulated',
+      status: 'human_review_needed',
+      language: 'en',
+    }, null, 2));
+    fs.writeFileSync(path.join(runDir, 'RUN.md'), '# RUN\n\nQuestion?\n');
+    fs.writeFileSync(path.join(runDir, 'decisions', 'DECISIONS.md'), [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |',
+      '| DEC-002 | basis_authorize | basis | approve | none | user | confirmed | |',
+      '| DEC-003 | review_route | reviewed | finalize | none | user | confirmed | |',
+      '',
+    ].join('\n'));
+    const [listed] = readCases([ws]);
+    const row = listed.runs[0];
+    const groups = groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row }], null);
+    assert.equal(groups.needsYou.length, 1, 'human_review_needed without protocol HITL must group under needsYou');
+    assert.equal(groups.active.length, 0, 'human_review_needed must not group under active in-progress');
+    react.setReact(elementReact);
+    const cardTxt = textOf(CaseCard({
+      t: (k) => EN[k] ?? k,
+      workspace: { workspaceId: 'w1', title: 'WS' },
+      row,
+    }));
+    assert.match(cardTxt, /Needs human review|Pending decision/, 'CaseCard must badge human_review_needed clearly');
+  } finally {
+    react.setReact(elementReact);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

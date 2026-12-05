@@ -67,7 +67,7 @@ function readCase(pathValue) {
     recommendation: briefMeta.recommendation,
     session: state?.session_id ? 'linked' : 'unlinked',
     sessionId: state?.session_id ?? null,
-    pending: pending ? pending.type : null,
+    pending: pending ? pending.type : (state?.status === 'human_review_needed' && state?.phase !== 'closed' && state?.status !== 'superseded' ? 'human_review' : null),
     error,
   };
 }

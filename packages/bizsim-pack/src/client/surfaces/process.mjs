@@ -3,7 +3,7 @@
 import { React } from '../react.mjs';
 import { DshButton, DshStateDot } from '../dsh-primitives.mjs';
 import { RunSetState, confidenceDisplay, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
-import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
 import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
@@ -103,7 +103,16 @@ export function ProcessTab(props) {
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
       var subagents = collectSubagents(d);
+      var conditions = Array.isArray(d.conditions) && d.conditions.length
+        ? d.conditions
+        : (p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []);
+      var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
       return React.createElement('div', { className: 'bsim-doc' },
+        detailErrors.length
+          ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } },
+            React.createElement('div', null, tr(t, 'process.degraded')),
+            React.createElement('div', { className: 'bsim-note', style: { marginTop: 4, marginBottom: 0 } }, detailErrors.slice(0, 5).join('; ')))
+          : null,
         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
           React.createElement(Tag, { tone: scopeTone }, scopeText),
           React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'process.notBoard'))),
@@ -191,8 +200,12 @@ export function ProcessTab(props) {
                 return React.createElement(Paragraph, { key: item.id, muted: true },
                   item.id + ' ' + sevLabel + ' — ' + item.summary);
               }))
-              : null)
-          : null,
+              : null,
+            React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+          : (conditions.length
+            ? React.createElement(Section, { title: tr(t, 'process.conditions') },
+              React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+            : null),
         d.hitl && d.hitl.length
           ? React.createElement(Section, { title: tr(t, 'process.hitl') },
             d.hitl.map(function (row) {

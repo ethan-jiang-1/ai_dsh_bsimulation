@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { RunSetState, askWithRecorded, hasResumablePendingHitl, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
-import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
+import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr } from '../style.mjs';
@@ -283,7 +283,8 @@ function objectRows(value) {
           p.reliability && p.reliability.evidence ? React.createElement(EvidenceCoverageBar, { t: t, evidence: p.reliability.evidence, compact: true }) : null,
           React.createElement('p', { className: 'bsim-note bsim-reliability' },
             React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
-            reliabilityText(t, p.reliability))),
+            reliabilityText(t, p.reliability)),
+          React.createElement(ValidationConditions, { t: t, conditions: p.process && p.process.conditions })),
         crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
           crux.slice(0, 3).map(function (item, index) {
             var status = item.status ? tr(t, 'crux.' + item.status, item.status) : null;
