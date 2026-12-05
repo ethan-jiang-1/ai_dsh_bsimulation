@@ -3825,8 +3825,10 @@ test('390px split document actions stay inside the viewport', async () => {
     setReact(hookedReact);
   }
 
-  // Desktop (>480px) renders inline without compact folding
+  // Desktop (>480px) renders inline unless the resolved non-contents header is < 300px
   const runtimeDesktop = hooksRuntime();
+  const prevResizeObserver = globalThis.ResizeObserver;
+  const prevGetComputedStyle = globalThis.getComputedStyle;
   try {
     globalThis.window = { innerWidth: 1280, addEventListener: () => {}, removeEventListener: () => {} };
     setReact(runtimeDesktop.React);
@@ -3837,8 +3839,47 @@ test('390px split document actions stay inside the viewport', async () => {
     });
     const desktopTrigger = findAll(desktopTree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
     assert.equal(desktopTrigger, undefined, 'desktop width keeps inline doc-action buttons unfolded');
+
+    // Walk past display:contents slot wrapper to observe real header < 300px at desktop 1280px viewport
+    let observedTarget = null;
+    let resizeCb = null;
+    globalThis.ResizeObserver = class {
+      constructor(cb) { resizeCb = cb; }
+      observe(el) { observedTarget = el; }
+      disconnect() {}
+    };
+    globalThis.getComputedStyle = (el) => ({ display: el?.display || 'flex' });
+    const headerNode = { clientWidth: 250, display: 'flex', parentElement: null };
+    const slotNode = { clientWidth: 0, display: 'contents', parentElement: headerNode };
+    const propsNarrowPane = {
+      t: (k) => k,
+      absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    };
+    const runtimeObs = hooksRuntime();
+    let refCall = 0;
+    const obsReact = {
+      ...runtimeObs.React,
+      useRef: (init) => {
+        const ref = runtimeObs.React.useRef(init);
+        refCall += 1;
+        if (refCall === 1 && !ref.current) ref.current = { parentElement: slotNode };
+        return ref;
+      },
+    };
+    setReact(obsReact);
+    const obsSettled = await settle(runtimeObs, CaseDocActions, propsNarrowPane);
+    assert.equal(observedTarget, headerNode, 'ResizeObserver skips display:contents slot outlet to observe real header element');
+    assert.ok(findAll(obsSettled, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0], 'desktop header < 300px behind display:contents folds cleanly');
+    headerNode.clientWidth = 420;
+    resizeCb();
+    const widened = await settle(runtimeObs, CaseDocActions, propsNarrowPane);
+    assert.equal(findAll(widened, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0], undefined, 'widening header >= 300px restores inline doc-actions');
+    runtimeObs.dispose();
   } finally {
     runtimeDesktop.dispose();
+    globalThis.ResizeObserver = prevResizeObserver;
+    globalThis.getComputedStyle = prevGetComputedStyle;
     globalThis.window = prevWindow;
     setReact(hookedReact);
   }

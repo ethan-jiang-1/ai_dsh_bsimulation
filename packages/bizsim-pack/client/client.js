@@ -7290,6 +7290,14 @@ function readFinalOnePager(runRoot) {
 		};
 	});
 }
+function resolveHeaderElement(node) {
+	var cur = node && node.parentElement ? node.parentElement : null;
+	while (cur) {
+		if ((typeof getComputedStyle === "function" ? getComputedStyle(cur) && getComputedStyle(cur).display || "" : cur.style && cur.style.display || "") !== "contents") return cur;
+		cur = cur.parentElement || null;
+	}
+	return null;
+}
 function isCompactHeaderViewport(headerEl) {
 	if (headerEl && typeof headerEl.clientWidth === "number" && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) return true;
 	return typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth <= 480;
@@ -7334,14 +7342,14 @@ function CaseDocActions(props) {
 	}, [openMenu]);
 	if (typeof React.useEffect === "function") React.useEffect(function() {
 		var update = function() {
-			setCompact(isCompactHeaderViewport(barRef.current && barRef.current.parentElement ? barRef.current.parentElement : null));
+			setCompact(isCompactHeaderViewport(resolveHeaderElement(barRef.current)));
 		};
 		update();
 		var observer = null;
-		var parent = barRef.current && barRef.current.parentElement ? barRef.current.parentElement : null;
-		if (parent && typeof ResizeObserver === "function") {
+		var header = resolveHeaderElement(barRef.current);
+		if (header && typeof ResizeObserver === "function") {
 			observer = new ResizeObserver(update);
-			observer.observe(parent);
+			observer.observe(header);
 		}
 		if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("resize", update);
 		return function() {

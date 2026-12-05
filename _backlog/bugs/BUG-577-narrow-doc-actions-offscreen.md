@@ -54,7 +54,7 @@ family: cockpit-narrow-focus
 diff --git b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
 --- b/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
 +++ a/packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
-@@ -189,7 +189,7 @@ export function CaseDocActions(props) {
+@@ -201,7 +201,7 @@ export function CaseDocActions(props) {
    var hasCopyAction = Boolean(matched.isFinal);
    var actionCount = (canBackToBrief ? 1 : 0) + (hasCopyAction ? 1 : 0);
  
