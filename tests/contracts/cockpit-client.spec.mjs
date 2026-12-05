@@ -3774,3 +3774,89 @@ test('recorded candidate_disposition renders as a recorded row instead of vanish
     setReact(hookedReact);
   }
 });
+
+test('390px split document actions stay inside the viewport', async () => {
+  const { STUDIO_CSS } = await import('../../packages/bizsim-pack/src/client/studio-styles.mjs');
+  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const barRule = /\.bsim-doc-actions-bar\s*\{[^}]*\}/.exec(STUDIO_CSS)?.[0] ?? '';
+  const btnRule = /\.bsim-doc-actions-bar\s+button\s*\{[^}]*\}/.exec(STUDIO_CSS)?.[0] ?? '';
+  assert.match(barRule, /flex-wrap:\s*wrap/, 'doc-actions bar must wrap instead of overflowing 390px split panes');
+  assert.doesNotMatch(barRule, /flex-shrink:\s*0\b/, 'doc-actions bar must shrink inside narrow split headers');
+  assert.match(barRule, /max-width:\s*100%/, 'doc-actions bar must bound max-width to 100%');
+  assert.match(barRule, /min-width:\s*0\b/, 'doc-actions bar must allow min-width: 0 flex shrinking');
+  assert.doesNotMatch(btnRule, /flex-shrink:\s*0\b/, 'doc-actions buttons must not refuse shrinking in narrow split panes');
+  assert.match(STUDIO_CSS, /@(?:media|container)\s*\(max-width:\s*480px\)[^{]*\{[^}]*\.bsim-doc-actions-bar/, 'narrow <=480px responsive rule must compact .bsim-doc-actions-bar');
+  setReact(hookedReact);
+  try {
+    const rendered = JSON.stringify(CaseDocActions({
+      t: (k) => k,
+      absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    }));
+    assert.match(rendered, /bsim-doc-actions-bar/, 'CaseDocActions renders with bsim-doc-actions-bar class');
+  } finally {
+    setReact(hookedReact);
+  }
+});
+
+test('ask fold keeps focus on the replacement control and closes on Escape', async () => {
+  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/primitives.mjs');
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const expand = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (Array.isArray(el)) return el.map(expand);
+    if (typeof el.type === 'function') return expand(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+    return { ...el, kids: (el.kids ?? []).map(expand) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  const ask = {
+    question: 'Choose path',
+    options: [
+      { label: 'Option 1', protocol_option: 'opt1' },
+      { label: 'Option 2', protocol_option: 'opt2' },
+      { label: 'Option 3', protocol_option: 'opt3' },
+      { label: 'Option 4', protocol_option: 'opt4' },
+    ],
+  };
+  const t = (k) => k;
+  try {
+    const collapsedRaw = await settle(runtime, AskOptions, { t, ask });
+    const collapsedToggle = findAll(collapsedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
+    assert.ok(collapsedToggle, 'collapsed AskOptions renders toggle button');
+    assert.equal(collapsedToggle.props['aria-expanded'], false);
+    assert.ok(collapsedToggle.props.buttonRef && typeof collapsedToggle.props.buttonRef === 'object', 'toggle button wires persistent buttonRef for focus retention');
+
+    let focusedCount = 0;
+    collapsedToggle.props.buttonRef.current = { focus: () => { focusedCount += 1; } };
+    collapsedToggle.props.onClick();
+
+    const expandedRaw = await settle(runtime, AskOptions, { t, ask });
+    const expandedToggle = findAll(expandedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
+    assert.ok(expandedToggle, 'expanded AskOptions renders toggle button');
+    assert.equal(expandedToggle.props['aria-expanded'], true);
+    assert.equal(expandedToggle.props.key ?? expandedToggle.key, collapsedToggle.props.key ?? collapsedToggle.key, 'expanded toggle must keep the same React key so DOM focus is never dropped to body');
+
+    let prevented = false;
+    const container = expandedRaw;
+    assert.equal(typeof container.props?.onKeyDown, 'function', 'expanded AskOptions exposes Escape handler');
+    container.props.onKeyDown({ key: 'Escape', preventDefault: () => { prevented = true; }, stopPropagation: () => {} });
+    assert.equal(prevented, true, 'Escape calls preventDefault when collapsing');
+    assert.ok(focusedCount >= 1, 'collapsing via Escape returns focus to toggle button');
+
+    const recollapsedRaw = await settle(runtime, AskOptions, { t, ask });
+    const recollapsedToggle = findAll(recollapsedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
+    assert.equal(recollapsedToggle.props['aria-expanded'], false, 'Escape collapses expanded AskOptions');
+  } finally {
+    runtime.dispose();
+    setReact(hookedReact);
+  }
+});

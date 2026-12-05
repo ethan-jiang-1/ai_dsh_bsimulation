@@ -52,6 +52,7 @@ function DshButton(props) {
 			"aria-haspopup": props["aria-haspopup"]
 		};
 		if (props.buttonRef !== void 0) nextProps.ref = props.buttonRef;
+		if (props.onKeyDown !== void 0) nextProps.onKeyDown = props.onKeyDown;
 		if (props.icon !== void 0) nextProps.icon = props.icon;
 		return React.createElement(HostButton, nextProps, props.children);
 	}
@@ -67,6 +68,7 @@ function DshButton(props) {
 		"aria-haspopup": props["aria-haspopup"]
 	};
 	if (props.buttonRef !== void 0) fallbackProps.ref = props.buttonRef;
+	if (props.onKeyDown !== void 0) fallbackProps.onKeyDown = props.onKeyDown;
 	return React.createElement("button", fallbackProps, props.icon ? React.createElement("span", { className: "bsim-btn-icon" }, props.icon) : null, props.children);
 }
 var TAG_TONES = {
@@ -418,10 +420,11 @@ var STUDIO_CSS = [
 	".bsim-quickstart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }",
 	".bsim-quickstart-title { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }",
 	".bsim-quickstart-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
-	".bsim-doc-actions-bar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }",
-	".bsim-doc-actions-bar button { white-space: nowrap; flex-shrink: 0; padding: 2px 6px; }",
+	".bsim-doc-actions-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; max-width: 100%; min-width: 0; flex-shrink: 1; }",
+	".bsim-doc-actions-bar button { white-space: nowrap; min-width: 0; max-width: 100%; flex-shrink: 1; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; }",
 	"@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }",
 	"@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }",
+	"@media (max-width: 480px) { .bsim-doc-actions-bar { max-width: 100%; gap: 2px; } .bsim-doc-actions-bar button { font-size: 11px; padding: 2px 5px; } }",
 	"@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }"
 ].join("\n");
 
@@ -892,7 +895,11 @@ function AskOptions(props) {
 	var state = typeof React.useState === "function" ? React.useState(!!props.expanded) : [!!props.expanded, function() {}];
 	var expanded = state[0];
 	var setExpanded = state[1];
+	var toggleRef = typeof React.useRef === "function" ? React.useRef(null) : { current: null };
 	var view = askOptions(props.ask, expanded);
+	var focusToggle = function() {
+		if (toggleRef.current && typeof toggleRef.current.focus === "function") toggleRef.current.focus();
+	};
 	var nodes = [];
 	if (view.total === 0) nodes.push(React.createElement("p", {
 		key: "none",
@@ -937,30 +944,30 @@ function AskOptions(props) {
 			key: "rec",
 			className: "bsim-note"
 		}, view.recommended ? tr(t, "view.recommended") + ": " + view.recommended : tr(t, "ask.noRecommendation")));
-		if (view.hidden > 0) nodes.push(React.createElement(DshButton, {
-			key: "more",
+		if (view.total > 3) nodes.push(React.createElement(DshButton, {
+			key: "ask-fold",
+			buttonRef: toggleRef,
 			variant: "ghost",
 			size: "sm",
-			"aria-expanded": false,
+			"aria-expanded": Boolean(expanded),
 			onClick: function() {
-				setExpanded(true);
+				setExpanded(!expanded);
+				focusToggle();
 			}
-		}, tr(t, "ask.showAll") + " (" + view.total + ")"));
-		else if (expanded && view.total > 3) nodes.push(React.createElement(DshButton, {
-			key: "less",
-			variant: "ghost",
-			size: "sm",
-			"aria-expanded": true,
-			onClick: function() {
-				setExpanded(false);
-			}
-		}, tr(t, "ask.showLess")));
+		}, expanded ? tr(t, "ask.showLess") : tr(t, "ask.showAll") + " (" + view.total + ")"));
 	}
 	if (props.footnote) nodes.push(React.createElement("p", {
 		key: "note",
 		className: "bsim-note bsim-note--muted"
 	}, props.footnote));
-	return React.createElement("div", null, nodes);
+	var handleKeyDown = expanded && view.total > 3 ? function(event) {
+		if (!event || event.key !== "Escape") return;
+		if (typeof event.preventDefault === "function") event.preventDefault();
+		if (typeof event.stopPropagation === "function") event.stopPropagation();
+		setExpanded(false);
+		focusToggle();
+	} : void 0;
+	return React.createElement("div", handleKeyDown ? { onKeyDown: handleKeyDown } : null, nodes);
 }
 function missingCategoryKey(field) {
 	var raw = String(field || "").toLowerCase();

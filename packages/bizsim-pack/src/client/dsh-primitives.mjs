@@ -49,6 +49,7 @@ export function DshButton(props) {
       'aria-haspopup': props['aria-haspopup'],
     };
     if (props.buttonRef !== undefined) nextProps.ref = props.buttonRef;
+    if (props.onKeyDown !== undefined) nextProps.onKeyDown = props.onKeyDown;
     if (props.icon !== undefined) nextProps.icon = props.icon;
     return React.createElement(HostButton, nextProps, props.children);
   }
@@ -68,6 +69,7 @@ export function DshButton(props) {
     'aria-haspopup': props['aria-haspopup'],
   };
   if (props.buttonRef !== undefined) fallbackProps.ref = props.buttonRef;
+  if (props.onKeyDown !== undefined) fallbackProps.onKeyDown = props.onKeyDown;
   return React.createElement('button', fallbackProps, props.icon ? React.createElement('span', { className: 'bsim-btn-icon' }, props.icon) : null, props.children);
 }
 

@@ -617,6 +617,38 @@ export function evaluateComposerGeometry({ card, buttons = [], menu = null, view
 }
 
 /**
+ * Pure deterministic geometry evaluator for narrow split-pane `CaseDocActions`
+ * headers (BUG-577): verifies header overflow-freedom and that every doc-action
+ * button stays within the split header & viewport bounds without clipping.
+ */
+export function evaluateDocActionsGeometry({ header, buttons = [], viewportWidth = 390 } = {}) {
+  const problems = [];
+  if (!header || typeof header.clientWidth !== 'number' || typeof header.scrollWidth !== 'number') {
+    problems.push('missing split doc header dimensions');
+  } else if (header.clientWidth <= 10) {
+    problems.push(`split doc header collapsed: clientWidth=${header.clientWidth}`);
+  } else if (header.scrollWidth > header.clientWidth + 2) {
+    problems.push(`split doc header overflows horizontally: scrollWidth=${header.scrollWidth} > clientWidth=${header.clientWidth}`);
+  }
+  const boundRight = header && typeof header.right === 'number' ? Math.min(viewportWidth, header.right) : viewportWidth;
+  if (buttons.length < 2) {
+    problems.push(`expected >= 2 doc action buttons for FINAL.md, got ${buttons.length}`);
+  }
+  for (let i = 0; i < buttons.length; i += 1) {
+    const b = buttons[i];
+    if (!b || b.width <= 1 || b.height <= 1) {
+      problems.push(`doc action button collapsed: "${b?.label || i}"`);
+      continue;
+    }
+    if (b.left < -1) problems.push(`doc action "${b.label || i}" clips left edge: left=${b.left}`);
+    if (b.right > boundRight + 1) {
+      problems.push(`doc action "${b.label || i}" clips right edge: right=${b.right} > boundRight=${boundRight}`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
  * Mount the real shipped client bundle's composer slots (`QuickstartDock`,
  * `ImportFolderEntry`, `SettingsEntry`) interactively in a 390x820 DSH-shaped
  * `[data-composer-card]` (with `display:contents` on `[data-slot="conversation.input.left"]`
@@ -631,6 +663,8 @@ async function composerNarrow390Replay({ css, renderView }) {
 [data-composer-card] { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px; background: var(--dsw-alias-bg-layer-1); }
 .dsh-tools-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; }
 .dsh-native-btn { white-space: nowrap; flex-shrink: 0; padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; font-size: 12px; }
+.dsh-split-doc-header { display: flex; align-items: center; gap: 4px; width: 195px; max-width: 100%; box-sizing: border-box; overflow-x: hidden; margin-top: 12px; border: 1px solid var(--dsw-alias-border-l2); padding: 4px 6px; }
+.dsh-doc-title { min-width: 36px; flex: 1 1 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 </style></head><body>
 <div class="dsh-shell-390">
   <div data-composer-card>
@@ -640,6 +674,11 @@ async function composerNarrow390Replay({ css, renderView }) {
       <button type="button" class="dsh-native-btn">${active === 'zh' ? '完全权限' : 'Full access'}</button>
       <div data-slot="conversation.input.left" id="slot-left" style="display:contents"></div>
     </div>
+  </div>
+  <div class="dsh-split-doc-header">
+    <span class="dsh-doc-title">deliverables/FINAL.md</span>
+    <div data-slot="sidebar.right.tab.document.actions" id="slot-doc-actions" style="display:contents"></div>
+    <button type="button" class="dsh-native-btn">⋯</button>
   </div>
 </div>
 <script>${umdSource('react@', 'react.production.min.js')}</script>
@@ -656,6 +695,7 @@ async function composerNarrow390Replay({ css, renderView }) {
   var dockComp = null;
   var importComp = null;
   var settingsComp = null;
+  var docActionsComp = null;
   var ctx = {
     effect: function (fn) { return fn(); },
     locale: {
@@ -676,6 +716,7 @@ async function composerNarrow390Replay({ css, renderView }) {
         if (definition && definition.id === 'bizsim-quickstart') dockComp = component;
         if (definition && definition.id === 'bizsim-import-folder') importComp = component;
         if (definition && definition.id === 'bizsim-settings-entry') settingsComp = component;
+        if (definition && definition.id === 'bizsim-doc-actions') docActionsComp = component;
         return function () {};
       },
     },
@@ -700,6 +741,7 @@ async function composerNarrow390Replay({ css, renderView }) {
   if (!dockComp) missingSlots.push('bizsim-quickstart');
   if (!importComp) missingSlots.push('bizsim-import-folder');
   if (!settingsComp) missingSlots.push('bizsim-settings-entry');
+  if (!docActionsComp) missingSlots.push('bizsim-doc-actions');
   if (missingSlots.length > 0) {
     document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'missing slot components: ' + missingSlots.join(', '), pageErrors: pageErrors }));
     return;
@@ -716,6 +758,9 @@ async function composerNarrow390Replay({ css, renderView }) {
     React.createElement(importComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }),
     React.createElement(settingsComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions })
   ));
+  ReactDOM.createRoot(document.getElementById('slot-doc-actions')).render(React.createElement(docActionsComp, {
+    absolutePath: '/fixture/ws/runs/case-390/deliverables/FINAL.md',
+  }));
 
   var tries = 0;
   function clickAndMeasure() {
@@ -737,11 +782,19 @@ async function composerNarrow390Replay({ css, renderView }) {
         });
         var menuEl = document.querySelector('.bsim-pace-menu');
         var mr = menuEl ? menuEl.getBoundingClientRect() : null;
+        var docHeader = document.querySelector('.dsh-split-doc-header');
+        var docHeaderRect = docHeader ? docHeader.getBoundingClientRect() : null;
+        var docButtons = Array.from(document.querySelectorAll('.bsim-doc-actions-bar button')).map(function (el) {
+          var r = el.getBoundingClientRect();
+          return { label: (el.textContent || el.getAttribute('aria-label') || '').trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+        });
         var payload = {
           viewportWidth: window.innerWidth,
           card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
           buttons: buttons,
           menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
+          docHeader: docHeader ? { clientWidth: docHeader.clientWidth, scrollWidth: docHeader.scrollWidth, right: docHeaderRect.right } : null,
+          docButtons: docButtons,
           dockMounted: Boolean(document.querySelector('.bsim-intake-strip')),
           importMounted: Boolean(document.querySelector('.bsim-toolbar-entry')),
           pageErrors: pageErrors,
@@ -775,6 +828,10 @@ async function composerNarrow390Replay({ css, renderView }) {
   const geom = measured && !measured.error
     ? evaluateComposerGeometry(measured)
     : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+  const docGeom = measured && !measured.error
+    ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, viewportWidth: measured.viewportWidth })
+    : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+  const allProblems = [...geom.problems, ...docGeom.problems];
   const checks = {
     exit: view.ok,
     screenshot: fs.existsSync(png),
@@ -783,6 +840,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
     menuMeasured: Boolean(measured && measured.menu),
     geometryClean: geom.ok,
+    docActionsClean: docGeom.ok,
     noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
   };
   return {
@@ -791,7 +849,7 @@ async function composerNarrow390Replay({ css, renderView }) {
       locale: active,
       html: path.relative(ROOT, htmlFile),
       screenshot: path.relative(ROOT, png),
-      problems: geom.problems,
+      problems: allProblems,
       checks,
       exceptions: view.exceptions,
       stderr: view.stderr,

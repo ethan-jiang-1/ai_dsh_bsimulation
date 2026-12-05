@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-cockpit-narrow-layout-and-keyboard-focus
+family: cockpit-narrow-focus
 ---
 
 # BUG-578: 展开『查看全部选项』后焦点掉到 body，Escape 不收起折叠；键盘用户丢失位置
@@ -25,22 +25,18 @@ family: none
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+1. 用超过 3 条选项渲染 `AskOptions`，对展开按钮触发点击或 Enter，再触发 `Escape`。
+2. 修复前按钮从 `key: 'more'` 卸载替换为 `key: 'less'` 且无 `Escape` 处理，导致 `key` 变更失焦且按 `Escape` 不收起。
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **键盘交互/焦点保持检查面**：现有 `AskOptions` 契约测试只测静态 `aria-expanded: false` 与选项文案，从未断言「展开/收起保持同一持久控件与焦点交接，且按 `Escape` 收起并回焦」。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: cluster（与 BUG-577 同属「窄/键盘可达性」族，待第三轮统一编组）
-- 共同契约: 任何会卸载当前焦点元素的展开/收起控件必须显式交接焦点，并支持 Escape 收起。
-- 同组: BUG-577
+- 编组: cluster
+- 共同契约: 390px 下每个可操作控件必须保持在视口内并支持键盘焦点与 Escape 关闭。
+- 同组: `BUG-577` (primary), `BUG-578`
 - 不并组: 无（BUG-570 是分屏标签归属）。
 
 ## 修好判据
@@ -50,16 +46,81 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="ask fold keeps focus on the replacement control and closes on Escape" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`buttonRef === undefined`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-578`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/primitives.mjs a/packages/bizsim-pack/src/client/primitives.mjs
+index 7c20881f..7601899f 100644
+--- b/packages/bizsim-pack/src/client/primitives.mjs
++++ a/packages/bizsim-pack/src/client/primitives.mjs
+@@ -120,13 +120,7 @@ export function Tag(props) {
+       var state = typeof React.useState === 'function' ? React.useState(!!props.expanded) : [!!props.expanded, function () {}];
+       var expanded = state[0];
+       var setExpanded = state[1];
+-      var toggleRef = typeof React.useRef === 'function' ? React.useRef(null) : { current: null };
+       var view = askOptions(props.ask, expanded);
+-      var focusToggle = function () {
+-        if (toggleRef.current && typeof toggleRef.current.focus === 'function') {
+-          toggleRef.current.focus();
+-        }
+-      };
+       var nodes = [];
+       if (view.total === 0) {
+         nodes.push(React.createElement('p', { key: 'none', className: 'bsim-note' }, tr(t, 'view.none')));
+@@ -159,34 +153,28 @@ export function Tag(props) {
+           nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },
+             view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
+         }
+-        var canFold = view.total > ASK_LIMIT;
+-        if (canFold) {
++        if (view.hidden > 0) {
++          nodes.push(React.createElement(DshButton, {
++            key: 'more',
++            variant: 'ghost',
++            size: 'sm',
++            'aria-expanded': false,
++            onClick: function () { setExpanded(true); },
++          }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
++        } else if (expanded && view.total > ASK_LIMIT) {
+           nodes.push(React.createElement(DshButton, {
+-            key: 'ask-fold',
+-            buttonRef: toggleRef,
++            key: 'less',
+             variant: 'ghost',
+             size: 'sm',
+-            'aria-expanded': Boolean(expanded),
+-            onClick: function () {
+-              setExpanded(!expanded);
+-              focusToggle();
+-            },
+-          }, expanded ? tr(t, 'ask.showLess') : (tr(t, 'ask.showAll') + ' (' + view.total + ')')));
++            'aria-expanded': true,
++            onClick: function () { setExpanded(false); },
++          }, tr(t, 'ask.showLess')));
+         }
+       }
+       if (props.footnote) {
+         nodes.push(React.createElement('p', { key: 'note', className: 'bsim-note bsim-note--muted' }, props.footnote));
+       }
+-      var handleKeyDown = expanded && view.total > ASK_LIMIT
+-        ? function (event) {
+-          if (!event || event.key !== 'Escape') return;
+-          if (typeof event.preventDefault === 'function') event.preventDefault();
+-          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+-          setExpanded(false);
+-          focusToggle();
+-        }
+-        : undefined;
+-      return React.createElement('div', handleKeyDown ? { onKeyDown: handleKeyDown } : null, nodes);
++      return React.createElement('div', null, nodes);
+     }
+ 
+ export function missingCategoryKey(field) {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- owner：`packages/bizsim-pack/src/client/primitives.mjs`、`packages/bizsim-pack/src/client/dsh-primitives.mjs`、`tests/contracts/cockpit-client.spec.mjs`。
+- fix change：`openspec/changes/fix-cockpit-narrow-layout-and-keyboard-focus/`。

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-cockpit-narrow-layout-and-keyboard-focus
+family: cockpit-narrow-focus
 ---
 
 # BUG-577: 390px 分屏文档栏的『一页纸/简报』动作被挤出视口且不可达（Copy 无法完成）
@@ -25,41 +25,52 @@ family: none
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+1. 在 390×844 窄分屏容器（195px 文档头 `[文件名] [.bsim-doc-actions-bar] [⋯]`）挂载 `CaseDocActions`（`FINAL.md` 两钮：简报 + 一页纸）。
+2. 检查 `.bsim-doc-actions-bar` CSS 与 `evaluateDocActionsGeometry`：`flex-wrap: nowrap; flex-shrink: 0` 将『一页纸』挤出视口右侧。
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **窄分屏几何检查面**：`probes/e2e/dom-replay.mjs` 只检查了 `studioNarrow`（505px）与 `composerNarrow390`（390px 底部输入栏），从未断言 390px 下 `sidebar.right.tab.document.actions`（`.bsim-doc-actions-bar`）不换行阻塞且按键不出视口。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: cluster（与 BUG-578 同属「窄/键盘可达性」族，待第三轮统一编组）
-- 共同契约: 390px 下每个可操作控件必须要么在视口内、要么折叠进可发现菜单；焦点必须能揭示它。
-- 同组: BUG-578
+- 编组: cluster
+- 共同契约: 390px 下每个可操作控件必须保持在视口内并支持键盘焦点与 Escape 关闭。
+- 同组: `BUG-577` (primary), `BUG-578`
 - 不并组: BUG-570（重复 cockpit 标签）不同：那是分屏标签归属。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `probes/e2e/dom-replay.mjs` :: `390px split document actions stay inside the viewport`
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `390px split document actions stay inside the viewport`
+- 附加 Chrome E2E 回归：`probes/e2e/dom-replay.mjs :: docActionsNarrow390Replay`（`pnpm test:page`）及 `tests/checks/e2e/dom-replay-geometry.test.mjs`。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="390px split document actions stay inside the viewport" tests/contracts/cockpit-client.spec.mjs` -> AssertionError (`flex-wrap: nowrap; flex-shrink: 0`)
+- 后绿: 同一命令 -> pass；`pnpm test:page` (`probes/e2e/dom-replay.mjs`) -> `docActionsClean: true`
+- 变异: `pnpm backlog:prove-red BUG-577`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/studio-styles.mjs a/packages/bizsim-pack/src/client/studio-styles.mjs
+index 0b4066e8..543c0fd7 100644
+--- b/packages/bizsim-pack/src/client/studio-styles.mjs
++++ a/packages/bizsim-pack/src/client/studio-styles.mjs
+@@ -75,10 +75,9 @@ export var STUDIO_CSS = [
+   '.bsim-quickstart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }',
+   '.bsim-quickstart-title { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }',
+   '.bsim-quickstart-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }',
+-  '.bsim-doc-actions-bar { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; max-width: 100%; min-width: 0; flex-shrink: 1; }',
+-  '.bsim-doc-actions-bar button { white-space: nowrap; min-width: 0; max-width: 100%; flex-shrink: 1; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; }',
++  '.bsim-doc-actions-bar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }',
++  '.bsim-doc-actions-bar button { white-space: nowrap; flex-shrink: 0; padding: 2px 6px; }',
+   '@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',
+   '@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }',
+-  '@media (max-width: 480px) { .bsim-doc-actions-bar { max-width: 100%; gap: 2px; } .bsim-doc-actions-bar button { font-size: 11px; padding: 2px 5px; } }',
+   '@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',
+ ].join('\n');
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- owner：`packages/bizsim-pack/src/client/studio-styles.mjs`、`packages/bizsim-pack/src/client/surfaces/doc-actions.mjs`、`probes/e2e/dom-replay.mjs`、`tests/contracts/cockpit-client.spec.mjs`、`tests/checks/e2e/dom-replay-geometry.test.mjs`。
+- fix change：`openspec/changes/fix-cockpit-narrow-layout-and-keyboard-focus/`。

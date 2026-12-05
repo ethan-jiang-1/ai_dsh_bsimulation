@@ -120,7 +120,13 @@ export function Tag(props) {
       var state = typeof React.useState === 'function' ? React.useState(!!props.expanded) : [!!props.expanded, function () {}];
       var expanded = state[0];
       var setExpanded = state[1];
+      var toggleRef = typeof React.useRef === 'function' ? React.useRef(null) : { current: null };
       var view = askOptions(props.ask, expanded);
+      var focusToggle = function () {
+        if (toggleRef.current && typeof toggleRef.current.focus === 'function') {
+          toggleRef.current.focus();
+        }
+      };
       var nodes = [];
       if (view.total === 0) {
         nodes.push(React.createElement('p', { key: 'none', className: 'bsim-note' }, tr(t, 'view.none')));
@@ -153,28 +159,34 @@ export function Tag(props) {
           nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },
             view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
         }
-        if (view.hidden > 0) {
+        var canFold = view.total > ASK_LIMIT;
+        if (canFold) {
           nodes.push(React.createElement(DshButton, {
-            key: 'more',
+            key: 'ask-fold',
+            buttonRef: toggleRef,
             variant: 'ghost',
             size: 'sm',
-            'aria-expanded': false,
-            onClick: function () { setExpanded(true); },
-          }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
-        } else if (expanded && view.total > ASK_LIMIT) {
-          nodes.push(React.createElement(DshButton, {
-            key: 'less',
-            variant: 'ghost',
-            size: 'sm',
-            'aria-expanded': true,
-            onClick: function () { setExpanded(false); },
-          }, tr(t, 'ask.showLess')));
+            'aria-expanded': Boolean(expanded),
+            onClick: function () {
+              setExpanded(!expanded);
+              focusToggle();
+            },
+          }, expanded ? tr(t, 'ask.showLess') : (tr(t, 'ask.showAll') + ' (' + view.total + ')')));
         }
       }
       if (props.footnote) {
         nodes.push(React.createElement('p', { key: 'note', className: 'bsim-note bsim-note--muted' }, props.footnote));
       }
-      return React.createElement('div', null, nodes);
+      var handleKeyDown = expanded && view.total > ASK_LIMIT
+        ? function (event) {
+          if (!event || event.key !== 'Escape') return;
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (typeof event.stopPropagation === 'function') event.stopPropagation();
+          setExpanded(false);
+          focusToggle();
+        }
+        : undefined;
+      return React.createElement('div', handleKeyDown ? { onKeyDown: handleKeyDown } : null, nodes);
     }
 
 export function missingCategoryKey(field) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateComposerGeometry } from '../../../probes/e2e/dom-replay.mjs';
+import { evaluateComposerGeometry, evaluateDocActionsGeometry } from '../../../probes/e2e/dom-replay.mjs';
 
 test('evaluateComposerGeometry passes clean non-overlapping 390px toolbar and contained pace menu', () => {
   const res = evaluateComposerGeometry({
@@ -60,4 +60,28 @@ test('evaluateComposerGeometry rejects collapsed card and missing pace menu', ()
   assert.equal(collapsed.ok, false);
   assert.ok(collapsed.problems.some((p) => /collapsed/i.test(p)), JSON.stringify(collapsed.problems));
   assert.ok(collapsed.problems.some((p) => /pace menu did not mount/i.test(p)), JSON.stringify(collapsed.problems));
+});
+
+test('evaluateDocActionsGeometry passes wrapped 390px split doc-actions and catches offscreen clipping', () => {
+  const pass = evaluateDocActionsGeometry({
+    viewportWidth: 390,
+    header: { clientWidth: 195, scrollWidth: 195, right: 207 },
+    buttons: [
+      { label: 'Brief', left: 95, right: 142, top: 10, bottom: 32, width: 47, height: 22 },
+      { label: 'One-pager', left: 95, right: 170, top: 34, bottom: 56, width: 75, height: 22 },
+    ],
+  });
+  assert.equal(pass.ok, true);
+
+  const fail = evaluateDocActionsGeometry({
+    viewportWidth: 390,
+    header: { clientWidth: 195, scrollWidth: 284, right: 207 },
+    buttons: [
+      { label: 'Brief', left: 160, right: 205, top: 10, bottom: 32, width: 45, height: 22 },
+      { label: 'One-pager', left: 208, right: 280, top: 10, bottom: 32, width: 72, height: 22 },
+    ],
+  });
+  assert.equal(fail.ok, false);
+  assert.ok(fail.problems.some((p) => /overflows horizontally/i.test(p)), JSON.stringify(fail.problems));
+  assert.ok(fail.problems.some((p) => /clips right edge/i.test(p)), JSON.stringify(fail.problems));
 });
