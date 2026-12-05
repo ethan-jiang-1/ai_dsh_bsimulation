@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, localeOf, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, localeOf, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { useStudio } from '../studio-store.mjs';
@@ -134,7 +134,7 @@ export function decisionDocument(props) {
   var cwd = props.cwd;
   var b = p.brief || {};
   var call = b.call || {};
-  var ask = b.ask || {};
+  var ask = askWithRecorded(b, p);
   var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
   var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
   var runPath = p.run ? p.run.path : null;
@@ -162,6 +162,8 @@ export function decisionDocument(props) {
 
   return React.createElement(DshHoverCardGroup, { className: 'bsim-studio' },
     p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.degraded')) : null,
+    props.studioError ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.loadError')) : null,
+    Array.isArray(studio.errors) && studio.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.partialError') + studio.errors.join('; ')) : null,
     React.createElement('div', { className: 'bsim-studio-topbar' },
       React.createElement('div', { className: 'bsim-studio-titlewrap' },
         React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run && p.run.id, '')),
@@ -308,7 +310,7 @@ export function DecisionView(props) {
     body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView });
   } else {
     body = decisionDocument({
-      t: t, p: p, studio: studioView.data, cwd: cwd, sessionId: props.sessionId,
+      t: t, p: p, studio: studioView.data, studioError: studioView.error, cwd: cwd, sessionId: props.sessionId,
       locale: localeOf(props), openDocument: props.openDocument, openResource: props.openResource,
       inputActions: props.inputActions, openView: props.openView,
     });

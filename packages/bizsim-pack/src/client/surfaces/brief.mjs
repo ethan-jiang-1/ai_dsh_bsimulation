@@ -3,7 +3,7 @@
 import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
@@ -219,7 +219,7 @@ function objectRows(value) {
       var b = p.brief || {};
       var call = b.call || {};
       var crux = b.crux || [];
-      var ask = b.ask || {};
+      var ask = askWithRecorded(b, p);
       var against = b.against || {};
       var gaps = b.gaps || [];
       var degraded = p.errors && p.errors.length > 0;

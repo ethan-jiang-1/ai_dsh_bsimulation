@@ -1945,6 +1945,27 @@ function askOptions(ask, expanded, limit) {
 		})
 	};
 }
+function askWithRecorded(b, p) {
+	var ask = b && b.ask || {};
+	if (!ask.recorded && p && p.ask && p.ask.recorded) return Object.assign({}, ask, { recorded: p.ask.recorded });
+	return ask;
+}
+function confidenceDisplay(raw) {
+	if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+	if (raw > 0 && raw < 1) {
+		var pct = Math.round(raw * 100) + "%";
+		return {
+			text: pct,
+			spaced: pct,
+			level: raw >= .75 ? "high" : raw >= .4 ? "medium" : "low"
+		};
+	}
+	return {
+		text: raw + "/5",
+		spaced: raw + " / 5",
+		level: raw >= 4 ? "high" : raw >= 2 ? "medium" : "low"
+	};
+}
 function projectionState(view) {
 	if (!view) return { kind: "empty" };
 	var failure = view.failure || null;
@@ -3939,6 +3960,25 @@ function parseEffect(raw) {
 	var num = Number(sign + match[2]) * mult;
 	return Number.isFinite(num) ? num : null;
 }
+function sensitivityUnitGroup(raw) {
+	var u = typeof raw === "string" ? raw.trim() : "";
+	if (!u) return "raw";
+	if (/^(?:%|pct|percent|pp|\u767e\u5206\u70b9)$/i.test(u)) return "pct";
+	if (/^(?:eur|€|\u6b27\u5143)$/i.test(u)) return "eur";
+	if (/^(?:cny|rmb|\u5143|\u4eba\u6c11\u5e01)$/i.test(u)) return "cny";
+	if (/^(?:usd|\$|\u7f8e\u5143)$/i.test(u)) return "usd";
+	return u.toLowerCase();
+}
+function formatSensitivityEffect(effectText, rawUnit, rawPeriod) {
+	var out = text(effectText, "");
+	var unit = typeof rawUnit === "string" ? rawUnit.trim() : "";
+	if (unit && out) {
+		var escaped = unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		if (!new RegExp("(?:^|\\s|\\d)" + escaped + "$", "i").test(out)) out += " " + unit;
+	} else if (unit) out += unit;
+	if (rawPeriod) out += " / " + rawPeriod;
+	return out;
+}
 function SensitivityTornado(props) {
 	var t = props.t;
 	var rows = Array.isArray(props.change) ? props.change.slice() : [];
@@ -3951,20 +3991,26 @@ function SensitivityTornado(props) {
 		if (eb === null) return -1;
 		return Math.abs(eb) - Math.abs(ea);
 	});
-	var maxAbs = rows.reduce(function(acc, item) {
-		if (item && item.not_computed) return acc;
+	var maxAbsByGroup = {};
+	rows.forEach(function(item) {
+		if (item && item.not_computed) return;
 		var val = parseEffect(item && item.effect);
-		return val !== null && Math.abs(val) > acc ? Math.abs(val) : acc;
-	}, 0) || 1;
+		if (val === null) return;
+		var grp = sensitivityUnitGroup(item && item.unit);
+		var absVal = Math.abs(val);
+		if (!maxAbsByGroup[grp] || absVal > maxAbsByGroup[grp]) maxAbsByGroup[grp] = absVal;
+	});
 	return React.createElement("div", { className: "bsim-sens-list" }, rows.slice(0, 8).map(function(item, idx) {
 		var isUncomputed = Boolean(item && item.not_computed);
 		var val = !isUncomputed ? parseEffect(item && item.effect) : null;
 		var neg = val !== null ? val < 0 : /^-\s*/.test(String(item && item.effect || ""));
-		var ratio = val !== null ? Math.max(.08, Math.min(1, Math.abs(val) / maxAbs)) : 0;
+		var groupMax = maxAbsByGroup[sensitivityUnitGroup(item && item.unit)] || 1;
+		var ratio = val !== null ? Math.max(.08, Math.min(1, Math.abs(val) / groupMax)) : 0;
 		var barWidth = Math.round(ratio * 220);
 		var fillToken = neg ? "var(--dsw-alias-state-error-primary)" : "var(--dsw-alias-state-success-primary)";
 		var refMatch = item && item.source ? String(item.source).trim().match(/^B-\d+/) : null;
 		var refId = refMatch ? refMatch[0] : null;
+		var uncomputedLabel = isUncomputed ? typeof item.not_computed === "string" && item.not_computed.trim() ? item.not_computed : text(item && item.reason, tr(t, "studio.notComputed")) : text(item && item.reason, text(item && item.effect, tr(t, "studio.notComputed")));
 		return React.createElement("div", {
 			key: "sens-" + idx,
 			className: "bsim-sens-row"
@@ -3976,7 +4022,7 @@ function SensitivityTornado(props) {
 			sessionId: props.sessionId,
 			runPath: props.runPath,
 			openDocument: props.openDocument
-		}) : null), React.createElement("div", { className: "bsim-sens-sub" }, tr(t, "view.currentValue", "current") + " " + text(item && item.current, "—") + " · " + tr(t, "view.threshold", "threshold") + " " + text(item && item.threshold, tr(t, "view.none")))), isUncomputed || val === null ? React.createElement("div", { className: "bsim-sens-uncomputed" }, text(item && item.not_computed, text(item && item.reason, tr(t, "studio.notComputed")))) : React.createElement("svg", {
+		}) : null), React.createElement("div", { className: "bsim-sens-sub" }, tr(t, "view.currentValue", "current") + " " + text(item && item.current, "—") + " · " + tr(t, "view.threshold", "threshold") + " " + text(item && item.threshold, tr(t, "view.none")))), isUncomputed || val === null ? React.createElement("div", { className: "bsim-sens-uncomputed" }, uncomputedLabel) : React.createElement("svg", {
 			width: "100%",
 			height: 22,
 			viewBox: "0 0 240 22",
@@ -3998,15 +4044,7 @@ function SensitivityTornado(props) {
 			rx: 4,
 			fill: fillToken,
 			opacity: .84
-		}), React.createElement("line", {
-			x1: 168,
-			y1: 2,
-			x2: 168,
-			y2: 20,
-			stroke: "var(--dsw-alias-state-error-primary)",
-			strokeWidth: 1.2,
-			strokeDasharray: "3 2"
-		})), React.createElement("div", { className: "bsim-sens-val " + (neg ? "bsim-sens-val--neg" : "bsim-sens-val--pos") }, isUncomputed ? "—" : text(item && item.effect, "") + (item && item.unit ? " " + item.unit : "") + (item && item.period ? " / " + item.period : "")));
+		})), React.createElement("div", { className: "bsim-sens-val " + (neg ? "bsim-sens-val--neg" : "bsim-sens-val--pos") }, isUncomputed ? "—" : formatSensitivityEffect(item && item.effect, item && item.unit, item && item.period)));
 	}));
 }
 function PanelSpectrumMatrix(props) {
@@ -4038,12 +4076,12 @@ function PanelSpectrumMatrix(props) {
 		style: { width: Math.round(counts.oppose / total * 100) + "%" }
 	}) : null), React.createElement("div", { className: "bsim-panel-grid" }, verdicts.map(function(seat, idx) {
 		var label = seat.verdict ? tr(t, "panel." + seat.verdict, seat.verdict) : "—";
-		var confDots = seat.confidence >= 4 ? "high" : seat.confidence >= 2 ? "medium" : "low";
+		var conf = confidenceDisplay(seat.confidence);
 		return React.createElement("div", {
 			key: seat.lens + "-" + idx,
 			className: "bsim-seat-card"
-		}, React.createElement("div", { className: "bsim-seat-head" }, React.createElement("strong", null, text(seat.lens, "")), React.createElement(Tag, { tone: verdictTone$1(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== void 0 ? " · " + seat.confidence + "/5" : ""))), seat.confidence !== null && seat.confidence !== void 0 ? React.createElement(Meter, {
-			level: confDots,
+		}, React.createElement("div", { className: "bsim-seat-head" }, React.createElement("strong", null, text(seat.lens, "")), React.createElement(Tag, { tone: verdictTone$1(seat.bucket) }, label + (conf ? " · " + conf.text : ""))), conf ? React.createElement(Meter, {
+			level: conf.level,
 			label: String(seat.confidence)
 		}) : null, seat.top_risks && seat.top_risks.length ? React.createElement("ul", { className: "bsim-seat-list" }, seat.top_risks.slice(0, 2).map(function(r, ri) {
 			return React.createElement("li", { key: "r-" + ri }, r);
@@ -4246,6 +4284,102 @@ var DRIVER_DOMAIN_RULES = {
 		strictPositive: true
 	}
 };
+/** @type {Array<[string, RegExp]>} */
+var UNIT_CURRENCY = [
+	["EUR", /\bEUR\b|€|\u6b27\u5143/i],
+	["JPY", /\bJPY\b|\u65e5\u5143/i],
+	["USD", /\bUSD\b|\$|\u7f8e\u5143/i],
+	["GBP", /\bGBP\b|£|\u82f1\u9551/i],
+	["HKD", /\bHKD\b|\u6e2f\u5e01|\u6e2f\u5143/i],
+	["SGD", /\bSGD\b|\u65b0\u5143/i],
+	["CHF", /\bCHF\b/i],
+	["CNY", /\b(?:CNY|RMB)\b|\u4eba\u6c11\u5e01|(?<![\u7f8e\u6b27\u65e5\u6e2f\u82f1\u52a0\u6fb3\u65b0\u97e9\u53f0])\u5143/i]
+];
+/** @type {Array<[string, RegExp]>} */
+var UNIT_SCALE = [
+	["yi", /\u4ebf/],
+	["wan", /\u4e07/],
+	["B", /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|\u5341\u4ebf/],
+	["M", /(?:^|[\s0-9$€£¥])(?:M|m(?=\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)))(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[mM][nN]|[mM]illion)\b|\u767e\u4e07/],
+	["K", /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|\u5343/]
+];
+var UNIT_MONEY_PIN = {
+	"calc.human_efficiency.v1": ["revenue", "CNY"],
+	"calc.revenue.v1": ["arpu", "EUR"],
+	"calc.cac.v1": ["spend", "EUR"],
+	"calc.ltv.v1": ["arpu", "EUR"]
+};
+var UNIT_COUNT_PIN = {
+	"calc.human_efficiency.v1": "headcount",
+	"calc.revenue.v1": "customers",
+	"calc.cac.v1": "customers"
+};
+function parseUnitSpecClient(raw) {
+	var text = typeof raw === "string" ? raw.trim() : "";
+	if (!text) return {
+		raw: "",
+		currency: null,
+		scale: "base",
+		period: null
+	};
+	var curMatch = UNIT_CURRENCY.find(function(pair) {
+		return pair[1].test(text);
+	});
+	var scaleMatch = UNIT_SCALE.find(function(pair) {
+		return pair[1].test(text);
+	});
+	var period = null;
+	if (/\/\s*(?:year|yr)\b|\b(?:year|annual)\b|(?:\/|\u6bcf)\s*\u5e74/i.test(text)) period = "year";
+	else if (/\/\s*(?:quarter|qtr)\b|(?:\/|\u6bcf)\s*\u5b63/i.test(text)) period = "quarter";
+	else if (/\/\s*(?:week|wk)\b|\bweek\b|(?:\/|\u6bcf)\s*\u5468/i.test(text)) period = "week";
+	else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|\u6bcf)\s*[\u65e5\u5929]/i.test(text)) period = "day";
+	else if (/\/\s*(?:month|mo)\b|\bmonth\b|(?:\/|\u6bcf)\s*\u6708/i.test(text)) period = "month";
+	return {
+		raw: text,
+		currency: curMatch ? curMatch[0] : null,
+		scale: scaleMatch ? scaleMatch[0] : "base",
+		period
+	};
+}
+function isValidWhatIfUnits(formulaRef, entry, byId) {
+	var formula = WHAT_IF_FORMULAS[formulaRef];
+	if (!formula || !entry || !entry.inputs) return false;
+	var inputUnits = {};
+	formula.params.forEach(function(p) {
+		var item = byId[entry.inputs[p]];
+		inputUnits[p] = item && item.unit ? item.unit : "";
+	});
+	if (formulaRef === "calc.runway.v1") {
+		var cash = parseUnitSpecClient(inputUnits.cash);
+		var burn = parseUnitSpecClient(inputUnits.monthly_burn);
+		if (cash.currency && burn.currency && cash.currency !== burn.currency) return false;
+		if (cash.raw && burn.raw && cash.scale !== burn.scale) return false;
+		if (burn.period && burn.period !== "month") return false;
+		return true;
+	}
+	var pinned = UNIT_MONEY_PIN[formulaRef];
+	if (pinned) {
+		var spec = parseUnitSpecClient(inputUnits[pinned[0]]);
+		if (spec.raw) {
+			if (spec.currency && spec.currency !== pinned[1] || spec.scale !== "base") return false;
+			if (formulaRef === "calc.ltv.v1" && spec.period && spec.period !== "month") return false;
+		}
+	}
+	var countParam = UNIT_COUNT_PIN[formulaRef];
+	if (countParam) {
+		var countSpec = parseUnitSpecClient(inputUnits[countParam]);
+		if (countSpec.raw && countSpec.scale !== "base") return false;
+	}
+	return true;
+}
+function indexBasisItems(studio) {
+	var items = studio && studio.basis && Array.isArray(studio.basis.items) ? studio.basis.items : [];
+	var byId = {};
+	items.forEach(function(item) {
+		if (item && item.id) byId[item.id] = item;
+	});
+	return byId;
+}
 function mergeDomainConstraint(existing, rule) {
 	var next = existing ? {
 		min: existing.min,
@@ -4289,8 +4423,9 @@ function roundCoord(value, step, base) {
 }
 function driverBounds(base, domain) {
 	var abs = Math.abs(base);
-	var span = abs > 0 ? abs * .5 : 10;
-	var step = niceStep(abs);
+	var unitInterval = abs === 0 && domain && domain.min !== void 0 && domain.max !== void 0 && domain.max - domain.min <= 1;
+	var span = abs > 0 ? abs * .5 : unitInterval ? domain.max - domain.min : 10;
+	var step = unitInterval ? .05 : niceStep(abs);
 	var domainMin = domain && domain.min !== void 0 ? domain.min : 0;
 	var lowLimit = base >= 0 ? domainMin : -Infinity;
 	var highLimit = domain && domain.max !== void 0 ? domain.max : Infinity;
@@ -4315,14 +4450,11 @@ function driverBounds(base, domain) {
 function extractWhatIfDrivers(studio) {
 	if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
 	var numeric = studio.model.numericBasis;
-	var items = studio.basis && Array.isArray(studio.basis.items) ? studio.basis.items : [];
-	var byId = {};
-	items.forEach(function(item) {
-		if (item && item.id) byId[item.id] = item;
-	});
+	var byId = indexBasisItems(studio);
 	var domainById = {};
 	studio.model.derived.forEach(function(entry) {
 		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
 		WHAT_IF_FORMULAS[entry.formula_ref].params.forEach(function(p) {
 			var id = entry.inputs[p];
 			var rule = DRIVER_DOMAIN_RULES[entry.formula_ref + ":" + p];
@@ -4333,6 +4465,7 @@ function extractWhatIfDrivers(studio) {
 	var drivers = [];
 	studio.model.derived.forEach(function(entry) {
 		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
 		var formula = WHAT_IF_FORMULAS[entry.formula_ref];
 		var args = {};
 		if (!formula.params.every(function(p) {
@@ -4346,7 +4479,7 @@ function extractWhatIfDrivers(studio) {
 			if (formula.params.some(function(p) {
 				var rule = domainById[entry.inputs[p]];
 				if (!rule) return false;
-				return rule.max !== void 0 && args[p] > rule.max || rule.strictPositive && args[p] <= 0;
+				return rule.min !== void 0 && args[p] < rule.min || rule.max !== void 0 && args[p] > rule.max || rule.strictPositive && args[p] <= 0;
 			})) return;
 		}
 		formula.params.forEach(function(p) {
@@ -4374,9 +4507,11 @@ function evaluateWhatIf(studio, overrides) {
 	if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
 	var baseValues = studio.model.numericBasis;
 	var nextValues = Object.assign({}, baseValues, overrides || {});
+	var byId = indexBasisItems(studio);
 	var out = [];
 	studio.model.derived.forEach(function(entry) {
 		if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+		if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
 		var formula = WHAT_IF_FORMULAS[entry.formula_ref];
 		var baseArgs = {};
 		var curArgs = {};
@@ -4523,7 +4658,7 @@ function decisionDocument(props) {
 	var cwd = props.cwd;
 	var b = p.brief || {};
 	var call = b.call || {};
-	var ask = b.ask || {};
+	var ask = askWithRecorded(b, p);
 	var recommendation = call.recommendation ? tr(t, "recommendation." + call.recommendation, call.recommendation) : null;
 	var confidence = call.confidence ? tr(t, "confidence." + call.confidence, call.confidence) : null;
 	var runPath = p.run ? p.run.path : null;
@@ -4545,7 +4680,7 @@ function decisionDocument(props) {
 	});
 	var againstItems = dissentItems.concat(redTeamItems);
 	var canChat = typeof props.openView === "function";
-	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, p.errors && p.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
+	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, p.errors && p.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, props.studioError ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, Array.isArray(studio.errors) && studio.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + studio.errors.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
 		className: "bsim-note",
 		dateTime: asOf || void 0,
 		title: asOf || void 0,
@@ -4710,6 +4845,7 @@ function DecisionView(props) {
 		t,
 		p,
 		studio: studioView.data,
+		studioError: studioView.error,
 		cwd,
 		sessionId: props.sessionId,
 		locale: localeOf(props),
@@ -4956,7 +5092,7 @@ function briefDocument(props) {
 	var b = p.brief || {};
 	var call = b.call || {};
 	var crux = b.crux || [];
-	var ask = b.ask || {};
+	var ask = askWithRecorded(b, p);
 	var against = b.against || {};
 	var gaps = b.gaps || [];
 	var degraded = p.errors && p.errors.length > 0;
@@ -5689,6 +5825,8 @@ function ProcessTab(props) {
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
+	else if (detail.loading && !d) body = React.createElement(Skeleton, null);
+	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error"));
 	else if (p.readiness && p.readiness.state === "not_ready" && !d) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady")), React.createElement(FinalLink, {
 		cwd,
 		sessionId: props.sessionId,
@@ -5697,8 +5835,6 @@ function ProcessTab(props) {
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	else if (detail.loading && !d) body = React.createElement(Skeleton, null);
-	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error"));
 	else body = processDocument({
 		t,
 		p,
@@ -5806,10 +5942,13 @@ function processDocument(props) {
 			alignItems: "center",
 			gap: 8,
 			flexWrap: "wrap"
-		} }, React.createElement("strong", null, verdict.lens), React.createElement(Tag, { tone: verdict.verdict === "conditional" ? "warn" : verdict.verdict === "oppose" || verdict.verdict === "strong_oppose" ? "danger" : "neutral" }, verdictLabel(t, verdict.verdict)), verdict.confidence !== null && verdict.confidence !== void 0 ? React.createElement("span", {
-			className: "bsim-note",
-			style: { margin: 0 }
-		}, String(verdict.confidence) + " / 5") : null), verdict.dissent ? React.createElement("p", { className: "bsim-note" }, tr(t, "process.dissent") + ": " + verdict.dissent) : null);
+		} }, React.createElement("strong", null, verdict.lens), React.createElement(Tag, { tone: verdict.verdict === "conditional" ? "warn" : verdict.verdict === "oppose" || verdict.verdict === "strong_oppose" ? "danger" : "neutral" }, verdictLabel(t, verdict.verdict)), function() {
+			var conf = confidenceDisplay(verdict.confidence);
+			return conf ? React.createElement("span", {
+				className: "bsim-note",
+				style: { margin: 0 }
+			}, conf.spaced) : null;
+		}()), verdict.dissent ? React.createElement("p", { className: "bsim-note" }, tr(t, "process.dissent") + ": " + verdict.dissent) : null);
 	})) : null, d.pev && d.pev.iteration ? React.createElement(Section, { title: tr(t, "process.pev") }, React.createElement("div", { style: {
 		display: "flex",
 		alignItems: "center",
@@ -6671,6 +6810,8 @@ var ZH_INTAKE = {
 	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」",
 	"ambient.startNewSim": "开启全新商业推演",
 	"ambient.openStudio": "决策工作台",
+	"studio.loadError": "推演工作台详细数据暂时无法加载；下方简报仍可浏览。",
+	"studio.partialError": "部分工作台数据校验失败：",
 	"md.code.copy": "复制代码",
 	"md.code.copied": "已复制",
 	"md.footnotes": "脚注"
@@ -7116,6 +7257,8 @@ var EN_INTAKE = {
 	"ambient.readonlyHint": "Browse the brief and process on the right, or start a fresh simulation",
 	"ambient.startNewSim": "Start new simulation",
 	"ambient.openStudio": "Decision studio",
+	"studio.loadError": "Detailed studio data could not be loaded right now; the brief below remains readable.",
+	"studio.partialError": "Some studio artifacts failed validation: ",
 	"md.code.copy": "Copy code",
 	"md.code.copied": "Copied",
 	"md.footnotes": "Footnotes"

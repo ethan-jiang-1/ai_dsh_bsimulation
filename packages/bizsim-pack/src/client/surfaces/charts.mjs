@@ -2,6 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshHoverCard } from '../dsh-primitives.mjs';
+import { confidenceDisplay } from '../helpers.mjs';
 import { text, tr } from '../style.mjs';
 import { Meter, Paragraph, Tag } from '../primitives.mjs';
 
@@ -112,6 +113,30 @@ export function parseEffect(raw) {
   return Number.isFinite(num) ? num : null;
 }
 
+function sensitivityUnitGroup(raw) {
+  var u = typeof raw === 'string' ? raw.trim() : '';
+  if (!u) return 'raw';
+  if (/^(?:%|pct|percent|pp|\u767e\u5206\u70b9)$/i.test(u)) return 'pct';
+  if (/^(?:eur|€|\u6b27\u5143)$/i.test(u)) return 'eur';
+  if (/^(?:cny|rmb|\u5143|\u4eba\u6c11\u5e01)$/i.test(u)) return 'cny';
+  if (/^(?:usd|\$|\u7f8e\u5143)$/i.test(u)) return 'usd';
+  return u.toLowerCase();
+}
+
+function formatSensitivityEffect(effectText, rawUnit, rawPeriod) {
+  var out = text(effectText, '');
+  var unit = typeof rawUnit === 'string' ? rawUnit.trim() : '';
+  if (unit && out) {
+    var escaped = unit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var tailRe = new RegExp('(?:^|\\s|\\d)' + escaped + '$', 'i');
+    if (!tailRe.test(out)) out += ' ' + unit;
+  } else if (unit) {
+    out += unit;
+  }
+  if (rawPeriod) out += ' / ' + rawPeriod;
+  return out;
+}
+
 export function SensitivityTornado(props) {
   var t = props.t;
   var rows = Array.isArray(props.change) ? props.change.slice() : [];
@@ -126,20 +151,28 @@ export function SensitivityTornado(props) {
     if (eb === null) return -1;
     return Math.abs(eb) - Math.abs(ea);
   });
-  var maxAbs = rows.reduce(function (acc, item) {
-    if (item && item.not_computed) return acc;
+  var maxAbsByGroup = {};
+  rows.forEach(function (item) {
+    if (item && item.not_computed) return;
     var val = parseEffect(item && item.effect);
-    return val !== null && Math.abs(val) > acc ? Math.abs(val) : acc;
-  }, 0) || 1;
+    if (val === null) return;
+    var grp = sensitivityUnitGroup(item && item.unit);
+    var absVal = Math.abs(val);
+    if (!maxAbsByGroup[grp] || absVal > maxAbsByGroup[grp]) maxAbsByGroup[grp] = absVal;
+  });
   return React.createElement('div', { className: 'bsim-sens-list' }, rows.slice(0, 8).map(function (item, idx) {
     var isUncomputed = Boolean(item && item.not_computed);
     var val = !isUncomputed ? parseEffect(item && item.effect) : null;
     var neg = val !== null ? val < 0 : /^-\s*/.test(String(item && item.effect || ''));
-    var ratio = val !== null ? Math.max(0.08, Math.min(1, Math.abs(val) / maxAbs)) : 0;
+    var groupMax = maxAbsByGroup[sensitivityUnitGroup(item && item.unit)] || 1;
+    var ratio = val !== null ? Math.max(0.08, Math.min(1, Math.abs(val) / groupMax)) : 0;
     var barWidth = Math.round(ratio * 220);
     var fillToken = neg ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)';
     var refMatch = item && item.source ? String(item.source).trim().match(/^B-\d+/) : null;
     var refId = refMatch ? refMatch[0] : null;
+    var uncomputedLabel = isUncomputed
+      ? (typeof item.not_computed === 'string' && item.not_computed.trim() ? item.not_computed : text(item && item.reason, tr(t, 'studio.notComputed')))
+      : text(item && item.reason, text(item && item.effect, tr(t, 'studio.notComputed')));
     return React.createElement('div', { key: 'sens-' + idx, className: 'bsim-sens-row' },
       React.createElement('div', null,
         React.createElement('div', { className: 'bsim-sens-name' },
@@ -148,7 +181,7 @@ export function SensitivityTornado(props) {
         React.createElement('div', { className: 'bsim-sens-sub' },
           tr(t, 'view.currentValue', 'current') + ' ' + text(item && item.current, '—') + ' · ' + tr(t, 'view.threshold', 'threshold') + ' ' + text(item && item.threshold, tr(t, 'view.none')))),
       isUncomputed || val === null
-        ? React.createElement('div', { className: 'bsim-sens-uncomputed' }, text(item && item.not_computed, text(item && item.reason, tr(t, 'studio.notComputed'))))
+        ? React.createElement('div', { className: 'bsim-sens-uncomputed' }, uncomputedLabel)
         : React.createElement('svg', {
           width: '100%',
           height: 22,
@@ -158,11 +191,10 @@ export function SensitivityTornado(props) {
           'aria-label': text(item && item.variable, 'sensitivity'),
         },
         React.createElement('rect', { x: 0, y: 7, width: 240, height: 8, rx: 4, fill: 'var(--dsw-alias-border-l1)' }),
-        React.createElement('rect', { x: 0, y: 7, width: barWidth, height: 8, rx: 4, fill: fillToken, opacity: 0.84 }),
-        React.createElement('line', { x1: 168, y1: 2, x2: 168, y2: 20, stroke: 'var(--dsw-alias-state-error-primary)', strokeWidth: 1.2, strokeDasharray: '3 2' })),
+        React.createElement('rect', { x: 0, y: 7, width: barWidth, height: 8, rx: 4, fill: fillToken, opacity: 0.84 })),
       React.createElement('div', {
         className: 'bsim-sens-val ' + (neg ? 'bsim-sens-val--neg' : 'bsim-sens-val--pos'),
-      }, isUncomputed ? '—' : (text(item && item.effect, '') + (item && item.unit ? ' ' + item.unit : '') + (item && item.period ? ' / ' + item.period : ''))));
+      }, isUncomputed ? '—' : formatSensitivityEffect(item && item.effect, item && item.unit, item && item.period)));
   }));
 }
 
@@ -189,12 +221,12 @@ export function PanelSpectrumMatrix(props) {
       counts.oppose > 0 ? React.createElement('div', { className: 'bsim-cov-seg bsim-cov-seg--missing', style: { width: Math.round((counts.oppose / total) * 100) + '%' } }) : null),
     React.createElement('div', { className: 'bsim-panel-grid' }, verdicts.map(function (seat, idx) {
       var label = seat.verdict ? tr(t, 'panel.' + seat.verdict, seat.verdict) : '—';
-      var confDots = seat.confidence >= 4 ? 'high' : seat.confidence >= 2 ? 'medium' : 'low';
+      var conf = confidenceDisplay(seat.confidence);
       return React.createElement('div', { key: seat.lens + '-' + idx, className: 'bsim-seat-card' },
         React.createElement('div', { className: 'bsim-seat-head' },
           React.createElement('strong', null, text(seat.lens, '')),
-          React.createElement(Tag, { tone: verdictTone(seat.bucket) }, label + (seat.confidence !== null && seat.confidence !== undefined ? ' · ' + seat.confidence + '/5' : ''))),
-        seat.confidence !== null && seat.confidence !== undefined ? React.createElement(Meter, { level: confDots, label: String(seat.confidence) }) : null,
+          React.createElement(Tag, { tone: verdictTone(seat.bucket) }, label + (conf ? ' · ' + conf.text : ''))),
+        conf ? React.createElement(Meter, { level: conf.level, label: String(seat.confidence) }) : null,
         seat.top_risks && seat.top_risks.length ? React.createElement('ul', { className: 'bsim-seat-list' }, seat.top_risks.slice(0, 2).map(function (r, ri) {
           return React.createElement('li', { key: 'r-' + ri }, r);
         })) : null,

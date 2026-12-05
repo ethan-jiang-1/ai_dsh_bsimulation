@@ -84,6 +84,95 @@ var DRIVER_DOMAIN_RULES = {
   'calc.human_efficiency.v1:headcount': { min: 0, strictPositive: true },
 };
 
+/** @type {Array<[string, RegExp]>} */
+var UNIT_CURRENCY = [
+  ['EUR', /\bEUR\b|€|\u6b27\u5143/i],
+  ['JPY', /\bJPY\b|\u65e5\u5143/i],
+  ['USD', /\bUSD\b|\$|\u7f8e\u5143/i],
+  ['GBP', /\bGBP\b|£|\u82f1\u9551/i],
+  ['HKD', /\bHKD\b|\u6e2f\u5e01|\u6e2f\u5143/i],
+  ['SGD', /\bSGD\b|\u65b0\u5143/i],
+  ['CHF', /\bCHF\b/i],
+  ['CNY', /\b(?:CNY|RMB)\b|\u4eba\u6c11\u5e01|(?<![\u7f8e\u6b27\u65e5\u6e2f\u82f1\u52a0\u6fb3\u65b0\u97e9\u53f0])\u5143/i],
+];
+
+/** @type {Array<[string, RegExp]>} */
+var UNIT_SCALE = [
+  ['yi', /\u4ebf/],
+  ['wan', /\u4e07/],
+  ['B', /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|\u5341\u4ebf/],
+  ['M', /(?:^|[\s0-9$€£¥])(?:M|m(?=\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\$|€|¥)))(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[mM][nN]|[mM]illion)\b|\u767e\u4e07/],
+  ['K', /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|\u5343/],
+];
+
+var UNIT_MONEY_PIN = {
+  'calc.human_efficiency.v1': ['revenue', 'CNY'],
+  'calc.revenue.v1': ['arpu', 'EUR'],
+  'calc.cac.v1': ['spend', 'EUR'],
+  'calc.ltv.v1': ['arpu', 'EUR'],
+};
+
+var UNIT_COUNT_PIN = {
+  'calc.human_efficiency.v1': 'headcount',
+  'calc.revenue.v1': 'customers',
+  'calc.cac.v1': 'customers',
+};
+
+function parseUnitSpecClient(raw) {
+  var text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return { raw: '', currency: null, scale: 'base', period: null };
+  var curMatch = UNIT_CURRENCY.find(function (pair) { return pair[1].test(text); });
+  var scaleMatch = UNIT_SCALE.find(function (pair) { return pair[1].test(text); });
+  var period = null;
+  if (/\/\s*(?:year|yr)\b|\b(?:year|annual)\b|(?:\/|\u6bcf)\s*\u5e74/i.test(text)) period = 'year';
+  else if (/\/\s*(?:quarter|qtr)\b|(?:\/|\u6bcf)\s*\u5b63/i.test(text)) period = 'quarter';
+  else if (/\/\s*(?:week|wk)\b|\bweek\b|(?:\/|\u6bcf)\s*\u5468/i.test(text)) period = 'week';
+  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|\u6bcf)\s*[\u65e5\u5929]/i.test(text)) period = 'day';
+  else if (/\/\s*(?:month|mo)\b|\bmonth\b|(?:\/|\u6bcf)\s*\u6708/i.test(text)) period = 'month';
+  return { raw: text, currency: curMatch ? curMatch[0] : null, scale: scaleMatch ? scaleMatch[0] : 'base', period: period };
+}
+
+function isValidWhatIfUnits(formulaRef, entry, byId) {
+  var formula = WHAT_IF_FORMULAS[formulaRef];
+  if (!formula || !entry || !entry.inputs) return false;
+  var inputUnits = {};
+  formula.params.forEach(function (p) {
+    var item = byId[entry.inputs[p]];
+    inputUnits[p] = item && item.unit ? item.unit : '';
+  });
+  if (formulaRef === 'calc.runway.v1') {
+    var cash = parseUnitSpecClient(inputUnits.cash);
+    var burn = parseUnitSpecClient(inputUnits.monthly_burn);
+    if (cash.currency && burn.currency && cash.currency !== burn.currency) return false;
+    if (cash.raw && burn.raw && cash.scale !== burn.scale) return false;
+    if (burn.period && burn.period !== 'month') return false;
+    return true;
+  }
+  var pinned = UNIT_MONEY_PIN[formulaRef];
+  if (pinned) {
+    var spec = parseUnitSpecClient(inputUnits[pinned[0]]);
+    if (spec.raw) {
+      if ((spec.currency && spec.currency !== pinned[1]) || spec.scale !== 'base') return false;
+      if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') return false;
+    }
+  }
+  var countParam = UNIT_COUNT_PIN[formulaRef];
+  if (countParam) {
+    var countSpec = parseUnitSpecClient(inputUnits[countParam]);
+    if (countSpec.raw && countSpec.scale !== 'base') return false;
+  }
+  return true;
+}
+
+function indexBasisItems(studio) {
+  var items = studio && studio.basis && Array.isArray(studio.basis.items) ? studio.basis.items : [];
+  var byId = {};
+  items.forEach(function (item) {
+    if (item && item.id) byId[item.id] = item;
+  });
+  return byId;
+}
+
 function mergeDomainConstraint(existing, rule) {
   var next = existing ? { min: existing.min, max: existing.max, strictPositive: existing.strictPositive } : {};
   if (rule.min !== undefined) next.min = next.min !== undefined ? Math.max(next.min, rule.min) : rule.min;
@@ -127,8 +216,9 @@ function roundCoord(value, step, base) {
 
 function driverBounds(base, domain) {
   var abs = Math.abs(base);
-  var span = abs > 0 ? abs * 0.5 : 10;
-  var step = niceStep(abs);
+  var unitInterval = abs === 0 && domain && domain.min !== undefined && domain.max !== undefined && domain.max - domain.min <= 1;
+  var span = abs > 0 ? abs * 0.5 : (unitInterval ? domain.max - domain.min : 10);
+  var step = unitInterval ? 0.05 : niceStep(abs);
   var domainMin = domain && domain.min !== undefined ? domain.min : 0;
   var lowLimit = base >= 0 ? domainMin : -Infinity;
   var highLimit = domain && domain.max !== undefined ? domain.max : Infinity;
@@ -152,14 +242,11 @@ function driverBounds(base, domain) {
 export function extractWhatIfDrivers(studio) {
   if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
   var numeric = studio.model.numericBasis;
-  var items = studio.basis && Array.isArray(studio.basis.items) ? studio.basis.items : [];
-  var byId = {};
-  items.forEach(function (item) {
-    if (item && item.id) byId[item.id] = item;
-  });
+  var byId = indexBasisItems(studio);
   var domainById = {};
   studio.model.derived.forEach(function (entry) {
     if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+    if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
     WHAT_IF_FORMULAS[entry.formula_ref].params.forEach(function (p) {
       var id = entry.inputs[p];
       var rule = DRIVER_DOMAIN_RULES[entry.formula_ref + ':' + p];
@@ -170,6 +257,7 @@ export function extractWhatIfDrivers(studio) {
   var drivers = [];
   studio.model.derived.forEach(function (entry) {
     if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+    if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
     var formula = WHAT_IF_FORMULAS[entry.formula_ref];
     var args = {};
     var allNumeric = formula.params.every(function (p) {
@@ -185,7 +273,8 @@ export function extractWhatIfDrivers(studio) {
         var id = entry.inputs[p];
         var rule = domainById[id];
         if (!rule) return false;
-        return (rule.max !== undefined && args[p] > rule.max)
+        return (rule.min !== undefined && args[p] < rule.min)
+          || (rule.max !== undefined && args[p] > rule.max)
           || (rule.strictPositive && args[p] <= 0);
       });
       if (impossible) return;
@@ -216,9 +305,11 @@ export function evaluateWhatIf(studio, overrides) {
   if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
   var baseValues = studio.model.numericBasis;
   var nextValues = Object.assign({}, baseValues, overrides || {});
+  var byId = indexBasisItems(studio);
   var out = [];
   studio.model.derived.forEach(function (entry) {
     if (!entry || !WHAT_IF_FORMULAS[entry.formula_ref] || !entry.inputs) return;
+    if (!isValidWhatIfUnits(entry.formula_ref, entry, byId)) return;
     var formula = WHAT_IF_FORMULAS[entry.formula_ref];
     var baseArgs = {};
     var curArgs = {};

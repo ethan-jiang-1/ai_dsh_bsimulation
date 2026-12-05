@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshStateDot } from '../dsh-primitives.mjs';
-import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
+import { RunSetState, confidenceDisplay, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
 import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
@@ -54,14 +54,14 @@ export function ProcessTab(props) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
-      } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error'));
+      } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.notReady')),
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else {
         body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
@@ -166,9 +166,10 @@ export function ProcessTab(props) {
                 React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                   React.createElement('strong', null, verdict.lens),
                   React.createElement(Tag, { tone: verdict.verdict === 'conditional' ? 'warn' : (verdict.verdict === 'oppose' || verdict.verdict === 'strong_oppose' ? 'danger' : 'neutral') }, verdictLabel(t, verdict.verdict)),
-                  verdict.confidence !== null && verdict.confidence !== undefined
-                    ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, String(verdict.confidence) + ' / 5')
-                    : null),
+                  (function () {
+                    var conf = confidenceDisplay(verdict.confidence);
+                    return conf ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, conf.spaced) : null;
+                  }())),
                 verdict.dissent
                   ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'process.dissent') + ': ' + verdict.dissent)
                   : null);

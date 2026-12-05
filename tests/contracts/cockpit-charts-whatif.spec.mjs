@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/studio-styles.mjs';
 import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
@@ -108,22 +112,22 @@ test('WHAT_IF_FORMULAS stays isomorphic with src/lib/calc.mjs and safely refuses
   assert.equal(computeWhatIfMetric('calc.unknown.v1', { a: 1 }), null);
 });
 
-test('extractWhatIfDrivers produces valid slider bounds across zero, fractional, negative, and large bases', () => {
+test('extractWhatIfDrivers produces valid slider bounds across zero, fractional, small, and large bases', () => {
   const studio = {
     basis: {
       items: [
         { id: 'B-ZERO', label: 'Zero', unit: 'EUR' },
         { id: 'B-FRAC', label: 'Margin', unit: '' },
-        { id: 'B-NEG', label: 'Burn delta', unit: 'EUR' },
+        { id: 'B-SMALL', label: 'Small count', unit: '' },
         { id: 'B-BIG', label: 'Cash', unit: 'EUR' },
         { id: 'B-LIFE', label: 'Life', unit: 'mo' },
       ],
     },
     model: {
-      numericBasis: { 'B-ZERO': 0, 'B-FRAC': 0.05, 'B-NEG': -500, 'B-BIG': 10000000, 'B-LIFE': 24 },
+      numericBasis: { 'B-ZERO': 0, 'B-FRAC': 0.05, 'B-SMALL': 5, 'B-BIG': 10000000, 'B-LIFE': 24 },
       derived: [
         { metric_id: 'M1', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-ZERO', margin: 'B-FRAC', lifetime_months: 'B-LIFE' } },
-        { metric_id: 'M2', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-NEG', arpu: 'B-BIG' } },
+        { metric_id: 'M2', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-SMALL', arpu: 'B-BIG' } },
       ],
     },
   };
@@ -324,4 +328,90 @@ test('parseEffect supports Chinese currency and slash rate suffixes while preser
   assert.equal(parseEffect('+200k EUR/yr'), 200000);
   assert.equal(parseEffect('+100元/月'), 100);
   assert.equal(parseEffect('TBD'), null);
+});
+
+test('BUG-559: SensitivityTornado omits fabricated threshold line, groups bars by unit, avoids duplicate units, and formats boolean not_computed or prose effects cleanly', () => {
+  setReact(elementReact);
+  const change = [
+    { variable: 'Churn shock', effect: '-15%', unit: '%', period: 'Q1' },
+    { variable: 'FX headwind', effect: -200000, unit: 'EUR' },
+    { variable: 'Boolean uncomputed', not_computed: true },
+    { variable: 'Prose note', effect: 'breaks covenant in Q3' },
+  ];
+  const tree = SensitivityTornado({ change, t });
+  const lines = findAll(tree, (n) => n.type === 'line');
+  assert.equal(lines.filter((l) => Number(l.props?.x1) === 168).length, 0);
+
+  const rects = findAll(tree, (n) => n.type === 'rect');
+  const bars = rects.filter((r) => Number(r.props?.width) > 0 && r.props?.fill && r.props.fill !== 'var(--dsw-alias-border-l1)');
+  assert.equal(bars.length, 2);
+  // 15% scaled inside percentage group must remain full width rather than squashed against 200000 EUR
+  assert.equal(bars[0].props.width, bars[1].props.width);
+
+  const effectTexts = findAll(tree, (n) => String(n.props?.className || '').includes('bsim-sens-val')).map((n) => textOf(n).trim());
+  assert.ok(effectTexts.includes('-15% / Q1'));
+  assert.ok(!effectTexts.some((txt) => txt.includes('% %')));
+
+  const middleTexts = findAll(tree, (n) => n.props?.className === 'bsim-sens-uncomputed').map((n) => textOf(n).trim());
+  assert.equal(middleTexts.length, 2);
+  assert.equal(middleTexts[0], 'studio.notComputed');
+  assert.ok(!middleTexts.includes('true'));
+  assert.equal(middleTexts[1], 'breaks covenant in Q3');
+});
+
+test('BUG-564: studio.mjs and what-if-calc refuse mismatched units, exclude negative rule.min baselines, and keep decimal steps for margin=0', () => {
+  const unitMismatchStudio = {
+    basis: {
+      items: [
+        { id: 'B-CASH', unit: 'kEUR' },
+        { id: 'B-BURN', unit: 'EUR/month' },
+      ],
+    },
+    model: {
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-CASH', monthly_burn: 'B-BURN' } }],
+      numericBasis: { 'B-CASH': 500, 'B-BURN': 50000 },
+    },
+  };
+  assert.deepEqual(extractWhatIfDrivers(unitMismatchStudio), []);
+  assert.deepEqual(evaluateWhatIf(unitMismatchStudio, { 'B-CASH': 600 }), []);
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'bug564-'));
+  try {
+    mkdirSync(join(tmpDir, 'basis'), { recursive: true });
+    mkdirSync(join(tmpDir, 'scenarios'), { recursive: true });
+    writeFileSync(join(tmpDir, 'basis/basis.json'), JSON.stringify({
+      items: [
+        { basis_id: 'B-CASH', label: 'Cash', value: 500, unit: 'kEUR', status: 'usable' },
+        { basis_id: 'B-BURN', label: 'Burn', value: 50000, unit: 'EUR/month', status: 'usable' },
+      ],
+    }));
+    writeFileSync(join(tmpDir, 'scenarios/model.json'), JSON.stringify({
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-CASH', monthly_burn: 'B-BURN' }, output: 0.01 }],
+    }));
+    const studioDetail = buildStudioDetail(tmpDir);
+    assert.equal(studioDetail.model.derived.length, 0);
+    assert.ok(studioDetail.errors.some((e) => /mismatched|unit|scale/i.test(e)));
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const negMinStudio = {
+    basis: { items: [{ id: 'B-ARPU', unit: 'EUR/month' }, { id: 'B-MARGIN', unit: '%' }, { id: 'B-LIFE', unit: 'months' }] },
+    model: {
+      derived: [{ metric_id: 'M-LTV', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-ARPU', margin: 'B-MARGIN', lifetime_months: 'B-LIFE' } }],
+      numericBasis: { 'B-ARPU': -50, 'B-MARGIN': 0.25, 'B-LIFE': 12 },
+    },
+  };
+  assert.deepEqual(extractWhatIfDrivers(negMinStudio), []);
+
+  const zeroMarginStudio = {
+    basis: { items: [{ id: 'B-ARPU', unit: 'EUR/month' }, { id: 'B-MARGIN', unit: '%' }, { id: 'B-LIFE', unit: 'months' }] },
+    model: {
+      derived: [{ metric_id: 'M-LTV', formula_ref: 'calc.ltv.v1', inputs: { arpu: 'B-ARPU', margin: 'B-MARGIN', lifetime_months: 'B-LIFE' } }],
+      numericBasis: { 'B-ARPU': 1000, 'B-MARGIN': 0, 'B-LIFE': 12 },
+    },
+  };
+  const zeroMarginDriver = extractWhatIfDrivers(zeroMarginStudio).find((d) => d.id === 'B-MARGIN');
+  assert.ok(zeroMarginDriver && zeroMarginDriver.min === 0 && zeroMarginDriver.max === 1);
+  assert.ok(zeroMarginDriver.step > 0 && zeroMarginDriver.step < 1);
 });

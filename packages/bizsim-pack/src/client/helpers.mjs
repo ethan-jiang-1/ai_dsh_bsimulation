@@ -84,6 +84,33 @@ export function localeOf(props) {
       };
     }
 
+    // Merge p.ask.recorded onto brief.ask without mutating authored brief data.
+    export function askWithRecorded(b, p) {
+      var ask = (b && b.ask) || {};
+      if (!ask.recorded && p && p.ask && p.ask.recorded) {
+        return Object.assign({}, ask, { recorded: p.ask.recorded });
+      }
+      return ask;
+    }
+
+    // Format panelist confidence cleanly across canonical 1..5 and legacy (0, 1) fractions.
+    export function confidenceDisplay(raw) {
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+      if (raw > 0 && raw < 1) {
+        var pct = Math.round(raw * 100) + '%';
+        return {
+          text: pct,
+          spaced: pct,
+          level: raw >= 0.75 ? 'high' : raw >= 0.4 ? 'medium' : 'low',
+        };
+      }
+      return {
+        text: raw + '/5',
+        spaced: raw + ' / 5',
+        level: raw >= 4 ? 'high' : raw >= 2 ? 'medium' : 'low',
+      };
+    }
+
     // Which panel a failed read deserves: a session without a case is empty, not
     // broken. Kept pure so both ends of the contract can be tested by name.
     export function projectionState(view) {

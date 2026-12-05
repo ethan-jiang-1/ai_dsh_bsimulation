@@ -160,7 +160,7 @@ function makePanelCase(verdictList, consensus, dissent = 'None.') {
     fs.writeFileSync(path.join(runDir, `panel/verdicts/seat-${i + 1}.json`), JSON.stringify({
       lens: `lens-${i + 1}`,
       verdict: v,
-      confidence: 0.8,
+      confidence: 4,
       top_strengths: ['Demand clarity'],
       top_risks: ['Execution cost'],
       must_answer: ['Margin trend'],
@@ -243,4 +243,55 @@ test('structure gate reports missing frame/GOAL.md on a versioned run', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('BUG-572: checkPanel enforces 1..5 confidence range and Process/PanelSpectrumMatrix avoid 0..1 /5 distortion', async () => {
+  for (const bad of [0.6, 0, -1, 6, 5.1]) {
+    const dir = makePanelCase(['support', 'support', 'support'], 'All support.', 'None.');
+    const vPath = path.join(dir, 'panel/verdicts/seat-1.json');
+    const v = JSON.parse(fs.readFileSync(vPath, 'utf8'));
+    v.confidence = bad;
+    fs.writeFileSync(vPath, JSON.stringify(v, null, 2));
+    const gate = runGate(dir, 'panel');
+    assert.equal(gate.ok, false, `confidence=${bad} must fail checkPanel 1..5 contract`);
+    assert.match(gate.errors.join('; '), /confidence.*1.*5/i);
+  }
+  const okDir = makePanelCase(['support', 'support', 'support'], 'All support.', 'None.');
+  const okPath = path.join(okDir, 'panel/verdicts/seat-1.json');
+  const vOk = JSON.parse(fs.readFileSync(okPath, 'utf8'));
+  vOk.confidence = 3;
+  fs.writeFileSync(okPath, JSON.stringify(vOk, null, 2));
+  assert.equal(runGate(okDir, 'panel').ok, true, 'confidence in 1..5 must pass');
+
+  // UI boundary: historical 0.6 verdicts must NOT display as "0.6/5" / "0.6 / 5" or "low"
+  const { PanelSpectrumMatrix } = await import('../../../packages/bizsim-pack/src/client/surfaces/charts.mjs');
+  const { processDocument } = await import('../../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  const { elementReact, textOf } = await import('../../helpers/client-bundle.mjs');
+  const { setReact } = await import('../../../packages/bizsim-pack/src/client/react.mjs');
+  setReact(elementReact);
+  const t = (k) => k;
+  const matrixTxt = textOf(PanelSpectrumMatrix({
+    t,
+    verdicts: [
+      { lens: 'cfo', verdict: 'conditional', bucket: 'conditional', confidence: 0.6 },
+      { lens: 'ops', verdict: 'support', bucket: 'support', confidence: 4 },
+    ],
+  }));
+  assert.doesNotMatch(matrixTxt, /0\.6\s*\/\s*5/, 'PanelSpectrumMatrix must not format 0.6 as 0.6/5');
+  assert.match(matrixTxt, /60%/, 'legacy 0.6 formats cleanly as 60%');
+  assert.match(matrixTxt, /4\/5/, 'canonical 1..5 confidence renders as 4/5');
+  const procTxt = textOf(processDocument({
+    t,
+    p: { brief: {} },
+    d: {
+      phases: [], gates: [], checks: { total: 0, shown: 0, rows: [] },
+      verdicts: [
+        { lens: 'cfo', verdict: 'conditional', confidence: 0.6 },
+        { lens: 'ops', verdict: 'support', confidence: 4 },
+      ],
+    },
+  }));
+  assert.doesNotMatch(procTxt, /0\.6\s*\/\s*5/, 'processDocument must not format 0.6 as 0.6 / 5');
+  assert.match(procTxt, /60%/);
+  assert.match(procTxt, /4\s*\/\s*5/);
 });

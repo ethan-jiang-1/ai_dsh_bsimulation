@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { FORMULAS, parseStrictNumeric } from '../lib/calc.mjs';
+import { FORMULAS, parseStrictNumeric, validateMetricUnits } from '../lib/calc.mjs';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { columnIndex, sectionTable } from '../lib/md.mjs';
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
@@ -99,15 +99,16 @@ function basisTableMeta(runDir, errors) {
 function readBasis(runDir, errors) {
   const empty = { counts: { total: 0, usable: 0, conditional: 0, missing: 0, conflicting: 0 }, items: [], truncated: false };
   const res = readJsonObject(runDir, 'basis/basis.json');
-  if (res.status === 'absent') return { basis: empty, numericBasis: {} };
+  if (res.status === 'absent') return { basis: empty, numericBasis: {}, unitMap: {} };
   if (!res.ok) {
     errors.push(`basis/basis.json: ${res.error.message}`);
-    return { basis: empty, numericBasis: {} };
+    return { basis: empty, numericBasis: {}, unitMap: {} };
   }
   const rawItems = Array.isArray(res.value.items) ? res.value.items : [];
   const meta = basisTableMeta(runDir, errors);
   const counts = basisCounts(rawItems) || empty.counts;
   const numericBasis = {};
+  const unitMap = {};
   const items = [];
   for (const raw of rawItems) {
     if (!raw || typeof raw !== 'object' || typeof raw.basis_id !== 'string') continue;
@@ -117,13 +118,14 @@ function readBasis(runDir, errors) {
     const valStr = clip(raw.value ?? md.value ?? '', 64);
     const num = parseStrictNumeric(raw.value ?? md.value);
     if (num !== null) numericBasis[id] = num;
+    unitMap[id] = clip(raw.unit ?? md.unit ?? '', 32);
     if (items.length < CAPS.basis) {
       items.push({
         id,
         label: deriveBasisLabel(raw, md, id),
         role: clip(raw.role ?? '', 48),
         value: valStr,
-        unit: clip(raw.unit ?? md.unit ?? '', 32),
+        unit: unitMap[id],
         scope: clip(raw.time_scope ?? raw.scope ?? md.scope ?? '', 64),
         materiality: clip(raw.materiality ?? '', 48),
         status: clip(raw.status ?? '', 32),
@@ -135,6 +137,7 @@ function readBasis(runDir, errors) {
   return {
     basis: { counts, items, truncated: rawItems.length > CAPS.basis },
     numericBasis,
+    unitMap,
   };
 }
 
@@ -161,7 +164,7 @@ function readSources(runDir, errors) {
   return out;
 }
 
-function readModel(runDir, numericBasis, errors) {
+function readModel(runDir, numericBasis, unitMap, errors) {
   const res = readJsonObject(runDir, 'scenarios/model.json');
   if (res.status === 'absent') return { derived: [], numericBasis: {} };
   if (!res.ok) {
@@ -200,6 +203,7 @@ function readModel(runDir, numericBasis, errors) {
     const inputs = entry.inputs;
     if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) continue;
     const mapped = {};
+    const inputUnits = {};
     let validInputs = true;
     for (const param of formula.params) {
       const refId = clip(inputs[param] ?? '', 48);
@@ -208,9 +212,18 @@ function readModel(runDir, numericBasis, errors) {
         break;
       }
       mapped[param] = refId;
-      referencedNumeric[refId] = numericBasis[refId];
+      inputUnits[param] = unitMap[refId] ?? '';
     }
     if (!validInputs) continue;
+    try {
+      validateMetricUnits(formulaRef, inputUnits);
+    } catch (error) {
+      errors.push(`scenarios/model.json ${metricId || formulaRef}: ${error.message}`);
+      continue;
+    }
+    for (const refId of Object.values(mapped)) {
+      referencedNumeric[refId] = numericBasis[refId];
+    }
     const outputNum = parseStrictNumeric(entry.output);
     derived.push({
       metric_id: metricId || formulaRef,
@@ -317,9 +330,9 @@ function readCriteria(runDir, errors) {
 /** Read-only bounded studio projection (`bizsim-studio/1`); never writes state. */
 export function buildStudioDetail(runDir, _state = null) {
   const errors = [];
-  const { basis, numericBasis } = readBasis(runDir, errors);
+  const { basis, numericBasis, unitMap } = readBasis(runDir, errors);
   const sources = readSources(runDir, errors);
-  const model = readModel(runDir, numericBasis, errors);
+  const model = readModel(runDir, numericBasis, unitMap, errors);
   const scenarios = readScenarios(runDir, errors);
   const verdicts = readVerdicts(runDir, errors);
   const criteria = readCriteria(runDir, errors);

@@ -1,0 +1,10 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Decision Studio renders evidence visuals, provenance hover, and read-only What-If"
+  - "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/projection::Studio projection serves bounded read-only visuals with readable labels"
+  - "artifacts/expert-panel::Verdicts are independent and structured"
+x-schema-rev: 4

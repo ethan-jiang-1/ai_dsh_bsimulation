@@ -37,6 +37,8 @@ export var EN_INTAKE = {
   'ambient.readonlyHint': 'Browse the brief and process on the right, or start a fresh simulation',
   'ambient.startNewSim': 'Start new simulation',
   'ambient.openStudio': 'Decision studio',
+  'studio.loadError': 'Detailed studio data could not be loaded right now; the brief below remains readable.',
+  'studio.partialError': 'Some studio artifacts failed validation: ',
   'md.code.copy': 'Copy code',
   'md.code.copied': 'Copied',
   'md.footnotes': 'Footnotes',

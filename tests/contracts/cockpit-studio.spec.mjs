@@ -9,13 +9,14 @@ import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/ro
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
 import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { BasisRefChip } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
 import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { elementReact, hookedReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
 import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
@@ -460,4 +461,102 @@ test('WhatIfLab resets stale slider overrides when switching runPath while prese
   } finally {
     runtime.dispose();
   }
+});
+
+test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOptions renders view.recorded badge', () => {
+  setReact(hookedReact);
+  try {
+    const proj = {
+      run: { id: 'case-rec', path: '/ws/runs/case-rec', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready', missing: [], errors: [] },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+        crux: [], gaps: [], against: {},
+        ask: {
+          question: 'Select path',
+          recommended: 'Opt A',
+          options: [
+            { label: 'Opt A', protocol_option: 'opt_a' },
+            { label: 'Opt B', protocol_option: 'opt_b' },
+          ],
+        },
+      },
+      ask: { hitl: null, recorded: { option: 'opt_b', owner: 'founder', note: 'approved' } },
+      process: { steps: [] },
+      final: { exists: false },
+      errors: [],
+      missing: [],
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const briefTxt = textOf(expand(briefDocument({ t, p: proj, cwd: '/ws' })));
+    const decisionTxt = textOf(expand(decisionDocument({ t, p: proj, studio: {}, cwd: '/ws' })));
+    assert.match(briefTxt, /view\.recorded/, 'briefDocument must render recorded badge when p.ask.recorded is present');
+    assert.match(decisionTxt, /view\.recorded/, 'decisionDocument must render recorded badge when p.ask.recorded is present');
+  } finally {
+    setReact(elementReact);
+  }
+});
+
+test('BUG-569: DecisionView surfaces studioView.error and studio.errors warnings visibly instead of swallowing failures', async () => {
+  const runtime = hooksRuntime();
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  setReact(runtime.React);
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('detail=studio')) {
+      return { ok: false, status: 500, json: async () => ({ error: 'studio boom' }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-s', path: '/ws/runs/case-s', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+        readiness: { state: 'ready', missing: [], errors: [] },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [], ask: { question: 'Q', options: [] }, against: {} },
+        errors: [],
+        missing: [],
+      }),
+    };
+  };
+  try {
+    const tree = await settle(runtime, DecisionView, { sessionId: 's-err', cwd: '/ws', t, locale: 'en' });
+    const txt = textOf(tree);
+    assert.match(txt, /studio\.loadError|studio\.partialError/, 'DecisionView must visibly warn when detail=studio fails 500');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+  const partialTree = decisionDocument({
+    t,
+    p: { run: { id: 'c', path: '/ws/runs/c' }, brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: {} } },
+    studio: { errors: ['scenarios/model.json: bad unit'] },
+  });
+  assert.match(textOf(partialTree), /studio\.partialError|bad unit/, 'decisionDocument must surface non-empty studio.errors');
+});
+
+test('BUG-564: buildStudioDetail validates formula input units and fails closed without rescaling', () => {
+  const runDir = seedStudioCase();
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-1', label: 'Cash', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', value: 500, unit: 'kEUR' },
+      { basis_id: 'B-2', label: 'Burn', role: 'assumption', source_ref: 'SRC-1', value_kind: 'number', materiality: 'decision_critical', use_mode: 'base', status: 'usable', confidence: 'high', value: 50000, unit: 'EUR/month' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+    derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, output: 0.01 }],
+  }), 'utf8');
+  const studio = buildStudioDetail(runDir);
+  assert.equal(studio.model.derived.length, 0, 'mismatched kEUR vs EUR/month derived entry must be rejected');
+  assert.ok(studio.errors.some((e) => /mismatched|unit/i.test(e)), `studio.errors must record unit validation failure (got ${studio.errors.join('; ')})`);
 });

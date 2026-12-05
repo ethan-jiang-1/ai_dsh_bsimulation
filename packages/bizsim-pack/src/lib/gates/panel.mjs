@@ -182,6 +182,8 @@ function checkVerdict(file, verdict) {
   }
   if (typeof verdict.confidence !== 'number' || !Number.isFinite(verdict.confidence)) {
     errors.push(`${file}: confidence is not a finite number`);
+  } else if (verdict.confidence < 1 || verdict.confidence > 5) {
+    errors.push(`${file}: confidence "${verdict.confidence}" must be between 1 and 5`);
   }
   for (const key of ARRAY_KEYS) {
     if (key in verdict && !Array.isArray(verdict[key])) {

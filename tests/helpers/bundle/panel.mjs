@@ -36,7 +36,7 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
       JSON.stringify({
         lens,
         verdict: 'conditional',
-        confidence: 0.6,
+        confidence: 3,
         top_strengths: [`${lens} strength`],
         top_risks: [`${lens} risk`],
         must_answer: [`${lens} question`],

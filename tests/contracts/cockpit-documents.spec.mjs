@@ -581,3 +581,46 @@ test('not-ready brief explains human gaps, offers draft CTA, and folds technical
     'omits draft CTA when inputActions is absent',
   );
 });
+
+test('BUG-560: ProcessTab surfaces detail.loading Skeleton and detail.error process.error before not_ready fallback', async () => {
+  const { hooksRuntime, settle } = await import('../helpers/client-hooks.mjs');
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { ProcessTab } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  react.setReact(runtime.React);
+  resetStore();
+  let resolveProc;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('detail=process')) {
+      return new Promise((res) => { resolveProc = res; });
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-nr', path: '/ws/runs/case-nr', phase: 'basis', as_of: '2026-12-05T00:00:00Z' },
+        readiness: { state: 'not_ready', completeness: 'incomplete', missing: [] },
+        errors: [],
+        missing: [],
+      }),
+    };
+  };
+  try {
+    const props = { sessionId: 's-nr', cwd: '/ws', t };
+    const loadingTree = expandDocTree(await settle(runtime, ProcessTab, props));
+    assert.ok(findElement(loadingTree, (n) => String(n.props?.className || '').includes('bsim-skeleton')), 'not_ready case while detail=process loading must show Skeleton');
+    assert.doesNotMatch(textOf(loadingTree), /brief\.notReady/, 'must not mask detail.loading with brief.notReady');
+
+    resolveProc({ ok: false, status: 500, json: async () => ({ error: 'boom' }) });
+    const errTree = expandDocTree(await settle(runtime, ProcessTab, props));
+    assert.match(textOf(errTree), /process\.error/, 'not_ready case when detail=process fails 500 must render process.error');
+    assert.doesNotMatch(textOf(errTree), /brief\.notReady/, 'must not swallow process fetch failure into brief.notReady');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+    loadClientBundle({ assertReactId: false });
+  }
+});
