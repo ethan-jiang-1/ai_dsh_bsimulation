@@ -3,7 +3,8 @@
 import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, hasResumablePendingHitl, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { deriveCaseViewModel } from '../view-model.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
@@ -25,8 +26,14 @@ function objectRows(value) {
       var briefMissing = missing.find(function (item) { return item && item.field === 'brief'; });
       var unreadable = briefMissing && (completeness === 'unreadable:brief'
         || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || ''))));
-      var runPath = p.run ? p.run.path : null;
-      var finalExists = Boolean(p.final && p.final.exists === true);
+      var vm = deriveCaseViewModel({
+        projection: p,
+        readonly: props.readonly,
+        inputActions: props.inputActions,
+        onResumePendingCase: props.onResumePendingCase,
+      });
+      var runPath = vm.runPath;
+      var finalExists = vm.finalExists;
       if (unreadable) {
         return React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.unreadable')),
@@ -45,10 +52,10 @@ function objectRows(value) {
       });
       if (humanItems.length === 0) humanItems.push('brief.missingOther');
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
-      var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
-      var canResumePending = Boolean(props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function');
-      var pendingHitl = p.ask && p.ask.hitl && p.ask.hitl.type ? p.ask.hitl : null;
-      var pendingAsk = pendingHitl && pendingHitl.type !== 'blocked' ? askWithRecorded({}, p) : null;
+      var canDraft = vm.canDraftInComposer;
+      var canResumePending = vm.canResumeInChat;
+      var pendingHitl = vm.pendingHitl;
+      var pendingAsk = vm.pendingAsk;
       return React.createElement(StateBox, null,
         React.createElement('div', { className: 'bsim-notready-head' },
           React.createElement('strong', null, tr(t, 'brief.notReady')),
@@ -67,7 +74,7 @@ function objectRows(value) {
             React.createElement(DshButton, {
               variant: 'primary',
               size: 'sm',
-              onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+              onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
             }, tr(t, 'viewer.resumePendingInChat')))
           : null,
         canDraft
@@ -93,7 +100,6 @@ function objectRows(value) {
         })
         : undefined;
       var cwd = sessionInfo ? sessionInfo.cwd : undefined;
-      var isBlankViewer = Boolean((props.session && props.session.blank === true) || (sessionInfo && sessionInfo.blank === true));
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
       var bindRef = React.useRef(null);
@@ -182,6 +188,15 @@ function objectRows(value) {
         };
       }, [props.sessionId, cwd, noCase, bindRetry]);
       var p = view.data;
+      var vm = deriveCaseViewModel({
+        view: view,
+        session: props.session || sessionInfo,
+        cwd: cwd,
+        missingWorkspace: !cwd && !props.sessionId,
+        inputActions: props.inputActions,
+        onResumePendingCase: props.onResumePendingCase,
+      });
+      var isBlankViewer = vm.capabilities.readonly;
       var level = null;
       var readiness = null;
       var body = null;
@@ -191,24 +206,24 @@ function objectRows(value) {
           ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
           : null;
       }
-      var runPath = p && p.run ? p.run.path : null;
-      if (!cwd && !props.sessionId) {
+      var runPath = vm.runPath;
+      if (vm.status === 'no-workspace') {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-      } else if (view.loading && !p) {
+      } else if (vm.status === 'loading') {
         body = React.createElement(Skeleton, null);
-      } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
-      } else if (projectionState(view).kind === 'no-case') {
+      } else if (vm.status === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: vm.workspace, runSet: cwd });
+      } else if (vm.status === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
           React.createElement('div', null, tr(t, 'brief.noCaseHint')));
-      } else if (!p) {
+      } else if (vm.status === 'error') {
         body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
-      } else if (p.legacy) {
+      } else if (vm.status === 'legacy') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
-      } else if (!p.readiness || p.readiness.state === 'not_ready') {
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+      } else if (vm.status === 'not_ready') {
         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, onResumePendingCase: props.onResumePendingCase });
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase });
@@ -239,12 +254,13 @@ function objectRows(value) {
       var b = p.brief || {};
       var call = b.call || {};
       var crux = b.crux || [];
-      var ask = askWithRecorded(b, p);
+      var vm = deriveCaseViewModel({ projection: p, allowImplicitReadiness: true, readonly: props.readonly, onResumePendingCase: props.onResumePendingCase });
+      var ask = vm.ask;
       var against = b.against || {};
       var gaps = b.gaps || [];
-      var degraded = p.errors && p.errors.length > 0;
-      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
-      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
+      var degraded = vm.degraded;
+      var recommendation = vm.recommendation ? tr(t, 'recommendation.' + vm.recommendation, vm.recommendation) : null;
+      var confidence = vm.confidence ? tr(t, 'confidence.' + vm.confidence, vm.confidence) : null;
       var counter = [];
       objectRows(against.dissent).slice(0, 2).forEach(function (item) {
         counter.push({
@@ -265,7 +281,6 @@ function objectRows(value) {
       var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
       var hitlFocus = hitlType === 'H1' || hitlType === 'H2' || hitlType === 'review_route' || hitlType === 'candidate_selection' || hitlType === 'candidate_disposition';
       var focusClass = hitlFocus ? 'bsim-section--highlight' : undefined;
-      var runPath = p.run ? p.run.path : null;
       return React.createElement('div', { className: 'bsim-doc' },
         degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
         React.createElement('section', { className: 'bsim-hero' + heroTone },
@@ -288,7 +303,7 @@ function objectRows(value) {
           React.createElement('p', { className: 'bsim-note bsim-reliability' },
             React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
             reliabilityText(t, p.reliability)),
-          React.createElement(ValidationConditions, { t: t, conditions: p.process && p.process.conditions })),
+          React.createElement(ValidationConditions, { t: t, conditions: vm.conditions })),
         crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
           crux.slice(0, 3).map(function (item, index) {
             var status = item.status ? tr(t, 'crux.' + item.status, item.status) : null;
@@ -323,19 +338,19 @@ function objectRows(value) {
           React.createElement('div', { className: 'bsim-ask' },
             React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
             React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }),
-            props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+            vm.canResumeInChat
               ? React.createElement('div', { className: 'bsim-notready-actions' },
                 React.createElement(DshButton, {
                   variant: 'primary',
                   size: 'sm',
-                  onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+                  onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
                 }, tr(t, 'viewer.resumePendingInChat')))
               : null)),
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         EvidenceFooter({
-          t: t, cwd: cwd, sessionId: props.sessionId, preferRunHref: props.preferRunHref, runPath: runPath,
-          finalExists: Boolean(p.final && p.final.exists === true),
+          t: t, cwd: cwd, sessionId: props.sessionId, preferRunHref: props.preferRunHref, runPath: vm.runPath,
+          finalExists: vm.finalExists,
           openDocument: props.openDocument, finalLabel: tr(t, 'brief.final'),
           steps: p.process && p.process.steps,
         }));

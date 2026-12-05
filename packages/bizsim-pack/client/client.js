@@ -1047,6 +1047,97 @@ function begin(seq, generation) {
 function isCurrent(seq, generation, token) {
 	return token !== null && token.seq === seq.value && token.generation === generation.value;
 }
+/**
+* Latest-wins async action controller with optional bounded timeout recovery
+* and stale-resolution/rejection suppression.
+*/
+function createLatestAction(options) {
+	var defaultTimeoutMs = options && typeof options.timeoutMs === "number" && options.timeoutMs > 0 ? options.timeoutMs : 0;
+	var generation = createGeneration();
+	var seq = { value: 0 };
+	var activeTimer = null;
+	var activeCount = 0;
+	var clearActiveTimer = function() {
+		if (activeTimer !== null) {
+			clearTimeout(activeTimer);
+			activeTimer = null;
+		}
+	};
+	return {
+		isBusy: function() {
+			return activeCount > 0;
+		},
+		cancel: function() {
+			bump(generation);
+			seq.value += 1;
+			activeCount = 0;
+			clearActiveTimer();
+		},
+		run: function(taskFn, runOptions) {
+			var limitMs = runOptions && typeof runOptions.timeoutMs === "number" && runOptions.timeoutMs > 0 ? runOptions.timeoutMs : defaultTimeoutMs;
+			var token = begin(seq, generation);
+			var settled = false;
+			clearActiveTimer();
+			activeCount += 1;
+			var isActive = function() {
+				return !settled && isCurrent(seq, generation, token);
+			};
+			return new Promise(function(resolve, reject) {
+				var finishTimer = function() {
+					if (isCurrent(seq, generation, token)) clearActiveTimer();
+				};
+				if (limitMs > 0 && typeof setTimeout === "function") activeTimer = setTimeout(function() {
+					if (!isActive()) return;
+					settled = true;
+					activeTimer = null;
+					activeCount = 0;
+					bump(generation);
+					reject(Object.assign(/* @__PURE__ */ new Error("action timed out"), { code: "timeout" }));
+				}, limitMs);
+				var handleResolve = function(value) {
+					finishTimer();
+					if (!isActive()) {
+						resolve({
+							stale: true,
+							timedOut: false,
+							value: void 0
+						});
+						return;
+					}
+					settled = true;
+					activeCount = 0;
+					resolve({
+						stale: false,
+						timedOut: false,
+						value
+					});
+				};
+				var handleReject = function(error) {
+					finishTimer();
+					if (!isActive()) {
+						resolve({
+							stale: true,
+							timedOut: false,
+							value: void 0
+						});
+						return;
+					}
+					settled = true;
+					activeCount = 0;
+					reject(error);
+				};
+				try {
+					Promise.resolve(taskFn({
+						isCurrent: isActive,
+						token
+					})).then(handleResolve, handleReject);
+				} catch (syncError) {
+					handleReject(syncError);
+				}
+			});
+		}
+	};
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/store.mjs
@@ -1583,8 +1674,7 @@ var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
-var pickSeqBySession = {};
-var pickTimers = {};
+var pickActionsBySession = {};
 function notifyIntake() {
 	intakeListeners.slice().forEach(function(fn) {
 		fn();
@@ -1611,11 +1701,10 @@ function resetIntakeState() {
 	hostDefaultPending = null;
 	hostDefaultListeners = [];
 	optionalRemote = null;
-	Object.keys(pickTimers).forEach(function(k) {
-		clearTimeout(pickTimers[k]);
+	Object.keys(pickActionsBySession).forEach(function(k) {
+		pickActionsBySession[k].cancel();
 	});
-	pickTimers = {};
-	pickSeqBySession = {};
+	pickActionsBySession = {};
 }
 function setHeroLeadActive(sessionId, active) {
 	var next = Boolean(active);
@@ -1823,71 +1912,41 @@ function importFolderForSession(opts) {
 		busy: true
 	});
 	var pickKey = sessionId || "__global__";
-	var seq = pickSeqBySession[pickKey] = (pickSeqBySession[pickKey] || 0) + 1;
-	if (pickTimers[pickKey]) {
-		clearTimeout(pickTimers[pickKey]);
-		delete pickTimers[pickKey];
-	}
+	if (!pickActionsBySession[pickKey]) pickActionsBySession[pickKey] = createLatestAction();
+	var action = pickActionsBySession[pickKey];
+	var runGen = hostDefaultGeneration.value;
 	var timeoutMs = opts && typeof opts.pickTimeoutMs === "number" && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 1e4;
-	var gen = hostDefaultGeneration.value;
 	setSessionState(sessionId, { status: "picking" });
-	return new Promise(function(resolve) {
-		var done = false;
-		var pickFinished = false;
-		var isCurrentPick = function() {
-			return gen === hostDefaultGeneration.value && pickSeqBySession[pickKey] === seq;
+	return action.run(function() {
+		return pickDirectoryFromHost(ctx);
+	}, { timeoutMs }).then(function(pickRes) {
+		if (pickRes.stale || runGen !== hostDefaultGeneration.value) return {
+			ok: false,
+			cancelled: true
 		};
-		var clearTimer = function() {
-			if (isCurrentPick() && pickTimers[pickKey]) {
-				clearTimeout(pickTimers[pickKey]);
-				delete pickTimers[pickKey];
-			}
-		};
-		var finish = function(nextState, payload) {
-			if (done) return;
-			done = true;
-			clearTimer();
-			if (isCurrentPick() && nextState !== void 0) setSessionState(sessionId, nextState);
-			resolve(payload);
-		};
-		pickTimers[pickKey] = setTimeout(function() {
-			if (pickFinished || done || !isCurrentPick()) return;
-			var msg = tr(t, "intake.err.noPicker");
-			finish({
+		var picked = pickRes.value;
+		if (!picked || typeof picked !== "string" || picked.trim() === "") {
+			setSessionState(sessionId, null);
+			return {
+				ok: false,
+				cancelled: true
+			};
+		}
+		setSessionState(sessionId, { status: "importing" });
+		if (typeof fetch !== "function") {
+			var noFetch = {
+				ok: false,
+				code: "no-fetch",
+				error: "fetch is unavailable"
+			};
+			setSessionState(sessionId, {
 				status: "error",
-				errorCode: "no-picker",
-				errorMessage: msg
-			}, {
-				ok: false,
-				code: "no-picker",
-				error: msg
+				errorCode: "no-fetch",
+				errorMessage: noFetch.error
 			});
-		}, timeoutMs);
-		if (pickTimers[pickKey] && typeof pickTimers[pickKey].unref === "function") pickTimers[pickKey].unref();
-		pickDirectoryFromHost(ctx).then(function(picked) {
-			if (done || !isCurrentPick()) return resolve({
-				ok: false,
-				cancelled: true
-			});
-			pickFinished = true;
-			clearTimer();
-			if (!picked || typeof picked !== "string" || picked.trim() === "") return finish(null, {
-				ok: false,
-				cancelled: true
-			});
-			setSessionState(sessionId, { status: "importing" });
-			if (typeof fetch !== "function") {
-				var noFetch = {
-					ok: false,
-					code: "no-fetch",
-					error: "fetch is unavailable"
-				};
-				return finish({
-					status: "error",
-					errorCode: "no-fetch",
-					errorMessage: noFetch.error
-				}, noFetch);
-			}
+			return noFetch;
+		}
+		return action.run(function(ctrl) {
 			return fetch("/bizsim/intake/import", {
 				method: "POST",
 				cache: "no-store",
@@ -1914,49 +1973,59 @@ function importFolderForSession(opts) {
 					};
 				});
 			}).then(function(res) {
+				if (!ctrl.isCurrent() || runGen !== hostDefaultGeneration.value) return {
+					ok: false,
+					cancelled: true
+				};
 				if (!res.ok) {
 					var code = res.data && res.data.code || "ingest-failed";
 					var message = res.data && res.data.error || "HTTP " + res.status;
-					return finish({
+					setSessionState(sessionId, {
 						status: "error",
 						errorCode: code,
 						errorMessage: message
-					}, {
+					});
+					return {
 						ok: false,
 						code,
 						error: message
-					});
+					};
 				}
 				var data = res.data || {};
-				finish({
+				setSessionState(sessionId, {
 					status: "ready",
-					result: data
-				}, {
-					ok: true,
 					result: data
 				});
 				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
-				if (manifestRel && inputActions && isCurrentPick()) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
+				if (manifestRel && inputActions && ctrl.isCurrent()) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
+				return {
+					ok: true,
+					result: data
+				};
 			});
-		}).catch(function(err) {
-			if (done || !isCurrentPick()) return resolve({
+		}, { timeoutMs: 0 }).then(function(importRes) {
+			return importRes.stale ? {
 				ok: false,
 				cancelled: true
-			});
-			pickFinished = true;
-			clearTimer();
-			var code = err && err.code === "no-picker" ? "no-picker" : "network";
-			var msg = code === "no-picker" ? tr(t, "intake.err.noPicker") : err && err.message ? err.message : String(err);
-			finish({
-				status: "error",
-				errorCode: code,
-				errorMessage: msg
-			}, {
-				ok: false,
-				code,
-				error: msg
-			});
+			} : importRes.value;
 		});
+	}).catch(function(err) {
+		if (runGen !== hostDefaultGeneration.value) return {
+			ok: false,
+			cancelled: true
+		};
+		var code = err && (err.code === "no-picker" || err.code === "timeout") ? "no-picker" : "network";
+		var msg = code === "no-picker" ? tr(t, "intake.err.noPicker") : err && err.message ? err.message : String(err);
+		setSessionState(sessionId, {
+			status: "error",
+			errorCode: code,
+			errorMessage: msg
+		});
+		return {
+			ok: false,
+			code,
+			error: msg
+		};
 	});
 }
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
@@ -3713,6 +3782,145 @@ function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepI
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/view-model.mjs
+var SESSION_MODES = Object.freeze([
+	"blank_intake",
+	"live_case",
+	"readonly_viewer",
+	"readonly_resumable_hitl"
+]);
+var SESSION_CAPABILITY_MATRIX = Object.freeze({
+	blank_intake: Object.freeze({
+		mode: "blank_intake",
+		readonly: false,
+		lockComposer: false,
+		canDraft: true,
+		canResumePendingHitl: false,
+		showIntakeStrip: true
+	}),
+	live_case: Object.freeze({
+		mode: "live_case",
+		readonly: false,
+		lockComposer: false,
+		canDraft: true,
+		canResumePendingHitl: false,
+		showIntakeStrip: false
+	}),
+	readonly_viewer: Object.freeze({
+		mode: "readonly_viewer",
+		readonly: true,
+		lockComposer: true,
+		canDraft: false,
+		canResumePendingHitl: false,
+		showIntakeStrip: false
+	}),
+	readonly_resumable_hitl: Object.freeze({
+		mode: "readonly_resumable_hitl",
+		readonly: true,
+		lockComposer: true,
+		canDraft: false,
+		canResumePendingHitl: true,
+		showIntakeStrip: false
+	})
+});
+function isRunBoundWorkingDir(workingDirectory, cwd) {
+	return typeof workingDirectory === "string" && workingDirectory !== "" && Boolean(cwd) && workingDirectory !== cwd;
+}
+function deriveSessionMode(options) {
+	var opts = options && typeof options === "object" ? options : {};
+	var session = opts.session && typeof opts.session === "object" ? opts.session : null;
+	var wd = opts.workingDirectory !== void 0 ? opts.workingDirectory : session && session.projectionValues ? session.projectionValues.workingDirectory : "";
+	var cwd = opts.cwd !== void 0 ? opts.cwd : session ? session.cwd : "";
+	var isBlank = Boolean(session && session.blank === true);
+	var projection = opts.projection && typeof opts.projection === "object" ? opts.projection : null;
+	var hasProjectionRun = Boolean(projection && projection.run && !projection.error);
+	if (Boolean(opts.readonly || isBlank && (Boolean(opts.isViewed) || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))) return hasResumablePendingHitl(projection) ? "readonly_resumable_hitl" : "readonly_viewer";
+	return isBlank ? "blank_intake" : "live_case";
+}
+function sessionCapabilities(mode) {
+	if (typeof mode === "string" && Object.prototype.hasOwnProperty.call(SESSION_CAPABILITY_MATRIX, mode)) return SESSION_CAPABILITY_MATRIX[mode];
+	return SESSION_CAPABILITY_MATRIX.readonly_viewer;
+}
+function normalizeErrors(list) {
+	return Array.isArray(list) ? list.filter(Boolean) : [];
+}
+function resolveStatus(opts, viewState, proj, readinessState) {
+	if (opts.missingWorkspace) return "no-workspace";
+	if (opts.view && opts.view.loading && !proj) return "loading";
+	if (viewState.kind === "run-set") return "run-set";
+	if (viewState.kind === "no-case") return "no-case";
+	if (!proj) return "error";
+	if (proj.legacy) return "legacy";
+	if (!proj.readiness || readinessState === "not_ready") return "not_ready";
+	return "ready";
+}
+function deriveCaseViewModel(options) {
+	var opts = options && typeof options === "object" ? options : {};
+	var view = opts.view || null;
+	var proj = opts.p || opts.projection || view && view.data || null;
+	var processDetail = opts.processDetail || opts.d || null;
+	var studioDetail = opts.studioDetail || opts.studio || null;
+	var viewState = view ? projectionState(view) : {
+		kind: "ok",
+		workspace: null
+	};
+	var readinessState = proj && proj.readiness && proj.readiness.state ? proj.readiness.state : "not_ready";
+	var status = resolveStatus(opts, viewState, proj, readinessState);
+	var mode = deriveSessionMode({
+		session: opts.session,
+		isViewed: opts.isViewed,
+		workingDirectory: opts.workingDirectory,
+		cwd: opts.cwd,
+		projection: proj,
+		readonly: opts.readonly
+	});
+	var capabilities = sessionCapabilities(mode);
+	var legacy = Boolean(proj && proj.legacy);
+	var hasReadiness = Boolean(proj && proj.readiness && proj.readiness.state);
+	var canShowRecommendation = Boolean(proj && !proj.legacy && (hasReadiness ? readinessState === "ready" || readinessState === "ready_with_gaps" : Boolean(opts.allowImplicitReadiness)));
+	var call = proj && proj.brief && proj.brief.call ? proj.brief.call : null;
+	var recommendation = canShowRecommendation && call && call.recommendation ? call.recommendation : null;
+	var confidence = canShowRecommendation && call && call.confidence ? call.confidence : null;
+	var pendingHitl = proj && proj.ask && proj.ask.hitl && proj.ask.hitl.type ? proj.ask.hitl : null;
+	var hasResumableHitl = hasResumablePendingHitl(proj);
+	var ask = askWithRecorded(proj && proj.brief || {}, proj || {});
+	var pendingAsk = pendingHitl && pendingHitl.type !== "blocked" ? askWithRecorded({}, proj || {}) : null;
+	var conditions = (processDetail && Array.isArray(processDetail.conditions) && processDetail.conditions.length ? processDetail.conditions : proj && proj.process && Array.isArray(proj.process.conditions) ? proj.process.conditions : []).filter(Boolean);
+	var projErrors = normalizeErrors(proj && proj.errors);
+	var procErrors = normalizeErrors(processDetail && processDetail.errors);
+	var studioErrors = normalizeErrors(studioDetail && studioDetail.errors);
+	return {
+		mode,
+		capabilities,
+		status,
+		viewKind: viewState.kind,
+		workspace: viewState.workspace || null,
+		readinessState,
+		legacy,
+		canShowRecommendation,
+		recommendation,
+		confidence,
+		pendingHitl,
+		hasResumableHitl,
+		ask,
+		pendingAsk,
+		conditions,
+		errors: {
+			projection: projErrors,
+			process: procErrors,
+			studio: studioErrors,
+			studioLoad: Boolean(opts.studioError)
+		},
+		degraded: projErrors.length > 0,
+		runPath: proj && proj.run ? proj.run.path : null,
+		finalExists: Boolean(proj && proj.final && proj.final.exists === true),
+		canDraftInComposer: Boolean(capabilities.canDraft && opts.inputActions && typeof opts.inputActions.setDraft === "function"),
+		canResumeInChat: Boolean(capabilities.canResumePendingHitl && typeof opts.onResumePendingCase === "function"),
+		shouldAutoOpen: Boolean(proj && !(view && view.failure) && (readinessState === "ready" || readinessState === "ready_with_gaps" || Boolean(pendingHitl)))
+	};
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
 var viewSessions = {};
 var composerBlockSyncers = [];
@@ -3921,11 +4129,8 @@ function installViewerReuseGuard(ctx) {
 		restore = null;
 	};
 }
-function isRunBoundWorkingDir(workingDirectory, cwd) {
-	return typeof workingDirectory === "string" && workingDirectory !== "" && Boolean(cwd) && workingDirectory !== cwd;
-}
 /**
-* Lock DSH's native composer on any blank case viewer (`blank === true` and
+* Lock DSH's native composer on any readonly viewer session (`blank === true` and
 * viewed/bound to a case working directory) via `conversation.blocks`, and
 * release the lock once the session turns non-blank, resets, or unmounts.
 */
@@ -3946,8 +4151,10 @@ function installReadOnlyViewerComposerLock(ctx, t) {
 				var id = ids[i];
 				var summary = byId[id];
 				if (!summary || summary.blank !== true || summary.archived) continue;
-				var wd = summary.projectionValues && summary.projectionValues.workingDirectory;
-				if (viewSessions[id] || isRunBoundWorkingDir(wd, summary.cwd)) shouldBlock[id] = true;
+				if (sessionCapabilities(deriveSessionMode({
+					session: summary,
+					isViewed: Boolean(viewSessions[id])
+				})).lockComposer) shouldBlock[id] = true;
 			}
 			Object.keys(blockedByUs).forEach(function(id) {
 				if (!shouldBlock[id]) {
@@ -4284,10 +4491,10 @@ function useSessionCwd(props) {
 	}) : void 0;
 }
 function shouldAutoOpen(p, view) {
-	if (!p || view && view.failure) return false;
-	var state = p.readiness && p.readiness.state;
-	if (state === "ready" || state === "ready_with_gaps") return true;
-	return Boolean(p.ask && p.ask.hitl && p.ask.hitl.type);
+	return deriveCaseViewModel({
+		view,
+		projection: p
+	}).shouldAutoOpen;
 }
 function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 	var tickState = React.useState(0);
@@ -4343,16 +4550,14 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 	]);
 }
 function callSummaryTag(t, p) {
-	var state = p && p.readiness && p.readiness.state ? p.readiness.state : "not_ready";
-	var canShowCall = !(p && p.legacy) && (state === "ready" || state === "ready_with_gaps");
-	var call = p && p.brief && p.brief.call ? p.brief.call : null;
-	if (canShowCall && call && call.recommendation) return {
-		label: tr(t, "recommendation." + call.recommendation, call.recommendation),
-		tone: toneForRecommendation(call.recommendation)
+	var vm = deriveCaseViewModel({ projection: p });
+	if (vm.recommendation) return {
+		label: tr(t, "recommendation." + vm.recommendation, vm.recommendation),
+		tone: toneForRecommendation(vm.recommendation)
 	};
 	return {
-		label: tr(t, "readiness." + state, state),
-		tone: toneForReadiness(state)
+		label: tr(t, "readiness." + vm.readinessState, vm.readinessState),
+		tone: toneForReadiness(vm.readinessState)
 	};
 }
 function activeDotState(p) {
@@ -4438,7 +4643,8 @@ function CaseProgressDock(props) {
 	var hookSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
 		return state && state.byId ? state.byId[props.sessionId] : void 0;
 	}) : void 0;
-	var view = useProjection(cwdKey(props, hookSession ? hookSession.cwd : props.session && props.session.cwd || props.cwd));
+	var cwd = hookSession ? hookSession.cwd : props.session && props.session.cwd || props.cwd;
+	var view = useProjection(cwdKey(props, cwd));
 	useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
 	var decisionActive = useDecisionViewActive();
 	var collapsedState = React.useState(false);
@@ -4446,14 +4652,21 @@ function CaseProgressDock(props) {
 	var setCollapsed = collapsedState[1];
 	if (decisionActive || !isBizSimView(view, props)) return null;
 	var p = view.data;
-	if (Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) {
-		var resumableHitl = hasResumablePendingHitl(p);
-		var pendingHitlLabel = resumableHitl ? tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type) : null;
-		return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), pendingHitlLabel ? React.createElement(DshTag, { tone: "warn" }, pendingHitlLabel) : null, React.createElement("strong", null, text(p.run.id, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, resumableHitl && typeof props.onResumePendingCase === "function" ? React.createElement(DshButton, {
+	var vm = deriveCaseViewModel({
+		view,
+		projection: p,
+		session: props.session || hookSession,
+		cwd,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	if (vm.capabilities.readonly) {
+		var resumableHitl = vm.capabilities.canResumePendingHitl;
+		var pendingHitlLabel = resumableHitl && vm.pendingHitl ? tr(t, "hitl." + vm.pendingHitl.type, vm.pendingHitl.type) : null;
+		return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), pendingHitlLabel ? React.createElement(DshTag, { tone: "warn" }, pendingHitlLabel) : null, React.createElement("strong", null, text(p.run.id, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, vm.canResumeInChat ? React.createElement(DshButton, {
 			variant: "primary",
 			size: "sm",
 			onClick: function() {
-				props.onResumePendingCase(p.run.path, p.ask.hitl);
+				props.onResumePendingCase(vm.runPath, vm.pendingHitl);
 			}
 		}, tr(t, "viewer.resumePendingInChat")) : null, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 			variant: "ghost",
@@ -4461,14 +4674,14 @@ function CaseProgressDock(props) {
 			onClick: function() {
 				openCockpitTab(props.sidebarRight, "brief", props.sessionId);
 			}
-		}, tr(t, "ambient.openBrief")) : null, !p.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		}, tr(t, "ambient.openBrief")) : null, !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 			variant: "ghost",
 			size: "sm",
 			onClick: function() {
 				openCockpitTab(props.sidebarRight, "decision", props.sessionId);
 			}
 		}, tr(t, "ambient.openStudio")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
-			variant: resumableHitl && typeof props.onResumePendingCase === "function" ? "ghost" : "primary",
+			variant: vm.canResumeInChat ? "ghost" : "primary",
 			size: "sm",
 			onClick: function() {
 				props.onNewSimulation();
@@ -5383,10 +5596,18 @@ function decisionDocument(props) {
 	var cwd = props.cwd;
 	var b = p.brief || {};
 	var call = b.call || {};
-	var ask = askWithRecorded(b, p);
-	var recommendation = call.recommendation ? tr(t, "recommendation." + call.recommendation, call.recommendation) : null;
-	var confidence = call.confidence ? tr(t, "confidence." + call.confidence, call.confidence) : null;
-	var runPath = p.run ? p.run.path : null;
+	var vm = deriveCaseViewModel({
+		projection: p,
+		allowImplicitReadiness: true,
+		studioDetail: studio,
+		studioError: props.studioError,
+		readonly: props.readonly,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	var ask = vm.ask;
+	var recommendation = vm.recommendation ? tr(t, "recommendation." + vm.recommendation, vm.recommendation) : null;
+	var confidence = vm.confidence ? tr(t, "confidence." + vm.confidence, vm.confidence) : null;
+	var runPath = vm.runPath;
 	var asOf = p.run ? p.run.as_of : null;
 	var asOfText = relativeTime(asOf, props.locale || "zh") || text(asOf, "—");
 	var basisMap = indexById(studio.basis && studio.basis.items);
@@ -5405,7 +5626,7 @@ function decisionDocument(props) {
 	});
 	var againstItems = dissentItems.concat(redTeamItems);
 	var canChat = typeof props.openView === "function";
-	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, p.errors && p.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, props.studioError ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, Array.isArray(studio.errors) && studio.errors.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + studio.errors.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
+	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
 		className: "bsim-note",
 		dateTime: asOf || void 0,
 		title: asOf || void 0,
@@ -5414,7 +5635,7 @@ function decisionDocument(props) {
 		cwd,
 		sessionId: props.sessionId,
 		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}), canChat ? React.createElement(DshButton, {
@@ -5424,12 +5645,12 @@ function decisionDocument(props) {
 		onClick: function() {
 			props.openView("chat", "");
 		}
-	}, tr(t, "studio.backToChat")) : null, props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === "function" ? React.createElement(DshButton, {
+	}, tr(t, "studio.backToChat")) : null, vm.canResumeInChat ? React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, p.ask.hitl);
+			props.onResumePendingCase(runPath, vm.pendingHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat")) : null)), React.createElement("section", { className: "bsim-studio-hero" + heroTone }, React.createElement("div", null, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
 		level: call.confidence,
@@ -5513,12 +5734,12 @@ function decisionDocument(props) {
 		onClick: function() {
 			props.openView("chat", "");
 		}
-	}, tr(t, "studio.backToChat")) : null, props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === "function" ? React.createElement(DshButton, {
+	}, tr(t, "studio.backToChat")) : null, vm.canResumeInChat ? React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, p.ask.hitl);
+			props.onResumePendingCase(runPath, vm.pendingHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat")) : null)), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.evidence") }, React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, tr(t, "view.source") + ": " + (p.provenance && p.provenance.sources || []).join(", ")), React.createElement("span", {
 		className: "bsim-note",
@@ -5545,35 +5766,42 @@ function DecisionView(props) {
 	var key = cwdKey(props, cwd);
 	var view = useProjection(key);
 	var studioView = useStudio(key);
-	var sessionBlank = props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
-		return Boolean(session && session.blank === true);
-	}) : false;
-	var isBlankViewer = Boolean(props.session && props.session.blank === true || sessionBlank);
+	var sessionObj = props.useSessions ? props.useSessions(function(state) {
+		return state && state.byId ? state.byId[props.sessionId] : void 0;
+	}) : void 0;
 	React.useEffect(function() {
 		return props.embedded ? void 0 : retainDecisionView();
 	}, [props.embedded]);
 	var p = view.data;
+	var vm = deriveCaseViewModel({
+		view,
+		session: props.session || sessionObj,
+		cwd,
+		missingWorkspace: !cwd && !props.sessionId,
+		inputActions: props.inputActions,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	var isBlankViewer = vm.capabilities.readonly;
 	var body = null;
-	var runPath = p && p.run ? p.run.path : null;
-	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	else if (view.loading && !p) body = React.createElement(Skeleton, null);
-	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
+	var runPath = vm.runPath;
+	if (vm.status === "no-workspace") body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (vm.status === "loading") body = React.createElement(Skeleton, null);
+	else if (vm.status === "run-set") body = React.createElement(RunSetState, {
 		t,
-		workspace: projectionState(view).workspace,
+		workspace: vm.workspace,
 		runSet: cwd
 	});
-	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+	else if (vm.status === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (vm.status === "error") body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (vm.status === "legacy") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
 		cwd,
 		sessionId: props.sessionId,
 		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	else if (!p.readiness || p.readiness.state === "not_ready") body = briefNotReady({
+	else if (vm.status === "not_ready") body = briefNotReady({
 		t,
 		p,
 		cwd,
@@ -5621,8 +5849,14 @@ function briefNotReady(props) {
 		return item && item.field === "brief";
 	});
 	var unreadable = briefMissing && (completeness === "unreadable:brief" || !completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || "")));
-	var runPath = p.run ? p.run.path : null;
-	var finalExists = Boolean(p.final && p.final.exists === true);
+	var vm = deriveCaseViewModel({
+		projection: p,
+		readonly: props.readonly,
+		inputActions: props.inputActions,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	var runPath = vm.runPath;
+	var finalExists = vm.finalExists;
 	if (unreadable) return React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.unreadable")), React.createElement("div", null, tr(t, "brief.unreadableHint")), React.createElement("div", { className: "bsim-note" }, String(briefMissing.why || "")), React.createElement(FinalLink, {
 		cwd: props.cwd,
 		sessionId: props.sessionId,
@@ -5643,10 +5877,10 @@ function briefNotReady(props) {
 	});
 	if (humanItems.length === 0) humanItems.push("brief.missingOther");
 	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
-	var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
-	var canResumePending = Boolean(props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === "function");
-	var pendingHitl = p.ask && p.ask.hitl && p.ask.hitl.type ? p.ask.hitl : null;
-	var pendingAsk = pendingHitl && pendingHitl.type !== "blocked" ? askWithRecorded({}, p) : null;
+	var canDraft = vm.canDraftInComposer;
+	var canResumePending = vm.canResumeInChat;
+	var pendingHitl = vm.pendingHitl;
+	var pendingAsk = vm.pendingAsk;
 	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null, pendingHitl ? React.createElement(Tag, { tone: "warn" }, pendingHitl.type === "blocked" ? tr(t, "hitl.blocked") : tr(t, "hitl." + pendingHitl.type, pendingHitl.type)) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
 		return React.createElement("li", { key }, tr(t, key));
 	})), pendingAsk ? React.createElement("div", {
@@ -5660,7 +5894,7 @@ function briefNotReady(props) {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, p.ask.hitl);
+			props.onResumePendingCase(runPath, vm.pendingHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat"))) : null, canDraft ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
 		variant: "primary",
@@ -5688,7 +5922,6 @@ function Brief(props) {
 		return state && state.byId ? state.byId[props.sessionId] : void 0;
 	}) : void 0;
 	var cwd = sessionInfo ? sessionInfo.cwd : void 0;
-	var isBlankViewer = Boolean(props.session && props.session.blank === true || sessionInfo && sessionInfo.blank === true);
 	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
 	var bindAttemptsRef = React.useRef({
@@ -5787,6 +6020,15 @@ function Brief(props) {
 		bindRetry
 	]);
 	var p = view.data;
+	var vm = deriveCaseViewModel({
+		view,
+		session: props.session || sessionInfo,
+		cwd,
+		missingWorkspace: !cwd && !props.sessionId,
+		inputActions: props.inputActions,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	var isBlankViewer = vm.capabilities.readonly;
 	var level = null;
 	var readiness = null;
 	var body = null;
@@ -5797,25 +6039,25 @@ function Brief(props) {
 			tone: toneForReadiness(p.readiness.state)
 		} : null;
 	}
-	var runPath = p && p.run ? p.run.path : null;
-	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	else if (view.loading && !p) body = React.createElement(Skeleton, null);
-	else if (projectionState(view).kind === "run-set") body = React.createElement(RunSetState, {
+	var runPath = vm.runPath;
+	if (vm.status === "no-workspace") body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (vm.status === "loading") body = React.createElement(Skeleton, null);
+	else if (vm.status === "run-set") body = React.createElement(RunSetState, {
 		t,
-		workspace: projectionState(view).workspace,
+		workspace: vm.workspace,
 		runSet: cwd
 	});
-	else if (projectionState(view).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+	else if (vm.status === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (vm.status === "error") body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (vm.status === "legacy") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
 		cwd,
 		sessionId: props.sessionId,
 		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
-	else if (!p.readiness || p.readiness.state === "not_ready") body = briefNotReady({
+	else if (vm.status === "not_ready") body = briefNotReady({
 		t,
 		p,
 		cwd,
@@ -5858,12 +6100,18 @@ function briefDocument(props) {
 	var b = p.brief || {};
 	var call = b.call || {};
 	var crux = b.crux || [];
-	var ask = askWithRecorded(b, p);
+	var vm = deriveCaseViewModel({
+		projection: p,
+		allowImplicitReadiness: true,
+		readonly: props.readonly,
+		onResumePendingCase: props.onResumePendingCase
+	});
+	var ask = vm.ask;
 	var against = b.against || {};
 	var gaps = b.gaps || [];
-	var degraded = p.errors && p.errors.length > 0;
-	var recommendation = call.recommendation ? tr(t, "recommendation." + call.recommendation, call.recommendation) : null;
-	var confidence = call.confidence ? tr(t, "confidence." + call.confidence, call.confidence) : null;
+	var degraded = vm.degraded;
+	var recommendation = vm.recommendation ? tr(t, "recommendation." + vm.recommendation, vm.recommendation) : null;
+	var confidence = vm.confidence ? tr(t, "confidence." + vm.confidence, vm.confidence) : null;
 	var counter = [];
 	objectRows(against.dissent).slice(0, 2).forEach(function(item) {
 		counter.push({
@@ -5882,7 +6130,6 @@ function briefDocument(props) {
 	var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
 	var hitlFocus = hitlType === "H1" || hitlType === "H2" || hitlType === "review_route" || hitlType === "candidate_selection" || hitlType === "candidate_disposition";
 	var focusClass = hitlFocus ? "bsim-section--highlight" : void 0;
-	var runPath = p.run ? p.run.path : null;
 	return React.createElement("div", { className: "bsim-doc" }, degraded ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }
@@ -5907,7 +6154,7 @@ function briefDocument(props) {
 		compact: true
 	}) : null, React.createElement("p", { className: "bsim-note bsim-reliability" }, React.createElement("strong", null, tr(t, "process.reliability") + ": "), reliabilityText(t, p.reliability)), React.createElement(ValidationConditions, {
 		t,
-		conditions: p.process && p.process.conditions
+		conditions: vm.conditions
 	})), crux.length ? React.createElement(Section, { title: tr(t, "brief.crux") }, crux.slice(0, 3).map(function(item, index) {
 		var status = item.status ? tr(t, "crux." + item.status, item.status) : null;
 		return React.createElement("div", {
@@ -5938,19 +6185,19 @@ function briefDocument(props) {
 		t,
 		ask,
 		footnote: tr(t, "brief.answer")
-	}), props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === "function" ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
+	}), vm.canResumeInChat ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, p.ask.hitl);
+			props.onResumePendingCase(vm.runPath, vm.pendingHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat"))) : null)), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), next), EvidenceFooter({
 		t,
 		cwd,
 		sessionId: props.sessionId,
 		preferRunHref: props.preferRunHref,
-		runPath,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		runPath: vm.runPath,
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		finalLabel: tr(t, "brief.final"),
 		steps: p.process && p.process.steps
@@ -6201,20 +6448,14 @@ function Cases(props) {
 	var switchingDefault = defaultWsState[0];
 	var setSwitchingDefault = defaultWsState[1];
 	var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === "function");
-	var pickGuardRef = React.useRef({
-		mounted: true,
-		timer: null,
-		seq: 0
-	});
+	var pickActionRef = React.useRef(null);
+	if (!pickActionRef.current) pickActionRef.current = createLatestAction();
+	var mountedRef = React.useRef(true);
 	React.useEffect(function() {
-		var guard = pickGuardRef.current;
-		guard.mounted = true;
+		mountedRef.current = true;
 		return function() {
-			guard.mounted = false;
-			if (guard.timer) {
-				clearTimeout(guard.timer);
-				guard.timer = null;
-			}
+			mountedRef.current = false;
+			if (pickActionRef.current) pickActionRef.current.cancel();
 		};
 	}, []);
 	var retry = function() {
@@ -6333,43 +6574,18 @@ function Cases(props) {
 		disabled: picking.busy || typeof props.pickProject !== "function",
 		onClick: function() {
 			if (picking.busy || typeof props.pickProject !== "function") return;
-			var guard = pickGuardRef.current;
-			var clearTimer = function() {
-				if (guard.timer) {
-					clearTimeout(guard.timer);
-					guard.timer = null;
-				}
-			};
-			guard.seq += 1;
-			var activeSeq = guard.seq;
-			clearTimer();
 			var timeoutMs = typeof props.pickTimeoutMs === "number" && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 1e4;
-			var settled = false;
 			setPicking({
 				busy: true,
 				error: null,
 				canceled: false,
 				workspace: picking.workspace
 			});
-			guard.timer = setTimeout(function() {
-				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-				settled = true;
-				guard.timer = null;
-				setPicking(function(prev) {
-					return {
-						busy: false,
-						error: tr(t, "cases.pickUnavailable"),
-						canceled: false,
-						workspace: prev.workspace
-					};
-				});
-			}, timeoutMs);
-			Promise.resolve().then(function() {
+			pickActionRef.current.run(function() {
 				return props.pickProject();
-			}).then(function(picked) {
-				if (guard.seq === activeSeq) clearTimer();
-				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-				settled = true;
+			}, { timeoutMs }).then(function(res) {
+				if (!mountedRef.current || res.stale) return;
+				var picked = res.value;
 				setPicking(function(prev) {
 					return {
 						busy: false,
@@ -6380,13 +6596,12 @@ function Cases(props) {
 				});
 				if (picked) retry();
 			}).catch(function(error) {
-				if (guard.seq === activeSeq) clearTimer();
-				if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-				settled = true;
+				if (!mountedRef.current) return;
+				var msg = error && error.code === "timeout" ? tr(t, "cases.pickUnavailable") : error && error.message ? error.message : String(error);
 				setPicking(function(prev) {
 					return {
 						busy: false,
-						error: error && error.message ? error.message : String(error),
+						error: msg,
 						canceled: false,
 						workspace: prev.workspace
 					};
@@ -6527,36 +6742,41 @@ function ProcessTab(props) {
 	var detail = useProcess(key);
 	var p = base.data;
 	var d = detail.data;
+	var vm = deriveCaseViewModel({
+		view: base,
+		processDetail: d,
+		missingWorkspace: !cwd && !props.sessionId
+	});
 	var level = p && p.run ? p.run.id : null;
 	var readiness = p && p.readiness && p.readiness.state ? {
 		label: tr(t, "readiness." + p.readiness.state, p.readiness.state),
 		tone: toneForReadiness(p.readiness.state)
 	} : null;
 	var body = null;
-	if (!cwd && !props.sessionId) body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
-	else if (base.loading && !p) body = React.createElement(Skeleton, null);
-	else if (projectionState(base).kind === "run-set") body = React.createElement(RunSetState, {
+	if (vm.status === "no-workspace") body = React.createElement(StateBox, null, tr(t, "brief.noWorkspace"));
+	else if (vm.status === "loading") body = React.createElement(Skeleton, null);
+	else if (vm.status === "run-set") body = React.createElement(RunSetState, {
 		t,
-		workspace: projectionState(base).workspace,
+		workspace: vm.workspace,
 		runSet: cwd
 	});
-	else if (projectionState(base).kind === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
-	else if (!p) body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
-	else if (p.legacy) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
+	else if (vm.status === "no-case") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.noCase")), React.createElement("div", null, tr(t, "brief.noCaseHint")));
+	else if (vm.status === "error") body = React.createElement(StateBox, { error: true }, tr(t, "brief.error"));
+	else if (vm.status === "legacy") body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.legacy")), React.createElement(FinalLink, {
 		cwd,
 		sessionId: props.sessionId,
-		runPath: p.run && p.run.path,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		runPath: vm.runPath,
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
 	else if (detail.loading && !d) body = React.createElement(Skeleton, null);
 	else if (!d) body = React.createElement(StateBox, { error: true }, tr(t, "process.error"));
-	else if (p.readiness && p.readiness.state === "not_ready" && !d) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady")), React.createElement(FinalLink, {
+	else if (vm.status === "not_ready" && !d) body = React.createElement(StateBox, null, React.createElement("div", null, tr(t, "brief.notReady")), React.createElement(FinalLink, {
 		cwd,
 		sessionId: props.sessionId,
-		runPath: p.run && p.run.path,
-		finalExists: Boolean(p.final && p.final.exists === true),
+		runPath: vm.runPath,
+		finalExists: vm.finalExists,
 		openDocument: props.openDocument,
 		label: tr(t, "brief.final")
 	}));
@@ -6614,8 +6834,12 @@ function processDocument(props) {
 		fails
 	});
 	var subagents = collectSubagents(d);
-	var conditions = (Array.isArray(d.conditions) && d.conditions.length ? d.conditions : p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []).filter(Boolean);
-	var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
+	var vm = deriveCaseViewModel({
+		projection: p,
+		processDetail: d
+	});
+	var conditions = vm.conditions;
+	var detailErrors = vm.errors.process;
 	return React.createElement("div", { className: "bsim-doc" }, detailErrors.length ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }

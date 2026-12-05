@@ -31,7 +31,8 @@ no tab label is a literal.
 | `dictionaries-en.mjs` | the en dictionary (merges `dictionaries-en-intake.mjs`); key parity is tested |
 | `dictionaries-en-intake.mjs` | en Executive Concierge intake & read-only handoff strings |
 | `style.mjs` | style tokens and the text/tr/fill helpers |
-| `async-guard.mjs` | the latest-wins/generation controller shared by the async surfaces |
+| `async-guard.mjs` | the latest-wins/generation controller and `createLatestAction` timeout/race guard shared by the async surfaces |
+| `view-model.mjs` | closed 4-state `SessionMode` capability matrix (`blank_intake`, `live_case`, `readonly_viewer`, `readonly_resumable_hitl`) and single `deriveCaseViewModel` |
 | `viewer-tabs.mjs` | cross-tab active mainView tracking (`localStorage`) guarding concurrent read-only viewer sessions |
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
 | `studio-store.mjs` | lazy bounded studio projection (`detail=studio`) cache and focus reload |

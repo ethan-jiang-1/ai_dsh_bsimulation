@@ -2,7 +2,7 @@
 // Session-scoped folder import state + DSH native pickDirectory() -> POST /bizsim/intake/import bridge.
 
 import { React } from '../react.mjs';
-import { bump, createGeneration } from '../async-guard.mjs';
+import { bump, createGeneration, createLatestAction } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { pickDirectoryFromHost } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
@@ -18,8 +18,7 @@ var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
-var pickSeqBySession = {};
-var pickTimers = {};
+var pickActionsBySession = {};
 
 function notifyIntake() {
   var list = intakeListeners.slice();
@@ -47,9 +46,8 @@ export function resetIntakeState() {
   hostDefaultPending = null;
   hostDefaultListeners = [];
   optionalRemote = null;
-  Object.keys(pickTimers).forEach(function (k) { clearTimeout(pickTimers[k]); });
-  pickTimers = {};
-  pickSeqBySession = {};
+  Object.keys(pickActionsBySession).forEach(function (k) { pickActionsBySession[k].cancel(); });
+  pickActionsBySession = {};
 }
 
 export function setHeroLeadActive(sessionId, active) {
@@ -250,44 +248,28 @@ export function importFolderForSession(opts) {
     return Promise.resolve({ ok: false, busy: true });
   }
   var pickKey = sessionId || '__global__';
-  var seq = (pickSeqBySession[pickKey] = (pickSeqBySession[pickKey] || 0) + 1);
-  if (pickTimers[pickKey]) { clearTimeout(pickTimers[pickKey]); delete pickTimers[pickKey]; }
+  if (!pickActionsBySession[pickKey]) pickActionsBySession[pickKey] = createLatestAction();
+  var action = pickActionsBySession[pickKey];
+  var runGen = hostDefaultGeneration.value;
   var timeoutMs = opts && typeof opts.pickTimeoutMs === 'number' && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 10000;
-  var gen = hostDefaultGeneration.value;
   setSessionState(sessionId, { status: 'picking' });
 
-  return new Promise(function (resolve) {
-    var done = false;
-    var pickFinished = false;
-    var isCurrentPick = function () { return gen === hostDefaultGeneration.value && pickSeqBySession[pickKey] === seq; };
-    var clearTimer = function () {
-      if (isCurrentPick() && pickTimers[pickKey]) { clearTimeout(pickTimers[pickKey]); delete pickTimers[pickKey]; }
-    };
-    var finish = function (nextState, payload) {
-      if (done) return;
-      done = true;
-      clearTimer();
-      if (isCurrentPick() && nextState !== undefined) setSessionState(sessionId, nextState);
-      resolve(payload);
-    };
-    pickTimers[pickKey] = setTimeout(function () {
-      if (pickFinished || done || !isCurrentPick()) return;
-      var msg = tr(t, 'intake.err.noPicker');
-      finish({ status: 'error', errorCode: 'no-picker', errorMessage: msg }, { ok: false, code: 'no-picker', error: msg });
-    }, timeoutMs);
-    if (pickTimers[pickKey] && typeof pickTimers[pickKey].unref === 'function') pickTimers[pickKey].unref();
-    pickDirectoryFromHost(ctx).then(function (picked) {
-      if (done || !isCurrentPick()) return resolve({ ok: false, cancelled: true });
-      pickFinished = true;
-      clearTimer();
-      if (!picked || typeof picked !== 'string' || picked.trim() === '') {
-        return finish(null, { ok: false, cancelled: true });
-      }
-      setSessionState(sessionId, { status: 'importing' });
-      if (typeof fetch !== 'function') {
-        var noFetch = { ok: false, code: 'no-fetch', error: 'fetch is unavailable' };
-        return finish({ status: 'error', errorCode: 'no-fetch', errorMessage: noFetch.error }, noFetch);
-      }
+  return action.run(function () {
+    return pickDirectoryFromHost(ctx);
+  }, { timeoutMs: timeoutMs }).then(function (pickRes) {
+    if (pickRes.stale || runGen !== hostDefaultGeneration.value) return { ok: false, cancelled: true };
+    var picked = pickRes.value;
+    if (!picked || typeof picked !== 'string' || picked.trim() === '') {
+      setSessionState(sessionId, null);
+      return { ok: false, cancelled: true };
+    }
+    setSessionState(sessionId, { status: 'importing' });
+    if (typeof fetch !== 'function') {
+      var noFetch = { ok: false, code: 'no-fetch', error: 'fetch is unavailable' };
+      setSessionState(sessionId, { status: 'error', errorCode: 'no-fetch', errorMessage: noFetch.error });
+      return noFetch;
+    }
+    return action.run(function (ctrl) {
       return fetch('/bizsim/intake/import', {
         method: 'POST',
         cache: 'no-store',
@@ -302,27 +284,31 @@ export function importFolderForSession(opts) {
           });
         })
         .then(function (res) {
+          if (!ctrl.isCurrent() || runGen !== hostDefaultGeneration.value) return { ok: false, cancelled: true };
           if (!res.ok) {
             var code = (res.data && res.data.code) || 'ingest-failed';
             var message = (res.data && res.data.error) || ('HTTP ' + res.status);
-            return finish({ status: 'error', errorCode: code, errorMessage: message }, { ok: false, code: code, error: message });
+            setSessionState(sessionId, { status: 'error', errorCode: code, errorMessage: message });
+            return { ok: false, code: code, error: message };
           }
           var data = res.data || {};
-          finish({ status: 'ready', result: data }, { ok: true, result: data });
+          setSessionState(sessionId, { status: 'ready', result: data });
           var manifestRel = typeof data.manifestRel === 'string' ? data.manifestRel : '';
-          if (manifestRel && inputActions && isCurrentPick()) {
+          if (manifestRel && inputActions && ctrl.isCurrent()) {
             var refLine = tr(t, 'intake.importRefPrefix') + ' ' + manifestRel + '\n';
             insertReferenceIntoComposer(inputActions, refLine);
           }
+          return { ok: true, result: data };
         });
-    }).catch(function (err) {
-      if (done || !isCurrentPick()) return resolve({ ok: false, cancelled: true });
-      pickFinished = true;
-      clearTimer();
-      var code = err && err.code === 'no-picker' ? 'no-picker' : 'network';
-      var msg = code === 'no-picker' ? tr(t, 'intake.err.noPicker') : (err && err.message ? err.message : String(err));
-      finish({ status: 'error', errorCode: code, errorMessage: msg }, { ok: false, code: code, error: msg });
+    }, { timeoutMs: 0 }).then(function (importRes) {
+      return importRes.stale ? { ok: false, cancelled: true } : importRes.value;
     });
+  }).catch(function (err) {
+    if (runGen !== hostDefaultGeneration.value) return { ok: false, cancelled: true };
+    var code = (err && (err.code === 'no-picker' || err.code === 'timeout')) ? 'no-picker' : 'network';
+    var msg = code === 'no-picker' ? tr(t, 'intake.err.noPicker') : (err && err.message ? err.message : String(err));
+    setSessionState(sessionId, { status: 'error', errorCode: code, errorMessage: msg });
+    return { ok: false, code: code, error: msg };
   });
 }
 

@@ -1,6 +1,7 @@
 // Client module: surfaces/cases.js.
 
 import { React } from '../react.mjs';
+import { createLatestAction } from '../async-guard.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
 import { RunSetState, projectionState, useDefaultWorkspaceName } from '../helpers.mjs';
@@ -142,13 +143,14 @@ export function Cases(props) {
   var switchingDefault = defaultWsState[0];
   var setSwitchingDefault = defaultWsState[1];
   var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === 'function');
-  var pickGuardRef = React.useRef({ mounted: true, timer: null, seq: 0 });
+  var pickActionRef = React.useRef(null);
+  if (!pickActionRef.current) pickActionRef.current = createLatestAction();
+  var mountedRef = React.useRef(true);
   React.useEffect(function () {
-    var guard = pickGuardRef.current;
-    guard.mounted = true;
+    mountedRef.current = true;
     return function () {
-      guard.mounted = false;
-      if (guard.timer) { clearTimeout(guard.timer); guard.timer = null; }
+      mountedRef.current = false;
+      if (pickActionRef.current) pickActionRef.current.cancel();
     };
   }, []);
   var retry = function () { setRefresh(refresh + 1); };
@@ -232,32 +234,22 @@ export function Cases(props) {
           disabled: picking.busy || typeof props.pickProject !== 'function',
           onClick: function () {
             if (picking.busy || typeof props.pickProject !== 'function') return;
-            var guard = pickGuardRef.current;
-            var clearTimer = function () { if (guard.timer) { clearTimeout(guard.timer); guard.timer = null; } };
-            guard.seq += 1;
-            var activeSeq = guard.seq;
-            clearTimer();
             var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 10000;
-            var settled = false;
             setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
-            guard.timer = setTimeout(function () {
-              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-              settled = true;
-              guard.timer = null;
-              setPicking(function (prev) { return { busy: false, error: tr(t, 'cases.pickUnavailable'), canceled: false, workspace: prev.workspace }; });
-            }, timeoutMs);
-            Promise.resolve().then(function () { return props.pickProject(); }).then(function (picked) {
-              if (guard.seq === activeSeq) clearTimer();
-              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-              settled = true;
+            pickActionRef.current.run(function () {
+              return props.pickProject();
+            }, { timeoutMs: timeoutMs }).then(function (res) {
+              if (!mountedRef.current || res.stale) return;
+              var picked = res.value;
               setPicking(function (prev) { return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace }; });
               if (picked) retry();
             }).catch(function (error) {
-              if (guard.seq === activeSeq) clearTimer();
-              if (settled || !guard.mounted || guard.seq !== activeSeq) return;
-              settled = true;
+              if (!mountedRef.current) return;
+              var msg = error && error.code === 'timeout'
+                ? tr(t, 'cases.pickUnavailable')
+                : (error && error.message ? error.message : String(error));
               setPicking(function (prev) {
-                return { busy: false, error: error && error.message ? error.message : String(error), canceled: false, workspace: prev.workspace };
+                return { busy: false, error: msg, canceled: false, workspace: prev.workspace };
               });
             });
           },

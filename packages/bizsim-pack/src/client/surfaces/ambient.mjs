@@ -2,7 +2,8 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
-import { BizSimMark, hasResumablePendingHitl, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { deriveCaseViewModel } from '../view-model.mjs';
 import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
@@ -52,10 +53,7 @@ function useSessionCwd(props) {
 }
 
 function shouldAutoOpen(p, view) {
-  if (!p || (view && view.failure)) return false;
-  var state = p.readiness && p.readiness.state;
-  if (state === 'ready' || state === 'ready_with_gaps') return true;
-  return Boolean(p.ask && p.ask.hitl && p.ask.hitl.type);
+  return deriveCaseViewModel({ view: view, projection: p }).shouldAutoOpen;
 }
 
 function useOneShotAutoOpen(sessionId, view, sidebarRight) {
@@ -100,18 +98,16 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 }
 
 function callSummaryTag(t, p) {
-  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
-  var canShowCall = !(p && p.legacy) && (state === 'ready' || state === 'ready_with_gaps');
-  var call = p && p.brief && p.brief.call ? p.brief.call : null;
-  if (canShowCall && call && call.recommendation) {
+  var vm = deriveCaseViewModel({ projection: p });
+  if (vm.recommendation) {
     return {
-      label: tr(t, 'recommendation.' + call.recommendation, call.recommendation),
-      tone: toneForRecommendation(call.recommendation),
+      label: tr(t, 'recommendation.' + vm.recommendation, vm.recommendation),
+      tone: toneForRecommendation(vm.recommendation),
     };
   }
   return {
-    label: tr(t, 'readiness.' + state, state),
-    tone: toneForReadiness(state),
+    label: tr(t, 'readiness.' + vm.readinessState, vm.readinessState),
+    tone: toneForReadiness(vm.readinessState),
   };
 }
 
@@ -189,10 +185,16 @@ export function CaseProgressDock(props) {
   var setCollapsed = collapsedState[1];
   if (decisionActive || !isBizSimView(view, props)) return null;
   var p = view.data;
-  var isBlankViewer = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-  if (isBlankViewer) {
-    var resumableHitl = hasResumablePendingHitl(p);
-    var pendingHitlLabel = resumableHitl ? tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) : null;
+  var vm = deriveCaseViewModel({
+    view: view,
+    projection: p,
+    session: props.session || hookSession,
+    cwd: cwd,
+    onResumePendingCase: props.onResumePendingCase,
+  });
+  if (vm.capabilities.readonly) {
+    var resumableHitl = vm.capabilities.canResumePendingHitl;
+    var pendingHitlLabel = resumableHitl && vm.pendingHitl ? tr(t, 'hitl.' + vm.pendingHitl.type, vm.pendingHitl.type) : null;
     return React.createElement('div', { className: 'bsim-dock bsim-dock--readonly' },
       React.createElement('div', { className: 'bsim-dock-head' },
         React.createElement('span', { className: 'bsim-dock-title bsim-dock-title--nowrap' },
@@ -201,10 +203,10 @@ export function CaseProgressDock(props) {
           pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
           React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title')))),
         React.createElement('div', { className: 'bsim-dock-actions' },
-          resumableHitl && typeof props.onResumePendingCase === 'function'
+          vm.canResumeInChat
             ? React.createElement(DshButton, {
               variant: 'primary', size: 'sm',
-              onClick: function () { props.onResumePendingCase(p.run.path, p.ask.hitl); },
+              onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
             }, tr(t, 'viewer.resumePendingInChat'))
             : null,
           props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
@@ -213,7 +215,7 @@ export function CaseProgressDock(props) {
               onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
             }, tr(t, 'ambient.openBrief'))
             : null,
-          !p.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+          !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
             ? React.createElement(DshButton, {
               variant: 'ghost', size: 'sm',
               onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
@@ -221,7 +223,7 @@ export function CaseProgressDock(props) {
             : null,
           typeof props.onNewSimulation === 'function'
             ? React.createElement(DshButton, {
-              variant: resumableHitl && typeof props.onResumePendingCase === 'function' ? 'ghost' : 'primary', size: 'sm',
+              variant: vm.canResumeInChat ? 'ghost' : 'primary', size: 'sm',
               onClick: function () { props.onNewSimulation(); },
             }, tr(t, 'ambient.startNewSim'))
             : null)),

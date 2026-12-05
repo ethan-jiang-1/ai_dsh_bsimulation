@@ -605,12 +605,13 @@ test('every cockpit panel has the no-case branch wired', () => {
   // cockpit projection panels consult the classifier; the classifier itself is tested above.
   const source = fs.readFileSync(BUNDLE, 'utf8');
   const panels = ['function Brief(props)', 'function DecisionView(props)', 'function ProcessTab(props)', 'function CaseDetailPane(props)'];
+  assert.match(source, /function deriveCaseViewModel[\s\S]*?projectionState\(/, 'deriveCaseViewModel must consult projectionState');
   for (const panel of panels) {
     const start = source.indexOf(panel);
     assert.ok(start >= 0, `missing ${panel}`);
     const nextFn = source.indexOf('\nfunction ', start + 10);
     const body = source.slice(start, nextFn >= 0 ? nextFn : undefined);
-    assert.match(body, /projectionState\(/, `${panel} does not consult projectionState`);
+    assert.match(body, /(?:projectionState|deriveCaseViewModel)\(/, `${panel} does not consult projectionState/deriveCaseViewModel`);
     assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
     assert.match(body, /run-set/, `${panel} has no run-set branch: a session opened on the case directory reads as empty`);
   }

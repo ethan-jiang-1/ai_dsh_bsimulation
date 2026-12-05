@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Forty-seven `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Forty-eight `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -36,6 +36,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.mjs` formula isomorphism, and Decision Studio components |
 | `cockpit-surface-parity.spec.mjs` | cross-surface real-React parity oracle over 10 canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
 | `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
+| `cockpit-view-model.spec.mjs` | closed 4-state `SessionMode` capability matrix, single `deriveCaseViewModel`, and `createLatestAction` latest-wins/timeout/fault paths |
 | `data-card.spec.mjs` | every card table carries the ten per-fact columns |
 | `defensive-coverage.spec.mjs` | host, CLI, and client fail-closed guards reject malformed inputs and degraded filesystem states |
 | `distribution-contract.spec.mjs` | guide 68 names the six distribution axes with an owner each |

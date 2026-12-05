@@ -489,6 +489,10 @@
       "lane": "spec",
       "tests": 11
     },
+    "tests/contracts/cockpit-view-model.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
+    },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",
       "tests": 4

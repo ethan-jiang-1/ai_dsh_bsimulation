@@ -2,7 +2,8 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, hasResumablePendingHitl, localeOf, nextStepLabel, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { deriveCaseViewModel } from '../view-model.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { useStudio } from '../studio-store.mjs';
@@ -134,10 +135,18 @@ export function decisionDocument(props) {
   var cwd = props.cwd;
   var b = p.brief || {};
   var call = b.call || {};
-  var ask = askWithRecorded(b, p);
-  var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
-  var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
-  var runPath = p.run ? p.run.path : null;
+  var vm = deriveCaseViewModel({
+    projection: p,
+    allowImplicitReadiness: true,
+    studioDetail: studio,
+    studioError: props.studioError,
+    readonly: props.readonly,
+    onResumePendingCase: props.onResumePendingCase,
+  });
+  var ask = vm.ask;
+  var recommendation = vm.recommendation ? tr(t, 'recommendation.' + vm.recommendation, vm.recommendation) : null;
+  var confidence = vm.confidence ? tr(t, 'confidence.' + vm.confidence, vm.confidence) : null;
+  var runPath = vm.runPath;
   var asOf = p.run ? p.run.as_of : null;
   var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
   var basisMap = indexById(studio.basis && studio.basis.items);
@@ -161,27 +170,27 @@ export function decisionDocument(props) {
   var canChat = typeof props.openView === 'function';
 
   return React.createElement(DshHoverCardGroup, { className: 'bsim-studio' },
-    p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.degraded')) : null,
-    props.studioError ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.loadError')) : null,
-    Array.isArray(studio.errors) && studio.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.partialError') + studio.errors.join('; ')) : null,
+    vm.degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.degraded')) : null,
+    vm.errors.studioLoad ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.loadError')) : null,
+    vm.errors.studio.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.partialError') + vm.errors.studio.join('; ')) : null,
     React.createElement('div', { className: 'bsim-studio-topbar' },
       React.createElement('div', { className: 'bsim-studio-titlewrap' },
         React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run && p.run.id, '')),
         React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
       React.createElement('div', { className: 'bsim-studio-actions' },
-        React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }),
+        React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }),
         canChat ? React.createElement(DshButton, {
           type: 'button',
           variant: 'primary',
           size: 'sm',
           onClick: function () { props.openView('chat', ''); },
         }, tr(t, 'studio.backToChat')) : null,
-        props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+        vm.canResumeInChat
           ? React.createElement(DshButton, {
             type: 'button',
             variant: 'primary',
             size: 'sm',
-            onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+            onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
           }, tr(t, 'viewer.resumePendingInChat'))
           : null)),
     React.createElement('section', { className: 'bsim-studio-hero' + heroTone },
@@ -276,12 +285,12 @@ export function decisionDocument(props) {
           size: 'sm',
           onClick: function () { props.openView('chat', ''); },
         }, tr(t, 'studio.backToChat')) : null,
-        props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function'
+        vm.canResumeInChat
           ? React.createElement(DshButton, {
             type: 'button',
             variant: 'primary',
             size: 'sm',
-            onClick: function () { props.onResumePendingCase(runPath, p.ask.hitl); },
+            onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
           }, tr(t, 'viewer.resumePendingInChat'))
           : null)),
     React.createElement('section', { className: 'bsim-card bsim-card--plain' },
@@ -304,34 +313,41 @@ export function DecisionView(props) {
   var key = cwdKey(props, cwd);
   var view = useProjection(key);
   var studioView = useStudio(key);
-  var sessionBlank = props.useSessions
+  var sessionObj = props.useSessions
     ? props.useSessions(function (state) {
-      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-      return Boolean(session && session.blank === true);
+      return state && state.byId ? state.byId[props.sessionId] : undefined;
     })
-    : false;
-  var isBlankViewer = Boolean((props.session && props.session.blank === true) || sessionBlank);
+    : undefined;
   React.useEffect(function () { return props.embedded ? undefined : retainDecisionView(); }, [props.embedded]);
   var p = view.data;
+  var vm = deriveCaseViewModel({
+    view: view,
+    session: props.session || sessionObj,
+    cwd: cwd,
+    missingWorkspace: !cwd && !props.sessionId,
+    inputActions: props.inputActions,
+    onResumePendingCase: props.onResumePendingCase,
+  });
+  var isBlankViewer = vm.capabilities.readonly;
   var body = null;
-  var runPath = p && p.run ? p.run.path : null;
-  if (!cwd && !props.sessionId) {
+  var runPath = vm.runPath;
+  if (vm.status === 'no-workspace') {
     body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-  } else if (view.loading && !p) {
+  } else if (vm.status === 'loading') {
     body = React.createElement(Skeleton, null);
-  } else if (projectionState(view).kind === 'run-set') {
-    body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
-  } else if (projectionState(view).kind === 'no-case') {
+  } else if (vm.status === 'run-set') {
+    body = React.createElement(RunSetState, { t: t, workspace: vm.workspace, runSet: cwd });
+  } else if (vm.status === 'no-case') {
     body = React.createElement(StateBox, null,
       React.createElement('div', null, tr(t, 'brief.noCase')),
       React.createElement('div', null, tr(t, 'brief.noCaseHint')));
-  } else if (!p) {
+  } else if (vm.status === 'error') {
     body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
-  } else if (p.legacy) {
+  } else if (vm.status === 'legacy') {
     body = React.createElement(StateBox, null,
       React.createElement('div', null, tr(t, 'brief.legacy')),
-      React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
-  } else if (!p.readiness || p.readiness.state === 'not_ready') {
+      React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+  } else if (vm.status === 'not_ready') {
     body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView, onResumePendingCase: props.onResumePendingCase });
   } else {
     body = decisionDocument({

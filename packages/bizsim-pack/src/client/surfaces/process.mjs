@@ -2,7 +2,8 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshStateDot } from '../dsh-primitives.mjs';
-import { RunSetState, confidenceDisplay, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
+import { RunSetState, confidenceDisplay, localeOf, relativeTime, toneForReadiness } from '../helpers.mjs';
+import { deriveCaseViewModel } from '../view-model.mjs';
 import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
@@ -33,35 +34,36 @@ export function ProcessTab(props) {
       var detail = useProcess(key);
       var p = base.data;
       var d = detail.data;
+      var vm = deriveCaseViewModel({ view: base, processDetail: d, missingWorkspace: !cwd && !props.sessionId });
       var level = p && p.run ? p.run.id : null;
       var readiness = p && p.readiness && p.readiness.state
         ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
         : null;
       var body = null;
-      if (!cwd && !props.sessionId) {
+      if (vm.status === 'no-workspace') {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-      } else if (base.loading && !p) {
+      } else if (vm.status === 'loading') {
         body = React.createElement(Skeleton, null);
-      } else if (projectionState(base).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace, runSet: cwd });
-      } else if (projectionState(base).kind === 'no-case') {
+      } else if (vm.status === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: vm.workspace, runSet: cwd });
+      } else if (vm.status === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
           React.createElement('div', null, tr(t, 'brief.noCaseHint')));
-      } else if (!p) {
+      } else if (vm.status === 'error') {
         body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
-      } else if (p.legacy) {
+      } else if (vm.status === 'legacy') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: vm.runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error'));
-      } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
+      } else if (vm.status === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: p.run && p.run.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: vm.runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else {
         body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale, openDocument: props.openDocument, openResource: props.openResource });
       }
@@ -103,11 +105,9 @@ export function ProcessTab(props) {
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
       var subagents = collectSubagents(d);
-      var rawConditions = Array.isArray(d.conditions) && d.conditions.length
-        ? d.conditions
-        : (p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []);
-      var conditions = rawConditions.filter(Boolean);
-      var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
+      var vm = deriveCaseViewModel({ projection: p, processDetail: d });
+      var conditions = vm.conditions;
+      var detailErrors = vm.errors.process;
       return React.createElement('div', { className: 'bsim-doc' },
         detailErrors.length
           ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } },

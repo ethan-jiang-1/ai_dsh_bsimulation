@@ -3,6 +3,7 @@
 import { onStoreReset } from '../store.mjs';
 import { fill, tr } from '../style.mjs';
 import { blankWorkspaceMembers, currentTabViewer, setTabActiveViewer, trackTabMainView } from '../viewer-tabs.mjs';
+import { deriveSessionMode, sessionCapabilities } from '../view-model.mjs';
 
 var viewSessions = {};
 var composerBlockSyncers = [];
@@ -214,12 +215,8 @@ export function installViewerReuseGuard(ctx) {
   };
 }
 
-function isRunBoundWorkingDir(workingDirectory, cwd) {
-  return typeof workingDirectory === 'string' && workingDirectory !== '' && Boolean(cwd) && workingDirectory !== cwd;
-}
-
 /**
- * Lock DSH's native composer on any blank case viewer (`blank === true` and
+ * Lock DSH's native composer on any readonly viewer session (`blank === true` and
  * viewed/bound to a case working directory) via `conversation.blocks`, and
  * release the lock once the session turns non-blank, resets, or unmounts.
  */
@@ -240,8 +237,8 @@ export function installReadOnlyViewerComposerLock(ctx, t) {
         var id = ids[i];
         var summary = byId[id];
         if (!summary || summary.blank !== true || summary.archived) continue;
-        var wd = summary.projectionValues && summary.projectionValues.workingDirectory;
-        if (viewSessions[id] || isRunBoundWorkingDir(wd, summary.cwd)) {
+        var mode = deriveSessionMode({ session: summary, isViewed: Boolean(viewSessions[id]) });
+        if (sessionCapabilities(mode).lockComposer) {
           shouldBlock[id] = true;
         }
       }

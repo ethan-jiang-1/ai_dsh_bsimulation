@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to: "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+x-schema-rev: 4

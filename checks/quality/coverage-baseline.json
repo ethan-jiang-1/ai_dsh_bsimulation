@@ -435,6 +435,9 @@
       "packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs": {
         "maxUncovered": 6
       },
+      "packages/bizsim-pack/src/client/view-model.mjs": {
+        "maxUncovered": 1
+      },
       "packages/bizsim-pack/src/client/viewer-tabs.mjs": {
         "maxUncovered": 5
       },

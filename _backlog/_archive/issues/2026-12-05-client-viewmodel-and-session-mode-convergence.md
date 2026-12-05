@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:6c7bdcc9-3bc3-415a-8761-e2eac9e69d9c
+review_note: AC1: packages/bizsim-pack/src/client/view-model.mjs + packages/bizsim-pack/src/client/README.md + checks/quality/coverage-baseline.json PASS; AC2: packages/bizsim-pack/src/client/surfaces/{brief,decision-studio,process,ambient,viewer-lock}.mjs + tests/contracts/cockpit-surface-parity.spec.mjs PASS; AC3: packages/bizsim-pack/src/client/async-guard.mjs + packages/bizsim-pack/src/client/surfaces/{cases,intake-actions}.mjs PASS; AC4: tests/contracts/cockpit-view-model.spec.mjs + checks/mutants/run.mjs (M60/M61) PASS; AC5: packages/bizsim-pack/client/client.js + pnpm test:client:whole + pnpm test:page + pnpm openspec:check + pnpm verify:fast PASS
 ---
 
 # Issue: 收口客户端单一视图模型、SessionMode 能力矩阵与标准异步原语
 
 ## 问题与期望结果
 
-[2026-12-05-ui-ux-regression-prevention](../research/2026-12-05-ui-ux-regression-prevention/README.md) 表明，Wave 3 45 张 UI/UX 缺陷中有约 **67%（F2 13 张 + F3 8 张 + F4 5 张 + F5 4 张）** 来自客户端三处结构分散：
+[2026-12-05-ui-ux-regression-prevention](../../research/2026-12-05-ui-ux-regression-prevention/README.md) 表明，Wave 3 45 张 UI/UX 缺陷中有约 **67%（F2 13 张 + F3 8 张 + F4 5 张 + F5 4 张）** 来自客户端三处结构分散：
 
 1. **多面各自解读投影真值**：`brief.mjs`、`decision-studio.mjs`、`process.mjs`、`ambient.mjs` 各自独立读取 `projection` / `processDetail` / `studioDetail` 的 `errors`、`conditions`、`readiness`、`ask.hitl`，造成修一处漏五处、推荐标签泄露与错乱状态优先级。
 2. **分散的 `session.blank` / `readonly` 判断**：诱发 `BUG-549 → 562 → 591 + 592` 二阶补丁链，只读查看器能力边界未收口到一张状态能力表。
@@ -51,3 +55,7 @@ type: Task
 - why_this_many: 客户端视图模型、`SessionMode` 能力矩阵与标准异步原语同属客户端结构收口，均在 `packages/bizsim-pack/src/client/` 内以契约等价方式原子落地。
 - not_split_because: `view-model.mjs` 与其唯一消费者改造及变异体校验同属同一架构收敛闭环。
 - landing_order: 1. client-viewmodel-and-session-mode-convergence
+
+## 落地关联
+
+- change: `client-viewmodel-and-session-mode-convergence` (archived 2026-12-05)

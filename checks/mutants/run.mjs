@@ -566,6 +566,22 @@ export const MUTANTS = [
     to: `      state.blockParts.push('\\n');`,
     suite: 'tests/lib/run/ingest.spec.mjs',
   },
+  {
+    id: 'M60',
+    name: 'view-model sessionCapabilities drops resumable HITL handoff on readonly_resumable_hitl',
+    file: 'packages/bizsim-pack/src/client/view-model.mjs',
+    from: `  readonly_resumable_hitl: Object.freeze({\n    mode: 'readonly_resumable_hitl',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: true,`,
+    to: `  readonly_resumable_hitl: Object.freeze({\n    mode: 'readonly_resumable_hitl',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: false,`,
+    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+  },
+  {
+    id: 'M61',
+    name: 'view-model deriveCaseViewModel leaks recommendation on not_ready and legacy runs',
+    file: 'packages/bizsim-pack/src/client/view-model.mjs',
+    from: `  var canShowRecommendation = Boolean(\n    proj && !proj.legacy && (hasReadiness\n      ? (readinessState === 'ready' || readinessState === 'ready_with_gaps')\n      : Boolean(opts.allowImplicitReadiness)),\n  );`,
+    to: `  var canShowRecommendation = Boolean(proj);`,
+    suite: 'tests/contracts/cockpit-view-model.spec.mjs',
+  },
 ];
 
 function git(args) {
