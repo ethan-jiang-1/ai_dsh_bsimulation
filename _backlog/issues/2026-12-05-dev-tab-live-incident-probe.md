@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-05
 type: Task
 ---
@@ -18,23 +18,30 @@ type: Task
 
 本仓已有较强的**事后离线/BizSim 域**可观测能力，但缺少**活态 dev GUI + 浏览器即时现场**的一键对齐工具（见 [`docs/engineering/dev-environment.md`](../../docs/engineering/dev-environment.md#troubleshooting-with-dsh-native-tools-and-bizsim-probes) 与 [`probes/README.md`](../../probes/README.md)）：
 - **已有**：
-  - [`packages/bizsim-pack/src/host/trace-log.mjs`](../../packages/bizsim-pack/src/host/trace-log.mjs) 通过 `ctx.logger` exporter 写脱敏旋转日志 `bizsim-host.jsonl`（但仅过滤 `bizsim:*` 事件，不记录 DSH 其他子系统如 session lock / HTTP 路由的 `WARN`/`ERROR`）。
+  - [`packages/bizsim-pack/src/host/trace-log.mjs`](../../packages/bizsim-pack/src/host/trace-log.mjs) 通过 `ctx.logger` exporter 写脱敏旋转日志 `bizsim-host.jsonl`（已记录 `bizsim:*` 与宿主全局 Cordis `warn`/`error` 事件，此前仅缺少与实时进程/锁现场的聚合探针）。
   - [`probes/analyze/trajectory.mjs`](../../probes/analyze/trajectory.mjs)（`pnpm probe:trajectory`）支持 `--run` 与 `/export` `--zip` 的离线多角色轨迹、smells 与 Cockpit 一致性诊断。
   - [`probes/e2e/`](../../probes/e2e/README.md) 包含 `dsh-page.mjs`、`session.mjs`、`dom-replay.mjs` 等自动化浏览器测试脚本，用于主动驱动或离线回放，并非用于读回人类开发者当前手开 Tab 刚刚发生的现场。
 - **缺口**：
   - 缺少一个**零侵入、1 秒执行**的活态现场探针（对照 `runtime/gui.state` + 真实监听进程 + `session.lock` 争抢 + 最近 host/startup 日志窗口）。
   - 浏览器侧 DSH 原生提示（如 `error.sessionInUse` 弹窗）与非 `/bizsim/*` 的前端请求失败目前无 dev-only 黑匣子落盘，人工切换 Tab 提问时只能靠截图或打开 DevTools 复述。
 
-## 未决问题
+## 未决问题（已定案）
 
-1. **层 A 是否足够先单独做**：纯只读 `probes/` 现场探针零风险、不碰前端/overlay，是否先只立项层 A，观察是否还需要层 B（浏览器侧黑匣子）？
-2. **层 B 与 `R-040` / `R-002` / `P6` 边界确认**：
-   - 本仓 [`openspec/rejected/cockpit.md`](../../openspec/rejected/cockpit.md#r-040) 明确禁止在 Cockpit 产品客户端中使用 `MutationObserver` 与接管 `document.title`；若层 B 仅作为 `tools/dev/` 下的**可选 dev-only overlay**（类似 `tools/dev/overlays/dev-fullaccess.yml`，从不打入 `packages/bizsim-pack/` 与发布 tarball，且遵守 `tools/dev/README.md` P6「带 overlay 的运行不作产品证据」），是否可接受其使用有限作用域的 DOM 监听与 `[dev:<port>]` 标题前缀，或干脆在层 B 中舍弃 `MutationObserver` / 改用仅拦截 `fetch` + `window.error` + Host Cordis `WARN`/`ERROR`？
-3. **脚本入口命名与面归属**：层 A 作为只读诊断工具应放 `probes/analyze/` 还是 `probes/session/`（对应 [`docs/engineering/surfaces.md`](../../docs/engineering/surfaces.md) `show` 面），`package.json` 暴露何种 `probe:*` 脚本名？
+1. **仅落地层 A（纯只读现场快照探针）**：先立项并落地纯只读 `probes/analyze/` 一键现场探针，暂不引入层 B（浏览器侧黑匣子 overlay）；结合 `packages/bizsim-pack/src/host/trace-log.mjs` 已落盘的全局 `warn`/`error`，后续若仍存在层 A 无法还原的纯浏览器端事故再单独立卡。
+2. **层 B 边界结论**：本卡不实施层 B，严格遵守 `R-040`、`R-002`、`R-003` 与 `P6`，零触碰 `packages/bizsim-pack/` 与前端 DOM。
+3. **入口与面归属**：探针作为 `show` 面只读分析工具置于 `probes/analyze/`，复用 `tools/dev/lib/dev-instance.mjs`，在 `package.json` 暴露 `pnpm probe:dev-incident`。
+
+## Change map
+
+- change_count: 1
+- changes: `dev-live-incident-probe`
+- why_this_many: single cohesive Layer-A read-only diagnostic probe reusing `tools/dev/lib/dev-instance.mjs`, plus docs and policy tests.
+- not_split_because: one self-contained `probes/analyze/` entry with its CLI contract, docs, and policy tests.
+- landing_order: 1/1 (depends on archived `2026-12-05-dev-single-instance-and-lock-contention` for `tools/dev/lib/dev-instance.mjs`)
 
 ## 下一步
 
-- 暂不改动代码，先保留在 backlog；下次需要排查多实例/锁/live Tab 现场或决定引入跨仓 dev 诊断标准件时，先拍板「仅做层 A」还是「层 A + 受约束层 B」，再补全 `## Change map` 与细化方案转 `待落地`。
+- 已定性为仅落地层 A，按 `dev-live-incident-probe` 变更推进实施、验证与归档。
 
 ## 方案与取舍
 
@@ -51,4 +58,8 @@ type: Task
 
 - **AC1（层 A：工作区实例与幽灵进程识别）**：在包含 `runtime/gui.state` 与隔离 temp `DSH_HOME` 的测试夹具中，探针 `--json` 能准确对比账本实例与该 `DSH_HOME` 下真实活进程，标出幽灵进程，且绝不抓入 `~/.dsh` 或 `:3080`。
 - **AC2（层 A：`session.lock` 冲突定位与脱敏日志聚合）**：当隔离 home 内存在 `sessions/<id>/session.lock` 被异源 PID 持有时，探针输出明确标红/标记锁冲突及持锁 PID、对应端口与最近日志时间窗；当 `lsof` 不可用时显式降级说明原因而非谎报无锁。
-- **AC3（层 B 若采纳：零污染与可隔离关闭）**：若实施 dev-only 黑匣子，须保证不增 `packages/bizsim-pack` 任何文件与 `pnpm verify` 产物差异，所有记录 token/密钥经脱敏后仅落入 `runtime/harness-home/logs/`，未挂载 overlay 时探针平滑降级不报错。
+- **AC3（只读零污染与脱敏降级）**：探针纯只读不写入 `DSH_HOME` / `runtime/gui.state`，不修改 `packages/bizsim-pack/` 任何文件；输出中对 `GUI_URL` token、`Bearer`、`sk-*`、`API_KEY` 等敏感凭据全量脱敏；空 home / 缺日志 / 缺 `gui.state` 时平滑返回不崩溃，`pnpm verify:fast` 与新增策略单测全绿。
+
+## 落地关联
+
+- change: `dev-live-incident-probe` (proposed)
