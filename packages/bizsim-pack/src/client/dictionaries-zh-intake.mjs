@@ -36,4 +36,8 @@ export var ZH_INTAKE = {
   'ambient.readonlyTag': '只读查看历史案件',
   'ambient.readonlyHint': '右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」',
   'ambient.startNewSim': '开启全新商业推演',
+  'ambient.openStudio': '决策工作台',
+  'md.code.copy': '复制代码',
+  'md.code.copied': '已复制',
+  'md.footnotes': '脚注',
 };

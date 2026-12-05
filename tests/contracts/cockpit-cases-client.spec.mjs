@@ -1369,4 +1369,144 @@ test('BUG-563: blankWorkspaceMembers excludes external retainedBy.mainView and o
   }
 });
 
+test('BUG-548: CaseDetailPane evidence button opens case session and previews document when sidebarRight surface is unmounted', async () => {
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  setReact(runtime.React);
+  resetStore();
+  let mountedSid = null;
+  const mountListeners = [];
+  const openedResources = [];
+  const openedSessions = [];
+  globalThis.fetch = async (url, init) => {
+    const target = String(url);
+    if (target.includes('/bizsim/cases')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-doc-548',
+              isRun: true,
+              slug: 'case-doc-548',
+              question: 'Should we expand?',
+              phase: 'reviewed',
+              status: 'active',
+              updatedAt: '2026-12-05T00:00:00Z',
+              ready: 'ready',
+              session: 'linked',
+              sessionId: 'sess-doc-548',
+              pending: null,
+              error: null,
+            }],
+          }],
+        }),
+      };
+    }
+    if (target.includes('/bizsim/projection')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-doc-548', path: '/ws/runs/case-doc-548', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+          readiness: { state: 'ready', missing: [], errors: [] },
+          brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, crux: [], gaps: [], ask: { question: 'Go?', options: [] }, against: {} },
+          process: { level: 'standard', steps: [{ id: 'basis', state: 'ran' }, { id: 'scenarios', state: 'ran' }] },
+          final: { exists: false },
+          errors: [],
+          missing: [],
+        }),
+      };
+    }
+    if (target.includes('/bizsim/session/enter') && init?.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-doc-548', retired: [] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const regs = [];
+    const uiWorkspace = {
+      openSession: (sid) => {
+        openedSessions.push(sid);
+        setTimeout(() => {
+          mountedSid = sid;
+          mountListeners.slice().forEach((fn) => fn());
+        }, 0);
+      },
+      openWorkspace: async () => 'x',
+    };
+    const sidebarRight = {
+      mounted: {
+        getSnapshot: () => mountedSid,
+        subscribe: (fn) => { mountListeners.push(fn); return () => {}; },
+      },
+      openTab: () => {},
+      openResource: (address, opts) => {
+        if (!mountedSid) throw new Error('sidebarRight: no session surface is mounted');
+        openedResources.push({ address, opts });
+      },
+    };
+    exported.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: {
+        create: async () => 'sess-new-548',
+        list: { getSnapshot: () => ({ ids: ['sess-doc-548'], byId: { 'sess-doc-548': { id: 'sess-doc-548', blank: false, cwd: '/ws' } } }), subscribe: () => () => {} },
+      },
+      workspaces: {
+        list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws', sessionIds: ['sess-doc-548'] }], archivedSessionIds: [], phase: 'ready', state: 'idle' }), subscribe: () => () => {} },
+      },
+      get: (name) => (name === 'uiWorkspace' ? uiWorkspace : name === 'sidebarRight' ? sidebarRight : undefined),
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight,
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+    const casesReg = regs.find((r) => r.name === 'main' && r.key === 'dsh-bizsim-cases');
+    assert.ok(casesReg);
+    const findDeep = (node, pred) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) {
+        for (const item of node) { const hit = findDeep(item, pred); if (hit) return hit; }
+        return null;
+      }
+      if (pred(node)) return node;
+      return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+    };
+    const outerCases = await settle(runtime, casesReg.component, { sessionId: 's0', t: (k) => k });
+    const casesNode = findDeep(outerCases, (n) => n && n.type && n.type.name === 'Cases') || { type: casesReg.component, props: outerCases.props };
+    const listTree = await settle(runtime, casesNode.type, casesNode.props);
+    const rowEl = findDeep(listTree, (n) => n && n.props && typeof n.props.onSelect === 'function');
+    assert.ok(rowEl, 'Cases renders selectable row');
+    rowEl.props.onSelect('/ws/runs/case-doc-548');
+    const selTree = await settle(runtime, casesNode.type, casesNode.props);
+    const detailNode = findDeep(selTree, (n) => n && n.type && n.type.name === 'CaseDetailPane');
+    assert.ok(detailNode, 'Cases mounts CaseDetailPane');
+    const expandTree = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expandTree);
+      if (typeof node.type === 'function') {
+        const kids = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
+        return expandTree(node.type({ ...(node.props ?? {}), children: kids }));
+      }
+      return { ...node, kids: (node.kids ?? []).map(expandTree) };
+    };
+    const detailTree = expandTree(await settle(runtime, detailNode.type, detailNode.props));
+    const basisBtn = findDeep(detailTree, (n) => n && (n.type === 'button' || n.type === 'dsh-btn') && JSON.stringify(n.kids || n.props?.children || '').includes('doc.basis'));
+    assert.ok(basisBtn, 'CaseDetailPane renders doc.basis evidence button');
+    basisBtn.props.onClick();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(openedSessions.length, 1, 'clicking evidence button while unmounted opens the case session');
+    assert.equal(openedResources.length, 1, 'evidence document opens once session surface mounts');
+    assert.match(openedResources[0].address, /basis\/BASIS\.md$/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
 

@@ -8,10 +8,12 @@ import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
 import { Brief } from './brief.mjs';
+import { DecisionView } from './decision-studio.mjs';
 import { ProcessTab } from './process.mjs';
 import { SettingsTab } from './settings.mjs';
 
-var HUB_SECTIONS = ['brief', 'process', 'settings'];
+var HUB_SECTIONS = ['brief', 'decision', 'process', 'settings'];
+var hubInstanceSeq = 0;
 
 export function normalizeHubSection(value) {
   var raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -64,18 +66,25 @@ export function CockpitHub(props) {
     }
   }, [nav.explicit, nav.section, nav.revision]);
 
+  var nativeId = typeof React.useId === 'function' ? React.useId() : null;
+  var uid = React.useState(function () {
+    hubInstanceSeq += 1;
+    return nativeId || ('bsim-hub-' + hubInstanceSeq);
+  })[0];
   var items = [
-    { value: 'brief', label: tr(t, 'hub.brief'), id: 'bsim-hub-tab-brief', panelId: 'bsim-hub-panel-brief' },
-    { value: 'process', label: tr(t, 'process.title'), id: 'bsim-hub-tab-process', panelId: 'bsim-hub-panel-process' },
-    { value: 'settings', label: tr(t, 'hub.settings'), id: 'bsim-hub-tab-settings', panelId: 'bsim-hub-panel-settings' },
+    { value: 'brief', label: tr(t, 'hub.brief'), id: uid + '-tab-brief', panelId: uid + '-panel-brief' },
+    { value: 'process', label: tr(t, 'process.title'), id: uid + '-tab-process', panelId: uid + '-panel-process' },
+    { value: 'settings', label: tr(t, 'hub.settings'), id: uid + '-tab-settings', panelId: uid + '-panel-settings' },
   ];
 
-  var childProps = Object.assign({}, props, { embedded: true });
-  var activePanel = section === 'process'
-    ? React.createElement(ProcessTab, childProps)
-    : section === 'settings'
-      ? React.createElement(SettingsTab, childProps)
-      : React.createElement(Brief, childProps);
+  var childProps = Object.assign({}, props, { embedded: true, onOpenDecision: function () { setSection('decision'); } });
+  var activePanel = section === 'decision'
+    ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd: cwd }))
+    : section === 'process'
+      ? React.createElement(ProcessTab, childProps)
+      : section === 'settings'
+        ? React.createElement(SettingsTab, childProps)
+        : React.createElement(Brief, childProps);
 
   return React.createElement(CockpitShell, {
     kind: 'cockpit',
@@ -97,8 +106,8 @@ export function CockpitHub(props) {
         })),
       React.createElement('div', {
         role: 'tabpanel',
-        id: 'bsim-hub-panel-' + section,
-        'aria-labelledby': 'bsim-hub-tab-' + section,
+        id: uid + '-panel-' + section,
+        'aria-labelledby': uid + '-tab-' + section,
       }, activePanel)),
   });
 }

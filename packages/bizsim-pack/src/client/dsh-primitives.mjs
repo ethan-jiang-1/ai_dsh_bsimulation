@@ -127,7 +127,7 @@ export function DshStateDot(props) {
   });
 }
 
-var MD_LABELS = { copy: '', copied: '', code: '', diagram: '' };
+var MD_LABELS = { code: { copyLabel: 'Copy code', copiedLabel: 'Copied' }, footnotes: 'Footnotes' };
 
 export function escapeCurrencyDollars(raw) {
   var value = String(raw || '');
@@ -143,12 +143,11 @@ export function DshMarkdown(props) {
   var content = props.text === null || props.text === undefined ? '' : String(props.text);
   var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
   if (isHostPrimitive(HostMd)) {
-    return React.createElement(HostMd, {
-      text: escapeCurrencyDollars(content),
-      streaming: false,
-      labels: MD_LABELS,
-      variant: props.variant || 'body',
-    });
+    var labels = props.labels || (typeof props.t === 'function'
+      ? { code: { copyLabel: props.t('md.code.copy'), copiedLabel: props.t('md.code.copied') }, footnotes: props.t('md.footnotes') }
+      : MD_LABELS);
+    var md = React.createElement(HostMd, { text: escapeCurrencyDollars(content), streaming: false, labels: labels, variant: props.variant || 'body' });
+    return props.className ? React.createElement('div', { className: props.className }, md) : md;
   }
   return React.createElement('p', { className: props.className || 'bsim-hero-reason' }, content);
 }
@@ -337,14 +336,15 @@ export function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
   if (!sidebarRight || typeof sidebarRight.openResource !== 'function' || !sessionId || !runPath) return false;
   var base = String(runPath).replace(/\/+$/, '');
   var rel = String(relPath || '').replace(/^\/+/, '');
+  if (sidebarRight.mounted && typeof sidebarRight.mounted.getSnapshot === 'function' && !sidebarRight.mounted.getSnapshot()) {
+    return false;
+  }
   var target = rel ? base + '/' + rel : base;
   try {
     sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
     return true;
   } catch (err) {
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-      console.warn('bizsim: openResource fallback', err);
-    }
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') console.warn('bizsim: openResource fallback', err);
     return false;
   }
 }

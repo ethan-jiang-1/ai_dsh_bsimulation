@@ -1,6 +1,7 @@
 // Client module: helpers.js.
 
 import { React } from './react.mjs';
+import { KIND } from './constants.mjs';
 import { DshPathLabel, hasDshPrimitives } from './dsh-primitives.mjs';
 import { StateBox } from './primitives.mjs';
 import { useHeroLeadActive } from './surfaces/intake-actions.mjs';
@@ -9,7 +10,25 @@ import { text, tr } from './style.mjs';
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     export var ASK_LIMIT = 3;
 
-    export function localeOf(props) {
+export function openCockpitTab(sidebarRight, section, explicitSessionId) {
+  if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return false;
+  var existingTabId = null;
+  var mountedId = explicitSessionId || (sidebarRight.mounted && typeof sidebarRight.mounted.getSnapshot === 'function' ? sidebarRight.mounted.getSnapshot() : null);
+  if (mountedId && typeof sidebarRight.tabsIn === 'function') {
+    var tabs = sidebarRight.tabsIn(mountedId) || [];
+    var hit = tabs.find(function (tab) { return tab && tab.kind === KIND; });
+    if (hit && hit.id) existingTabId = hit.id;
+  } else if (sidebarRight.openTabs && typeof sidebarRight.openTabs.getSnapshot === 'function') {
+    var open = sidebarRight.openTabs.getSnapshot() || [];
+    var row = open.find(function (tab) { return tab && tab.kind === KIND && (!mountedId || tab.sessionId === mountedId); });
+    if (row && row.tabId) existingTabId = row.tabId;
+  }
+  if (existingTabId && typeof sidebarRight.focus === 'function') sidebarRight.focus(existingTabId);
+  sidebarRight.openTab(KIND, { params: { section: section || 'brief' } });
+  return true;
+}
+
+export function localeOf(props) {
       var value = props && props.locale;
       return typeof value === 'function' ? value() : (value || 'zh');
     }

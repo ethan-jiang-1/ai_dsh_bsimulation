@@ -180,7 +180,7 @@ export function decisionDocument(props) {
           recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
           confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
         hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
-          ? React.createElement(DshMarkdown, { className: 'bsim-studio-headline', text: text(call.confidence_reason, '') })
+          ? React.createElement(DshMarkdown, { className: 'bsim-studio-headline', text: text(call.confidence_reason, ''), t: t })
           : React.createElement('p', { className: 'bsim-studio-headline' }, text(call.confidence_reason, '')),
         call.trigger ? React.createElement('p', { className: 'bsim-note', style: { marginTop: 6 } }, React.createElement('strong', null, tr(t, 'view.trigger') + ': '), call.trigger) : null),
       React.createElement('div', { className: 'bsim-studio-meta-grid' },
@@ -277,7 +277,14 @@ export function DecisionView(props) {
   var key = cwdKey(props, cwd);
   var view = useProjection(key);
   var studioView = useStudio(key);
-  React.useEffect(function () { return retainDecisionView(); }, []);
+  var sessionBlank = props.useSessions
+    ? props.useSessions(function (state) {
+      var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+      return Boolean(session && session.blank === true);
+    })
+    : false;
+  var isBlankViewer = Boolean((props.session && props.session.blank === true) || sessionBlank);
+  React.useEffect(function () { return props.embedded ? undefined : retainDecisionView(); }, [props.embedded]);
   var p = view.data;
   var body = null;
   var runPath = p && p.run ? p.run.path : null;
@@ -298,7 +305,7 @@ export function DecisionView(props) {
       React.createElement('div', null, tr(t, 'brief.legacy')),
       React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
   } else if (!p.readiness || p.readiness.state === 'not_ready') {
-    body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions, openView: props.openView });
+    body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView });
   } else {
     body = decisionDocument({
       t: t, p: p, studio: studioView.data, cwd: cwd, sessionId: props.sessionId,

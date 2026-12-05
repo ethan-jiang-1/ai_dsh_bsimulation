@@ -45,7 +45,7 @@ function objectRows(value) {
       });
       if (humanItems.length === 0) humanItems.push('brief.missingOther');
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
-      var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
+      var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
       return React.createElement(StateBox, null,
         React.createElement('div', { className: 'bsim-notready-head' },
           React.createElement('strong', null, tr(t, 'brief.notReady')),
@@ -71,12 +71,13 @@ function objectRows(value) {
 
     export function Brief(props) {
       var t = props.t;
-      var cwd = props.useSessions
+      var sessionInfo = props.useSessions
         ? props.useSessions(function (state) {
-          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-          return session ? session.cwd : undefined;
+          return state && state.byId ? state.byId[props.sessionId] : undefined;
         })
         : undefined;
+      var cwd = sessionInfo ? sessionInfo.cwd : undefined;
+      var isBlankViewer = Boolean((props.session && props.session.blank === true) || (sessionInfo && sessionInfo.blank === true));
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
       var bindRef = React.useRef(null);
@@ -188,9 +189,9 @@ function objectRows(value) {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }));
       } else if (!p.readiness || p.readiness.state === 'not_ready') {
-        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, inputActions: props.inputActions });
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions });
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision });
       }
       if (props.embedded) {
         return React.createElement('div', { className: 'bsim-embedded' }, body);
@@ -254,9 +255,12 @@ function objectRows(value) {
         React.createElement('section', { className: 'bsim-hero' + heroTone },
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
-            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
+            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null,
+            typeof props.onOpenDecision === 'function'
+              ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', className: 'bsim-ml-auto', onClick: props.onOpenDecision }, tr(t, 'ambient.openStudio'))
+              : null),
           (hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText)
-            ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, '') })
+            ? React.createElement(DshMarkdown, { className: 'bsim-hero-reason', text: text(call.confidence_reason, ''), t: t })
             : React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, ''))),
           React.createElement('div', { className: 'bsim-brief-meta-strip' },
             call.owner ? React.createElement('span', null, tr(t, 'view.owner') + ': ' + call.owner) : null,

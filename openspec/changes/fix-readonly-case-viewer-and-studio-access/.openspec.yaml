@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Decision Studio renders evidence visuals, provenance hover, and read-only What-If"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+  - "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+x-schema-rev: 4

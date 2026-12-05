@@ -2,8 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
-import { KIND } from '../constants.mjs';
-import { BizSimMark, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
 import { text, tr } from '../style.mjs';
 
@@ -138,9 +137,7 @@ export function SessionHeaderChip(props) {
   var summary = callSummaryTag(t, p);
   var openSection = function (section) {
     setMenuOpen(false);
-    if (props.sidebarRight && typeof props.sidebarRight.openTab === 'function') {
-      props.sidebarRight.openTab(KIND, { params: { section: section } });
-    }
+    openCockpitTab(props.sidebarRight, section, props.sessionId);
   };
   return React.createElement('div', { className: 'bsim-header-chip', ref: containerRef },
     React.createElement(DshButton, {
@@ -203,8 +200,14 @@ export function CaseProgressDock(props) {
           props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
             ? React.createElement(DshButton, {
               variant: 'ghost', size: 'sm',
-              onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+              onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
             }, tr(t, 'ambient.openBrief'))
+            : null,
+          !p.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+            ? React.createElement(DshButton, {
+              variant: 'ghost', size: 'sm',
+              onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
+            }, tr(t, 'ambient.openStudio'))
             : null,
           typeof props.onNewSimulation === 'function'
             ? React.createElement(DshButton, {
@@ -229,7 +232,7 @@ export function CaseProgressDock(props) {
         props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
           ? React.createElement(DshButton, {
             variant: 'ghost', size: 'sm',
-            onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+            onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
           }, tr(t, 'ambient.openBrief'))
           : null,
         React.createElement(DshButton, {
@@ -299,7 +302,7 @@ export function DeliverableTurnCard(props) {
       props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
         ? React.createElement(DshButton, {
           variant: 'ghost', size: 'sm',
-          onClick: function () { props.sidebarRight.openTab(KIND, { params: { section: 'brief' } }); },
+          onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
         }, tr(t, 'ambient.openBrief'))
         : null,
       p.final && p.final.exists

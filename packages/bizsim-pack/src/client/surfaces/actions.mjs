@@ -1,5 +1,6 @@
 // Client module: surfaces/actions.js.
 
+import { openCaseDocument } from '../dsh-primitives.mjs';
 import { hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab } from '../store.mjs';
 import { blankWorkspaceMembers, setTabActiveViewer, trackTabMainView } from '../viewer-tabs.mjs';
 
@@ -31,11 +32,11 @@ function liveLinkedSessionId(sessions, listed, options) {
 
 var AUTO_OPEN_DELAYS_MS = [20, 50, 100, 200, 400, 800];
 
-function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
   if (!sidebarRight || typeof sidebarRight.openTab !== 'function') return;
   var previous = pendingAutoOpenBySidebar.get(sidebarRight);
   if (typeof previous === 'function') previous();
-  if (hasAutoOpenedSession(sessionId)) return;
+  if (hasAutoOpenedSession(sessionId) && !openDoc) return;
   var mounted = sidebarRight.mounted;
   var dispose = null;
   var timer = null;
@@ -57,12 +58,13 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
   };
   var attempt = function () {
     if (cleaned) return;
-    if (hasAutoOpenedSession(sessionId)) { cleanup(); return; }
     if (!isMountedForSession()) {
       if (timer !== null) { clearTimeout(timer); timer = null; }
       return;
     }
-    if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) { cleanup(); return; }
+    var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
+    var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
+    if (tabOk && docOk) { cleanup(); return; }
     if (timer === null && attemptIndex < AUTO_OPEN_DELAYS_MS.length && typeof setTimeout === 'function') {
       var delay = AUTO_OPEN_DELAYS_MS[attemptIndex++];
       timer = setTimeout(function () { timer = null; attempt(); }, delay);
@@ -77,7 +79,7 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
   attempt();
 }
 
-function activateCaseSession(ctx, sessionId, runPath) {
+function activateCaseSession(ctx, sessionId, runPath, options) {
   var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
   if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
     throw new Error('uiWorkspace.openSession is unavailable');
@@ -86,7 +88,7 @@ function activateCaseSession(ctx, sessionId, runPath) {
   uiWorkspace.openSession(sessionId);
   var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
   if (runPath) {
-    triggerAutoOpenWhenMounted(sidebarRight, sessionId);
+    triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, options && options.openDoc);
   }
   return sessionId;
 }
@@ -231,7 +233,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
       var linkedId = liveLinkedSessionId(sessions, listed, options);
       if (linkedId) {
         return Promise.resolve().then(function () {
-          return activateCaseSession(ctx, linkedId, runPath);
+          return activateCaseSession(ctx, linkedId, runPath, options);
         });
       }
       if (!sessions || typeof sessions.create !== 'function') {
@@ -276,7 +278,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
           });
         })
         .then(function (sessionId) {
-          return activateCaseSession(ctx, sessionId, runPath);
+          return activateCaseSession(ctx, sessionId, runPath, options);
         });
     }
 

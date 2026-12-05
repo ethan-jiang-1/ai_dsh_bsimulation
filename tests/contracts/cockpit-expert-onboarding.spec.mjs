@@ -898,3 +898,102 @@ test('ExpertToolCard attributes panelist verdict by artifact path and word bound
     runtime.dispose();
   }
 });
+
+test('BUG-566: CaseDocActions refuses 400 symlink or 500 error as copyFailed without copying stub and anchors matchCaseDocPath to innermost runs segment', async () => {
+  resetStore();
+  assert.deepEqual(matchCaseDocPath('<home>/runs/proj-a/runs/case-rich/deliverables/FINAL.md'), {
+    runRoot: '<home>/runs/proj-a/runs/case-rich',
+    isFinal: true,
+  });
+  const runtime = hooksRuntime();
+  const copied = [];
+  createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    writeClipboard: async (value) => { copied.push(value); return true; },
+  });
+  storeEntry('session:case-sym').data = {
+    run: { id: 'case-symlink', path: '/ws/runs/case-symlink' },
+    brief: { call: { recommendation: 'conditional_go', confidence_reason: 'SHOULD NOT BE COPIED AS FINAL' } },
+  };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    text: async () => JSON.stringify({ error: 'symlink FINAL refused', code: 'symlink-final' }),
+  });
+  try {
+    const props = {
+      t,
+      absolutePath: '/ws/runs/case-symlink/deliverables/FINAL.md',
+      sidebarRight: { openTab: () => {} },
+    };
+    const tree1 = renderFull(runtime.render(CaseDocActions, props));
+    const btns = findAll(tree1, (n) => n.type === 'button');
+    assert.equal(btns.length, 2);
+    await btns[1].props.onClick();
+    await flush();
+    await flush();
+    const tree2 = renderFull(runtime.render(CaseDocActions, props));
+    assert.deepEqual(copied, [], 'HTTP 400 symlink-final must never copy cached 3-line stub');
+    assert.doesNotMatch(textOf(tree2), /docActions\.copied/);
+    assert.match(textOf(tree2), /docActions\.copyFailed/);
+
+    // HTTP 500 server error must also report copyFailed without copying stub
+    globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '{"error":"boom"}' });
+    await btns[1].props.onClick();
+    await flush();
+    await flush();
+    const tree3 = renderFull(runtime.render(CaseDocActions, props));
+    assert.deepEqual(copied, [], 'HTTP 500 must not copy cached stub');
+    assert.match(textOf(tree3), /docActions\.copyFailed/);
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('BUG-570: openCockpitTab focuses existing BizSim pane before openTab across split panes and CockpitHub assigns unique ARIA ids per mount', async () => {
+  const runtime = hooksRuntime();
+  const regTabs = [];
+  createClient(runtime.React, {
+    SegmentedTabs: (p) => { regTabs.push(p); return runtime.React.createElement('div', { 'data-tabs': p.items.map((i) => i.id).join(',') }); },
+  });
+  const events = [];
+  const sidebarRight = {
+    mounted: { getSnapshot: () => 'sess-split' },
+    tabsIn: () => [{ id: 'tab-bizsim-pane1', kind: 'bizsim-cockpit', contentId: 'dsh://page/bizsim-cockpit' }],
+    focus: (tabId) => events.push({ op: 'focus', tabId }),
+    openTab: (kind, opts) => events.push({ op: 'openTab', kind, opts }),
+  };
+  try {
+    const tree = renderFull(runtime.render(CaseDocActions, {
+      t,
+      absolutePath: '/ws/runs/case-rich/deliverables/FINAL.md',
+      sidebarRight,
+    }));
+    const btns = findAll(tree, (n) => n.type === 'button');
+    btns[0].props.onClick();
+    assert.equal(events[0]?.op, 'focus', 'must focus existing BizSim tab pane before openTab so split panes do not duplicate');
+    assert.equal(events[0]?.tabId, 'tab-bizsim-pane1');
+    assert.equal(events[1]?.op, 'openTab');
+
+    // CockpitHub mounts assign unique tab/panel ARIA ids across dual mounts
+    const { CockpitHub } = await import('../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs');
+    const runtime2 = hooksRuntime();
+    try {
+      renderFull(runtime.render(CockpitHub, { sessionId: 's-1', t }));
+      createClient(runtime2.React, {
+        SegmentedTabs: (p) => { regTabs.push(p); return runtime2.React.createElement('div', { 'data-tabs': p.items.map((i) => i.id).join(',') }); },
+      });
+      renderFull(runtime2.render(CockpitHub, { sessionId: 's-2', t }));
+    } finally {
+      runtime2.dispose();
+    }
+    assert.equal(regTabs.length, 2);
+    assert.notEqual(regTabs[0].items[0].id, regTabs[1].items[0].id, 'multiple CockpitHub instances must not share duplicate ARIA tab ids');
+    assert.notEqual(regTabs[0].items[0].panelId, regTabs[1].items[0].panelId, 'multiple CockpitHub instances must not share duplicate ARIA panel ids');
+  } finally {
+    runtime.dispose();
+  }
+});

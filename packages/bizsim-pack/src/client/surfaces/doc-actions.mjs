@@ -2,22 +2,19 @@
 
 import { React } from '../react.mjs';
 import { DshButton, dshIcon, dshWriteClipboard } from '../dsh-primitives.mjs';
-import { KIND } from '../constants.mjs';
+import { openCockpitTab } from '../helpers.mjs';
 import { normalizePath, store } from '../store.mjs';
 import { tr } from '../style.mjs';
 
-var CASE_PATH_RE = /([/\\]runs[/\\](?![._])[^/\\]+)[/\\]/;
+var CASE_PATH_RE = /^((?:[\s\S]*[/\\])?runs[/\\](?![._])[^/\\]+)[/\\]/;
 var FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i;
 
 export function matchCaseDocPath(absolutePath) {
   if (typeof absolutePath !== 'string' || !absolutePath) return null;
   var m = absolutePath.match(CASE_PATH_RE);
   if (!m) return null;
-  var idx = absolutePath.indexOf(m[0]);
-  if (idx < 0) return null;
-  var runRoot = absolutePath.slice(0, idx + m[1].length);
   return {
-    runRoot: runRoot,
+    runRoot: m[1],
     isFinal: FINAL_RE.test(absolutePath),
   };
 }
@@ -63,29 +60,35 @@ function parseFinalJson(raw) {
   }
 }
 
+function cachedFallbackResult(runRoot) {
+  var fallback = cachedBriefText(runRoot);
+  return fallback ? { status: 'ok', text: fallback } : { status: 'empty', text: null };
+}
+
 function readFinalOnePager(runRoot) {
-  if (typeof fetch !== 'function') return Promise.resolve(cachedBriefText(runRoot));
+  if (typeof fetch !== 'function') return Promise.resolve(cachedFallbackResult(runRoot));
   return fetch('/bizsim/final?run=' + encodeURIComponent(runRoot), { cache: 'no-store' })
     .then(function (response) {
-      if (!response.ok) throw new Error('final HTTP ' + response.status);
-      return response.text();
-    })
-    .then(function (raw) {
-      var trimmed = typeof raw === 'string' ? raw.trim() : '';
-      if (!trimmed) return cachedBriefText(runRoot);
-      var obj = trimmed.charAt(0) === '{' ? parseFinalJson(raw) : null;
-      if (obj) {
-        if (typeof obj.content === 'string') return obj.content.trim() ? obj.content : cachedBriefText(runRoot);
-        if (typeof obj.markdown === 'string') return obj.markdown.trim() ? obj.markdown : cachedBriefText(runRoot);
-        if (typeof obj.text === 'string') return obj.text.trim() ? obj.text : cachedBriefText(runRoot);
-      }
-      return raw;
+      if (response.status === 404) return cachedFallbackResult(runRoot);
+      if (!response.ok) return { status: 'failed', text: null };
+      return response.text().then(function (raw) {
+        var trimmed = typeof raw === 'string' ? raw.trim() : '';
+        if (!trimmed) return cachedFallbackResult(runRoot);
+        var obj = trimmed.charAt(0) === '{' ? parseFinalJson(raw) : null;
+        if (obj) {
+          if (obj.error || obj.code) return { status: 'failed', text: null };
+          if (typeof obj.content === 'string') return obj.content.trim() ? { status: 'ok', text: obj.content } : cachedFallbackResult(runRoot);
+          if (typeof obj.markdown === 'string') return obj.markdown.trim() ? { status: 'ok', text: obj.markdown } : cachedFallbackResult(runRoot);
+          if (typeof obj.text === 'string') return obj.text.trim() ? { status: 'ok', text: obj.text } : cachedFallbackResult(runRoot);
+        }
+        return { status: 'ok', text: raw };
+      });
     })
     .catch(function (err) {
       if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-        console.warn('bizsim: final read fallback', err);
+        console.warn('bizsim: final read failed', err);
       }
-      return cachedBriefText(runRoot);
+      return { status: 'failed', text: null };
     });
 }
 
@@ -100,12 +103,16 @@ export function CaseDocActions(props) {
 
   var copyOnePager = function () {
     readFinalOnePager(runRoot)
-      .then(function (body) {
-        if (!body) {
+      .then(function (res) {
+        if (!res || res.status === 'failed') {
+          setStatusState({ runRoot: runRoot, status: 'failed' });
+          return;
+        }
+        if (res.status !== 'ok' || !res.text) {
           setStatusState({ runRoot: runRoot, status: 'empty' });
           return;
         }
-        return Promise.resolve(dshWriteClipboard(body)).then(function (ok) {
+        return Promise.resolve(dshWriteClipboard(res.text)).then(function (ok) {
           setStatusState({ runRoot: runRoot, status: ok ? 'copied' : 'failed' });
         });
       });
@@ -125,7 +132,7 @@ export function CaseDocActions(props) {
         title: tr(t, 'docActions.backToBriefTitle'),
         'aria-label': tr(t, 'docActions.backToBriefTitle'),
         onClick: function () {
-          props.sidebarRight.openTab(KIND, { params: { section: 'brief' } });
+          openCockpitTab(props.sidebarRight, 'brief');
         },
       }, tr(t, 'docActions.backToBrief'))
       : null,

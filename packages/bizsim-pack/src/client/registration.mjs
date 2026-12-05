@@ -4,7 +4,7 @@ import { React } from './react.mjs';
 import { openCaseDocument } from './dsh-primitives.mjs';
 import { CASES_ID, ID, KIND, NS, VIEW_ID } from './constants.mjs';
 import { mountEnhancements } from './enhancements.mjs';
-import { BizSimHeroMark, BizSimMark, BizSimName } from './helpers.mjs';
+import { BizSimHeroMark, BizSimMark, BizSimName, openCockpitTab } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
 import { chooseProject, installViewerReuseGuard, openCase, useDefaultBsimWorkspace } from './surfaces/actions.mjs';
@@ -217,7 +217,7 @@ import { resetSettings } from './settings.mjs';
               title: t('settings.title'),
               locale: localeId,
               localeSubscribe: localeSubscribe,
-              open: function () { ctx.sidebarRight.openTab(KIND, { params: { section: 'settings' } }); },
+              open: function () { openCockpitTab(ctx.sidebarRight, 'settings'); },
             }));
           });
         });

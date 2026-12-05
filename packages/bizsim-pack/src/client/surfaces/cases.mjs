@@ -89,6 +89,13 @@ function CaseDetailPane(props) {
   var view = useProjection(key);
   if (!selected) return null;
   var docSessionId = (selected.row && selected.row.sessionId) || props.sessionId || null;
+  var openDetailDocument = typeof props.openDocument === 'function'
+    ? function (sid, rpath, rel) {
+      if (props.openDocument(sid, rpath, rel) !== false) return true;
+      if (typeof props.openWithDoc === 'function') { props.openWithDoc(rel); return true; }
+      return false;
+    }
+    : undefined;
   var p = view.data;
   var state = projectionState(view);
   var body = view.loading && !p
@@ -102,10 +109,10 @@ function CaseDetailPane(props) {
           : p.legacy
             ? React.createElement(StateBox, null,
               React.createElement('div', null, tr(t, 'brief.legacy')),
-              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: props.openDocument, label: tr(t, 'brief.final') }))
+              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: openDetailDocument, label: tr(t, 'brief.final') }))
             : p.readiness && p.readiness.state === 'not_ready'
-              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument })
-              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: props.openDocument });
+              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: openDetailDocument })
+              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, openDocument: openDetailDocument });
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
@@ -114,19 +121,8 @@ function CaseDetailPane(props) {
           React.createElement('span', { className: 'bsim-case-ws-pill' }, text(selected.workspace.title, selected.workspace.workspaceId)),
           React.createElement('span', { className: 'bsim-case-slug' }, text(selected.row.slug, '')))),
       React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
-        React.createElement(DshButton, {
-          type: 'button',
-          variant: 'primary',
-          size: 'sm',
-          disabled: Boolean(selected.row.error) || props.busy,
-          onClick: props.open,
-        }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
-        React.createElement(DshButton, {
-          type: 'button',
-          variant: 'ghost',
-          size: 'sm',
-          onClick: props.close,
-        }, tr(t, 'cases.closePreview')))),
+        React.createElement(DshButton, { type: 'button', variant: 'primary', size: 'sm', disabled: Boolean(selected.row.error) || props.busy, onClick: props.open }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
+        React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: props.close }, tr(t, 'cases.closePreview')))),
     body);
 }
 
@@ -345,9 +341,9 @@ export function Cases(props) {
   var filtered = filterItems(joined.cases, filter, search);
   var groups = groupCases(filtered, boundRun);
   var selectedItem = selectedPath ? joined.cases.find(function (item) { return normalizePath(item.row.path) === normalizePath(selectedPath); }) || null : null;
-  var openItem = function (item) {
+  var openItem = function (item, openDoc) {
     if (!item || item.row.error) return;
-    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined });
+    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
   };
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
@@ -388,6 +384,7 @@ export function Cases(props) {
       selected: selectedItem,
       sessionId: (selectedItem.row && selectedItem.row.sessionId) || resolvedSessionId || fallbackSessionId || null,
       openDocument: props.openDocument,
+      openWithDoc: function (rel) { openItem(selectedItem, rel); },
       busy: Boolean(opening.id === selectedItem.row.path),
       open: function () { openItem(selectedItem); },
       close: function () { setSelectedPath(null); },

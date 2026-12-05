@@ -116,10 +116,11 @@ function DshStateDot(props) {
 	});
 }
 var MD_LABELS = {
-	copy: "",
-	copied: "",
-	code: "",
-	diagram: ""
+	code: {
+		copyLabel: "Copy code",
+		copiedLabel: "Copied"
+	},
+	footnotes: "Footnotes"
 };
 function escapeCurrencyDollars(raw) {
 	return String(raw || "").replace(/(^|\n)(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?\n\2[^\n]*(?=\n|$)|(`+)[\s\S]*?\3|\$\$[\s\S]*?\$\$|\\[\s\S]|\$(?=\d)/g, function(match) {
@@ -129,12 +130,22 @@ function escapeCurrencyDollars(raw) {
 function DshMarkdown(props) {
 	var content = props.text === null || props.text === void 0 ? "" : String(props.text);
 	var HostMd = PRIMITIVES && PRIMITIVES.MarkdownText;
-	if (isHostPrimitive(HostMd)) return React.createElement(HostMd, {
-		text: escapeCurrencyDollars(content),
-		streaming: false,
-		labels: MD_LABELS,
-		variant: props.variant || "body"
-	});
+	if (isHostPrimitive(HostMd)) {
+		var labels = props.labels || (typeof props.t === "function" ? {
+			code: {
+				copyLabel: props.t("md.code.copy"),
+				copiedLabel: props.t("md.code.copied")
+			},
+			footnotes: props.t("md.footnotes")
+		} : MD_LABELS);
+		var md = React.createElement(HostMd, {
+			text: escapeCurrencyDollars(content),
+			streaming: false,
+			labels,
+			variant: props.variant || "body"
+		});
+		return props.className ? React.createElement("div", { className: props.className }, md) : md;
+	}
 	return React.createElement("p", { className: props.className || "bsim-hero-reason" }, content);
 }
 function DshPathLabel(props) {
@@ -268,6 +279,7 @@ function openCaseDocument(sidebarRight, sessionId, runPath, relPath) {
 	if (!sidebarRight || typeof sidebarRight.openResource !== "function" || !sessionId || !runPath) return false;
 	var base = String(runPath).replace(/\/+$/, "");
 	var rel = String(relPath || "").replace(/^\/+/, "");
+	if (sidebarRight.mounted && typeof sidebarRight.mounted.getSnapshot === "function" && !sidebarRight.mounted.getSnapshot()) return false;
 	var target = rel ? base + "/" + rel : base;
 	try {
 		sidebarRight.openResource(sessionFileAddress(sessionId, target), { preferNewPane: true });
@@ -1866,6 +1878,25 @@ function ImportFolderEntry(props) {
 //#endregion
 //#region packages/bizsim-pack/src/client/helpers.mjs
 var ASK_LIMIT = 3;
+function openCockpitTab(sidebarRight, section, explicitSessionId) {
+	if (!sidebarRight || typeof sidebarRight.openTab !== "function") return false;
+	var existingTabId = null;
+	var mountedId = explicitSessionId || (sidebarRight.mounted && typeof sidebarRight.mounted.getSnapshot === "function" ? sidebarRight.mounted.getSnapshot() : null);
+	if (mountedId && typeof sidebarRight.tabsIn === "function") {
+		var hit = (sidebarRight.tabsIn(mountedId) || []).find(function(tab) {
+			return tab && tab.kind === "bizsim-cockpit";
+		});
+		if (hit && hit.id) existingTabId = hit.id;
+	} else if (sidebarRight.openTabs && typeof sidebarRight.openTabs.getSnapshot === "function") {
+		var row = (sidebarRight.openTabs.getSnapshot() || []).find(function(tab) {
+			return tab && tab.kind === "bizsim-cockpit" && (!mountedId || tab.sessionId === mountedId);
+		});
+		if (row && row.tabId) existingTabId = row.tabId;
+	}
+	if (existingTabId && typeof sidebarRight.focus === "function") sidebarRight.focus(existingTabId);
+	sidebarRight.openTab(KIND, { params: { section: section || "brief" } });
+	return true;
+}
 function localeOf(props) {
 	var value = props && props.locale;
 	return typeof value === "function" ? value() : value || "zh";
@@ -2760,7 +2791,7 @@ function registerCommands(ctx, commandUi, t) {
 					return;
 				}
 				var section = option && option.id ? option.id : "brief";
-				if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") ctx.sidebarRight.openTab(KIND, { params: { section } });
+				openCockpitTab(ctx.sidebarRight, section);
 			}
 		}
 	});
@@ -2959,7 +2990,7 @@ function mountEnhancements(ctx, t) {
 						return {
 							status: "handled",
 							run: function() {
-								if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === "function") ctx.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+								openCockpitTab(ctx.sidebarRight, "brief");
 							}
 						};
 					}
@@ -3187,11 +3218,11 @@ var AUTO_OPEN_DELAYS_MS = [
 	400,
 	800
 ];
-function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
+function triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, openDoc) {
 	if (!sidebarRight || typeof sidebarRight.openTab !== "function") return;
 	var previous = pendingAutoOpenBySidebar.get(sidebarRight);
 	if (typeof previous === "function") previous();
-	if (hasAutoOpenedSession(sessionId)) return;
+	if (hasAutoOpenedSession(sessionId) && !openDoc) return;
 	var mounted = sidebarRight.mounted;
 	var dispose = null;
 	var timer = null;
@@ -3219,10 +3250,6 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 	};
 	var attempt = function() {
 		if (cleaned) return;
-		if (hasAutoOpenedSession(sessionId)) {
-			cleanup();
-			return;
-		}
 		if (!isMountedForSession()) {
 			if (timer !== null) {
 				clearTimeout(timer);
@@ -3230,7 +3257,9 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 			}
 			return;
 		}
-		if (tryAutoOpenCockpitTab(sidebarRight, sessionId)) {
+		var tabOk = hasAutoOpenedSession(sessionId) || tryAutoOpenCockpitTab(sidebarRight, sessionId);
+		var docOk = !openDoc || openCaseDocument(sidebarRight, sessionId, runPath, openDoc);
+		if (tabOk && docOk) {
 			cleanup();
 			return;
 		}
@@ -3253,13 +3282,13 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 	}
 	attempt();
 }
-function activateCaseSession(ctx, sessionId, runPath) {
+function activateCaseSession(ctx, sessionId, runPath, options) {
 	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
 	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") throw new Error("uiWorkspace.openSession is unavailable");
 	setTabActiveViewer(sessionId);
 	uiWorkspace.openSession(sessionId);
 	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : void 0);
-	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId);
+	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId, runPath, options && options.openDoc);
 	return sessionId;
 }
 function resolveCaseWorkspaceId(workspaceId, match, listed, workspacePath) {
@@ -3391,7 +3420,7 @@ function openCase(ctx, workspaceId, runPath, options) {
 	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
 	var linkedId = liveLinkedSessionId(sessions, listed, options);
 	if (linkedId) return Promise.resolve().then(function() {
-		return activateCaseSession(ctx, linkedId, runPath);
+		return activateCaseSession(ctx, linkedId, runPath, options);
 	});
 	if (!sessions || typeof sessions.create !== "function") return Promise.reject(/* @__PURE__ */ new Error("sessions.create is unavailable"));
 	var match = listed && Array.isArray(listed.items) ? listed.items.find(function(item) {
@@ -3432,7 +3461,7 @@ function openCase(ctx, workspaceId, runPath, options) {
 			});
 		});
 	}).then(function(sessionId) {
-		return activateCaseSession(ctx, sessionId, runPath);
+		return activateCaseSession(ctx, sessionId, runPath, options);
 	});
 }
 /**
@@ -3615,7 +3644,7 @@ function SessionHeaderChip(props) {
 	var summary = callSummaryTag(t, p);
 	var openSection = function(section) {
 		setMenuOpen(false);
-		if (props.sidebarRight && typeof props.sidebarRight.openTab === "function") props.sidebarRight.openTab(KIND, { params: { section } });
+		openCockpitTab(props.sidebarRight, section, props.sessionId);
 	};
 	return React.createElement("div", {
 		className: "bsim-header-chip",
@@ -3685,9 +3714,15 @@ function CaseProgressDock(props) {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
-			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+			openCockpitTab(props.sidebarRight, "brief", props.sessionId);
 		}
-	}, tr(t, "ambient.openBrief")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
+	}, tr(t, "ambient.openBrief")) : null, !p.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			openCockpitTab(props.sidebarRight, "decision", props.sessionId);
+		}
+	}, tr(t, "ambient.openStudio")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
@@ -3706,7 +3741,7 @@ function CaseProgressDock(props) {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
-			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+			openCockpitTab(props.sidebarRight, "brief", props.sessionId);
 		}
 	}, tr(t, "ambient.openBrief")) : null, React.createElement(DshButton, {
 		variant: "ghost",
@@ -3781,7 +3816,7 @@ function DeliverableTurnCard(props) {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
-			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+			openCockpitTab(props.sidebarRight, "brief", props.sessionId);
 		}
 	}, tr(t, "ambient.openBrief")) : null, p.final && p.final.exists ? React.createElement(DshButton, {
 		variant: "primary",
@@ -4534,7 +4569,8 @@ function decisionDocument(props) {
 		label: confidence
 	})) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
 		className: "bsim-studio-headline",
-		text: text(call.confidence_reason, "")
+		text: text(call.confidence_reason, ""),
+		t
 	}) : React.createElement("p", { className: "bsim-studio-headline" }, text(call.confidence_reason, "")), call.trigger ? React.createElement("p", {
 		className: "bsim-note",
 		style: { marginTop: 6 }
@@ -4632,9 +4668,14 @@ function DecisionView(props) {
 	var key = cwdKey(props, cwd);
 	var view = useProjection(key);
 	var studioView = useStudio(key);
+	var sessionBlank = props.useSessions ? props.useSessions(function(state) {
+		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
+		return Boolean(session && session.blank === true);
+	}) : false;
+	var isBlankViewer = Boolean(props.session && props.session.blank === true || sessionBlank);
 	React.useEffect(function() {
-		return retainDecisionView();
-	}, []);
+		return props.embedded ? void 0 : retainDecisionView();
+	}, [props.embedded]);
 	var p = view.data;
 	var body = null;
 	var runPath = p && p.run ? p.run.path : null;
@@ -4661,7 +4702,8 @@ function DecisionView(props) {
 		cwd,
 		sessionId: props.sessionId,
 		openDocument: props.openDocument,
-		inputActions: props.inputActions,
+		readonly: isBlankViewer,
+		inputActions: isBlankViewer ? null : props.inputActions,
 		openView: props.openView
 	});
 	else body = decisionDocument({
@@ -4720,7 +4762,7 @@ function briefNotReady(props) {
 	});
 	if (humanItems.length === 0) humanItems.push("brief.missingOther");
 	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
-	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
+	var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
 	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
 		return React.createElement("li", { key }, tr(t, key));
 	})), canDraft ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
@@ -4745,10 +4787,11 @@ function briefNotReady(props) {
 }
 function Brief(props) {
 	var t = props.t;
-	var cwd = props.useSessions ? props.useSessions(function(state) {
-		var session = state && state.byId ? state.byId[props.sessionId] : void 0;
-		return session ? session.cwd : void 0;
+	var sessionInfo = props.useSessions ? props.useSessions(function(state) {
+		return state && state.byId ? state.byId[props.sessionId] : void 0;
 	}) : void 0;
+	var cwd = sessionInfo ? sessionInfo.cwd : void 0;
+	var isBlankViewer = Boolean(props.session && props.session.blank === true || sessionInfo && sessionInfo.blank === true);
 	var view = useProjection(cwdKey(props, cwd));
 	var bindRef = React.useRef(null);
 	var bindAttemptsRef = React.useRef({
@@ -4879,14 +4922,16 @@ function Brief(props) {
 		cwd,
 		sessionId: props.sessionId,
 		openDocument: props.openDocument,
-		inputActions: props.inputActions
+		readonly: isBlankViewer,
+		inputActions: isBlankViewer ? null : props.inputActions
 	});
 	else body = briefDocument({
 		t,
 		p,
 		cwd,
 		sessionId: props.sessionId,
-		openDocument: props.openDocument
+		openDocument: props.openDocument,
+		onOpenDecision: props.onOpenDecision
 	});
 	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, body);
 	var caseId = p && p.run ? p.run.id : null;
@@ -4942,9 +4987,15 @@ function briefDocument(props) {
 	}, tr(t, "brief.degraded")) : null, React.createElement("section", { className: "bsim-hero" + heroTone }, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
 		level: call.confidence,
 		label: confidence
-	})) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
+	})) : null, typeof props.onOpenDecision === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		className: "bsim-ml-auto",
+		onClick: props.onOpenDecision
+	}, tr(t, "ambient.openStudio")) : null), hasDshPrimitives() && PRIMITIVES && isHostPrimitive(PRIMITIVES.MarkdownText) ? React.createElement(DshMarkdown, {
 		className: "bsim-hero-reason",
-		text: text(call.confidence_reason, "")
+		text: text(call.confidence_reason, ""),
+		t
 	}) : React.createElement("p", { className: "bsim-hero-reason" }, text(call.confidence_reason, "")), React.createElement("div", { className: "bsim-brief-meta-strip" }, call.owner ? React.createElement("span", null, tr(t, "view.owner") + ": " + call.owner) : null, call.clock ? React.createElement("span", null, tr(t, "view.clock") + ": " + call.clock) : null, call.reversibility ? React.createElement("span", null, reversibilityLabel(t, call.reversibility)) : null, call.review_date ? React.createElement("span", null, tr(t, "view.review") + ": " + call.review_date) : null), call.trigger ? React.createElement("p", {
 		className: "bsim-note",
 		style: { marginTop: 2 }
@@ -5137,6 +5188,14 @@ function CaseDetailPane(props) {
 	var view = useProjection(selected ? selected.row.path : null);
 	if (!selected) return null;
 	var docSessionId = selected.row && selected.row.sessionId || props.sessionId || null;
+	var openDetailDocument = typeof props.openDocument === "function" ? function(sid, rpath, rel) {
+		if (props.openDocument(sid, rpath, rel) !== false) return true;
+		if (typeof props.openWithDoc === "function") {
+			props.openWithDoc(rel);
+			return true;
+		}
+		return false;
+	} : void 0;
 	var p = view.data;
 	var state = projectionState(view);
 	var body = view.loading && !p ? React.createElement(Skeleton, null) : state.kind === "run-set" ? React.createElement(RunSetState, {
@@ -5149,7 +5208,7 @@ function CaseDetailPane(props) {
 		preferRunHref: true,
 		runPath: p.run ? p.run.path : selected.row.path,
 		finalExists: Boolean(p.final && p.final.exists === true),
-		openDocument: props.openDocument,
+		openDocument: openDetailDocument,
 		label: tr(t, "brief.final")
 	})) : p.readiness && p.readiness.state === "not_ready" ? briefNotReady({
 		t,
@@ -5157,14 +5216,14 @@ function CaseDetailPane(props) {
 		cwd: selected.row.path,
 		sessionId: docSessionId,
 		preferRunHref: true,
-		openDocument: props.openDocument
+		openDocument: openDetailDocument
 	}) : briefDocument({
 		t,
 		p,
 		cwd: selected.row.path,
 		sessionId: docSessionId,
 		preferRunHref: true,
-		openDocument: props.openDocument
+		openDocument: openDetailDocument
 	});
 	return React.createElement("aside", {
 		className: "bsim-cases-detail",
@@ -5491,12 +5550,13 @@ function Cases(props) {
 	var selectedItem = selectedPath ? joined.cases.find(function(item) {
 		return normalizePath(item.row.path) === normalizePath(selectedPath);
 	}) || null : null;
-	var openItem = function(item) {
+	var openItem = function(item, openDoc) {
 		if (!item || item.row.error) return;
 		openSelected(item.workspace.workspaceId, item.row.path, {
 			view: item.row.session === "linked",
 			workspacePath: item.workspace.path,
-			sessionId: item.row.sessionId || void 0
+			sessionId: item.row.sessionId || void 0,
+			openDoc
 		});
 	};
 	var renderGroup = function(key, label, items) {
@@ -5571,6 +5631,9 @@ function Cases(props) {
 		selected: selectedItem,
 		sessionId: selectedItem.row && selectedItem.row.sessionId || resolvedSessionId || fallbackSessionId || null,
 		openDocument: props.openDocument,
+		openWithDoc: function(rel) {
+			openItem(selectedItem, rel);
+		},
 		busy: Boolean(opening.id === selectedItem.row.path),
 		open: function() {
 			openItem(selectedItem);
@@ -6085,9 +6148,11 @@ function SettingsEntry(props) {
 //#region packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
 var HUB_SECTIONS = [
 	"brief",
+	"decision",
 	"process",
 	"settings"
 ];
+var hubInstanceSeq = 0;
 function normalizeHubSection(value) {
 	var raw = typeof value === "string" ? value.trim().toLowerCase() : "";
 	return HUB_SECTIONS.indexOf(raw) >= 0 ? raw : "brief";
@@ -6116,10 +6181,11 @@ function CockpitHub(props) {
 	var state = React.useState(nav.section);
 	var section = state[0];
 	var setSection = state[1];
-	var p = useProjection(cwdKey(props, props.useSessions ? props.useSessions(function(s) {
+	var cwd = props.useSessions ? props.useSessions(function(s) {
 		var session = s && s.byId ? s.byId[props.sessionId] : void 0;
 		return session ? session.cwd : void 0;
-	}) : void 0)).data;
+	}) : void 0;
+	var p = useProjection(cwdKey(props, cwd)).data;
 	var level = p && p.process && p.process.level ? tr(t, "level." + p.process.level, p.process.level) : null;
 	var caseId = p && p.run ? p.run.id : null;
 	var readiness = p && p.readiness && p.readiness.state ? {
@@ -6133,28 +6199,38 @@ function CockpitHub(props) {
 		nav.section,
 		nav.revision
 	]);
+	var nativeId = typeof React.useId === "function" ? React.useId() : null;
+	var uid = React.useState(function() {
+		hubInstanceSeq += 1;
+		return nativeId || "bsim-hub-" + hubInstanceSeq;
+	})[0];
 	var items = [
 		{
 			value: "brief",
 			label: tr(t, "hub.brief"),
-			id: "bsim-hub-tab-brief",
-			panelId: "bsim-hub-panel-brief"
+			id: uid + "-tab-brief",
+			panelId: uid + "-panel-brief"
 		},
 		{
 			value: "process",
 			label: tr(t, "process.title"),
-			id: "bsim-hub-tab-process",
-			panelId: "bsim-hub-panel-process"
+			id: uid + "-tab-process",
+			panelId: uid + "-panel-process"
 		},
 		{
 			value: "settings",
 			label: tr(t, "hub.settings"),
-			id: "bsim-hub-tab-settings",
-			panelId: "bsim-hub-panel-settings"
+			id: uid + "-tab-settings",
+			panelId: uid + "-panel-settings"
 		}
 	];
-	var childProps = Object.assign({}, props, { embedded: true });
-	var activePanel = section === "process" ? React.createElement(ProcessTab, childProps) : section === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
+	var childProps = Object.assign({}, props, {
+		embedded: true,
+		onOpenDecision: function() {
+			setSection("decision");
+		}
+	});
+	var activePanel = section === "decision" ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd })) : section === "process" ? React.createElement(ProcessTab, childProps) : section === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header: React.createElement(SurfaceHeader, {
@@ -6172,24 +6248,22 @@ function CockpitHub(props) {
 			label: tr(t, "tab.title")
 		})), React.createElement("div", {
 			role: "tabpanel",
-			id: "bsim-hub-panel-" + section,
-			"aria-labelledby": "bsim-hub-tab-" + section
+			id: uid + "-panel-" + section,
+			"aria-labelledby": uid + "-tab-" + section
 		}, activePanel))
 	});
 }
 
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/doc-actions.mjs
-var CASE_PATH_RE = /([/\\]runs[/\\](?![._])[^/\\]+)[/\\]/;
+var CASE_PATH_RE = /^((?:[\s\S]*[/\\])?runs[/\\](?![._])[^/\\]+)[/\\]/;
 var FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i;
 function matchCaseDocPath(absolutePath) {
 	if (typeof absolutePath !== "string" || !absolutePath) return null;
 	var m = absolutePath.match(CASE_PATH_RE);
 	if (!m) return null;
-	var idx = absolutePath.indexOf(m[0]);
-	if (idx < 0) return null;
 	return {
-		runRoot: absolutePath.slice(0, idx + m[1].length),
+		runRoot: m[1],
 		isFinal: FINAL_RE.test(absolutePath)
 	};
 }
@@ -6229,24 +6303,57 @@ function parseFinalJson(raw) {
 		return null;
 	}
 }
+function cachedFallbackResult(runRoot) {
+	var fallback = cachedBriefText(runRoot);
+	return fallback ? {
+		status: "ok",
+		text: fallback
+	} : {
+		status: "empty",
+		text: null
+	};
+}
 function readFinalOnePager(runRoot) {
-	if (typeof fetch !== "function") return Promise.resolve(cachedBriefText(runRoot));
+	if (typeof fetch !== "function") return Promise.resolve(cachedFallbackResult(runRoot));
 	return fetch("/bizsim/final?run=" + encodeURIComponent(runRoot), { cache: "no-store" }).then(function(response) {
-		if (!response.ok) throw new Error("final HTTP " + response.status);
-		return response.text();
-	}).then(function(raw) {
-		var trimmed = typeof raw === "string" ? raw.trim() : "";
-		if (!trimmed) return cachedBriefText(runRoot);
-		var obj = trimmed.charAt(0) === "{" ? parseFinalJson(raw) : null;
-		if (obj) {
-			if (typeof obj.content === "string") return obj.content.trim() ? obj.content : cachedBriefText(runRoot);
-			if (typeof obj.markdown === "string") return obj.markdown.trim() ? obj.markdown : cachedBriefText(runRoot);
-			if (typeof obj.text === "string") return obj.text.trim() ? obj.text : cachedBriefText(runRoot);
-		}
-		return raw;
+		if (response.status === 404) return cachedFallbackResult(runRoot);
+		if (!response.ok) return {
+			status: "failed",
+			text: null
+		};
+		return response.text().then(function(raw) {
+			var trimmed = typeof raw === "string" ? raw.trim() : "";
+			if (!trimmed) return cachedFallbackResult(runRoot);
+			var obj = trimmed.charAt(0) === "{" ? parseFinalJson(raw) : null;
+			if (obj) {
+				if (obj.error || obj.code) return {
+					status: "failed",
+					text: null
+				};
+				if (typeof obj.content === "string") return obj.content.trim() ? {
+					status: "ok",
+					text: obj.content
+				} : cachedFallbackResult(runRoot);
+				if (typeof obj.markdown === "string") return obj.markdown.trim() ? {
+					status: "ok",
+					text: obj.markdown
+				} : cachedFallbackResult(runRoot);
+				if (typeof obj.text === "string") return obj.text.trim() ? {
+					status: "ok",
+					text: obj.text
+				} : cachedFallbackResult(runRoot);
+			}
+			return {
+				status: "ok",
+				text: raw
+			};
+		});
 	}).catch(function(err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: final read fallback", err);
-		return cachedBriefText(runRoot);
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: final read failed", err);
+		return {
+			status: "failed",
+			text: null
+		};
 	});
 }
 function CaseDocActions(props) {
@@ -6263,15 +6370,22 @@ function CaseDocActions(props) {
 	var runRoot = matched.runRoot;
 	var copyStatus = statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : "idle";
 	var copyOnePager = function() {
-		readFinalOnePager(runRoot).then(function(body) {
-			if (!body) {
+		readFinalOnePager(runRoot).then(function(res) {
+			if (!res || res.status === "failed") {
+				setStatusState({
+					runRoot,
+					status: "failed"
+				});
+				return;
+			}
+			if (res.status !== "ok" || !res.text) {
 				setStatusState({
 					runRoot,
 					status: "empty"
 				});
 				return;
 			}
-			return Promise.resolve(dshWriteClipboard(body)).then(function(ok) {
+			return Promise.resolve(dshWriteClipboard(res.text)).then(function(ok) {
 				setStatusState({
 					runRoot,
 					status: ok ? "copied" : "failed"
@@ -6286,7 +6400,7 @@ function CaseDocActions(props) {
 		title: tr(t, "docActions.backToBriefTitle"),
 		"aria-label": tr(t, "docActions.backToBriefTitle"),
 		onClick: function() {
-			props.sidebarRight.openTab(KIND, { params: { section: "brief" } });
+			openCockpitTab(props.sidebarRight, "brief");
 		}
 	}, tr(t, "docActions.backToBrief")) : null, matched.isFinal ? React.createElement(DshButton, {
 		variant: "ghost",
@@ -6555,7 +6669,11 @@ var ZH_INTAKE = {
 	"intake.err.noPicker": "当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。",
 	"ambient.readonlyTag": "只读查看历史案件",
 	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」",
-	"ambient.startNewSim": "开启全新商业推演"
+	"ambient.startNewSim": "开启全新商业推演",
+	"ambient.openStudio": "决策工作台",
+	"md.code.copy": "复制代码",
+	"md.code.copied": "已复制",
+	"md.footnotes": "脚注"
 };
 
 //#endregion
@@ -6996,7 +7114,11 @@ var EN_INTAKE = {
 	"intake.err.noPicker": "Directory picker is unavailable here; drag a single plan file directly into the input box.",
 	"ambient.readonlyTag": "Read-only historical case",
 	"ambient.readonlyHint": "Browse the brief and process on the right, or start a fresh simulation",
-	"ambient.startNewSim": "Start new simulation"
+	"ambient.startNewSim": "Start new simulation",
+	"ambient.openStudio": "Decision studio",
+	"md.code.copy": "Copy code",
+	"md.code.copied": "Copied",
+	"md.footnotes": "Footnotes"
 };
 
 //#endregion
@@ -7622,7 +7744,7 @@ function apply(ctx) {
 					locale: localeId,
 					localeSubscribe,
 					open: function() {
-						ctx.sidebarRight.openTab(KIND, { params: { section: "settings" } });
+						openCockpitTab(ctx.sidebarRight, "settings");
 					}
 				}));
 			});

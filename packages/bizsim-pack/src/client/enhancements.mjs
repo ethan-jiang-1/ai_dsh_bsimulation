@@ -2,7 +2,7 @@
 
 import { React } from './react.mjs';
 import { CASES_ID, KIND } from './constants.mjs';
-import { BizSimMark } from './helpers.mjs';
+import { BizSimMark, openCockpitTab } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
 import { onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
 import { isDshDefaultWorkspacePath } from './surfaces/intake-actions.mjs';
@@ -59,9 +59,7 @@ function registerCommands(ctx, commandUi, t) {
           return undefined;
         }
         var section = option && option.id ? option.id : 'brief';
-        if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-          ctx.sidebarRight.openTab(KIND, { params: { section: section } });
-        }
+        openCockpitTab(ctx.sidebarRight, section);
         return undefined;
       },
     },
@@ -204,11 +202,7 @@ export function mountEnhancements(ctx, t) {
             }
             return {
               status: 'handled',
-              run: function () {
-                if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-                  ctx.sidebarRight.openTab(KIND, { params: { section: 'brief' } });
-                }
-              },
+              run: function () { openCockpitTab(ctx.sidebarRight, 'brief'); },
             };
           },
         });

@@ -3428,3 +3428,228 @@ test('openCasesHub and slash command bizsim cases call layout selectPanel instea
     resetSettings();
   }
 });
+
+test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock and CockpitHub without hiding the dock or adding CockpitShell', async () => {
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  const { exported, primitives } = loadClientBundle({ react: runtime.React, primitives: {
+    Tag: (p) => ({ type: 'dsh-tag', props: p }),
+    Button: (p) => ({ type: 'dsh-btn', props: p }),
+    SegmentedTabs: (p) => ({ type: 'dsh-segtabs', props: p }),
+    MarkdownText: (p) => ({ type: 'dsh-md', props: p }),
+  } });
+  const openedTabs = [];
+  const sampleProj = {
+    run: { id: 'case-hist', path: '/ws/runs/case-hist', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z', type: 'decision_review', schema: 11, iteration: 0 },
+    readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+    brief: {
+      call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'Needs pilot telemetry' },
+      crux: [], gaps: [], ask: { question: 'Proceed?', options: [{ label: 'Pilot' }] }, against: {},
+    },
+    process: { level: 'standard', steps: [{ id: 'basis', state: 'ran' }] },
+    errors: [],
+    missing: [],
+  };
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes('detail=studio')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: { outputs: { rev: { value: 120, unit: 'kEUR', formula: 'p * q' } }, drivers: [{ id: 'p', value: 12, unit: 'EUR', low: 10, high: 14 }] },
+          sensitivity: { top_drivers: [{ driver: 'p', target_metric: 'rev', swing: 20 }] },
+          verdicts: [],
+          scenarios: [],
+          basis: [],
+          sources: [],
+          errors: [],
+        }),
+      };
+    }
+    if (target.includes('/bizsim/projection')) {
+      return { ok: true, status: 200, json: async () => sampleProj };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const regs = [];
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-ro': { cwd: '/ws', blank: true } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+      get: () => undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: {
+        mounted: { getSnapshot: () => 's-ro', subscribe: () => () => {} },
+        openTab: (kind, opts) => openedTabs.push({ kind, opts }),
+      },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    };
+    exported.apply(ctx);
+    const useSessions = (sel) => sel({ byId: { 's-ro': { cwd: '/ws', blank: true } } });
+    const dockReg = regs.find((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-progress');
+    const hubReg = regs.find((r) => r.name === 'sidebar.right.pane.tab');
+    assert.ok(dockReg && hubReg);
+
+    // 1. Blank viewer CaseProgressDock renders Studio entry opening section=decision.
+    const dockWrapper = await settle(runtime, dockReg.component, {
+      sessionId: 's-ro',
+      session: { cwd: '/ws', blank: true },
+      useSessions,
+      sidebarRight: ctx.sidebarRight,
+    });
+    const dockEl = dockWrapper && typeof dockWrapper.type === 'function' ? dockWrapper : { type: dockReg.component, props: dockWrapper?.props };
+    const dockTree = await settle(runtime, dockEl.type, dockEl.props);
+    const studioDockBtn = findNode(dockTree, (n) => typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('ambient.openStudio'));
+    assert.ok(studioDockBtn, 'readonly dock must expose ambient.openStudio button');
+    studioDockBtn.props.onClick();
+    assert.ok(openedTabs.some((t) => t.opts?.params?.section === 'decision'), 'clicking studio button opens section=decision');
+
+    const findDeep = (node, pred) => {
+      if (!node || typeof node !== 'object') return null;
+      if (Array.isArray(node)) {
+        for (const item of node) { const hit = findDeep(item, pred); if (hit) return hit; }
+        return null;
+      }
+      if (pred(node)) return node;
+      return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+    };
+    // 2. CockpitHub renders DecisionView directly on section=decision without hiding CaseProgressDock.
+    const hubWrapper = await settle(runtime, hubReg.component, {
+      sessionId: 's-ro',
+      useSessions,
+      useTabInfo: () => ({ tab: { navigation: { params: { section: 'decision' }, revision: 1 } } }),
+    });
+    const hubNode = findDeep(hubWrapper, (n) => n && n.type && n.type.name === 'CockpitHub') || hubWrapper;
+    const hubTree = await settle(runtime, hubNode.type, hubNode.props);
+    const dvNode = findDeep(hubTree, (n) => n && n.type && n.type.name === 'DecisionView');
+    assert.ok(dvNode, 'CockpitHub section=decision must mount DecisionView');
+    const dvTree = await settle(runtime, dvNode.type, dvNode.props);
+    const dvText = JSON.stringify(dvTree);
+    assert.match(dvText, /bsim-studio|SensitivityTornado|WhatIfLab|studio\.sensitivity|brief\.headline/, 'CockpitHub DecisionView renders full studio');
+    const dockAfter = await settle(runtime, dockEl.type, dockEl.props);
+    assert.ok(dockAfter, 'embedded CockpitHub DecisionView must not hide readonly CaseProgressDock');
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+    resetSettings();
+  }
+});
+
+test('BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on not_ready brief while preserving it on active non-blank sessions', async () => {
+  const prevFetch = globalThis.fetch;
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React, primitives: {
+    Button: (p) => ({ type: 'dsh-btn', props: p }),
+    Tag: (p) => ({ type: 'dsh-tag', props: p }),
+  } });
+  const drafts = [];
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/bizsim/projection')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'case-nr', path: '/ws/runs/case-nr', phase: 'basis', as_of: '2026-12-05T00:00:00Z' },
+          readiness: { state: 'not_ready', completeness: 'incomplete', missing: [{ field: 'metrics', why: 'not ready' }] },
+          errors: [],
+          missing: [{ field: 'metrics', why: 'not ready' }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const findDeep = (node, pred) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) {
+      for (const item of node) { const hit = findDeep(item, pred); if (hit) return hit; }
+      return null;
+    }
+    if (pred(node)) return node;
+    return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+  };
+  try {
+    const regs = [];
+    exported.apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
+      get: () => undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
+    });
+    const hubReg = regs.find((r) => r.name === 'sidebar.right.pane.tab');
+    const roWrapper = await settle(runtime, hubReg.component, {
+      sessionId: 's-ro-nr',
+      useSessions: (sel) => sel({ byId: { 's-ro-nr': { cwd: '/ws', blank: true } } }),
+      inputActions: { setDraft: (v) => drafts.push(v) },
+    });
+    const roHubNode = findDeep(roWrapper, (n) => n && n.type && n.type.name === 'CockpitHub') || roWrapper;
+    const roHub = await settle(runtime, roHubNode.type, roHubNode.props);
+    const roBriefNode = findDeep(roHub, (n) => n && n.type && n.type.name === 'Brief');
+    assert.ok(roBriefNode, 'CockpitHub mounts Brief');
+    const roTree = await settle(runtime, roBriefNode.type, roBriefNode.props);
+    assert.doesNotMatch(JSON.stringify(roTree), /brief\.askInChat/, 'blank read-only viewer must suppress write-intent askInChat button');
+
+    const activeWrapper = await settle(runtime, hubReg.component, {
+      sessionId: 's-act-nr',
+      useSessions: (sel) => sel({ byId: { 's-act-nr': { cwd: '/ws', blank: false } } }),
+      inputActions: { setDraft: (v) => drafts.push(v) },
+    });
+    const activeHubNode = findDeep(activeWrapper, (n) => n && n.type && n.type.name === 'CockpitHub') || activeWrapper;
+    const activeHub = await settle(runtime, activeHubNode.type, activeHubNode.props);
+    const activeBriefNode = findDeep(activeHub, (n) => n && n.type && n.type.name === 'Brief');
+    const activeTree = await settle(runtime, activeBriefNode.type, activeBriefNode.props);
+    const askBtn = findDeep(activeTree, (n) => typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('brief.askInChat'));
+    assert.ok(askBtn, 'active non-blank session preserves brief.askInChat CTA');
+    askBtn.props.onClick();
+    assert.equal(drafts.length, 1);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+    resetSettings();
+  }
+});
+
+test('BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footnotes labels and preserves className wrapper under host MarkdownText', async () => {
+  const runtime = hooksRuntime();
+  const captured = [];
+  const HostMarkdownText = (p) => {
+    captured.push(p);
+    return runtime.React.createElement('div', { 'data-host-md': 'true' }, p.text);
+  };
+  const { ZH, EN } = await Promise.all([
+    import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs'),
+    import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs'),
+  ]).then(([z, e]) => ({ ZH: z.ZH, EN: e.EN }));
+  const zh = ZH;
+  const en = EN;
+  assert.ok(zh['md.code.copy'] && zh['md.code.copied'] && zh['md.footnotes'], 'zh dictionary supplies markdown code/footnotes labels');
+  assert.ok(en['md.code.copy'] && en['md.code.copied'] && en['md.footnotes'], 'en dictionary supplies markdown code/footnotes labels');
+
+  const { DshMarkdown, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  setReact(runtime.React);
+  setDshPrimitives({ MarkdownText: HostMarkdownText });
+  try {
+    const t = (k) => zh[k] || k;
+    const tree = await settle(runtime, DshMarkdown, { text: '```js\n1\n```\n$10', className: 'bsim-studio-headline', t });
+    const hostEl = tree?.kids?.find?.((k) => k && k.type === HostMarkdownText) || (tree?.type === HostMarkdownText ? tree : null);
+    assert.ok(hostEl, 'Host MarkdownText receives DshMarkdown props');
+    const hostProps = hostEl.props;
+    assert.equal(typeof hostProps.labels.code, 'object', 'labels.code must be MarkdownCodeLabels object, not string');
+    assert.equal(hostProps.labels.code.copyLabel, zh['md.code.copy']);
+    assert.equal(hostProps.labels.code.copiedLabel, zh['md.code.copied']);
+    assert.equal(hostProps.labels.footnotes, zh['md.footnotes']);
+    assert.match(String(tree.props?.className || ''), /bsim-studio-headline/, 'host MarkdownText wrapper must preserve className');
+  } finally {
+    setDshPrimitives(null);
+    runtime.dispose();
+  }
+});
