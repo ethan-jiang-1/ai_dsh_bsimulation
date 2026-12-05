@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-narrow-layout-and-keyboard-focus
 family: cockpit-narrow-focus
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:af03abe5-f596-4f79-b237-fa8f3aa3bfcc
+review_note: backlog:prove-red BUG-578 RED GREEN; subagent:af03abe5 PASS on 0a46c921
 ---
 
 # BUG-578: 展开『查看全部选项』后焦点掉到 body，Escape 不收起折叠；键盘用户丢失位置

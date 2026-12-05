@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-narrow-layout-and-keyboard-focus
 family: cockpit-narrow-focus
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:af03abe5-f596-4f79-b237-fa8f3aa3bfcc
+review_note: backlog:prove-red BUG-577 RED GREEN; subagent:af03abe5 PASS on 0a46c921
 ---
 
 # BUG-577: 390px 分屏文档栏的『一页纸/简报』动作被挤出视口且不可达（Copy 无法完成）
