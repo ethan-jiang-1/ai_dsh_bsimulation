@@ -185,7 +185,7 @@ function writeSplitPanelVerdicts(runDir, variants = { cfo: 'conditional', cmo: '
       `${JSON.stringify({
         lens,
         verdict,
-        confidence: verdict === 'oppose' ? 0.8 : 0.6,
+        confidence: verdict === 'oppose' ? 4 : 3,
         top_strengths: [`${lens} unit strength`],
         top_risks: [verdict === 'oppose' ? 'SLA onboarding capacity shortfall' : `${lens} risk`],
         must_answer: [`${lens} open check`],
