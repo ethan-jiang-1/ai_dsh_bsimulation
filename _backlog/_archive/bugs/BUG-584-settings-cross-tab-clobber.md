@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-settings-validation-and-cross-tab-sync
 family: settings-validation-sync
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:c887ebd2-1569-4d0f-abea-2d863cff8887
+review_note: backlog:prove-red BUG-584 RED GREEN; subagent:c887ebd2 PASS on 7f3a1da2
 ---
 
 # BUG-584: 两个标签页同时改运行设置时整对象覆盖：A 存的『快』被 B 的旧缓存静默写回 auto，A 界面仍显示快

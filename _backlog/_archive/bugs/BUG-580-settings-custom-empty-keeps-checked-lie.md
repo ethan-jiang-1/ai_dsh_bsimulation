@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-settings-validation-and-cross-tab-sync
 family: settings-validation-sync
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:c887ebd2-1569-4d0f-abea-2d863cff8887
+review_note: backlog:prove-red BUG-580 RED GREEN; subagent:c887ebd2 PASS on 7f3a1da2
 ---
 
 # BUG-580: 设置里选『自定义』但文本留空/失焦后，单选框仍勾选自定义、磁盘仍是 auto，且无任何提示
