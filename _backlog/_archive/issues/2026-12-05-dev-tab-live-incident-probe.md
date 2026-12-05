@@ -1,7 +1,10 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: skipped
+reviewed: 2026-12-05
+review_note: skip_specs dev-probe change (Layer A only); AC1: tests/checks/analyze/dev-incident.test.mjs (recorded vs ghost + isolation); AC2: tests/checks/analyze/dev-incident.test.mjs (session.lock conflict + log window + lsof degradation); AC3: tests/checks/analyze/dev-incident.test.mjs (read-only empty-home + token redaction + zero pack diff) + pnpm verify:fast
 ---
 
 # Issue: 借鉴：开发态运行实例/锁现场一键探针与可选 dev-only 浏览器黑匣子
@@ -62,4 +65,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dev-live-incident-probe` (proposed)
+- change: `dev-live-incident-probe` (archived 2026-12-05)
