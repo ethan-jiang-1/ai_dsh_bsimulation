@@ -1,0 +1,61 @@
+---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-576: 过程面板同时显示『已验证 未走验证流程』与『验证 通过』（直接线 PEV 已通过却把 validated 阶段标 skipped）
+
+## 症状
+
+- **契约要求**：`docs/architecture/cockpit.md`（Process tab）规定过程页用 8 个阶段真实叙述推演流程，阶段词只能是 `完成/进行中/返工/阻塞/待走/未走/不适用`；`docs/architecture/cockpit-copy.md`（规则 10）要求主列表不出现 PASS/FAIL 与门禁名。过程页与可靠性行必须互相一致（`process.reliability` 与 `detail=process` 的 `pev` 是同一份投影的两种读法）。
+- **实际观察**（真实 Chromium 打开 `case-rich` 只读查看器 → 右栏 `过程`）：
+  1. 阶段列表：`已验证` 行显示 **`未走验证流程`**（阶段词 `未走`）。
+  2. 同一屏下方「验证」块显示 **`通过 iter-1 · 发现 0（0 轻微 / 0 重要 / 0 关键）`**；「可靠性」行也写 **`验证 通过`**。
+  3. projection 真实读数（8 个 run 全量核对）：
+     - `case-rich`：`phases[validated].stage = "skipped"`，同时 `pev = { lane: "a", iteration: "iter-1", verdict: "pass" }`；`case-symlink`、`case-malformed` 完全相同。
+     - `case-legacy`：`validated.stage = "skipped"` + `pev.verdict = "pass"`。
+     - 只有 `case-blocked`（候选线 pev/c fail）的 `validated` 是 `blocked`，`case-reviewed` 是 `na`，`case-intake/notready` 是 `pending`。
+  4. 结果：在**正常直达线（非候选线）的所有已评审案件**上，决策者同时看到「没有走验证流程」和「验证通过」两句互斥的话；在 `case-pev-live`（blocked）上则是「未走/阻塞」与「验证 未通过」并存，同样无法判断验证到底做没做。
+
+## 根因
+
+- 宿主 `process` 投影把状态机的 `validated` 阶段等同于「候选验证流程（pev/c）」阶段；直达线在 `reviewed` 阶段已经跑过独立验证（`pev/a`），状态机不进入 `validated`，于是 `stage=skipped`、`summary.key=validatedSkipped`。
+- 但 `pev` 段与 `reliability.validation` 读的是最近一次验证（`pev/a` 或 `pev/c`），与阶段走位不是同一口径；客户端 `ProcessTab` 同时渲染两者且没有任何桥接说明，用户看到的是字面矛盾。
+- 必须不受影响的相邻路径：候选线（`case-blocked`）的 `validated=blocked` 与失败原因仍需显示；`case-reviewed` 的 `na`（还没到验证）不能被误标为已完成；`process.reliability` 三个分句保持不变；门禁细节仍只在 `技术明细` 折叠里。
+- 证伪观察：若任一 run 的 `validated` 阶段为 `skipped` 而 `pev` 段为空/未跑，或 `validated` 阶段展示的 summary 明确限定为「候选线验证」，则本卡不成立。
+
+## 复现
+
+1. `bash tools/dev/gui.sh --json`，打开隔离 dev GUI。
+2. 左栏 `案件` → `case-rich` → `打开` → 右栏 `过程`。
+3. 观察 `已验证` 行的阶段词为 `未走`、说明为 `未走验证流程`；同屏向下滚动到 `验证` 块，显示 `通过`。
+4. `fetch('/bizsim/projection?run=.../runs/case-rich&detail=process')`：`phases.find(p=>p.id==='validated').stage === 'skipped'`，而 `pev.verdict === 'pass'`。
+5. 对 `case-symlink` / `case-malformed` / `case-legacy` 重复，结果相同。
+
+## 本该红的检查
+
+- **一致性断言面**：`tests/contracts/cockpit-documents.spec.mjs` 与 `probes/e2e/dom-replay.mjs` 只断言阶段词集合与「不出现 PASS/FAIL」，没有断言「`validated=skipped` ⇒ `pev` 为空/未跑」这一跨段一致性；`probe:consistency` 只比对 state.json 与投影，不比对投影内部两段。
+- 这是「同一投影的两段互相矛盾」的缺口：每段单独看都合法，合起来误导。
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: 过程阶段的 `validated` 词必须与 `pev`/可靠性验证段同口径；直达线的 PEV-A 不能被阶段列表说成「未走」。
+- 不并组: BUG-569（studio 错误被吞）不同：那是错误可见性；BUG-572（置信度）无关。
+
+## 修好判据
+
+- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `direct-lane PEV pass never renders validated-skipped without a candidate-lane qualifier`
+- `case-rich` 过程页只出现一种验证结论（例如把 `validated` 标为 `na`/`未走候选线` 并保留 `验证 通过`，或把直达线验证并入 `已验证` 阶段），且 `case-blocked` 的 `blocked` 与失败原因仍可见。
+
+## 红绿证据
+
+- 待修：`已落修` 时补先红/后绿/变异与 reverse diff。
+
+## 修复关联
+
+- 候选 owner：`packages/bizsim-pack/src/cockpit/process.mjs`（`validated` 阶段与 `pev` 的口径）、`packages/bizsim-pack/src/client/surfaces/process.mjs`（`processDocument` 的阶段/PEV 渲染）、`docs/architecture/cockpit.md`（Process 契约）。
+- 修复 change：尚未创建（本卡仍在 `调查中`）。
