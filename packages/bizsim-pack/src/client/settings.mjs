@@ -92,6 +92,7 @@ import { bump, createGeneration } from './async-guard.mjs';
           current.saved = false;
           current.saveError = null;
           current.failedDraft = null;
+          current.failedPatch = null;
           current.retryCount = 0;
           clearReadRetry(current);
           notifySettings(current);
@@ -124,6 +125,8 @@ import { bump, createGeneration } from './async-guard.mjs';
     }
     function attachCrossTabSync(current) {
       if (current.unsubscribeSync || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+      var win = window;
+      var doc = typeof document !== 'undefined' ? document : null;
       var generation = settingsGeneration.value;
       var refresh = function () {
         if (generation !== settingsGeneration.value || current.listeners.length === 0) return;
@@ -134,18 +137,20 @@ import { bump, createGeneration } from './async-guard.mjs';
         if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
       };
       var onVisible = function () {
-        if (typeof document === 'undefined' || !document.hidden) refresh();
+        if (!doc || !doc.hidden) refresh();
       };
-      window.addEventListener('focus', refresh);
-      window.addEventListener('storage', onStorage);
-      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-        document.addEventListener('visibilitychange', onVisible);
+      win.addEventListener('focus', refresh);
+      win.addEventListener('storage', onStorage);
+      if (doc && typeof doc.addEventListener === 'function') {
+        doc.addEventListener('visibilitychange', onVisible);
       }
       current.unsubscribeSync = function () {
-        window.removeEventListener('focus', refresh);
-        window.removeEventListener('storage', onStorage);
-        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-          document.removeEventListener('visibilitychange', onVisible);
+        if (typeof win.removeEventListener === 'function') {
+          win.removeEventListener('focus', refresh);
+          win.removeEventListener('storage', onStorage);
+        }
+        if (doc && typeof doc.removeEventListener === 'function') {
+          doc.removeEventListener('visibilitychange', onVisible);
         }
         current.unsubscribeSync = null;
       };
@@ -169,62 +174,62 @@ import { bump, createGeneration } from './async-guard.mjs';
       notifySettings(current);
       var request = function () {
         if (generation !== settingsGeneration.value) return null;
-        var resolvePayload = patch
-          ? fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+        var handleSaveError = function (error) {
+          if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
+          current.saving = false;
+          current.settings = current.persisted;
+          current.failedDraft = next;
+          current.failedPatch = patch || null;
+          current.saveError = error.message;
+          notifySettings(current);
+          // A failed user save must not starve a pending locale handoff: the
+          // interface language still has to reach the file.
+          if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
+            scheduleLocaleRetry(current, current.localeWanted);
+          }
+          return null;
+        };
+        var postSettings = function (payload) {
+          if (generation !== settingsGeneration.value) return null;
+          return fetch('/bizsim/run-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ workspace: current.workspace, settings: payload }),
+            cache: 'no-store',
+          })
             .then(function (response) {
               if (!response.ok) return settingsFailure(response);
               return response.json();
             })
             .then(function (data) {
-              var remote = data && data.settings ? data.settings : null;
-              var base = remote ? settingsForSave(remote, remote) : next;
-              return settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted);
+              if (generation !== settingsGeneration.value) return current.settings;
+              var resolved = data && data.settings ? data.settings : null;
+              if (resolved) current.persisted = resolved;
+              if (seq !== current.writeSeq) return current.settings;
+              current.settings = resolved || current.settings;
+              current.saving = false;
+              current.saved = true;
+              current.saveError = null;
+              current.failedDraft = null;
+              current.failedPatch = null;
+              notifySettings(current);
+              notifyCrossTabSettings(current.workspace);
+              return current.settings;
             })
-          : Promise.resolve(next);
-        return resolvePayload
-          .then(function (payload) {
-            if (generation !== settingsGeneration.value) return null;
-            return fetch('/bizsim/run-settings', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ workspace: current.workspace, settings: payload }),
-              cache: 'no-store',
-            });
-          })
+            .catch(handleSaveError);
+        };
+        if (!patch) return postSettings(next);
+        return fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
           .then(function (response) {
-            if (!response) return null;
             if (!response.ok) return settingsFailure(response);
             return response.json();
           })
           .then(function (data) {
-            if (!data) return current.settings;
-            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return current.settings;
-            current.settings = data && data.settings ? data.settings : current.settings;
-            current.persisted = current.settings;
-            current.saving = false;
-            current.saved = true;
-            current.saveError = null;
-            current.failedDraft = null;
-            current.failedPatch = null;
-            notifySettings(current);
-            notifyCrossTabSettings(current.workspace);
-            return current.settings;
+            var remote = data && data.settings ? data.settings : null;
+            var base = remote ? settingsForSave(remote, remote) : next;
+            return postSettings(settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted));
           })
-          .catch(function (error) {
-            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
-            current.saving = false;
-            current.settings = current.persisted;
-            current.failedDraft = next;
-            current.failedPatch = patch || null;
-            current.saveError = error.message;
-            notifySettings(current);
-            // A failed user save must not starve a pending locale handoff: the
-            // interface language still has to reach the file.
-            if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
-              scheduleLocaleRetry(current, current.localeWanted);
-            }
-            return null;
-          });
+          .catch(handleSaveError);
       };
       // One writer per workspace: a locale sync and a user save must reach the
       // host in call order, and an older response must never replace a newer
@@ -281,7 +286,9 @@ import { bump, createGeneration } from './async-guard.mjs';
       if (!current) return;
       current.settings = next;
       current.saved = false;
+      current.saveError = null;
       current.failedDraft = null;
+      current.failedPatch = null;
       notifySettings(current);
     }
     export function subscribeSettings(workspace, listener) {
@@ -382,7 +389,10 @@ import { bump, createGeneration } from './async-guard.mjs';
       }
       current.localeSyncing = true;
       var syncGeneration = settingsGeneration.value;
-      saveSettings(workspace, next).then(function (saved) {
+      // On initial/fresh sync, fetch latest server state via patch-merge so changing
+      // UI locale never clobbers another tab's persisted fields; on retry keep direct POST.
+      var localePatch = current.localeRetryCount === 0 ? { locale: next.locale } : null;
+      saveSettings(workspace, next, localePatch).then(function (saved) {
         if (syncGeneration !== settingsGeneration.value) return;
         current.localeSyncing = false;
         if (current.listeners.length === 0 || !current.localeWanted) return;

@@ -1714,3 +1714,225 @@ test("BUG-584: a stale tab save cannot revert another tab's persisted field", as
   }
 });
 
+test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch cross-tab retry, overlapping writeChain rollback, hydrated choosePace, and cross-tab listeners', async () => {
+  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.mjs');
+  const { updateSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+  resetSettings();
+  const origFetch = globalThis.fetch;
+  const origWindow = globalThis.window;
+  const origDocument = globalThis.document;
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-580-584-edge-'));
+  writeRunSettings(ws, { pace: 'custom', pace_text: '3 days', evidence: 'auto', output: 'auto', locale: 'zh' });
+
+  const expandTree = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (Array.isArray(el)) return el.map(expandTree);
+    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+    return { ...el, kids: (el.kids ?? []).map(expandTree) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  const tEn = (k) => EN[k] ?? k;
+
+  // 1. Whitespace blur & cleared prior-custom restoration + live event.target.value read
+  const rt1 = hooksRuntime();
+  try {
+    let posts = 0;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+        posts += 1;
+        const body = JSON.parse(init.body);
+        return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ settings: readRunSettingsResult(ws).settings }) };
+    };
+    createClient(rt1.React, null);
+    const props = { t: tEn, sessionId: 's-blur', useSessions: (fn) => fn({ byId: { 's-blur': { cwd: ws } } }) };
+    await settle(rt1, SettingsTab, props);
+    await flushSettings();
+    let tree = expandTree(await settle(rt1, SettingsTab, props));
+    // Whitespace via live event.target.value before React re-render restores persisted custom '3 days'
+    let paceInput = findAll(tree, (n) => n.type === 'input' && n.props?.type === 'text')[0];
+    paceInput.props.onBlur({ target: { value: '   ' } });
+    await flushSettings();
+    tree = expandTree(await settle(rt1, SettingsTab, props));
+    paceInput = findAll(tree, (n) => n.type === 'input' && n.props?.type === 'text')[0];
+    assert.equal(paceInput.props.value, '3 days', 'whitespace blur restores previously persisted custom text');
+    assert.equal(posts, 0);
+
+    // Non-empty event.target.value on blur saves even before React re-render commits change
+    paceInput.props.onBlur({ target: { value: '5 days' } });
+    await flushSettings();
+    assert.equal(readRunSettingsResult(ws).settings.pace_text, '5 days');
+
+    // Evidence custom empty blur rolls back to persisted auto
+    const evCustom = findAll(expandTree(await settle(rt1, SettingsTab, props)), (n) => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props?.['data-value'] === 'custom')[0];
+    evCustom.props.onClick();
+    tree = expandTree(await settle(rt1, SettingsTab, props));
+    const evInputs = findAll(tree, (n) => n.type === 'input' && n.props?.type === 'text');
+    evInputs[evInputs.length - 1].props.onBlur({ target: { value: '' } });
+    await flushSettings();
+    tree = expandTree(await settle(rt1, SettingsTab, props));
+    const evAuto = findAll(tree, (n) => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props?.['data-value'] === 'auto')[0];
+    assert.equal(evAuto.props['aria-checked'], true, 'empty custom blur on evidence rolls back to auto');
+  } finally {
+    rt1.dispose();
+    resetSettings();
+  }
+
+  // 2. failedPatch Retry merges over another tab's write + updateSettings clears stale failedPatch/saveError + overlapping writeChain #1 win / #2 fail
+  const rt2 = hooksRuntime();
+  try {
+    let failPostCount = 0;
+    let releaseFirst = null;
+    let holdFirst = false;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+        const body = JSON.parse(init.body);
+        if (holdFirst && body.settings.output === 'brief') {
+          holdFirst = false;
+          await new Promise((r) => { releaseFirst = r; });
+          return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
+        }
+        if (failPostCount > 0) {
+          failPostCount -= 1;
+          return { ok: false, status: 500, json: async () => ({ error: 'boom' }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ settings: readRunSettingsResult(ws).settings }) };
+    };
+    createClient(rt2.React, null);
+    const props = { t: tEn, sessionId: 's-retry', useSessions: (fn) => fn({ byId: { 's-retry': { cwd: ws } } }) };
+    await settle(rt2, SettingsTab, props);
+    await flushSettings();
+
+    // Fail saving output=one_pager, another tab updates pace=fast, then click Retry -> both pace=fast and output=one_pager persist
+    failPostCount = 1;
+    let tree = expandTree(await settle(rt2, SettingsTab, props));
+    findAll(tree, (n) => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props?.['data-value'] === 'one_pager')[0].props.onClick();
+    await flushSettings();
+    tree = expandTree(await settle(rt2, SettingsTab, props));
+    writeRunSettings(ws, { pace: 'fast' });
+    const retryBtn = findAll(tree, (n) => n.type === 'button' && n.kids?.some((k) => String(k).includes('Retry')))[0];
+    assert.ok(retryBtn, 'failed save renders retry button');
+    retryBtn.props.onClick();
+    await flushSettings();
+    const afterRetry = readRunSettingsResult(ws).settings;
+    assert.equal(afterRetry.pace, 'fast', 'cross-tab pace=fast survives failedPatch retry');
+    assert.equal(afterRetry.output, 'one_pager', 'retried failedPatch applies');
+
+    // Overlapping writeChain: write #1 (output=brief) succeeds while #2 (output=board_memo) is queued & fails -> rolls back to #1 ('brief'), not 'one_pager'
+    holdFirst = true;
+    tree = expandTree(await settle(rt2, SettingsTab, props));
+    findAll(tree, (n) => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props?.['data-value'] === 'brief')[0].props.onClick();
+    failPostCount = 1;
+    findAll(tree, (n) => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props?.['data-value'] === 'board_memo')[0].props.onClick();
+    await flushSettings();
+    if (releaseFirst) releaseFirst();
+    await flushSettings();
+    tree = expandTree(await settle(rt2, SettingsTab, props));
+    const briefAfterOverlap = findAll(tree, (n) => n.type === 'button' && n.props?.['data-field'] === 'output' && n.props?.['data-value'] === 'brief')[0];
+    assert.equal(briefAfterOverlap.props['aria-checked'], true, 'failed queued write #2 rolls back to succeeded write #1 instead of pre-#1 persisted state');
+
+    // Subsequent updateSettings clears saveError & failedPatch
+    let snapshot;
+    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+    const unsub = subscribeSettings(ws, (next) => { snapshot = next; });
+    assert.ok(snapshot.saveError && snapshot.failedPatch);
+    updateSettings(ws, { ...snapshot.persisted });
+    assert.equal(snapshot.saveError, null);
+    assert.equal(snapshot.failedPatch, null);
+    unsub();
+  } finally {
+    rt2.dispose();
+    resetSettings();
+  }
+
+  // 3. Cross-tab sync listeners (focus/storage/visibilitychange), suppression during custom draft, and cleanup + hydrated choosePace
+  writeRunSettings(ws, { pace: 'auto', pace_text: '' });
+  const listeners = { win: {}, doc: {} };
+  const storageWrites = [];
+  globalThis.window = {
+    innerWidth: 800,
+    localStorage: { setItem: (k, v) => storageWrites.push([k, v]) },
+    addEventListener: (ev, fn) => { (listeners.win[ev] = listeners.win[ev] || []).push(fn); },
+    removeEventListener: (ev, fn) => { listeners.win[ev] = (listeners.win[ev] || []).filter((f) => f !== fn); },
+  };
+  globalThis.document = {
+    hidden: false,
+    addEventListener: (ev, fn) => { (listeners.doc[ev] = listeners.doc[ev] || []).push(fn); },
+    removeEventListener: (ev, fn) => { listeners.doc[ev] = (listeners.doc[ev] || []).filter((f) => f !== fn); },
+  };
+  const rt3 = hooksRuntime();
+  try {
+    let gets = 0;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+        const body = JSON.parse(init.body);
+        return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
+      }
+      gets += 1;
+      return { ok: true, status: 200, json: async () => ({ settings: readRunSettingsResult(ws).settings }) };
+    };
+    createClient(rt3.React, null);
+    const props = { t: tEn, sessionId: 's-sync', useSessions: (fn) => fn({ byId: { 's-sync': { cwd: ws } } }) };
+    await settle(rt3, SettingsTab, props);
+    await flushSettings();
+    assert.ok((listeners.win.focus || []).length === 1 && (listeners.win.storage || []).length === 1);
+
+    // Other tab changes evidence=public_research; storage event triggers refresh
+    writeRunSettings(ws, { evidence: 'public_research' });
+    const getsBefore = gets;
+    listeners.win.storage[0]({ key: 'bizsim:run-settings:' + ws });
+    await flushSettings();
+    assert.equal(gets, getsBefore + 1, 'storage event refreshes clean cache');
+    let syncedTree = expandTree(await settle(rt3, SettingsTab, props));
+    assert.equal(findAll(syncedTree, (n) => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props?.['data-value'] === 'public_research')[0].props['aria-checked'], true);
+
+    // Suppress refresh while editing an empty custom draft
+    findAll(syncedTree, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'custom')[0].props.onClick();
+    await settle(rt3, SettingsTab, props);
+    listeners.win.focus[0]();
+    await flushSettings();
+    assert.equal(gets, getsBefore + 1, 'focus refresh suppressed while empty custom draft is active');
+
+    // Blur back to clean state, save emits storage notification, and unmount cleans listeners
+    const inp = findAll(expandTree(await settle(rt3, SettingsTab, props)), (n) => n.type === 'input' && n.props?.type === 'text')[0];
+    inp.props.onBlur({ target: { value: '' } });
+    await flushSettings();
+    findAll(expandTree(await settle(rt3, SettingsTab, props)), (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'slow')[0].props.onClick();
+    await flushSettings();
+    assert.ok(storageWrites.some(([k]) => k === 'bizsim:run-settings:' + ws), 'save broadcasts cross-tab storage ping');
+
+    // Hydrated SettingsEntry.choosePace preserves another tab's evidence change
+    writeRunSettings(ws, { evidence: 'named_human' });
+    const entryEl = expandTree(await settle(rt3, SettingsEntry, { ...props, locale: () => 'en', open: () => {} }));
+    findAll(entryEl, (n) => n.type === 'button' && String(n.props?.className || '').includes('bsim-pace-toggle'))[0].props.onClick();
+    const menuTree = expandTree(await settle(rt3, SettingsEntry, { ...props, locale: () => 'en', open: () => {} }));
+    const mediumItem = findAll(menuTree, (n) => n.type === 'button' && n.kids?.some((k) => String(k).includes('Standard')))[0];
+    mediumItem.props.onClick();
+    await flushSettings();
+    assert.equal(readRunSettingsResult(ws).settings.evidence, 'named_human', 'hydrated choosePace preserves sibling evidence');
+    assert.equal(readRunSettingsResult(ws).settings.pace, 'medium');
+
+    rt3.dispose();
+    resetSettings();
+    assert.equal(listeners.win.focus.length, 0, 'unmount/reset removes cross-tab listeners');
+    assert.equal(listeners.win.storage.length, 0);
+    assert.equal(listeners.doc.visibilitychange.length, 0);
+  } finally {
+    rt3.dispose();
+    resetSettings();
+    globalThis.fetch = origFetch;
+    globalThis.window = origWindow;
+    globalThis.document = origDocument;
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+

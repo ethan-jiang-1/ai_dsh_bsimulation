@@ -68,6 +68,9 @@ import { fill, tr } from '../style.mjs';
           hint ? React.createElement('span', { className: 'bsim-choice-hint' }, hint) : null),
         active ? React.createElement('span', { className: 'bsim-choice-check', 'aria-hidden': 'true' }, '✓') : null);
       });
+      var customInputValue = function (event) {
+        return event && event.target && typeof event.target.value === 'string' ? event.target.value : text;
+      };
       var custom = current === 'custom'
         ? React.createElement(DshInput, {
           type: 'text',
@@ -76,14 +79,15 @@ import { fill, tr } from '../style.mjs';
           placeholder: tr(t, 'settings.customPlaceholder'),
           onChange: function (event) { props.change(field + '_text', event.target.value, true); },
           onKeyDown: function (event) {
-            var rawVal = event && event.target && typeof event.target.value === 'string' ? event.target.value : text;
+            var rawVal = customInputValue(event);
             if (event && event.key === 'Enter' && String(rawVal || '').trim() !== '') {
               if (typeof event.preventDefault === 'function') event.preventDefault();
               props.save(rawVal);
             }
           },
-          onBlur: function () {
-            if (String(text).trim() !== '') props.save(text);
+          onBlur: function (event) {
+            var rawVal = customInputValue(event);
+            if (String(rawVal || '').trim() !== '') props.save(rawVal);
             else if (typeof props.revert === 'function') props.revert(field);
           },
         })
@@ -268,9 +272,9 @@ import { fill, tr } from '../style.mjs';
           return;
         }
         var loaded = view && (view.persisted || view.settings);
-        var next = loaded ? Object.assign({}, loaded, { pace: pace }) : { pace: pace };
+        var next = loaded ? Object.assign({}, loaded, { pace: pace, pace_text: '' }) : { pace: pace };
         if (loaded) updateSettings(workspace, next);
-        saveSettingsDraft(workspace, next);
+        saveSettingsDraft(workspace, next, loaded ? { pace: pace, pace_text: '' } : null);
       };
       return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },
         React.createElement(DshButton, {

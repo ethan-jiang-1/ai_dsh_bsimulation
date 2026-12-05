@@ -87,9 +87,9 @@ function registerCommands(ctx, commandUi, t) {
         var rec = settingsEntry(cwd);
         var loaded = rec && (rec.persisted || rec.settings);
         var base = loaded ? Object.assign({}, loaded) : null;
-        var next = base ? Object.assign(base, { pace: option.id }) : { pace: option.id };
+        var next = base ? Object.assign(base, { pace: option.id, pace_text: '' }) : { pace: option.id };
         if (base) updateSettings(cwd, next);
-        return Promise.resolve(saveSettingsDraft(cwd, next));
+        return Promise.resolve(saveSettingsDraft(cwd, next, base ? { pace: option.id, pace_text: '' } : null));
       },
     },
   });

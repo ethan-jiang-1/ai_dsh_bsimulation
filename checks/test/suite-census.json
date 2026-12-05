@@ -459,7 +459,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 36
+      "tests": 37
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",

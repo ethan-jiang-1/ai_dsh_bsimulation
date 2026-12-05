@@ -59,27 +59,15 @@ family: settings-validation-sync
 diff --git b/packages/bizsim-pack/src/client/settings.mjs a/packages/bizsim-pack/src/client/settings.mjs
 --- b/packages/bizsim-pack/src/client/settings.mjs
 +++ a/packages/bizsim-pack/src/client/settings.mjs
-@@ -169,19 +169,7 @@ export function saveSettings(workspace, next, patch) {
-       notifySettings(current);
-       var request = function () {
-         if (generation !== settingsGeneration.value) return null;
--        var resolvePayload = patch
--          ? fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
--            .then(function (response) {
--              if (!response.ok) return settingsFailure(response);
--              return response.json();
--            })
--            .then(function (data) {
--              var remote = data && data.settings ? data.settings : null;
--              var base = remote ? settingsForSave(remote, remote) : next;
--              return settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted);
--            })
--          : Promise.resolve(next);
--        return resolvePayload
-+        return Promise.resolve(next)
-           .then(function (payload) {
-             if (generation !== settingsGeneration.value) return null;
-             return fetch('/bizsim/run-settings', {
+@@ -218,7 +218,7 @@ export function saveSettings(workspace, next, patch) {
+             })
+             .catch(handleSaveError);
+         };
+-        if (!patch) return postSettings(next);
++        return postSettings(next);
+         return fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+           .then(function (response) {
+             if (!response.ok) return settingsFailure(response);
 ```
 
 ## 修复关联

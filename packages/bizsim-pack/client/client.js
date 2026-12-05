@@ -2477,6 +2477,7 @@ function loadSettings(workspace) {
 		current.saved = false;
 		current.saveError = null;
 		current.failedDraft = null;
+		current.failedPatch = null;
 		current.retryCount = 0;
 		clearReadRetry(current);
 		notifySettings(current);
@@ -2505,6 +2506,8 @@ function hasPendingCustomDraft(current) {
 }
 function attachCrossTabSync(current) {
 	if (current.unsubscribeSync || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+	var win = window;
+	var doc = typeof document !== "undefined" ? document : null;
 	var generation = settingsGeneration.value;
 	var refresh = function() {
 		if (generation !== settingsGeneration.value || current.listeners.length === 0) return;
@@ -2515,15 +2518,17 @@ function attachCrossTabSync(current) {
 		if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
 	};
 	var onVisible = function() {
-		if (typeof document === "undefined" || !document.hidden) refresh();
+		if (!doc || !doc.hidden) refresh();
 	};
-	window.addEventListener("focus", refresh);
-	window.addEventListener("storage", onStorage);
-	if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", onVisible);
+	win.addEventListener("focus", refresh);
+	win.addEventListener("storage", onStorage);
+	if (doc && typeof doc.addEventListener === "function") doc.addEventListener("visibilitychange", onVisible);
 	current.unsubscribeSync = function() {
-		window.removeEventListener("focus", refresh);
-		window.removeEventListener("storage", onStorage);
-		if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", onVisible);
+		if (typeof win.removeEventListener === "function") {
+			win.removeEventListener("focus", refresh);
+			win.removeEventListener("storage", onStorage);
+		}
+		if (doc && typeof doc.removeEventListener === "function") doc.removeEventListener("visibilitychange", onVisible);
 		current.unsubscribeSync = null;
 	};
 }
@@ -2546,42 +2551,7 @@ function saveSettings(workspace, next, patch) {
 	notifySettings(current);
 	var request = function() {
 		if (generation !== settingsGeneration.value) return null;
-		return (patch ? fetch("/bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
-			if (!response.ok) return settingsFailure(response);
-			return response.json();
-		}).then(function(data) {
-			var remote = data && data.settings ? data.settings : null;
-			var base = remote ? settingsForSave(remote, remote) : next;
-			return settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted);
-		}) : Promise.resolve(next)).then(function(payload) {
-			if (generation !== settingsGeneration.value) return null;
-			return fetch("/bizsim/run-settings", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					workspace: current.workspace,
-					settings: payload
-				}),
-				cache: "no-store"
-			});
-		}).then(function(response) {
-			if (!response) return null;
-			if (!response.ok) return settingsFailure(response);
-			return response.json();
-		}).then(function(data) {
-			if (!data) return current.settings;
-			if (seq !== current.writeSeq || generation !== settingsGeneration.value) return current.settings;
-			current.settings = data && data.settings ? data.settings : current.settings;
-			current.persisted = current.settings;
-			current.saving = false;
-			current.saved = true;
-			current.saveError = null;
-			current.failedDraft = null;
-			current.failedPatch = null;
-			notifySettings(current);
-			notifyCrossTabSettings(current.workspace);
-			return current.settings;
-		}).catch(function(error) {
+		var handleSaveError = function(error) {
 			if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
 			current.saving = false;
 			current.settings = current.persisted;
@@ -2591,7 +2561,45 @@ function saveSettings(workspace, next, patch) {
 			notifySettings(current);
 			if (current.localeWanted && (!next || next.locale !== current.localeWanted)) scheduleLocaleRetry(current, current.localeWanted);
 			return null;
-		});
+		};
+		var postSettings = function(payload) {
+			if (generation !== settingsGeneration.value) return null;
+			return fetch("/bizsim/run-settings", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					workspace: current.workspace,
+					settings: payload
+				}),
+				cache: "no-store"
+			}).then(function(response) {
+				if (!response.ok) return settingsFailure(response);
+				return response.json();
+			}).then(function(data) {
+				if (generation !== settingsGeneration.value) return current.settings;
+				var resolved = data && data.settings ? data.settings : null;
+				if (resolved) current.persisted = resolved;
+				if (seq !== current.writeSeq) return current.settings;
+				current.settings = resolved || current.settings;
+				current.saving = false;
+				current.saved = true;
+				current.saveError = null;
+				current.failedDraft = null;
+				current.failedPatch = null;
+				notifySettings(current);
+				notifyCrossTabSettings(current.workspace);
+				return current.settings;
+			}).catch(handleSaveError);
+		};
+		if (!patch) return postSettings(next);
+		return fetch("/bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
+			if (!response.ok) return settingsFailure(response);
+			return response.json();
+		}).then(function(data) {
+			var remote = data && data.settings ? data.settings : null;
+			var base = remote ? settingsForSave(remote, remote) : next;
+			return postSettings(settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted));
+		}).catch(handleSaveError);
 	};
 	var pending = current.writeChain.then(request, request);
 	current.writeChain = pending;
@@ -2651,7 +2659,9 @@ function updateSettings(workspace, next) {
 	if (!current) return;
 	current.settings = next;
 	current.saved = false;
+	current.saveError = null;
 	current.failedDraft = null;
+	current.failedPatch = null;
 	notifySettings(current);
 }
 function subscribeSettings(workspace, listener) {
@@ -2763,7 +2773,7 @@ function syncSettingsLocale(workspace, locale) {
 	}
 	current.localeSyncing = true;
 	var syncGeneration = settingsGeneration.value;
-	saveSettings(workspace, next).then(function(saved) {
+	saveSettings(workspace, next, current.localeRetryCount === 0 ? { locale: next.locale } : null).then(function(saved) {
 		if (syncGeneration !== settingsGeneration.value) return;
 		current.localeSyncing = false;
 		if (current.listeners.length === 0 || !current.localeWanted) return;
@@ -3196,9 +3206,15 @@ function registerCommands(ctx, commandUi, t) {
 				var rec = settingsEntry(cwd);
 				var loaded = rec && (rec.persisted || rec.settings);
 				var base = loaded ? Object.assign({}, loaded) : null;
-				var next = base ? Object.assign(base, { pace: option.id }) : { pace: option.id };
+				var next = base ? Object.assign(base, {
+					pace: option.id,
+					pace_text: ""
+				}) : { pace: option.id };
 				if (base) updateSettings(cwd, next);
-				return Promise.resolve(saveSettingsDraft(cwd, next));
+				return Promise.resolve(saveSettingsDraft(cwd, next, base ? {
+					pace: option.id,
+					pace_text: ""
+				} : null));
 			}
 		}
 	});
@@ -6762,6 +6778,9 @@ function SettingsGroup(props) {
 			"aria-hidden": "true"
 		}, "✓") : null);
 	});
+	var customInputValue = function(event) {
+		return event && event.target && typeof event.target.value === "string" ? event.target.value : text;
+	};
 	var custom = current === "custom" ? React.createElement(DshInput, {
 		type: "text",
 		value: text,
@@ -6771,14 +6790,15 @@ function SettingsGroup(props) {
 			props.change(field + "_text", event.target.value, true);
 		},
 		onKeyDown: function(event) {
-			var rawVal = event && event.target && typeof event.target.value === "string" ? event.target.value : text;
+			var rawVal = customInputValue(event);
 			if (event && event.key === "Enter" && String(rawVal || "").trim() !== "") {
 				if (typeof event.preventDefault === "function") event.preventDefault();
 				props.save(rawVal);
 			}
 		},
-		onBlur: function() {
-			if (String(text).trim() !== "") props.save(text);
+		onBlur: function(event) {
+			var rawVal = customInputValue(event);
+			if (String(rawVal || "").trim() !== "") props.save(rawVal);
 			else if (typeof props.revert === "function") props.revert(field);
 		}
 	}) : null;
@@ -6986,9 +7006,15 @@ function SettingsEntry(props) {
 			return;
 		}
 		var loaded = view && (view.persisted || view.settings);
-		var next = loaded ? Object.assign({}, loaded, { pace }) : { pace };
+		var next = loaded ? Object.assign({}, loaded, {
+			pace,
+			pace_text: ""
+		}) : { pace };
 		if (loaded) updateSettings(workspace, next);
-		saveSettingsDraft(workspace, next);
+		saveSettingsDraft(workspace, next, loaded ? {
+			pace,
+			pace_text: ""
+		} : null);
 	};
 	return React.createElement("span", {
 		className: "bsim-entry-split",

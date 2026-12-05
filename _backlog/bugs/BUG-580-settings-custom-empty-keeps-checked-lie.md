@@ -57,12 +57,13 @@ family: settings-validation-sync
 diff --git b/packages/bizsim-pack/src/client/surfaces/settings.mjs a/packages/bizsim-pack/src/client/surfaces/settings.mjs
 --- b/packages/bizsim-pack/src/client/surfaces/settings.mjs
 +++ a/packages/bizsim-pack/src/client/surfaces/settings.mjs
-@@ -82,10 +82,7 @@ export function SettingsGroup(props) {
+@@ -85,10 +85,7 @@ export function SettingsGroup(props) {
                props.save(rawVal);
              }
            },
--          onBlur: function () {
--            if (String(text).trim() !== '') props.save(text);
+-          onBlur: function (event) {
+-            var rawVal = customInputValue(event);
+-            if (String(rawVal || '').trim() !== '') props.save(rawVal);
 -            else if (typeof props.revert === 'function') props.revert(field);
 -          },
 +          onBlur: function () { if (String(text).trim() !== '') props.save(); },

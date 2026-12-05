@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: Blurring an empty `custom` setting rolls the radio selection back to the persisted value without writing to disk; saving one settings group reads and merges over the latest server snapshot so concurrent or stale browser tabs cannot overwrite another tab's saved fields.
-- 影响面: `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/cockpit-settings-client.spec.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-580-settings-custom-empty-keeps-checked-lie.md`, `_backlog/bugs/BUG-584-settings-cross-tab-clobber.md`
+- 影响面: `packages/bizsim-pack/src/client/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/cockpit-settings-client.spec.mjs`, `checks/test/suite-census.json`, `_backlog/bugs/BUG-580-settings-custom-empty-keeps-checked-lie.md`, `_backlog/bugs/BUG-584-settings-cross-tab-clobber.md`
 - 验收面: L1
 - 证据等级: deterministic test
 - 失败类: client draft/persisted state drift and lost-update clobbering
