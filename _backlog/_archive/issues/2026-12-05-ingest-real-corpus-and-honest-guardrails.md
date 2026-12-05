@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:623ee0c4
+review_note: APPROVE by subagent:623ee0c4; AC1: tests/fixtures/ingest/ + tests/lib/run/ingest.spec.mjs + checks/gates/hygiene.mjs + tests/checks/gates/repo-gates.test.mjs; AC2: openspec/policies/human-decision-boundaries.md + openspec/triggers.md (T-032) + docs/engineering/testing.md; AC3: tools/backlog/move.mjs + tests/checks/backlog/backlog-move.test.mjs; AC4: checks/test/suite-census.json + _backlog/AGENTS.md + docs/engineering/repo-hygiene.md
 ---
 
 # Issue: Real-producer ingest golden corpus, honest pre-execute threat-model boundary, and cluster-family enforcement
 
 ## 问题与期望结果
 
-[post-ux-escape-autopsy.md](../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 指出三处长期拖累团队的架构与流程债务：
+[post-ux-escape-autopsy.md](../../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 指出三处长期拖累团队的架构与流程债务：
 
 1. **纯 Node PDF/OOXML 解析器缺乏真实生产者黄金样本（C1：19 张，3 P0）**：`ingest-pdf.mjs`/`ingest-ooxml.mjs` 仅用作者手造合成字节测试，真实 Chrome `printToPDF` 与真实复杂 DOCX/PPTX 一测即炸。
 2. **安全正则黑名单的威胁模型未诚实界定（C4：22 张，7 P0）**：在开放 `bash`/`pwsh` 之上用字符串正则拦 `ANSWERS.json`/`bin/bsim`/PEV 篡改，导致连续三代绕过（`BUG-514 → 520 → 538`），却未像 CHARTER §2 那样写明诚实边界与上游能力触发器。
@@ -70,4 +74,4 @@ type: Task
 
 ## 落地关联
 
-- change: `ingest-real-corpus-and-honest-guardrails` (proposed)
+- change: `ingest-real-corpus-and-honest-guardrails` (archived 2026-12-05)
