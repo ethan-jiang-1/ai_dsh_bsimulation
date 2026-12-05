@@ -327,6 +327,10 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
   assert.ok(ZH['cases.pickUnavailable'].length > 0, 'zh has cases.pickUnavailable guidance');
   assert.equal(typeof EN['cases.pickUnavailable'], 'string');
   assert.ok(EN['cases.pickUnavailable'].length > 0, 'en has cases.pickUnavailable guidance');
+  assert.equal(typeof ZH['cases.pickTimeout'], 'string');
+  assert.ok(ZH['cases.pickTimeout'].length > 0 && ZH['cases.pickTimeout'] !== ZH['cases.pickUnavailable'], 'zh has distinct cases.pickTimeout guidance');
+  assert.equal(typeof EN['cases.pickTimeout'], 'string');
+  assert.ok(EN['cases.pickTimeout'].length > 0 && EN['cases.pickTimeout'] !== EN['cases.pickUnavailable'], 'en has distinct cases.pickTimeout guidance');
 
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ cases: [] }) });
@@ -356,7 +360,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
   const findPickBtn = (tree) => findAll(tree, (n) => n.type === 'button' && /cases\.pickProject|cases\.picking|new\.submitting/.test(buttonText(n)))[0];
 
   try {
-    // 1. Stalled picker: displays cases.picking (never new.submitting), then recovers on timeout
+    // 1. Explicit timeout: displays cases.picking (never new.submitting), then recovers with cases.pickTimeout (never cases.pickUnavailable)
     {
       const client = casesClient([]);
       try {
@@ -380,7 +384,8 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
         const recoveredBtn = findPickBtn(recoveredTree);
         assert.equal(Boolean(recoveredBtn.props.disabled), false, 'stalled picker recovers button to enabled state');
         assert.match(buttonText(recoveredBtn), /cases\.pickProject/, 'recovered button returns to cases.pickProject copy');
-        assert.match(JSON.stringify(recoveredTree), /cases\.pickUnavailable/, 'stalled picker shows unavailable guidance');
+        assert.match(JSON.stringify(recoveredTree), /cases\.pickTimeout/, 'explicit timeout shows cases.pickTimeout guidance');
+        assert.doesNotMatch(JSON.stringify(recoveredTree), /cases\.pickUnavailable/, 'explicit timeout must not show cases.pickUnavailable');
       } finally {
         client.runtime.dispose();
       }
@@ -421,7 +426,52 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
         client.runtime.dispose();
       }
     }
+
+    // 4. Default pickProject (no pickTimeoutMs) keeps waiting past 30s and succeeds when user picks
+    {
+      const client = casesClient([]);
+      try {
+        let resolvePick;
+        const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+        const props = { ...surface.props, pickProject: () => new Promise((r) => { resolvePick = r; }) };
+        const initial = expand(await settle(client.runtime, surface.type, props));
+        findPickBtn(initial).props.onClick();
+
+        t.mock.timers.tick(30_000);
+        const waitingTree = expand(await settle(client.runtime, surface.type, props));
+        const waitingBtn = findPickBtn(waitingTree);
+        assert.equal(waitingBtn.props.disabled, true, 'default pickProject must stay in picking state after 30s');
+        assert.match(buttonText(waitingBtn), /cases\.picking/);
+        assert.doesNotMatch(JSON.stringify(waitingTree), /cases\.pickFailed|cases\.pickUnavailable|cases\.pickTimeout/);
+
+        resolvePick('/ws/project-after-30s');
+        const pickedTree = expand(await settle(client.runtime, surface.type, props));
+        const pickedBtn = findPickBtn(pickedTree);
+        assert.equal(Boolean(pickedBtn.props.disabled), false, 'resolved pick restores button');
+        assert.doesNotMatch(JSON.stringify(pickedTree), /cases\.pickFailed|cases\.pickUnavailable|cases\.pickTimeout/);
+      } finally {
+        client.runtime.dispose();
+      }
+    }
+
+    // 5. Missing/browse picker (`code: 'no-picker'`): maps cleanly to cases.pickUnavailable
+    {
+      const client = casesClient([]);
+      try {
+        const surface = client.tab.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+        const noPickerErr = Object.assign(new Error('directory picker is unavailable'), { code: 'no-picker' });
+        const props = { ...surface.props, pickProject: () => Promise.reject(noPickerErr) };
+        const initial = expand(await settle(client.runtime, surface.type, props));
+        findPickBtn(initial).props.onClick();
+        const after = expand(await settle(client.runtime, surface.type, props));
+        assert.match(JSON.stringify(after), /cases\.pickFailed/, 'no-picker renders failure line');
+        assert.match(JSON.stringify(after), /cases\.pickUnavailable/, 'no-picker maps to cases.pickUnavailable');
+      } finally {
+        client.runtime.dispose();
+      }
+    }
   } finally {
+    t.mock.timers.reset();
     globalThis.fetch = prevFetch;
   }
 });

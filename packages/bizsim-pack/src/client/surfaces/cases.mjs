@@ -1,7 +1,7 @@
 // Client module: surfaces/cases.js.
 
 import { React } from '../react.mjs';
-import { createLatestAction } from '../async-guard.mjs';
+import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../async-guard.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
 import { RunSetState, projectionState, useDefaultWorkspaceName } from '../helpers.mjs';
@@ -234,7 +234,7 @@ export function Cases(props) {
           disabled: picking.busy || typeof props.pickProject !== 'function',
           onClick: function () {
             if (picking.busy || typeof props.pickProject !== 'function') return;
-            var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 10000;
+            var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
             setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
             pickActionRef.current.run(function () {
               return props.pickProject();
@@ -245,9 +245,12 @@ export function Cases(props) {
               if (picked) retry();
             }).catch(function (error) {
               if (!mountedRef.current) return;
-              var msg = error && error.code === 'timeout'
+              var kind = classifyPickerError(error);
+              var msg = kind === 'no-picker'
                 ? tr(t, 'cases.pickUnavailable')
-                : (error && error.message ? error.message : String(error));
+                : kind === 'timeout'
+                  ? tr(t, 'cases.pickTimeout')
+                  : (error && error.message ? error.message : String(error));
               setPicking(function (prev) {
                 return { busy: false, error: msg, canceled: false, workspace: prev.workspace };
               });

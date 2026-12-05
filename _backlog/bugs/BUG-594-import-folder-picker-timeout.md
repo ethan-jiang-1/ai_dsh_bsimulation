@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-directory-picker-timeout-classification
 family: none
 ---
 
@@ -73,36 +73,108 @@ timeout 只用 40ms 预算验证过。
 
 ## 修好判据
 
-- 永久回归:
-  `tests/contracts/cockpit-intake-concierge.spec.mjs` ::
-  `BUG-594: default folder pick waits for a human decision instead of timing out at 10s`
-  （默认不再有 10s 人工预算；30s 后仍能导入）
-- 永久回归:
-  `tests/contracts/cockpit-intake-concierge.spec.mjs` ::
-  `BUG-594: explicit picker timeout is a retryable timeout, not "unsupported environment"`
-  （显式 timeout → `intake.err.pickerTimeout`，绝不显示 `intake.err.noPicker`）
-- Boundary（保持绿）：`no-picker`、取消、导入、Cases 显式 timeout → `cases.pickTimeout`、
-  慢导入（`cockpit-view-model.spec.mjs` 的既有用例）。
+- 永久回归: `tests/contracts/cockpit-intake-concierge.spec.mjs` :: `BUG-594: default folder pick waits for a human decision instead of timing out at 10s`
+- 补充回归: `tests/contracts/cockpit-intake-concierge.spec.mjs` :: `BUG-594: explicit picker timeout is a retryable timeout, not "unsupported environment"`（显式 timeout → `intake.err.pickerTimeout`，绝不显示 `intake.err.noPicker`）
+- Boundary（保持绿）：`no-picker`、取消、导入、Cases 默认 >30s 选择与显式 timeout → `cases.pickTimeout`、Cases `no-picker` → `cases.pickUnavailable`、慢导入（`cockpit-view-model.spec.mjs` 的既有用例）。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="BUG-594" tests/contracts/cockpit-intake-concierge.spec.mjs`
-  -> 默认 30s 场景得到 `{ok:false,code:'no-picker'}`；显式 timeout 得到 `no-picker`
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-594`（反向补丁见下）
+- 先红: `node --test --test-name-pattern="BUG-594" tests/contracts/cockpit-intake-concierge.spec.mjs` -> default pick timed out at 10s (`'error' !== 'picking'`); explicit timeout yielded `'no-picker'` instead of `'picker-timeout'`
+- 后绿: `node --test --test-name-pattern="BUG-594" tests/contracts/cockpit-intake-concierge.spec.mjs` -> 2/2 pass
+- 变异: `pnpm backlog:prove-red BUG-594-import-folder-picker-timeout`
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index 7620d276..172db8ff 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -1,7 +1,7 @@
+ // Client module: surfaces/cases.js.
+ 
+ import { React } from '../react.mjs';
+-import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../async-guard.mjs';
++import { createLatestAction } from '../async-guard.mjs';
+ import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+ import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
+ import { RunSetState, projectionState, useDefaultWorkspaceName } from '../helpers.mjs';
+@@ -234,7 +234,7 @@ export function Cases(props) {
+           disabled: picking.busy || typeof props.pickProject !== 'function',
+           onClick: function () {
+             if (picking.busy || typeof props.pickProject !== 'function') return;
+-            var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
++            var timeoutMs = typeof props.pickTimeoutMs === 'number' && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 10000;
+             setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
+             pickActionRef.current.run(function () {
+               return props.pickProject();
+@@ -245,12 +245,9 @@ export function Cases(props) {
+               if (picked) retry();
+             }).catch(function (error) {
+               if (!mountedRef.current) return;
+-              var kind = classifyPickerError(error);
+-              var msg = kind === 'no-picker'
++              var msg = error && error.code === 'timeout'
+                 ? tr(t, 'cases.pickUnavailable')
+-                : kind === 'timeout'
+-                  ? tr(t, 'cases.pickTimeout')
+-                  : (error && error.message ? error.message : String(error));
++                : (error && error.message ? error.message : String(error));
+               setPicking(function (prev) {
+                 return { busy: false, error: msg, canceled: false, workspace: prev.workspace };
+               });
+diff --git b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+index 8d37e3b7..804e6852 100644
+--- b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+@@ -2,7 +2,7 @@
+ // Session-scoped folder import state + DSH native pickDirectory() -> POST /bizsim/intake/import bridge.
+ 
+ import { React } from '../react.mjs';
+-import { bump, classifyPickerError, createGeneration, createLatestAction, resolvePickerTimeoutMs } from '../async-guard.mjs';
++import { bump, createGeneration, createLatestAction } from '../async-guard.mjs';
+ import { DshButton, dshIcon } from '../dsh-primitives.mjs';
+ import { pickDirectoryFromHost } from '../helpers.mjs';
+ import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
+@@ -170,7 +170,6 @@ export function isDshDefaultWorkspacePath(cwd) {
+ export function intakeErrorKey(code) {
+   if (code === 'no-workspace') return 'settings.noWorkspace';
+   if (code === 'no-picker') return 'intake.err.noPicker';
+-  if (code === 'picker-timeout') return 'intake.err.pickerTimeout';
+   if (code === 'dsh-default-workspace') return 'intake.err.defaultWorkspace';
+   if (code === 'unsupported_standalone_excel') return 'intake.err.excel';
+   if (code === 'unsupported_legacy_office') return 'intake.err.legacyOffice';
+@@ -252,7 +251,7 @@ export function importFolderForSession(opts) {
+   if (!pickActionsBySession[pickKey]) pickActionsBySession[pickKey] = createLatestAction();
+   var action = pickActionsBySession[pickKey];
+   var runGen = hostDefaultGeneration.value;
+-  var timeoutMs = resolvePickerTimeoutMs(opts && opts.pickTimeoutMs);
++  var timeoutMs = opts && typeof opts.pickTimeoutMs === 'number' && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 10000;
+   setSessionState(sessionId, { status: 'picking' });
+ 
+   return action.run(function () {
+@@ -306,13 +305,8 @@ export function importFolderForSession(opts) {
+     });
+   }).catch(function (err) {
+     if (runGen !== hostDefaultGeneration.value) return { ok: false, cancelled: true };
+-    var kind = classifyPickerError(err);
+-    var code = kind === 'no-picker' ? 'no-picker' : kind === 'timeout' ? 'picker-timeout' : 'network';
+-    var msg = kind === 'no-picker'
+-      ? tr(t, 'intake.err.noPicker')
+-      : kind === 'timeout'
+-        ? tr(t, 'intake.err.pickerTimeout')
+-        : (err && err.message ? err.message : String(err));
++    var code = (err && (err.code === 'no-picker' || err.code === 'timeout')) ? 'no-picker' : 'network';
++    var msg = code === 'no-picker' ? tr(t, 'intake.err.noPicker') : (err && err.message ? err.message : String(err));
+     setSessionState(sessionId, { status: 'error', errorCode: code, errorMessage: msg });
+     return { ok: false, code: code, error: msg };
+   });
 ```
-
-> 收口：2026-12-05 已复现并定性；按用户指示先只报 bug，本卡暂不落修（`fix: none`），修复编组与判据留给接手人。
 
 ## 修复关联
 
+- Fix change: `openspec/changes/fix-directory-picker-timeout-classification`
+- 共享超时预算与错误分类：`packages/bizsim-pack/src/client/async-guard.mjs`
 - 选择器动作与错误分类：`packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`
-- Cases 空态选择器超时：`packages/bizsim-pack/src/client/surfaces/cases.mjs`
-- 文案：`packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs`、
-  `packages/bizsim-pack/src/client/dictionaries-en-intake.mjs`、
-  `packages/bizsim-pack/src/client/dictionaries-zh.mjs`、`dictionaries-en.mjs`
-- 永久回归：`tests/contracts/cockpit-intake-concierge.spec.mjs`、
-  `tests/contracts/cockpit-cases-client.spec.mjs`
+- Cases 空态选择器超时与不可用映射：`packages/bizsim-pack/src/client/surfaces/cases.mjs`
+- 文案：`packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs`、`packages/bizsim-pack/src/client/dictionaries-en-intake.mjs`、`packages/bizsim-pack/src/client/dictionaries-zh.mjs`、`packages/bizsim-pack/src/client/dictionaries-en.mjs`
+- 构建产物：`packages/bizsim-pack/client/client.js`
+- 永久回归：`tests/contracts/cockpit-intake-concierge.spec.mjs`、`tests/contracts/cockpit-cases-client.spec.mjs`、`tests/contracts/cockpit-view-model.spec.mjs`

@@ -1138,6 +1138,24 @@ function createLatestAction(options) {
 		}
 	};
 }
+/**
+* Directory pickers open a native OS modal dialog for a human decision, so the
+* default timeout budget is unbounded (0); only an explicit positive finite ms
+* opts into a bounded timer.
+*/
+function resolvePickerTimeoutMs(explicitMs) {
+	return typeof explicitMs === "number" && Number.isFinite(explicitMs) && explicitMs > 0 ? explicitMs : 0;
+}
+/**
+* Classify a directory-picker rejection into a closed 3-way discriminator so
+* callers never misreport a timeout as an unsupported environment.
+* @returns {'no-picker' | 'timeout' | 'error'}
+*/
+function classifyPickerError(error) {
+	if (error && error.code === "no-picker") return "no-picker";
+	if (error && error.code === "timeout") return "timeout";
+	return "error";
+}
 
 //#endregion
 //#region packages/bizsim-pack/src/client/store.mjs
@@ -1819,6 +1837,7 @@ function isDshDefaultWorkspacePath(cwd) {
 function intakeErrorKey(code) {
 	if (code === "no-workspace") return "settings.noWorkspace";
 	if (code === "no-picker") return "intake.err.noPicker";
+	if (code === "picker-timeout") return "intake.err.pickerTimeout";
 	if (code === "dsh-default-workspace") return "intake.err.defaultWorkspace";
 	if (code === "unsupported_standalone_excel") return "intake.err.excel";
 	if (code === "unsupported_legacy_office") return "intake.err.legacyOffice";
@@ -1915,7 +1934,7 @@ function importFolderForSession(opts) {
 	if (!pickActionsBySession[pickKey]) pickActionsBySession[pickKey] = createLatestAction();
 	var action = pickActionsBySession[pickKey];
 	var runGen = hostDefaultGeneration.value;
-	var timeoutMs = opts && typeof opts.pickTimeoutMs === "number" && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 1e4;
+	var timeoutMs = resolvePickerTimeoutMs(opts && opts.pickTimeoutMs);
 	setSessionState(sessionId, { status: "picking" });
 	return action.run(function() {
 		return pickDirectoryFromHost(ctx);
@@ -2014,8 +2033,9 @@ function importFolderForSession(opts) {
 			ok: false,
 			cancelled: true
 		};
-		var code = err && (err.code === "no-picker" || err.code === "timeout") ? "no-picker" : "network";
-		var msg = code === "no-picker" ? tr(t, "intake.err.noPicker") : err && err.message ? err.message : String(err);
+		var kind = classifyPickerError(err);
+		var code = kind === "no-picker" ? "no-picker" : kind === "timeout" ? "picker-timeout" : "network";
+		var msg = kind === "no-picker" ? tr(t, "intake.err.noPicker") : kind === "timeout" ? tr(t, "intake.err.pickerTimeout") : err && err.message ? err.message : String(err);
 		setSessionState(sessionId, {
 			status: "error",
 			errorCode: code,
@@ -6574,7 +6594,7 @@ function Cases(props) {
 		disabled: picking.busy || typeof props.pickProject !== "function",
 		onClick: function() {
 			if (picking.busy || typeof props.pickProject !== "function") return;
-			var timeoutMs = typeof props.pickTimeoutMs === "number" && props.pickTimeoutMs > 0 ? props.pickTimeoutMs : 1e4;
+			var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
 			setPicking({
 				busy: true,
 				error: null,
@@ -6597,7 +6617,8 @@ function Cases(props) {
 				if (picked) retry();
 			}).catch(function(error) {
 				if (!mountedRef.current) return;
-				var msg = error && error.code === "timeout" ? tr(t, "cases.pickUnavailable") : error && error.message ? error.message : String(error);
+				var kind = classifyPickerError(error);
+				var msg = kind === "no-picker" ? tr(t, "cases.pickUnavailable") : kind === "timeout" ? tr(t, "cases.pickTimeout") : error && error.message ? error.message : String(error);
 				setPicking(function(prev) {
 					return {
 						busy: false,
@@ -7947,6 +7968,7 @@ var ZH_INTAKE = {
 	"intake.err.sensitive": "出于安全边界限制，无法导入系统敏感目录或推演运行目录，请选择普通项目资料文件夹。",
 	"intake.err.generic": "导入资料失败：{detail}",
 	"intake.err.noPicker": "当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。",
+	"intake.err.pickerTimeout": "选择目录等待超时，请重试；若系统弹窗在后台，请先关闭或切换回去后再试。",
 	"ambient.readonlyTag": "只读查看历史案件",
 	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」",
 	"ambient.startNewSim": "开启全新商业推演",
@@ -8145,6 +8167,7 @@ var ZH = Object.assign({
 	"cases.pickHint": "选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。",
 	"cases.pickFailed": "选择或登记项目目录失败",
 	"cases.pickUnavailable": "当前浏览器无法打开系统目录选择器，请点击左侧边栏工作区旁的「+」添加项目目录。",
+	"cases.pickTimeout": "选择目录等待超时，请重试；若系统目录窗口仍在后台打开，请先关闭或切回窗口后再试。",
 	"cases.pickCanceled": "已取消，没有写入任何内容",
 	"cases.notRun": "另有工作区不是案件",
 	"cases.refresh": "刷新",
@@ -8433,6 +8456,7 @@ var EN_INTAKE = {
 	"intake.err.sensitive": "For workspace containment safety, sensitive system or run directories cannot be imported; choose a project materials folder.",
 	"intake.err.generic": "Folder import failed: {detail}",
 	"intake.err.noPicker": "Directory picker is unavailable here; drag a single plan file directly into the input box.",
+	"intake.err.pickerTimeout": "Directory selection timed out. Please try again; if a system dialog is still open in the background, close or switch to it first.",
 	"ambient.readonlyTag": "Read-only historical case",
 	"ambient.readonlyHint": "Browse the brief and process on the right, or start a fresh simulation",
 	"ambient.startNewSim": "Start new simulation",
@@ -8631,6 +8655,7 @@ var EN = Object.assign({
 	"cases.pickHint": "Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.",
 	"cases.pickFailed": "Could not choose or register the project folder",
 	"cases.pickUnavailable": "The native folder picker is unavailable in this browser. Click \"+\" next to Workspaces in the left sidebar to add a project folder.",
+	"cases.pickTimeout": "Directory selection timed out. Try again; if the system folder dialog is still open in the background, close or switch to it first.",
 	"cases.pickCanceled": "Canceled; nothing was written",
 	"cases.notRun": "Other workspaces are not cases",
 	"cases.refresh": "Refresh",

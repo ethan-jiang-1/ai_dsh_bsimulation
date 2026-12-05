@@ -994,7 +994,8 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
 
     const r1 = await p1;
     assert.equal(r1.ok, false);
-    assert.equal(r1.code, 'no-picker', 'stalled picker must time out cleanly to recoverable no-picker error');
+    assert.equal(r1.code, 'picker-timeout', 'stalled picker with explicit timeout must recover to picker-timeout');
+    assert.equal(r1.error, ZH['intake.err.pickerTimeout']);
     assert.equal(getIntakeState('s561')?.status, 'error');
 
     // Retry pick #2 while pick #1 later settles must NOT clear pick #2 timeout
@@ -1004,9 +1005,154 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
     if (resolvePick) resolvePick(null); // stale pick #1 settles immediately after retry starts
     const retryRes = await pRetry;
     assert.equal(retryRes.ok, false);
-    assert.equal(retryRes.code, 'no-picker', 'stale pick settlement must never cancel retry timeout timer');
+    assert.equal(retryRes.code, 'picker-timeout', 'stale pick settlement must never cancel retry timeout timer');
     if (resolvePick2) resolvePick2(null);
   } finally {
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('BUG-594: default folder pick waits for a human decision instead of timing out at 10s', async (t) => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const origFetch = globalThis.fetch;
+  let resolvePick;
+  const drafts = [];
+  const fetchCalls = [];
+  const ctx = {
+    get: (k) => k === 'uiWorkspace'
+      ? { pickDirectory: () => new Promise((r) => { resolvePick = r; }) }
+      : undefined,
+  };
+  const inputActions = {
+    setDraft: (v) => drafts.push(v),
+    insertText: (v) => { drafts.push(v); return true; },
+  };
+  globalThis.fetch = async (url, init) => {
+    fetchCalls.push({ url: String(url), body: JSON.parse(init.body) });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        manifestRel: 'runs/_inbox-01/manifest.json',
+        sourceName: 'slow-bp',
+        summary: { converted: 2, scannedPdf: 0, skipped: 0 },
+      }),
+    };
+  };
+  try {
+    const pickPromise = importFolderForSession({
+      ctx,
+      sessionId: 's594-wait',
+      workspace: '/tmp/ws',
+      inputActions,
+      t: (k) => ZH[k] ?? k,
+    });
+    assert.equal(getIntakeState('s594-wait')?.status, 'picking');
+
+    t.mock.timers.tick(30_000);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    assert.equal(
+      getIntakeState('s594-wait')?.status,
+      'picking',
+      'default folder pick must keep waiting past 10s (even at 30s) while a human decides in the native dialog',
+    );
+
+    resolvePick('/tmp/slow-bp');
+    const res = await pickPromise;
+    assert.equal(res.ok, true, 'selection returned after 30s must not be dropped as stale');
+    assert.equal(getIntakeState('s594-wait')?.status, 'ready');
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].url, '/bizsim/intake/import');
+    assert.equal(fetchCalls[0].body.sourcePath, '/tmp/slow-bp');
+    assert.ok(drafts.some((line) => line.includes('runs/_inbox-01/manifest.json')));
+  } finally {
+    t.mock.timers.reset();
+    globalThis.fetch = origFetch;
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported environment"', async (t) => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const runtime = hooksRuntime();
+  createClient(runtime.React, null);
+  const origFetch = globalThis.fetch;
+  let pickCount = 0;
+  const ctx = {
+    get: (k) => k === 'uiWorkspace'
+      ? {
+        pickDirectory: () => {
+          pickCount += 1;
+          return pickCount === 1 ? new Promise(() => {}) : Promise.resolve('/tmp/retry-bp');
+        },
+      }
+      : undefined,
+  };
+  const drafts = [];
+  const inputActions = { setDraft: (v) => drafts.push(v), insertText: (v) => { drafts.push(v); return true; } };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      manifestRel: 'runs/_inbox-02/manifest.json',
+      sourceName: 'retry-bp',
+      summary: { converted: 1, scannedPdf: 0, skipped: 0 },
+    }),
+  });
+  try {
+    const pTimedOut = importFolderForSession({
+      ctx,
+      sessionId: 's594-timeout',
+      workspace: '/tmp/ws',
+      inputActions,
+      t: (k) => ZH[k] ?? k,
+      pickTimeoutMs: 40,
+    });
+    t.mock.timers.tick(50);
+    const timedOutRes = await pTimedOut;
+    assert.equal(timedOutRes.ok, false);
+    assert.equal(timedOutRes.code, 'picker-timeout');
+    assert.equal(timedOutRes.error, ZH['intake.err.pickerTimeout']);
+    assert.notEqual(timedOutRes.error, ZH['intake.err.noPicker']);
+
+    const dockTree = renderFull(runtime.render(QuickstartDock, {
+      t: (k) => ZH[k] ?? k,
+      sessionId: 's594-timeout',
+      session: { id: 's594-timeout', blank: true, cwd: '/tmp/ws', projectionValues: { agentPreset: 'lead' } },
+      input: { draft: '' },
+      inputActions,
+      onImportFolder: () => {},
+    }));
+    const dockText = textOf(dockTree);
+    assert.ok(dockText.includes(ZH['intake.err.pickerTimeout']), 'dock must render retryable timeout guidance');
+    assert.equal(dockText.includes(ZH['intake.err.noPicker']), false, 'explicit timeout must never render unsupported-environment copy');
+
+    const retryRes = await importFolderForSession({
+      ctx,
+      sessionId: 's594-timeout',
+      workspace: '/tmp/ws',
+      inputActions,
+      t: (k) => ZH[k] ?? k,
+    });
+    assert.equal(retryRes.ok, true, 'retry after explicit timeout must succeed cleanly');
+    assert.equal(getIntakeState('s594-timeout')?.status, 'ready');
+    assert.ok(drafts.some((line) => line.includes('runs/_inbox-02/manifest.json')));
+  } finally {
+    t.mock.timers.reset();
+    globalThis.fetch = origFetch;
     runtime.dispose();
     resetIntakeState();
     resetQuickstartState();

@@ -120,6 +120,7 @@ export var ZH = Object.assign({
       'cases.pickHint': '选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。',
       'cases.pickFailed': '选择或登记项目目录失败',
       'cases.pickUnavailable': '当前浏览器无法打开系统目录选择器，请点击左侧边栏工作区旁的「+」添加项目目录。',
+      'cases.pickTimeout': '选择目录等待超时，请重试；若系统目录窗口仍在后台打开，请先关闭或切回窗口后再试。',
       'cases.pickCanceled': '已取消，没有写入任何内容',
       'cases.notRun': '另有工作区不是案件',
       'cases.refresh': '刷新',

@@ -104,3 +104,25 @@ export function createLatestAction(options) {
     },
   };
 }
+
+/**
+ * Directory pickers open a native OS modal dialog for a human decision, so the
+ * default timeout budget is unbounded (0); only an explicit positive finite ms
+ * opts into a bounded timer.
+ */
+export function resolvePickerTimeoutMs(explicitMs) {
+  return typeof explicitMs === 'number' && Number.isFinite(explicitMs) && explicitMs > 0
+    ? explicitMs
+    : 0;
+}
+
+/**
+ * Classify a directory-picker rejection into a closed 3-way discriminator so
+ * callers never misreport a timeout as an unsupported environment.
+ * @returns {'no-picker' | 'timeout' | 'error'}
+ */
+export function classifyPickerError(error) {
+  if (error && error.code === 'no-picker') return 'no-picker';
+  if (error && error.code === 'timeout') return 'timeout';
+  return 'error';
+}

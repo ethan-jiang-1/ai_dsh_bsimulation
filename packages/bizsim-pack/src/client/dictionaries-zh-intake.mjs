@@ -33,6 +33,7 @@ export var ZH_INTAKE = {
   'intake.err.sensitive': '出于安全边界限制，无法导入系统敏感目录或推演运行目录，请选择普通项目资料文件夹。',
   'intake.err.generic': '导入资料失败：{detail}',
   'intake.err.noPicker': '当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。',
+  'intake.err.pickerTimeout': '选择目录等待超时，请重试；若系统弹窗在后台，请先关闭或切换回去后再试。',
   'ambient.readonlyTag': '只读查看历史案件',
   'ambient.readonlyHint': '右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」',
   'ambient.startNewSim': '开启全新商业推演',

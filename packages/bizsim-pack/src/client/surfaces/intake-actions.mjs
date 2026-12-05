@@ -2,7 +2,7 @@
 // Session-scoped folder import state + DSH native pickDirectory() -> POST /bizsim/intake/import bridge.
 
 import { React } from '../react.mjs';
-import { bump, createGeneration, createLatestAction } from '../async-guard.mjs';
+import { bump, classifyPickerError, createGeneration, createLatestAction, resolvePickerTimeoutMs } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { pickDirectoryFromHost } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
@@ -170,6 +170,7 @@ export function isDshDefaultWorkspacePath(cwd) {
 export function intakeErrorKey(code) {
   if (code === 'no-workspace') return 'settings.noWorkspace';
   if (code === 'no-picker') return 'intake.err.noPicker';
+  if (code === 'picker-timeout') return 'intake.err.pickerTimeout';
   if (code === 'dsh-default-workspace') return 'intake.err.defaultWorkspace';
   if (code === 'unsupported_standalone_excel') return 'intake.err.excel';
   if (code === 'unsupported_legacy_office') return 'intake.err.legacyOffice';
@@ -251,7 +252,7 @@ export function importFolderForSession(opts) {
   if (!pickActionsBySession[pickKey]) pickActionsBySession[pickKey] = createLatestAction();
   var action = pickActionsBySession[pickKey];
   var runGen = hostDefaultGeneration.value;
-  var timeoutMs = opts && typeof opts.pickTimeoutMs === 'number' && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 10000;
+  var timeoutMs = resolvePickerTimeoutMs(opts && opts.pickTimeoutMs);
   setSessionState(sessionId, { status: 'picking' });
 
   return action.run(function () {
@@ -305,8 +306,13 @@ export function importFolderForSession(opts) {
     });
   }).catch(function (err) {
     if (runGen !== hostDefaultGeneration.value) return { ok: false, cancelled: true };
-    var code = (err && (err.code === 'no-picker' || err.code === 'timeout')) ? 'no-picker' : 'network';
-    var msg = code === 'no-picker' ? tr(t, 'intake.err.noPicker') : (err && err.message ? err.message : String(err));
+    var kind = classifyPickerError(err);
+    var code = kind === 'no-picker' ? 'no-picker' : kind === 'timeout' ? 'picker-timeout' : 'network';
+    var msg = kind === 'no-picker'
+      ? tr(t, 'intake.err.noPicker')
+      : kind === 'timeout'
+        ? tr(t, 'intake.err.pickerTimeout')
+        : (err && err.message ? err.message : String(err));
     setSessionState(sessionId, { status: 'error', errorCode: code, errorMessage: msg });
     return { ok: false, code: code, error: msg };
   });

@@ -120,6 +120,7 @@ export var EN = Object.assign({
       'cases.pickHint': 'Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.',
       'cases.pickFailed': 'Could not choose or register the project folder',
       'cases.pickUnavailable': 'The native folder picker is unavailable in this browser. Click "+" next to Workspaces in the left sidebar to add a project folder.',
+      'cases.pickTimeout': 'Directory selection timed out. Try again; if the system folder dialog is still open in the background, close or switch to it first.',
       'cases.pickCanceled': 'Canceled; nothing was written',
       'cases.notRun': 'Other workspaces are not cases',
       'cases.refresh': 'Refresh',

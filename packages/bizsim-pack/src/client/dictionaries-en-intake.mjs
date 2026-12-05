@@ -33,6 +33,7 @@ export var EN_INTAKE = {
   'intake.err.sensitive': 'For workspace containment safety, sensitive system or run directories cannot be imported; choose a project materials folder.',
   'intake.err.generic': 'Folder import failed: {detail}',
   'intake.err.noPicker': 'Directory picker is unavailable here; drag a single plan file directly into the input box.',
+  'intake.err.pickerTimeout': 'Directory selection timed out. Please try again; if a system dialog is still open in the background, close or switch to it first.',
   'ambient.readonlyTag': 'Read-only historical case',
   'ambient.readonlyHint': 'Browse the brief and process on the right, or start a fresh simulation',
   'ambient.startNewSim': 'Start new simulation',

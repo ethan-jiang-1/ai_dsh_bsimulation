@@ -7,7 +7,7 @@ import {
   isRunBoundWorkingDir,
   sessionCapabilities,
 } from '../../packages/bizsim-pack/src/client/view-model.mjs';
-import { createLatestAction } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
+import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
 import {
   importFolderForSession,
   resetIntakeState,
@@ -278,4 +278,16 @@ test('importFolderForSession handles missing fetch and resetIntakeState cancella
     globalThis.fetch = prevFetch;
     resetIntakeState();
   }
+});
+
+test('resolvePickerTimeoutMs and classifyPickerError keep default human wait unbounded and distinguish timeout from no-picker', () => {
+  for (const invalid of [undefined, null, 0, -10, Number.NaN, Number.POSITIVE_INFINITY, '40']) {
+    assert.equal(resolvePickerTimeoutMs(invalid), 0);
+  }
+  assert.equal(resolvePickerTimeoutMs(40), 40);
+
+  assert.equal(classifyPickerError({ code: 'no-picker' }), 'no-picker');
+  assert.equal(classifyPickerError({ code: 'timeout' }), 'timeout');
+  assert.equal(classifyPickerError(new Error('picker boom')), 'error');
+  assert.equal(classifyPickerError(null), 'error');
 });

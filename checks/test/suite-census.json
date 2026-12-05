@@ -467,7 +467,7 @@
     },
     "tests/contracts/cockpit-intake-concierge.spec.mjs": {
       "lane": "spec",
-      "tests": 21
+      "tests": 23
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
@@ -491,7 +491,7 @@
     },
     "tests/contracts/cockpit-view-model.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",
