@@ -447,7 +447,7 @@
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 14
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",

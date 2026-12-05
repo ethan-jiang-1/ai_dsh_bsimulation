@@ -6165,15 +6165,34 @@ var ROLE_ICONS = {
 	panelist: "IconUsersOutlineRegular",
 	validator: "IconChecklistOutlineRegular"
 };
+function readPartialArgs(args) {
+	if (!args || typeof args !== "object") return null;
+	if (typeof args.text !== "function" && typeof args.value !== "function") return null;
+	var out = {};
+	var keys = typeof args.keys === "function" ? args.keys() : ["description", "prompt"];
+	for (var i = 0; i < keys.length; i += 1) {
+		var k = keys[i];
+		var str = typeof args.text === "function" ? args.text(k) : void 0;
+		if (str !== void 0) out[k] = str;
+		else if (typeof args.value === "function") {
+			var val = args.value(k);
+			if (val !== void 0) out[k] = val;
+		}
+	}
+	return out;
+}
 function parseToolCallArgs(block) {
 	if (!block || typeof block !== "object") return {};
 	if (block.phase === "preparing") return {};
 	var call = "kind" in block ? block.call : block;
-	if (!call || typeof call !== "object") return {};
-	if (call.args && typeof call.args === "object" && !Array.isArray(call.args)) return call.args;
-	if (typeof call.argsRaw !== "string" || !call.argsRaw.trim()) return {};
+	var rawArgs = block.args !== void 0 ? block.args : call && call.args;
+	var partial = readPartialArgs(rawArgs);
+	if (partial && Object.keys(partial).length > 0) return partial;
+	if (rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) && !partial) return rawArgs;
+	var argsRaw = call && call.argsRaw;
+	if (typeof argsRaw !== "string" || !argsRaw.trim()) return {};
 	try {
-		var parsed = JSON.parse(call.argsRaw);
+		var parsed = JSON.parse(argsRaw);
 		return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
 	} catch (err) {
 		if (err instanceof SyntaxError) return {};
@@ -6223,22 +6242,43 @@ function verdictTone(verdict) {
 	if (verdict === "conditional") return "warn";
 	return "neutral";
 }
-function cachedPanelistVerdict(props, args) {
-	if (props.toolName !== "panelist") return null;
-	var key = cwdKey(props, props.cwd);
-	var verdicts = Array.isArray(props.cachedVerdicts) ? props.cachedVerdicts : cachedStudioVerdicts(key) || key && store["process:" + key] && store["process:" + key].data && store["process:" + key].data.verdicts || null;
-	if (!Array.isArray(verdicts) || !verdicts.length) return null;
-	var hay = (text(args.description, "") + " " + text(args.prompt, "")).toLowerCase();
+function escapeRegex(value) {
+	return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function matchVerdictByPath(verdicts, prompt) {
+	if (typeof prompt !== "string" || !prompt) return null;
+	var match = prompt.match(/\bpanel\/verdicts\/([A-Za-z0-9._-]+)\.json\b/i);
+	if (!match || !match[1]) return null;
+	var target = match[1].toLowerCase();
 	for (var i = 0; i < verdicts.length; i += 1) {
 		var row = verdicts[i];
-		if (row && row.lens && hay.indexOf(String(row.lens).toLowerCase()) !== -1) return row;
+		if (row && row.lens && String(row.lens).toLowerCase() === target) return row;
 	}
 	return null;
 }
+function matchVerdictByWordBoundary(verdicts, source) {
+	if (typeof source !== "string" || !source) return null;
+	var sorted = verdicts.slice().sort(function(a, b) {
+		return String(b && b.lens || "").length - String(a && a.lens || "").length;
+	});
+	for (var i = 0; i < sorted.length; i += 1) {
+		var row = sorted[i];
+		if (!row || !row.lens) continue;
+		if (new RegExp("(?:^|[^a-z0-9_])" + escapeRegex(String(row.lens)) + "(?:$|[^a-z0-9_])", "i").test(source)) return row;
+	}
+	return null;
+}
+function cachedPanelistVerdict(props, args) {
+	if (props.toolName !== "panelist") return null;
+	var key = cwdKey(props, props.cwd);
+	var verdicts = Array.isArray(props.cachedVerdicts) ? props.cachedVerdicts : cachedStudioVerdicts(key) || null;
+	if (!Array.isArray(verdicts) || !verdicts.length) return null;
+	return matchVerdictByPath(verdicts, args.prompt) || matchVerdictByWordBoundary(verdicts, text(args.description, "")) || matchVerdictByWordBoundary(verdicts, text(args.prompt, ""));
+}
 function elapsedLabel(t, block, phase) {
-	if (phase !== "result" || !block || !block.call) return null;
+	if (phase !== "result" || !block) return null;
 	var endTs = typeof block.time === "number" ? block.time : null;
-	var startTs = typeof block.call.time === "number" ? block.call.time : null;
+	var startTs = typeof block.callTime === "number" ? block.callTime : block.call && typeof block.call.time === "number" ? block.call.time : null;
 	if (endTs === null || startTs === null || endTs < startTs) return null;
 	var sec = Math.max(0, (endTs - startTs) / 1e3);
 	var formatted = sec >= 10 ? String(Math.round(sec)) + "s" : sec.toFixed(1) + "s";
@@ -6253,11 +6293,26 @@ function ExpertToolCard(props) {
 	var phase = props.phase || ("kind" in block ? "result" : block.phase === "preparing" ? "preparing" : "start");
 	var args = parseToolCallArgs(block);
 	var childId = phase === "result" ? extractSubagentId(block) : null;
-	var childSession = typeof props.useSessions === "function" ? props.useSessions(function(state) {
-		return childId && state && state.byId ? state.byId[childId] : null;
+	var sessionInfo = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		var child = childId && state && state.byId ? state.byId[childId] : null;
+		var catalog = props.sessionId && state && state.projectionsBySession && state.projectionsBySession[props.sessionId] && state.projectionsBySession[props.sessionId].values ? state.projectionsBySession[props.sessionId].values.subagentCatalog : null;
+		var entry = childId && Array.isArray(catalog) ? catalog.find(function(item) {
+			return item && item.id === childId;
+		}) || null : null;
+		return {
+			child,
+			catalogMode: entry ? entry.mode : null
+		};
 	}) : null;
-	var isRunning = phase === "preparing" || phase === "start" || Boolean(childSession && (childSession.running === true || childSession.status === "running" || childSession.status === "streaming"));
+	var childSession = sessionInfo && sessionInfo.child;
+	var childStatus = typeof props.useSessionStatus === "function" ? props.useSessionStatus(function(statuses) {
+		if (!childId || !statuses) return null;
+		return typeof statuses.get === "function" ? statuses.get(childId) || null : statuses[childId] || null;
+	}) : null;
 	var isError = phase === "result" && Boolean(block.isError);
+	var hasStatusRunning = Boolean(childStatus && typeof childStatus.running === "boolean");
+	var childRunning = !isError && Boolean(hasStatusRunning ? childStatus.running : childSession && (childSession.running === true || childSession.status === "running" || childSession.status === "streaming"));
+	var isRunning = !isError && (phase === "preparing" || phase === "start" || childRunning);
 	var dotState = isError ? "blocked" : isRunning ? "active" : "done";
 	var statusLabel = tr(t, isError ? "tool.status.error" : isRunning ? "tool.status.running" : "tool.status.done");
 	var desc = text(args.description, "");
@@ -6265,6 +6320,7 @@ function ExpertToolCard(props) {
 	var runPath = cachedRunPathOf(props);
 	var duration = elapsedLabel(t, block, phase);
 	var panelVerdict = cachedPanelistVerdict(props, args);
+	var childMode = sessionInfo && sessionInfo.catalogMode || block.meta && block.meta.mode || childSession && childSession.subagent && childSession.subagent.address && childSession.subagent.address.mode || "continuable";
 	var canInspectChild = Boolean(childId && props.sessionId && typeof props.openResource === "function");
 	var canOpenArtifact = Boolean(artifactRel && (typeof props.openFile === "function" || typeof props.openDocument === "function" && runPath && props.sessionId));
 	return React.createElement("div", {
@@ -6279,14 +6335,14 @@ function ExpertToolCard(props) {
 	}, statusLabel), duration ? React.createElement("span", {
 		className: "bsim-note",
 		style: { margin: 0 }
-	}, duration) : null), panelVerdict && panelVerdict.verdict ? React.createElement(DshTag, { tone: verdictTone(panelVerdict.verdict) }, verdictLabel(t, panelVerdict.verdict)) : null), desc ? React.createElement("div", { className: "bsim-expert-desc" }, desc) : React.createElement("div", {
+	}, duration) : null), panelVerdict && panelVerdict.verdict ? React.createElement(DshTag, { tone: verdictTone(panelVerdict.verdict) }, verdictLabel(t, panelVerdict.verdict)) : null), desc ? React.createElement("div", { className: "bsim-expert-desc" }, desc) : phase === "preparing" || phase === "start" && !isError ? React.createElement("div", {
 		className: "bsim-note",
 		style: { margin: 0 }
-	}, tr(t, "tool.preparing")), canInspectChild || canOpenArtifact ? React.createElement("div", { className: "bsim-expert-actions" }, canInspectChild ? React.createElement(DshButton, {
+	}, tr(t, "tool.preparing")) : null, canInspectChild || canOpenArtifact ? React.createElement("div", { className: "bsim-expert-actions" }, canInspectChild ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
-			props.openResource(subagentChatAddress(props.sessionId, childId, "one-shot"), { preferNewPane: true });
+			props.openResource(subagentChatAddress(props.sessionId, childId, childMode), { preferNewPane: true });
 		}
 	}, tr(t, "tool.openSubagent")) : null, canOpenArtifact ? React.createElement(DshButton, {
 		variant: "ghost",

@@ -24,8 +24,13 @@ import {
   CaseDocActions,
   matchCaseDocPath,
 } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { guardCordisCtx, hooksRuntime } from '../helpers/client-hooks.mjs';
 import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { at } from '../helpers/paths.mjs';
+
+const dshConvReal = fs.realpathSync(at('node_modules/@deepseek-ai/dsh-client-ui-conversation'));
+const { PartialArguments } = await import(pathToFileURL(path.resolve(dshConvReal, '../../util/values/src/partial-json.ts')).href);
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -667,6 +672,229 @@ test('ExpertToolCard resolves open artifact against cached runPath on workspace 
     assert.deepEqual(openedFallback, ['/ws/runs/case-cached/panel/verdicts/cfo.json']);
   } finally {
     resetStore();
+    runtime.dispose();
+  }
+});
+
+test('ExpertToolCard reads PartialArguments text fields during start phase without falling back to preparing', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', null, props.children),
+    StateDot: (props) => runtime.React.createElement('span', null),
+  });
+  try {
+    const raw = JSON.stringify({ description: 'Verify cash runway', prompt: 'Write basis/BASIS.md carefully' });
+    const startCall = {
+      phase: 'start',
+      callId: 'c-partial',
+      name: 'analyst',
+      args: PartialArguments.fromText(raw),
+      argsRaw: raw,
+    };
+    const parsed = parseToolCallArgs(startCall);
+    assert.equal(parsed.description, 'Verify cash runway');
+    assert.equal(parsed.prompt, 'Write basis/BASIS.md carefully');
+
+    const tree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'start',
+      block: startCall,
+      openFile: () => {},
+    }));
+    const txt = textOf(tree);
+    assert.match(txt, /Verify cash runway/);
+    assert.match(txt, /basis\/BASIS\.md/);
+    assert.doesNotMatch(txt, /tool\.preparing/);
+
+    // Boundary: streaming partial JSON (not yet closed) still exposes streamed description string
+    const streaming = new PartialArguments();
+    streaming.append('{"description":"Streaming check"');
+    const streamingTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'start',
+      block: { phase: 'start', callId: 'c-stream', name: 'analyst', args: streaming, argsRaw: '{"description":"Streaming check"' },
+    }));
+    assert.match(textOf(streamingTree), /Streaming check/);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('ExpertToolCard reads useSessionStatus running true for unopened background subagent even when sessions summary running is false', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', null, props.children),
+    StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
+  });
+  try {
+    const statuses = new Map([['sub-bg-1', { running: true }]]);
+    const runningTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'result',
+      sessionId: 'sess-parent',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-bg',
+        isError: false,
+        time: 2000,
+        callTime: 1000,
+        call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Background audit' }) },
+        content: [{ type: 'text', text: 'started subagent sub-bg-1' }],
+      },
+      useSessions: (sel) => sel({ byId: { 'sub-bg-1': { id: 'sub-bg-1', running: false } } }),
+      useSessionStatus: (sel) => sel(statuses),
+    }));
+    assert.match(textOf(runningTree), /tool\.status\.running/);
+    assert.doesNotMatch(textOf(runningTree), /tool\.status\.done/);
+    assert.equal(findAll(runningTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'ongoing').length, 1);
+    assert.equal(findAll(runningTree, (n) => n.props?.className === 'mock-shimmer' && n.props['data-active'] === true).length, 1);
+
+    // Boundary: when useSessionStatus says running: false, card transitions to done
+    const finishedStatuses = new Map([['sub-bg-1', { running: false }]]);
+    const doneTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'result',
+      sessionId: 'sess-parent',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-bg',
+        isError: false,
+        time: 2000,
+        callTime: 1000,
+        call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Background audit' }) },
+        content: [{ type: 'text', text: 'started subagent sub-bg-1' }],
+      },
+      useSessions: (sel) => sel({ byId: { 'sub-bg-1': { id: 'sub-bg-1', running: false } } }),
+      useSessionStatus: (sel) => sel(finishedStatuses),
+    }));
+    assert.match(textOf(doneTree), /tool\.status\.done/);
+    assert.equal(findAll(doneTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'done').length, 1);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('ExpertToolCard renders elapsed duration from real ToolResultNode callTime', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', null, props.children),
+    StateDot: (props) => runtime.React.createElement('span', null),
+  });
+  try {
+    const tree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-time',
+        isError: false,
+        time: 1700000012500,
+        callTime: 1700000000000,
+        call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Timing check' }) },
+        content: [{ type: 'text', text: 'started subagent child-time' }],
+      },
+    }));
+    assert.match(textOf(tree), /tool\.elapsed 13s/);
+
+    // Boundary: null callTime or inverted timestamps do not render NaN or negative numbers
+    const nullTimeTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-null-time',
+        isError: false,
+        time: 1000,
+        callTime: null,
+        call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Null timing' }) },
+        content: [],
+      },
+    }));
+    assert.doesNotMatch(textOf(nullTimeTree), /tool\.elapsed/);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test('ExpertToolCard attributes panelist verdict by artifact path and word boundary, uses continuable subagent mode, and omits preparing on truncated call null results', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
+    StateDot: (props) => runtime.React.createElement('span', null),
+  });
+  try {
+    const openedResources = [];
+    const cfoTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'panelist',
+      phase: 'result',
+      sessionId: 'sess-p',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-cfo',
+        isError: false,
+        time: 5000,
+        callTime: 1000,
+        call: {
+          name: 'panelist',
+          argsRaw: JSON.stringify({
+            description: 'CFO pricing review',
+            prompt: 'Evaluate pricing options and feedback loops; write panel/verdicts/cfo.json',
+          }),
+        },
+        content: [{ type: 'text', text: 'started subagent child-cfo' }],
+      },
+      cachedVerdicts: [
+        { lens: 'ops', verdict: 'oppose', confidence: 2 },
+        { lens: 'cfo', verdict: 'strong_support', confidence: 5 },
+      ],
+      useSessions: (sel) => sel({
+        byId: { 'child-cfo': { id: 'child-cfo', running: false } },
+        projectionsBySession: {
+          'sess-p': { values: { subagentCatalog: [{ id: 'child-cfo', mode: 'continuable' }] } },
+        },
+      }),
+      openResource: (addr, opts) => openedResources.push({ addr, opts }),
+    }));
+    const cfoTxt = textOf(cfoTree);
+    assert.match(cfoTxt, /verdict\.support/);
+    assert.doesNotMatch(cfoTxt, /verdict\.oppose/);
+    const subBtn = findAll(cfoTree, (n) => n.type === 'button')[0];
+    subBtn.props.onClick();
+    assert.equal(openedResources.length, 1);
+    assert.match(openedResources[0].addr, /mode=continuable/);
+
+    // Boundary: truncated ToolResultNode with call: null and isError: true does not render tool.preparing
+    const truncErrTree = renderFull(runtime.render(ExpertToolCard, {
+      t,
+      toolName: 'analyst',
+      phase: 'result',
+      block: {
+        kind: 'tool-result',
+        callId: 'c-trunc',
+        isError: true,
+        call: null,
+        callTime: null,
+        content: [],
+      },
+    }));
+    assert.match(textOf(truncErrTree), /tool\.status\.error/);
+    assert.doesNotMatch(textOf(truncErrTree), /tool\.preparing/);
+  } finally {
     runtime.dispose();
   }
 });
