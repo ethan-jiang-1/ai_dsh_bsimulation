@@ -117,7 +117,7 @@ export function Tag(props) {
     }
     export function AskOptions(props) {
       var t = props.t;
-      var state = React.useState(!!props.expanded);
+      var state = typeof React.useState === 'function' ? React.useState(!!props.expanded) : [!!props.expanded, function () {}];
       var expanded = state[0];
       var setExpanded = state[1];
       var view = askOptions(props.ask, expanded);
@@ -130,13 +130,24 @@ export function Tag(props) {
             var tags = [];
             if (item.recommended) tags.push(React.createElement(Tag, { key: 'rec', tone: 'success' }, tr(t, 'view.recommended')));
             if (item.recorded) tags.push(React.createElement(Tag, { key: 'done', tone: 'neutral' }, '✓ ' + tr(t, 'view.recorded')));
+            var labelText = item.labelKey ? tr(t, item.labelKey, item.label) : item.label;
+            var rawConsequence = item.consequenceKey ? tr(t, item.consequenceKey, item.consequence || '') : item.consequence;
+            var consequenceText = rawConsequence === item.consequenceKey ? '' : rawConsequence;
             return React.createElement('li', { key: item.index, className: 'bsim-option' },
               React.createElement('span', { className: 'bsim-option-index' }, item.index),
               React.createElement('div', null,
-                React.createElement('div', { className: 'bsim-option-label' }, item.label),
-                item.consequence ? React.createElement('div', { className: 'bsim-option-consequence' }, item.consequence) : null,
+                React.createElement('div', { className: 'bsim-option-label' }, labelText),
+                consequenceText ? React.createElement('div', { className: 'bsim-option-consequence' }, consequenceText) : null,
                 tags.length ? React.createElement('div', { className: 'bsim-option-tags' }, tags) : null));
           })));
+        if (view.unmatchedRecorded && view.recordedEntry) {
+          var recOpt = tr(t, 'hitl.option.' + view.recordedEntry.option, String(view.recordedEntry.option));
+          var recOwner = view.recordedEntry.owner ? tr(t, 'hitl.owner.' + view.recordedEntry.owner, String(view.recordedEntry.owner)) : '';
+          var recSummary = [recOpt, recOwner].filter(Boolean).join(' · ') + (view.recordedEntry.note ? ' — ' + String(view.recordedEntry.note) : '');
+          nodes.push(React.createElement('div', { key: 'recorded-summary', className: 'bsim-option-tags', style: { marginBottom: 6 } },
+            React.createElement(Tag, { tone: 'success' }, '✓ ' + tr(t, 'view.recorded')),
+            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, recSummary)));
+        }
         var recommendedShown = view.items.some(function (item) { return item.recommended; });
         if (!recommendedShown) {
           nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },

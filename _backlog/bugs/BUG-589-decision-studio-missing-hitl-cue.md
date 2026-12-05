@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -32,8 +32,6 @@ family: hitl-option-binding
 
 ## 本该红的检查
 
-## 本该红的检查
-
 - **跨工作台对齐面**：现有 `cockpit-documents.spec.mjs` 只检查了 `Brief` 与 `DecisionView` 独立快照，未对两面呈现同一 `p.ask.hitl` 进行跨面等价断言（类型标签 + 下一步动作）。
 
 ## 修复编组
@@ -51,16 +49,37 @@ family: hitl-option-binding
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="the Decision view and the Brief render the same pending HITL cue" tests/contracts/cockpit-documents.spec.mjs` -> `DecisionView must render the same pending HITL tag as Brief`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-589-decision-studio-missing-hitl-cue`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+@@ -257,18 +257,9 @@ export function decisionDocument(props) {
+           ? againstItems.map(function (line, idx) { return React.createElement(Paragraph, { key: 'ag-' + idx }, line); })
+           : React.createElement(Paragraph, { muted: true }, tr(t, 'view.none')))),
+     React.createElement('section', { className: 'bsim-card bsim-ask' },
+-      p.ask && p.ask.hitl && p.ask.hitl.type
+-        ? React.createElement('div', { className: 'bsim-hitl-cue' },
+-          React.createElement(Tag, { tone: 'warn' }, p.ask.hitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type)),
+-          p.ask.hitl.type !== 'blocked'
+-            ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.hitlFocus'))
+-            : null)
+-        : null,
+       React.createElement('div', { className: 'bsim-ask-banner' },
+         React.createElement('div', { style: { flex: '1 1 320px' } },
+           React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
+-          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }),
+-          React.createElement('p', { className: 'bsim-next' },
+-            React.createElement('strong', null, tr(t, 'brief.next') + ': '), nextStepLabel(t, p))),
++          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') })),
+         canChat ? React.createElement(DshButton, {
+           type: 'button',
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owners: `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs` (`decisionDocument`), `packages/bizsim-pack/src/client/helpers.mjs` (`nextStepLabel`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`the Decision view and the Brief render the same pending HITL cue`)

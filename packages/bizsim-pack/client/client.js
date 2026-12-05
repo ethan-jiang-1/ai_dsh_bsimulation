@@ -889,7 +889,7 @@ function chipNode(label) {
 }
 function AskOptions(props) {
 	var t = props.t;
-	var state = React.useState(!!props.expanded);
+	var state = typeof React.useState === "function" ? React.useState(!!props.expanded) : [!!props.expanded, function() {}];
 	var expanded = state[0];
 	var setExpanded = state[1];
 	var view = askOptions(props.ask, expanded);
@@ -912,11 +912,25 @@ function AskOptions(props) {
 				key: "done",
 				tone: "neutral"
 			}, "✓ " + tr(t, "view.recorded")));
+			var labelText = item.labelKey ? tr(t, item.labelKey, item.label) : item.label;
+			var rawConsequence = item.consequenceKey ? tr(t, item.consequenceKey, item.consequence || "") : item.consequence;
+			var consequenceText = rawConsequence === item.consequenceKey ? "" : rawConsequence;
 			return React.createElement("li", {
 				key: item.index,
 				className: "bsim-option"
-			}, React.createElement("span", { className: "bsim-option-index" }, item.index), React.createElement("div", null, React.createElement("div", { className: "bsim-option-label" }, item.label), item.consequence ? React.createElement("div", { className: "bsim-option-consequence" }, item.consequence) : null, tags.length ? React.createElement("div", { className: "bsim-option-tags" }, tags) : null));
+			}, React.createElement("span", { className: "bsim-option-index" }, item.index), React.createElement("div", null, React.createElement("div", { className: "bsim-option-label" }, labelText), consequenceText ? React.createElement("div", { className: "bsim-option-consequence" }, consequenceText) : null, tags.length ? React.createElement("div", { className: "bsim-option-tags" }, tags) : null));
 		})));
+		if (view.unmatchedRecorded && view.recordedEntry) {
+			var recSummary = [tr(t, "hitl.option." + view.recordedEntry.option, String(view.recordedEntry.option)), view.recordedEntry.owner ? tr(t, "hitl.owner." + view.recordedEntry.owner, String(view.recordedEntry.owner)) : ""].filter(Boolean).join(" · ") + (view.recordedEntry.note ? " — " + String(view.recordedEntry.note) : "");
+			nodes.push(React.createElement("div", {
+				key: "recorded-summary",
+				className: "bsim-option-tags",
+				style: { marginBottom: 6 }
+			}, React.createElement(Tag, { tone: "success" }, "✓ " + tr(t, "view.recorded")), React.createElement("span", {
+				className: "bsim-note",
+				style: { margin: 0 }
+			}, recSummary)));
+		}
 		if (!view.items.some(function(item) {
 			return item.recommended;
 		})) nodes.push(React.createElement("p", {
@@ -2000,25 +2014,99 @@ function relativeTime(iso, locale, now) {
 	if (Math.abs(months) < 12) return formatter.format(months, "month");
 	return formatter.format(Math.round(months / 12), "year");
 }
+var DEFAULT_HITL_OPTIONS = {
+	frame_run: [
+		"confirm",
+		"revise",
+		"stop"
+	],
+	basis_authorize: [
+		"approve",
+		"revise",
+		"stop"
+	],
+	review_route: [
+		"finalize",
+		"candidates",
+		"stop"
+	],
+	research_approve: [
+		"approve",
+		"revise",
+		"reject"
+	],
+	block_disposition: [
+		"block",
+		"resume",
+		"supersede"
+	],
+	candidate_selection: [
+		"select",
+		"build_alternatives",
+		"revise"
+	],
+	candidate_disposition: [
+		"adopt",
+		"revise",
+		"alternative",
+		"reject"
+	]
+};
+function allowedHitlOptions(hitl) {
+	if (!hitl || !hitl.type || hitl.type === "blocked") return [];
+	if (typeof hitl.options === "string" && hitl.options.trim() !== "") {
+		var parsed = hitl.options.match(/[^|\s]+/g) || [];
+		if (parsed.length > 0) return parsed;
+	}
+	return (DEFAULT_HITL_OPTIONS[hitl.type] || []).slice();
+}
+function optionEntryForProtocol(opt, matched) {
+	if (matched && typeof matched === "object") return {
+		label: text(matched.label, opt),
+		protocol_option: opt,
+		consequence: text(matched.consequence, "")
+	};
+	return {
+		label: opt,
+		labelKey: "hitl.option." + opt,
+		protocol_option: opt,
+		consequenceKey: "hitl.consequence." + opt
+	};
+}
+function nextStepLabel(t, p) {
+	var hitl = p && p.ask && p.ask.hitl;
+	if (!hitl || !hitl.type) return tr(t, "brief.noHuman");
+	if (hitl.type === "blocked") return tr(t, "hitl.blocked") + (hitl.reason ? " — " + hitl.reason : "");
+	return trParams(t, "brief.hitl", { type: tr(t, "hitl." + hitl.type, hitl.type) });
+}
 function askOptions(ask, expanded, limit) {
 	var options = ask && Array.isArray(ask.options) ? ask.options : [];
 	var recommended = ask && ask.recommended ? String(ask.recommended) : null;
 	var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
 	var max = typeof limit === "number" ? limit : 3;
 	var visible = expanded ? options : options.slice(0, max);
+	var anyMatched = Boolean(recorded) && options.some(function(item) {
+		var lbl = text(item && item.label, "");
+		var proto = text(item && item.protocol_option, "");
+		return recorded === lbl || recorded === proto;
+	});
 	return {
 		total: options.length,
 		expanded: !!expanded,
 		hidden: Math.max(0, options.length - visible.length),
 		recommended,
 		recorded,
+		recordedEntry: recorded && ask && ask.recorded ? ask.recorded : null,
+		unmatchedRecorded: Boolean(recorded && !anyMatched),
 		items: visible.map(function(item, index) {
 			var label = text(item && item.label, "");
 			var protocol = text(item && item.protocol_option, "");
 			return {
 				index: index + 1,
 				label,
+				labelKey: item && item.labelKey ? String(item.labelKey) : "",
 				consequence: text(item && item.consequence, ""),
+				consequenceKey: item && item.consequenceKey ? String(item.consequenceKey) : "",
 				protocol,
 				recommended: !!recommended && (recommended === label || recommended === protocol),
 				recorded: !!recorded && (recorded === label || recorded === protocol)
@@ -2027,8 +2115,47 @@ function askOptions(ask, expanded, limit) {
 	};
 }
 function askWithRecorded(b, p) {
-	var ask = b && b.ask || {};
-	if (!ask.recorded && p && p.ask && p.ask.recorded) return Object.assign({}, ask, { recorded: p.ask.recorded });
+	var base = b && b.ask || {};
+	var ask = Object.assign({}, base);
+	var pAsk = p && p.ask ? p.ask : null;
+	if (!ask.recorded && pAsk && pAsk.recorded) ask.recorded = pAsk.recorded;
+	if (!ask.hitl && pAsk && pAsk.hitl) ask.hitl = pAsk.hitl;
+	if (!ask.question && pAsk && pAsk.question) ask.question = pAsk.question;
+	var hitl = ask.hitl;
+	if (hitl && hitl.type && hitl.type !== "blocked" && !ask.recorded) {
+		var allowed = allowedHitlOptions(hitl);
+		if (allowed.length > 0) {
+			var authored = Array.isArray(ask.options) ? ask.options : [];
+			if (hitl.type === "candidate_disposition") {
+				ask.options = allowed.map(function(opt) {
+					return optionEntryForProtocol(opt, authored.find(function(item) {
+						return item && item.protocol_option === opt;
+					}));
+				});
+				ask.recommended = null;
+			} else {
+				var allowedSet = {};
+				allowed.forEach(function(opt) {
+					allowedSet[opt] = true;
+				});
+				var kept = authored.filter(function(item) {
+					return item && item.protocol_option && allowedSet[item.protocol_option];
+				});
+				allowed.forEach(function(opt) {
+					if (!kept.some(function(item) {
+						return item && item.protocol_option === opt;
+					})) kept.push(optionEntryForProtocol(opt, null));
+				});
+				ask.options = kept;
+				if (ask.recommended) {
+					var rec = String(ask.recommended);
+					if (!kept.some(function(item) {
+						return item && (item.label === rec || item.protocol_option === rec);
+					})) ask.recommended = null;
+				}
+			}
+		}
+	}
 	return ask;
 }
 function confidenceDisplay(raw) {
@@ -5217,12 +5344,15 @@ function decisionDocument(props) {
 		style: { marginBottom: 8 }
 	}, tr(t, "view.against")), againstItems.length ? againstItems.map(function(line, idx) {
 		return React.createElement(Paragraph, { key: "ag-" + idx }, line);
-	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none")))), React.createElement("section", { className: "bsim-card bsim-ask" }, React.createElement("div", { className: "bsim-ask-banner" }, React.createElement("div", { style: { flex: "1 1 320px" } }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
+	}) : React.createElement(Paragraph, { muted: true }, tr(t, "view.none")))), React.createElement("section", { className: "bsim-card bsim-ask" }, p.ask && p.ask.hitl && p.ask.hitl.type ? React.createElement("div", { className: "bsim-hitl-cue" }, React.createElement(Tag, { tone: "warn" }, p.ask.hitl.type === "blocked" ? tr(t, "hitl.blocked") : tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type)), p.ask.hitl.type !== "blocked" ? React.createElement("span", {
+		className: "bsim-note",
+		style: { margin: 0 }
+	}, tr(t, "brief.hitlFocus")) : null) : null, React.createElement("div", { className: "bsim-ask-banner" }, React.createElement("div", { style: { flex: "1 1 320px" } }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
 		t,
 		ask,
 		expanded: true,
 		footnote: tr(t, "view.answerInComposer")
-	})), canChat ? React.createElement(DshButton, {
+	}), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), nextStepLabel(t, p))), canChat ? React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
 		size: "sm",
@@ -5361,9 +5491,18 @@ function briefNotReady(props) {
 	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
 	var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
 	var canResumePending = Boolean(props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === "function");
-	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
+	var pendingHitl = p.ask && p.ask.hitl && p.ask.hitl.type ? p.ask.hitl : null;
+	var pendingAsk = pendingHitl && pendingHitl.type !== "blocked" ? askWithRecorded({}, p) : null;
+	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null, pendingHitl ? React.createElement(Tag, { tone: "warn" }, pendingHitl.type === "blocked" ? tr(t, "hitl.blocked") : tr(t, "hitl." + pendingHitl.type, pendingHitl.type)) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
 		return React.createElement("li", { key }, tr(t, key));
-	})), canResumePending ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
+	})), pendingAsk ? React.createElement("div", {
+		className: "bsim-ask",
+		style: { marginTop: 8 }
+	}, React.createElement("p", { className: "bsim-ask-question" }, text(pendingAsk.question, tr(t, "hitl.question." + pendingHitl.type, ""))), React.createElement(AskOptions, {
+		t,
+		ask: pendingAsk,
+		footnote: props.readonly ? null : tr(t, "brief.answer")
+	}), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), nextStepLabel(t, p))) : null, canResumePending ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
@@ -5582,7 +5721,7 @@ function briefDocument(props) {
 			body: text(item.failure_mode, "") + (item.kill_criterion ? " — " + tr(t, "view.trigger") + ": " + text(item.kill_criterion, "") : "")
 		});
 	});
-	var next = p.ask && p.ask.hitl ? p.ask.hitl.type === "blocked" ? tr(t, "hitl.blocked") + (p.ask.hitl.reason ? " — " + p.ask.hitl.reason : "") : trParams(t, "brief.hitl", { type: tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type) }) : tr(t, "brief.noHuman");
+	var next = nextStepLabel(t, p);
 	var heroTone = call.recommendation ? " bsim-hero--" + String(call.recommendation).replace(/[^a-z_]/gi, "") : "";
 	var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
 	var hitlFocus = hitlType === "H1" || hitlType === "H2" || hitlType === "review_route" || hitlType === "candidate_selection" || hitlType === "candidate_disposition";
@@ -7533,6 +7672,27 @@ var ZH = Object.assign({
 	"hitl.option.revise": "修订",
 	"hitl.option.alternative": "选替代",
 	"hitl.option.reject": "拒绝",
+	"hitl.consequence.adopt": "按当前条件确认采纳并交付终版",
+	"hitl.consequence.revise": "修订条件后再进入采纳",
+	"hitl.consequence.alternative": "放弃当前主推，改看替代候选方案",
+	"hitl.consequence.reject": "拒绝并记录理由转入复盘",
+	"hitl.consequence.finalize": "不看更多候选，按当前评估定稿并验证",
+	"hitl.consequence.candidates": "生成并对比 1–3 个具体候选方案",
+	"hitl.consequence.stop": "保留现有记录并停止继续投入",
+	"hitl.consequence.confirm": "按当前框定边界开始推演",
+	"hitl.consequence.approve": "授权使用上述来源与依据开始推演",
+	"hitl.consequence.select": "确认进入本轮对比与 PEV-C 验证的候选集合",
+	"hitl.consequence.build_alternatives": "先生成新的备选方案后再选择",
+	"hitl.consequence.block": "保持运行阻塞，暂停继续推进",
+	"hitl.consequence.resume": "解除阻塞并按现有依据恢复推进",
+	"hitl.consequence.supersede": "将当前运行标为已替代，改开新案",
+	"hitl.question.frame_run": "是否按当前问题与边界启动推演？",
+	"hitl.question.basis_authorize": "是否授权使用上述依据开始情景建模？",
+	"hitl.question.review_route": "接下来选择哪条路线？",
+	"hitl.question.research_approve": "是否批准按冻结来源清单执行外部研究？",
+	"hitl.question.block_disposition": "当前运行已阻塞，下一步如何处置？",
+	"hitl.question.candidate_selection": "确认本轮进入对比验证的候选方案？",
+	"hitl.question.candidate_disposition": "是否采纳当前方案或候选结论？",
 	"hitl.owner.user": "人工",
 	"hitl.owner.operator": "模拟",
 	"hitl.status.confirmed": "已确认",
@@ -7986,6 +8146,27 @@ var EN = Object.assign({
 	"hitl.option.revise": "Revise",
 	"hitl.option.alternative": "Alternative",
 	"hitl.option.reject": "Reject",
+	"hitl.consequence.adopt": "Adopt under stated conditions and finalize delivery",
+	"hitl.consequence.revise": "Revise conditions before adopting",
+	"hitl.consequence.alternative": "Switch to another candidate route",
+	"hitl.consequence.reject": "Reject and record lessons in retro",
+	"hitl.consequence.finalize": "Proceed directly to PEV-A validation and adoption",
+	"hitl.consequence.candidates": "Compare 1–3 concrete candidate variants first",
+	"hitl.consequence.stop": "Keep the review record and stop further work",
+	"hitl.consequence.confirm": "Start the simulation with this framing",
+	"hitl.consequence.approve": "Authorize these sources and basis for modeling",
+	"hitl.consequence.select": "Confirm the candidate set for comparison and PEV-C validation",
+	"hitl.consequence.build_alternatives": "Generate fresh alternative candidates first",
+	"hitl.consequence.block": "Keep the run blocked without advancing",
+	"hitl.consequence.resume": "Clear the block and resume from current evidence",
+	"hitl.consequence.supersede": "Mark this run superseded and move on",
+	"hitl.question.frame_run": "Confirm this run framing and scope?",
+	"hitl.question.basis_authorize": "Authorize these sources and basis for modeling?",
+	"hitl.question.review_route": "Which review route should this case take?",
+	"hitl.question.research_approve": "Approve this frozen source list for external research?",
+	"hitl.question.block_disposition": "This run is blocked; how should it be disposed?",
+	"hitl.question.candidate_selection": "Select the candidate set to evaluate?",
+	"hitl.question.candidate_disposition": "Which final disposition applies to this case?",
 	"hitl.owner.user": "Human",
 	"hitl.owner.operator": "Simulated",
 	"hitl.status.confirmed": "Confirmed",

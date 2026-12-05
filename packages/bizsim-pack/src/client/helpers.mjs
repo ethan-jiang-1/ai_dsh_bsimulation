@@ -5,7 +5,7 @@ import { KIND } from './constants.mjs';
 import { DshPathLabel, hasDshPrimitives } from './dsh-primitives.mjs';
 import { StateBox } from './primitives.mjs';
 import { useHeroLeadActive } from './surfaces/intake-actions.mjs';
-import { text, tr } from './style.mjs';
+import { text, tr, trParams } from './style.mjs';
 
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     export var ASK_LIMIT = 3;
@@ -69,6 +69,50 @@ export function localeOf(props) {
       return formatter.format(Math.round(months / 12), 'year');
     }
 
+    export var DEFAULT_HITL_OPTIONS = {
+      frame_run: ['confirm', 'revise', 'stop'],
+      basis_authorize: ['approve', 'revise', 'stop'],
+      review_route: ['finalize', 'candidates', 'stop'],
+      research_approve: ['approve', 'revise', 'reject'],
+      block_disposition: ['block', 'resume', 'supersede'],
+      candidate_selection: ['select', 'build_alternatives', 'revise'],
+      candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
+    };
+
+    export function allowedHitlOptions(hitl) {
+      if (!hitl || !hitl.type || hitl.type === 'blocked') return [];
+      if (typeof hitl.options === 'string' && hitl.options.trim() !== '') {
+        var parsed = hitl.options.match(/[^|\s]+/g) || [];
+        if (parsed.length > 0) return parsed;
+      }
+      return (DEFAULT_HITL_OPTIONS[hitl.type] || []).slice();
+    }
+
+    function optionEntryForProtocol(opt, matched) {
+      if (matched && typeof matched === 'object') {
+        return {
+          label: text(matched.label, opt),
+          protocol_option: opt,
+          consequence: text(matched.consequence, ''),
+        };
+      }
+      return {
+        label: opt,
+        labelKey: 'hitl.option.' + opt,
+        protocol_option: opt,
+        consequenceKey: 'hitl.consequence.' + opt,
+      };
+    }
+
+    export function nextStepLabel(t, p) {
+      var hitl = p && p.ask && p.ask.hitl;
+      if (!hitl || !hitl.type) return tr(t, 'brief.noHuman');
+      if (hitl.type === 'blocked') {
+        return tr(t, 'hitl.blocked') + (hitl.reason ? ' — ' + hitl.reason : '');
+      }
+      return trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + hitl.type, hitl.type) });
+    }
+
     // Pure fold/marker logic for the ask so the shape is testable without a DOM.
     export function askOptions(ask, expanded, limit) {
       var options = ask && Array.isArray(ask.options) ? ask.options : [];
@@ -76,19 +120,28 @@ export function localeOf(props) {
       var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
       var max = typeof limit === 'number' ? limit : ASK_LIMIT;
       var visible = expanded ? options : options.slice(0, max);
+      var anyMatched = Boolean(recorded) && options.some(function (item) {
+        var lbl = text(item && item.label, '');
+        var proto = text(item && item.protocol_option, '');
+        return recorded === lbl || recorded === proto;
+      });
       return {
         total: options.length,
         expanded: !!expanded,
         hidden: Math.max(0, options.length - visible.length),
         recommended: recommended,
         recorded: recorded,
+        recordedEntry: recorded && ask && ask.recorded ? ask.recorded : null,
+        unmatchedRecorded: Boolean(recorded && !anyMatched),
         items: visible.map(function (item, index) {
           var label = text(item && item.label, '');
           var protocol = text(item && item.protocol_option, '');
           return {
             index: index + 1,
             label: label,
+            labelKey: item && item.labelKey ? String(item.labelKey) : '',
             consequence: text(item && item.consequence, ''),
+            consequenceKey: item && item.consequenceKey ? String(item.consequenceKey) : '',
             protocol: protocol,
             recommended: !!recommended && (recommended === label || recommended === protocol),
             recorded: !!recorded && (recorded === label || recorded === protocol),
@@ -97,11 +150,45 @@ export function localeOf(props) {
       };
     }
 
-    // Merge p.ask.recorded onto brief.ask without mutating authored brief data.
+    // Merge p.ask.{hitl, question, recorded} onto brief.ask and align options
+    // with the active HITL checkpoint (no Recommended on H2; recordable H1 options).
     export function askWithRecorded(b, p) {
-      var ask = (b && b.ask) || {};
-      if (!ask.recorded && p && p.ask && p.ask.recorded) {
-        return Object.assign({}, ask, { recorded: p.ask.recorded });
+      var base = (b && b.ask) || {};
+      var ask = Object.assign({}, base);
+      var pAsk = p && p.ask ? p.ask : null;
+      if (!ask.recorded && pAsk && pAsk.recorded) ask.recorded = pAsk.recorded;
+      if (!ask.hitl && pAsk && pAsk.hitl) ask.hitl = pAsk.hitl;
+      if (!ask.question && pAsk && pAsk.question) ask.question = pAsk.question;
+      var hitl = ask.hitl;
+      if (hitl && hitl.type && hitl.type !== 'blocked' && !ask.recorded) {
+        var allowed = allowedHitlOptions(hitl);
+        if (allowed.length > 0) {
+          var authored = Array.isArray(ask.options) ? ask.options : [];
+          if (hitl.type === 'candidate_disposition') {
+            ask.options = allowed.map(function (opt) {
+              var hit = authored.find(function (item) { return item && item.protocol_option === opt; });
+              return optionEntryForProtocol(opt, hit);
+            });
+            ask.recommended = null;
+          } else {
+            var allowedSet = {};
+            allowed.forEach(function (opt) { allowedSet[opt] = true; });
+            var kept = authored.filter(function (item) { return item && item.protocol_option && allowedSet[item.protocol_option]; });
+            allowed.forEach(function (opt) {
+              if (!kept.some(function (item) { return item && item.protocol_option === opt; })) {
+                kept.push(optionEntryForProtocol(opt, null));
+              }
+            });
+            ask.options = kept;
+            if (ask.recommended) {
+              var rec = String(ask.recommended);
+              var stillPresent = kept.some(function (item) {
+                return item && (item.label === rec || item.protocol_option === rec);
+              });
+              if (!stillPresent) ask.recommended = null;
+            }
+          }
+        }
       }
       return ask;
     }

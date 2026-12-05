@@ -3735,3 +3735,42 @@ test('BUG-555: watchWorkspaceFiles watches bound runPath artifact targets rather
     resetStore();
   }
 });
+
+test('recorded candidate_disposition renders as a recorded row instead of vanishing', async () => {
+  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/primitives.mjs');
+  const { askWithRecorded } = await import('../../packages/bizsim-pack/src/client/helpers.mjs');
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const stub = {
+    createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
+    useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
+    useRef: (v) => ({ current: v }),
+    useEffect: () => {},
+  };
+  setReact(stub);
+  try {
+    const t = (key) => ({
+      'view.recorded': 'Recorded',
+      'ask.noRecommendation': 'No recommendation given',
+      'hitl.option.adopt': 'Adopt',
+      'hitl.owner.operator': 'Simulated',
+    }[key] ?? key);
+    const ask = askWithRecorded({
+      ask: {
+        question: 'Should we scale?',
+        options: [
+          { label: 'Proceed capped', protocol_option: 'proceed_capped', consequence: 'Cap burn' },
+          { label: 'Hold', protocol_option: 'hold', consequence: 'Wait' },
+        ],
+      },
+    }, {
+      ask: {
+        hitl: null,
+        recorded: { option: 'adopt', owner: 'operator', note: 'Approved under cap' },
+      },
+    });
+    const rendered = JSON.stringify(AskOptions({ t, ask, expanded: true }));
+    assert.match(rendered, /✓.*Recorded|Recorded.*Adopt|Approved under cap/, 'unmatched taxonomy recorded decision must render visibly instead of vanishing');
+  } finally {
+    setReact(hookedReact);
+  }
+});

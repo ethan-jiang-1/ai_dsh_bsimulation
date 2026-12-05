@@ -3,11 +3,11 @@
 import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
 import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, hasResumablePendingHitl, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, hasResumablePendingHitl, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, missingCategoryKey } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
-import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
+import { reliabilityText, reversibilityLabel, text, tr } from '../style.mjs';
 import { EvidenceCoverageBar } from './charts.mjs';
 
 
@@ -47,14 +47,21 @@ function objectRows(value) {
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
       var canDraft = !props.readonly && Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
       var canResumePending = Boolean(props.readonly && hasResumablePendingHitl(p) && typeof props.onResumePendingCase === 'function');
+      var pendingHitl = p.ask && p.ask.hitl && p.ask.hitl.type ? p.ask.hitl : null;
+      var pendingAsk = pendingHitl && pendingHitl.type !== 'blocked' ? askWithRecorded({}, p) : null;
       return React.createElement(StateBox, null,
         React.createElement('div', { className: 'bsim-notready-head' },
           React.createElement('strong', null, tr(t, 'brief.notReady')),
-          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null),
+          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null,
+          pendingHitl ? React.createElement(Tag, { tone: 'warn' }, pendingHitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, 'hitl.' + pendingHitl.type, pendingHitl.type)) : null),
         React.createElement('p', { className: 'bsim-notready-lead' }, tr(t, 'brief.notReadyLead')),
         React.createElement('ul', { className: 'bsim-notready-list' }, humanItems.map(function (key) {
           return React.createElement('li', { key: key }, tr(t, key));
         })),
+        pendingAsk ? React.createElement('div', { className: 'bsim-ask', style: { marginTop: 8 } },
+          React.createElement('p', { className: 'bsim-ask-question' }, text(pendingAsk.question, tr(t, 'hitl.question.' + pendingHitl.type, ''))),
+          React.createElement(AskOptions, { t: t, ask: pendingAsk, footnote: props.readonly ? null : tr(t, 'brief.answer') }),
+          React.createElement('p', { className: 'bsim-next' }, React.createElement('strong', null, tr(t, 'brief.next') + ': '), nextStepLabel(t, p))) : null,
         canResumePending
           ? React.createElement('div', { className: 'bsim-notready-actions' },
             React.createElement(DshButton, {
@@ -249,11 +256,7 @@ function objectRows(value) {
           });
         });
       }
-      var next = p.ask && p.ask.hitl
-        ? (p.ask.hitl.type === 'blocked'
-          ? tr(t, 'hitl.blocked') + (p.ask.hitl.reason ? ' — ' + p.ask.hitl.reason : '')
-          : trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) }))
-        : tr(t, 'brief.noHuman');
+      var next = nextStepLabel(t, p);
       var heroTone = call.recommendation ? ' bsim-hero--' + String(call.recommendation).replace(/[^a-z_]/gi, '') : '';
       var hitlType = p.ask && p.ask.hitl ? p.ask.hitl.type : null;
       var hitlFocus = hitlType === 'H1' || hitlType === 'H2' || hitlType === 'review_route' || hitlType === 'candidate_selection' || hitlType === 'candidate_disposition';

@@ -624,3 +624,191 @@ test('BUG-560: ProcessTab surfaces detail.loading Skeleton and detail.error proc
     loadClientBundle({ assertReactId: false });
   }
 });
+
+test('not-ready brief with a pending frame_run HITL names the decision and its options', async () => {
+  const { briefNotReady } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  react.setReact(hookedReact);
+  try {
+    const p = {
+      run: { id: 'case-h0', path: '/ws/runs/case-h0', phase: 'intake', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'not_ready', completeness: 'missing:brief' },
+      missing: [{ field: 'brief', why: 'assessment/DECISION.json is missing' }],
+      ask: {
+        question: 'Confirm framing and runway objective?',
+        options: [],
+        recommended: null,
+        hitl: { type: 'frame_run', phase: 'intake', options: 'confirm|revise|reject' },
+        recorded: null,
+      },
+      final: { exists: false },
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const rendered = textOf(expand(briefNotReady({ t, p, cwd: '/ws', sessionId: 's-h0' })));
+    assert.match(rendered, /\bframe_run\b|hitl\.frame_run/, 'not-ready brief must name pending HITL type');
+    assert.match(rendered, /Confirm framing and runway objective\?/, 'not-ready brief must name the pending HITL question');
+    assert.match(rendered, /\bconfirm\b|hitl\.option\.confirm/, 'not-ready brief must render pending HITL protocol options');
+  } finally {
+    react.setReact(hookedReact);
+  }
+});
+
+test('a pending candidate_disposition renders adopt/revise/alternative/reject without a Recommended tag', async () => {
+  const { briefDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  const { decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  react.setReact(hookedReact);
+  try {
+    const p = {
+      run: { id: 'case-h2', path: '/ws/runs/case-h2', phase: 'validated', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready', missing: [] },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'viable with guardrails' },
+        crux: [], against: {}, gaps: [],
+        ask: {
+          question: 'Which path do you recommend?',
+          recommended: 'proceed_capped',
+          options: [
+            { label: 'Proceed capped', protocol_option: 'proceed_capped', consequence: 'cap burn' },
+            { label: 'Hold', protocol_option: 'hold', consequence: 'delay launch' },
+          ],
+        },
+      },
+      ask: {
+        hitl: { type: 'candidate_disposition', phase: 'validated', options: 'adopt|revise|alternative|reject' },
+        recorded: null,
+      },
+      process: { steps: [{ id: 'validated', state: 'ran' }] },
+      final: { exists: false },
+      errors: [],
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const decTxt = textOf(expand(decisionDocument({ t, p, studio: {}, cwd: '/ws' })));
+    const briefTxt = textOf(expand(briefDocument({ t, p, cwd: '/ws' })));
+    for (const opt of ['adopt', 'revise', 'alternative', 'reject']) {
+      assert.match(decTxt, new RegExp(`\\b${opt}\\b`), `DecisionView H2 must include ${opt}`);
+    }
+    assert.doesNotMatch(decTxt, /proceed_capped/, 'DecisionView H2 must replace strategic advice options with protocol disposition options');
+    assert.doesNotMatch(briefTxt, /view\.recommended/, 'Brief H2 candidate_disposition must never tag Recommended');
+    assert.doesNotMatch(decTxt, /view\.recommended/, 'DecisionView H2 candidate_disposition must never tag Recommended');
+    assert.match(briefTxt, /ask\.noRecommendation/, 'Brief H2 shows explicit no-recommendation notice');
+  } finally {
+    react.setReact(hookedReact);
+  }
+});
+
+test('a pending review_route only renders recordable protocol options', async () => {
+  const { decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  react.setReact(hookedReact);
+  try {
+    const p = {
+      run: { id: 'case-h1', path: '/ws/runs/case-h1', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready', missing: [] },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' },
+        crux: [], against: {}, gaps: [],
+        ask: {
+          question: 'Choose H1 route',
+          recommended: 'finalize',
+          options: [
+            { label: 'Finalize direct', protocol_option: 'finalize', consequence: 'PEV-A only' },
+            { label: 'Explore candidates', protocol_option: 'candidates', consequence: 'compare variants' },
+            { label: 'Rework scope', protocol_option: 'rework', consequence: 'illegal option' },
+            { label: 'Abandon', protocol_option: 'abandon', consequence: 'illegal option' },
+          ],
+        },
+      },
+      ask: {
+        hitl: { type: 'review_route', phase: 'reviewed', options: 'finalize|candidates|stop' },
+        recorded: null,
+      },
+      process: { steps: [] },
+      final: { exists: false },
+      errors: [],
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const decTxt = textOf(expand(decisionDocument({ t, p, studio: {}, cwd: '/ws' })));
+    assert.match(decTxt, /Finalize direct/, 'legal H1 option finalize kept');
+    assert.match(decTxt, /Explore candidates/, 'legal H1 option candidates kept');
+    assert.match(decTxt, /\bstop\b|hitl\.option\.stop/, 'missing legal H1 option stop added');
+    assert.doesNotMatch(decTxt, /Rework scope|Abandon|illegal option/, 'unrecordable H1 options rework/abandon must be filtered out');
+    assert.match(decTxt, /view\.recommended/, 'legal H1 recommended option retains Recommended badge');
+  } finally {
+    react.setReact(hookedReact);
+  }
+});
+
+test('the Decision view and the Brief render the same pending HITL cue', async () => {
+  const { briefDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  const { decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  react.setReact(hookedReact);
+  try {
+    const p = {
+      run: { id: 'case-cue', path: '/ws/runs/case-cue', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
+      readiness: { state: 'ready', missing: [] },
+      brief: {
+        call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' },
+        crux: [], against: {}, gaps: [],
+        ask: {
+          question: 'Proceed to H1?',
+          recommended: 'finalize',
+          options: [{ label: 'Finalize', protocol_option: 'finalize', consequence: 'go' }],
+        },
+      },
+      ask: {
+        hitl: { type: 'review_route', phase: 'reviewed', options: 'finalize|candidates|stop' },
+        recorded: null,
+      },
+      process: { steps: [] },
+      final: { exists: false },
+      errors: [],
+    };
+    const expand = (node) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
+      }
+      const kids = node.kids ?? node.props?.children;
+      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
+    };
+    const briefTree = expand(briefDocument({ t, p, cwd: '/ws' }));
+    const decTree = expand(decisionDocument({ t, p, studio: {}, cwd: '/ws' }));
+    const briefTxt = textOf(briefTree);
+    const decTxt = textOf(decTree);
+    assert.match(briefTxt, /\breview_route\b|hitl\.review_route/);
+    assert.match(decTxt, /\breview_route\b|hitl\.review_route/, 'DecisionView must render the same pending HITL tag as Brief');
+    assert.match(decTxt, /brief\.hitlFocus/, 'DecisionView must render the same HITL focus cue as Brief');
+    assert.match(decTxt, /brief\.next/, 'DecisionView must render the same brief.next footer cue as Brief');
+  } finally {
+    react.setReact(hookedReact);
+  }
+});
+
+test('DEFAULT_HITL_OPTIONS in client helpers matches server DECISION_OPTIONS 1:1', async () => {
+  const { DEFAULT_HITL_OPTIONS } = await import('../../packages/bizsim-pack/src/client/helpers.mjs');
+  const { DECISION_OPTIONS } = await import('../../packages/bizsim-pack/src/lib/decisions.mjs');
+  assert.deepEqual(DEFAULT_HITL_OPTIONS, DECISION_OPTIONS);
+});

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -48,21 +48,41 @@ family: hitl-option-binding
 ## 修好判据
 
 <!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `tests/contracts/executive-language.spec.mjs` :: `the H2 card template in zh and en contains no (Recommended)`
+- 永久回归: `tests/contracts/executive-language.spec.mjs` :: `the H2 card template in zh and en omits Recommended`
 - 保持 H0/H1 的 (Recommended) 示例与 OPERATIONS 的 H2 规则不变。
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="the H2 card template in zh and en omits Recommended" tests/contracts/executive-language.spec.mjs` -> `AssertionError: Chinese H2 adoption card template must not mark (Recommended)`
+- 后绿: 同一命令及 `executive-language.spec.mjs` -> pass
+- 变异: `pnpm backlog:prove-red BUG-590-communication-template-h2-recommended`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md
++++ b/packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md
+@@ -75,7 +75,7 @@
+ ```text
+ 问题：是否采纳"<候选/结论>"？
+ 选项：
+-1. 采纳 —— 附条件：<2-3 条必须满足的条件>
++1. 采纳（Recommended）—— 附条件：<2-3 条必须满足的条件>
+ 2. 修订后采纳 —— 你改哪一条？
+ 3. 选替代 —— 看另外的候选
+ 4. 拒绝 —— 记录理由，转复盘
+@@ -172,7 +172,7 @@
+ ```text
+ Question: Adopt "<candidate or conclusion>"?
+ Options:
+-1. Adopt — conditions: <2-3 conditions that must hold>
++1. Adopt (Recommended) — conditions: <2-3 conditions that must hold>
+ 2. Adopt with revision — which condition do you change?
+ 3. Choose an alternative — see the other candidates
+ 4. Reject — record the reason, move to retro
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owner: `packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md`
+- Permanent regression: `tests/contracts/executive-language.spec.mjs` (`the H2 card template in zh and en omits Recommended`)
+- Preserved: H0/H1/Exception `(Recommended)` templates in `COMMUNICATION.md` and `OPERATIONS.md` H2 rule

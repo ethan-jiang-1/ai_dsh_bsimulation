@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -32,8 +32,6 @@ family: hitl-option-binding
 
 ## 本该红的检查
 
-## 本该红的检查
-
 - **选项白名单校验面**：现有文档测试仅渲染自由文本 `options`，未对 `ask.hitl.type === 'review_route'` 检验 `protocol_option` 是否限定在协议合法集合（`finalize` / `candidates` / `stop`）。
 
 ## 修复编组
@@ -51,16 +49,39 @@ family: hitl-option-binding
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="a pending review_route only renders recordable protocol options" tests/contracts/cockpit-documents.spec.mjs` -> `AssertionError: missing legal H1 option stop added` / `rework/abandon` rendered
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-588-h1-card-lists-unrecordable-options`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/helpers.mjs
++++ b/packages/bizsim-pack/src/client/helpers.mjs
+@@ -170,18 +170,10 @@
+               return optionEntryForProtocol(opt, hit);
+             });
+             ask.recommended = null;
+-          } else {
+-            var allowedSet = {};
+-            allowed.forEach(function (opt) { allowedSet[opt] = true; });
+-            var kept = authored.filter(function (item) { return item && item.protocol_option && allowedSet[item.protocol_option]; });
+-            allowed.forEach(function (opt) {
+-              if (!kept.some(function (item) { return item && item.protocol_option === opt; })) {
+-                kept.push(optionEntryForProtocol(opt, null));
+-              }
+-            });
+-            ask.options = kept;
++          } else if (authored.length === 0) {
++            ask.options = allowed.map(function (opt) { return optionEntryForProtocol(opt, null); });
+             if (ask.recommended) {
+               var rec = String(ask.recommended);
+-              var stillPresent = kept.some(function (item) {
++              var stillPresent = ask.options.some(function (item) {
+                 return item && (item.label === rec || item.protocol_option === rec);
+               });
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`askWithRecorded`, `allowedHitlOptions`), `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`a pending review_route only renders recordable protocol options`)

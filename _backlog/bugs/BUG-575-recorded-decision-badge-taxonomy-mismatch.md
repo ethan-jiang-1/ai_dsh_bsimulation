@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -46,14 +46,37 @@ family: hitl-option-binding
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `recorded candidate_disposition renders as a recorded row (not silently dropped)`
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `recorded candidate_disposition renders as a recorded row instead of vanishing`
 - 对 `case-rich` 的 projection：简报与 Decision Studio 都能让用户看到「已记录：adopt · operator」或等价映射，且 pending HITL 时不误标。
 
 ## 红绿证据
 
-- 待修：`已落修` 时补先红/后绿/变异与 reverse diff。
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="recorded candidate_disposition renders as a recorded row" tests/contracts/cockpit-client.spec.mjs` -> `unmatched taxonomy recorded decision must render visibly instead of vanishing`
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-575-recorded-decision-badge-taxonomy-mismatch`（反向补丁见下）
+
+```diff
+--- a/packages/bizsim-pack/src/client/primitives.mjs
++++ b/packages/bizsim-pack/src/client/primitives.mjs
+@@ -140,13 +140,5 @@ export function Tag(props) {
+                 consequenceText ? React.createElement('div', { className: 'bsim-option-consequence' }, consequenceText) : null,
+                 tags.length ? React.createElement('div', { className: 'bsim-option-tags' }, tags) : null));
+           })));
+-        if (view.unmatchedRecorded && view.recordedEntry) {
+-          var recOpt = tr(t, 'hitl.option.' + view.recordedEntry.option, String(view.recordedEntry.option));
+-          var recOwner = view.recordedEntry.owner ? tr(t, 'hitl.owner.' + view.recordedEntry.owner, String(view.recordedEntry.owner)) : '';
+-          var recSummary = [recOpt, recOwner].filter(Boolean).join(' · ') + (view.recordedEntry.note ? ' — ' + String(view.recordedEntry.note) : '');
+-          nodes.push(React.createElement('div', { key: 'recorded-summary', className: 'bsim-option-tags', style: { marginBottom: 6 } },
+-            React.createElement(Tag, { tone: 'success' }, '✓ ' + tr(t, 'view.recorded')),
+-            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, recSummary)));
+-        }
+         var recommendedShown = view.items.some(function (item) { return item.recommended; });
+         if (!recommendedShown) {
+```
 
 ## 修复关联
 
-- 候选 owner：`packages/bizsim-pack/src/cockpit/projection.mjs`（`ask.recorded` 来源）、`packages/bizsim-pack/src/client/helpers.mjs`（`askOptions` 匹配）、`packages/bizsim-pack/src/client/primitives.mjs`（`AskOptions` 渲染）。
-- 修复 change：尚未创建（本卡仍在 `调查中`）。
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`askOptions` `unmatchedRecorded`), `packages/bizsim-pack/src/client/primitives.mjs` (`AskOptions`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-client.spec.mjs` (`recorded candidate_disposition renders as a recorded row instead of vanishing`)
+- Preserved: `BUG-565` in-row recorded tagging when `recorded.option` matches an ask option

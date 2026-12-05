@@ -88,3 +88,16 @@ test('model-produced surfaces follow the case delivery language in every persona
     'the shipped communication reference must carry the tool-description shape rule',
   );
 });
+
+test('the H2 card template in zh and en omits Recommended', () => {
+  const text = read(REFERENCE);
+  const zhStart = text.indexOf('### H2 —');
+  const zhBlockMatch = text.slice(zhStart).match(/```text\n([\s\S]*?)\n```/);
+  assert.ok(zhStart >= 0 && zhBlockMatch, 'expected Chinese ### H2 code template in COMMUNICATION.md');
+  assert.doesNotMatch(zhBlockMatch[1], /（Recommended）|\(Recommended\)/u, 'Chinese H2 adoption card template must not mark (Recommended)');
+
+  const enStart = text.indexOf('### 8.4 H2 card');
+  const enBlockMatch = text.slice(enStart).match(/```text\n([\s\S]*?)\n```/);
+  assert.ok(enStart >= 0 && enBlockMatch, 'expected English ### 8.4 H2 code template in COMMUNICATION.md');
+  assert.doesNotMatch(enBlockMatch[1], /（Recommended）|\(Recommended\)/u, 'English H2 adoption card template must not mark (Recommended)');
+});

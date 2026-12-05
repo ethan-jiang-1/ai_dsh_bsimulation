@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { RunSetState, askWithRecorded, hasResumablePendingHitl, localeOf, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
+import { RunSetState, askWithRecorded, hasResumablePendingHitl, localeOf, nextStepLabel, projectionState, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { useStudio } from '../studio-store.mjs';
@@ -257,10 +257,19 @@ export function decisionDocument(props) {
           ? againstItems.map(function (line, idx) { return React.createElement(Paragraph, { key: 'ag-' + idx }, line); })
           : React.createElement(Paragraph, { muted: true }, tr(t, 'view.none')))),
     React.createElement('section', { className: 'bsim-card bsim-ask' },
+      p.ask && p.ask.hitl && p.ask.hitl.type
+        ? React.createElement('div', { className: 'bsim-hitl-cue' },
+          React.createElement(Tag, { tone: 'warn' }, p.ask.hitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type)),
+          p.ask.hitl.type !== 'blocked'
+            ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.hitlFocus'))
+            : null)
+        : null,
       React.createElement('div', { className: 'bsim-ask-banner' },
         React.createElement('div', { style: { flex: '1 1 320px' } },
           React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
-          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') })),
+          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }),
+          React.createElement('p', { className: 'bsim-next' },
+            React.createElement('strong', null, tr(t, 'brief.next') + ': '), nextStepLabel(t, p))),
         canChat ? React.createElement(DshButton, {
           type: 'button',
           variant: 'primary',

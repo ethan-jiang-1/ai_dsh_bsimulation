@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -54,16 +54,31 @@ family: hitl-option-binding
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="a pending candidate_disposition renders adopt/revise/alternative/reject without a Recommended tag" tests/contracts/cockpit-documents.spec.mjs` -> `AssertionError: DecisionView H2 must include adopt`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-587-h2-card-shows-wrong-options-and-recommended`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/helpers.mjs
++++ b/packages/bizsim-pack/src/client/helpers.mjs
+@@ -164,12 +164,6 @@
+         var allowed = allowedHitlOptions(hitl);
+         if (allowed.length > 0) {
+           var authored = Array.isArray(ask.options) ? ask.options : [];
+-          if (hitl.type === 'candidate_disposition') {
+-            ask.options = allowed.map(function (opt) {
+-              var hit = authored.find(function (item) { return item && item.protocol_option === opt; });
+-              return optionEntryForProtocol(opt, hit);
+-            });
+-            ask.recommended = null;
+-          } else {
++          if (hitl.type === 'review_route') {
+             var allowedSet = {};
+             allowed.forEach(function (opt) { allowedSet[opt] = true; });
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owners: `packages/bizsim-pack/src/client/helpers.mjs` (`askWithRecorded`, `allowedHitlOptions`, `optionEntryForProtocol`), `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`a pending candidate_disposition renders adopt/revise/alternative/reject without a Recommended tag`)

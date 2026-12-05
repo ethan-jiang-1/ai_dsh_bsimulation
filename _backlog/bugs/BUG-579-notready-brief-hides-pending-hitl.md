@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
+fix: fix-hitl-visibility-and-option-binding
 family: hitl-option-binding
 ---
 
@@ -33,8 +33,6 @@ family: hitl-option-binding
 
 ## 本该红的检查
 
-## 本该红的检查
-
 - **早期态可见性面**：现有 `cockpit-documents.spec.mjs` 测试了无 HITL 的 `not_ready` Brief，从未把 `ask.hitl`（如 `frame_run`）喂给 `briefNotReady`，掩盖了早停分支完全丢失待决决策与下一步提示的问题。
 
 ## 修复编组
@@ -51,16 +49,34 @@ family: hitl-option-binding
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="not-ready brief with a pending frame_run HITL names the decision and its options" tests/contracts/cockpit-documents.spec.mjs` -> `not-ready brief must name pending HITL type`
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-579-notready-brief-hides-pending-hitl`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/client/surfaces/brief.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/brief.mjs
+@@ -53,15 +53,10 @@
+       return React.createElement(StateBox, null,
+         React.createElement('div', { className: 'bsim-notready-head' },
+           React.createElement('strong', null, tr(t, 'brief.notReady')),
+-          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null,
+-          pendingHitl ? React.createElement(Tag, { tone: 'warn' }, pendingHitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, 'hitl.' + pendingHitl.type, pendingHitl.type)) : null),
++          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null),
+         React.createElement('p', { className: 'bsim-notready-lead' }, tr(t, 'brief.notReadyLead')),
+         React.createElement('ul', { className: 'bsim-notready-list' }, humanItems.map(function (key) {
+           return React.createElement('li', { key: key }, tr(t, key));
+         })),
+-        pendingAsk ? React.createElement('div', { className: 'bsim-ask', style: { marginTop: 8 } },
+-          React.createElement('p', { className: 'bsim-ask-question' }, text(pendingAsk.question, tr(t, 'hitl.question.' + pendingHitl.type, ''))),
+-          React.createElement(AskOptions, { t: t, ask: pendingAsk, footnote: props.readonly ? null : tr(t, 'brief.answer') }),
+-          React.createElement('p', { className: 'bsim-next' }, React.createElement('strong', null, tr(t, 'brief.next') + ': '), nextStepLabel(t, p))) : null,
+         canResumePending
+           ? React.createElement('div', { className: 'bsim-notready-actions' },
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-hitl-visibility-and-option-binding`
+- Primary owners: `packages/bizsim-pack/src/client/surfaces/brief.mjs` (`briefNotReady`), `packages/bizsim-pack/src/client/primitives.mjs` (`AskOptions` safe `useState` fallback), `packages/bizsim-pack/src/client/helpers.mjs` (`nextStepLabel`), `packages/bizsim-pack/client/client.js`
+- Permanent regression: `tests/contracts/cockpit-documents.spec.mjs` (`not-ready brief with a pending frame_run HITL names the decision and its options`)
