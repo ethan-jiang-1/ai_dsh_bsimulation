@@ -528,4 +528,54 @@ test('dormant enterSession refuses mismatched persistedBound run instead of retu
   assert.equal(allowed.run, ownedCase);
 });
 
+test('BUG-563: retirePriorViewers skips activeSessions and running agents while still retiring idle orphans', async () => {
+  const ws = tmp();
+  const caseA = run(ws, 'case-a');
+  const caseB = run(ws, 'case-b');
+  const caseIdle = run(ws, 'case-idle');
+  const archived = [];
+  const observations = {
+    'viewer-tab-a': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: caseA } }] },
+    'viewer-running': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: caseB } }] },
+    'viewer-idle': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: caseIdle } }] },
+    'viewer-new': { header: { cwd: ws }, events: [] },
+  };
+  const ctx = {
+    get: (name) => {
+      if (name === 'agents') {
+        return {
+          get: (id) => {
+            if (id === 'viewer-new') return { session: { header: { cwd: ws } } };
+            if (id === 'viewer-running') return { status: 'running', session: { header: { cwd: ws } } };
+            return null;
+          },
+        };
+      }
+      if (name === 'workingDirectory') return { set: async (_agent, target) => target };
+      if (name === 'workspaceRegistry') {
+        return {
+          list: () => [{ path: ws, sessionIds: ['viewer-tab-a', 'viewer-running', 'viewer-idle', 'viewer-new'] }],
+          archiveSession: async (id) => { archived.push(id); },
+        };
+      }
+      if (name === 'sessionQuery') {
+        return {
+          observeSession: async (id) => ({ ...observations[id], [Symbol.dispose]() {} }),
+        };
+      }
+      return null;
+    },
+  };
+  const result = await enterSession(ctx, {
+    sessionId: 'viewer-new',
+    run: caseB,
+    mode: 'view',
+    candidates: ['viewer-tab-a', 'viewer-running', 'viewer-idle'],
+    activeSessions: ['viewer-tab-a'],
+  });
+  assert.equal(result.run, caseB);
+  assert.deepEqual(result.retired, ['viewer-idle']);
+  assert.deepEqual(archived, ['viewer-idle'], 'must protect activeSessions and running agents while still retiring idle orphans');
+});
+
 

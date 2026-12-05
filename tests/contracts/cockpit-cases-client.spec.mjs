@@ -1219,4 +1219,154 @@ test('Cases filterTabs classify status=superseded under closed rather than activ
   }
 });
 
+test('BUG-557: installViewerReuseGuard disposes cleanly across Cordis-style shadow method Proxies and does not double-wrap on remount', async () => {
+  const prevFetch = globalThis.fetch;
+  const retireCalls = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/session/enter')) {
+      retireCalls.push(JSON.parse(String(init?.body || '{}')));
+      return { ok: true, status: 200, json: async () => ({ run: null, retired: [] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  try {
+    const rawService = {
+      openCalls: 0,
+      async openWorkspace(workspaceId) {
+        this.openCalls += 1;
+        return `new-${workspaceId}-${this.openCalls}`;
+      },
+    };
+    // Mirror Cordis Service proxy: every property access returns a new shadow closure wrapper.
+    const uiWorkspaceProxy = new Proxy(rawService, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, receiver);
+        if (typeof value === 'function') {
+          return function shadowMethod(...args) {
+            return value.apply(target, args);
+          };
+        }
+        return value;
+      },
+    });
+    const sessionsById = {
+      'sess-viewer': { id: 'sess-viewer', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-a' } },
+    };
+    const makeCtx = () => {
+      const cleanups = [];
+      const ctx = {
+        effect: (fn) => cleanups.push(fn()),
+        locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+        sessions: { list: { getSnapshot: () => ({ ids: ['sess-viewer'], byId: sessionsById }) } },
+        workspaces: {
+          list: {
+            getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: ['sess-viewer'] }], archivedSessionIds: [] }),
+            subscribe: () => () => {},
+          },
+        },
+        get: (name) => (name === 'uiWorkspace' ? uiWorkspaceProxy : undefined),
+        sidebarRightTabs: { register: () => () => {} },
+        sidebarRight: { openTab: () => {} },
+        slots: { inject: () => () => {}, register: () => () => {} },
+        _dispose: () => cleanups.splice(0).forEach((fn) => { if (typeof fn === 'function') fn(); }),
+      };
+      return ctx;
+    };
+
+    const ctx1 = makeCtx();
+    exported.apply(ctx1);
+    ctx1._dispose();
+
+    // After dispose, openWorkspace must NOT call retireWorkspaceViewers at all.
+    await uiWorkspaceProxy.openWorkspace('w1');
+    assert.equal(retireCalls.length, 0, 'disposed plugin must not run viewer retirement guard');
+
+    // Remount on the same Cordis proxy must install exactly one guard (not stack 2x).
+    const ctx2 = makeCtx();
+    exported.apply(ctx2);
+    await uiWorkspaceProxy.openWorkspace('w1');
+    assert.equal(retireCalls.length, 1, 'remounted plugin must invoke retireWorkspaceViewers exactly once');
+    ctx2._dispose();
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+  }
+});
+
+test('BUG-563: blankWorkspaceMembers excludes external retainedBy.mainView and other browser tabs in localStorage while preserving single-tab retirement', async () => {
+  const prevFetch = globalThis.fetch;
+  const prevStorage = globalThis.localStorage;
+  const storageMap = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => { storageMap.set(k, String(v)); },
+    removeItem: (k) => { storageMap.delete(k); },
+  };
+  const enterCalls = [];
+  let seq = 0;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/session/enter')) {
+      const body = JSON.parse(String(init?.body || '{}'));
+      enterCalls.push(body);
+      return { ok: true, status: 200, json: async () => ({ run: body.run ?? null, retired: [] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  try {
+    // Seed active viewer held by another browser tab in shared localStorage.
+    globalThis.localStorage.setItem('bizsim.activeViewers.v1', JSON.stringify({
+      'other-tab-id': { sessionId: 'sess-tab-a', ts: Date.now() },
+    }));
+    const sessionsById = {
+      'sess-tab-a': { id: 'sess-tab-a', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-a' } },
+      'sess-retained-other': { id: 'sess-retained-other', blank: true, cwd: '/ws', retainedBy: { mainView: 1 }, projectionValues: { workingDirectory: '/ws/runs/case-r' } },
+      'sess-idle-orphan': { id: 'sess-idle-orphan', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-orphan' } },
+    };
+    const ids = Object.keys(sessionsById);
+    const sessions = {
+      list: { getSnapshot: () => ({ ids, byId: sessionsById }), subscribe: () => () => {} },
+      create: async () => {
+        seq += 1;
+        const id = `sess-new-${seq}`;
+        sessionsById[id] = { id, blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws' } };
+        ids.push(id);
+        return id;
+      },
+    };
+    const ctx = {
+      effect: () => () => {},
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions,
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', sessionIds: ids }], archivedSessionIds: [] }),
+          subscribe: () => () => {},
+        },
+        archiveSession: async () => {},
+      },
+      get: (name) => (name === 'uiWorkspace' ? { openSession: () => {}, openWorkspace: async () => 'x' } : undefined),
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: () => () => {}, register: () => () => {} },
+    };
+    exported.apply(ctx);
+
+    await exported.openCase(ctx, 'w1', '/ws/runs/case-b', { view: true, workspacePath: '/ws' });
+    const viewCall = enterCalls.find((c) => c.mode === 'view');
+    assert.ok(viewCall, 'openCase submits POST /bizsim/session/enter');
+    assert.equal(viewCall.candidates.includes('sess-tab-a'), false, 'must exclude viewer open in another tab');
+    assert.equal(viewCall.candidates.includes('sess-retained-other'), false, 'must exclude session retained by another mainView');
+    assert.equal(viewCall.candidates.includes('sess-idle-orphan'), true, 'idle unretained orphan remains a retirement candidate');
+    assert.deepEqual(viewCall.activeSessions, ['sess-tab-a'], 'must forward activeSessions from other tabs to host');
+  } finally {
+    globalThis.fetch = prevFetch;
+    globalThis.localStorage = prevStorage;
+    runtime.dispose();
+  }
+});
+
 

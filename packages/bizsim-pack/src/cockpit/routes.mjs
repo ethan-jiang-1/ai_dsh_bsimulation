@@ -656,6 +656,7 @@ function sessionEnterRoute(ctx) {
       run: payload.run,
       mode: payload.mode,
       candidates: payload.candidates,
+      activeSessions: payload.activeSessions,
       workspace: payload.workspace,
     });
     send(res, result.error ? 400 : 200, result);

@@ -431,7 +431,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 20
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
@@ -479,7 +479,7 @@
     },
     "tests/contracts/defensive-coverage.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/contracts/distribution-contract.spec.mjs": {
       "lane": "spec",
@@ -851,7 +851,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 22
+      "tests": 23
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

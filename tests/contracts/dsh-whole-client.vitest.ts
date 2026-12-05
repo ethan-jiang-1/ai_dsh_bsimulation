@@ -670,4 +670,123 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('disposes installViewerReuseGuard cleanly on real Cordis UiWorkspaceService Proxy and remounts without double-retiring (BUG-557)', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const retirePosts: string[] = [];
+    const fetchedUrls: string[] = [];
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fetchedUrls.push(url);
+      if (url.includes('/bizsim/session/enter') && init?.method === 'POST') {
+        retirePosts.push(String(init.body || ''));
+        return new Response(JSON.stringify({ run: null, retired: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return makeBizSimFetchStub(fetchedUrls)(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    mock.load({
+      unary: {
+        'session/list': ok({
+          items: [
+            {
+              sessionId: 'sess-viewer-1',
+              title: 'Viewer',
+              displayTitle: 'Viewer',
+              cwd: '/ws',
+              blank: true,
+              running: false,
+              updatedAt: 0,
+            },
+          ],
+        }),
+        'session/create': () => ok({ sessionId: 'sess-new-from-openws' }),
+        'session/archive': () => ok({}),
+        'session/projections': () => ok({ kind: 'control', asOfSeq: 1, values: {} }),
+      },
+      stream: {
+        'session/control': openStream([
+          {
+            type: 'baseline',
+            value: {
+              projections: {
+                'sess-viewer-1': {
+                  asOfSeq: 1,
+                  values: { workingDirectory: '/ws/runs/case-a' },
+                },
+              },
+            },
+          },
+        ]),
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: {
+              items: [
+                {
+                  workspaceId: 'ws-alpha',
+                  path: '/ws',
+                  title: 'Alpha Project',
+                  sessionIds: ['sess-viewer-1'],
+                  createdAt: '2026-11-29T00:00:00.000Z',
+                  updatedAt: '2026-11-29T00:00:00.000Z',
+                },
+              ],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          },
+        ]),
+      },
+    });
+    let client: TestClient | undefined;
+    try {
+      const bizsimPlugin = createClient(React, realPrimitives) as unknown as {
+        apply: (ctx: unknown) => unknown;
+        inject?: string[];
+      };
+      // Start roster with a no-op placeholder for dsh-bizsim-pack so we can mount/dispose/remount cleanly on the SAME UiWorkspaceService Cordis proxy.
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': { apply: () => {}, inject: [] } as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      await waitForCondition(
+        () => Boolean(ctx.sessions?.list?.getSnapshot?.()?.byId?.['sess-viewer-1'])
+          && Boolean(ctx.workspaces?.list?.getSnapshot?.()?.items?.[0]?.sessionIds?.includes?.('sess-viewer-1')),
+        4000,
+        'seed session/workspace snapshots',
+      );
+
+      const fork1 = ctx.plugin(bizsimPlugin);
+      await waitForCondition(() => Boolean(ctx.uiWorkspace.__bizsimViewerGuard), 2000, 'first mount installs guard');
+      await fork1.dispose();
+
+      // After dispose, openWorkspace must NOT post /bizsim/session/enter retire.
+      await ctx.uiWorkspace.openWorkspace('ws-alpha');
+      expect(retirePosts.length).toBe(0);
+
+      // Remount on the SAME live UiWorkspaceService proxy must post retire exactly ONCE (not 2x).
+      const fork2 = ctx.plugin(bizsimPlugin);
+      await waitForCondition(() => Boolean(ctx.uiWorkspace.__bizsimViewerGuard), 2000, 'second mount installs guard');
+      await ctx.uiWorkspace.openWorkspace('ws-alpha');
+      expect(retirePosts.length).toBe(1);
+      await fork2.dispose();
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

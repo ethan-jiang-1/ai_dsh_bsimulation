@@ -3007,12 +3007,159 @@ function mountEnhancements(ctx, t) {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/viewer-tabs.mjs
+var STORAGE_KEY = "bizsim.activeViewers.v1";
+var VIEWER_TTL_MS = 480 * 60 * 1e3;
+var TAB_ID = "tab-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+var currentTabSessionId = "";
+function withTabStorage(fn, fallback) {
+	try {
+		var storage = typeof globalThis !== "undefined" ? globalThis.localStorage : null;
+		if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") return fallback;
+		return fn(storage);
+	} catch (_error) {
+		return fallback;
+	}
+}
+function readTabMap(storage) {
+	var raw = storage.getItem(STORAGE_KEY);
+	if (!raw) return {};
+	var parsed = JSON.parse(raw);
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+	var now = Date.now();
+	var out = {};
+	var keys = Object.keys(parsed);
+	for (var i = 0; i < keys.length; i += 1) {
+		var k = keys[i];
+		var entry = parsed[k];
+		if (entry && typeof entry.sessionId === "string" && entry.sessionId !== "" && typeof entry.ts === "number" && now - entry.ts < VIEWER_TTL_MS) out[k] = entry;
+	}
+	return out;
+}
+function setTabActiveViewer(sessionId) {
+	currentTabSessionId = typeof sessionId === "string" ? sessionId : "";
+	return withTabStorage(function(storage) {
+		var map = readTabMap(storage);
+		if (currentTabSessionId) map[TAB_ID] = {
+			sessionId: currentTabSessionId,
+			ts: Date.now()
+		};
+		else delete map[TAB_ID];
+		if (Object.keys(map).length === 0 && typeof storage.removeItem === "function") storage.removeItem(STORAGE_KEY);
+		else storage.setItem(STORAGE_KEY, JSON.stringify(map));
+		return true;
+	}, false);
+}
+function otherTabActiveSessions() {
+	return withTabStorage(function(storage) {
+		var map = readTabMap(storage);
+		var active = {};
+		var keys = Object.keys(map);
+		for (var i = 0; i < keys.length; i += 1) {
+			var k = keys[i];
+			if (k !== TAB_ID && map[k] && map[k].sessionId) active[map[k].sessionId] = true;
+		}
+		return active;
+	}, {});
+}
+function trackTabMainView(ctx) {
+	var sessions = ctx && (ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0));
+	var list = sessions && sessions.list;
+	var sawMainViewRetain = false;
+	var syncFromSnapshot = function() {
+		if (!list || typeof list.getSnapshot !== "function") return;
+		var snap = list.getSnapshot();
+		var byId = snap && snap.byId;
+		if (!byId) return;
+		var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+		var activeId = "";
+		for (var i = 0; i < ids.length; i += 1) {
+			var s = byId[ids[i]];
+			if (s && s.retainedBy && s.retainedBy.mainView > 0) {
+				activeId = s.id || ids[i];
+				break;
+			}
+		}
+		if (activeId) {
+			sawMainViewRetain = true;
+			setTabActiveViewer(activeId);
+		} else if (sawMainViewRetain) {
+			sawMainViewRetain = false;
+			setTabActiveViewer("");
+		}
+	};
+	syncFromSnapshot();
+	var unsub = list && typeof list.subscribe === "function" ? list.subscribe(syncFromSnapshot) : null;
+	var win = typeof globalThis !== "undefined" && globalThis.window ? globalThis.window : null;
+	var clear = function() {
+		sawMainViewRetain = false;
+		setTabActiveViewer("");
+	};
+	if (win && typeof win.addEventListener === "function") {
+		win.addEventListener("pagehide", clear);
+		win.addEventListener("beforeunload", clear);
+	}
+	return function() {
+		if (typeof unsub === "function") unsub();
+		if (win && typeof win.removeEventListener === "function") {
+			win.removeEventListener("pagehide", clear);
+			win.removeEventListener("beforeunload", clear);
+		}
+		clear();
+	};
+}
+/**
+* Select blank workspace viewer candidates while sparing sessions retained in
+* other tabs or external mainView mounts.
+*/
+function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers, viewSessions) {
+	try {
+		if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return {
+			candidates: [],
+			activeSessions: []
+		};
+		var snapshot = sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+		if (!snapshot || !snapshot.byId) return {
+			candidates: [],
+			activeSessions: []
+		};
+		var otherActive = otherTabActiveSessions();
+		var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
+		var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+		var matches = [];
+		var rest = [];
+		for (var i = 0; i < ids.length; i += 1) {
+			var id = ids[i];
+			if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0 || otherActive[id]) continue;
+			var summary = snapshot.byId[id];
+			if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
+			if (summary.retainedBy && summary.retainedBy.mainView > 0 && !(viewSessions && viewSessions[id])) continue;
+			var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
+			var boundElsewhere = typeof workingDirectory === "string" && workingDirectory !== "" && workingDirectory !== workspacePath;
+			if (onlyViewers && !(viewSessions && viewSessions[id]) && !boundElsewhere) continue;
+			if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
+			else rest.push(id);
+		}
+		return {
+			candidates: matches.concat(rest).slice(0, 200),
+			activeSessions: Object.keys(otherActive)
+		};
+	} catch (_error) {
+		return {
+			candidates: [],
+			activeSessions: []
+		};
+	}
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/actions.mjs
 var viewSessions = {};
 var activeAutoOpenCleanups = [];
 var pendingAutoOpenBySidebar = /* @__PURE__ */ new WeakMap();
 onStoreReset(function() {
 	viewSessions = {};
+	setTabActiveViewer("");
 	activeAutoOpenCleanups.splice(0).forEach(function(fn) {
 		fn();
 	});
@@ -3109,6 +3256,7 @@ function triggerAutoOpenWhenMounted(sidebarRight, sessionId) {
 function activateCaseSession(ctx, sessionId, runPath) {
 	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
 	if (!uiWorkspace || typeof uiWorkspace.openSession !== "function") throw new Error("uiWorkspace.openSession is unavailable");
+	setTabActiveViewer(sessionId);
 	uiWorkspace.openSession(sessionId);
 	var sidebarRight = ctx.sidebarRight || (typeof ctx.get === "function" ? ctx.get("sidebarRight") : void 0);
 	if (runPath) triggerAutoOpenWhenMounted(sidebarRight, sessionId);
@@ -3150,6 +3298,7 @@ function postSessionEnter(body) {
 	});
 }
 function retireWorkspaceViewers(ctx, workspaceId) {
+	setTabActiveViewer("");
 	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
 	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
 	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
@@ -3157,13 +3306,15 @@ function retireWorkspaceViewers(ctx, workspaceId) {
 		return item && (item.workspaceId === workspaceId || item.id === workspaceId);
 	}) : null;
 	if (!workspace || !workspace.path || !sessions) return Promise.resolve();
-	var candidates = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true);
-	if (candidates.length === 0 || typeof fetch !== "function") return Promise.resolve();
-	return postSessionEnter({
+	var selection = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true, viewSessions);
+	if (selection.candidates.length === 0 || typeof fetch !== "function") return Promise.resolve();
+	var payload = {
 		mode: "retire",
 		workspace: workspace.path,
-		candidates
-	}).then(function(response) {
+		candidates: selection.candidates
+	};
+	if (selection.activeSessions.length > 0) payload.activeSessions = selection.activeSessions;
+	return postSessionEnter(payload).then(function(response) {
 		if (!response.ok) return void 0;
 		return response.json().then(function(body) {
 			return syncRetiredSessions(workspaces, body && body.retired);
@@ -3172,20 +3323,47 @@ function retireWorkspaceViewers(ctx, workspaceId) {
 }
 function wrapUiWorkspace(ctx, uiWorkspace) {
 	if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== "function") return function() {};
-	if (uiWorkspace.__bizsimViewerGuard) return function() {};
+	var state = uiWorkspace.__bizsimViewerGuard;
+	if (state && typeof state === "object" && state.active) return function() {};
+	var untrack = trackTabMainView(ctx);
+	if (state && typeof state === "object") {
+		state.active = true;
+		state.ctx = ctx;
+		return function() {
+			untrack();
+			if (uiWorkspace.__bizsimViewerGuard !== state) return;
+			state.active = false;
+			state.ctx = null;
+		};
+	}
+	var hadOwn = Object.prototype.hasOwnProperty.call(uiWorkspace, "openWorkspace");
 	var originalOpenWorkspace = uiWorkspace.openWorkspace;
+	state = {
+		active: true,
+		ctx
+	};
 	var wrappedOpenWorkspace = function(workspaceId, beforeOpen, options) {
-		return retireWorkspaceViewers(ctx, workspaceId).catch(function(error) {
+		if (!state.active || !state.ctx) return originalOpenWorkspace.call(uiWorkspace, workspaceId, beforeOpen, options);
+		return retireWorkspaceViewers(state.ctx, workspaceId).catch(function(error) {
 			console.warn("bizsim: viewer retire before new session failed", error);
 		}).then(function() {
 			return originalOpenWorkspace.call(uiWorkspace, workspaceId, beforeOpen, options);
 		});
 	};
 	uiWorkspace.openWorkspace = wrappedOpenWorkspace;
-	uiWorkspace.__bizsimViewerGuard = wrappedOpenWorkspace;
+	uiWorkspace.__bizsimViewerGuard = state;
 	return function() {
-		if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) uiWorkspace.openWorkspace = originalOpenWorkspace;
-		delete uiWorkspace.__bizsimViewerGuard;
+		untrack();
+		if (uiWorkspace.__bizsimViewerGuard !== state) return;
+		state.active = false;
+		state.ctx = null;
+		if (!hadOwn) {
+			delete uiWorkspace.openWorkspace;
+			delete uiWorkspace.__bizsimViewerGuard;
+		} else if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
+			uiWorkspace.openWorkspace = originalOpenWorkspace;
+			delete uiWorkspace.__bizsimViewerGuard;
+		}
 	};
 }
 function installViewerReuseGuard(ctx) {
@@ -3237,7 +3415,11 @@ function openCase(ctx, workspaceId, runPath, options) {
 			run: runPath,
 			mode
 		};
-		if (mode === "view") body.candidates = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath);
+		if (mode === "view") {
+			var selection = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath, false, viewSessions);
+			body.candidates = selection.candidates;
+			if (selection.activeSessions.length > 0) body.activeSessions = selection.activeSessions;
+		}
 		return postSessionEnter(body).then(function(response) {
 			if (!response.ok) return readHttpError(response);
 			if (mode === "view") viewSessions[sessionId] = true;
@@ -3252,42 +3434,6 @@ function openCase(ctx, workspaceId, runPath, options) {
 	}).then(function(sessionId) {
 		return activateCaseSession(ctx, sessionId, runPath);
 	});
-}
-/**
-* The workspace members DSH's blank reuse would select: listed, unarchived,
-* blank, and still on the project cwd. A member whose cached effective
-* directory is this run goes first, because DSH picks the first match in
-* list order and a bounded list must not drop the one it would reuse; the
-* rest stay as a fallback for a session whose cached projection is missing.
-* When `onlyViewers` is true (new-session preflight), limit to sessions
-* tracked in `viewSessions` or whose cached `workingDirectory` differs from
-* `workspacePath` so normal blank drafts incur no request.
-* A missing list is a no-op, never an error.
-*/
-function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers) {
-	try {
-		if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return [];
-		var snapshot = sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-		if (!snapshot || !snapshot.byId) return [];
-		var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
-		var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
-		var matches = [];
-		var rest = [];
-		for (var i = 0; i < ids.length; i += 1) {
-			var id = ids[i];
-			if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0) continue;
-			var summary = snapshot.byId[id];
-			if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
-			var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
-			var boundElsewhere = typeof workingDirectory === "string" && workingDirectory !== "" && workingDirectory !== workspacePath;
-			if (onlyViewers && !viewSessions[id] && !boundElsewhere) continue;
-			if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
-			else rest.push(id);
-		}
-		return matches.concat(rest).slice(0, 200);
-	} catch (_error) {
-		return [];
-	}
 }
 /**
 * First-run onboarding: reuse DSH's directory picker and register the

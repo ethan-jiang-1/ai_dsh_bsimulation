@@ -1,7 +1,7 @@
 // Client module: surfaces/actions.js.
 
-import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
 import { hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab } from '../store.mjs';
+import { blankWorkspaceMembers, setTabActiveViewer, trackTabMainView } from '../viewer-tabs.mjs';
 
 var viewSessions = {};
 var activeAutoOpenCleanups = [];
@@ -9,6 +9,7 @@ var pendingAutoOpenBySidebar = new WeakMap();
 
 onStoreReset(function () {
   viewSessions = {};
+  setTabActiveViewer('');
   activeAutoOpenCleanups.splice(0).forEach(function (fn) { fn(); });
 });
 
@@ -81,6 +82,7 @@ function activateCaseSession(ctx, sessionId, runPath) {
   if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
     throw new Error('uiWorkspace.openSession is unavailable');
   }
+  setTabActiveViewer(sessionId);
   uiWorkspace.openSession(sessionId);
   var sidebarRight = ctx.sidebarRight || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : undefined);
   if (runPath) {
@@ -128,6 +130,7 @@ function postSessionEnter(body) {
 }
 
 function retireWorkspaceViewers(ctx, workspaceId) {
+  setTabActiveViewer('');
   var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
   var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
   var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
@@ -137,9 +140,11 @@ function retireWorkspaceViewers(ctx, workspaceId) {
     ? listed.items.find(function (item) { return item && (item.workspaceId === workspaceId || item.id === workspaceId); })
     : null;
   if (!workspace || !workspace.path || !sessions) return Promise.resolve();
-  var candidates = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true);
-  if (candidates.length === 0 || typeof fetch !== 'function') return Promise.resolve();
-  return postSessionEnter({ mode: 'retire', workspace: workspace.path, candidates: candidates }).then(function (response) {
+  var selection = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true, viewSessions);
+  if (selection.candidates.length === 0 || typeof fetch !== 'function') return Promise.resolve();
+  var payload = { mode: 'retire', workspace: workspace.path, candidates: selection.candidates };
+  if (selection.activeSessions.length > 0) payload.activeSessions = selection.activeSessions;
+  return postSessionEnter(payload).then(function (response) {
     if (!response.ok) return undefined;
     return response.json().then(function (body) {
       return syncRetiredSessions(workspaces, body && body.retired);
@@ -149,10 +154,27 @@ function retireWorkspaceViewers(ctx, workspaceId) {
 
 function wrapUiWorkspace(ctx, uiWorkspace) {
   if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== 'function') return function () {};
-  if (uiWorkspace.__bizsimViewerGuard) return function () {};
+  var state = uiWorkspace.__bizsimViewerGuard;
+  if (state && typeof state === 'object' && state.active) return function () {};
+  var untrack = trackTabMainView(ctx);
+  if (state && typeof state === 'object') {
+    state.active = true;
+    state.ctx = ctx;
+    return function () {
+      untrack();
+      if (uiWorkspace.__bizsimViewerGuard !== state) return;
+      state.active = false;
+      state.ctx = null;
+    };
+  }
+  var hadOwn = Object.prototype.hasOwnProperty.call(uiWorkspace, 'openWorkspace');
   var originalOpenWorkspace = uiWorkspace.openWorkspace;
+  state = { active: true, ctx: ctx };
   var wrappedOpenWorkspace = function (workspaceId, beforeOpen, options) {
-    return retireWorkspaceViewers(ctx, workspaceId)
+    if (!state.active || !state.ctx) {
+      return originalOpenWorkspace.call(uiWorkspace, workspaceId, beforeOpen, options);
+    }
+    return retireWorkspaceViewers(state.ctx, workspaceId)
       .catch(function (error) {
         console.warn('bizsim: viewer retire before new session failed', error);
       })
@@ -161,12 +183,19 @@ function wrapUiWorkspace(ctx, uiWorkspace) {
       });
   };
   uiWorkspace.openWorkspace = wrappedOpenWorkspace;
-  uiWorkspace.__bizsimViewerGuard = wrappedOpenWorkspace;
+  uiWorkspace.__bizsimViewerGuard = state;
   return function () {
-    if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
+    untrack();
+    if (uiWorkspace.__bizsimViewerGuard !== state) return;
+    state.active = false;
+    state.ctx = null;
+    if (!hadOwn) {
+      delete uiWorkspace.openWorkspace;
+      delete uiWorkspace.__bizsimViewerGuard;
+    } else if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
       uiWorkspace.openWorkspace = originalOpenWorkspace;
+      delete uiWorkspace.__bizsimViewerGuard;
     }
-    delete uiWorkspace.__bizsimViewerGuard;
   };
 }
 
@@ -228,11 +257,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
           if (!runPath) return sessionId;
           var body = { sessionId: sessionId, run: runPath, mode: mode };
           if (mode === 'view') {
-            // The same predicate DSH's blank reuse reads: an unarchived member
-            // of this workspace with this project cwd and no turn. The host
-            // re-reads each one and retires only a prior blank view binding, so
-            // a viewer from before this flow cannot hijack "New session" again.
-            body.candidates = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath);
+            var selection = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath, false, viewSessions);
+            body.candidates = selection.candidates;
+            if (selection.activeSessions.length > 0) body.activeSessions = selection.activeSessions;
           }
           return postSessionEnter(body).then(function (response) {
             if (!response.ok) {
@@ -253,45 +280,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
         });
     }
 
-    /**
-     * The workspace members DSH's blank reuse would select: listed, unarchived,
-     * blank, and still on the project cwd. A member whose cached effective
-     * directory is this run goes first, because DSH picks the first match in
-     * list order and a bounded list must not drop the one it would reuse; the
-     * rest stay as a fallback for a session whose cached projection is missing.
-     * When `onlyViewers` is true (new-session preflight), limit to sessions
-     * tracked in `viewSessions` or whose cached `workingDirectory` differs from
-     * `workspacePath` so normal blank drafts incur no request.
-     * A missing list is a no-op, never an error.
-     */
-    function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers) {
-      try {
-        if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return [];
-        var snapshot = sessions.list && typeof sessions.list.getSnapshot === 'function'
-          ? sessions.list.getSnapshot()
-          : null;
-        if (!snapshot || !snapshot.byId) return [];
-        var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
-        var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
-        var matches = [];
-        var rest = [];
-        for (var i = 0; i < ids.length; i += 1) {
-          var id = ids[i];
-          if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0) continue;
-          var summary = snapshot.byId[id];
-          if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
-          var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
-          var boundElsewhere = typeof workingDirectory === 'string' && workingDirectory !== '' && workingDirectory !== workspacePath;
-          if (onlyViewers && !viewSessions[id] && !boundElsewhere) continue;
-          if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
-          else rest.push(id);
-        }
-        return matches.concat(rest).slice(0, MAX_VIEW_CANDIDATES);
-      } catch (_error) {
-        // bizsim-lint-allow no-silent-error-collapse: best-effort client session-store query returns no candidates when store is unavailable
-        return [];
-      }
-    }
+
 
     /**
      * First-run onboarding: reuse DSH's directory picker and register the

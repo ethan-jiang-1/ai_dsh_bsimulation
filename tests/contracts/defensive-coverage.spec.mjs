@@ -816,3 +816,26 @@ test('client defensive branches: dsh-primitives delegation/fallbacks, popover di
     resetStore();
   }
 });
+
+test('viewer-tabs storage and blankWorkspaceMembers degrade safely under restricted localStorage or throwing snapshots', async () => {
+  const { setTabActiveViewer, otherTabActiveSessions, blankWorkspaceMembers } = await import('../../packages/bizsim-pack/src/client/viewer-tabs.mjs');
+  const prevStorage = globalThis.localStorage;
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() { throw new Error('storage blocked'); },
+    });
+    assert.equal(setTabActiveViewer('s1'), false);
+    assert.deepEqual(otherTabActiveSessions(), {});
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      writable: true,
+      value: prevStorage,
+    });
+  }
+  assert.deepEqual(
+    blankWorkspaceMembers({ list: { getSnapshot() { throw new Error('store corrupt'); } } }, {}, { sessionIds: ['s1'] }, '/ws'),
+    { candidates: [], activeSessions: [] },
+  );
+});

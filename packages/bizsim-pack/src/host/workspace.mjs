@@ -195,12 +195,13 @@ function canonicalOrNull(value) {
  * covers every run in the workspace, not only the case being opened, because
  * DSH's reuse predicate ignores the effective directory.
  * @param {any} ctx
- * @param {{ workspace?: string, keep?: string|null, candidates?: string[] }} [options]
+ * @param {{ workspace?: string, keep?: string|null, candidates?: string[], activeSessions?: string[] }} [options]
  * @returns {Promise<string[]>} archived session ids, in candidate order.
  */
-export async function retirePriorViewers(ctx, { workspace, keep = null, candidates = [] } = {}) {
+export async function retirePriorViewers(ctx, { workspace, keep = null, candidates = [], activeSessions = [] } = {}) {
+  const activeSet = new Set(Array.isArray(activeSessions) ? activeSessions.filter((id) => typeof id === 'string' && id !== '') : []);
   const ids = [...new Set((Array.isArray(candidates) ? candidates : [])
-    .filter((id) => typeof id === 'string' && id !== '' && id !== keep))]
+    .filter((id) => typeof id === 'string' && id !== '' && id !== keep && !activeSet.has(id)))]
     .slice(0, MAX_VIEW_CANDIDATES);
   if (ids.length === 0) return [];
   const workspacePath = canonicalOrNull(workspace);
@@ -217,11 +218,14 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
   if (!entity || !Array.isArray(entity.sessionIds)) return [];
   const query = hostService(ctx, 'sessionQuery');
   if (!query || typeof query.observeSession !== 'function') return [];
+  const agents = hostService(ctx, 'agents');
   const retired = [];
   const deadline = Date.now() + RETIRE_BUDGET_MS;
   for (const id of ids) {
     if (Date.now() >= deadline) break;
     if (!entity.sessionIds.includes(id)) continue;
+    const liveAgent = agents?.get?.(id) ?? null;
+    if (liveAgent && liveAgent.status === 'running') continue;
     let observed;
     try {
       observed = await query.observeSession(id, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) });
@@ -342,9 +346,9 @@ export async function resolveSessionRun(ctx, sessionId, { allowSingle = false } 
  * `{ error }`; it never throws, because a binding failure must leave the
  * session usable.
  * @param {any} ctx
- * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view'|'retire', candidates?: string[], workspace?: string }} [options]
+ * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view'|'retire', candidates?: string[], activeSessions?: string[], workspace?: string }} [options]
  */
-export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [], workspace: requestedWorkspace } = {}) {
+export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [], activeSessions = [], workspace: requestedWorkspace } = {}) {
   if (!['bind', 'view', 'retire'].includes(mode)) return { error: `mode must be bind|view|retire (got ${mode})` };
   if (mode === 'retire') {
     if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
@@ -355,7 +359,7 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
     }
     let retired = [];
     try {
-      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace.trim(), keep: null, candidates });
+      retired = await retirePriorViewers(ctx, { workspace: requestedWorkspace.trim(), keep: null, candidates, activeSessions });
     } catch {
       retired = [];
     }
@@ -380,7 +384,7 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
       let retired = [];
       if (mode === 'view') {
         try {
-          retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates });
+          retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates, activeSessions });
         } catch {
           retired = [];
         }
@@ -404,7 +408,7 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
   let retired = [];
   if (mode === 'view') {
     try {
-      retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates });
+      retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates, activeSessions });
     } catch {
       retired = [];
     }

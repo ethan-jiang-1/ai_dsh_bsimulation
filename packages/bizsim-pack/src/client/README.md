@@ -32,6 +32,7 @@ no tab label is a literal.
 | `dictionaries-en-intake.mjs` | en Executive Concierge intake & read-only handoff strings |
 | `style.mjs` | style tokens and the text/tr/fill helpers |
 | `async-guard.mjs` | the latest-wins/generation controller shared by the async surfaces |
+| `viewer-tabs.mjs` | cross-tab active mainView tracking (`localStorage`) guarding concurrent read-only viewer sessions |
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
 | `studio-store.mjs` | lazy bounded studio projection (`detail=studio`) cache and focus reload |
 | `studio-styles.mjs` | token-only CSS (`--dsw-*`) for Decision Studio grids, SVG charts, What-If, and HoverCards |
