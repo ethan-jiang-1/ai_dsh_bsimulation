@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P0
 fix: fix-pev-tamper-redirect-false-positive
 family: none
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:e1a05ee3-d89e-41f3-8a38-ea4158f78bf2
+review_note: backlog:prove-red BUG-586 RED then GREEN
 ---
 
 # BUG-586: PEV gate 把只读命令的 2>/dev/null 误判为篡改 VALIDATE.md，强制 rerun 归档全部完成工作并清空 H0/决策账本
