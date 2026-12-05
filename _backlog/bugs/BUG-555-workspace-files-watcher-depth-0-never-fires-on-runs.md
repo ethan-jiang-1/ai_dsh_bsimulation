@@ -1,0 +1,55 @@
+---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-555: workspaceFiles.changes 仅监听工作区根目录（depth: 0），runs/case-*/** 写入永不触发实时刷新
+
+## 症状
+
+- **契约要求**：`openspec/specs/cockpit/projection/spec.md`（"Single host projection store stays read-only and race-safe"："workspace file events invalidate cached projections cleanly"）与 `docs/architecture/cockpit.md` 规定客户端通过 `remote.workspaceFiles.changes` 监听工作区文件变更并实时失效投影缓存。
+- **实际观察**（核对 `packages/bizsim-pack/src/client/enhancements.mjs:104-135` 与真实 `vendor/dsh` `workspace-files` / `fs-local` 源码）：
+  - `watchWorkspaceFiles` 传入 `dir = rec.cwd`（项目工作区根目录，例如 `/path/to/default-bsim-workspace`）调用 `wf.changes(sid, dir, lifetime)`。
+  - 真实 DSH 的 `vendor/dsh/packages/api/workspace-files/src/changes.ts:79` 调用 `ctx.fs.watch(target, ...)`，而 `vendor/dsh/packages/fs/fs-local/src/index.ts:75-78` 固定以 `{ ignoreInitial: true, depth: 0 }` 启动 chokidar（`vendor/dsh/packages/fs/fs/README.md:38` 明文声明仅监听"one file or a directory's direct entries"）。
+  - BizSim 的案件文件全部位于 2–4 层子目录（`<cwd>/runs/case-<slug>/state.json`、`assessment/DECISION.json`、`deliverables/FINAL.md` 等），在 `depth: 0` 下**永远不会产生任何 `change` 帧**。每个活跃会话却一直占着一条 Host 文件监听器和 RPC 流，实时刷新完全失效（全靠 2s 轮询兜底）。
+
+## 根因
+
+- **Trigger**：活跃 BizSim 会话订阅投影后，案件子目录 `<cwd>/runs/case-<slug>/**` 发生任意文件写入。
+- **Mechanism**：`enhancements.mjs`（`watchWorkspaceFiles`）误以为 `remote.workspaceFiles.changes(sid, dir, lifetime)` 是递归目录监听，将项目根目录 `rec.cwd` 传入监听；但 DSH `fs-local` 契约明确仅监听 `depth: 0`（直接子项），导致所有深层案件目录变更完全不可见。
+- **Boundary**：解除订阅或插件 `dispose()` 时必须继续正确释放已打开的流；在无绑定案件的空白会话中不产生多余报错。
+- **Falsifier**：在真实 DSH 运行时对 `<cwd>/runs/case-<slug>/state.json` 执行写入：修复前 `wf.changes(sid, cwd, lifetime)` 收到 0 条 `change` 帧；修复后监听绑定案件的真实目标目录（如 `runPath` 及其已知子目录，或在检测到 `runPath` 后动态切换）能即时收到 `change` 帧并触发 `refreshProjection`。
+
+## 复现
+
+1. 核对 `vendor/dsh/packages/fs/fs-local/src/index.ts:75-78`（`chokidar.watch(target, { ignoreInitial: true, depth: 0 })`）与 `packages/bizsim-pack/src/client/enhancements.mjs:116-121`（`dir = rec.cwd; wf.changes(sid, dir, lifetime)`）。
+2. 启动隔离 dev GUI 打开绑定了 `case-rich` 的会话，修改 `<workspace>/runs/case-rich/state.json` 的 mtime 或内容，观察 `wf.changes` 流不会向前端推送任何 `change` 事件。
+
+## 本该红的检查
+
+- **入口 / 契约缺口**：`tests/contracts/cockpit-client.spec.mjs` 使用手工推送 `{ kind: 'change' }` 帧的 mock `workspaceFiles.changes`，未按 `vendor/dsh` `fs-local` 的 `depth: 0` 非递归契约验证真实路径层级。
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: none: one symptom, one contract
+- 同组: none
+
+## 修好判据
+
+- 永久回归: 待定（按真实 `depth: 0` 监听契约验证案件文件变更可实际触发投影失效，或避免挂载永不命中的空转根目录 watcher）
+
+## 红绿证据
+
+- 先红: 待补
+- 后绿: 待补
+- 变异: 待补
+
+## 修复关联
+
+- `packages/bizsim-pack/src/client/enhancements.mjs`
+- `vendor/dsh/packages/api/workspace-files/src/changes.ts`
+- `vendor/dsh/packages/fs/fs-local/src/index.ts`
