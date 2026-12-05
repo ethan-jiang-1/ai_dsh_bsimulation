@@ -20,6 +20,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/session/` | synthetic session-log fixtures that exercise the keyless trace **reader** only (`lead-l1.v4.jsonl`); recorded-session replay input lives in `snapshots/session/`, not here |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
+| `fixtures/ingest/` | compact (<150 KiB) real-producer golden corpus (`bp-zh-en-chrome.pdf` from headless Chrome `printToPDF`, `bp-rich.docx`, `bp-deck.pptx`) for `lib/run/ingest.spec.mjs` ([ingest/README](fixtures/ingest/README.md)) |
 | `fixtures/legacy-homes/` | portable legacy v7 run, schema-1 `setup.json`, stale dead-PID lock residue, and pre-upgrade viewer session fixtures ([legacy-homes/README](fixtures/legacy-homes/README.md)) |
 
 ## Test types

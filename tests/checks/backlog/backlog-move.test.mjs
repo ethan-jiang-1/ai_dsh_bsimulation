@@ -308,3 +308,54 @@ z
   assert.match(text, /^opened: 2026-10-20$/m);
   assert.match(text, /^type: Task$/m);
 });
+
+test('修就绪 enforces non-none kebab-case family on cluster bugs while keeping solo bugs zero-overhead', () => {
+  const root = tempRoot();
+  const makeClusterBug = (id, { family = 'none', grouping = 'cluster' } = {}) => write(root, `_backlog/bugs/${id}.md`, `---
+status: 调查中
+opened: 2026-12-05
+severity: P1
+fix: none
+family: ${family}
+---
+
+# Bug: ${id}
+
+## 根因
+
+Shared contract defect.
+
+## 修复编组
+
+<!-- 单修写 solo；多修写 cluster。 -->
+- 编组: ${grouping}
+
+## 修好判据
+
+- 永久回归: tests/fixture.spec.mjs :: regression
+`);
+
+  // 1. cluster + family: none -> rejected
+  makeClusterBug('bug-cluster-none', { family: 'none', grouping: 'cluster' });
+  assert.throws(
+    () => moveCard(root, { id: 'bug-cluster-none', status: '修就绪' }),
+    /编组: cluster requires frontmatter family/,
+  );
+
+  // 2. cluster + invalid uppercase/underscore slug -> rejected
+  makeClusterBug('bug-cluster-bad-slug', { family: 'Bad_Family', grouping: 'cluster' });
+  assert.throws(
+    () => moveCard(root, { id: 'bug-cluster-bad-slug', status: '修就绪' }),
+    /编组: cluster requires frontmatter family/,
+  );
+
+  // 3. cluster + valid lowercase kebab-case slug -> accepted
+  const clusterFile = makeClusterBug('bug-cluster-ok', { family: 'dsh-client-contract', grouping: 'cluster' });
+  moveCard(root, { id: 'bug-cluster-ok', status: '修就绪' });
+  assert.match(fs.readFileSync(clusterFile, 'utf8'), /^status: 修就绪$/m);
+
+  // 4. solo + family: none -> accepted with zero burden
+  const soloFile = makeClusterBug('bug-solo-none', { family: 'none', grouping: 'solo' });
+  moveCard(root, { id: 'bug-solo-none', status: '修就绪' });
+  assert.match(fs.readFileSync(soloFile, 'utf8'), /^status: 修就绪$/m);
+});

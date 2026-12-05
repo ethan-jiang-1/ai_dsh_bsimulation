@@ -572,11 +572,27 @@ test('hygiene gate rejects a tracked file over the size budget', () => {
 });
 
 test('hygiene gate rejects archived data', () => {
-  const errors = hygieneViolations(['docs/export.pdf', 'notes/data.sqlite', 'bundle.zip']);
+  const errors = hygieneViolations(['docs/export.pdf', 'notes/data.sqlite', 'bundle.zip', 'tests/fixtures/other/a.pdf', 'tests/fixtures/ingest/bad.zip']);
   const joined = errors.join('\n');
   assert.match(joined, /export\.pdf/);
   assert.match(joined, /data\.sqlite/);
   assert.match(joined, /bundle\.zip/);
+  assert.match(joined, /other\/a\.pdf/);
+  assert.match(joined, /ingest\/bad\.zip/);
+
+  // Compact synthetic ingest golden corpus (flat pdf/docx/pptx <= 150 KiB total) is allowed; over-budget is rejected.
+  assert.deepEqual(
+    hygieneViolations(
+      ['tests/fixtures/ingest/bp-zh-en-chrome.pdf', 'tests/fixtures/ingest/bp-rich.docx', 'tests/fixtures/ingest/bp-deck.pptx'],
+      { ingestFixtureBytes: 50_000 },
+    ),
+    [],
+  );
+  const overBudget = hygieneViolations(
+    ['tests/fixtures/ingest/bp-zh-en-chrome.pdf'],
+    { ingestFixtureBytes: 160 * 1024 },
+  ).join('\n');
+  assert.match(overBudget, /exceeds 150 KiB budget/);
 });
 
 test('hygiene gate requires pinned line endings and a pinned toolchain', () => {

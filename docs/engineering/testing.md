@@ -201,6 +201,16 @@ and a ratio gate would invite splitting tests to fit a number.
 - **Probe evidence independence & honest closeout:** Any probe cited as evidence MUST carry a committed `known-bad` fixture proving the probe itself fails on the defect class (a probe written inside a fix cannot serve as that fix's sole end-to-end proof). Delivery Records write `未执行的检查: none` only when every required full suite actually ran; otherwise they name each unrun required suite explicitly.
 - **Anti-flake iron law:** never hide flakiness with bare `sleep()` delays, blind retry loops, loosened assertions, or blanket serialization. Synchronize on observable DOM, filesystem, or host `whenIdle()` state and fix the race or deterministic boundary.
 
+## UI/UX pre-merge verification contract
+
+Any change touching `packages/bizsim-pack/src/client/**`, `client/client.js`, `src/cockpit/**`, or `locale/**` must clear five concrete real-seam checks before merge (never relying solely on fake-`ctx` unit stubs or screenshots):
+
+1. **Real `vendor/dsh` client/host contract (`pnpm test:spec`)**: `tests/contracts/dsh-client-contracts.spec.mjs` verifies every `dshIcon(...)`, `PRIMITIVES.*`, DSH client service method/arity (`layout`, `inputActions`, `sidebarRight`, `sidebarRightTabs`, `commandUi`, `shortcuts`, `uiWorkspace`), and host `Config` schema against real read-only `vendor/dsh` sources.
+2. **66-plugin interactive whole-client journeys (`pnpm test:client:whole`, enforced in `pre-push`)**: `tests/contracts/dsh-whole-client.vitest.ts` mounts the real DSH `webApp` + BizSim bundle with real `SessionInputShell` and `RemoteMock` (zero unmatched RPCs, zero slot crashes, clean dispose).
+3. **390px narrow-viewport real-Chrome geometry (`pnpm test:page`)**: `probes/e2e/dom-replay.mjs` (`composerNarrow390`) mounts the shipped `client.js` bundle at `390px`, live-clicks popovers, and asserts zero horizontal overflow, pairwise zero toolbar button overlap, and viewport-contained popovers.
+4. **Bilingual copy & key completeness (`pnpm test:bilingual`)**: every shipped UI string ships `zh` + `en` together with zero leaked keys or raw error strings.
+5. **Real-disk / host-state verification**: interactive settings/intake/session actions assert the authoritative host endpoint payload or disk file (`state.json`, `_run-settings.json`, inbox `manifest.json`), never only a UI toast.
+
 ## Commands
 
 ```sh

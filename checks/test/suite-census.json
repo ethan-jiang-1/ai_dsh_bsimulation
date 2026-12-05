@@ -27,7 +27,7 @@
     },
     "tests/checks/backlog/backlog-move.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/backlog/backlog-new.test.mjs": {
       "lane": "checks",
@@ -899,7 +899,7 @@
     },
     "tests/lib/run/ingest.spec.mjs": {
       "lane": "spec",
-      "tests": 29
+      "tests": 31
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

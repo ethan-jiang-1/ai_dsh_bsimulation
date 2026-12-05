@@ -8,6 +8,7 @@ import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIM
 import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.mjs';
 import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.mjs';
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.mjs';
+import { ROOT } from '../../helpers/paths.mjs';
 
 function tempDir(prefix = 'bsim-ingest-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -1314,4 +1315,137 @@ test('extractPdfText isolates per-page Type0 ToUnicode CMaps from standard Type1
     'trailer << /Root 1 0 R >>\n%%EOF',
   ].join('\n'), 'latin1');
   assert.equal(extractPdfText(inlineOverridePdf).status, 'ok');
+});
+
+test('golden real-producer corpus (headless Chrome PDF, rich DOCX, rich PPTX) stays compact (<150KB) and extracts faithfully', () => {
+  const corpusDir = path.join(ROOT, 'tests/fixtures/ingest');
+  const pdfPath = path.join(corpusDir, 'bp-zh-en-chrome.pdf');
+  const docxPath = path.join(corpusDir, 'bp-rich.docx');
+  const pptxPath = path.join(corpusDir, 'bp-deck.pptx');
+
+  const totalBytes = [pdfPath, docxPath, pptxPath].reduce((sum, f) => sum + fs.statSync(f).size, 0);
+  assert.ok(totalBytes > 0 && totalBytes < 150 * 1024, `golden corpus size ${totalBytes} bytes must stay under 150KB`);
+
+  // 1. Real headless Chrome Skia PDF (multi-page ZH+EN, FlateDecode + real /ToUnicode CMaps)
+  const pdfBuf = fs.readFileSync(pdfPath);
+  assert.match(pdfBuf.toString('latin1'), /Skia\/PDF|Chromium/i, 'bp-zh-en-chrome.pdf must be produced by real Chrome/Skia');
+  const pdfOut = extractPdfText(pdfBuf);
+  assert.equal(pdfOut.status, 'ok', `Chrome PDF extraction failed: ${JSON.stringify(pdfOut)}`);
+  assert.equal(pdfOut.pageCount, 2);
+  assert.match(pdfOut.text, /星辰智算 2026 商业计划书/);
+  assert.match(pdfOut.text, /StellarGrid BP/);
+  assert.match(pdfOut.text, /\$2\.4M/);
+  assert.match(pdfOut.text, /FY2025/);
+  assert.match(pdfOut.text, /FY2026E/);
+  assert.match(pdfOut.text, /76%/);
+  assert.match(pdfOut.text, /第二页：扩张边界与风险/);
+  assert.match(pdfOut.text, /500k EUR/);
+
+  // 2. Spec-rich DOCX: nested tables, self-closing <w:t/>, <mc:AlternateContent>, stripped <w:del> & comments, footnotes
+  const docxMd = extractDocxMarkdown(fs.readFileSync(docxPath));
+  assert.match(docxMd, /# StellarGrid 2026 Commercial Plan/);
+  assert.match(docxMd, /Target ARR is \$2\.4M in 2026\./);
+  assert.match(docxMd, /Choice KPI: Runway 18 months/);
+  assert.doesNotMatch(docxMd, /DELETED_NUMBER/, '<w:del> tracked deletions must not leak');
+  assert.doesNotMatch(docxMd, /MUST_NOT_LEAK_COMMENT/, 'XML comments must not leak');
+  assert.doesNotMatch(docxMd, /FALLBACK_DUPLICATE_TEXT/, '<mc:Fallback> must not duplicate <mc:Choice>');
+  assert.match(docxMd, /DACH Pilot/);
+  assert.match(docxMd, /Nested Tier A/);
+  assert.match(docxMd, /300k EUR/);
+  assert.match(docxMd, /Footnote 1: Audited Q4 baseline cash is 600k EUR\./);
+
+  // 3. Spec-rich PPTX: hidden slide skipped, <a:br/> line break preserved, speaker notes included
+  const pptxOut = extractPptxMarkdown(fs.readFileSync(pptxPath));
+  assert.equal(pptxOut.slideCount, 2, 'hidden slide show="0" must be skipped');
+  assert.match(pptxOut.markdown, /StellarGrid Series A\nFY2026 Target \$2\.4M/);
+  assert.doesNotMatch(pptxOut.markdown, /Hidden Backup Slide Appendix/);
+  assert.match(pptxOut.markdown, /DACH Go-To-Market Milestones/);
+  assert.match(pptxOut.markdown, /Speaker Notes: Speaker note: Confirm credit line before Q3 hiring\./);
+
+  // 4. End-to-end directory ingestToInbox over the real golden corpus produces clean BP.md + manifest
+  const ws = tempDir('bsim-golden-ws-');
+  try {
+    const res = ingestToInbox({ workspace: ws, sourcePath: corpusDir });
+    assert.equal(res.summary.scannedPdf, 0);
+    const manifest = JSON.parse(fs.readFileSync(path.join(ws, res.manifestRel), 'utf8'));
+    const byName = new Map(manifest.files.map((f) => [f.relPath, f]));
+    for (const name of ['bp-zh-en-chrome.pdf', 'bp-rich.docx', 'bp-deck.pptx']) {
+      assert.equal(byName.get(name)?.status, 'converted', `golden doc ${name} must convert cleanly`);
+    }
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test('deterministic seeded fuzzing over PDF content-stream operators and OOXML XML constructs never crashes or corrupts payloads', () => {
+  // Deterministic LCG PRNG (repeatable across every run)
+  let seed = 0x5eed2026;
+  const nextInt = (max) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % max;
+  };
+  const pick = (arr) => arr[nextInt(arr.length)];
+
+  // 1. 40 seeded PDF content-stream permutations (nested parens, comments, Td/TD/Tm/TJ, FlateDecode)
+  for (let i = 0; i < 40; i += 1) {
+    const marker = `FUZZ_PDF_${i}_ARR_${100 + i}K_COMMERCIAL_PLAN_PAYLOAD_SECTION`;
+    const comment = pick(['% BT fake comment\n', '% ET (unbalanced\n', '']);
+    const opPrefix = pick([
+      '1 0 0 1 72 720 Tm ',
+      '10 0 Td ',
+      '0 -14 TD ',
+      '0 -12 Td T* ',
+    ]);
+    const emit = pick([
+      `(${marker}) Tj`,
+      `[(${marker.slice(0, 8)}) -20 (${marker.slice(8)})] TJ`,
+      `/Span << /ActualText (${marker}) >> BDC (X) Tj EMC`,
+      `(${marker} \\(note\\)) Tj`,
+    ]);
+    const rawStream = `${comment}BT\n/F1 12 Tf\n${opPrefix}\n${emit}\nET\n`;
+    const compressed = i % 2 === 0;
+    const payload = compressed ? zlib.deflateSync(Buffer.from(rawStream, 'latin1')) : Buffer.from(rawStream, 'latin1');
+    const filter = compressed ? '/Filter /FlateDecode ' : '';
+    const head = Buffer.from([
+      '%PDF-1.4',
+      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+      '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+      '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
+      '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+      `5 0 obj << ${filter}/Length ${payload.length} >>\nstream\n`,
+    ].join('\n'), 'latin1');
+    const tail = Buffer.from('\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n%%EOF\n', 'latin1');
+    const out = extractPdfText(Buffer.concat([head, payload, tail]));
+    assert.equal(out.status, 'ok', `seeded PDF fuzz #${i} failed: ${JSON.stringify(out)}`);
+    assert.ok(out.text.includes(marker), `seeded PDF fuzz #${i} lost marker ${marker}: got ${JSON.stringify(out.text)}`);
+  }
+
+  // 2. 40 seeded OOXML DOCX permutations (comments, <w:del>, <mc:AlternateContent>, self-closing <w:t/>, entities, nested tables)
+  for (let i = 0; i < 40; i += 1) {
+    const marker = `FUZZ_DOCX_${i}_VAL_${200 + i}`;
+    const noiseComment = i % 2 === 0 ? `<!-- noisy <w:t>LEAK_${i}</w:t> -->` : '';
+    const delBlock = i % 3 === 0 ? `<w:del w:id="${i}"><w:r><w:delText>DEL_${i}</w:delText></w:r></w:del>` : '';
+    const altBlock = i % 2 === 1
+      ? `<mc:AlternateContent><mc:Choice Requires="w14"><w:p><w:r><w:t>ALT_${i}</w:t></w:r></w:p></mc:Choice><mc:Fallback><w:p><w:r><w:t>FB_${i}</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent>`
+      : '';
+    const selfClose = '<w:r><w:t xml:space="preserve"/></w:r>';
+    const bodyXml = `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+  <w:body>
+    ${noiseComment}
+    <w:p>${selfClose}${delBlock}<w:r><w:t>${marker} &amp; &#x24;${i}</w:t></w:r></w:p>
+    ${altBlock}
+    <w:tbl><w:tr><w:tc><w:p><w:r><w:t>CELL_${i}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+  </w:body>
+</w:document>`;
+    const buf = buildZip([{ name: 'word/document.xml', content: bodyXml }]);
+    const md = extractDocxMarkdown(buf);
+    assert.ok(md.includes(`${marker} & $${i}`), `seeded DOCX fuzz #${i} lost marker/entity: ${md}`);
+    assert.ok(md.includes(`CELL_${i}`), `seeded DOCX fuzz #${i} lost table cell: ${md}`);
+    assert.ok(!md.includes(`LEAK_${i}`), `seeded DOCX fuzz #${i} leaked XML comment`);
+    assert.ok(!md.includes(`DEL_${i}`), `seeded DOCX fuzz #${i} leaked <w:del>`);
+    if (i % 2 === 1) {
+      assert.ok(md.includes(`ALT_${i}`) && !md.includes(`FB_${i}`), `seeded DOCX fuzz #${i} mis-handled AlternateContent`);
+    }
+  }
 });

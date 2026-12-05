@@ -47,6 +47,9 @@ const IMAGE_ALLOWED = [
   /^packages\/bizsim-pack\/icon\.svg$/,
 ];
 const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/;
+// Synthetic golden ingest corpus under tests/fixtures/ingest/ (flat pdf/docx/pptx only, total <= 150 KiB).
+const INGEST_FIXTURE_ALLOWED = /^tests\/fixtures\/ingest\/[^/]+\.(pdf|docx|pptx)$/;
+const MAX_INGEST_FIXTURE_TOTAL_BYTES = 150 * 1024;
 
 const TEXT = /\.(md|mjs|js|ts|json|jsonl|ya?ml|sh|txt)$/;
 const CODE_FILE = /\.(mjs|js|ts|sh)$/;
@@ -175,7 +178,7 @@ export function runtimeSlotViolations(root, allowedSlots) {
  * Classify tracked paths. Pure: the caller supplies `git ls-files` output and
  * any files that exceed the size budget, so tests need no repository.
  */
-export function hygieneViolations(files, { largeFiles = [] } = {}) {
+export function hygieneViolations(files, { largeFiles = [], ingestFixtureBytes = 0 } = {}) {
   const errors = [];
   for (const rel of files) {
     if (rel === 'vendor/dsh') continue; // gitlink, not tracked content
@@ -190,12 +193,15 @@ export function hygieneViolations(files, { largeFiles = [] } = {}) {
     }
     if (EVIDENCE_BINARY.some((re) => re.test(rel))) {
       errors.push(`${rel}: observation evidence stays local (keep the Markdown measurements)`);
-    } else if (IMAGE.test(rel) && !IMAGE_ALLOWED.some((re) => re.test(rel))) {
+    } else if (IMAGE.test(rel) && !IMAGE_ALLOWED.some((re) => re.test(rel)) && !INGEST_FIXTURE_ALLOWED.test(rel)) {
       errors.push(`${rel}: image outside snapshots/visual or docs/assets must stay local`);
     }
-    if (BINARY_DATA.test(rel)) {
+    if (BINARY_DATA.test(rel) && !INGEST_FIXTURE_ALLOWED.test(rel)) {
       errors.push(`${rel}: binary or archived data must stay local`);
     }
+  }
+  if (ingestFixtureBytes > MAX_INGEST_FIXTURE_TOTAL_BYTES) {
+    errors.push(`tests/fixtures/ingest: binary golden corpus (${ingestFixtureBytes} B) exceeds 150 KiB budget`);
   }
   for (const rel of largeFiles) {
     errors.push(`${rel}: tracked file over 1 MiB; keep bulk data local`);
@@ -270,6 +276,7 @@ export function checkHygiene(root) {
 
   const files = git(root, ['ls-files']).split('\n').filter(Boolean);
   const largeFiles = [];
+  let ingestFixtureBytes = 0;
   for (const rel of files) {
     const file = path.join(root, rel);
     let stat;
@@ -279,11 +286,12 @@ export function checkHygiene(root) {
       continue;
     }
     if (!stat.isFile()) continue;
+    if (INGEST_FIXTURE_ALLOWED.test(rel)) ingestFixtureBytes += stat.size;
     if (stat.size <= MAX_TRACKED_BYTES) continue;
     if (rel === 'pnpm-lock.yaml') continue;
     largeFiles.push(rel);
   }
-  errors.push(...hygieneViolations(files, { largeFiles }));
+  errors.push(...hygieneViolations(files, { largeFiles, ingestFixtureBytes }));
 
   for (const rel of files) {
     if (rel === 'pnpm-lock.yaml' || !TEXT.test(rel)) continue;
