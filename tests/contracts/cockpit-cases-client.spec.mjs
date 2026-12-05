@@ -8,6 +8,7 @@ import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { setTabActiveViewer, trackTabMainView } from '../../packages/bizsim-pack/src/client/viewer-tabs.mjs';
 
 // The Cases home is client state: these mount the surface with the hook runtime
 // and a fake fetch, so they are contracts (a fake React runtime is not an e2e
@@ -1506,6 +1507,39 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
+  }
+});
+
+test('trackTabMainView tracks mainView retain transitions and binds window lifecycle listeners cleanly', () => {
+  const prevWindow = globalThis.window;
+  const listeners = {};
+  const added = [];
+  const removed = [];
+  globalThis.window = {
+    addEventListener: (ev, fn) => { added.push(ev); listeners[ev] = fn; },
+    removeEventListener: (ev, fn) => { removed.push(ev); if (listeners[ev] === fn) delete listeners[ev]; },
+  };
+  try {
+    let snap = { byId: { 's-ret': { retainedBy: { mainView: 1 } } }, ids: ['s-ret'] };
+    let onSnap;
+    const stop = trackTabMainView({
+      sessions: {
+        list: {
+          getSnapshot: () => snap,
+          subscribe: (cb) => { onSnap = cb; return () => { onSnap = null; }; },
+        },
+      },
+    });
+    assert.ok(added.includes('pagehide') && added.includes('beforeunload'));
+    snap = { byId: { 's-ret': { retainedBy: { mainView: 0 } } }, ids: ['s-ret'] };
+    if (onSnap) onSnap();
+    if (listeners.pagehide) listeners.pagehide();
+    stop();
+    assert.ok(removed.includes('pagehide') && removed.includes('beforeunload'));
+  } finally {
+    setTabActiveViewer('');
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
   }
 });
 

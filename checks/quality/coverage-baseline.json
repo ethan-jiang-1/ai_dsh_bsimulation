@@ -352,7 +352,7 @@
         "maxUncovered": 25
       },
       "packages/bizsim-pack/src/client/enhancements.mjs": {
-        "maxUncovered": 31
+        "maxUncovered": 26
       },
       "packages/bizsim-pack/src/client/helpers.mjs": {
         "maxUncovered": 6
@@ -361,7 +361,7 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/primitives.mjs": {
-        "maxUncovered": 13
+        "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/react.mjs": {
         "maxUncovered": 5
@@ -376,7 +376,7 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/store.mjs": {
-        "maxUncovered": 15
+        "maxUncovered": 13
       },
       "packages/bizsim-pack/src/client/studio-store.mjs": {
         "maxUncovered": 8
@@ -385,10 +385,10 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/style.mjs": {
-        "maxUncovered": 6
+        "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/surfaces/actions.mjs": {
-        "maxUncovered": 31
+        "maxUncovered": 30
       },
       "packages/bizsim-pack/src/client/surfaces/ambient.mjs": {
         "maxUncovered": 9
@@ -406,7 +406,7 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/surfaces/decision-studio.mjs": {
-        "maxUncovered": 21
+        "maxUncovered": 13
       },
       "packages/bizsim-pack/src/client/surfaces/doc-actions.mjs": {
         "maxUncovered": 14
@@ -415,7 +415,7 @@
         "maxUncovered": 29
       },
       "packages/bizsim-pack/src/client/surfaces/process.mjs": {
-        "maxUncovered": 17
+        "maxUncovered": 13
       },
       "packages/bizsim-pack/src/client/surfaces/quickstart.mjs": {
         "maxUncovered": 11
@@ -424,7 +424,10 @@
         "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/surfaces/tool-views.mjs": {
-        "maxUncovered": 16
+        "maxUncovered": 9
+      },
+      "packages/bizsim-pack/src/client/viewer-tabs.mjs": {
+        "maxUncovered": 5
       },
       "packages/bizsim-pack/src/client/what-if-calc.mjs": {
         "maxUncovered": 5

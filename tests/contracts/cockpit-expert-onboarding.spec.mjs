@@ -14,6 +14,7 @@ import {
   extractArtifactPath,
   extractSubagentId,
   parseToolCallArgs,
+  registerExpertToolViews,
 } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import {
   QuickstartDock,
@@ -995,5 +996,76 @@ test('BUG-570: openCockpitTab focuses existing BizSim pane before openTab across
     assert.notEqual(regTabs[0].items[0].panelId, regTabs[1].items[0].panelId, 'multiple CockpitHub instances must not share duplicate ARIA panel ids');
   } finally {
     runtime.dispose();
+  }
+});
+
+test('ExpertToolCard and helpers exercise PartialArguments value fallback, traversal guard, passive runPath, word-boundary verdict match, and slot wrapper', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/bizsim/cases')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{ isRun: true, slug: 'c-passive', path: '/ws/runs/c-passive', sessionId: 's-tv', ready: 'ready' }],
+          }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'c-passive', path: '/ws/runs/c-passive' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go' } },
+      }),
+    };
+  };
+  try {
+    createClient(runtime.React, null);
+    // PartialArguments.value fallback + traversal rejection
+    const partialValOnly = { keys: () => ['prompt'], text: () => undefined, value: (k) => (k === 'prompt' ? 'check basis/basis.json' : undefined) };
+    assert.equal(parseToolCallArgs({ args: partialValOnly }).prompt, 'check basis/basis.json');
+    assert.equal(extractArtifactPath('read basis/../secrets.json'), null);
+
+    // Populate passiveBySession via /bizsim/cases so ExpertToolCard resolves cachedRunPathOf passive branch
+    const { useCases } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+    const { settle } = await import('../helpers/client-hooks.mjs');
+    const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } };
+    const CasesTrigger = () => { useCases(workspaces, 1, 's-tv'); return null; };
+    await settle(runtime, CasesTrigger, {});
+    await new Promise((r) => setTimeout(r, 20));
+
+    const opened = [];
+    const cardTree = renderFull(runtime.render(ExpertToolCard, {
+      t: (k) => k,
+      toolName: 'panelist',
+      sessionId: 's-tv',
+      cachedVerdicts: [{ lens: 'ops', verdict: 'support', confidence: 4 }, { lens: 'cfo-lead', verdict: 'custom_unknown', confidence: 3 }],
+      block: { phase: 'result', args: { description: 'Review cfo-lead position', prompt: 'Inspect basis/BASIS.md carefully' } },
+      openDocument: (sid, rpath, rel) => { opened.push({ sid, rpath, rel }); return true; },
+    }));
+    const openBtn = findAll(cardTree, (n) => n.type === 'button')[0];
+    if (openBtn) openBtn.props.onClick();
+
+    // registerExpertToolViews slot component invocation
+    const slotsReg = [];
+    registerExpertToolViews({
+      effect: (cb) => cb(),
+      slots: { inject: (_n, cb) => cb(), register: (opts, comp) => { slotsReg.push({ opts, comp }); return () => {}; } },
+    }, { ns: 'bizsim', t: (k) => k, openResource: () => {}, openDocument: () => {} });
+    assert.equal(slotsReg.length, EXPERT_TOOL_NAMES.length);
+    const renderedSlot = slotsReg[0].comp({ sessionId: 's-tv', block: { phase: 'result', args: { description: 'd' } } });
+    assert.equal(renderedSlot.type, ExpertToolCard);
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
   }
 });
