@@ -59,7 +59,7 @@ family: cockpit-projection-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/surfaces/process.mjs a/packages/bizsim-pack/src/client/surfaces/process.mjs
-index e720cbcf..004a367f 100644
+index 55712881..004a367f 100644
 --- b/packages/bizsim-pack/src/client/surfaces/process.mjs
 +++ a/packages/bizsim-pack/src/client/surfaces/process.mjs
 @@ -3,7 +3,7 @@
@@ -71,13 +71,14 @@ index e720cbcf..004a367f 100644
  import { CockpitShell } from '../shell.mjs';
  import { cwdKey, useProcess, useProjection } from '../store.mjs';
  import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
-@@ -103,16 +103,7 @@ export function ProcessTab(props) {
+@@ -103,17 +103,7 @@ export function ProcessTab(props) {
        var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
        var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
        var subagents = collectSubagents(d);
--      var conditions = Array.isArray(d.conditions) && d.conditions.length
+-      var rawConditions = Array.isArray(d.conditions) && d.conditions.length
 -        ? d.conditions
 -        : (p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []);
+-      var conditions = rawConditions.filter(Boolean);
 -      var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
        return React.createElement('div', { className: 'bsim-doc' },
 -        detailErrors.length
@@ -88,7 +89,7 @@ index e720cbcf..004a367f 100644
          React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
            React.createElement(Tag, { tone: scopeTone }, scopeText),
            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'process.notBoard'))),
-@@ -200,12 +191,8 @@ export function ProcessTab(props) {
+@@ -201,12 +191,8 @@ export function ProcessTab(props) {
                  return React.createElement(Paragraph, { key: item.id, muted: true },
                    item.id + ' ' + sevLabel + ' — ' + item.summary);
                }))
@@ -96,7 +97,7 @@ index e720cbcf..004a367f 100644
 -            React.createElement(ValidationConditions, { t: t, conditions: conditions }))
 -          : (conditions.length
 -            ? React.createElement(Section, { title: tr(t, 'process.conditions') },
--              React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+-              React.createElement(ValidationConditions, { t: t, conditions: conditions, hideTitle: true }))
 -            : null),
 +              : null)
 +          : null,

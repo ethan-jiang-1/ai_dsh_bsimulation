@@ -103,9 +103,10 @@ export function ProcessTab(props) {
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
       var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
       var subagents = collectSubagents(d);
-      var conditions = Array.isArray(d.conditions) && d.conditions.length
+      var rawConditions = Array.isArray(d.conditions) && d.conditions.length
         ? d.conditions
         : (p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []);
+      var conditions = rawConditions.filter(Boolean);
       var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
       return React.createElement('div', { className: 'bsim-doc' },
         detailErrors.length
@@ -204,7 +205,7 @@ export function ProcessTab(props) {
             React.createElement(ValidationConditions, { t: t, conditions: conditions }))
           : (conditions.length
             ? React.createElement(Section, { title: tr(t, 'process.conditions') },
-              React.createElement(ValidationConditions, { t: t, conditions: conditions }))
+              React.createElement(ValidationConditions, { t: t, conditions: conditions, hideTitle: true }))
             : null),
         d.hitl && d.hitl.length
           ? React.createElement(Section, { title: tr(t, 'process.hitl') },

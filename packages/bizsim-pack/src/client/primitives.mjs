@@ -201,17 +201,18 @@ export function NotReadyTechDetails(props) {
 }
 
 export function ValidationConditions(props) {
-  var list = Array.isArray(props.conditions) ? props.conditions.filter(Boolean) : [];
+  var list = Array.isArray(props && props.conditions) ? props.conditions.filter(Boolean) : [];
   if (list.length === 0) return null;
   var t = props.t;
-  return React.createElement('div', { className: 'bsim-conditions', style: { marginTop: 8, display: 'grid', gap: 4 } },
-    React.createElement('div', { className: 'bsim-note', style: { margin: 0, fontWeight: 600 } }, tr(t, 'process.conditions')),
+  return React.createElement('div', { className: 'bsim-conditions', style: { marginTop: props.hideTitle ? 0 : 8, display: 'grid', gap: 4 } },
+    props.hideTitle ? null : React.createElement('div', { className: 'bsim-note', style: { margin: 0, fontWeight: 600 } }, tr(t, 'process.conditions')),
     React.createElement('ul', { className: 'bsim-notready-list', style: { margin: 0 } }, list.map(function (item, index) {
       var id = item && item.id ? String(item.id) : '';
       var sev = item && item.severity ? String(item.severity).toLowerCase() : '';
       var status = item && item.status ? String(item.status).toLowerCase() : '';
       var condText = item && item.text ? String(item.text) : '';
-      var tone = sev === 'critical' ? 'danger' : (sev === 'major' || status === 'open' ? 'warn' : 'neutral');
+      var isOpenStatus = status === 'open' || status === 'unsatisfied' || status === 'pending';
+      var tone = sev === 'critical' ? 'danger' : (sev === 'major' || isOpenStatus ? 'warn' : 'neutral');
       var tags = [
         sev ? tr(t, 'process.' + sev, sev) : null,
         status ? tr(t, 'process.conditionStatus.' + status, status) : null,

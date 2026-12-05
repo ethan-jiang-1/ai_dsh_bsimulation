@@ -60,32 +60,37 @@ family: cockpit-projection-truth
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
-index 82841f2e..fb2497c6 100644
+index f0e45720..fb2497c6 100644
 --- b/packages/bizsim-pack/src/cockpit/process.mjs
 +++ a/packages/bizsim-pack/src/cockpit/process.mjs
-@@ -342,9 +342,8 @@ function verdictDistribution(verdicts) {
+@@ -341,14 +341,9 @@ function verdictDistribution(verdicts) {
+   return out;
  }
  
+-function isDirectPevPass(pev) {
+-  return Boolean(pev && pev.lane === 'a' && pev.iteration && pev.verdict === 'pass');
+-}
+-
  /** One manager-facing stage, kept separate from the machine `state`. */
 -function stageOf(phase, state, unresolved, pev) {
 +function stageOf(phase, state, unresolved) {
    if (phase.state === 'n/a') return 'na';
--  if (phase.id === 'validated' && phase.state === 'skipped' && pev && pev.iteration) return 'na';
+-  if (phase.id === 'validated' && phase.state === 'skipped' && isDirectPevPass(pev)) return 'na';
    if (phase.state === 'skipped') return 'skipped';
    if (phase.state === 'superseded') return 'superseded';
    if (phase.state === 'blocked') return 'blocked';
-@@ -403,9 +402,7 @@ function summaryOf(phase, context) {
+@@ -407,9 +402,7 @@ function summaryOf(phase, context) {
        return phase.state === 'n/a'
          ? null
          : phase.state === 'skipped'
--          ? context.pev && context.pev.iteration
+-          ? isDirectPevPass(context.pev)
 -            ? { key: 'validatedDirectOnly' }
 -            : { key: 'validatedSkipped' }
 +          ? { key: 'validatedSkipped' }
            : phase.state === 'done'
              ? { key: 'validatedDone' }
              : { key: 'validatedPending' };
-@@ -474,11 +471,11 @@ export function buildProcessDetail(runDir, state, options = {}) {
+@@ -478,11 +471,11 @@ export function buildProcessDetail(runDir, state, options = {}) {
        artifacts: artifacts[phase.id] ?? [],
        gates: gates.filter((gate) => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
      };

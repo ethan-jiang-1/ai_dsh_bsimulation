@@ -840,10 +840,16 @@ test('direct-lane PEV pass never renders validated-skipped without a candidate-l
     fs.writeFileSync(path.join(runDir, 'pev', 'a', 'iter-1', 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
     const detail = buildProcessDetail(runDir, JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')));
     const validated = detail.phases.find((phase) => phase.id === 'validated');
-    assert.notEqual(validated.summary.key, 'validatedSkipped', 'direct-lane PEV pass must not label validated as unqualified skipped');
+    assert.equal(validated.stage, 'na');
+    assert.equal(validated.summary.key, 'validatedDirectOnly');
     const tZh = (key) => ZH[key] ?? key;
     const rendered = textOf(processDocument({ t: tZh, p: buildProjection(runDir), d: detail, cwd: runDir }));
     assert.doesNotMatch(rendered, /未走验证流程/, 'Chinese process page must not claim validation was skipped when direct PEV-A passed');
+
+    // A direct-lane PEV fail must NOT falsely claim direct PEV-A completed.
+    fs.writeFileSync(path.join(runDir, 'pev', 'a', 'iter-1', 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+    const failedDetail = buildProcessDetail(runDir, JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')));
+    assert.equal(failedDetail.phases.find((phase) => phase.id === 'validated').summary.key, 'validatedSkipped');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -874,6 +880,38 @@ test('a major open PEV condition renders in Brief and Process', async () => {
     const procTxt = textOf(expand(processDocument({ t, p: condProj, d: process, cwd: '/ws' })));
     assert.match(briefTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Brief must render non-empty PEV validation conditions');
     assert.match(procTxt, /COND-1.*Cap churn below 4% during Q1 pilot/, 'Process must render non-empty PEV validation conditions');
+
+    // When PEV iteration is absent, Process renders ValidationConditions under one Section heading without duplicating the title.
+    const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+    const tZh = (k) => ZH[k] ?? k;
+    const noPevProc = expand(processDocument({
+      t: tZh,
+      p: {
+        ...projection,
+        process: {
+          steps: [{ id: 'intake', state: 'done' }],
+          conditions: [
+            { id: 'COND-2', severity: 'minor', status: 'unsatisfied', text: 'Need partner letter' },
+            { id: 'COND-3', severity: 'minor', status: 'satisfied', text: 'Unit math reconciled' },
+          ],
+        },
+      },
+      d: { ...process, pev: { lane: 'none', iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [] } },
+      cwd: '/ws',
+    }));
+    const noPevTxt = textOf(noPevProc);
+    assert.equal(noPevTxt.split('验证前置条件').length - 1, 1, 'Process must not duplicate Validation conditions heading when pev.iteration is absent');
+    assert.match(noPevTxt, /未满足/, 'zh UI translates unsatisfied condition status');
+    assert.match(noPevTxt, /已满足/, 'zh UI translates satisfied condition status');
+
+    // Falsy or empty condition lists omit the empty Section/conditions wrapper cleanly.
+    const emptyProcTxt = textOf(expand(processDocument({
+      t,
+      p: { ...projection, process: { steps: [{ id: 'intake', state: 'done' }], conditions: [null] } },
+      d: { ...process, conditions: [], pev: { lane: 'none', iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [] } },
+      cwd: '/ws',
+    })));
+    assert.doesNotMatch(emptyProcTxt, /process\.conditions/, 'empty/null conditions must not render an empty Section');
   } finally {
     react.setReact(elementReact);
   }
@@ -891,6 +929,14 @@ test('process detail errors render a degraded banner naming the artifact', async
   const text = textOf(tree);
   assert.match(text, /process\.degraded/, 'Process view must show degraded banner when d.errors is non-empty');
   assert.match(text, /deliverables\/FINAL\.md/, 'Process error banner must name the unreadable artifact');
+
+  const cleanText = textOf(processDocument({
+    t,
+    p: projection,
+    d: { ...process, errors: [] },
+    cwd: '/ws',
+  }));
+  assert.doesNotMatch(cleanText, /process\.degraded/, 'Healthy process view omits degraded banner when errors is empty');
 });
 
 test('human_review_needed without a protocol HITL is grouped as needing the human', async () => {
@@ -921,16 +967,20 @@ test('human_review_needed without a protocol HITL is grouped as needing the huma
     ].join('\n'));
     const [listed] = readCases([ws]);
     const row = listed.runs[0];
+    assert.equal(row.pending, 'human_review', 'readCases flags human_review_needed without protocol HITL as pending human_review');
     const groups = groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row }], null);
     assert.equal(groups.needsYou.length, 1, 'human_review_needed without protocol HITL must group under needsYou');
     assert.equal(groups.active.length, 0, 'human_review_needed must not group under active in-progress');
+    assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: null, phase: 'closed', status: 'closed_unpublished' } }], null).needsYou.length, 0);
+    assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: null, status: 'superseded' } }], null).needsYou.length, 0);
+    assert.equal(groupCases([{ workspace: { workspaceId: 'w1', title: 'WS', path: ws }, row: { ...row, pending: null, phase: 'framed', status: 'draft_by_agent' } }], null).needsYou.length, 0);
     react.setReact(elementReact);
     const cardTxt = textOf(CaseCard({
       t: (k) => EN[k] ?? k,
       workspace: { workspaceId: 'w1', title: 'WS' },
       row,
     }));
-    assert.match(cardTxt, /Needs human review|Pending decision/, 'CaseCard must badge human_review_needed clearly');
+    assert.match(cardTxt, /Needs human review/, 'CaseCard must badge human_review_needed cleanly');
   } finally {
     react.setReact(elementReact);
     fs.rmSync(dir, { recursive: true, force: true });

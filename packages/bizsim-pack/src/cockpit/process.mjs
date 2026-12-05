@@ -341,10 +341,14 @@ function verdictDistribution(verdicts) {
   return out;
 }
 
+function isDirectPevPass(pev) {
+  return Boolean(pev && pev.lane === 'a' && pev.iteration && pev.verdict === 'pass');
+}
+
 /** One manager-facing stage, kept separate from the machine `state`. */
 function stageOf(phase, state, unresolved, pev) {
   if (phase.state === 'n/a') return 'na';
-  if (phase.id === 'validated' && phase.state === 'skipped' && pev && pev.iteration) return 'na';
+  if (phase.id === 'validated' && phase.state === 'skipped' && isDirectPevPass(pev)) return 'na';
   if (phase.state === 'skipped') return 'skipped';
   if (phase.state === 'superseded') return 'superseded';
   if (phase.state === 'blocked') return 'blocked';
@@ -403,7 +407,7 @@ function summaryOf(phase, context) {
       return phase.state === 'n/a'
         ? null
         : phase.state === 'skipped'
-          ? context.pev && context.pev.iteration
+          ? isDirectPevPass(context.pev)
             ? { key: 'validatedDirectOnly' }
             : { key: 'validatedSkipped' }
           : phase.state === 'done'

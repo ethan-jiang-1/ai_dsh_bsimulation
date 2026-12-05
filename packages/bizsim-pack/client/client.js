@@ -983,17 +983,17 @@ function NotReadyTechDetails(props) {
 	})));
 }
 function ValidationConditions(props) {
-	var list = Array.isArray(props.conditions) ? props.conditions.filter(Boolean) : [];
+	var list = Array.isArray(props && props.conditions) ? props.conditions.filter(Boolean) : [];
 	if (list.length === 0) return null;
 	var t = props.t;
 	return React.createElement("div", {
 		className: "bsim-conditions",
 		style: {
-			marginTop: 8,
+			marginTop: props.hideTitle ? 0 : 8,
 			display: "grid",
 			gap: 4
 		}
-	}, React.createElement("div", {
+	}, props.hideTitle ? null : React.createElement("div", {
 		className: "bsim-note",
 		style: {
 			margin: 0,
@@ -1007,7 +1007,7 @@ function ValidationConditions(props) {
 		var sev = item && item.severity ? String(item.severity).toLowerCase() : "";
 		var status = item && item.status ? String(item.status).toLowerCase() : "";
 		var condText = item && item.text ? String(item.text) : "";
-		var tone = sev === "critical" ? "danger" : sev === "major" || status === "open" ? "warn" : "neutral";
+		var tone = sev === "critical" ? "danger" : sev === "major" || status === "open" || status === "unsatisfied" || status === "pending" ? "warn" : "neutral";
 		var tags = [sev ? tr(t, "process." + sev, sev) : null, status ? tr(t, "process.conditionStatus." + status, status) : null].filter(Boolean).join(" · ");
 		return React.createElement("li", {
 			key: id || index,
@@ -6498,7 +6498,7 @@ function processDocument(props) {
 		fails
 	});
 	var subagents = collectSubagents(d);
-	var conditions = Array.isArray(d.conditions) && d.conditions.length ? d.conditions : p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : [];
+	var conditions = (Array.isArray(d.conditions) && d.conditions.length ? d.conditions : p && p.process && Array.isArray(p.process.conditions) ? p.process.conditions : []).filter(Boolean);
 	var detailErrors = Array.isArray(d.errors) ? d.errors.filter(Boolean) : [];
 	return React.createElement("div", { className: "bsim-doc" }, detailErrors.length ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
@@ -6589,7 +6589,8 @@ function processDocument(props) {
 		conditions
 	})) : conditions.length ? React.createElement(Section, { title: tr(t, "process.conditions") }, React.createElement(ValidationConditions, {
 		t,
-		conditions
+		conditions,
+		hideTitle: true
 	})) : null, d.hitl && d.hitl.length ? React.createElement(Section, { title: tr(t, "process.hitl") }, d.hitl.map(function(row) {
 		return React.createElement(Row, {
 			key: row.id,
@@ -7695,6 +7696,9 @@ var ZH = Object.assign({
 	"process.degraded": "部分运行文件未能读取，过程视图可能不完整：",
 	"process.conditions": "验证前置条件",
 	"process.conditionStatus.open": "待满足",
+	"process.conditionStatus.pending": "待确认",
+	"process.conditionStatus.unsatisfied": "未满足",
+	"process.conditionStatus.satisfied": "已满足",
 	"process.conditionStatus.closed": "已关闭",
 	"process.conditionStatus.resolved": "已解决",
 	"process.verdict.missing": "未跑",
@@ -8176,6 +8180,9 @@ var EN = Object.assign({
 	"process.degraded": "Some run artifacts could not be read; process view may be incomplete:",
 	"process.conditions": "Validation conditions",
 	"process.conditionStatus.open": "open",
+	"process.conditionStatus.pending": "pending",
+	"process.conditionStatus.unsatisfied": "unsatisfied",
+	"process.conditionStatus.satisfied": "satisfied",
 	"process.conditionStatus.closed": "closed",
 	"process.conditionStatus.resolved": "resolved",
 	"process.verdict.missing": "not run",
