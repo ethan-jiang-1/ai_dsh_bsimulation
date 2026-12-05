@@ -1602,3 +1602,115 @@ test('BUG-571: SettingsTab rolls back failed POST selection and renders error ba
   }
 });
 
+test('empty custom pace rolls the checked radio back to the persisted value', async () => {
+  resetSettings();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  const posts = [];
+  globalThis.fetch = async (_url, init) => {
+    if (init?.method === 'POST') {
+      posts.push(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => ({ settings: JSON.parse(init.body).settings }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast' }) }) };
+  };
+  const expandTree = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (Array.isArray(el)) return el.map(expandTree);
+    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+    return { ...el, kids: (el.kids ?? []).map(expandTree) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  const tEn = (k) => EN[k] ?? k;
+  const props = { t: tEn, sessionId: 's580', useSessions: (fn) => fn({ byId: { s580: { cwd: '/tmp/ws-580' } } }) };
+  try {
+    createClient(runtime.React, null);
+    await settle(runtime, SettingsTab, props);
+    await flushSettings();
+    const initial = expandTree(await settle(runtime, SettingsTab, props));
+    const customRadio = findAll(initial, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'custom')[0];
+    customRadio.props.onClick();
+    const editing = expandTree(await settle(runtime, SettingsTab, props));
+    const input = findAll(editing, (n) => n.type === 'input' && n.props?.type === 'text')[0];
+    assert.ok(input, 'selecting custom opens the text input');
+    input.props.onBlur();
+    await flushSettings();
+    const blurred = expandTree(await settle(runtime, SettingsTab, props));
+    const customAfter = findAll(blurred, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'custom')[0];
+    const fastAfter = findAll(blurred, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'fast')[0];
+    assert.equal(posts.length, 0, 'blurring an empty custom saves nothing');
+    assert.equal(customAfter.props['aria-checked'], false, 'empty custom radio must uncheck on blur');
+    assert.equal(fastAfter.props['aria-checked'], true, 'blurring empty custom must roll back checked radio to persisted fast');
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+
+test("BUG-584: a stale tab save cannot revert another tab's persisted field", async () => {
+  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.mjs');
+  resetSettings();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-584-'));
+  writeRunSettings(ws, { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'en' });
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      const body = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
+    }
+    if (String(url).includes('/bizsim/run-settings')) {
+      return { ok: true, status: 200, json: async () => ({ settings: readRunSettingsResult(ws).settings }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const expandTree = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (Array.isArray(el)) return el.map(expandTree);
+    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+    return { ...el, kids: (el.kids ?? []).map(expandTree) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  const tEn = (k) => EN[k] ?? k;
+  const props = { t: tEn, sessionId: 's584', useSessions: (fn) => fn({ byId: { s584: { cwd: ws } } }) };
+  try {
+    createClient(runtime.React, null);
+    await settle(runtime, SettingsTab, props);
+    await flushSettings();
+    const tabBInitial = expandTree(await settle(runtime, SettingsTab, props));
+
+    // Another tab saves pace=fast to disk while Tab B keeps its stale auto cache.
+    writeRunSettings(ws, { pace: 'fast' });
+
+    // User in Tab B changes evidence -> internal_data.
+    const internalBtn = findAll(tabBInitial, (n) => n.type === 'button' && n.props?.['data-field'] === 'evidence' && n.props?.['data-value'] === 'internal_data')[0];
+    internalBtn.props.onClick();
+    await flushSettings();
+    const tabBAfter = expandTree(await settle(runtime, SettingsTab, props));
+
+    const onDisk = readRunSettingsResult(ws).settings;
+    assert.equal(onDisk.evidence, 'internal_data', 'Tab B change must persist');
+    assert.equal(onDisk.pace, 'fast', 'stale Tab B save must not overwrite Tab A persisted pace=fast back to auto');
+    const fastRadio = findAll(tabBAfter, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'fast')[0];
+    assert.equal(fastRadio.props['aria-checked'], true, 'Tab B reflects the merged persisted pace=fast');
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+

@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { useDefaultWorkspaceName } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
-import { loadSettings, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
+import { loadSettings, revertSettingsField, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { fill, tr } from '../style.mjs';
 
@@ -82,7 +82,10 @@ import { fill, tr } from '../style.mjs';
               props.save(rawVal);
             }
           },
-          onBlur: function () { if (String(text).trim() !== '') props.save(); },
+          onBlur: function () {
+            if (String(text).trim() !== '') props.save(text);
+            else if (typeof props.revert === 'function') props.revert(field);
+          },
         })
         : null;
       var problem = invalid
@@ -108,7 +111,8 @@ import { fill, tr } from '../style.mjs';
       var view = useRunSettings(workspace, locale);
       var settings = view.settings;
 
-      var save = function (next) { saveSettingsDraft(workspace, next); };
+      var save = function (next, patch) { saveSettingsDraft(workspace, next, patch); };
+      var revert = function (field) { revertSettingsField(workspace, field); };
       var change = function (field, value, defer) {
         var next = Object.assign({}, settings || {}, {});
         next[field] = value;
@@ -118,7 +122,11 @@ import { fill, tr } from '../style.mjs';
         // the human writes one (or another group's save substitutes the last
         // persisted value).
         if (value === 'custom') return;
-        save(next);
+        var patch = {};
+        var baseField = field.replace(/_text$/, '');
+        patch[baseField] = value;
+        patch[baseField + '_text'] = '';
+        save(next, patch);
       };
 
       var switchState = React.useState({ busy: false, error: null });
@@ -168,28 +176,39 @@ import { fill, tr } from '../style.mjs';
       } else if (!settings) {
         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.entryUnread', tr(t, 'settings.entry')));
       } else {
+        var saveGroup = function (field, customText) {
+          var next = customText !== undefined
+            ? Object.assign({}, settings, (function () { var o = {}; o[field] = 'custom'; o[field + '_text'] = customText; return o; })())
+            : settings;
+          var patch = {};
+          patch[field] = customText !== undefined ? 'custom' : settings[field];
+          patch[field + '_text'] = customText !== undefined ? customText : (settings[field + '_text'] || '');
+          save(next, patch);
+        };
+        var SETTING_GROUPS = [
+          { field: 'pace', values: SETTINGS_PACE_VALUES },
+          { field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'] },
+          { field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'] },
+        ];
         body = React.createElement('div', { className: 'bsim-form' },
-          React.createElement(SettingsGroup, {
-            t: t, field: 'pace', values: ['auto', 'fast', 'medium', 'slow', 'custom'],
-            settings: settings, change: change,
-            save: function (paceText) { save(paceText !== undefined ? Object.assign({}, settings, { pace_text: paceText }) : settings); },
-          }),
-          React.createElement(SettingsGroup, {
-            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'],
-            settings: settings, change: change,
-            save: function (evText) { save(evText !== undefined ? Object.assign({}, settings, { evidence_text: evText }) : settings); },
-          }),
-          React.createElement(SettingsGroup, {
-            t: t, field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'],
-            settings: settings, change: change,
-            save: function (outText) { save(outText !== undefined ? Object.assign({}, settings, { output_text: outText }) : settings); },
+          SETTING_GROUPS.map(function (group) {
+            return React.createElement(SettingsGroup, {
+              key: group.field,
+              t: t,
+              field: group.field,
+              values: group.values,
+              settings: settings,
+              change: change,
+              revert: revert,
+              save: function (customText) { saveGroup(group.field, customText); },
+            });
           }),
           view.saveError
             ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               React.createElement('span', null, tr(t, 'settings.saveFailed')),
               React.createElement(DshButton, {
                 type: 'button', variant: 'ghost', size: 'sm',
-                onClick: function () { save(view.failedDraft || settings); },
+                onClick: function () { save(view.failedDraft || settings, view.failedPatch || null); },
               }, tr(t, 'settings.retry')))
             : React.createElement('p', { className: 'bsim-note' },
               view.saving ? tr(t, 'settings.saving') : view.saved ? tr(t, 'settings.saved') : ''),

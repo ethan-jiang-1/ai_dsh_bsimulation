@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-settings-validation-and-cross-tab-sync
+family: settings-validation-sync
 ---
 
 # BUG-584: 两个标签页同时改运行设置时整对象覆盖：A 存的『快』被 B 的旧缓存静默写回 auto，A 界面仍显示快
@@ -27,22 +27,22 @@ family: none
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+1. 用同一 workspace 打开两个 `SettingsTab` 实例，均读入 `{ pace: 'auto', evidence: 'auto' }`。
+2. 标签 A 保存 `{ pace: 'fast' }` 到磁盘；随后标签 B 直接点击 `evidence` → `internal_data`；修复前磁盘 `pace` 被覆盖回 `auto`。
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **并发/过期快照断言面**：`tests/contracts/cockpit-settings-client.spec.mjs` 全是单页单实例测试（唯一的多组件测试也共享同一 `settingsCache`），从未测「另一标签已写盘 `pace=fast` 而当前标签缓存仍过期时，修改另一字段 `evidence=internal_data` 不得覆盖 `pace=fast`」。
 
 ## 修复编组
 
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 设置保存必须只作用于用户改动的字段，或带 revision 的整对象写并在冲突时重读，不得用过期快照覆盖他处已落盘字段。
-- 不并组: BUG-571（单标签 500 回滚）不同：那是失败回滚；BUG-580（空自定义）不同；BUG-550（Enter 未保存）不同。
+- 编组: cluster
+- 共同契约: 运行设置控件与服务端状态保持一致：未填文本的 `custom` 失焦即回滚到 `persisted`，且跨标签保存按改动字段与服务端最新快照合并，不覆盖他处已落盘字段。
+- 同组: `BUG-580` (primary), `BUG-584`
+- 不并组: BUG-571（单标签 500 回滚）不同；BUG-550（Enter 未保存）已修。
 
 ## 修好判据
 
@@ -51,16 +51,38 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-584: a stale tab save cannot revert another tab's persisted field" tests/contracts/cockpit-settings-client.spec.mjs` -> AssertionError (`'auto' !== 'fast'`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-584`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/settings.mjs a/packages/bizsim-pack/src/client/settings.mjs
+--- b/packages/bizsim-pack/src/client/settings.mjs
++++ a/packages/bizsim-pack/src/client/settings.mjs
+@@ -169,19 +169,7 @@ export function saveSettings(workspace, next, patch) {
+       notifySettings(current);
+       var request = function () {
+         if (generation !== settingsGeneration.value) return null;
+-        var resolvePayload = patch
+-          ? fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+-            .then(function (response) {
+-              if (!response.ok) return settingsFailure(response);
+-              return response.json();
+-            })
+-            .then(function (data) {
+-              var remote = data && data.settings ? data.settings : null;
+-              var base = remote ? settingsForSave(remote, remote) : next;
+-              return settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted);
+-            })
+-          : Promise.resolve(next);
+-        return resolvePayload
++        return Promise.resolve(next)
+           .then(function (payload) {
+             if (generation !== settingsGeneration.value) return null;
+             return fetch('/bizsim/run-settings', {
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- owner：`packages/bizsim-pack/src/client/settings.mjs`、`packages/bizsim-pack/src/client/surfaces/settings.mjs`、`tests/contracts/cockpit-settings-client.spec.mjs`。
+- fix change：`openspec/changes/fix-settings-validation-and-cross-tab-sync/`。

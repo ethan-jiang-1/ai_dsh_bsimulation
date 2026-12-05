@@ -2383,6 +2383,7 @@ function settingsEntry(workspace) {
 		saved: false,
 		saveError: null,
 		failedDraft: null,
+		failedPatch: null,
 		listeners: [],
 		started: false,
 		localeSyncing: false,
@@ -2394,7 +2395,8 @@ function settingsEntry(workspace) {
 		retryCount: 0,
 		localeRetryTimer: null,
 		localeRetryCount: 0,
-		localeWanted: null
+		localeWanted: null,
+		unsubscribeSync: null
 	};
 	return settingsCache[key];
 }
@@ -2409,6 +2411,7 @@ function settingsSnapshot(current) {
 		saved: current.saved,
 		saveError: current.saveError,
 		failedDraft: current.failedDraft,
+		failedPatch: current.failedPatch,
 		localeError: current.localeError
 	};
 }
@@ -2485,7 +2488,46 @@ function loadSettings(workspace) {
 		scheduleReadRetry(current);
 	});
 }
-function saveSettings(workspace, next) {
+var CROSS_TAB_KEY_PREFIX = "bizsim:run-settings:";
+function notifyCrossTabSettings(workspace) {
+	try {
+		if (typeof window !== "undefined" && window.localStorage && typeof window.localStorage.setItem === "function") window.localStorage.setItem(CROSS_TAB_KEY_PREFIX + workspace, String(Date.now()));
+	} catch (e) {}
+}
+function hasPendingCustomDraft(current) {
+	var s = current && current.settings;
+	if (!s) return false;
+	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+		var f = SETTINGS_FIELDS[i];
+		if (s[f] === "custom" && String(s[f + "_text"] || "").trim() === "") return true;
+	}
+	return false;
+}
+function attachCrossTabSync(current) {
+	if (current.unsubscribeSync || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+	var generation = settingsGeneration.value;
+	var refresh = function() {
+		if (generation !== settingsGeneration.value || current.listeners.length === 0) return;
+		if (current.saving || current.loading || hasPendingCustomDraft(current)) return;
+		loadSettings(current.workspace);
+	};
+	var onStorage = function(event) {
+		if (!event || event.key === CROSS_TAB_KEY_PREFIX + current.workspace) refresh();
+	};
+	var onVisible = function() {
+		if (typeof document === "undefined" || !document.hidden) refresh();
+	};
+	window.addEventListener("focus", refresh);
+	window.addEventListener("storage", onStorage);
+	if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", onVisible);
+	current.unsubscribeSync = function() {
+		window.removeEventListener("focus", refresh);
+		window.removeEventListener("storage", onStorage);
+		if (typeof document !== "undefined" && typeof document.removeEventListener === "function") document.removeEventListener("visibilitychange", onVisible);
+		current.unsubscribeSync = null;
+	};
+}
+function saveSettings(workspace, next, patch) {
 	var current = settingsEntry(workspace);
 	if (!current) return Promise.resolve(null);
 	if (typeof fetch !== "function") {
@@ -2500,21 +2542,34 @@ function saveSettings(workspace, next) {
 	current.saved = false;
 	current.saveError = null;
 	current.failedDraft = null;
+	current.failedPatch = null;
 	notifySettings(current);
 	var request = function() {
 		if (generation !== settingsGeneration.value) return null;
-		return fetch("/bizsim/run-settings", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				workspace: current.workspace,
-				settings: next
-			}),
-			cache: "no-store"
-		}).then(function(response) {
+		return (patch ? fetch("/bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
 			if (!response.ok) return settingsFailure(response);
 			return response.json();
 		}).then(function(data) {
+			var remote = data && data.settings ? data.settings : null;
+			var base = remote ? settingsForSave(remote, remote) : next;
+			return settingsForSave(Object.assign({}, base || {}, patch), remote || current.persisted);
+		}) : Promise.resolve(next)).then(function(payload) {
+			if (generation !== settingsGeneration.value) return null;
+			return fetch("/bizsim/run-settings", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					workspace: current.workspace,
+					settings: payload
+				}),
+				cache: "no-store"
+			});
+		}).then(function(response) {
+			if (!response) return null;
+			if (!response.ok) return settingsFailure(response);
+			return response.json();
+		}).then(function(data) {
+			if (!data) return current.settings;
 			if (seq !== current.writeSeq || generation !== settingsGeneration.value) return current.settings;
 			current.settings = data && data.settings ? data.settings : current.settings;
 			current.persisted = current.settings;
@@ -2522,13 +2577,16 @@ function saveSettings(workspace, next) {
 			current.saved = true;
 			current.saveError = null;
 			current.failedDraft = null;
+			current.failedPatch = null;
 			notifySettings(current);
+			notifyCrossTabSettings(current.workspace);
 			return current.settings;
 		}).catch(function(error) {
 			if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
 			current.saving = false;
 			current.settings = current.persisted;
 			current.failedDraft = next;
+			current.failedPatch = patch || null;
 			current.saveError = error.message;
 			notifySettings(current);
 			if (current.localeWanted && (!next || next.locale !== current.localeWanted)) scheduleLocaleRetry(current, current.localeWanted);
@@ -2544,6 +2602,18 @@ var SETTINGS_FIELDS = [
 	"evidence",
 	"output"
 ];
+function persistedFieldValue(persisted, field) {
+	var previous = persisted ? persisted[field] : null;
+	var previousText = persisted ? String(persisted[field + "_text"] || "").trim() : "";
+	if (previous && !(previous === "custom" && previousText === "")) return {
+		value: previous,
+		text: previous === "custom" ? previousText : ""
+	};
+	return {
+		value: "auto",
+		text: ""
+	};
+}
 /**
 * The payload a save can send: an empty custom is not a requirement, so it
 * falls back to the last persisted value (or `auto`) instead of blocking the
@@ -2556,22 +2626,25 @@ function settingsForSave(draft, persisted) {
 	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
 		var field = SETTINGS_FIELDS[i];
 		if (next[field] !== "custom" || String(next[field + "_text"] || "").trim() !== "") continue;
-		var previous = persisted ? persisted[field] : null;
-		var previousText = persisted ? String(persisted[field + "_text"] || "").trim() : "";
-		if (previous && !(previous === "custom" && previousText === "")) {
-			next[field] = previous;
-			next[field + "_text"] = previous === "custom" ? previousText : "";
-		} else {
-			next[field] = "auto";
-			next[field + "_text"] = "";
-		}
+		var restored = persistedFieldValue(persisted, field);
+		next[field] = restored.value;
+		next[field + "_text"] = restored.text;
 	}
 	return next;
 }
-function saveSettingsDraft(workspace, draft) {
+function revertSettingsField(workspace, field) {
+	var current = settingsEntry(workspace);
+	if (!current || !current.settings) return;
+	var restored = persistedFieldValue(current.persisted, field);
+	var next = Object.assign({}, current.settings, {});
+	next[field] = restored.value;
+	next[field + "_text"] = restored.text;
+	updateSettings(workspace, next);
+}
+function saveSettingsDraft(workspace, draft, patch) {
 	var current = settingsEntry(workspace);
 	if (!current) return Promise.resolve(null);
-	return saveSettings(workspace, settingsForSave(draft, current.persisted));
+	return saveSettings(workspace, settingsForSave(draft, current.persisted), patch || null);
 }
 function updateSettings(workspace, next) {
 	var current = settingsEntry(workspace);
@@ -2587,6 +2660,7 @@ function subscribeSettings(workspace, listener) {
 	var active = true;
 	var generation = settingsGeneration.value;
 	current.listeners.push(listener);
+	attachCrossTabSync(current);
 	if (!current.started || current.error && !current.loading) {
 		current.started = true;
 		loadSettings(workspace).then(function() {
@@ -2603,6 +2677,7 @@ function subscribeSettings(workspace, listener) {
 			current.started = false;
 			clearReadRetry(current);
 			clearLocaleRetry(current);
+			if (current.unsubscribeSync) current.unsubscribeSync();
 			current.localeRetryCount = 0;
 			current.localeWanted = null;
 		}
@@ -2618,6 +2693,7 @@ function useSettingsBlankView(loading, err) {
 		saved: false,
 		saveError: null,
 		failedDraft: null,
+		failedPatch: null,
 		localeError: null
 	};
 }
@@ -2780,6 +2856,7 @@ function resetSettings() {
 		if (cur) {
 			clearReadRetry(cur);
 			clearLocaleRetry(cur);
+			if (cur.unsubscribeSync) cur.unsubscribeSync();
 		}
 	});
 	settingsCache = {};
@@ -6701,7 +6778,8 @@ function SettingsGroup(props) {
 			}
 		},
 		onBlur: function() {
-			if (String(text).trim() !== "") props.save();
+			if (String(text).trim() !== "") props.save(text);
+			else if (typeof props.revert === "function") props.revert(field);
 		}
 	}) : null;
 	var problem = invalid ? React.createElement("span", { className: "bsim-state bsim-state--error" }, tr(t, "settings.customRequired")) : null;
@@ -6719,8 +6797,11 @@ function SettingsTab(props) {
 	var workspace = useSessionWorkspace(props);
 	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
 	var settings = view.settings;
-	var save = function(next) {
-		saveSettingsDraft(workspace, next);
+	var save = function(next, patch) {
+		saveSettingsDraft(workspace, next, patch);
+	};
+	var revert = function(field) {
+		revertSettingsField(workspace, field);
 	};
 	var change = function(field, value, defer) {
 		var next = Object.assign({}, settings || {}, {});
@@ -6728,7 +6809,11 @@ function SettingsTab(props) {
 		updateSettings(workspace, next);
 		if (defer) return;
 		if (value === "custom") return;
-		save(next);
+		var patch = {};
+		var baseField = field.replace(/_text$/, "");
+		patch[baseField] = value;
+		patch[baseField + "_text"] = "";
+		save(next, patch);
 	};
 	var switchState = React.useState({
 		busy: false,
@@ -6784,68 +6869,76 @@ function SettingsTab(props) {
 		}
 	}, tr(t, "settings.retry")));
 	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
-	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
-		t,
-		field: "pace",
-		values: [
-			"auto",
-			"fast",
-			"medium",
-			"slow",
-			"custom"
-		],
-		settings,
-		change,
-		save: function(paceText) {
-			save(paceText !== void 0 ? Object.assign({}, settings, { pace_text: paceText }) : settings);
-		}
-	}), React.createElement(SettingsGroup, {
-		t,
-		field: "evidence",
-		values: [
-			"auto",
-			"bp_only",
-			"public_research",
-			"internal_data",
-			"named_human",
-			"custom"
-		],
-		settings,
-		change,
-		save: function(evText) {
-			save(evText !== void 0 ? Object.assign({}, settings, { evidence_text: evText }) : settings);
-		}
-	}), React.createElement(SettingsGroup, {
-		t,
-		field: "output",
-		values: [
-			"auto",
-			"brief",
-			"one_pager",
-			"board_memo",
-			"custom"
-		],
-		settings,
-		change,
-		save: function(outText) {
-			save(outText !== void 0 ? Object.assign({}, settings, { output_text: outText }) : settings);
-		}
-	}), view.saveError ? React.createElement("div", {
-		className: "bsim-state bsim-state--error",
-		style: {
-			display: "flex",
-			alignItems: "center",
-			gap: 8,
-			flexWrap: "wrap"
-		}
-	}, React.createElement("span", null, tr(t, "settings.saveFailed")), React.createElement(DshButton, {
-		type: "button",
-		variant: "ghost",
-		size: "sm",
-		onClick: function() {
-			save(view.failedDraft || settings);
-		}
-	}, tr(t, "settings.retry"))) : React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
+	else {
+		var saveGroup = function(field, customText) {
+			var next = customText !== void 0 ? Object.assign({}, settings, (function() {
+				var o = {};
+				o[field] = "custom";
+				o[field + "_text"] = customText;
+				return o;
+			})()) : settings;
+			var patch = {};
+			patch[field] = customText !== void 0 ? "custom" : settings[field];
+			patch[field + "_text"] = customText !== void 0 ? customText : settings[field + "_text"] || "";
+			save(next, patch);
+		};
+		var SETTING_GROUPS = [
+			{
+				field: "pace",
+				values: SETTINGS_PACE_VALUES
+			},
+			{
+				field: "evidence",
+				values: [
+					"auto",
+					"bp_only",
+					"public_research",
+					"internal_data",
+					"named_human",
+					"custom"
+				]
+			},
+			{
+				field: "output",
+				values: [
+					"auto",
+					"brief",
+					"one_pager",
+					"board_memo",
+					"custom"
+				]
+			}
+		];
+		body = React.createElement("div", { className: "bsim-form" }, SETTING_GROUPS.map(function(group) {
+			return React.createElement(SettingsGroup, {
+				key: group.field,
+				t,
+				field: group.field,
+				values: group.values,
+				settings,
+				change,
+				revert,
+				save: function(customText) {
+					saveGroup(group.field, customText);
+				}
+			});
+		}), view.saveError ? React.createElement("div", {
+			className: "bsim-state bsim-state--error",
+			style: {
+				display: "flex",
+				alignItems: "center",
+				gap: 8,
+				flexWrap: "wrap"
+			}
+		}, React.createElement("span", null, tr(t, "settings.saveFailed")), React.createElement(DshButton, {
+			type: "button",
+			variant: "ghost",
+			size: "sm",
+			onClick: function() {
+				save(view.failedDraft || settings, view.failedPatch || null);
+			}
+		}, tr(t, "settings.retry"))) : React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
+	}
 	var localeProblem = view.localeError ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.localeUnrecorded")) : null;
 	var content = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.subtitle")), localeProblem, body);
 	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, content);

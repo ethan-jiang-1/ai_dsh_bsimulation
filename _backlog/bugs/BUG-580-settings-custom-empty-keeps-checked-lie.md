@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P1
-fix: none
-family: none
+fix: fix-settings-validation-and-cross-tab-sync
+family: settings-validation-sync
 ---
 
 # BUG-580: 设置里选『自定义』但文本留空/失焦后，单选框仍勾选自定义、磁盘仍是 auto，且无任何提示
@@ -26,40 +26,52 @@ family: none
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+1. 在 `SettingsTab` 加载 `pace: 'fast'` 后，点选 `pace` → `custom` 并保持文本为空。
+2. 对文本输入框触发 `onBlur()`；修复前 `custom` 的 `aria-checked` 仍为 `true`。
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **状态约束断言面**：`tests/contracts/cockpit-settings-client.spec.mjs` 测过「选 custom 无文本不保存」与「切其他组时不捎带空 custom」，但从未断言「对空 custom 文本失焦后，已勾选单选框必须回滚到 `persisted` 值」。
 
 ## 修复编组
 
 <!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
      编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
      一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: solo
-- 共同契约: 选项控件的勾选态必须与 `persisted` 值一致；无效草稿要么回滚，要么显式标错并拒绝声称已选。
-- 不并组: BUG-571（POST 500 回滚已修）不同：本卡是空文本 400 的未覆盖路径；BUG-550（Enter 未保存）已修。
+- 编组: cluster
+- 共同契约: 运行设置控件与服务端状态保持一致：未填文本的 `custom` 失焦即回滚到 `persisted`，且跨标签保存按改动字段与服务端最新快照合并，不覆盖他处已落盘字段。
+- 同组: `BUG-580` (primary), `BUG-584`
+- 不并组: BUG-571（POST 500 回滚）不同：本卡涵盖空自定义失焦回滚与跨标签字段合并。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `empty custom pace rolls the checked radio back to the persisted value`
+- 永久回归: `tests/contracts/cockpit-settings-client.spec.mjs` :: `empty custom pace rolls the checked radio back to the persisted value`
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="empty custom pace rolls the checked radio back to the persisted value" tests/contracts/cockpit-settings-client.spec.mjs` -> AssertionError (`true !== false`)
 - 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-580`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/client/surfaces/settings.mjs a/packages/bizsim-pack/src/client/surfaces/settings.mjs
+--- b/packages/bizsim-pack/src/client/surfaces/settings.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/settings.mjs
+@@ -82,10 +82,7 @@ export function SettingsGroup(props) {
+               props.save(rawVal);
+             }
+           },
+-          onBlur: function () {
+-            if (String(text).trim() !== '') props.save(text);
+-            else if (typeof props.revert === 'function') props.revert(field);
+-          },
++          onBlur: function () { if (String(text).trim() !== '') props.save(); },
+         })
+         : null;
+       var problem = invalid
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- owner：`packages/bizsim-pack/src/client/surfaces/settings.mjs`、`packages/bizsim-pack/src/client/settings.mjs`、`tests/contracts/cockpit-settings-client.spec.mjs`。
+- fix change：`openspec/changes/fix-settings-validation-and-cross-tab-sync/`。
