@@ -230,3 +230,17 @@ test('checkPanel rejects bullet-prefixed no-dissent lines on split verdicts whil
   const realBullet = makePanelCase(['oppose', 'support', 'support'], 'Split verdict across CFO and GTM.', '- CFO: burn exceeds runway threshold');
   assert.equal(runGate(realBullet, 'panel').ok, true);
 });
+
+test('structure gate reports missing frame/GOAL.md on a versioned run', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-struct-goal-'));
+  try {
+    const runDir = path.join(root, 'run');
+    initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+    fs.rmSync(path.join(runDir, 'frame/GOAL.md'));
+    const res = runGate(runDir, 'structure');
+    assert.equal(res.ok, false);
+    assert.ok(res.errors.some((e) => /missing frame\/GOAL\.md/.test(e)), res.errors.join('; '));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
