@@ -12,7 +12,7 @@ review_note: APPROVE by subagent:623ee0c4; AC1: tests/fixtures/ingest/ + tests/l
 
 ## 问题与期望结果
 
-[post-ux-escape-autopsy.md](../../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 指出三处长期拖累团队的架构与流程债务：
+[post-ux-escape-autopsy.md](../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 指出三处长期拖累团队的架构与流程债务：
 
 1. **纯 Node PDF/OOXML 解析器缺乏真实生产者黄金样本（C1：19 张，3 P0）**：`ingest-pdf.mjs`/`ingest-ooxml.mjs` 仅用作者手造合成字节测试，真实 Chrome `printToPDF` 与真实复杂 DOCX/PPTX 一测即炸。
 2. **安全正则黑名单的威胁模型未诚实界定（C4：22 张，7 P0）**：在开放 `bash`/`pwsh` 之上用字符串正则拦 `ANSWERS.json`/`bin/bsim`/PEV 篡改，导致连续三代绕过（`BUG-514 → 520 → 538`），却未像 CHARTER §2 那样写明诚实边界与上游能力触发器。

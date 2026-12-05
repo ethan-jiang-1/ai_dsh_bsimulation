@@ -85,7 +85,6 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-05-post-ux-escape-autopsy/](2026-12-05-post-ux-escape-autopsy/README.md) | 为什么在已有 23 道门禁、235 个测试套件、54/54 变异体与五轮预防研究之后，近期 UI/UX 变革与探索测试仍集中暴露 180+ 缺陷（含 13 个 P0）；根因在哪些结构盲区，今后测试与工程建设应如何调整以获得更高长期复利？ | 3 张产出卡均已结（待整目录迁入归档） | 2 份 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
@@ -99,7 +98,7 @@ DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes �
 归档区。`2026-11-26-dsh-native-ux-ui` 与 `2026-11-25-dsh-sandbox-escalation` 也均已于 2026-11-26 定性迁入
 归档区。`2026-11-29-test-asset-rationality-and-dsh-native` 产出的 4 张测试治理卡与 `2026-11-29-test-strategy-harness-and-agent-eval` 产出的 3 张治理/评测/代谢卡全部已结归档，两题于 2026-11-29 整目录迁入归档区。`2026-11-28-bizsim-decision-workbench-ux` 的产出卡
 [bizsim-decision-studio-and-native-ux](../_archive/issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)
-与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。`2026-12-02-prevention-odds` 的下游 [defect-family-loop](../_archive/issues/2026-12-02-defect-family-loop.md) 与其三件变更（`probe-evidence-rule`、`family-oracle-pilot`、`defect-family-ledger`）均已结并归档，题于 2026-12-03 整目录迁入归档区。`2026-12-04-adr-thickness-and-guardrails` 的下游 [openspec-rejected-and-retire-decisions](../_archive/issues/2026-12-04-openspec-rejected-and-retire-decisions.md) 与其两件变更（`openspec-rejected-constitution-and-migration`、`openspec-rejected-workflow-guardrails`）均已结并归档，题于 2026-12-04 整目录迁入归档区。引用归档材料不使研究「复活」。活跃题见上表；归档题名见
+与其三个 `cockpit` 变更均已结并归档，题于 2026-12-02 整目录迁入归档区。`2026-12-02-prevention-odds` 的下游 [defect-family-loop](../_archive/issues/2026-12-02-defect-family-loop.md) 与其三件变更（`probe-evidence-rule`、`family-oracle-pilot`、`defect-family-ledger`）均已结并归档，题于 2026-12-03 整目录迁入归档区。`2026-12-04-adr-thickness-and-guardrails` 的下游 [openspec-rejected-and-retire-decisions](../_archive/issues/2026-12-04-openspec-rejected-and-retire-decisions.md) 与其两件变更（`openspec-rejected-constitution-and-migration`、`openspec-rejected-workflow-guardrails`）均已结并归档，题于 2026-12-04 整目录迁入归档区。`2026-12-05-post-ux-escape-autopsy` 的三张产出卡（[dsh-real-boundary](../_archive/issues/2026-12-05-dsh-real-boundary-and-ui-interaction-guards.md)、[new-file-coverage-cap](../_archive/issues/2026-12-05-new-file-coverage-cap-and-dual-track-conformance.md)、[ingest-real-corpus](../_archive/issues/2026-12-05-ingest-real-corpus-and-honest-guardrails.md)）均已结并归档，题于 2026-12-05 整目录迁入归档区。引用归档材料不使研究「复活」。活跃题见上表；归档题名见
 [_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护

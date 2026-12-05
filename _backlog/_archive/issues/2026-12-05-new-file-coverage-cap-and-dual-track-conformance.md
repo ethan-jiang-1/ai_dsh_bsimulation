@@ -12,7 +12,7 @@ review_note: APPROVE by subagent:8240e1ca; AC1: checks/quality/baseline-guard.mj
 
 ## 问题与期望结果
 
-[post-ux-escape-autopsy.md](../../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 暴露出四个直接导致高危缺陷在全绿门禁下漏网的校验漏洞：
+[post-ux-escape-autopsy.md](../research/2026-12-05-post-ux-escape-autopsy/post-ux-escape-autopsy.md) 暴露出四个直接导致高危缺陷在全绿门禁下漏网的校验漏洞：
 
 1. **`baseline-guard.mjs:180-185` 新文件覆盖率零封顶漏洞**：仅拦已有文件放宽 `maxUncovered`，导致新合入的 `ingest-pdf.mjs:108`、`ingest.mjs:57`、`ingest-ooxml.mjs:21`、`intake-actions.mjs:29` 一次性带入 200+ 行未覆盖代码。
 2. **模板/技能与运行态门禁双轨脱节（C6：6 张 P1）**：`BUG-497`/`512`/`513`/`543`/`544`/`545` 反复暴露 `SKILL.md` 与 `scaffold/templates/` 中的列名、必填文件或顺序被 `bsim check` 拒绝，而所有门禁单测都用手写合法夹具。
