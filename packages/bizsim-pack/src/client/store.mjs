@@ -8,12 +8,14 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     export var store = {};
     var storeGeneration = createGeneration();
     var passiveBySession = {};
+    var passiveSeeded = {};
     var passiveListeners = {};
     var autoOpenedSessions = {};
     var decisionViewCount = 0;
     var decisionViewListeners = [];
     var resetHooks = [];
     var subscribeHooks = [];
+    var dataHooks = [];
 
     export function retainDecisionView() {
       decisionViewCount += 1;
@@ -46,19 +48,16 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
         return false;
       }
     }
-
     function notifyPassive(sessionId) {
       var list = sessionId ? passiveListeners[sessionId] : null;
       if (list) list.slice().forEach(function (fn) { fn(); });
     }
-
     export function usePassiveProjection(sessionId) {
       var setTick = React.useState(0)[1];
       React.useEffect(function () {
         if (!sessionId) return undefined;
         var fn = function () { setTick(function (v) { return v + 1; }); };
-        if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
-        passiveListeners[sessionId].push(fn);
+        (passiveListeners[sessionId] = passiveListeners[sessionId] || []).push(fn);
         return function () {
           if (!passiveListeners[sessionId]) return;
           passiveListeners[sessionId] = passiveListeners[sessionId].filter(function (item) { return item !== fn; });
@@ -67,72 +66,41 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       }, [sessionId]);
       return getCachedProjection(sessionId);
     }
-
     export function onStoreReset(fn) {
       if (typeof fn === 'function' && resetHooks.indexOf(fn) < 0) resetHooks.push(fn);
     }
-
     export function onStoreSubscribe(fn) {
       if (typeof fn !== 'function') return function () {};
       if (subscribeHooks.indexOf(fn) < 0) subscribeHooks.push(fn);
-      return function () {
-        subscribeHooks = subscribeHooks.filter(function (item) { return item !== fn; });
-      };
+      return function () { subscribeHooks = subscribeHooks.filter(function (item) { return item !== fn; }); };
     }
-
-    export function getCachedProjection(sessionId) {
-      if (!sessionId) return null;
-      return passiveBySession[sessionId] || null;
+    export function onStoreData(fn) {
+      if (typeof fn !== 'function') return function () {};
+      if (dataHooks.indexOf(fn) < 0) dataHooks.push(fn);
+      return function () { dataHooks = dataHooks.filter(function (item) { return item !== fn; }); };
     }
-
+    export function getCachedProjection(sessionId) { return sessionId ? (passiveBySession[sessionId] || null) : null; }
     export function refreshProjection(key) {
-      if (!key) return;
-      var current = store[key];
+      var current = key ? store[key] : null;
       if (current && (current.started || current.listeners.length > 0)) load(key);
     }
-
-    export function refreshAllProjections() {
-      Object.keys(store).forEach(function (key) {
-        var current = store[key];
-        if (current && (current.started || current.listeners.length > 0)) load(key);
-      });
-    }
+    export function refreshAllProjections() { Object.keys(store).forEach(refreshProjection); }
     export function entry(key) {
-      if (!store[key]) {
-        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
-      }
+      if (!store[key]) store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
       return store[key];
     }
-    export function snapshot(current) {
-      // `failure` is the classified refusal; dropping it here is what let the
-      // panels fall back to the error branch for every non-200.
-      return { loading: current.loading, data: current.data, error: current.error, failure: current.failure };
-    }
-    export function notify(current) {
-      var next = snapshot(current);
-      for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
-    }
+    export function snapshot(current) { return { loading: current.loading, data: current.data, error: current.error, failure: current.failure }; }
+    export function notify(current) { var next = snapshot(current); for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next); }
     export function schedule(key) {
       var current = entry(key);
       if (current.timer) clearTimeout(current.timer);
-      // A response that lands after the last subscriber left must not rearm
-      // the poll; a new subscriber starts it again through subscribe().
       if (!current.started || current.listeners.length === 0) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       current.timer = setTimeout(function () { load(key); }, POLL_MS);
     }
-    export function pause(key) {
-      var current = store[key];
-      if (!current) return;
-      if (current.timer) clearTimeout(current.timer);
-      current.timer = null;
-    }
-    // A key is either a run path or `session:<id>`; the host resolves the
-    // session's bound run, so the client never has to know a run path.
+    export function pause(key) { var current = store[key]; if (!current) return; if (current.timer) clearTimeout(current.timer); current.timer = null; }
     export function projectionUrl(key, detail) {
-      var base = /^session:/.test(key)
-        ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length))
-        : '/bizsim/projection?run=' + encodeURIComponent(key);
+      var base = /^session:/.test(key) ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length)) : '/bizsim/projection?run=' + encodeURIComponent(key);
       return detail ? base + '&detail=' + detail : base;
     }
     export function load(key) {
@@ -168,12 +136,13 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           current.loading = false;
           if (/^session:/.test(key)) {
             var hitSid = key.slice('session:'.length);
-            // A 200 empty projection is the host's no-run answer (BUG-329): a passive miss like the old 404.
             var miss = data && data.code === 'no-run';
+            delete passiveSeeded[hitSid];
             passiveBySession[hitSid] = miss ? { data: null, noCase: true } : { data: data, noCase: false };
             notifyPassive(hitSid);
           }
           notify(current);
+          dataHooks.slice().forEach(function (fn) { fn(key); });
           schedule(key);
         })
         .catch(function (error) {
@@ -188,6 +157,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           if (current.failure.code === 'no-run') current.data = null;
           if (/^session:/.test(key) && (current.failure.code === 'no-run' || current.failure.code === 'no-case')) {
             var missSid = key.slice('session:'.length);
+            delete passiveSeeded[missSid];
             passiveBySession[missSid] = { data: null, noCase: true };
             notifyPassive(missSid);
           }
@@ -222,17 +192,11 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
-        if (!cwd) {
-          setView({ loading: false, data: null, error: 'no-workspace' });
-          return undefined;
-        }
-        setView({ loading: true, data: null, error: null });
-        var unsubscribe = subscribe(cwd, function (next) { setView(next); });
+        if (!cwd) { setView({ loading: false, data: null, error: 'no-workspace', failure: null }); return undefined; }
+        setView({ loading: true, data: null, error: null, failure: null });
+        var unsubscribe = subscribe(cwd, setView);
         var focus = function () { load(cwd); };
-        var visibility = function () {
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') pause(cwd);
-          else load(cwd);
-        };
+        var visibility = function () { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') pause(cwd); else load(cwd); };
         if (typeof window !== 'undefined') window.addEventListener('focus', focus);
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visibility);
         return function () {
@@ -367,12 +331,22 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
               ? (typeof data.currentRun === 'string' ? data.currentRun : null)
               : undefined;
             rows.forEach(function (ws) {
-              var runs = ws && Array.isArray(ws.runs) ? ws.runs : [];
-              runs.forEach(function (run) {
-                if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
-                  passiveBySession[run.sessionId] = { noCase: false, data: { run: { id: run.slug, path: run.path }, readiness: { state: run.ready || 'not_ready' }, ask: { hitl: run.pending ? { type: run.pending } : null } } };
-                  notifyPassive(run.sessionId);
-                }
+              (ws && Array.isArray(ws.runs) ? ws.runs : []).forEach(function (run) {
+                if (!run || !run.isRun || !run.sessionId) return;
+                var prev = passiveBySession[run.sessionId];
+                if (prev && !prev.noCase && !passiveSeeded[run.sessionId]) return;
+                var canRec = run.ready === 'ready' || run.ready === 'ready_with_gaps';
+                passiveSeeded[run.sessionId] = true;
+                passiveBySession[run.sessionId] = {
+                  noCase: false,
+                  data: {
+                    run: { id: run.slug, path: run.path },
+                    readiness: { state: run.ready || 'not_ready' },
+                    brief: canRec && run.recommendation ? { call: { recommendation: run.recommendation } } : null,
+                    ask: { hitl: run.pending ? { type: run.pending } : null },
+                  },
+                };
+                notifyPassive(run.sessionId);
               });
             });
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
@@ -392,7 +366,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     export function resetStore() {
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
-      store = {}; passiveBySession = {}; passiveListeners = {}; autoOpenedSessions = {};
-      decisionViewCount = 0; decisionViewListeners = []; subscribeHooks = [];
+      store = {}; passiveBySession = {}; passiveSeeded = {}; passiveListeners = {}; autoOpenedSessions = {};
+      decisionViewCount = 0; decisionViewListeners = []; subscribeHooks = []; dataHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }

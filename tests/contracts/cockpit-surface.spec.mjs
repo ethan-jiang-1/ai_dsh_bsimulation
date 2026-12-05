@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settleAll } from '../helpers/client-hooks.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { TOKENS } from '../../packages/bizsim-pack/src/client/style.mjs';
-import { resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { getCachedProjection, resetStore, subscribe, useCases, usePassiveProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
 
 const loadBundle = () => loadClientBundle();
 
@@ -255,4 +262,136 @@ test('Cases responsive 820px rule avoids fixed overlapping two-row compression',
   assert.match(mobileBlock, /flex-direction:\s*column/, 'mobile .bsim-cases-page stacks vertically as flex column');
   assert.match(mobileBlock, /\.bsim-cases-page--detail\s+\.bsim-cases-master\s*\{[^}]*display:\s*none/, 'mobile selected detail view hides master list to prevent overlap');
   assert.match(mobileBlock, /flex:\s*0\s+0\s+auto/, 'mobile panes do not compress into overlapping zero/auto rows');
+});
+
+test('BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendation on legacy and not_ready runs', async () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bug568-'));
+  try {
+    const legacyDir = path.join(ws, 'runs/case-leg');
+    initRun({ runDir: legacyDir, bpPath: BP, runType: 'decision_review' });
+    const legacyState = JSON.parse(fs.readFileSync(path.join(legacyDir, 'state.json'), 'utf8'));
+    legacyState.run_schema_version = 8;
+    legacyState.phase = 'published';
+    legacyState.status = 'completed';
+    fs.writeFileSync(path.join(legacyDir, 'state.json'), JSON.stringify(legacyState, null, 2));
+    fs.writeFileSync(path.join(legacyDir, 'assessment/DECISION.json'), JSON.stringify({
+      call: { recommendation: 'no_go', confidence: 'low', confidence_reason: 'old' },
+      crux: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] },
+    }), 'utf8');
+
+    const nrDir = path.join(ws, 'runs/case-nr');
+    initRun({ runDir: nrDir, bpPath: BP, runType: 'decision_review' });
+    fs.writeFileSync(path.join(nrDir, 'assessment/DECISION.json'), JSON.stringify({
+      call: { recommendation: 'go', confidence: 'high', confidence_reason: 'draft' },
+      crux: [], against: { dissent: [], red_team: [] }, gaps: [{ gap: 'missing cost', critical: true }], ask: { question: 'Q', options: [] },
+    }), 'utf8');
+
+    const [wsRow] = readCases([ws]);
+    const legRow = wsRow.runs.find((r) => r.slug === 'case-leg');
+    const nrRow = wsRow.runs.find((r) => r.slug === 'case-nr');
+    assert.equal(legRow.recommendation, null, 'legacy case must never surface draft/old recommendation');
+    assert.equal(nrRow.recommendation, null, 'not_ready case must never surface draft recommendation');
+
+    resetStore();
+    const runtime = hooksRuntime();
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-nr', path: nrDir, phase: 'simulated' },
+        readiness: { state: 'not_ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'draft' } },
+        ask: { hitl: null },
+        errors: [],
+      }),
+    });
+    try {
+      createClient(runtime.React, null);
+      const t = (k) => ({ 'recommendation.go': 'Go', 'readiness.not_ready': 'Not ready' }[k] ?? k);
+      const [chipTree] = await settleAll(runtime, [{ Component: SessionHeaderChip, props: { t, sessionId: 's568', cwd: ws } }]);
+      assert.doesNotMatch(textOf(chipTree), /\bGo\b/, 'SessionHeaderChip must not show Go when readiness is not_ready');
+      assert.match(textOf(chipTree), /Not ready/, 'SessionHeaderChip shows Not ready on not_ready case');
+    } finally {
+      globalThis.fetch = prevFetch;
+      runtime.dispose();
+      resetStore();
+    }
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test('BUG-573: useCases populates passiveBySession with ready recommendation and refreshes seeded/noCase entries without downgrading full projections', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  const prevFetch = globalThis.fetch;
+  let round = 1;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/bizsim/cases')) {
+      const payload = round === 1
+        ? [
+          {
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { isRun: true, slug: 'c1', path: '/ws/runs/c1', sessionId: 's-upd', ready: 'not_ready', recommendation: null, pending: 'frame_run' },
+              { isRun: true, slug: 'c2', path: '/ws/runs/c2', sessionId: 's-rec', ready: 'ready_with_gaps', recommendation: 'conditional_go', pending: null },
+            ],
+          },
+        ]
+        : [
+          {
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { isRun: true, slug: 'c1', path: '/ws/runs/c1', sessionId: 's-upd', ready: 'ready', recommendation: 'go', pending: null },
+              { isRun: true, slug: 'c-full', path: '/ws/runs/c-full', sessionId: 's-full', ready: 'not_ready', recommendation: null, pending: null },
+            ],
+          },
+        ];
+      return { ok: true, status: 200, json: async () => ({ cases: payload, currentRun: null }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'c-full', path: '/ws/runs/c-full', phase: 'published' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high' } },
+        ask: { hitl: null },
+        errors: [],
+      }),
+    };
+  };
+  let notifications = 0;
+  try {
+    createClient(runtime.React, null);
+    const PassiveWatcher = ({ sid }) => { usePassiveProjection(sid); notifications += 1; return null; };
+    const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } };
+    const CasesHarness = ({ refresh }) => { useCases(workspaces, refresh, 's-upd'); return null; };
+    await settleAll(runtime, [{ Component: PassiveWatcher, props: { sid: 's-upd' } }, { Component: CasesHarness, props: { refresh: 1 } }]);
+    await new Promise((r) => setTimeout(r, 20));
+    const recSeed = getCachedProjection('s-rec');
+    assert.equal(recSeed?.data?.brief?.call?.recommendation, 'conditional_go', 'useCases must keep ready_with_gaps recommendation in passiveBySession');
+    assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'not_ready');
+
+    // Load full projection for s-full and ensure subsequent useCases does not downgrade it
+    const unsubFull = subscribe('session:s-full', () => {});
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(getCachedProjection('s-full')?.data?.readiness?.state, 'ready');
+
+    round = 2;
+    const beforeNote = notifications;
+    await settleAll(runtime, [{ Component: PassiveWatcher, props: { sid: 's-upd' } }, { Component: CasesHarness, props: { refresh: 2 } }]);
+    assert.equal(getCachedProjection('s-upd')?.data?.readiness?.state, 'ready', 'refresh must update seeded passiveBySession');
+    assert.equal(getCachedProjection('s-upd')?.data?.brief?.call?.recommendation, 'go', 'refresh must update recommendation');
+    assert.ok(notifications > beforeNote, 'passive listener must be notified on refresh');
+    assert.equal(getCachedProjection('s-full')?.data?.readiness?.state, 'ready', 'useCases must not downgrade full projection');
+    unsubFull();
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
 });

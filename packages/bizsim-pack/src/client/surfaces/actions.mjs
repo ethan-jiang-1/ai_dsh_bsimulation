@@ -1,6 +1,7 @@
 // Client module: surfaces/actions.js.
 
 import { openCaseDocument } from '../dsh-primitives.mjs';
+import { pickDirectoryFromHost } from '../helpers.mjs';
 import { hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab } from '../store.mjs';
 import { blankWorkspaceMembers, setTabActiveViewer, trackTabMainView } from '../viewer-tabs.mjs';
 
@@ -291,16 +292,12 @@ export function openCase(ctx, workspaceId, runPath, options) {
      * A cancel is a no-op: no workspace, no session, no write.
      */
     export function chooseProject(ctx) {
-      var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
-      if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
-        return Promise.reject(new Error('directory picker is unavailable'));
-      }
-      if (!workspaces || typeof workspaces.create !== 'function') {
-        return Promise.reject(new Error('workspaces.create is unavailable'));
-      }
-      return Promise.resolve(uiWorkspace.pickDirectory()).then(function (picked) {
+      return pickDirectoryFromHost(ctx).then(function (picked) {
         if (!picked) return null;
+        if (!workspaces || typeof workspaces.create !== 'function') {
+          throw new Error('workspaces.create is unavailable');
+        }
         return workspaces.create({ path: picked }).then(function (workspace) {
           var id = workspace && (workspace.workspaceId || workspace.id);
           if (!id) throw new Error('workspace id is unavailable');

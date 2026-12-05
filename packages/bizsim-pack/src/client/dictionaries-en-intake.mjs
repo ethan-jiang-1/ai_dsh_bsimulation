@@ -42,4 +42,5 @@ export var EN_INTAKE = {
   'md.code.copy': 'Copy code',
   'md.code.copied': 'Copied',
   'md.footnotes': 'Footnotes',
+  'settings.retry': 'Retry',
 };

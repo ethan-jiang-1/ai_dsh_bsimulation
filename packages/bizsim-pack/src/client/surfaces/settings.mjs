@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { useDefaultWorkspaceName } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
-import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
+import { loadSettings, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { fill, tr } from '../style.mjs';
 
@@ -25,9 +25,11 @@ import { fill, tr } from '../style.mjs';
       // instead of pretending the language will follow the interface.
       if (view.localeError) return tr(t, 'settings.entryLocaleLost', base);
       if (view.saveError) return base;
-      var pace = view.settings.pace;
+      var persisted = view.persisted !== undefined ? view.persisted : view.settings;
+      if (!persisted) return base;
+      var pace = persisted.pace;
       if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
-      if (pace === 'custom' && String(view.settings.pace_text || '').trim() === '') {
+      if (pace === 'custom' && String(persisted.pace_text || '').trim() === '') {
         var persistedPace = view.persisted && view.persisted.pace;
         var persistedText = view.persisted ? String(view.persisted.pace_text || '').trim() : '';
         pace = SETTINGS_PACE_VALUES.indexOf(persistedPace) >= 0 && !(persistedPace === 'custom' && persistedText === '')
@@ -69,13 +71,17 @@ import { fill, tr } from '../style.mjs';
       var custom = current === 'custom'
         ? React.createElement(DshInput, {
           type: 'text',
-          className: 'bsim-input',
           value: text,
           'aria-invalid': invalid,
           placeholder: tr(t, 'settings.customPlaceholder'),
           onChange: function (event) { props.change(field + '_text', event.target.value, true); },
-          // An empty custom is not a requirement: wait for real text before the
-          // save; another group's save substitutes the persisted value.
+          onKeyDown: function (event) {
+            var rawVal = event && event.target && typeof event.target.value === 'string' ? event.target.value : text;
+            if (event && event.key === 'Enter' && String(rawVal || '').trim() !== '') {
+              if (typeof event.preventDefault === 'function') event.preventDefault();
+              props.save(rawVal);
+            }
+          },
           onBlur: function () { if (String(text).trim() !== '') props.save(); },
         })
         : null;
@@ -153,25 +159,40 @@ import { fill, tr } from '../style.mjs';
       } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
       } else if (view.error) {
-        body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.error'));
+        body = React.createElement('div', { className: 'bsim-state bsim-state--error', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          React.createElement('span', null, tr(t, 'settings.error')),
+          React.createElement(DshButton, {
+            type: 'button', variant: 'ghost', size: 'sm',
+            onClick: function () { loadSettings(workspace); },
+          }, tr(t, 'settings.retry')));
       } else if (!settings) {
         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.entryUnread', tr(t, 'settings.entry')));
       } else {
         body = React.createElement('div', { className: 'bsim-form' },
           React.createElement(SettingsGroup, {
             t: t, field: 'pace', values: ['auto', 'fast', 'medium', 'slow', 'custom'],
-            settings: settings, change: change, save: function () { save(settings); },
+            settings: settings, change: change,
+            save: function (paceText) { save(paceText !== undefined ? Object.assign({}, settings, { pace_text: paceText }) : settings); },
           }),
           React.createElement(SettingsGroup, {
             t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'],
-            settings: settings, change: change, save: function () { save(settings); },
+            settings: settings, change: change,
+            save: function (evText) { save(evText !== undefined ? Object.assign({}, settings, { evidence_text: evText }) : settings); },
           }),
           React.createElement(SettingsGroup, {
             t: t, field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'],
-            settings: settings, change: change, save: function () { save(settings); },
+            settings: settings, change: change,
+            save: function (outText) { save(outText !== undefined ? Object.assign({}, settings, { output_text: outText }) : settings); },
           }),
-          React.createElement('p', { className: 'bsim-note' },
-            view.saving ? tr(t, 'settings.saving') : view.saveError ? tr(t, 'settings.saveFailed') : view.saved ? tr(t, 'settings.saved') : ''),
+          view.saveError
+            ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              React.createElement('span', null, tr(t, 'settings.saveFailed')),
+              React.createElement(DshButton, {
+                type: 'button', variant: 'ghost', size: 'sm',
+                onClick: function () { save(view.failedDraft || settings); },
+              }, tr(t, 'settings.retry')))
+            : React.createElement('p', { className: 'bsim-note' },
+              view.saving ? tr(t, 'settings.saving') : view.saved ? tr(t, 'settings.saved') : ''),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.note')));
       }
 

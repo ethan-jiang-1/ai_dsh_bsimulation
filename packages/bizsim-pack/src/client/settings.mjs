@@ -19,11 +19,9 @@ import { bump, createGeneration } from './async-guard.mjs';
       if (!settingsCache[key]) {
         settingsCache[key] = {
           workspace: key, loading: true, settings: null, persisted: null, error: null, unavailable: null,
-          saving: false, saved: false, saveError: null,
-          listeners: [], started: false, localeSyncing: false, localeError: null,
-          writeSeq: 0, writeChain: Promise.resolve(), loadSeq: 0,
-          retryTimer: null, retryCount: 0,
-          localeRetryTimer: null, localeRetryCount: 0, localeWanted: null,
+          saving: false, saved: false, saveError: null, failedDraft: null, listeners: [], started: false,
+          localeSyncing: false, localeError: null, writeSeq: 0, writeChain: Promise.resolve(), loadSeq: 0,
+          retryTimer: null, retryCount: 0, localeRetryTimer: null, localeRetryCount: 0, localeWanted: null,
         };
       }
       return settingsCache[key];
@@ -33,7 +31,7 @@ import { bump, createGeneration } from './async-guard.mjs';
         loading: current.loading, settings: current.settings, persisted: current.persisted,
         error: current.error, unavailable: current.unavailable,
         saving: current.saving, saved: current.saved, saveError: current.saveError,
-        localeError: current.localeError,
+        failedDraft: current.failedDraft, localeError: current.localeError,
       };
     }
     export function notifySettings(current) {
@@ -92,6 +90,7 @@ import { bump, createGeneration } from './async-guard.mjs';
           current.unavailable = data && !data.settings && data.code === 'dsh-default-workspace' ? data.code : null;
           current.saved = false;
           current.saveError = null;
+          current.failedDraft = null;
           current.retryCount = 0;
           clearReadRetry(current);
           notifySettings(current);
@@ -119,6 +118,7 @@ import { bump, createGeneration } from './async-guard.mjs';
       current.saving = true;
       current.saved = false;
       current.saveError = null;
+      current.failedDraft = null;
       notifySettings(current);
       var request = function () {
         if (generation !== settingsGeneration.value) return null;
@@ -139,12 +139,15 @@ import { bump, createGeneration } from './async-guard.mjs';
             current.saving = false;
             current.saved = true;
             current.saveError = null;
+            current.failedDraft = null;
             notifySettings(current);
             return current.settings;
           })
           .catch(function (error) {
             if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
             current.saving = false;
+            current.settings = current.persisted;
+            current.failedDraft = next;
             current.saveError = error.message;
             notifySettings(current);
             // A failed user save must not starve a pending locale handoff: the
@@ -199,6 +202,7 @@ import { bump, createGeneration } from './async-guard.mjs';
       if (!current) return;
       current.settings = next;
       current.saved = false;
+      current.failedDraft = null;
       notifySettings(current);
     }
     export function subscribeSettings(workspace, listener) {
@@ -228,18 +232,16 @@ import { bump, createGeneration } from './async-guard.mjs';
         }
       };
     }
+    function useSettingsBlankView(loading, err) {
+      return { loading: loading, settings: null, error: err, unavailable: null, saving: false, saved: false, saveError: null, failedDraft: null, localeError: null };
+    }
     export function useSettings(workspace) {
-      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
+      var state = React.useState(useSettingsBlankView(Boolean(workspace), null));
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
-        if (!workspace) {
-          setView({ loading: false, settings: null, error: 'no-workspace', unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
-          return undefined;
-        }
-        // A session switch is a new workspace: never keep the previous file's
-        // values on screen while the new one loads.
-        setView({ loading: true, settings: null, error: null, unavailable: null, saving: false, saved: false, saveError: null, localeError: null });
+        if (!workspace) { setView(useSettingsBlankView(false, 'no-workspace')); return undefined; }
+        setView(useSettingsBlankView(true, null));
         return subscribeSettings(workspace, function (next) { setView(next); });
       }, [workspace]);
       return view;
@@ -388,10 +390,8 @@ import { bump, createGeneration } from './async-guard.mjs';
     export function resetSettings() {
       bump(settingsGeneration);
       Object.keys(settingsCache).forEach(function (key) {
-        var current = settingsCache[key];
-        if (!current) return;
-        clearReadRetry(current);
-        clearLocaleRetry(current);
+        var cur = settingsCache[key];
+        if (cur) { clearReadRetry(cur); clearLocaleRetry(cur); }
       });
       settingsCache = {};
       resetDefaultWorkspaceName();

@@ -8,7 +8,9 @@ import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpe
 import { textOf } from '../helpers/client-bundle.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { SettingsEntry, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { SettingsEntry, SettingsTab, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { mountEnhancements } from '../../packages/bizsim-pack/src/client/enhancements.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
@@ -1390,7 +1392,7 @@ test('pace slash command and SettingsEntry.choosePace send partial pace update b
     const expandTree = (el) => {
       if (!el || typeof el !== 'object') return el;
       if (Array.isArray(el)) return el.map(expandTree);
-      if (typeof el.type === 'function') return expandTree(el.type({ ...el.props, children: el.kids }));
+      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
       return { ...el, kids: (el.kids ?? []).map(expandTree) };
     };
     const t = (key) => EN[key] ?? key;
@@ -1417,6 +1419,183 @@ test('pace slash command and SettingsEntry.choosePace send partial pace update b
     assert.equal('output' in posted[1].settings, false, 'unhydrated SettingsEntry.choosePace must not send output: auto');
   } finally {
     pendingGets.forEach((resolve) => resolve());
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+
+test('BUG-550: settingsEntryLabel keeps persisted pace until POST succeeds and Enter commits non-empty custom draft', async () => {
+  resetSettings();
+  const tEn = (key) => EN[key] ?? key;
+  assert.equal(
+    settingsEntryLabel(tEn, {
+      persisted: { pace: 'auto', pace_text: '' },
+      settings: { pace: 'custom', pace_text: '3 days sprint' },
+      error: null,
+      saveError: null,
+      localeError: null,
+    }),
+    'Settings · Auto',
+    'uncommitted custom draft must not claim Custom in SettingsEntry before POST succeeds',
+  );
+
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  const posted = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      const body = JSON.parse(init.body);
+      posted.push(body);
+      return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'auto' }) }) };
+  };
+  try {
+    createClient(runtime.React, { Input: (p) => runtime.React.createElement('input', p) });
+    const expandTree = (el) => {
+      if (!el || typeof el !== 'object') return el;
+      if (Array.isArray(el)) return el.map(expandTree);
+      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+      return { ...el, kids: (el.kids ?? []).map(expandTree) };
+    };
+    const findAllNodes = (node, pred, out = []) => {
+      if (!node || typeof node !== 'object') return out;
+      if (Array.isArray(node)) { node.forEach((n) => findAllNodes(n, pred, out)); return out; }
+      if (pred(node)) out.push(node);
+      (node.kids ?? []).forEach((k) => findAllNodes(k, pred, out));
+      return out;
+    };
+    const useSess = (fn) => fn({ byId: { s550: { cwd: '/tmp/ws-550' } } });
+    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess });
+    await flushSettings();
+    const t0 = expandTree(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }));
+    const customBtn = findAllNodes(t0, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'custom')[0];
+    customBtn.props.onClick();
+    const t1 = expandTree(runtime.render(SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }));
+    const input = findAllNodes(t1, (n) => n.type === 'input')[0];
+    input.props.onChange({ target: { value: 'Deep 3d' } });
+    const t2 = expandTree(runtime.render(SettingsTab, { t: tEn, sessionId: 's550', useSessions: useSess }));
+    const inputAfterType = findAllNodes(t2, (n) => n.type === 'input')[0];
+    assert.equal(posted.length, 0, 'typing alone must not POST settings');
+    assert.equal(typeof inputAfterType.props.onKeyDown, 'function', 'custom input must handle Enter key');
+    inputAfterType.props.onKeyDown({ key: 'Enter', target: { value: 'Deep 3d' }, preventDefault: () => {} });
+    await flushSettings();
+    assert.equal(posted.length, 1, 'pressing Enter on non-empty custom text must POST settings');
+    assert.equal(posted[0].settings.pace, 'custom');
+    assert.equal(posted[0].settings.pace_text, 'Deep 3d');
+  } finally {
+    setDshPrimitives(null);
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+
+test('BUG-558: SettingsTab custom DshInput omits bsim-input double padding and shell CSS scopes border to input.bsim-input', async () => {
+  resetSettings();
+  assert.doesNotMatch(SURFACE_CSS, /\.bsim-field input\s*,/, 'SURFACE_CSS must not style bare .bsim-field input inside native DshInput');
+  assert.match(SURFACE_CSS, /\.bsim-field input\.bsim-input\s*,/, 'SURFACE_CSS must scope border/padding strictly to fallback input.bsim-input');
+
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'custom', pace_text: 'x' }) }) });
+  const inputPropsSeen = [];
+  try {
+    createClient(runtime.React, { Input: (p) => { inputPropsSeen.push(p); return runtime.React.createElement('span', { className: p.className }, runtime.React.createElement('input', { value: p.value })); } });
+    const useSess = (fn) => fn({ byId: { s558: { cwd: '/tmp/ws-558' } } });
+    const expandTree = (el) => {
+      if (!el || typeof el !== 'object') return el;
+      if (Array.isArray(el)) return el.map(expandTree);
+      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+      return { ...el, kids: (el.kids ?? []).map(expandTree) };
+    };
+    await settle(runtime, SettingsTab, { t: (k) => k, sessionId: 's558', useSessions: useSess });
+    await flushSettings();
+    expandTree(await settle(runtime, SettingsTab, { t: (k) => k, sessionId: 's558', useSessions: useSess }));
+    assert.ok(inputPropsSeen.length >= 1, 'custom DshInput must mount PRIMITIVES.Input');
+    assert.doesNotMatch(String(inputPropsSeen[0].className || ''), /\bbsim-input\b/, 'host PRIMITIVES.Input must not receive duplicate bsim-input outer padding class');
+  } finally {
+    setDshPrimitives(null);
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetSettings();
+  }
+});
+
+test('BUG-571: SettingsTab rolls back failed POST selection and renders error banner and retry buttons on save/load failures', async () => {
+  resetSettings();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  let failGet = false;
+  let failPost = true;
+  let postCount = 0;
+  let getCount = 0;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      postCount += 1;
+      if (failPost) return { ok: false, status: 500, json: async () => ({ error: 'disk readonly' }) };
+      const body = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+    }
+    getCount += 1;
+    if (failGet) return { ok: false, status: 500, json: async () => ({ error: 'read err' }) };
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'auto' }) }) };
+  };
+  const expandTree = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    if (Array.isArray(el)) return el.map(expandTree);
+    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
+    return { ...el, kids: (el.kids ?? []).map(expandTree) };
+  };
+  const findAllNodes = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAllNodes(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAllNodes(k, pred, out));
+    return out;
+  };
+  const tEn = (k) => EN[k] ?? k;
+  try {
+    createClient(runtime.React, null);
+    const useSess = (fn) => fn({ byId: { s571: { cwd: '/tmp/ws-571' } } });
+    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess });
+    await flushSettings();
+    const t0 = expandTree(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }));
+    const slowBtn = findAllNodes(t0, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'slow')[0];
+    slowBtn.props.onClick();
+    await flushSettings();
+    const afterFail = expandTree(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }));
+    const slowAfter = findAllNodes(afterFail, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'slow')[0];
+    const autoAfter = findAllNodes(afterFail, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'auto')[0];
+    assert.equal(slowAfter.props['aria-checked'], false, 'failed POST must roll back slow radio selection');
+    assert.equal(autoAfter.props['aria-checked'], true, 'failed POST must restore persisted auto selection');
+    const errBox = findAllNodes(afterFail, (n) => String(n.props?.className || '').includes('bsim-state--error'))[0];
+    assert.ok(errBox, 'failed POST must render visible bsim-state--error banner');
+    const retrySaveBtn = findAllNodes(errBox, (n) => n.type === 'button')[0];
+    assert.ok(retrySaveBtn, 'failed POST error banner must include retry button');
+    failPost = false;
+    retrySaveBtn.props.onClick();
+    await flushSettings();
+    const afterRetry = expandTree(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571', useSessions: useSess }));
+    const slowRecovered = findAllNodes(afterRetry, (n) => n.type === 'button' && n.props?.['data-field'] === 'pace' && n.props?.['data-value'] === 'slow')[0];
+    assert.equal(postCount, 2);
+    assert.equal(slowRecovered.props['aria-checked'], true, 'retrying failed POST applies slow selection cleanly');
+
+    // GET failure path also provides manual retry button
+    resetSettings();
+    failGet = true;
+    await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571b', useSessions: (fn) => fn({ byId: { s571b: { cwd: '/tmp/ws-571b' } } }) });
+    await flushSettings();
+    const errLoadTree = expandTree(await settle(runtime, SettingsTab, { t: tEn, sessionId: 's571b', useSessions: (fn) => fn({ byId: { s571b: { cwd: '/tmp/ws-571b' } } }) }));
+    const retryLoadBtn = findAllNodes(errLoadTree, (n) => n.type === 'button')[0];
+    assert.ok(retryLoadBtn, 'failed GET SettingsTab must offer retry button');
+    failGet = false;
+    const beforeRetryGet = getCount;
+    retryLoadBtn.props.onClick();
+    await flushSettings();
+    assert.ok(getCount > beforeRetryGet, 'GET retry button reloads settings');
+  } finally {
     globalThis.fetch = origFetch;
     runtime.dispose();
     resetSettings();

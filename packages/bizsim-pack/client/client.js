@@ -618,7 +618,7 @@ var SURFACE_CSS = [
 	".bsim-choice-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-primary); }",
 	".bsim-choice-hint { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary); }",
 	".bsim-choice-check { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-state-business-primary); }",
-	".bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }",
+	".bsim-field input.bsim-input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }",
 	".bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }",
 	".bsim-field textarea { min-height: 140px; resize: vertical; }",
 	".bsim-form-actions { display: flex; justify-content: flex-end; }",
@@ -993,12 +993,14 @@ function isCurrent(seq, generation, token) {
 var store = {};
 var storeGeneration = createGeneration();
 var passiveBySession = {};
+var passiveSeeded = {};
 var passiveListeners = {};
 var autoOpenedSessions = {};
 var decisionViewCount = 0;
 var decisionViewListeners = [];
 var resetHooks = [];
 var subscribeHooks = [];
+var dataHooks = [];
 function retainDecisionView() {
 	decisionViewCount += 1;
 	if (decisionViewCount === 1) decisionViewListeners.slice().forEach(function(fn) {
@@ -1056,8 +1058,7 @@ function usePassiveProjection(sessionId) {
 				return v + 1;
 			});
 		};
-		if (!passiveListeners[sessionId]) passiveListeners[sessionId] = [];
-		passiveListeners[sessionId].push(fn);
+		(passiveListeners[sessionId] = passiveListeners[sessionId] || []).push(fn);
 		return function() {
 			if (!passiveListeners[sessionId]) return;
 			passiveListeners[sessionId] = passiveListeners[sessionId].filter(function(item) {
@@ -1080,20 +1081,24 @@ function onStoreSubscribe(fn) {
 		});
 	};
 }
+function onStoreData(fn) {
+	if (typeof fn !== "function") return function() {};
+	if (dataHooks.indexOf(fn) < 0) dataHooks.push(fn);
+	return function() {
+		dataHooks = dataHooks.filter(function(item) {
+			return item !== fn;
+		});
+	};
+}
 function getCachedProjection(sessionId) {
-	if (!sessionId) return null;
-	return passiveBySession[sessionId] || null;
+	return sessionId ? passiveBySession[sessionId] || null : null;
 }
 function refreshProjection(key) {
-	if (!key) return;
-	var current = store[key];
+	var current = key ? store[key] : null;
 	if (current && (current.started || current.listeners.length > 0)) load(key);
 }
 function refreshAllProjections() {
-	Object.keys(store).forEach(function(key) {
-		var current = store[key];
-		if (current && (current.started || current.listeners.length > 0)) load(key);
-	});
+	Object.keys(store).forEach(refreshProjection);
 }
 function entry(key) {
 	if (!store[key]) store[key] = {
@@ -1169,6 +1174,7 @@ function load(key) {
 		if (/^session:/.test(key)) {
 			var hitSid = key.slice(8);
 			var miss = data && data.code === "no-run";
+			delete passiveSeeded[hitSid];
 			passiveBySession[hitSid] = miss ? {
 				data: null,
 				noCase: true
@@ -1179,6 +1185,9 @@ function load(key) {
 			notifyPassive(hitSid);
 		}
 		notify(current);
+		dataHooks.slice().forEach(function(fn) {
+			fn(key);
+		});
 		schedule(key);
 	}).catch(function(error) {
 		if (!isCurrent(current.seq, storeGeneration, token)) return;
@@ -1192,6 +1201,7 @@ function load(key) {
 		if (current.failure.code === "no-run") current.data = null;
 		if (/^session:/.test(key) && (current.failure.code === "no-run" || current.failure.code === "no-case")) {
 			var missSid = key.slice(8);
+			delete passiveSeeded[missSid];
 			passiveBySession[missSid] = {
 				data: null,
 				noCase: true
@@ -1241,18 +1251,18 @@ function useProjection(cwd) {
 			setView({
 				loading: false,
 				data: null,
-				error: "no-workspace"
+				error: "no-workspace",
+				failure: null
 			});
 			return;
 		}
 		setView({
 			loading: true,
 			data: null,
-			error: null
+			error: null,
+			failure: null
 		});
-		var unsubscribe = subscribe(cwd, function(next) {
-			setView(next);
-		});
+		var unsubscribe = subscribe(cwd, setView);
 		var focus = function() {
 			load(cwd);
 		};
@@ -1428,20 +1438,24 @@ function useCases(workspaces, refresh, sessionId) {
 			var currentRun = data && typeof data === "object" && !Array.isArray(data) && "currentRun" in data ? typeof data.currentRun === "string" ? data.currentRun : null : void 0;
 			rows.forEach(function(ws) {
 				(ws && Array.isArray(ws.runs) ? ws.runs : []).forEach(function(run) {
-					if (run && run.isRun && run.sessionId && !passiveBySession[run.sessionId]) {
-						passiveBySession[run.sessionId] = {
-							noCase: false,
-							data: {
-								run: {
-									id: run.slug,
-									path: run.path
-								},
-								readiness: { state: run.ready || "not_ready" },
-								ask: { hitl: run.pending ? { type: run.pending } : null }
-							}
-						};
-						notifyPassive(run.sessionId);
-					}
+					if (!run || !run.isRun || !run.sessionId) return;
+					var prev = passiveBySession[run.sessionId];
+					if (prev && !prev.noCase && !passiveSeeded[run.sessionId]) return;
+					var canRec = run.ready === "ready" || run.ready === "ready_with_gaps";
+					passiveSeeded[run.sessionId] = true;
+					passiveBySession[run.sessionId] = {
+						noCase: false,
+						data: {
+							run: {
+								id: run.slug,
+								path: run.path
+							},
+							readiness: { state: run.ready || "not_ready" },
+							brief: canRec && run.recommendation ? { call: { recommendation: run.recommendation } } : null,
+							ask: { hitl: run.pending ? { type: run.pending } : null }
+						}
+					};
+					notifyPassive(run.sessionId);
 				});
 			});
 			setView({
@@ -1485,11 +1499,13 @@ function resetStore() {
 	});
 	store = {};
 	passiveBySession = {};
+	passiveSeeded = {};
 	passiveListeners = {};
 	autoOpenedSessions = {};
 	decisionViewCount = 0;
 	decisionViewListeners = [];
 	subscribeHooks = [];
+	dataHooks = [];
 	resetHooks.forEach(function(fn) {
 		fn();
 	});
@@ -1507,6 +1523,8 @@ var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
+var pickSeqBySession = {};
+var pickTimers = {};
 function notifyIntake() {
 	intakeListeners.slice().forEach(function(fn) {
 		fn();
@@ -1533,6 +1551,11 @@ function resetIntakeState() {
 	hostDefaultPending = null;
 	hostDefaultListeners = [];
 	optionalRemote = null;
+	Object.keys(pickTimers).forEach(function(k) {
+		clearTimeout(pickTimers[k]);
+	});
+	pickTimers = {};
+	pickSeqBySession = {};
 }
 function setHeroLeadActive(sessionId, active) {
 	var next = Boolean(active);
@@ -1694,7 +1717,8 @@ function importFolderForSession(opts) {
 		return k;
 	};
 	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
-	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") {
+	var desktopPicker = typeof globalThis !== "undefined" ? globalThis.__DSH_DIRECTORY_PICKER__ : null;
+	if (!(desktopPicker && typeof desktopPicker.pick === "function" || uiWorkspace && typeof uiWorkspace.pickDirectory === "function")) {
 		var noPicker = {
 			ok: false,
 			code: "no-picker",
@@ -1733,12 +1757,61 @@ function importFolderForSession(opts) {
 		});
 		return Promise.resolve(wsErr);
 	}
-	return Promise.resolve().then(function() {
-		return uiWorkspace.pickDirectory();
-	}).then(
-		/** @returns {Promise<any>} */
-		function(picked) {
-			if (!picked || typeof picked !== "string" || picked.trim() === "") return Promise.resolve({
+	var curState = sessionId ? intakeBySession[sessionId] : null;
+	if (curState && (curState.status === "picking" || curState.status === "importing")) return Promise.resolve({
+		ok: false,
+		busy: true
+	});
+	var pickKey = sessionId || "__global__";
+	var seq = pickSeqBySession[pickKey] = (pickSeqBySession[pickKey] || 0) + 1;
+	if (pickTimers[pickKey]) {
+		clearTimeout(pickTimers[pickKey]);
+		delete pickTimers[pickKey];
+	}
+	var timeoutMs = opts && typeof opts.pickTimeoutMs === "number" && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 1e4;
+	var gen = hostDefaultGeneration.value;
+	setSessionState(sessionId, { status: "picking" });
+	return new Promise(function(resolve) {
+		var done = false;
+		var pickFinished = false;
+		var isCurrentPick = function() {
+			return gen === hostDefaultGeneration.value && pickSeqBySession[pickKey] === seq;
+		};
+		var clearTimer = function() {
+			if (isCurrentPick() && pickTimers[pickKey]) {
+				clearTimeout(pickTimers[pickKey]);
+				delete pickTimers[pickKey];
+			}
+		};
+		var finish = function(nextState, payload) {
+			if (done) return;
+			done = true;
+			clearTimer();
+			if (isCurrentPick() && nextState !== void 0) setSessionState(sessionId, nextState);
+			resolve(payload);
+		};
+		pickTimers[pickKey] = setTimeout(function() {
+			if (pickFinished || done || !isCurrentPick()) return;
+			var msg = tr(t, "intake.err.noPicker");
+			finish({
+				status: "error",
+				errorCode: "no-picker",
+				errorMessage: msg
+			}, {
+				ok: false,
+				code: "no-picker",
+				error: msg
+			});
+		}, timeoutMs);
+		if (pickTimers[pickKey] && typeof pickTimers[pickKey].unref === "function") pickTimers[pickKey].unref();
+		pickDirectoryFromHost(ctx).then(function(picked) {
+			if (done || !isCurrentPick()) return resolve({
+				ok: false,
+				cancelled: true
+			});
+			pickFinished = true;
+			clearTimer();
+			if (!picked || typeof picked !== "string" || picked.trim() === "") return finish(null, {
 				ok: false,
 				cancelled: true
 			});
@@ -1749,12 +1822,11 @@ function importFolderForSession(opts) {
 					code: "no-fetch",
 					error: "fetch is unavailable"
 				};
-				setSessionState(sessionId, {
+				return finish({
 					status: "error",
 					errorCode: "no-fetch",
 					errorMessage: noFetch.error
-				});
-				return Promise.resolve(noFetch);
+				}, noFetch);
 			}
 			return fetch("/bizsim/intake/import", {
 				method: "POST",
@@ -1785,42 +1857,46 @@ function importFolderForSession(opts) {
 				if (!res.ok) {
 					var code = res.data && res.data.code || "ingest-failed";
 					var message = res.data && res.data.error || "HTTP " + res.status;
-					setSessionState(sessionId, {
+					return finish({
 						status: "error",
 						errorCode: code,
 						errorMessage: message
-					});
-					return {
+					}, {
 						ok: false,
 						code,
 						error: message
-					};
+					});
 				}
 				var data = res.data || {};
-				setSessionState(sessionId, {
+				finish({
 					status: "ready",
+					result: data
+				}, {
+					ok: true,
 					result: data
 				});
 				var manifestRel = typeof data.manifestRel === "string" ? data.manifestRel : "";
-				if (manifestRel && inputActions) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
-				return {
-					ok: true,
-					result: data
-				};
+				if (manifestRel && inputActions && isCurrentPick()) insertReferenceIntoComposer(inputActions, tr(t, "intake.importRefPrefix") + " " + manifestRel + "\n");
 			});
-		}
-	).catch(function(err) {
-		var msg = err && err.message ? err.message : String(err);
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "network",
-			errorMessage: msg
+		}).catch(function(err) {
+			if (done || !isCurrentPick()) return resolve({
+				ok: false,
+				cancelled: true
+			});
+			pickFinished = true;
+			clearTimer();
+			var code = err && err.code === "no-picker" ? "no-picker" : "network";
+			var msg = code === "no-picker" ? tr(t, "intake.err.noPicker") : err && err.message ? err.message : String(err);
+			finish({
+				status: "error",
+				errorCode: code,
+				errorMessage: msg
+			}, {
+				ok: false,
+				code,
+				error: msg
+			});
 		});
-		return {
-			ok: false,
-			code: "network",
-			error: msg
-		};
 	});
 }
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
@@ -1857,7 +1933,8 @@ function ImportFolderEntry(props) {
 		if ((props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) !== "lead") return null;
 	}
 	if (typeof props.onImportFolder !== "function") return null;
-	var busy = Boolean(intake && intake.status === "importing");
+	var isPicking = Boolean(intake && intake.status === "picking");
+	var busy = Boolean(intake && (isPicking || intake.status === "importing"));
 	return React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
@@ -1866,13 +1943,14 @@ function ImportFolderEntry(props) {
 		title: tr(t, "intake.importFolder"),
 		"aria-label": tr(t, "intake.importFolder"),
 		onClick: function() {
+			if (busy) return;
 			props.onImportFolder({
 				sessionId: sid,
 				workspace: cwd,
 				inputActions: props.inputActions
 			});
 		}
-	}, dshIcon("IconFolderOpenOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, busy ? "intake.importing" : "intake.importFolderShort")));
+	}, dshIcon("IconFolderOpenOutlineRegular", { size: 14 }) || null, React.createElement("span", null, tr(t, isPicking ? "cases.picking" : busy ? "intake.importing" : "intake.importFolderShort")));
 }
 
 //#endregion
@@ -1965,6 +2043,27 @@ function confidenceDisplay(raw) {
 		spaced: raw + " / 5",
 		level: raw >= 4 ? "high" : raw >= 2 ? "medium" : "low"
 	};
+}
+function pickDirectoryFromHost(ctx) {
+	var desktopPicker = typeof globalThis !== "undefined" ? globalThis.__DSH_DIRECTORY_PICKER__ : null;
+	if (desktopPicker && typeof desktopPicker.pick === "function") try {
+		return Promise.resolve(desktopPicker.pick());
+	} catch (e) {
+		return Promise.reject(e);
+	}
+	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
+	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") return Promise.reject(Object.assign(/* @__PURE__ */ new Error("directory picker is unavailable"), { code: "no-picker" }));
+	var pickedPromise;
+	try {
+		pickedPromise = Promise.resolve(uiWorkspace.pickDirectory());
+	} catch (syncErr) {
+		pickedPromise = Promise.reject(syncErr);
+	}
+	return pickedPromise.catch(function(err) {
+		var msg = err && err.message ? String(err.message) : String(err || "");
+		if (err && err.code === "directory-picker/unavailable" || /directory-picker\/unavailable|needs the native capability|serves\s+"browse"/i.test(msg)) throw Object.assign(new Error(msg || "directory picker is unavailable"), { code: "no-picker" });
+		throw err;
+	});
 }
 function projectionState(view) {
 	if (!view) return { kind: "empty" };
@@ -2115,6 +2214,7 @@ function settingsEntry(workspace) {
 		saving: false,
 		saved: false,
 		saveError: null,
+		failedDraft: null,
 		listeners: [],
 		started: false,
 		localeSyncing: false,
@@ -2140,6 +2240,7 @@ function settingsSnapshot(current) {
 		saving: current.saving,
 		saved: current.saved,
 		saveError: current.saveError,
+		failedDraft: current.failedDraft,
 		localeError: current.localeError
 	};
 }
@@ -2204,6 +2305,7 @@ function loadSettings(workspace) {
 		current.unavailable = data && !data.settings && data.code === "dsh-default-workspace" ? data.code : null;
 		current.saved = false;
 		current.saveError = null;
+		current.failedDraft = null;
 		current.retryCount = 0;
 		clearReadRetry(current);
 		notifySettings(current);
@@ -2229,6 +2331,7 @@ function saveSettings(workspace, next) {
 	current.saving = true;
 	current.saved = false;
 	current.saveError = null;
+	current.failedDraft = null;
 	notifySettings(current);
 	var request = function() {
 		if (generation !== settingsGeneration.value) return null;
@@ -2250,11 +2353,14 @@ function saveSettings(workspace, next) {
 			current.saving = false;
 			current.saved = true;
 			current.saveError = null;
+			current.failedDraft = null;
 			notifySettings(current);
 			return current.settings;
 		}).catch(function(error) {
 			if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
 			current.saving = false;
+			current.settings = current.persisted;
+			current.failedDraft = next;
 			current.saveError = error.message;
 			notifySettings(current);
 			if (current.localeWanted && (!next || next.locale !== current.localeWanted)) scheduleLocaleRetry(current, current.localeWanted);
@@ -2304,6 +2410,7 @@ function updateSettings(workspace, next) {
 	if (!current) return;
 	current.settings = next;
 	current.saved = false;
+	current.failedDraft = null;
 	notifySettings(current);
 }
 function subscribeSettings(workspace, listener) {
@@ -2333,43 +2440,29 @@ function subscribeSettings(workspace, listener) {
 		}
 	};
 }
-function useSettings(workspace) {
-	var state = React.useState({
-		loading: Boolean(workspace),
+function useSettingsBlankView(loading, err) {
+	return {
+		loading,
 		settings: null,
-		error: null,
+		error: err,
 		unavailable: null,
 		saving: false,
 		saved: false,
 		saveError: null,
+		failedDraft: null,
 		localeError: null
-	});
+	};
+}
+function useSettings(workspace) {
+	var state = React.useState(useSettingsBlankView(Boolean(workspace), null));
 	var view = state[0];
 	var setView = state[1];
 	React.useEffect(function() {
 		if (!workspace) {
-			setView({
-				loading: false,
-				settings: null,
-				error: "no-workspace",
-				unavailable: null,
-				saving: false,
-				saved: false,
-				saveError: null,
-				localeError: null
-			});
+			setView(useSettingsBlankView(false, "no-workspace"));
 			return;
 		}
-		setView({
-			loading: true,
-			settings: null,
-			error: null,
-			unavailable: null,
-			saving: false,
-			saved: false,
-			saveError: null,
-			localeError: null
-		});
+		setView(useSettingsBlankView(true, null));
 		return subscribeSettings(workspace, function(next) {
 			setView(next);
 		});
@@ -2515,10 +2608,11 @@ function useLocaleValue(getter, subscribe) {
 function resetSettings() {
 	bump(settingsGeneration);
 	Object.keys(settingsCache).forEach(function(key) {
-		var current = settingsCache[key];
-		if (!current) return;
-		clearReadRetry(current);
-		clearLocaleRetry(current);
+		var cur = settingsCache[key];
+		if (cur) {
+			clearReadRetry(cur);
+			clearLocaleRetry(cur);
+		}
 	});
 	settingsCache = {};
 	resetDefaultWorkspaceName();
@@ -2570,7 +2664,7 @@ function renderCueBanner(props) {
 	var sid = props.sid;
 	var isDefaultWs = props.isDefaultWs;
 	var defaultWsName = props.defaultWsName;
-	if (intake && intake.status === "importing") return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, "intake.importing")));
+	if (intake && (intake.status === "picking" || intake.status === "importing")) return React.createElement("div", { className: "bsim-intake-cue" }, React.createElement("span", null, tr(t, intake.status === "picking" ? "cases.picking" : "intake.importing")));
 	if (intake && intake.status === "error") {
 		var errKey = intakeErrorKey(intake.errorCode);
 		var msg = errKey === "intake.err.generic" ? fill(tr(t, errKey), { detail: intake.errorMessage || "" }) : tr(t, errKey);
@@ -2708,17 +2802,23 @@ function QuickstartDock(props) {
 	return React.createElement("section", {
 		className: showEmptyGuide ? "bsim-intake-strip" : "bsim-intake-strip bsim-intake-strip--cue-only",
 		"aria-label": tr(t, "intake.title")
-	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-row" }, React.createElement("div", { className: "bsim-intake-formats" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.singleHint")), typeof props.onImportFolder === "function" ? React.createElement("span", null, tr(t, "intake.folderHint")) : null, typeof props.onImportFolder === "function" ? React.createElement(DshButton, {
-		variant: "outline",
-		size: "sm",
-		onClick: function() {
-			props.onImportFolder({
-				sessionId: sid,
-				workspace: cwd,
-				inputActions: props.inputActions
-			});
-		}
-	}, dshIcon("IconFolderOpenOutlineRegular", { size: 13 }) || null, tr(t, "intake.importFolder")) : null), React.createElement(DshButton, {
+	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-row" }, React.createElement("div", { className: "bsim-intake-formats" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.singleHint")), typeof props.onImportFolder === "function" ? React.createElement("span", null, tr(t, "intake.folderHint")) : null, typeof props.onImportFolder === "function" ? function() {
+		var isPicking = Boolean(intake && intake.status === "picking");
+		var importBusy = Boolean(intake && (isPicking || intake.status === "importing"));
+		return React.createElement(DshButton, {
+			variant: "outline",
+			size: "sm",
+			disabled: importBusy,
+			onClick: function() {
+				if (importBusy) return;
+				props.onImportFolder({
+					sessionId: sid,
+					workspace: cwd,
+					inputActions: props.inputActions
+				});
+			}
+		}, dshIcon("IconFolderOpenOutlineRegular", { size: 13 }) || null, tr(t, isPicking ? "cases.picking" : importBusy ? "intake.importing" : "intake.importFolder"));
+	}() : null), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		"aria-label": tr(t, "quickstart.dismiss"),
@@ -2862,34 +2962,44 @@ function registerCommands(ctx, commandUi, t) {
 		if (typeof regPace === "function") regPace();
 	};
 }
+function desiredWatchTargets(entry, dir) {
+	var runPath = entry && entry.data && entry.data.run && typeof entry.data.run.path === "string" ? entry.data.run.path.trim() : "";
+	if (!runPath) return dir ? [dir] : [];
+	return [
+		runPath,
+		runPath + "/assessment",
+		runPath + "/basis",
+		runPath + "/scenarios",
+		runPath + "/deliverables",
+		runPath + "/panel"
+	];
+}
 function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
 	var wf = workspaceFiles || remote && remote.workspaceFiles;
 	if (!remote || typeof remote.$stream !== "function" || !wf || typeof wf.changes !== "function") return;
 	var streamsByKey = {};
-	var attach = function(key) {
-		if (!key || !/^session:/.test(key) || streamsByKey[key]) return;
-		var sid = key.slice(8);
-		var sessions = getService(scope, "sessions") || ctx && ctx.sessions;
-		var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-		var rec = snap && snap.byId ? snap.byId[sid] : null;
-		var dir = rec && rec.cwd;
-		if (!dir) return;
+	var openWatch = function(key, sid, targetPath) {
+		var map = streamsByKey[key] || (streamsByKey[key] = {});
+		if (map[targetPath]) return;
 		try {
 			var stream = remote.$stream({
-				name: "bizsim:" + dir,
+				name: "bizsim:" + targetPath,
 				open: function(lifetime) {
-					return wf.changes(sid, dir, lifetime);
+					return wf.changes(sid, targetPath, lifetime);
 				},
 				ended: function() {
 					return /* @__PURE__ */ new Error("bizsim watch ended");
 				}
 			});
-			streamsByKey[key] = stream;
+			map[targetPath] = stream;
 			Promise.resolve().then(async function() {
 				for await (var item of stream) {
-					if (!streamsByKey[key]) break;
+					if (!streamsByKey[key] || streamsByKey[key][targetPath] !== stream) break;
 					if (item && item.value && item.value.kind === "ready" && typeof item.accept === "function") item.accept();
-					if (item && item.value && item.value.kind === "change") refreshProjection(key);
+					if (item && item.value && item.value.kind === "change") {
+						refreshProjection(key);
+						attach(key);
+					}
 				}
 			}).catch(function(err) {
 				warnOptional("workspaceFiles stream", err);
@@ -2898,11 +3008,30 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
 			warnOptional("workspaceFiles watch", err);
 		}
 	};
+	var attach = function(key) {
+		if (!key || !/^session:/.test(key)) return;
+		var sid = key.slice(8);
+		var dir = sessionCwdOf(ctx, sid) || sessionCwdOf(scope, sid);
+		var targets = desiredWatchTargets(store[key], dir);
+		var map = streamsByKey[key];
+		if (map) Object.keys(map).forEach(function(existing) {
+			if (targets.indexOf(existing) < 0) {
+				var old = map[existing];
+				delete map[existing];
+				if (old && typeof old.dispose === "function") old.dispose();
+			}
+		});
+		targets.forEach(function(targetPath) {
+			openWatch(key, sid, targetPath);
+		});
+	};
 	var detach = function(key) {
-		var stream = streamsByKey[key];
-		if (!stream) return;
+		var map = streamsByKey[key];
+		if (!map) return;
 		delete streamsByKey[key];
-		if (typeof stream.dispose === "function") stream.dispose();
+		Object.keys(map).forEach(function(p) {
+			if (map[p] && typeof map[p].dispose === "function") map[p].dispose();
+		});
 	};
 	Object.keys(store).forEach(function(key) {
 		var current = store[key];
@@ -2912,8 +3041,13 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
 		if (active) attach(key);
 		else detach(key);
 	});
+	var unsubData = onStoreData(function(key) {
+		var current = store[key];
+		if (current && (current.started || current.listeners.length > 0)) attach(key);
+	});
 	return function() {
 		unsubStore();
+		unsubData();
 		Object.keys(streamsByKey).forEach(detach);
 	};
 }
@@ -3492,12 +3626,10 @@ function openCase(ctx, workspaceId, runPath, options) {
 * A cancel is a no-op: no workspace, no session, no write.
 */
 function chooseProject(ctx) {
-	var uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
 	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
-	if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== "function") return Promise.reject(/* @__PURE__ */ new Error("directory picker is unavailable"));
-	if (!workspaces || typeof workspaces.create !== "function") return Promise.reject(/* @__PURE__ */ new Error("workspaces.create is unavailable"));
-	return Promise.resolve(uiWorkspace.pickDirectory()).then(function(picked) {
+	return pickDirectoryFromHost(ctx).then(function(picked) {
 		if (!picked) return null;
+		if (!workspaces || typeof workspaces.create !== "function") throw new Error("workspaces.create is unavailable");
 		return workspaces.create({ path: picked }).then(function(workspace) {
 			if (!(workspace && (workspace.workspaceId || workspace.id))) throw new Error("workspace id is unavailable");
 			return picked;
@@ -3629,12 +3761,13 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 	]);
 }
 function callSummaryTag(t, p) {
+	var state = p && p.readiness && p.readiness.state ? p.readiness.state : "not_ready";
+	var canShowCall = !(p && p.legacy) && (state === "ready" || state === "ready_with_gaps");
 	var call = p && p.brief && p.brief.call ? p.brief.call : null;
-	if (call && call.recommendation) return {
+	if (canShowCall && call && call.recommendation) return {
 		label: tr(t, "recommendation." + call.recommendation, call.recommendation),
 		tone: toneForRecommendation(call.recommendation)
 	};
-	var state = p && p.readiness && p.readiness.state ? p.readiness.state : "not_ready";
 	return {
 		label: tr(t, "readiness." + state, state),
 		tone: toneForReadiness(state)
@@ -6017,9 +6150,11 @@ function settingsEntryLabel(t, view) {
 	if (!view.settings) return base;
 	if (view.localeError) return tr(t, "settings.entryLocaleLost", base);
 	if (view.saveError) return base;
-	var pace = view.settings.pace;
+	var persisted = view.persisted !== void 0 ? view.persisted : view.settings;
+	if (!persisted) return base;
+	var pace = persisted.pace;
 	if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
-	if (pace === "custom" && String(view.settings.pace_text || "").trim() === "") {
+	if (pace === "custom" && String(persisted.pace_text || "").trim() === "") {
 		var persistedPace = view.persisted && view.persisted.pace;
 		var persistedText = view.persisted ? String(view.persisted.pace_text || "").trim() : "";
 		pace = SETTINGS_PACE_VALUES.indexOf(persistedPace) >= 0 && !(persistedPace === "custom" && persistedText === "") ? persistedPace : "auto";
@@ -6058,12 +6193,18 @@ function SettingsGroup(props) {
 	});
 	var custom = current === "custom" ? React.createElement(DshInput, {
 		type: "text",
-		className: "bsim-input",
 		value: text,
 		"aria-invalid": invalid,
 		placeholder: tr(t, "settings.customPlaceholder"),
 		onChange: function(event) {
 			props.change(field + "_text", event.target.value, true);
+		},
+		onKeyDown: function(event) {
+			var rawVal = event && event.target && typeof event.target.value === "string" ? event.target.value : text;
+			if (event && event.key === "Enter" && String(rawVal || "").trim() !== "") {
+				if (typeof event.preventDefault === "function") event.preventDefault();
+				props.save(rawVal);
+			}
 		},
 		onBlur: function() {
 			if (String(text).trim() !== "") props.save();
@@ -6132,7 +6273,22 @@ function SettingsTab(props) {
 		onClick: switchToDefault
 	}, switching.busy ? tr(t, "settings.switchingWorkspace") : fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }))) : null, switching.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switching.error) : null);
 	else if (view.loading && !settings) body = React.createElement("p", { className: "bsim-note" }, tr(t, "common.loading"));
-	else if (view.error) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.error"));
+	else if (view.error) body = React.createElement("div", {
+		className: "bsim-state bsim-state--error",
+		style: {
+			display: "flex",
+			alignItems: "center",
+			gap: 8,
+			flexWrap: "wrap"
+		}
+	}, React.createElement("span", null, tr(t, "settings.error")), React.createElement(DshButton, {
+		type: "button",
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			loadSettings(workspace);
+		}
+	}, tr(t, "settings.retry")));
 	else if (!settings) body = React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.entryUnread", tr(t, "settings.entry")));
 	else body = React.createElement("div", { className: "bsim-form" }, React.createElement(SettingsGroup, {
 		t,
@@ -6146,8 +6302,8 @@ function SettingsTab(props) {
 		],
 		settings,
 		change,
-		save: function() {
-			save(settings);
+		save: function(paceText) {
+			save(paceText !== void 0 ? Object.assign({}, settings, { pace_text: paceText }) : settings);
 		}
 	}), React.createElement(SettingsGroup, {
 		t,
@@ -6162,8 +6318,8 @@ function SettingsTab(props) {
 		],
 		settings,
 		change,
-		save: function() {
-			save(settings);
+		save: function(evText) {
+			save(evText !== void 0 ? Object.assign({}, settings, { evidence_text: evText }) : settings);
 		}
 	}), React.createElement(SettingsGroup, {
 		t,
@@ -6177,10 +6333,25 @@ function SettingsTab(props) {
 		],
 		settings,
 		change,
-		save: function() {
-			save(settings);
+		save: function(outText) {
+			save(outText !== void 0 ? Object.assign({}, settings, { output_text: outText }) : settings);
 		}
-	}), React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saveError ? tr(t, "settings.saveFailed") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
+	}), view.saveError ? React.createElement("div", {
+		className: "bsim-state bsim-state--error",
+		style: {
+			display: "flex",
+			alignItems: "center",
+			gap: 8,
+			flexWrap: "wrap"
+		}
+	}, React.createElement("span", null, tr(t, "settings.saveFailed")), React.createElement(DshButton, {
+		type: "button",
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			save(view.failedDraft || settings);
+		}
+	}, tr(t, "settings.retry"))) : React.createElement("p", { className: "bsim-note" }, view.saving ? tr(t, "settings.saving") : view.saved ? tr(t, "settings.saved") : ""), React.createElement("p", { className: "bsim-note" }, tr(t, "settings.note")));
 	var localeProblem = view.localeError ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.localeUnrecorded")) : null;
 	var content = React.createElement("div", null, React.createElement("p", { className: "bsim-note" }, tr(t, "settings.subtitle")), localeProblem, body);
 	if (props.embedded) return React.createElement("div", { className: "bsim-embedded" }, content);
@@ -6814,7 +6985,8 @@ var ZH_INTAKE = {
 	"studio.partialError": "部分工作台数据校验失败：",
 	"md.code.copy": "复制代码",
 	"md.code.copied": "已复制",
-	"md.footnotes": "脚注"
+	"md.footnotes": "脚注",
+	"settings.retry": "重试"
 };
 
 //#endregion
@@ -7261,7 +7433,8 @@ var EN_INTAKE = {
 	"studio.partialError": "Some studio artifacts failed validation: ",
 	"md.code.copy": "Copy code",
 	"md.code.copied": "Copied",
-	"md.footnotes": "Footnotes"
+	"md.footnotes": "Footnotes",
+	"settings.retry": "Retry"
 };
 
 //#endregion

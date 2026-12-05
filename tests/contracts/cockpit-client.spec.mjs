@@ -3653,3 +3653,85 @@ test('BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footn
     runtime.dispose();
   }
 });
+
+test('BUG-555: watchWorkspaceFiles watches bound runPath artifact targets rather than shallow workspace root depth-0', async () => {
+  const { hooksRuntime, settle } = await import('../helpers/client-hooks.mjs');
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { mountEnhancements } = await import('../../packages/bizsim-pack/src/client/enhancements.mjs');
+  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
+  resetStore();
+  const runtime = hooksRuntime();
+  const watchedPaths = [];
+  const pushByPath = {};
+  const prevFetch = globalThis.fetch;
+  let projFetches = 0;
+  globalThis.fetch = async () => {
+    projFetches += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'case-watch', path: '/ws/runs/case-watch', phase: 'simulated' },
+        readiness: { state: 'ready' },
+        brief: { call: { recommendation: 'go', confidence: 'high' }, crux: [], gaps: [], ask: { question: 'Q', options: [] } },
+        ask: { hitl: null },
+        errors: [],
+      }),
+    };
+  };
+  let cleanup;
+  try {
+    createClient(runtime.React, null);
+    const services = {
+      sessions: { list: { getSnapshot: () => ({ byId: { 's-555': { cwd: '/ws' } } }) } },
+      remote: {
+        $stream: (spec) => {
+          const targetPath = spec && spec.name ? String(spec.name).replace(/^bizsim:/, '') : '';
+          watchedPaths.push(targetPath);
+          let resolveNext;
+          let closed = false;
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield { value: { kind: 'ready' }, accept: () => {} };
+              while (!closed) {
+                const next = await new Promise((r) => {
+                  resolveNext = r;
+                  pushByPath[targetPath] = () => r({ value: { kind: 'change' } });
+                });
+                if (!next || closed) break;
+                yield next;
+              }
+            },
+            dispose: () => { closed = true; if (resolveNext) resolveNext(null); },
+          };
+        },
+        workspaceFiles: { changes: () => ({}) },
+      },
+    };
+    cleanup = mountEnhancements({
+      get: (k) => services[k],
+      sessions: services.sessions,
+      inject: (deps, fn) => {
+        if (deps.includes('remote') || deps.includes('remote.workspaceFiles')) {
+          fn({ get: (k) => services[k], effect: (cb) => cb(), on: () => () => {} });
+        }
+      },
+      effect: (cb) => cb(),
+    }, (k) => k);
+    await settle(runtime, CaseProgressDock, { sessionId: 's-555', cwd: '/ws', t: (k) => k });
+    assert.ok(
+      watchedPaths.some((p) => p === '/ws/runs/case-watch' || p === '/ws/runs/case-watch/state.json'),
+      `watchWorkspaceFiles must watch bound runPath depth-0 target, got: ${JSON.stringify(watchedPaths)}`,
+    );
+    const runTarget = watchedPaths.find((p) => p.startsWith('/ws/runs/case-watch'));
+    const before = projFetches;
+    pushByPath[runTarget]();
+    for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
+    assert.ok(projFetches > before, 'runPath change event triggers projection refresh');
+  } finally {
+    if (typeof cleanup === 'function') cleanup();
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

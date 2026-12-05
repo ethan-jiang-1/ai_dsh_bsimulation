@@ -42,4 +42,5 @@ export var ZH_INTAKE = {
   'md.code.copy': '复制代码',
   'md.code.copied': '已复制',
   'md.footnotes': '脚注',
+  'settings.retry': '重试',
 };

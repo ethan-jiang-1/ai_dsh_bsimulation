@@ -439,7 +439,7 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 71
+      "tests": 72
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -455,11 +455,11 @@
     },
     "tests/contracts/cockpit-intake-concierge.spec.mjs": {
       "lane": "spec",
-      "tests": 19
+      "tests": 21
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 31
+      "tests": 34
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -471,7 +471,7 @@
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 11
     },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",

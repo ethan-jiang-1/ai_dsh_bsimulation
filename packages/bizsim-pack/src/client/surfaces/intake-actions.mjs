@@ -4,6 +4,7 @@
 import { React } from '../react.mjs';
 import { bump, createGeneration } from '../async-guard.mjs';
 import { DshButton, dshIcon } from '../dsh-primitives.mjs';
+import { pickDirectoryFromHost } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
 
@@ -17,6 +18,8 @@ var hostDefaultPending = null;
 var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
+var pickSeqBySession = {};
+var pickTimers = {};
 
 function notifyIntake() {
   var list = intakeListeners.slice();
@@ -44,6 +47,9 @@ export function resetIntakeState() {
   hostDefaultPending = null;
   hostDefaultListeners = [];
   optionalRemote = null;
+  Object.keys(pickTimers).forEach(function (k) { clearTimeout(pickTimers[k]); });
+  pickTimers = {};
+  pickSeqBySession = {};
 }
 
 export function setHeroLeadActive(sessionId, active) {
@@ -222,7 +228,9 @@ export function importFolderForSession(opts) {
   var t = (opts && opts.t) || function (k) { return k; };
 
   var uiWorkspace = ctx && (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace);
-  if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
+  var desktopPicker = typeof globalThis !== 'undefined' ? /** @type {any} */ (globalThis).__DSH_DIRECTORY_PICKER__ : null;
+  var hasPicker = (desktopPicker && typeof desktopPicker.pick === 'function') || (uiWorkspace && typeof uiWorkspace.pickDirectory === 'function');
+  if (!hasPicker) {
     var noPicker = { ok: false, code: 'no-picker', error: tr(t, 'intake.err.noPicker') };
     setSessionState(sessionId, { status: 'error', errorCode: 'no-picker', errorMessage: noPicker.error });
     return Promise.resolve(noPicker);
@@ -237,17 +245,48 @@ export function importFolderForSession(opts) {
     setSessionState(sessionId, { status: 'error', errorCode: 'dsh-default-workspace', errorMessage: wsErr.error });
     return Promise.resolve(wsErr);
   }
-  return Promise.resolve()
-    .then(function () { return uiWorkspace.pickDirectory(); })
-    .then(/** @returns {Promise<any>} */ function (picked) {
+  var curState = sessionId ? intakeBySession[sessionId] : null;
+  if (curState && (curState.status === 'picking' || curState.status === 'importing')) {
+    return Promise.resolve({ ok: false, busy: true });
+  }
+  var pickKey = sessionId || '__global__';
+  var seq = (pickSeqBySession[pickKey] = (pickSeqBySession[pickKey] || 0) + 1);
+  if (pickTimers[pickKey]) { clearTimeout(pickTimers[pickKey]); delete pickTimers[pickKey]; }
+  var timeoutMs = opts && typeof opts.pickTimeoutMs === 'number' && opts.pickTimeoutMs > 0 ? opts.pickTimeoutMs : 10000;
+  var gen = hostDefaultGeneration.value;
+  setSessionState(sessionId, { status: 'picking' });
+
+  return new Promise(function (resolve) {
+    var done = false;
+    var pickFinished = false;
+    var isCurrentPick = function () { return gen === hostDefaultGeneration.value && pickSeqBySession[pickKey] === seq; };
+    var clearTimer = function () {
+      if (isCurrentPick() && pickTimers[pickKey]) { clearTimeout(pickTimers[pickKey]); delete pickTimers[pickKey]; }
+    };
+    var finish = function (nextState, payload) {
+      if (done) return;
+      done = true;
+      clearTimer();
+      if (isCurrentPick() && nextState !== undefined) setSessionState(sessionId, nextState);
+      resolve(payload);
+    };
+    pickTimers[pickKey] = setTimeout(function () {
+      if (pickFinished || done || !isCurrentPick()) return;
+      var msg = tr(t, 'intake.err.noPicker');
+      finish({ status: 'error', errorCode: 'no-picker', errorMessage: msg }, { ok: false, code: 'no-picker', error: msg });
+    }, timeoutMs);
+    if (pickTimers[pickKey] && typeof pickTimers[pickKey].unref === 'function') pickTimers[pickKey].unref();
+    pickDirectoryFromHost(ctx).then(function (picked) {
+      if (done || !isCurrentPick()) return resolve({ ok: false, cancelled: true });
+      pickFinished = true;
+      clearTimer();
       if (!picked || typeof picked !== 'string' || picked.trim() === '') {
-        return Promise.resolve({ ok: false, cancelled: true });
+        return finish(null, { ok: false, cancelled: true });
       }
       setSessionState(sessionId, { status: 'importing' });
       if (typeof fetch !== 'function') {
         var noFetch = { ok: false, code: 'no-fetch', error: 'fetch is unavailable' };
-        setSessionState(sessionId, { status: 'error', errorCode: 'no-fetch', errorMessage: noFetch.error });
-        return Promise.resolve(noFetch);
+        return finish({ status: 'error', errorCode: 'no-fetch', errorMessage: noFetch.error }, noFetch);
       }
       return fetch('/bizsim/intake/import', {
         method: 'POST',
@@ -266,24 +305,25 @@ export function importFolderForSession(opts) {
           if (!res.ok) {
             var code = (res.data && res.data.code) || 'ingest-failed';
             var message = (res.data && res.data.error) || ('HTTP ' + res.status);
-            setSessionState(sessionId, { status: 'error', errorCode: code, errorMessage: message });
-            return { ok: false, code: code, error: message };
+            return finish({ status: 'error', errorCode: code, errorMessage: message }, { ok: false, code: code, error: message });
           }
           var data = res.data || {};
-          setSessionState(sessionId, { status: 'ready', result: data });
+          finish({ status: 'ready', result: data }, { ok: true, result: data });
           var manifestRel = typeof data.manifestRel === 'string' ? data.manifestRel : '';
-          if (manifestRel && inputActions) {
+          if (manifestRel && inputActions && isCurrentPick()) {
             var refLine = tr(t, 'intake.importRefPrefix') + ' ' + manifestRel + '\n';
             insertReferenceIntoComposer(inputActions, refLine);
           }
-          return { ok: true, result: data };
         });
-    })
-    .catch(function (err) {
-      var msg = err && err.message ? err.message : String(err);
-      setSessionState(sessionId, { status: 'error', errorCode: 'network', errorMessage: msg });
-      return { ok: false, code: 'network', error: msg };
+    }).catch(function (err) {
+      if (done || !isCurrentPick()) return resolve({ ok: false, cancelled: true });
+      pickFinished = true;
+      clearTimer();
+      var code = err && err.code === 'no-picker' ? 'no-picker' : 'network';
+      var msg = code === 'no-picker' ? tr(t, 'intake.err.noPicker') : (err && err.message ? err.message : String(err));
+      finish({ status: 'error', errorCode: code, errorMessage: msg }, { ok: false, code: code, error: msg });
     });
+  });
 }
 
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
@@ -323,7 +363,8 @@ export function ImportFolderEntry(props) {
   }
   if (typeof props.onImportFolder !== 'function') return null;
 
-  var busy = Boolean(intake && intake.status === 'importing');
+  var isPicking = Boolean(intake && intake.status === 'picking');
+  var busy = Boolean(intake && (isPicking || intake.status === 'importing'));
   return React.createElement(DshButton, {
     variant: 'ghost',
     size: 'sm',
@@ -332,6 +373,7 @@ export function ImportFolderEntry(props) {
     title: tr(t, 'intake.importFolder'),
     'aria-label': tr(t, 'intake.importFolder'),
     onClick: function () {
+      if (busy) return;
       props.onImportFolder({
         sessionId: sid,
         workspace: cwd,
@@ -340,5 +382,5 @@ export function ImportFolderEntry(props) {
     },
   },
   dshIcon('IconFolderOpenOutlineRegular', { size: 14 }) || null,
-  React.createElement('span', null, tr(t, busy ? 'intake.importing' : 'intake.importFolderShort')));
+  React.createElement('span', null, tr(t, isPicking ? 'cases.picking' : busy ? 'intake.importing' : 'intake.importFolderShort')));
 }

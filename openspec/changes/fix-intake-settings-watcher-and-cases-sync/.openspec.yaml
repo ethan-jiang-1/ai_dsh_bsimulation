@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-05
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+  - "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+  - "cockpit/projection::Run settings validate, serialize, persist per workspace, and resolve to posture"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+x-schema-rev: 4

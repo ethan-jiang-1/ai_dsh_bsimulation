@@ -12,9 +12,11 @@ export const MAX_CASE_PATHS = 50;
 function briefMetaOf(runDir) {
   try {
     const status = briefStatus(runDir);
+    const readyState = status.readiness.state;
+    const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps';
     return {
-      ready: status.readiness.state,
-      recommendation: status.brief?.call?.recommendation ?? null,
+      ready: readyState,
+      recommendation: canRecommend ? (status.brief?.call?.recommendation ?? null) : null,
     };
   } catch (error) {
     if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'

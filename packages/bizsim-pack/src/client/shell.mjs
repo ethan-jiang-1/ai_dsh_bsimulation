@@ -190,7 +190,7 @@ export var SHELL = {
       '.bsim-choice-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-primary); }',
       '.bsim-choice-hint { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary); }',
       '.bsim-choice-check { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-state-business-primary); }',
-      '.bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }',
+      '.bsim-field input.bsim-input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 8px; }',
       '.bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }',
       '.bsim-field textarea { min-height: 140px; resize: vertical; }',
       '.bsim-form-actions { display: flex; justify-content: flex-end; }',

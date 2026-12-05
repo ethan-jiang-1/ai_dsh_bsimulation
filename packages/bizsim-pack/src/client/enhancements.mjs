@@ -4,7 +4,7 @@ import { React } from './react.mjs';
 import { CASES_ID, KIND } from './constants.mjs';
 import { BizSimMark, openCockpitTab } from './helpers.mjs';
 import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
-import { onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
+import { onStoreData, onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
 import { isDshDefaultWorkspacePath } from './surfaces/intake-actions.mjs';
 import { setOptionalRemote } from './surfaces/quickstart.mjs';
 import { tr } from './style.mjs';
@@ -99,43 +99,75 @@ function registerCommands(ctx, commandUi, t) {
   };
 }
 
+function desiredWatchTargets(entry, dir) {
+  var runPath = entry && entry.data && entry.data.run && typeof entry.data.run.path === 'string'
+    ? entry.data.run.path.trim()
+    : '';
+  if (!runPath) return dir ? [dir] : [];
+  return [
+    runPath,
+    runPath + '/assessment',
+    runPath + '/basis',
+    runPath + '/scenarios',
+    runPath + '/deliverables',
+    runPath + '/panel',
+  ];
+}
+
 function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
   var wf = workspaceFiles || (remote && remote.workspaceFiles);
   if (!remote || typeof remote.$stream !== 'function' || !wf || typeof wf.changes !== 'function') {
     return undefined;
   }
   var streamsByKey = {};
-  var attach = function (key) {
-    if (!key || !/^session:/.test(key) || streamsByKey[key]) return;
-    var sid = key.slice('session:'.length);
-    var sessions = getService(scope, 'sessions') || (ctx && ctx.sessions);
-    var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : null;
-    var rec = snap && snap.byId ? snap.byId[sid] : null;
-    var dir = rec && rec.cwd;
-    if (!dir) return;
+  var openWatch = function (key, sid, targetPath) {
+    var map = streamsByKey[key] || (streamsByKey[key] = {});
+    if (map[targetPath]) return;
     try {
       var stream = remote.$stream({
-        name: 'bizsim:' + dir,
-        open: function (lifetime) { return wf.changes(sid, dir, lifetime); },
+        name: 'bizsim:' + targetPath,
+        open: function (lifetime) { return wf.changes(sid, targetPath, lifetime); },
         ended: function () { return new Error('bizsim watch ended'); },
       });
-      streamsByKey[key] = stream;
+      map[targetPath] = stream;
       Promise.resolve().then(async function () {
         for await (var item of stream) {
-          if (!streamsByKey[key]) break;
+          if (!streamsByKey[key] || streamsByKey[key][targetPath] !== stream) break;
           if (item && item.value && item.value.kind === 'ready' && typeof item.accept === 'function') item.accept();
-          if (item && item.value && item.value.kind === 'change') refreshProjection(key);
+          if (item && item.value && item.value.kind === 'change') {
+            refreshProjection(key);
+            attach(key);
+          }
         }
       }).catch(function (err) { warnOptional('workspaceFiles stream', err); });
     } catch (err) {
       warnOptional('workspaceFiles watch', err);
     }
   };
+  var attach = function (key) {
+    if (!key || !/^session:/.test(key)) return;
+    var sid = key.slice('session:'.length);
+    var dir = sessionCwdOf(ctx, sid) || sessionCwdOf(scope, sid);
+    var targets = desiredWatchTargets(store[key], dir);
+    var map = streamsByKey[key];
+    if (map) {
+      Object.keys(map).forEach(function (existing) {
+        if (targets.indexOf(existing) < 0) {
+          var old = map[existing];
+          delete map[existing];
+          if (old && typeof old.dispose === 'function') old.dispose();
+        }
+      });
+    }
+    targets.forEach(function (targetPath) { openWatch(key, sid, targetPath); });
+  };
   var detach = function (key) {
-    var stream = streamsByKey[key];
-    if (!stream) return;
+    var map = streamsByKey[key];
+    if (!map) return;
     delete streamsByKey[key];
-    if (typeof stream.dispose === 'function') stream.dispose();
+    Object.keys(map).forEach(function (p) {
+      if (map[p] && typeof map[p].dispose === 'function') map[p].dispose();
+    });
   };
   Object.keys(store).forEach(function (key) {
     var current = store[key];
@@ -145,8 +177,13 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
     if (active) attach(key);
     else detach(key);
   });
+  var unsubData = onStoreData(function (key) {
+    var current = store[key];
+    if (current && (current.started || current.listeners.length > 0)) attach(key);
+  });
   return function () {
     unsubStore();
+    unsubData();
     Object.keys(streamsByKey).forEach(detach);
   };
 }

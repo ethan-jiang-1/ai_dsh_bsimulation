@@ -111,6 +111,29 @@ export function localeOf(props) {
       };
     }
 
+    // Resolve Desktop Electron native picker bridge first, then Host uiWorkspace.pickDirectory(),
+    // classifying missing pickers and headless/remote browse-mode rejections cleanly as no-picker.
+    export function pickDirectoryFromHost(ctx) {
+      var g = /** @type {any} */ (globalThis);
+      var desktopPicker = typeof globalThis !== 'undefined' ? g.__DSH_DIRECTORY_PICKER__ : null;
+      if (desktopPicker && typeof desktopPicker.pick === 'function') {
+        try { return Promise.resolve(desktopPicker.pick()); } catch (e) { return Promise.reject(e); }
+      }
+      var uiWorkspace = ctx && (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace);
+      if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
+        return Promise.reject(Object.assign(new Error('directory picker is unavailable'), { code: 'no-picker' }));
+      }
+      var pickedPromise;
+      try { pickedPromise = Promise.resolve(uiWorkspace.pickDirectory()); } catch (syncErr) { pickedPromise = Promise.reject(syncErr); }
+      return pickedPromise.catch(function (err) {
+        var msg = err && err.message ? String(err.message) : String(err || '');
+        if ((err && err.code === 'directory-picker/unavailable') || /directory-picker\/unavailable|needs the native capability|serves\s+"browse"/i.test(msg)) {
+          throw Object.assign(new Error(msg || 'directory picker is unavailable'), { code: 'no-picker' });
+        }
+        throw err;
+      });
+    }
+
     // Which panel a failed read deserves: a session without a case is empty, not
     // broken. Kept pure so both ends of the contract can be tested by name.
     export function projectionState(view) {

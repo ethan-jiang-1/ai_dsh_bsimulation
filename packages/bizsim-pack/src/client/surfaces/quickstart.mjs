@@ -77,9 +77,9 @@ function renderCueBanner(props) {
   var isDefaultWs = props.isDefaultWs;
   var defaultWsName = props.defaultWsName;
 
-  if (intake && intake.status === 'importing') {
+  if (intake && (intake.status === 'picking' || intake.status === 'importing')) {
     return React.createElement('div', { className: 'bsim-intake-cue' },
-      React.createElement('span', null, tr(t, 'intake.importing')));
+      React.createElement('span', null, tr(t, intake.status === 'picking' ? 'cases.picking' : 'intake.importing')));
   }
   if (intake && intake.status === 'error') {
     var errKey = intakeErrorKey(intake.errorCode);
@@ -259,13 +259,19 @@ export function QuickstartDock(props) {
           ? React.createElement('span', null, tr(t, 'intake.folderHint'))
           : null,
         typeof props.onImportFolder === 'function'
-          ? React.createElement(DshButton, {
-            variant: 'outline',
-            size: 'sm',
-            onClick: function () {
-              props.onImportFolder({ sessionId: sid, workspace: cwd, inputActions: props.inputActions });
-            },
-          }, dshIcon('IconFolderOpenOutlineRegular', { size: 13 }) || null, tr(t, 'intake.importFolder'))
+          ? (function () {
+            var isPicking = Boolean(intake && intake.status === 'picking');
+            var importBusy = Boolean(intake && (isPicking || intake.status === 'importing'));
+            return React.createElement(DshButton, {
+              variant: 'outline',
+              size: 'sm',
+              disabled: importBusy,
+              onClick: function () {
+                if (importBusy) return;
+                props.onImportFolder({ sessionId: sid, workspace: cwd, inputActions: props.inputActions });
+              },
+            }, dshIcon('IconFolderOpenOutlineRegular', { size: 13 }) || null, tr(t, isPicking ? 'cases.picking' : importBusy ? 'intake.importing' : 'intake.importFolder'));
+          }())
           : null),
       React.createElement(DshButton, {
         variant: 'ghost',

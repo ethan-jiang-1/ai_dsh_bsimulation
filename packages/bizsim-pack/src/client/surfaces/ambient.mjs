@@ -100,14 +100,15 @@ function useOneShotAutoOpen(sessionId, view, sidebarRight) {
 }
 
 function callSummaryTag(t, p) {
+  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
+  var canShowCall = !(p && p.legacy) && (state === 'ready' || state === 'ready_with_gaps');
   var call = p && p.brief && p.brief.call ? p.brief.call : null;
-  if (call && call.recommendation) {
+  if (canShowCall && call && call.recommendation) {
     return {
       label: tr(t, 'recommendation.' + call.recommendation, call.recommendation),
       tone: toneForRecommendation(call.recommendation),
     };
   }
-  var state = p && p.readiness && p.readiness.state ? p.readiness.state : 'not_ready';
   return {
     label: tr(t, 'readiness.' + state, state),
     tone: toneForReadiness(state),

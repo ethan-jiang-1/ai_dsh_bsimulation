@@ -10,6 +10,7 @@ import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
+import { chooseProject } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { hooksRuntime } from '../helpers/client-hooks.mjs';
 import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
@@ -913,6 +914,99 @@ test('importFolderForSession preserves composer draft when insertText returns fa
     assert.equal(draft, 'Please evaluate my DACH expansion plan:');
   } finally {
     globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('BUG-553: importFolderForSession and chooseProject prefer Desktop bridge and map directory-picker/unavailable to no-picker', async () => {
+  resetIntakeState();
+  const prevBridge = globalThis.__DSH_DIRECTORY_PICKER__;
+  const origFetch = globalThis.fetch;
+  let hostPickCalls = 0;
+  let bridgeCalls = 0;
+  globalThis.__DSH_DIRECTORY_PICKER__ = { pick: async () => { bridgeCalls += 1; return '/desktop/docs'; } };
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ manifestRel: 'inbox/m.json', sourcePath: body.sourcePath, imported: 1 }) };
+  };
+  try {
+    const ctxWithHost = {
+      get: (k) => {
+        if (k === 'uiWorkspace') return { pickDirectory: async () => { hostPickCalls += 1; return '/host/docs'; } };
+        if (k === 'workspaces') return { create: async ({ path: p }) => ({ workspaceId: 'w-1', path: p }) };
+        return undefined;
+      },
+    };
+    const res1 = await importFolderForSession({ ctx: ctxWithHost, sessionId: 's553', workspace: '/tmp/ws', t: (k) => EN[k] ?? k });
+    assert.equal(res1.ok, true);
+    assert.equal(bridgeCalls, 1, 'importFolderForSession must prefer globalThis.__DSH_DIRECTORY_PICKER__');
+    assert.equal(hostPickCalls, 0);
+
+    const chosen = await chooseProject(ctxWithHost);
+    assert.equal(chosen, '/desktop/docs', 'chooseProject must prefer globalThis.__DSH_DIRECTORY_PICKER__');
+    assert.equal(bridgeCalls, 2);
+    assert.equal(hostPickCalls, 0);
+
+    delete globalThis.__DSH_DIRECTORY_PICKER__;
+    const unavailableErr = Object.assign(new Error('directoryPicker.pick needs the native capability; the composed picker serves "browse"'), { code: 'directory-picker/unavailable' });
+    const browseCtx = { get: (k) => k === 'uiWorkspace' ? { pickDirectory: async () => { throw unavailableErr; } } : undefined };
+    const browseImport = await importFolderForSession({ ctx: browseCtx, sessionId: 's553-browse', workspace: '/tmp/ws', t: (k) => ZH[k] ?? k });
+    assert.equal(browseImport.ok, false);
+    assert.equal(browseImport.code, 'no-picker', 'directory-picker/unavailable must classify as no-picker, not raw network');
+    assert.equal(browseImport.error, ZH['intake.err.noPicker']);
+  } finally {
+    if (prevBridge === undefined) delete globalThis.__DSH_DIRECTORY_PICKER__;
+    else globalThis.__DSH_DIRECTORY_PICKER__ = prevBridge;
+    globalThis.fetch = origFetch;
+    resetIntakeState();
+  }
+});
+
+test('BUG-561: importFolderForSession enters picking busy state before picker resolves, blocks concurrent clicks, and recovers on timeout', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  createClient(runtime.React, null);
+  let pickCalls = 0;
+  let resolvePick;
+  const ctx = { get: (k) => k === 'uiWorkspace' ? { pickDirectory: () => { pickCalls += 1; return new Promise((r) => { resolvePick = r; }); } } : undefined };
+  try {
+    const p1 = importFolderForSession({ ctx, sessionId: 's561', workspace: '/tmp/ws', t: (k) => ZH[k] ?? k, pickTimeoutMs: 40 });
+    assert.equal(getIntakeState('s561')?.status, 'picking', 'must enter picking busy state synchronously while waiting on directory picker');
+    const p2 = importFolderForSession({ ctx, sessionId: 's561', workspace: '/tmp/ws', t: (k) => ZH[k] ?? k, pickTimeoutMs: 40 });
+    assert.equal(pickCalls, 1, 'concurrent click while picking must not issue a second pickDirectory RPC');
+    const r2 = await p2;
+    assert.equal(r2.ok, false);
+
+    const entryTree = renderFull(runtime.render(ImportFolderEntry, {
+      t: (k) => ZH[k] ?? k,
+      sessionId: 's561',
+      cwd: '/tmp/ws',
+      session: { blank: true, cwd: '/tmp/ws', projectionValues: { agentPreset: 'lead' } },
+      onImportFolder: () => {},
+    }));
+    const entryBtn = findAll(entryTree, (n) => n.type === 'button')[0];
+    assert.equal(entryBtn.props.disabled, true, 'ImportFolderEntry button must disable while picking');
+
+    const r1 = await p1;
+    assert.equal(r1.ok, false);
+    assert.equal(r1.code, 'no-picker', 'stalled picker must time out cleanly to recoverable no-picker error');
+    assert.equal(getIntakeState('s561')?.status, 'error');
+
+    // Retry pick #2 while pick #1 later settles must NOT clear pick #2 timeout
+    let resolvePick2;
+    const ctx2 = { get: (k) => k === 'uiWorkspace' ? { pickDirectory: () => new Promise((r) => { resolvePick2 = r; }) } : undefined };
+    const pRetry = importFolderForSession({ ctx: ctx2, sessionId: 's561', workspace: '/tmp/ws', t: (k) => ZH[k] ?? k, pickTimeoutMs: 45 });
+    if (resolvePick) resolvePick(null); // stale pick #1 settles immediately after retry starts
+    const retryRes = await pRetry;
+    assert.equal(retryRes.ok, false);
+    assert.equal(retryRes.code, 'no-picker', 'stale pick settlement must never cancel retry timeout timer');
+    if (resolvePick2) resolvePick2(null);
+  } finally {
     runtime.dispose();
     resetIntakeState();
     resetQuickstartState();
