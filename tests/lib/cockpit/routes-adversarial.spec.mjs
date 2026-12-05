@@ -776,3 +776,53 @@ test('HTTP routes enforce HTTP methods, handle malformed payloads, and degrade c
   assert.equal(casesRes.status, 200);
   assert.equal(casesRes.json?.currentRun, null);
 });
+
+test('/bizsim/session/enter handles mode=retire/reset validation, ENOENT canonical path, and workingDirectory.set errors', async () => {
+  const { project } = makeProject();
+  const { routes } = makeRouter({
+    get: (name) => {
+      if (name === 'agents') {
+        return {
+          get: (id) => (id === 's-err' ? { session: { header: { id: 's-err', cwd: project } } } : null),
+        };
+      }
+      if (name === 'workingDirectory') {
+        return {
+          get: () => project,
+          set: async () => { throw new Error('set locked'); },
+        };
+      }
+      return undefined;
+    },
+  });
+
+  const missingWs = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { mode: 'retire', workspace: '   ' },
+  });
+  assert.equal(missingWs.status, 400);
+  assert.match(missingWs.json?.error ?? '', /workspace is required/);
+
+  const relWs = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { mode: 'retire', workspace: 'relative/workspace' },
+  });
+  assert.equal(relWs.status, 400);
+  assert.match(relWs.json?.error ?? '', /absolute path/);
+
+  const loopLink = path.join(project, 'loop-ws');
+  fs.symlinkSync(loopLink, loopLink);
+  const loopReset = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { mode: 'reset', sessionId: 's-missing', workspace: loopLink },
+  });
+  assert.equal(loopReset.status, 400);
+  assert.match(loopReset.json?.error ?? '', /workspace is required for mode=reset/);
+
+  const setFail = await callRoute(routes, '/bizsim/session/enter', {
+    method: 'POST',
+    body: { mode: 'reset', sessionId: 's-err', workspace: project },
+  });
+  assert.equal(setFail.status, 400);
+  assert.match(setFail.json?.error ?? '', /could not reset workingDirectory/);
+});

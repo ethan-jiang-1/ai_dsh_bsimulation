@@ -451,7 +451,7 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 76
+      "tests": 77
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -479,7 +479,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 14
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -715,7 +715,7 @@
     },
     "tests/lib/cockpit/routes-adversarial.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 19
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
@@ -799,7 +799,7 @@
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",

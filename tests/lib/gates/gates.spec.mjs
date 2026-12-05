@@ -358,3 +358,61 @@ test('BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is no
     assert.match(res.errors.join('; '), /Lead session directly modified VALIDATE\.md/);
   }
 });
+
+test('checkPev validates PLAN/VALIDATE/DISPOSITION columns, verdicts, rows, and malformed shell JSON args', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pev-cols-'));
+  try {
+    const runDir = path.join(root, 'runs', 'case-pev-cols');
+    initRun({ runDir, bpPath: bp, runType: 'stress_test' });
+    writePevLane(runDir, 'pev/a', 1, 'fail');
+    const iterDir = path.join(runDir, 'pev/a/iter-1');
+
+    // Malformed PLAN/VALIDATE columns + invalid validation_verdict + bad DISPOSITION rows
+    fs.writeFileSync(path.join(iterDir, 'PLAN.md'), '# PLAN\n\n- source_iteration: 0\n- validated_by: validator\n\n## Hooks\n\n| hook_id | extra |\n|---|---|\n| H-001 | x |\n', 'utf8');
+    fs.writeFileSync(path.join(iterDir, 'VALIDATE.md'), '# VALIDATE\n\n- source_iteration: 0\n- validated_by: validator\n\nvalidation_verdict: bogus\n\n## Hook results\n\n| hook_id | note |\n|---|---|\n| H-001 | x |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n| F-001 | MAJOR | B-01 | fix it |\n', 'utf8');
+    fs.writeFileSync(path.join(iterDir, 'DISPOSITION.md'), '# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n|  | accept | r | l |\n| F-999 | maybe |  |  |\n\n## Next\n\n- repair\n', 'utf8');
+
+    const colErrs = withHome(undefined, () => runGate(runDir, 'pev'));
+    assert.equal(colErrs.ok, false);
+    const joined = colErrs.errors.join('; ');
+    assert.match(joined, /Hooks must name a check, required evidence, and a pass condition/);
+    assert.match(joined, /validation_verdict bogus is not pass\|fail\|human_review_required/);
+    assert.match(joined, /Hook results must name hook_id, result, and evidence/);
+    assert.match(joined, /F-999 does not match a finding/);
+    assert.match(joined, /F-999 disposition maybe is not accept\|reject\|defer/);
+    assert.match(joined, /F-999 has no reason/);
+    assert.match(joined, /F-999 has no landing/);
+
+    // Malformed JSON string tool args & CommandLine object in bash/run_command trace
+    writePevLane(runDir, 'pev/a', 1, 'pass');
+    const home = path.join(root, 'home-json');
+    const workspace = workspaceOf(runDir);
+    const leadId = 'session-lead-json';
+    const validatorUuid = '91a2b3c4-1111-4222-8333-444455550999';
+    const writeLog = (id, header, extra = []) => {
+      const dir = path.join(home, 'sessions', '--group--', id);
+      fs.mkdirSync(dir, { recursive: true });
+      const events = [
+        { type: 'session', id, ...header },
+        { type: 'working-directory/change', data: { cwd: header.workingDirectory ?? header.cwd } },
+        { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+        { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
+        ...extra,
+        { type: 'turn/end' },
+      ];
+      fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, 'utf8');
+    };
+    writeLog(validatorUuid, { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: leadId, origin: 'subagent', delegationDepth: 1 });
+    writeLog(leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+      { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+      { type: 'tool/call', data: { message: { name: 'bash', input: '{malformed "pev/a/iter-1/VALIDATE.md"' } } },
+      { type: 'tool/call', data: { message: { name: 'run_command', input: { CommandLine: 'cat pev/a/iter-1/VALIDATE.md' } } } },
+      { type: 'tool/call', data: { message: { name: 'run_command', input: 42 } } },
+    ]);
+    withHome(home, () => attachSession(runDir, leadId));
+    const jsonRes = withHome(home, () => runGate(runDir, 'pev'));
+    assert.equal(jsonRes.ok, true, jsonRes.errors.join('; '));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

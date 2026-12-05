@@ -369,6 +369,9 @@
       "packages/bizsim-pack/src/client/registration.mjs": {
         "maxUncovered": 17
       },
+      "packages/bizsim-pack/src/client/settings-sync.mjs": {
+        "maxUncovered": 0
+      },
       "packages/bizsim-pack/src/client/settings.mjs": {
         "maxUncovered": 14
       },
@@ -395,6 +398,9 @@
       },
       "packages/bizsim-pack/src/client/surfaces/brief.mjs": {
         "maxUncovered": 15
+      },
+      "packages/bizsim-pack/src/client/surfaces/case-card.mjs": {
+        "maxUncovered": 0
       },
       "packages/bizsim-pack/src/client/surfaces/cases.mjs": {
         "maxUncovered": 17
@@ -425,6 +431,9 @@
       },
       "packages/bizsim-pack/src/client/surfaces/tool-views.mjs": {
         "maxUncovered": 9
+      },
+      "packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs": {
+        "maxUncovered": 6
       },
       "packages/bizsim-pack/src/client/viewer-tabs.mjs": {
         "maxUncovered": 5

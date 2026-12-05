@@ -11,9 +11,21 @@ async function flushMicro() {
   for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
 }
 import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { settingsCache, settingsEntry } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
+import {
+  getViewSessionsMap,
+  installReadOnlyViewerComposerLock,
+  installViewerReuseGuard,
+  markViewSession,
+  resolveTargetWorkspace,
+  resumePendingCaseInChat,
+  retireWorkspaceViewers,
+  syncRetiredSessions,
+} from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
 import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
@@ -4013,5 +4025,222 @@ test('Brief auto-bind warns on /bizsim/cases lookup failure and schedules retry 
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
+  }
+});
+
+test('client helpers, settings no-fetch fallback, doc-actions, case-card, and viewer-lock branches behave deterministically', async () => {
+  // 1. helpers: openCockpitTab openTabs fallback, relativeTime >= 1 year, optionEntryForProtocol matched object
+  const focused = [];
+  const openedTabs = [];
+  const okOpen = openCockpitTab({
+    mounted: { getSnapshot: () => 's-1' },
+    openTabs: { getSnapshot: () => [{ kind: 'bizsim-cockpit', sessionId: 's-1', tabId: 't-existing' }] },
+    focus: (id) => focused.push(id),
+    openTab: (kind, opts) => openedTabs.push({ kind, opts }),
+  }, 'cases', '');
+  assert.equal(okOpen, true);
+  assert.deepEqual(focused, ['t-existing']);
+  assert.equal(openedTabs.length, 1);
+
+  const relYear = relativeTime('2020-01-01T00:00:00Z', 'en', Date.parse('2025-01-01T00:00:00Z'));
+  assert.match(String(relYear), /year/);
+
+  const mergedAsk = askWithRecorded({
+    ask: {
+      hitl: { type: 'candidate_disposition' },
+      options: [{ protocol_option: 'adopt', label: 'Adopt', consequence: 'Ships option' }],
+    },
+  }, {});
+  assert.equal(mergedAsk.options[0].label, 'Adopt');
+  assert.equal(mergedAsk.options[0].consequence, 'Ships option');
+
+  // 2. settings: loadSettings/saveSettings fail gracefully when fetch is unavailable + settings-sync visibilitychange
+  const prevFetch = globalThis.fetch;
+  const prevWindow = globalThis.window;
+  const prevDoc = globalThis.document;
+  try {
+    // @ts-ignore test global deletion
+    globalThis.fetch = undefined;
+    resetSettings();
+    await loadSettings('/tmp/ws-no-fetch');
+    assert.equal(settingsEntry('/tmp/ws-no-fetch').error, 'fetch unavailable');
+    const savedNoFetch = await saveSettings('/tmp/ws-no-fetch', { run_type: 'quick_review' });
+    assert.equal(savedNoFetch, null);
+    assert.equal(settingsEntry('/tmp/ws-no-fetch').saveError, 'fetch unavailable');
+  } finally {
+    globalThis.fetch = prevFetch;
+    resetSettings();
+  }
+
+  // Exercise settings-sync visibilitychange branch
+  const winListeners = {};
+  const docListeners = {};
+  globalThis.window = {
+    innerWidth: 800,
+    addEventListener: (ev, fn) => { (winListeners[ev] ||= []).push(fn); },
+    removeEventListener: (ev, fn) => { winListeners[ev] = (winListeners[ev] || []).filter((x) => x !== fn); },
+  };
+  globalThis.document = {
+    hidden: false,
+    addEventListener: (ev, fn) => { (docListeners[ev] ||= []).push(fn); },
+    removeEventListener: (ev, fn) => { docListeners[ev] = (docListeners[ev] || []).filter((x) => x !== fn); },
+  };
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ settings: { run_type: 'quick_review', locale: 'zh' } }) });
+  try {
+    resetSettings();
+    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+    const unsub = subscribeSettings('/tmp/ws-vis', () => {});
+    for (const fn of docListeners.visibilitychange || []) fn();
+    await flushMicro();
+    unsub();
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+    resetSettings();
+  }
+
+  // 3. doc-actions: readFinalOnePager JSON parse, markdown/text/raw, and fetch reject branches
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const responses = [
+    async () => ({ ok: true, status: 200, text: async () => '{bad-json' }),
+    async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ markdown: '# MD' }) }),
+    async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ text: '# TX' }) }),
+    async () => ({ ok: true, status: 200, text: async () => '# Plain markdown' }),
+    async () => { throw new Error('copy fetch boom'); },
+  ];
+  let respIdx = 0;
+  const prevWarn = console.warn;
+  console.warn = () => {};
+  globalThis.fetch = async () => {
+    const fn = responses[Math.min(respIdx, responses.length - 1)];
+    respIdx += 1;
+    return fn();
+  };
+  try {
+    for (let i = 0; i < responses.length; i += 1) {
+      const tree = await settle(runtime, CaseDocActions, {
+        t: (k) => k,
+        absolutePath: '/tmp/ws/runs/case-a/deliverables/FINAL.md',
+        sidebarRight: { openTab: () => {} },
+      });
+      const copyBtn = findNode(tree, (n) => n.props && n.props['aria-label'] === 'docActions.copyFinalTitle');
+      assert.ok(copyBtn, 'CaseDocActions renders copyFinal button');
+      copyBtn.props.onClick();
+      await flushMicro();
+    }
+  } finally {
+    console.warn = prevWarn;
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+  }
+
+  // 4. case-card: click Open button stops propagation and invokes open()
+  let openClicked = 0;
+  let stopped = false;
+  const card = CaseCard({
+    t: (k) => k,
+    locale: 'en',
+    workspace: { workspaceId: 'w1', title: 'WS' },
+    row: { path: '/ws/runs/case-a', slug: 'case-a', question: 'Q?', phase: 'framed', updatedAt: '2026-12-01T00:00:00Z', ready: 'ready', session: 'linked' },
+    open: () => { openClicked += 1; },
+  });
+  const openBtn = findNode(card, (n) => n.props && n.props.variant === 'primary' && typeof n.props.onClick === 'function');
+  assert.ok(openBtn, 'CaseCard renders Open button');
+  openBtn.props.onClick({ stopPropagation: () => { stopped = true; } });
+  assert.equal(stopped, true);
+  assert.equal(openClicked, 1);
+
+  // 5. viewer-lock: markViewSession remove, syncRetiredSessions error paths, wrapUiWorkspace resetLandedSessionIfNeeded, inject fallback, resumePendingCaseInChat
+  console.warn = () => {};
+  try {
+    markViewSession('s-mark', true);
+    assert.equal(getViewSessionsMap()['s-mark'], true);
+    markViewSession('s-mark', false);
+    assert.equal('s-mark' in getViewSessionsMap(), false);
+
+    await syncRetiredSessions({ archiveSession: async () => { throw new Error('reject'); } }, ['r-1']);
+    await syncRetiredSessions({ archiveSession: () => { throw new Error('sync throw'); } }, ['r-2']);
+
+    const refreshed = [];
+    const blocksSet = [];
+    const inserted = [];
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/bizsim/session/enter')) {
+        return { ok: true, status: 200, json: async () => ({ retired: ['s-old-blank'] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    const fakeUiWs = { openWorkspace: async (_id, cb) => { if (cb) cb('s-landed'); return 's-landed'; } };
+    const ctxGuard = {
+      workspaces: {
+        list: { getSnapshot: () => ({ items: [{ workspaceId: 'w-1', path: '/tmp/ws-vl' }] }) },
+        archiveSession: async () => {},
+      },
+      sessions: {
+        list: {
+          getSnapshot: () => ({
+            byId: {
+              's-old-blank': { id: 's-old-blank', blank: true, cwd: '/tmp/ws-vl', projectionValues: { workingDirectory: '/tmp/ws-vl/runs/case-1' } },
+              's-landed': { id: 's-landed', blank: true, cwd: '/tmp/ws-vl', projectionValues: { workingDirectory: '/tmp/ws-vl/runs/case-other' } },
+            },
+          }),
+          subscribe: () => () => {},
+        },
+        refreshProjections: async (id) => { refreshed.push(id); },
+      },
+      uiWorkspace: fakeUiWs,
+      conversation: { blocks: { set: (id, v) => blocksSet.push({ id, v }) } },
+      inputActions: { insertText: (sid, text) => inserted.push({ sid, text }) },
+      inject: (_deps, fn) => fn({ conversation: { blocks: { set: (id, v) => blocksSet.push({ id, v }) } } }),
+      get: (k) => ctxGuard[k],
+    };
+    const disposeGuard = installViewerReuseGuard(ctxGuard);
+    await fakeUiWs.openWorkspace('w-1');
+    await flushMicro();
+    assert.ok(refreshed.includes('s-landed'));
+    disposeGuard();
+
+    // inject fallback (without direct conversation & without scope.effect) + disposer clears blocksSet
+    const injectOnlyCtx = {
+      sessions: {
+        list: {
+          getSnapshot: () => ({ byId: { 's-blk': { blank: true, cwd: '/tmp/ws-vl', projectionValues: { workingDirectory: '/tmp/ws-vl/runs/c1' } } } }),
+          subscribe: () => () => {},
+        },
+      },
+      inject: (_deps, fn) => fn({ conversation: { blocks: { set: (id, v) => blocksSet.push({ id, v }) } } }),
+      get: () => undefined,
+    };
+    const disposeLock = installReadOnlyViewerComposerLock(injectOnlyCtx, (k) => k);
+    disposeLock();
+    assert.ok(blocksSet.some((b) => b.id === 's-blk' && b.v === undefined));
+
+    // resumePendingCaseInChat: openWorkspace fallback + missing uiWorkspace rejection
+    await resumePendingCaseInChat(
+      {
+        workspaces: ctxGuard.workspaces,
+        uiWorkspace: { openWorkspace: async (_ws, cb) => { if (cb) cb('s-open'); return 's-open'; } },
+        inputActions: ctxGuard.inputActions,
+        get: function (k) { return this[k]; },
+      },
+      '/tmp/ws-vl/runs/case-res',
+      { type: 'basis_authorize', question: 'Q' },
+      (k) => k,
+    );
+    assert.ok(inserted.some((x) => x.sid === 's-open'));
+
+    await assert.rejects(
+      () => resumePendingCaseInChat({ workspaces: ctxGuard.workspaces, get: () => undefined }, '/tmp/ws-vl/runs/case-res', {}, (k) => k),
+      /cases\.noService/,
+    );
+    assert.ok(resolveTargetWorkspace(ctxGuard, 'w-1').workspace);
+    await retireWorkspaceViewers(ctxGuard, 'w-1', '');
+  } finally {
+    console.warn = prevWarn;
+    globalThis.fetch = prevFetch;
   }
 });

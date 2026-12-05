@@ -560,3 +560,116 @@ test('BUG-564: buildStudioDetail validates formula input units and fails closed 
   assert.equal(studio.model.derived.length, 0, 'mismatched kEUR vs EUR/month derived entry must be rejected');
   assert.ok(studio.errors.some((e) => /mismatched|unit/i.test(e)), `studio.errors must record unit validation failure (got ${studio.errors.join('; ')})`);
 });
+
+test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches and readonly resumePendingInChat callbacks', async () => {
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const { entry: storeEntry, resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('s-runset')) return { ok: false, status: 400, json: async () => ({ code: 'run-set-as-workspace', workspace: '/ws' }) };
+    if (s.includes('s-legacy')) return { ok: true, status: 200, json: async () => ({ run: { id: 'old', path: '/ws/runs/old' }, legacy: true, final: { exists: false } }) };
+    if (s.includes('s-nr')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          run: { id: 'c2', path: '/ws/runs/c2' },
+          readiness: { state: 'not_ready', missing: [], errors: [] },
+          ask: { hitl: { type: 'basis_authorize', question: 'Authorize?' } },
+          provenance: { sources: ['bp'] },
+          process: { steps: [] },
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 'no-run', run: null }) };
+  };
+  const expandTree = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expandTree);
+    if (typeof node.type === 'function') {
+      return expandTree(node.type({ ...(node.props ?? {}), children: node.kids }));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expandTree) };
+  };
+  try {
+    const noWs = await settle(runtime, DecisionView, { t, locale: 'en' });
+    assert.match(textOf(expandTree(noWs)), /brief\.noWorkspace/);
+
+    storeEntry('session:s-runset').failure = { code: 'run-set-as-workspace', workspace: '/ws' };
+    storeEntry('session:s-runset').loading = false;
+    const runSetTree = await settle(runtime, DecisionView, { sessionId: 's-runset', cwd: '/ws/runs', t, locale: 'en' });
+    assert.match(textOf(expandTree(runSetTree)), /brief\.runSet/);
+
+    storeEntry('session:s-nocase').data = { code: 'no-run', run: null };
+    storeEntry('session:s-nocase').loading = false;
+    const noCaseTree = await settle(runtime, DecisionView, { sessionId: 's-nocase', cwd: '/ws', t, locale: 'en' });
+    assert.match(textOf(expandTree(noCaseTree)), /brief\.noCase/);
+
+    storeEntry('session:s-legacy').data = { run: { id: 'old', path: '/ws/runs/old' }, legacy: true, final: { exists: false } };
+    storeEntry('session:s-legacy').loading = false;
+    const legacyTree = await settle(runtime, DecisionView, { sessionId: 's-legacy', cwd: '/ws', t, locale: 'en' });
+    assert.match(textOf(expandTree(legacyTree)), /brief\.legacy/);
+
+    const resumed = [];
+    const hitl = { type: 'basis_authorize', question: 'Authorize?' };
+    const docTree = decisionDocument({
+      t,
+      cwd: '/ws',
+      readonly: true,
+      onResumePendingCase: (rp, h) => resumed.push({ kind: 'doc', rp, h }),
+      p: {
+        run: { id: 'c', path: '/ws/runs/c' },
+        ask: { hitl },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
+      },
+    });
+    const docBtn = findAll(docTree, (n) => n.props && typeof n.props.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0];
+    assert.ok(docBtn, 'readonly decisionDocument with pending HITL renders resumePendingInChat button');
+    docBtn.props.onClick();
+
+    const nrTree = decisionDocument({
+      t,
+      cwd: '/ws',
+      readonly: true,
+      onResumePendingCase: (rp, h) => resumed.push({ kind: 'notReady', rp, h }),
+      p: {
+        run: { id: 'c2', path: '/ws/runs/c2' },
+        readiness: { state: 'not_ready' },
+        ask: { hitl },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
+      },
+    });
+    const nrBtn = findAll(nrTree, (n) => n.props && typeof n.props.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0];
+    if (nrBtn) nrBtn.props.onClick();
+    assert.ok(resumed.some((r) => r.kind === 'doc' && r.rp === '/ws/runs/c'));
+
+    // Also render DecisionView with a not_ready store entry to cover the briefNotReady branch inside DecisionView
+    storeEntry('session:s-nr').data = {
+      run: { id: 'c2', path: '/ws/runs/c2' },
+      readiness: { state: 'not_ready', missing: [], errors: [] },
+      ask: { hitl },
+      provenance: { sources: ['bp'] },
+      process: { steps: [] },
+    };
+    storeEntry('session:s-nr').loading = false;
+    const nrView = await settle(runtime, DecisionView, {
+      sessionId: 's-nr',
+      cwd: '/ws',
+      t,
+      locale: 'en',
+      session: { blank: true },
+      onResumePendingCase: (rp, h) => resumed.push({ kind: 'nrView', rp, h }),
+    });
+    const nrViewBtn = findAll(nrView, (n) => n.props && typeof n.props.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0];
+    assert.ok(nrViewBtn, 'readonly not_ready DecisionView renders resumePendingInChat button');
+    nrViewBtn.props.onClick();
+    assert.ok(resumed.some((r) => r.kind === 'nrView' && r.rp === '/ws/runs/c2'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});
