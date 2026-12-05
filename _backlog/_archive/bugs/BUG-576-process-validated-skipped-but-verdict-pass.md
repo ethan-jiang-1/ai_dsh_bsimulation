@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:32b3cd9f-a403-4a24-8976-c821b839cae5
+review_note: backlog:prove-red BUG-576 RED GREEN; subagent:32b3cd9f PASS on 57b35f21
 ---
 
 # BUG-576: 过程面板同时显示『已验证 未走验证流程』与『验证 通过』（直接线 PEV 已通过却把 validated 阶段标 skipped）

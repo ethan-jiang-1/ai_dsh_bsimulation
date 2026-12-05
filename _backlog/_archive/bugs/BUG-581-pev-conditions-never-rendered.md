@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-05
 severity: P1
 fix: fix-cockpit-process-cases-and-projection-truth
 family: cockpit-projection-truth
+review: agent
+reviewed: 2026-12-05
+reviewer: subagent:32b3cd9f-a403-4a24-8976-c821b839cae5
+review_note: backlog:prove-red BUG-581 RED GREEN; subagent:32b3cd9f PASS on 57b35f21
 ---
 
 # BUG-581: PEV 未关闭条件从不渲染：Brief/Process 显示『验证 通过 · 发现 0』，却藏着 major open 条件 PEV-C-1
