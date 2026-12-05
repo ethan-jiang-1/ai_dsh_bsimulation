@@ -12,7 +12,7 @@ review_note: AC1: tools/backlog/prove-red.mjs + tests/checks/backlog/prove-red.t
 
 ## 问题与期望结果
 
-[2026-12-05-ui-ux-regression-prevention](../../research/2026-12-05-ui-ux-regression-prevention/README.md) 取证表明，在上一轮 `post-ux-escape-autopsy` 三卡落地后紧接爆发的 Wave 3（45 张 UI/UX 缺陷，含 `BUG-552`、`BUG-574` 两张 P0）中：
+[2026-12-05-ui-ux-regression-prevention](../research/2026-12-05-ui-ux-regression-prevention/README.md) 取证表明，在上一轮 `post-ux-escape-autopsy` 三卡落地后紧接爆发的 Wave 3（45 张 UI/UX 缺陷，含 `BUG-552`、`BUG-574` 两张 P0）中：
 
 1. **工具链逆向锁死假 Stub**：`tools/backlog/prove-red.mjs` 硬编码只运行 `node --test --test-name-pattern`，导致 `.vitest.ts`（66 插件整机）与 `probes/e2e/dom-replay.mjs`（真 Chrome 390px 几何）无法作为 bug 卡的 `- 永久回归:`，Wave 3 46 张卡中有 43 张退回假 React/假 `ctx` `.spec.mjs`（`wholeClient=0`、`domReplay=0`）。
 2. **手写 AST 边界检查盲区**：`tests/contracts/dsh-client-contracts.spec.mjs` 仅枚举 7 个服务的方法名/参数个数，漏掉 `conversation`/`sessions`/`workspaces`/`workspaceFiles`，也看不到 `PartialArguments`/`ToolResultNode.callTime`/`MarkdownLabels` 等嵌套类型形状；同时 `dshIcon` 在测试态静默返回 `null` 掩盖缺失图标。

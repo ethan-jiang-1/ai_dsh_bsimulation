@@ -2,7 +2,7 @@
 
 ## Why
 
-[2026-12-05-ui-ux-regression-prevention](../../../../_backlog/research/2026-12-05-ui-ux-regression-prevention/README.md) found that ~67% of Wave 3 UI/UX regressions stemmed from three duplicated client ownership points:
+[2026-12-05-ui-ux-regression-prevention](../../../../_backlog/_archive/research/2026-12-05-ui-ux-regression-prevention/README.md) found that ~67% of Wave 3 UI/UX regressions stemmed from three duplicated client ownership points:
 1. Five client surfaces (`brief.mjs`, `decision-studio.mjs`, `process.mjs`, `ambient.mjs`, `viewer-lock.mjs`) independently interpreted `projection`, `processDetail`, `studioDetail`, `readiness`, `legacy`, `conditions`, and `ask.hitl`.
 2. Session capability boundaries (`blank_intake`, `live_case`, `readonly_viewer`, `readonly_resumable_hitl`) were inferred via scattered `session.blank` / `readonly` conditionals across components.
 3. `cases.mjs` and `intake-actions.mjs` duplicated inline busy/timeout/stale-response plumbing instead of sharing a single `createLatestAction` primitive in `async-guard.mjs`.

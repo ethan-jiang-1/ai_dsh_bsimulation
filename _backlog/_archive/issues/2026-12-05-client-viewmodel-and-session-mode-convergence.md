@@ -12,7 +12,7 @@ review_note: AC1: packages/bizsim-pack/src/client/view-model.mjs + packages/bizs
 
 ## 问题与期望结果
 
-[2026-12-05-ui-ux-regression-prevention](../../research/2026-12-05-ui-ux-regression-prevention/README.md) 表明，Wave 3 45 张 UI/UX 缺陷中有约 **67%（F2 13 张 + F3 8 张 + F4 5 张 + F5 4 张）** 来自客户端三处结构分散：
+[2026-12-05-ui-ux-regression-prevention](../research/2026-12-05-ui-ux-regression-prevention/README.md) 表明，Wave 3 45 张 UI/UX 缺陷中有约 **67%（F2 13 张 + F3 8 张 + F4 5 张 + F5 4 张）** 来自客户端三处结构分散：
 
 1. **多面各自解读投影真值**：`brief.mjs`、`decision-studio.mjs`、`process.mjs`、`ambient.mjs` 各自独立读取 `projection` / `processDetail` / `studioDetail` 的 `errors`、`conditions`、`readiness`、`ask.hitl`，造成修一处漏五处、推荐标签泄露与错乱状态优先级。
 2. **分散的 `session.blank` / `readonly` 判断**：诱发 `BUG-549 → 562 → 591 + 592` 二阶补丁链，只读查看器能力边界未收口到一张状态能力表。

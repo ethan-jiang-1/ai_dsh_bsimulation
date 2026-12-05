@@ -6,7 +6,7 @@ intent: 主分析（活文档）：深度剖析 UI/UX 改造后连续爆出 Wave
 # 今后如何避免一改 UI/UX 就冒出一堆缺陷：测试资产、门禁与架构防线的系统性解法
 
 > 硬数据与 Wave 3（`BUG-548..593`）逐卡证据见 [2026-12-05-wave3-post-autopsy-forensics.md](2026-12-05-wave3-post-autopsy-forensics.md)。
-> 前序研究基线见 [2026-12-05-post-ux-escape-autopsy](../../_archive/research/2026-12-05-post-ux-escape-autopsy/README.md)。
+> 前序研究基线见 [2026-12-05-post-ux-escape-autopsy](../2026-12-05-post-ux-escape-autopsy/README.md)。
 
 ## 1. 坦诚的结论先行：为什么「再多写单测、再多加 Gate」救不了下一次 UI/UX 改动？
 
@@ -20,8 +20,8 @@ intent: 主分析（活文档）：深度剖析 UI/UX 改造后连续爆出 Wave
 
 这证明核心病灶**不是「测试数量不够」**（我们已经拥有 **13,304 行 / 268 条** `cockpit-*.spec.mjs`、23 道 `verify` 门禁、59 个变异体），而是四个结构引擎在持续制造「打地鼠」：
 
-1. **工具链逆向锁定（引擎 1）**：[prove-red.mjs](../../../tools/backlog/prove-red.mjs#L33-L35) 硬编码只跑 `node --test --test-name-pattern`，导致 Vitest 整机套件（[dsh-whole-client.vitest.ts](../../../tests/contracts/dsh-whole-client.vitest.ts)）与真 Chrome 几何测试（[dom-replay.mjs](../../../probes/e2e/dom-replay.mjs)）**机械上无法作为 bug 卡的 `- 永久回归:`**。规则写在文档里，工具把人逼回假 Stub。
-2. **客户端无类型 + 239 处静默吞错（引擎 2）**：9,046 行客户端代码以无类型检查的 ES5 `var` + `React.createElement` 手写（仅关闭 `noImplicitAny` 的 `checkJs`，且未引入 `vendor/dsh` 类型），外加 239 处 `typeof ... === 'function'` 防御护栏。手写 AST 检查器（[dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)）能查「方法名」，却查不到 `PartialArguments` / `ToolResultNode.callTime` / `MarkdownLabels` 等嵌套形状，也查不到漏加进去的新服务（`conversation` / `remote.workspaceFiles`）。
+1. **工具链逆向锁定（引擎 1）**：[prove-red.mjs](../../../../tools/backlog/prove-red.mjs#L33-L35) 硬编码只跑 `node --test --test-name-pattern`，导致 Vitest 整机套件（[dsh-whole-client.vitest.ts](../../../../tests/contracts/dsh-whole-client.vitest.ts)）与真 Chrome 几何测试（[dom-replay.mjs](../../../../probes/e2e/dom-replay.mjs)）**机械上无法作为 bug 卡的 `- 永久回归:`**。规则写在文档里，工具把人逼回假 Stub。
+2. **客户端无类型 + 239 处静默吞错（引擎 2）**：9,046 行客户端代码以无类型检查的 ES5 `var` + `React.createElement` 手写（仅关闭 `noImplicitAny` 的 `checkJs`，且未引入 `vendor/dsh` 类型），外加 239 处 `typeof ... === 'function'` 防御护栏。手写 AST 检查器（[dsh-client-contracts.spec.mjs](../../../../tests/contracts/dsh-client-contracts.spec.mjs)）能查「方法名」，却查不到 `PartialArguments` / `ToolResultNode.callTime` / `MarkdownLabels` 等嵌套形状，也查不到漏加进去的新服务（`conversation` / `remote.workspaceFiles`）。
 3. **客户端缺乏单一架构真相（引擎 3）**：同一份案件与会话状态在 6 个消费面（`Cases`、`Brief ready`、`Brief not_ready`、`Decision Studio`、`Process`、`Ambient`）各自重复派生、各自加 `if (readonly)` / `if (session.blank)` / `catch` 降级——导致 F2（13 张）+ F4（5 张）+ F5（4 张）共 **22/45（48.9%）** 的缺陷呈现「修 A 漏 B」或「修出二阶漏洞」（`BUG-549 → 562 → 591 + 592`）。
 4. **点状测试代替了横向不变量（引擎 4）**：过去 268 条单测大多是「手捏一份局部假 JSON + 假 `elementReact` 测一个函数在某一个输入下的输出」。点状测试只记住昨天那 1 个 bug，对明天新加的第 7 个界面、第 4 种会话状态**零保护力**。
 
@@ -31,8 +31,8 @@ intent: 主分析（活文档）：深度剖析 UI/UX 改造后连续爆出 Wave
 
 在设计改善方案前，先明确不能走哪几条弯路：
 
-- **不要把完整 Chrome / 活 DSH E2E 塞进 `pnpm test`**（遵守 [R-046](../../../openspec/rejected/cockpit.md#r-046) 与 `CHARTER §11`）：慢、易抖、破坏低层确定性防线；真浏览器保留在轻量无模型的 `dom-replay.mjs` 与按需探索。
-- **不要一刀切全仓开启全局 `strict` TS**（遵守 [R-030](../../../openspec/rejected/repo.md#r-030)）：把 110+ 个旧 JS 文件和类型注解混在一个大 diff 里只会制造噪音，且静态类型不能替代磁盘/Markdown 运行时门禁。
+- **不要把完整 Chrome / 活 DSH E2E 塞进 `pnpm test`**（遵守 [R-046](../../../../openspec/rejected/cockpit.md#r-046) 与 `CHARTER §11`）：慢、易抖、破坏低层确定性防线；真浏览器保留在轻量无模型的 `dom-replay.mjs` 与按需探索。
+- **不要一刀切全仓开启全局 `strict` TS**（遵守 [R-030](../../../../openspec/rejected/repo.md#r-030)）：把 110+ 个旧 JS 文件和类型注解混在一个大 diff 里只会制造噪音，且静态类型不能替代磁盘/Markdown 运行时门禁。
 - **不要再手写一堆「一 Bug 一条 AST 规则」或「流程文档元门禁」**：手写正则/AST 解析 `vendor/dsh` TS 是重复造编译器；元门禁已经够多了。
 - **不要继续把 `cockpit-*.spec.mjs` 膨胀到两万行**：用假 `elementReact` 和假 `ctx` 给每一个交互 bug 补点状 mock，是边际收益最低、维护成本最高资产。
 
@@ -46,7 +46,7 @@ intent: 主分析（活文档）：深度剖析 UI/UX 改造后连续爆出 Wave
 
 **为什么最优先**：不修这个，后续所有「真入口测试资产」都会像 `whole-client` 一样继续在统计里挂零。
 
-1. **升级 [prove-red.mjs](../../../tools/backlog/prove-red.mjs) 支持多执行器**：
+1. **升级 [prove-red.mjs](../../../../tools/backlog/prove-red.mjs) 支持多执行器**：
    - 当 `- 永久回归:` 指向 `*.vitest.ts` 时，自动调用 `pnpm exec vitest run -t "<title>" <file>`；
    - 当 `- 永久回归:` 指向 `probes/e2e/dom-replay.mjs` 时，支持 `--only <checkName>` 运行对应 Chrome 几何检查并校验 `checks.<checkName> === true`；
    - 原有 `*.spec.mjs` / `*.e2e.mjs` 继续走 `node --test --test-name-pattern`。
@@ -92,14 +92,14 @@ intent: 主分析（活文档）：深度剖析 UI/UX 改造后连续爆出 Wave
 
 **核心判断**：`dsh-client-contracts.spec.mjs` 用 `ts.createSourceFile` 手工解析几个 AST 节点，属于**脆弱的局部造轮子**——它拦住了 `BUG-435/546`，却拦不住 Wave 3 的 `BUG-551`（`PartialArguments`）、`BUG-552`（`SessionSummary` vs `useSessionStatus`）、`BUG-554`（`ToolResultNode.callTime`）、`BUG-556`（`MarkdownLabels`）以及 `conversation` / `remote.workspaceFiles`。
 
-**更合理的做法（不违反 [R-030](../../../openspec/rejected/repo.md#r-030) 与 `vendor/dsh` 只读铁律）**：
+**更合理的做法（不违反 [R-030](../../../../openspec/rejected/repo.md#r-030) 与 `vendor/dsh` 只读铁律）**：
 
 1. **建立隔离的客户端类型契约工程 `tsconfig.client.json`（只查 `src/client/**`）**：
    - 在 `checks/gates/static-shapes.mjs` 或独立 `pnpm typecheck:client` 中，通过 `paths` 直接引用只读的 `vendor/dsh/packages/client/*/src/**/*.ts` 类型定义（零修改 `vendor/dsh`）；
    - 提供一份极薄的宿主契约桥接声明（将 `ctx.get('layout')`、`ctx.get('conversation')`、`ctx.get('sessions')`、`ctx.get('workspaces')`、`ctx.get('uiWorkspace')`、`ctx.get('remote')`、`PRIMITIVES`、`StartedToolCall`、`ToolResultNode`、`MarkdownLabels` 绑定到 `vendor/dsh` 真实导出类型）；
    - 在 `tsconfig.client.json` 开启 `strictNullChecks: true` 与针对跨 DSH 边界函数的参数/属性校验，让 **`tsc` 自己报错**：例如访问 `block.call.time`（`ToolResultNode` 上不存在）、把 `MarkdownLabels.code` 传成 `string`、把 `PartialArguments` 当普通对象读取、调用 `conversation` 不存在的方法。
 2. **讨论项：新/重构的客户端模块逐步使用 `.ts` / `.tsx`（或强 JSDoc）**：
-   - 仓内构建工具（`tsdown` / `rolldown` + `typescript` 6.x）本就支持 TS/TSX 编译为单文件 `client/client.js`（外部产物流格式 `{ apply, inject }` 完全不变，兼容 [R-043](../../../openspec/rejected/cockpit.md#r-043)）。
+   - 仓内构建工具（`tsdown` / `rolldown` + `typescript` 6.x）本就支持 TS/TSX 编译为单文件 `client/client.js`（外部产物流格式 `{ apply, inject }` 完全不变，兼容 [R-043](../../../../openspec/rejected/cockpit.md#r-043)）。
    - 如果客户端核心模块（尤其是 ViewModel、DSH 适配层、JSX 表面组件）迁移到强类型 `.ts/.tsx`，可以顺手淘汰 1,312 处 ES5 `var` 和 710 处手写 `React.createElement`（同时 JSX 结构天然防漏 props/错层级）。
 3. **测试/开发态「边界缺失即抛错（Fail-Loud）」开关**：
    - 保留生产环境的容错安全，但在 `process.env.NODE_ENV === 'test'` 或测试装配入口下，禁止 `dshIcon(unknown)` 与 `typeof hostSvc.missing === 'function'` 静默吞错——缺失直接抛错或记入测试拦截器，彻底消灭「239 处 `typeof` 把 bug 变成安静黑洞」。

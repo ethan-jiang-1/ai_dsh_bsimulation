@@ -9,11 +9,11 @@ intent: 时点实证基线（HEAD a94dceba）：统计 584 张历史缺陷中的
 
 ## 1. 受控自然实验：前轮复盘落地前后对照
 
-2026-12-05 归档的 [post-ux-escape-autopsy](../../_archive/research/2026-12-05-post-ux-escape-autopsy/README.md)（提交 `7329a953`）已经产出了 3 张全部落地并归档的修复 Issue：
+2026-12-05 归档的 [post-ux-escape-autopsy](../2026-12-05-post-ux-escape-autopsy/README.md)（提交 `7329a953`）已经产出了 3 张全部落地并归档的修复 Issue：
 
-1. [dsh-real-boundary-and-ui-interaction-guards](../../_archive/issues/2026-12-05-dsh-real-boundary-and-ui-interaction-guards.md)：建立 [dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（校验 `dshIcon` / `PRIMITIVES` / 7 个 DSH 服务方法名与参数个数）、将 [dsh-whole-client.vitest.ts](../../../tests/contracts/dsh-whole-client.vitest.ts) 从 1 个挂载冒烟扩至 3 个 `it()`（接入 `pre-push`）、并在 [dom-replay.mjs](../../../probes/e2e/dom-replay.mjs) 增加 `composerNarrow390` 几何门禁。
-2. [new-file-coverage-cap-and-dual-track-conformance](../../_archive/issues/2026-12-05-new-file-coverage-cap-and-dual-track-conformance.md)：封顶新文件未覆盖行数、建立模板/技能可执行门禁校验、写者驱动一致性 oracle（[consistency.mjs](../../../probes/e2e/consistency.mjs)）及 5 处新变异体。
-3. [ingest-real-corpus-and-honest-guardrails](../../_archive/issues/2026-12-05-ingest-real-corpus-and-honest-guardrails.md)：补齐真实生产者黄金语料与诚实安全边界。
+1. [dsh-real-boundary-and-ui-interaction-guards](../../issues/2026-12-05-dsh-real-boundary-and-ui-interaction-guards.md)：建立 [dsh-client-contracts.spec.mjs](../../../../tests/contracts/dsh-client-contracts.spec.mjs)（校验 `dshIcon` / `PRIMITIVES` / 7 个 DSH 服务方法名与参数个数）、将 [dsh-whole-client.vitest.ts](../../../../tests/contracts/dsh-whole-client.vitest.ts) 从 1 个挂载冒烟扩至 3 个 `it()`（接入 `pre-push`）、并在 [dom-replay.mjs](../../../../probes/e2e/dom-replay.mjs) 增加 `composerNarrow390` 几何门禁。
+2. [new-file-coverage-cap-and-dual-track-conformance](../../issues/2026-12-05-new-file-coverage-cap-and-dual-track-conformance.md)：封顶新文件未覆盖行数、建立模板/技能可执行门禁校验、写者驱动一致性 oracle（[consistency.mjs](../../../../probes/e2e/consistency.mjs)）及 5 处新变异体。
+3. [ingest-real-corpus-and-honest-guardrails](../../issues/2026-12-05-ingest-real-corpus-and-honest-guardrails.md)：补齐真实生产者黄金语料与诚实安全边界。
 
 **然而紧接着这三张 Issue 全部落地之后，连续两轮探索测试立刻暴露出 Wave 3A（`BUG-548..573`，26 张）与 Wave 3B（`BUG-574..593`，20 张）：**
 
@@ -46,7 +46,7 @@ intent: 时点实证基线（HEAD a94dceba）：统计 584 张历史缺陷中的
 
 ### 2.1 为什么既有防线放行了 F1（11 张，含全部 2 个 UI P0）
 
-[dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs) 虽然拦截了「方法名不存在 / 图标名不存在 / 参数个数不足」，但对以下三层契约**完全盲视**：
+[dsh-client-contracts.spec.mjs](../../../../tests/contracts/dsh-client-contracts.spec.mjs) 虽然拦截了「方法名不存在 / 图标名不存在 / 参数个数不足」，但对以下三层契约**完全盲视**：
 
 1. **嵌套 Payload / Props 类型形状**：
    - `BUG-551`：`StartedToolCall.args` 在 start 阶段是 DSH `PartialArguments`，不是普通 `{ description, prompt }`；
@@ -109,7 +109,7 @@ Wave 3A/3B 中 **40% 的 UI 缺陷（18/45）**属于同一结构问题：**同�
 
 ### 3.2 致命发现：`prove-red.mjs` 工具链机制逆向淘汰了真入口测试
 
-按 [docs/engineering/testing.md](../../../docs/engineering/testing.md#uiux-pre-merge-verification-contract) 规定，UI/UX 缺陷的永久回归应落入 `dsh-whole-client.vitest.ts`（66 插件整机）和 `dom-replay.mjs`（真 Chrome 390px 几何）。但实测 Wave 3 全部 46 张卡（`BUG-548..593`）的 `- 永久回归:` 落点：
+按 [docs/engineering/testing.md](../../../../docs/engineering/testing.md#uiux-pre-merge-verification-contract) 规定，UI/UX 缺陷的永久回归应落入 `dsh-whole-client.vitest.ts`（66 插件整机）和 `dom-replay.mjs`（真 Chrome 390px 几何）。但实测 Wave 3 全部 46 张卡（`BUG-548..593`）的 `- 永久回归:` 落点：
 
 - 假 React / 假 `ctx` `tests/contracts/cockpit-*.spec.mjs`：**43 / 46（93.5%）**
 - `dsh-whole-client.vitest.ts`：**0 / 46（0%）**
@@ -118,7 +118,7 @@ Wave 3A/3B 中 **40% 的 UI 缺陷（18/45）**属于同一结构问题：**同�
 
 且全历史 584 张卡在 `pnpm probe:escape-rate` 中也显示 `wholeClient=1`, `spec=382`。
 
-**机械根因在 [tools/backlog/prove-red.mjs](../../../tools/backlog/prove-red.mjs#L33-L35)：**
+**机械根因在 [tools/backlog/prove-red.mjs](../../../../tools/backlog/prove-red.mjs#L33-L35)：**
 
 ```js
 function runTest(root, file, title) {
