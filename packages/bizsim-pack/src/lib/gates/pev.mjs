@@ -205,12 +205,31 @@ const WRITE_TOOLS = new Set([
   'patch',
 ]);
 const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal']);
-const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
+const SHELL_REDIRECT_VALIDATE = /(?:^|[\s;|&(])(?:\d+|&)?>>?\s*(?!\/dev\/null\b)(?!&\d)["']?[^\s;|&"'`<>()]*?validate\.md\b/i;
+const SHELL_MUTATE = /(?:tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
 
 function toolInputText(input) {
   if (typeof input === 'string') return input;
   if (!input || typeof input !== 'object') return '';
   return JSON.stringify(input);
+}
+
+function shellCommandText(rawInput, fallbackPayload) {
+  let obj = rawInput;
+  if (typeof rawInput === 'string' && rawInput.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawInput);
+      if (parsed && typeof parsed === 'object') obj = parsed;
+    } catch {
+      // Malformed/partial JSON string falls back to raw command text inspection.
+    }
+  }
+  if (typeof obj === 'string') return obj.replaceAll('\\', '/');
+  if (obj && typeof obj === 'object') {
+    const cmd = obj.command ?? obj.CommandLine;
+    if (typeof cmd === 'string') return cmd.replaceAll('\\', '/');
+  }
+  return fallbackPayload;
 }
 
 function mutatingValidateToolCall(event) {
@@ -227,7 +246,12 @@ function mutatingValidateToolCall(event) {
     || /^(write|edit|patch|replace)/.test(lower)) {
     return { tool: name || 'write', payload };
   }
-  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return { tool: name || 'bash', payload };
+  if (SHELL_TOOLS.has(lower)) {
+    const cmdText = shellCommandText(rawInput, payload);
+    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText)) {
+      return { tool: name || 'bash', payload };
+    }
+  }
   return null;
 }
 

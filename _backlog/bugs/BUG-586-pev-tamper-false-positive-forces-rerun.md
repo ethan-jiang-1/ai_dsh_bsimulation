@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-05
 severity: P0
-fix: none
+fix: fix-pev-tamper-redirect-false-positive
 family: none
 ---
 
@@ -53,16 +53,13 @@ family: none
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+- **断言面**：`tests/lib/gates/pev-contract.e2e.mjs` 只测了无重定向的 `cat pev/a/iter-1/VALIDATE.md` 与 `str_replace_editor view`，没有覆盖带 `2>/dev/null` / `2>&1` 或重定向到无关目标的只读 shell 命令。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
 - 编组: solo
-- 共同契约: PEV 篡改判定必须以「VALIDENT.md 内容是否真的改变」为准；只读 shell 重定向不得触发，且任何误报都不得只有破坏性 rerun 一条出路。
+- 共同契约: none: one symptom, one contract
+- 同组: none
 - 不并组: BUG-582（process errors 被吞）不同：那是 UI 可见性；BUG-576/581 无关。
 
 ## 修好判据
@@ -74,15 +71,70 @@ family: none
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="BUG-586" tests/lib/gates/gates.spec.mjs` -> `Lead session directly modified VALIDATE.md (bash)` on `cat pev/a/iter-1/VALIDATE.md 2>/dev/null | head -30`
+- 后绿: 同一命令及 `tests/lib/gates/gates.spec.mjs` + `pev-contract.e2e.mjs` -> 23/23 pass
+- 变异: `pnpm backlog:prove-red BUG-586-pev-tamper-false-positive-forces-rerun`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
+index 805f45a9..91c20789 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.mjs
++++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
+@@ -205,8 +205,7 @@ const WRITE_TOOLS = new Set([
+   'patch',
+ ]);
+ const SHELL_TOOLS = new Set([...HOST_SHELL_TOOLS, 'shell', 'run_command', 'terminal']);
+-const SHELL_REDIRECT_VALIDATE = /(?:^|[\s;|&(])(?:\d+|&)?>>?\s*(?!\/dev\/null\b)(?!&\d)["']?[^\s;|&"'`<>()]*?validate\.md\b/i;
+-const SHELL_MUTATE = /(?:tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
++const SHELL_MUTATE = /(?:>|tee\b|sed\s+-i|perl\b|python|ruby\b|\bnode\b[^\n]*(?:\s(?:-e|--eval|-p|--print)\b|--input-type)|\bmv\b|\bcp\b|\brm\b|\bln\b|\binstall\b|\bdd\b|\btouch\b|\bchmod\b|\b(?:Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b)/i;
+ 
+ function toolInputText(input) {
+   if (typeof input === 'string') return input;
+@@ -214,24 +213,6 @@ function toolInputText(input) {
+   return JSON.stringify(input);
+ }
+ 
+-function shellCommandText(rawInput, fallbackPayload) {
+-  let obj = rawInput;
+-  if (typeof rawInput === 'string' && rawInput.trim().startsWith('{')) {
+-    try {
+-      const parsed = JSON.parse(rawInput);
+-      if (parsed && typeof parsed === 'object') obj = parsed;
+-    } catch {
+-      // Malformed/partial JSON string falls back to raw command text inspection.
+-    }
+-  }
+-  if (typeof obj === 'string') return obj.replaceAll('\\', '/');
+-  if (obj && typeof obj === 'object') {
+-    const cmd = obj.command ?? obj.CommandLine;
+-    if (typeof cmd === 'string') return cmd.replaceAll('\\', '/');
+-  }
+-  return fallbackPayload;
+-}
+-
+ function mutatingValidateToolCall(event) {
+   if (event?.type !== 'tool/call') return null;
+   const data = event.data ?? {};
+@@ -246,11 +227,6 @@ function mutatingValidateToolCall(event) {
+     || /^(write|edit|patch|replace)/.test(lower)) {
+     return { tool: name || 'write', payload };
+   }
+-  if (SHELL_TOOLS.has(lower)) {
+-    const cmdText = shellCommandText(rawInput, payload);
+-    if (SHELL_REDIRECT_VALIDATE.test(cmdText) || SHELL_MUTATE.test(cmdText)) {
+-      return { tool: name || 'bash', payload };
+-    }
+-  }
++  if (SHELL_TOOLS.has(lower) && SHELL_MUTATE.test(payload)) return { tool: name || 'bash', payload };
+   return null;
+ }
 ```
 
 ## 修复关联
 
 <!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
      同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- OpenSpec fix change: `openspec/changes/fix-pev-tamper-redirect-false-positive`
+- Repair target: `packages/bizsim-pack/src/lib/gates/pev.mjs` (`SHELL_REDIRECT_VALIDATE`, `shellCommandText`, `mutatingValidateToolCall`)
+- Permanent regression: `tests/lib/gates/gates.spec.mjs` (`BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is not tampering`)
+- Audited sibling: `packages/bizsim-pack/src/host/trace-log.mjs` (`SHELL_REDIRECT_PROTECTED_RE` already ignores `/dev/null` and `>&` redirects; left untouched)

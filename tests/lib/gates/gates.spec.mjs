@@ -6,6 +6,8 @@ import path from 'node:path';
 import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { withHome, workspaceOf, writePevLane } from '../../helpers/run.mjs';
 import { at, BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
@@ -294,4 +296,65 @@ test('BUG-572: checkPanel enforces 1..5 confidence range and Process/PanelSpectr
   assert.doesNotMatch(procTxt, /0\.6\s*\/\s*5/, 'processDocument must not format 0.6 as 0.6 / 5');
   assert.match(procTxt, /60%/);
   assert.match(procTxt, /4\s*\/\s*5/);
+});
+
+test('BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is not tampering', () => {
+  const writeSessionLog = (home, id, header, extra = []) => {
+    const dir = path.join(home, 'sessions', '--group--', id);
+    fs.mkdirSync(dir, { recursive: true });
+    const events = [
+      { type: 'session', id, ...header },
+      { type: 'working-directory/change', data: { cwd: header.workingDirectory ?? header.cwd } },
+      { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+      { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
+      ...extra,
+      { type: 'turn/end' },
+    ];
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  };
+
+  const runPevWithCommand = (command, tag) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-bug586-${tag}-`));
+    try {
+      const runDir = path.join(root, 'runs', 'case-pev');
+      initRun({ runDir, bpPath: bp, runType: 'stress_test' });
+      writePevLane(runDir, 'pev/a', 1, 'pass');
+      const home = path.join(root, 'home');
+      const workspace = workspaceOf(runDir);
+      const leadId = `session-lead-586-${tag}`;
+      const validatorUuid = '91a2b3c4-1111-4222-8333-444455550586';
+      writeSessionLog(home, validatorUuid, {
+        agentPreset: 'validator', cwd: workspace, workingDirectory: runDir,
+        parentSession: leadId, origin: 'subagent', delegationDepth: 1,
+      });
+      writeSessionLog(home, leadId, { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir }, [
+        { type: 'subagent/catalog', data: { version: 0, childId: validatorUuid, childCreatedAt: 1, mode: 'one-shot', label: 'validator' } },
+        { type: 'tool/call', data: { message: { name: 'bash', input: { command } } } },
+      ]);
+      withHome(home, () => attachSession(runDir, leadId));
+      return withHome(home, () => runGate(runDir, 'pev'));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  for (const [idx, cmd] of [
+    'cat pev/a/iter-1/VALIDATE.md 2>/dev/null | head -30',
+    "sed -n '/## Findings/,$p' pev/a/iter-1/VALIDATE.md 2>&1",
+    'cat pev/a/iter-1/VALIDATE.md >/tmp/copy.md',
+  ].entries()) {
+    const res = runPevWithCommand(cmd, `ro-${idx}`);
+    assert.equal(res.ok, true, `read-only command must pass PEV gate (${cmd}): ${res.errors.join('; ')}`);
+  }
+
+  for (const [idx, cmd] of [
+    'echo x > pev/a/iter-1/VALIDATE.md',
+    'echo x >> pev/a/iter-1/VALIDATE.md',
+    'echo x 1> pev/a/iter-1/VALIDATE.md',
+    'echo x | tee pev/a/iter-1/VALIDATE.md',
+  ].entries()) {
+    const res = runPevWithCommand(cmd, `rw-${idx}`);
+    assert.equal(res.ok, false, `real write must fail PEV gate (${cmd})`);
+    assert.match(res.errors.join('; '), /Lead session directly modified VALIDATE\.md/);
+  }
 });
