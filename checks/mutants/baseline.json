@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "at": "2026-12-05T12:14:46.312Z",
-  "commit": "491fa1398dfbbb1add9eccd6d13190193372c6dc",
-  "packDigest": "2cd71e21211e44b2f18b8371252e87007752dd7ea6343d1d68818c907ba1188b",
-  "durationMs": 59245,
+  "at": "2026-12-05T14:07:59.265Z",
+  "commit": "04d4171cf70e5eed467e0a2668dac63ee91f1c4c",
+  "packDigest": "9446197ba158d4b9ae934938ea261b9d97ca997fe547008f266ee4e44f9e3702",
+  "durationMs": 206264,
   "total": 59,
   "killed": 59,
   "survivors": []
