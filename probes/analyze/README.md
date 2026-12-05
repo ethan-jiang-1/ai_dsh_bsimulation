@@ -2,7 +2,7 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surfaces](../../docs/engineering/surfaces.md)。
 
-Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `rejected.mjs`, `escape-rate.mjs`, `surface-audit.mjs`. None
+Read-only reports over repository artifacts — `runs.mjs`, `trajectory.mjs`, `backlog.mjs`, `archive.mjs`, `rejected.mjs`, `escape-rate.mjs`, `surface-audit.mjs`, `dev-incident.mjs`. None
 is a registered gate and none is scheduled by `pnpm test`, but the `openspec`
 gate calls `auditArchive` from `archive.mjs`, so an incomplete archive record
 can make `pnpm verify` red. The CLI forms still exit 0 unless their `--strict`
@@ -111,3 +111,16 @@ Read-only (`show` surface). Reads `snapshots/surface/assembled.json`, root
 `AGENTS.md`, `packages/bizsim-pack/{presets,scaffold}/`, and DSH base bundle
 config (`spill-policy` / `tool-result-pruner`) to flag `>4KB` hotspots and
 KV-Cache prefix invalidation risks. Always exits 0 unless CLI flags are invalid.
+
+## Dev live incident snapshot
+
+```sh
+pnpm probe:dev-incident -- [--json] [--strict] [--window-min 15]
+```
+
+Read-only (`show` surface). Reuses `tools/dev/lib/dev-instance.mjs` to correlate
+`runtime/gui.state`, live processes (separating `recorded` vs `ghosts`), active
+`$DSH_HOME/sessions/**/session.lock` holders/conflicts, recent sessions, and
+redacted alerts from `runtime/gui.log`, `startup-*.log`, and `bizsim-host.jsonl`.
+Exits `0` by default (`--strict` exits `1` when findings exist; global DSH home or
+invalid flags exit `2`; missing `lsof` reports explicit `degraded: true`).

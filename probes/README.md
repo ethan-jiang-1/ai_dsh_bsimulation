@@ -27,9 +27,9 @@ resolves the npm binary from `PATH` automatically (or accepts `--dsh-bin /path/t
   multi-role trajectory diagnosis (`trajectory.mjs`, over `--run` or a DSH `/export`
   `--zip`), the backlog intake (`backlog.mjs`), the archived-change audit
   (`archive.mjs`), the rejected-route guardrail query (`rejected.mjs`), the
-  historical escape-rate analyzer (`escape-rate.mjs`), and the model surface /
+  historical escape-rate analyzer (`escape-rate.mjs`), the live dev incident snapshot (`dev-incident.mjs`), and the model surface /
   KV-cache analyzer (`surface-audit.mjs`). They back `pnpm backlog:status`,
-  `pnpm probe:trajectory`, `pnpm probe:escape-rate`, `pnpm probe:surface-audit`,
+  `pnpm probe:trajectory`, `pnpm probe:escape-rate`, `pnpm probe:dev-incident`, `pnpm probe:surface-audit`,
   `pnpm openspec:rejected`, and `pnpm openspec:audit` and print;
   `runs`/`trajectory`/`archive` exit 1 only under `--strict`, and `backlog` /
   `rejected` / `escape-rate` / `surface-audit` never fail cleanly. For the scenario-based troubleshooting

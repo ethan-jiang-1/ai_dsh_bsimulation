@@ -21,7 +21,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 
 | Family | Subject group(s) | Suites |
 |---|---|---|
-| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `escape-rate`, `run-audit`, `surface-audit` |
+| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `dev-incident`, `escape-rate`, `run-audit`, `surface-audit` |
 | `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-move`, `backlog-new`, `prove-red` |
 | `dev/` | `tools/dev/` | `dev-headless`, `dev-instance`, `fresh-start`, `gui-permission-mode`, `run-silent`, `runtime-clean` |
 | `e2e/` | `probes/e2e/` | `dom-replay-geometry`, `e2e-preflight`, `probe-report`, `probes-ia` |

@@ -327,6 +327,7 @@ probe for cross-subagent smells and projection checks:
 | Suspected role-boundary edit, `sleep` polling, gate thrashing, or Cockpit panel drift | Inspect `bsim trace <run>` and native `sessionStats` | Run `DSH_HOME="$PWD/runtime/harness-home" pnpm probe:trajectory -- --run <runDir>` to check the full subagent tree, smells, `logs/checks.md`, and raw ↔ summary ↔ Cockpit consistency |
 | Web boot or plugin-load failure | Read DSH's `$DSH_HOME/logs/startup-*.log` | Run `bsim doctor` to verify profile, pack, and workspace setup |
 | Suspected `/bizsim/*` 4xx/5xx refusal, egress denial, or runtime smell | Check DSH DevTools / Network (`inspector-profile`) and Cordis `ctx.logger.buffer` | Inspect `$DSH_HOME/logs/bizsim-host.jsonl` (redacted rotating JSONL written via `ctx.logger.exporter()`; auto-sliced by `probe:trajectory`) |
+| Session locked (`writer-held`), ghost dev GUI, or live dev-tab incident | Check DSH Web alert toast and `$DSH_HOME/logs/startup-*.log` | Run `pnpm probe:dev-incident` (read-only snapshot of `gui.state`, ghosts, `session.lock`, and redacted log alerts); pass `--reap-ghosts` to `tools/dev/gui.sh` if a ghost holds `session.lock` |
 
 ## Audit
 

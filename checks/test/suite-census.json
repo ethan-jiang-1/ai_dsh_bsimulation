@@ -9,6 +9,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/analyze/dev-incident.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/analyze/escape-rate.test.mjs": {
       "lane": "checks",
       "tests": 4
