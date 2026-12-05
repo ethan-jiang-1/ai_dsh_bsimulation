@@ -1,7 +1,10 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-05
 type: Task
+review: skipped
+reviewed: 2026-12-05
+review_note: skip_specs dev-tooling change; AC1: tests/checks/dev/dev-instance.test.mjs (ps EPERM fallback + gui.sh reuse); AC2: tests/checks/dev/dev-instance.test.mjs (ghost session.lock fail-loud + --reap-ghosts + isolation); AC3: tests/checks/dev/dev-instance.test.mjs (PID reuse refusal + missing lsof/ss degradation) + pnpm verify:fast
 ---
 
 # Issue: 借鉴：dev GUI 沙箱判活加固与同 home 幽灵 session.lock 清理
@@ -56,4 +59,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dev-single-instance-and-lock-contention` (proposed)
+- change: `dev-single-instance-and-lock-contention` (archived 2026-12-05)
