@@ -357,9 +357,9 @@ export const MUTANTS = [
   {
     id: 'M35',
     name: 'corrupt case row Open button remains enabled in CaseCard',
-    file: 'packages/bizsim-pack/src/client/surfaces/cases.mjs',
-    from: `          disabled: true,`,
-    to: `          disabled: false,`,
+    file: 'packages/bizsim-pack/src/client/surfaces/case-card.mjs',
+    from: `type: 'button', disabled: true, variant: 'ghost',`,
+    to: `type: 'button', disabled: false, variant: 'ghost',`,
     suite: 'tests/lib/cockpit/reachability.spec.mjs',
   },
   {
