@@ -8,6 +8,7 @@ import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpe
 import { textOf } from '../helpers/client-bundle.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { SettingsEntry, SettingsTab, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
@@ -2030,7 +2031,22 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
       locale: () => 'en',
       open: () => {},
     }));
-    assert.ok(activeEntry, 'SettingsEntry must remain visible on active non-blank sessions');
+    assert.ok(activeEntry, 'SettingsEntry must remain visible on pre-H0 active sessions without a bound case');
+
+    // Once a session binds an active BizSim case, SettingsEntry hides because run-settings only affect future H0 runs
+    resetStore();
+    const bound = storeEntry('session:s-bound-case');
+    bound.started = true;
+    bound.data = { run: { id: 'case-live', path: `${ws}/runs/case-live` }, readiness: { state: 'not_ready' } };
+    const boundEntry = rt.render(SettingsEntry, {
+      t: (k) => EN[k] ?? k,
+      sessionId: 's-bound-case',
+      session: { id: 's-bound-case', blank: false, cwd: ws },
+      locale: () => 'en',
+      open: () => {},
+    });
+    assert.equal(boundEntry, null, 'SettingsEntry must hide on case-bound active sessions');
+    resetStore();
 
     // Fault/degrade guard + clean dispose: missing sessions/workspaces or throwing getter never throws
     for (const d of disposers.splice(0)) d();

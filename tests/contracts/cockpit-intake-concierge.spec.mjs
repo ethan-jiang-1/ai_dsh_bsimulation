@@ -10,6 +10,7 @@ import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { QuickstartDock, HeroOptionsEntry, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { briefNotReady } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
 import { chooseProject } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
@@ -429,16 +430,70 @@ test('CaseProgressDock renders read-only historical handoff banner with Start ne
     const txt = textOf(blankViewer);
     assert.match(txt, /只读|历史案件/);
     const btns = findAll(blankViewer, (n) => n.type === 'button');
+    assert.ok(btns.length <= 2, `readonly CaseProgressDock must keep <= 2 calm buttons (got ${btns.length})`);
     const newBtn = btns.find((b) => /开启全新/.test(textOf(b)));
     assert.ok(newBtn, 'blank historical viewer must offer Start new simulation');
     newBtn.props.onClick();
     assert.equal(startedNew, 1);
-    const briefBtn = btns.find((b) => /简报/.test(textOf(b)));
-    assert.ok(briefBtn);
-    briefBtn.props.onClick();
+    const studioBtn = btns.find((b) => /工作台|决策台/.test(textOf(b)));
+    assert.ok(studioBtn, 'readonly non-legacy blank viewer exposes Decision Studio entry');
+    studioBtn.props.onClick();
     assert.equal(openedBrief, 1);
     // Active-run step dots must NOT hijack the blank historical viewer
     assert.equal(findAll(blankViewer, (n) => n.props?.className === 'bsim-dock-steps').length, 0);
+  } finally {
+    runtime.dispose();
+    resetStore();
+  }
+});
+
+test('briefNotReady renders a live active-run progress card with business question and step rail, and guide registers at order 5', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+      Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag' }, props.children),
+      StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const p = {
+      run: { id: 'case-coffee', path: '/ws/runs/case-coffee', phase: 'basis', question: '是否在上海核心商圈开设精品咖啡旗舰店？' },
+      readiness: { state: 'not_ready' },
+      process: {
+        steps: [
+          { id: 'frame', state: 'ran' },
+          { id: 'basis', state: 'running' },
+          { id: 'scenarios', state: 'pending' },
+          { id: 'pev-c', state: 'n/a' },
+        ],
+      },
+      missing: [{ field: 'brief', why: 'assessment/DECISION.json not yet authored' }],
+      ask: { hitl: null },
+      final: { exists: false },
+    };
+    const tree = renderFull(runtime.render(briefNotReady, { t, p, cwd: '/ws', sessionId: 's-live' }));
+    const txt = textOf(tree);
+    assert.match(txt, /正在推进商业推演/, 'active in-progress not_ready card shows live progress title');
+    assert.match(txt, /是否在上海核心商圈开设精品咖啡旗舰店/, 'live card surfaces the business question');
+    const stepRail = findAll(tree, (n) => n.props?.className === 'bsim-live-steps');
+    assert.equal(stepRail.length, 1, 'live card renders active step progress rail');
+    assert.equal(findAll(stepRail[0], (n) => n.props?.className === 'bsim-dock-step').length, 3, 'n/a step excluded from live rail');
+
+    // Verify right-sidebar additive guide is promoted to order: 5 (R-041 compliant)
+    const registeredTabs = [];
+    const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+    apply({
+      effect: (fn) => fn(),
+      locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      sidebarRightTabs: { register: (def) => { registeredTabs.push(def); return () => {}; } },
+      sidebarRight: { openTab: () => {} },
+      slots: { inject: (_n, cb) => cb(), register: () => () => {} },
+      get: () => undefined,
+    });
+    assert.equal(registeredTabs[0]?.guide?.[0]?.order, 5, 'BizSim additive guide must register at order 5');
   } finally {
     runtime.dispose();
     resetStore();

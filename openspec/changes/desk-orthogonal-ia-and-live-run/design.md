@@ -18,9 +18,9 @@
 
 ## Decisions
 
-1. **Remove ghost `decision` section from `CockpitHub` and converge primary tabs to `['brief', 'process']`**:
-   - Verified in `vendor/dsh/packages/client/ui-conversation/src/client/apply.ts#L394-L454` and `stores.ts`: `conversationStore` (`setView` / `openView`) is private to `ui-conversation` and not exposed as a Cordis service to `sidebar.right`. Because `R-042` forbids fake DOM clicks, `CockpitHub` drops the ghost `decision` section cleanly (Decision Studio lives solely in the native main-canvas `conversation.view` tab right next to `Chat`), and `Brief` renders no broken sidebar-studio trigger unless an explicit native `onOpenDecision` is provided.
-   - `normalizeHubSection` accepts `'brief' | 'process' | 'settings'` (mapping unknown/legacy `'decision'` safely back to `'brief'`). `DshSegmentedTabs` always shows strictly `['brief', 'process']`; when `section === 'settings'` (entered via `HeroOptionsEntry`, `SessionHeaderChip`, `/bizsim`, or explicit navigation), a compact secondary header bar with `← 返回简报` / `Back to Brief` renders above `<SettingsTab embedded />`, and clicking either primary tab immediately exits settings.
+1. **Converge `CockpitHub` primary tabs to `['brief', 'process']` and scope embedded secondary views cleanly**:
+   - Verified in `vendor/dsh/packages/client/ui-conversation/src/client/apply.ts#L394-L454` and `stores.ts`: `conversationStore` (`setView` / `openView`) is private to `ui-conversation` and not exposed as a Cordis service to `sidebar.right`. Because `R-042` forbids fake DOM clicks, active non-blank sessions keep Decision Studio solely in DSH's native main-canvas `conversation.view` tab (`section === 'decision'` normalizes back to `'brief'` when `!isReadonlyViewer`), and `Brief` renders no broken sidebar-studio trigger.
+   - Because DSH hides main-canvas view tabs on blank sessions (`hideChrome === true`), blank readonly historical viewers (`BUG-549`, `isReadonlyViewer === true`) keep explicit `section: 'decision'` reachable from the readonly `CaseProgressDock` (<= 2 buttons) as a secondary view behind a `.bsim-hub-subbar` (`← 返回简报` | `决策`), matching `section: 'settings'` (`← 返回简报` | `推演设置`). `DshSegmentedTabs` always receives strictly `['brief', 'process']` with a valid selected value (never `-1`).
 2. **Hide `SettingsEntry` on case-bound sessions via passive projection read**:
    - `SettingsEntry` already returns `null` on `blank === true` sessions; now it also calls `usePassiveProjection(props.sessionId)` (zero extra network fetches) and returns `null` whenever a bound run is active (`cached && !cached.noCase && cached.data && cached.data.run && !cached.data.error`). Pre-H0 sessions (before case init, where `_run-settings.json` applies) and unit tests without a bound run continue working identically, while `installHeadlessLocaleSync` keeps persisting locale unconditionally.
 3. **Conditional zero-collateral semantic CSS rules in `shell.mjs`**:
@@ -53,10 +53,10 @@
 | `ContextMeter` & `ModelSelect` | `InputBar.tsx#L520`, `ContextMeter.tsx#L109-L119`, `ModelSelect.tsx#L485-L491`, `StateDot.tsx#L53` | `ContextMeter` is direct `<span>` in `[data-composer-dock]`; `triggerEffort` is bare `<span>` directly following `span:has([data-model-id])`; `StateDot` ongoing is `<svg data-state="ongoing">` |
 | `conversation.view` & `sidebar.right.tab.guide` | `ui-conversation/src/client/apply.ts#L394-L454`, `stores.ts` | `openView` is slot-private (no cross-surface Cordis service); `sidebarRightTabs.register` supports additive `guide` with `order: 5` (`R-041`) |
 
-- [ ] Failure & degraded error paths (500 / missing workspace / unavailable / unreadable brief) verified without unhandled rejection
-- [ ] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
-- [ ] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
-- [ ] Keyboard Enter / Escape focus retention verified
+- [x] Failure & degraded error paths (500 / missing workspace / unavailable / unreadable brief) verified without unhandled rejection
+- [x] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
+- [x] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
+- [x] Keyboard Enter / Escape focus retention verified
 
 ## Alternatives
 

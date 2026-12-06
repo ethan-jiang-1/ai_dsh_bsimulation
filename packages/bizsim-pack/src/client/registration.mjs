@@ -109,7 +109,7 @@ import { resetSettings } from './settings.mjs';
           title: function () { return t('tab.title'); },
           guide: [{
             id: ID,
-            order: 40,
+            order: 5,
             icon: BizSimMark,
             title: function () { return t('tab.guide'); },
             description: function () { return t('brief.title'); },

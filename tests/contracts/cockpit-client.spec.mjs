@@ -2057,7 +2057,8 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     entryBtn.props.onClick();
     assert.deepEqual(tabOpens[0], { kind: 'bizsim-cockpit', opts: { params: { section: 'settings' } } });
 
-    // CockpitHub renders SegmentedTabs (brief | process | settings), reads real DSH useTabInfo().tab.navigation, & honors revision bumps
+    // CockpitHub renders 2 primary SegmentedTabs (brief | process), drops ghost 'decision' section,
+    // shows a secondary back-to-brief bar when navigated to 'settings', reads real DSH useTabInfo().tab.navigation, & honors revision bumps
     const hub = regs.find((r) => r.name === 'sidebar.right.pane.tab' && r.key === 'dsh-bizsim-pack');
     let navSnap = { params: { section: 'settings' }, revision: 1 };
     const useTabInfoStub = () => ({ tab: { navigation: navSnap } });
@@ -2074,14 +2075,20 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
       return { ...node, kids: (node.kids ?? []).map(expandShell) };
     };
     const hubTree = expandShell(await settle(runtime, hubEl.type, hubEl.props));
-    const seg = findNode(hubTree, (n) => n.type === 'dsh-segtabs');
-    assert.ok(seg, 'CockpitHub must render DshSegmentedTabs');
-    assert.deepEqual(seg.props.items.map((i) => i.value), ['brief', 'process', 'settings']);
-    assert.equal(seg.props.value, 'settings');
-    seg.props.onChange('brief');
+    assert.equal(findNode(hubTree, (n) => n.type === 'dsh-segtabs'), null, 'secondary settings view hides brief|process segmented tabs');
+    assert.ok(findNode(hubTree, (n) => n.type && n.type.name === 'SettingsTab'), 'explicit settings navigation must render SettingsTab');
+    const backBtn = findNode(hubTree, (n) => n.type === 'dsh-btn' && String(textOf(n, { props: true })).includes('hub.backToBrief'));
+    assert.ok(backBtn, 'secondary settings panel must offer a one-click return to brief');
+    backBtn.props.onClick();
     const manualTree = expandShell(await settle(runtime, hubEl.type, hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub }).props));
-    assert.equal(findNode(manualTree, (n) => n.type === 'dsh-segtabs').props.value, 'brief', 'manual segment switch persists while revision is unchanged');
-    navSnap = { params: { section: 'process' }, revision: 2 };
+    const seg = findNode(manualTree, (n) => n.type === 'dsh-segtabs');
+    assert.ok(seg, 'CockpitHub must render DshSegmentedTabs on brief/process');
+    assert.deepEqual(seg.props.items.map((i) => i.value), ['brief', 'process'], 'primary right-sidebar tabs must stay orthogonal (brief | process only)');
+    assert.equal(seg.props.value, 'brief', 'manual return to brief persists while revision is unchanged');
+    navSnap = { params: { section: 'decision' }, revision: 2 };
+    const ghostTree = expandShell(await settle(runtime, hubEl.type, hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub }).props));
+    assert.equal(findNode(ghostTree, (n) => n.type === 'dsh-segtabs').props.value, 'brief', 'retired ghost decision section must normalize back to brief');
+    navSnap = { params: { section: 'process' }, revision: 3 };
     const revTree = expandShell(await settle(runtime, hubEl.type, hub.component({ sessionId: 's-1', useTabInfo: useTabInfoStub }).props));
     assert.equal(findNode(revTree, (n) => n.type === 'dsh-segtabs').props.value, 'process', 'useTabInfo navigation revision change re-routes section');
 
@@ -2289,10 +2296,10 @@ test('Ambient perception slots render read-only BizSim status and return null on
       if (n.props && n.props.children !== undefined) collectBtns(n.props.children);
     };
     collectBtns(hOpenTree);
-    assert.ok(popBtns.length >= 5, 'popover offers brief, process, settings, FINAL preview, and cases actions');
+    assert.equal(popBtns.length, 3, 'SessionHeaderChip popover must stay slim with 3 orthogonal actions (brief, process, settings)');
     popBtns.forEach((btn) => btn.props.onClick && btn.props.onClick());
-    assert.ok(openedTabs.length >= 4 && openedRes.length >= 1);
-    assert.deepEqual(openedCases, ['dsh-bizsim-cases']);
+    assert.ok(openedTabs.length >= 4, 'all 3 header popover actions route to right-sidebar cockpit sections');
+    assert.deepEqual(openedCases, [], 'header popover no longer duplicates left-sidebar Cases');
 
     const dEl = dock.component({ sessionId: 's-amb' });
     const dTree = await settle(runtime, dEl.type, dEl.props);
@@ -2328,6 +2335,8 @@ test('Ambient perception slots render read-only BizSim status and return null on
     const turn2El = turnTail.component({ sessionId: 's-amb', turn: 2, seq: 2 });
     const secondTurnTree = await settle(runtime, turn2El.type, turn2El.props);
     assert.ok(secondTurnTree && String(secondTurnTree.props?.className || '').includes('bsim-turn-card'));
+    const finalTurnBtn = findNode(expandAll(secondTurnTree), (n) => String(n.props?.className || '').includes('bsim-turn-card-final'));
+    assert.ok(finalTurnBtn, 'DeliverableTurnCard FINAL button carries .bsim-turn-card-final for native ui-deliverables deduplication');
     const hiddenTurn1 = await settle(runtime, turn1El.type, turn1El.props);
     assert.equal(hiddenTurn1, null, 'only latest turn displays deliverable tail card');
     assert.doesNotMatch(textOf(hTree, { props: true }) + textOf(dTree, { props: true }) + textOf(secondTurnTree, { props: true }), /ask_user_question/);
@@ -2989,7 +2998,7 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     const hdrReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
     const settingsReg = regs.find((r) => r.name === 'conversation.input.left');
     const hdrEl = hdrReg.component({ sessionId: 's-pop', cwd: '/ws', useSessions: (sel) => sel({ byId: { 's-pop': { cwd: '/ws' } } }) });
-    const setEl = settingsReg.component({ sessionId: 's-pop', useSessions: (sel) => sel({ byId: { 's-pop': { cwd: '/ws' } } }), locale: () => 'en', localeSubscribe: () => () => {}, open: () => {} });
+    const setEl = settingsReg.component({ sessionId: 's-pop-pre', useSessions: (sel) => sel({ byId: { 's-pop-pre': { cwd: '/ws' } } }), locale: () => 'en', localeSubscribe: () => () => {}, open: () => {} });
 
     const hdrTree0 = await settle(runtime, hdrEl.type, hdrEl.props);
     const hdrTriggerBtn = findElement(hdrTree0, (n) => n.props?.className?.includes('bsim-header-trigger'));

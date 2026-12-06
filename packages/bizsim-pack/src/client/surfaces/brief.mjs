@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { POLL_MS } from '../constants.mjs';
-import { DshButton, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+import { DshButton, DshMarkdown, DshStateDot, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
 import { RunSetState, nextStepLabel, projectionState, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { deriveCaseViewModel } from '../view-model.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, NotReadyTechDetails, Paragraph, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions, missingCategoryKey } from '../primitives.mjs';
@@ -52,15 +52,37 @@ function objectRows(value) {
       });
       if (humanItems.length === 0) humanItems.push('brief.missingOther');
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
+      var isLive = Boolean(p.run && p.run.phase && p.run.phase !== 'closed');
+      var question = p.run && typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : null;
+      var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
+      var liveSteps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });
+      var stepName = function (stepId) {
+        var key = 'step.' + stepId;
+        var mapped = t ? t(key) : null;
+        return mapped && mapped !== key ? mapped : tr(t, 'phase.' + stepId, stepId);
+      };
       var canDraft = vm.canDraftInComposer;
       var canResumePending = vm.canResumeInChat;
       var pendingHitl = vm.pendingHitl;
       var pendingAsk = vm.pendingAsk;
       return React.createElement(StateBox, null,
         React.createElement('div', { className: 'bsim-notready-head' },
-          React.createElement('strong', null, tr(t, 'brief.notReady')),
-          phase ? React.createElement(Tag, { tone: 'neutral' }, phase) : null,
+          React.createElement('strong', null, tr(t, isLive ? 'brief.inProgress' : 'brief.notReady')),
+          phase ? React.createElement(Tag, { tone: isLive ? 'info' : 'neutral' }, phase) : null,
           pendingHitl ? React.createElement(Tag, { tone: 'warn' }, pendingHitl.type === 'blocked' ? tr(t, 'hitl.blocked') : tr(t, 'hitl.' + pendingHitl.type, pendingHitl.type)) : null),
+        question ? React.createElement('p', { className: 'bsim-live-question' }, question) : null,
+        liveSteps.length
+          ? React.createElement('div', { className: 'bsim-live-steps' }, liveSteps.map(function (step) {
+            var dotState = step.state === 'ran' ? 'done'
+              : (step.state === 'running' || step.state === 'active') ? 'active'
+                : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked'
+                  : 'pending';
+            var label = stepName(step.id);
+            return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: label },
+              React.createElement(DshStateDot, { state: dotState, size: 6 }),
+              React.createElement('span', null, label));
+          }))
+          : null,
         React.createElement('p', { className: 'bsim-notready-lead' }, tr(t, 'brief.notReadyLead')),
         React.createElement('ul', { className: 'bsim-notready-list' }, humanItems.map(function (key) {
           return React.createElement('li', { key: key }, tr(t, key));

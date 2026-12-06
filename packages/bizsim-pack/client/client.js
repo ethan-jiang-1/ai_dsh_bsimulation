@@ -705,6 +705,17 @@ var SURFACE_CSS = [
 	".bsim-intake-cue--warn { border: 0.5px solid var(--dsw-alias-state-warn-primary); background: var(--dsw-alias-state-warn-tertiary); }",
 	".bsim-intake-cue--ready { border: 0.5px solid var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
 	".bsim-dock--readonly { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-module-platform); }",
+	".bsim-dock-question { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }",
+	".bsim-hub-subbar { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }",
+	".bsim-hub-subbar-title { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
+	".bsim-live-question { margin: 2px 0 8px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }",
+	".bsim-live-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); font-size: 11px; color: var(--dsw-alias-label-secondary); }",
+	"[data-slot=\"conversation.input.dock\"]:has(.bsim-dock) [data-testid=\"todo-panel\"] { display: none; }",
+	"[data-slot=\"conversation.chat.turnTail\"]:has([data-presented-files-row]) .bsim-turn-card-final { display: none; }",
+	"[data-slot=\"settings.action\"] { display: none; }",
+	"[data-slot=\"settings.general.item\"] > :has(button[role=\"switch\"][aria-label=\"\\663e \\793a \\4ee3 \\7801 \\5de5 \\4f5c \\89c6 \\56fe\"]), [data-slot=\"settings.general.item\"] > :has(button[role=\"switch\"][aria-label=\"Show coding view\"]) { display: none; }",
+	"[data-composer-dock] > span:has(button[aria-haspopup=\"dialog\"] svg[viewBox=\"0 0 14 14\"]) { display: none; }",
+	"[data-slot=\"conversation.input.model\"] button[aria-haspopup=\"menu\"] > span:has([data-model-id]) + span:not([data-state]) { display: none; }",
 	"@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }",
 	STUDIO_CSS
 ].join("\n");
@@ -1274,7 +1285,14 @@ function onStoreData(fn) {
 	};
 }
 function getCachedProjection(sessionId) {
-	return sessionId ? passiveBySession[sessionId] || null : null;
+	if (!sessionId) return null;
+	if (passiveBySession[sessionId]) return passiveBySession[sessionId];
+	var live = store["session:" + sessionId];
+	if (live && live.data && live.data.code !== "no-run") return {
+		data: live.data,
+		noCase: false
+	};
+	return null;
 }
 function refreshProjection(key) {
 	var current = key ? store[key] : null;
@@ -4666,6 +4684,11 @@ function stepLabel(t, stepId) {
 	if (mapped && mapped !== key) return mapped;
 	return tr(t, "phase." + stepId, stepId);
 }
+function caseHeadline(p, fallback) {
+	var q = p && p.run && typeof p.run.question === "string" ? p.run.question.trim() : "";
+	if (q) return q;
+	return text(p && p.run ? p.run.id : "", fallback);
+}
 onStoreReset(resetAmbientState);
 function isBizSimView(view, props) {
 	if (!props || !props.sessionId && !props.cwd) return false;
@@ -4791,7 +4814,10 @@ function SessionHeaderChip(props) {
 	}, React.createElement(DshStateDot, {
 		state: activeDotState(p),
 		size: 7
-	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" }, React.createElement("div", { className: "bsim-popover-meta" }, text(p.run.id, "")), React.createElement(DshButton, {
+	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" }, React.createElement("div", {
+		className: "bsim-popover-meta",
+		title: text(p.run.id, "")
+	}, caseHeadline(p, "")), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -4809,21 +4835,7 @@ function SessionHeaderChip(props) {
 		onClick: function() {
 			openSection("settings");
 		}
-	}, tr(t, "ambient.openSettings")), p.final && p.final.exists && typeof props.openDocument === "function" ? React.createElement(DshButton, {
-		variant: "ghost",
-		size: "sm",
-		onClick: function() {
-			setMenuOpen(false);
-			props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md");
-		}
-	}, tr(t, "doc.previewFinal")) : null, typeof props.openCases === "function" ? React.createElement(DshButton, {
-		variant: "ghost",
-		size: "sm",
-		onClick: function() {
-			setMenuOpen(false);
-			props.openCases();
-		}
-	}, tr(t, "ambient.openCases")) : null) : null);
+	}, tr(t, "ambient.openSettings"))) : null);
 }
 function CaseProgressDock(props) {
 	var t = props.t || function(key) {
@@ -4851,25 +4863,28 @@ function CaseProgressDock(props) {
 	if (vm.capabilities.readonly) {
 		var resumableHitl = vm.capabilities.canResumePendingHitl;
 		var pendingHitlLabel = resumableHitl && vm.pendingHitl ? tr(t, "hitl." + vm.pendingHitl.type, vm.pendingHitl.type) : null;
-		return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), pendingHitlLabel ? React.createElement(DshTag, { tone: "warn" }, pendingHitlLabel) : null, React.createElement("strong", null, text(p.run.id, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, vm.canResumeInChat ? React.createElement(DshButton, {
+		return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), pendingHitlLabel ? React.createElement(DshTag, { tone: "warn" }, pendingHitlLabel) : null, React.createElement("strong", {
+			className: "bsim-dock-question",
+			title: text(p.run.id, "")
+		}, caseHeadline(p, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, vm.canResumeInChat ? React.createElement(DshButton, {
 			variant: "primary",
 			size: "sm",
 			onClick: function() {
 				props.onResumePendingCase(vm.runPath, vm.pendingHitl);
 			}
-		}, tr(t, "viewer.resumePendingInChat")) : null, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
-			variant: "ghost",
-			size: "sm",
-			onClick: function() {
-				openCockpitTab(props.sidebarRight, "brief", props.sessionId);
-			}
-		}, tr(t, "ambient.openBrief")) : null, !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		}, tr(t, "viewer.resumePendingInChat")) : !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 			variant: "ghost",
 			size: "sm",
 			onClick: function() {
 				openCockpitTab(props.sidebarRight, "decision", props.sessionId);
 			}
-		}, tr(t, "ambient.openStudio")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
+		}, tr(t, "ambient.openStudio")) : props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+			variant: "ghost",
+			size: "sm",
+			onClick: function() {
+				openCockpitTab(props.sidebarRight, "brief", props.sessionId);
+			}
+		}, tr(t, "ambient.openBrief")) : null, typeof props.onNewSimulation === "function" ? React.createElement(DshButton, {
 			variant: vm.canResumeInChat ? "ghost" : "primary",
 			size: "sm",
 			onClick: function() {
@@ -4885,7 +4900,10 @@ function CaseProgressDock(props) {
 	});
 	var summary = callSummaryTag(t, p);
 	var hitl = p.ask && p.ask.hitl && p.ask.hitl.type ? tr(t, "hitl." + p.ask.hitl.type, p.ask.hitl.type) : null;
-	return React.createElement("div", { className: "bsim-dock" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, text(p.run.id, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label), hitl ? React.createElement(DshTag, { tone: "warn" }, hitl) : null), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+	return React.createElement("div", { className: "bsim-dock" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", {
+		className: "bsim-dock-question",
+		title: text(p.run.id, "")
+	}, caseHeadline(p, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label), hitl ? React.createElement(DshTag, { tone: "warn" }, hitl) : null), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -4960,7 +4978,7 @@ function DeliverableTurnCard(props) {
 	var p = view.data;
 	if (!(p.readiness && (p.readiness.state === "ready" || p.readiness.state === "ready_with_gaps")) && !(p.final && p.final.exists)) return null;
 	var summary = callSummaryTag(t, p);
-	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", null, tr(t, "ambient.deliverable") + " · " + text(p.run.id, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", { title: text(p.run.id, "") }, tr(t, "ambient.deliverable") + " · " + caseHeadline(p, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -4969,6 +4987,7 @@ function DeliverableTurnCard(props) {
 	}, tr(t, "ambient.openBrief")) : null, p.final && p.final.exists ? React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
+		className: "bsim-turn-card-final",
 		onClick: function() {
 			if (typeof props.openDocument === "function") {
 				if (props.openDocument(props.sessionId, p.run.path, "deliverables/FINAL.md")) return;
@@ -6066,11 +6085,32 @@ function briefNotReady(props) {
 	});
 	if (humanItems.length === 0) humanItems.push("brief.missingOther");
 	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
+	var isLive = Boolean(p.run && p.run.phase && p.run.phase !== "closed");
+	var question = p.run && typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : null;
+	var liveSteps = (p.process && Array.isArray(p.process.steps) ? p.process.steps : []).filter(function(step) {
+		return step && step.state !== "n/a";
+	});
+	var stepName = function(stepId) {
+		var key = "step." + stepId;
+		var mapped = t ? t(key) : null;
+		return mapped && mapped !== key ? mapped : tr(t, "phase." + stepId, stepId);
+	};
 	var canDraft = vm.canDraftInComposer;
 	var canResumePending = vm.canResumeInChat;
 	var pendingHitl = vm.pendingHitl;
 	var pendingAsk = vm.pendingAsk;
-	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, "brief.notReady")), phase ? React.createElement(Tag, { tone: "neutral" }, phase) : null, pendingHitl ? React.createElement(Tag, { tone: "warn" }, pendingHitl.type === "blocked" ? tr(t, "hitl.blocked") : tr(t, "hitl." + pendingHitl.type, pendingHitl.type)) : null), React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
+	return React.createElement(StateBox, null, React.createElement("div", { className: "bsim-notready-head" }, React.createElement("strong", null, tr(t, isLive ? "brief.inProgress" : "brief.notReady")), phase ? React.createElement(Tag, { tone: isLive ? "info" : "neutral" }, phase) : null, pendingHitl ? React.createElement(Tag, { tone: "warn" }, pendingHitl.type === "blocked" ? tr(t, "hitl.blocked") : tr(t, "hitl." + pendingHitl.type, pendingHitl.type)) : null), question ? React.createElement("p", { className: "bsim-live-question" }, question) : null, liveSteps.length ? React.createElement("div", { className: "bsim-live-steps" }, liveSteps.map(function(step) {
+		var dotState = step.state === "ran" ? "done" : step.state === "running" || step.state === "active" ? "active" : step.state === "blocked" || step.state === "unreadable" ? "blocked" : "pending";
+		var label = stepName(step.id);
+		return React.createElement("span", {
+			key: step.id,
+			className: "bsim-dock-step",
+			title: label
+		}, React.createElement(DshStateDot, {
+			state: dotState,
+			size: 6
+		}), React.createElement("span", null, label));
+	})) : null, React.createElement("p", { className: "bsim-notready-lead" }, tr(t, "brief.notReadyLead")), React.createElement("ul", { className: "bsim-notready-list" }, humanItems.map(function(key) {
 		return React.createElement("li", { key }, tr(t, key));
 	})), pendingAsk ? React.createElement("div", {
 		className: "bsim-ask",
@@ -7424,6 +7464,8 @@ function SettingsTab(props) {
 function SettingsEntry(props) {
 	var workspace = useSessionWorkspace(props);
 	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
+	var boundProjection = usePassiveProjection(props.sessionId);
+	var hasBoundCase = Boolean(boundProjection && !boundProjection.noCase && boundProjection.data && boundProjection.data.run && !boundProjection.data.error);
 	var hookBlank = typeof props.useSessions === "function" ? props.useSessions(function(state) {
 		var s = state && state.byId && props.sessionId ? state.byId[props.sessionId] : null;
 		return Boolean(s && s.blank === true);
@@ -7452,7 +7494,7 @@ function SettingsEntry(props) {
 		if (!openMenu) return;
 		setAlignMenuEnd(shouldFlipMenuEnd());
 	}, [openMenu]);
-	if (props.session && props.session.blank === true || hookBlank) return null;
+	if (props.session && props.session.blank === true || hookBlank || hasBoundCase) return null;
 	var choosePace = function(pace) {
 		setOpenMenu(false);
 		if (!workspace || view && view.unavailable) {
@@ -7547,8 +7589,10 @@ function readNavigation(props, tabInfo) {
 	};
 }
 /**
-* Unified right-sidebar BizSim workbench consolidating Brief, Process, and
-* Settings behind native DSH SegmentedTabs so Start-page card count stays <= 4.
+* Unified right-sidebar BizSim workbench keeping orthogonal primary tabs
+* (`Brief | Process`) while allowing `settings` (and blank readonly-viewer
+* `decision` where DSH hides main-canvas view tabs, BUG-549) only as explicit
+* secondary views with a one-click return bar.
 */
 function CockpitHub(props) {
 	var t = props.t || function(key) {
@@ -7558,13 +7602,14 @@ function CockpitHub(props) {
 	var state = React.useState(nav.section);
 	var section = state[0];
 	var setSection = state[1];
-	var cwd = props.useSessions ? props.useSessions(function(s) {
-		var session = s && s.byId ? s.byId[props.sessionId] : void 0;
-		return session ? session.cwd : void 0;
+	var sessionInfo = props.useSessions ? props.useSessions(function(s) {
+		return s && s.byId ? s.byId[props.sessionId] : void 0;
 	}) : void 0;
+	var cwd = sessionInfo ? sessionInfo.cwd : void 0;
+	var isReadonlyViewer = Boolean(props.session && props.session.blank === true || sessionInfo && sessionInfo.blank === true);
 	var p = useProjection(cwdKey(props, cwd)).data;
 	var level = p && p.process && p.process.level ? tr(t, "level." + p.process.level, p.process.level) : null;
-	var caseId = p && p.run ? p.run.id : null;
+	var caseLabel = p && p.run ? typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : p.run.id : null;
 	var readiness = p && p.readiness && p.readiness.state ? {
 		label: tr(t, "readiness." + p.readiness.state, p.readiness.state),
 		tone: toneForReadiness(p.readiness.state)
@@ -7581,52 +7626,50 @@ function CockpitHub(props) {
 		hubInstanceSeq += 1;
 		return nativeId || "bsim-hub-" + hubInstanceSeq;
 	})[0];
-	var items = [
-		{
-			value: "brief",
-			label: tr(t, "hub.brief"),
-			id: uid + "-tab-brief",
-			panelId: uid + "-panel-brief"
-		},
-		{
-			value: "process",
-			label: tr(t, "process.title"),
-			id: uid + "-tab-process",
-			panelId: uid + "-panel-process"
-		},
-		{
-			value: "settings",
-			label: tr(t, "hub.settings"),
-			id: uid + "-tab-settings",
-			panelId: uid + "-panel-settings"
-		}
-	];
-	var childProps = Object.assign({}, props, {
-		embedded: true,
-		onOpenDecision: function() {
-			setSection("decision");
-		}
-	});
-	var activePanel = section === "decision" ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd })) : section === "process" ? React.createElement(ProcessTab, childProps) : section === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
+	var items = [{
+		value: "brief",
+		label: tr(t, "hub.brief"),
+		id: uid + "-tab-brief",
+		panelId: uid + "-panel-brief"
+	}, {
+		value: "process",
+		label: tr(t, "process.title"),
+		id: uid + "-tab-process",
+		panelId: uid + "-panel-process"
+	}];
+	var effectiveSection = section === "decision" && !isReadonlyViewer ? "brief" : section;
+	var isSecondary = effectiveSection === "settings" || effectiveSection === "decision";
+	var secondaryTitle = effectiveSection === "decision" ? tr(t, "view.decision") : tr(t, "settings.title");
+	var childProps = Object.assign({}, props, { embedded: true });
+	var activePanel = effectiveSection === "decision" ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd })) : effectiveSection === "process" ? React.createElement(ProcessTab, childProps) : effectiveSection === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header: React.createElement(SurfaceHeader, {
 			t,
 			title: tr(t, "tab.title"),
-			level: [level, caseId].filter(Boolean).join(" · ") || null,
+			level: [level, caseLabel].filter(Boolean).join(" · ") || null,
 			readiness,
 			asOf: p && p.run ? p.run.as_of : null,
 			locale: props.locale
 		}),
-		children: React.createElement("div", { className: "bsim-hub" }, React.createElement("div", { className: "bsim-segmented" }, React.createElement(DshSegmentedTabs, {
+		children: React.createElement("div", { className: "bsim-hub" }, isSecondary ? React.createElement("div", { className: "bsim-hub-subbar" }, React.createElement(DshButton, {
+			variant: "ghost",
+			size: "sm",
+			onClick: function() {
+				setSection("brief");
+			}
+		}, tr(t, "hub.backToBrief")), React.createElement("span", { className: "bsim-hub-subbar-title" }, secondaryTitle)) : React.createElement("div", { className: "bsim-segmented" }, React.createElement(DshSegmentedTabs, {
 			items,
-			value: section,
+			value: effectiveSection,
 			onChange: setSection,
 			label: tr(t, "tab.title")
-		})), React.createElement("div", {
+		})), isSecondary ? React.createElement("div", {
+			role: "region",
+			"aria-label": secondaryTitle
+		}, activePanel) : React.createElement("div", {
 			role: "tabpanel",
-			id: uid + "-panel-" + section,
-			"aria-labelledby": uid + "-tab-" + section
+			id: uid + "-panel-" + effectiveSection,
+			"aria-labelledby": uid + "-tab-" + effectiveSection
 		}, activePanel))
 	});
 }
@@ -8246,6 +8289,7 @@ var ZH = Object.assign({
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "简报",
 	"hub.settings": "设置",
+	"hub.backToBrief": "← 返回简报",
 	"brief.title": "决策简报",
 	"brief.noWorkspace": "没有工作区",
 	"brief.loading": "正在读取案件…",
@@ -8257,6 +8301,7 @@ var ZH = Object.assign({
 	"brief.degraded": "部分文件读取失败，显示的是降级视图",
 	"brief.legacy": "这个案件早于决策简报；可以打开 FINAL",
 	"brief.notReady": "简报还没准备好",
+	"brief.inProgress": "正在推进商业推演",
 	"brief.missing": "还缺",
 	"brief.unreadable": "简报文件读不了",
 	"brief.unreadableHint": "文件存在但无法解析；修复 assessment/DECISION.json 后再刷新。",
@@ -8599,7 +8644,7 @@ var ZH = Object.assign({
 	"process.subagentSection": "角色推演对话",
 	"process.openSubagent": "查看子会话",
 	"process.subagentUnavailable": "记录不可用",
-	"brief.notReadyLead": "当前停在推演早期，决策简报尚未生成，可先补充以下内容：",
+	"brief.notReadyLead": "当前推演仍在推进中，完成以下关键内容后将自动汇总决策简报：",
 	"brief.askInChat": "带到对话去补齐",
 	"brief.notReadyDraft": "请帮我检查当前案件缺少哪些关键输入或步骤，并带我推进下一步。",
 	"brief.techMissing": "技术明细（原始缺失字段）",
@@ -8745,6 +8790,7 @@ var EN = Object.assign({
 	"tab.guide": "BizSim Cockpit",
 	"hub.brief": "Brief",
 	"hub.settings": "Settings",
+	"hub.backToBrief": "← Back to brief",
 	"brief.title": "Decision brief",
 	"brief.noWorkspace": "No workspace",
 	"brief.loading": "Reading the case…",
@@ -8756,6 +8802,7 @@ var EN = Object.assign({
 	"brief.degraded": "Some files failed to read; this is a degraded view",
 	"brief.legacy": "This case predates the decision brief; FINAL is available",
 	"brief.notReady": "The brief is not ready",
+	"brief.inProgress": "Simulation in progress",
 	"brief.missing": "Missing",
 	"brief.unreadable": "The brief file cannot be read",
 	"brief.unreadableHint": "The file exists but cannot be parsed; repair assessment/DECISION.json and refresh.",
@@ -9098,7 +9145,7 @@ var EN = Object.assign({
 	"process.subagentSection": "Subagent chats",
 	"process.openSubagent": "Open subagent chat",
 	"process.subagentUnavailable": "Transcript unavailable",
-	"brief.notReadyLead": "This run is still early and the decision brief is not ready yet. Still needed:",
+	"brief.notReadyLead": "The simulation is actively progressing; the executive brief will assemble once these items are ready:",
 	"brief.askInChat": "Continue in chat",
 	"brief.notReadyDraft": "Please review what inputs or steps this case is missing and guide me through the next step.",
 	"brief.techMissing": "Technical detail (raw missing fields)",
@@ -9216,7 +9263,7 @@ function apply(ctx) {
 			},
 			guide: [{
 				id: ID,
-				order: 40,
+				order: 5,
 				icon: BizSimMark,
 				title: function() {
 					return t("tab.guide");

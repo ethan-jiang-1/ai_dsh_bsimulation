@@ -79,7 +79,13 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       if (dataHooks.indexOf(fn) < 0) dataHooks.push(fn);
       return function () { dataHooks = dataHooks.filter(function (item) { return item !== fn; }); };
     }
-    export function getCachedProjection(sessionId) { return sessionId ? (passiveBySession[sessionId] || null) : null; }
+    export function getCachedProjection(sessionId) {
+      if (!sessionId) return null;
+      if (passiveBySession[sessionId]) return passiveBySession[sessionId];
+      var live = store['session:' + sessionId];
+      if (live && live.data && live.data.code !== 'no-run') return { data: live.data, noCase: false };
+      return null;
+    }
     export function refreshProjection(key) {
       var current = key ? store[key] : null;
       if (current && (current.started || current.listeners.length > 0)) load(key);

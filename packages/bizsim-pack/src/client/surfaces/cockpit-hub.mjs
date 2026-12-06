@@ -1,7 +1,7 @@
 // Client module: surfaces/cockpit-hub.js.
 
 import { React } from '../react.mjs';
-import { DshSegmentedTabs } from '../dsh-primitives.mjs';
+import { DshButton, DshSegmentedTabs } from '../dsh-primitives.mjs';
 import { toneForReadiness } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -36,8 +36,10 @@ function readNavigation(props, tabInfo) {
 }
 
 /**
- * Unified right-sidebar BizSim workbench consolidating Brief, Process, and
- * Settings behind native DSH SegmentedTabs so Start-page card count stays <= 4.
+ * Unified right-sidebar BizSim workbench keeping orthogonal primary tabs
+ * (`Brief | Process`) while allowing `settings` (and blank readonly-viewer
+ * `decision` where DSH hides main-canvas view tabs, BUG-549) only as explicit
+ * secondary views with a one-click return bar.
  */
 export function CockpitHub(props) {
   var t = props.t || function (key) { return key; };
@@ -46,16 +48,19 @@ export function CockpitHub(props) {
   var state = React.useState(nav.section);
   var section = state[0];
   var setSection = state[1];
-  var cwd = props.useSessions
+  var sessionInfo = props.useSessions
     ? props.useSessions(function (s) {
-      var session = s && s.byId ? s.byId[props.sessionId] : undefined;
-      return session ? session.cwd : undefined;
+      return s && s.byId ? s.byId[props.sessionId] : undefined;
     })
     : undefined;
+  var cwd = sessionInfo ? sessionInfo.cwd : undefined;
+  var isReadonlyViewer = Boolean((props.session && props.session.blank === true) || (sessionInfo && sessionInfo.blank === true));
   var proj = useProjection(cwdKey(props, cwd));
   var p = proj.data;
   var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
-  var caseId = p && p.run ? p.run.id : null;
+  var caseLabel = p && p.run
+    ? (typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : p.run.id)
+    : null;
   var readiness = p && p.readiness && p.readiness.state
     ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
     : null;
@@ -74,15 +79,20 @@ export function CockpitHub(props) {
   var items = [
     { value: 'brief', label: tr(t, 'hub.brief'), id: uid + '-tab-brief', panelId: uid + '-panel-brief' },
     { value: 'process', label: tr(t, 'process.title'), id: uid + '-tab-process', panelId: uid + '-panel-process' },
-    { value: 'settings', label: tr(t, 'hub.settings'), id: uid + '-tab-settings', panelId: uid + '-panel-settings' },
   ];
 
-  var childProps = Object.assign({}, props, { embedded: true, onOpenDecision: function () { setSection('decision'); } });
-  var activePanel = section === 'decision'
+  // Active non-blank sessions expose DSH's wide main-canvas Decision tab; only
+  // blank readonly viewers (where DSH hides conversation view tabs) fall back
+  // to secondary embedded DecisionView.
+  var effectiveSection = section === 'decision' && !isReadonlyViewer ? 'brief' : section;
+  var isSecondary = effectiveSection === 'settings' || effectiveSection === 'decision';
+  var secondaryTitle = effectiveSection === 'decision' ? tr(t, 'view.decision') : tr(t, 'settings.title');
+  var childProps = Object.assign({}, props, { embedded: true });
+  var activePanel = effectiveSection === 'decision'
     ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd: cwd }))
-    : section === 'process'
+    : effectiveSection === 'process'
       ? React.createElement(ProcessTab, childProps)
-      : section === 'settings'
+      : effectiveSection === 'settings'
         ? React.createElement(SettingsTab, childProps)
         : React.createElement(Brief, childProps);
 
@@ -91,23 +101,33 @@ export function CockpitHub(props) {
     header: React.createElement(SurfaceHeader, {
       t: t,
       title: tr(t, 'tab.title'),
-      level: [level, caseId].filter(Boolean).join(' · ') || null,
+      level: [level, caseLabel].filter(Boolean).join(' · ') || null,
       readiness: readiness,
       asOf: p && p.run ? p.run.as_of : null,
       locale: props.locale,
     }),
     children: React.createElement('div', { className: 'bsim-hub' },
-      React.createElement('div', { className: 'bsim-segmented' },
-        React.createElement(DshSegmentedTabs, {
-          items: items,
-          value: section,
-          onChange: setSection,
-          label: tr(t, 'tab.title'),
-        })),
-      React.createElement('div', {
-        role: 'tabpanel',
-        id: uid + '-panel-' + section,
-        'aria-labelledby': uid + '-tab-' + section,
-      }, activePanel)),
+      isSecondary
+        ? React.createElement('div', { className: 'bsim-hub-subbar' },
+          React.createElement(DshButton, {
+            variant: 'ghost',
+            size: 'sm',
+            onClick: function () { setSection('brief'); },
+          }, tr(t, 'hub.backToBrief')),
+          React.createElement('span', { className: 'bsim-hub-subbar-title' }, secondaryTitle))
+        : React.createElement('div', { className: 'bsim-segmented' },
+          React.createElement(DshSegmentedTabs, {
+            items: items,
+            value: effectiveSection,
+            onChange: setSection,
+            label: tr(t, 'tab.title'),
+          })),
+      isSecondary
+        ? React.createElement('div', { role: 'region', 'aria-label': secondaryTitle }, activePanel)
+        : React.createElement('div', {
+          role: 'tabpanel',
+          id: uid + '-panel-' + effectiveSection,
+          'aria-labelledby': uid + '-tab-' + effectiveSection,
+        }, activePanel)),
   });
 }

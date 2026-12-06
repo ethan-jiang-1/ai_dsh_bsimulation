@@ -5,6 +5,7 @@ import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-p
 import { useDefaultWorkspaceName } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { loadSettings, revertSettingsField, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
+import { usePassiveProjection } from '../store.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { fill, tr } from '../style.mjs';
 
@@ -243,6 +244,8 @@ import { fill, tr } from '../style.mjs';
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
+      var boundProjection = usePassiveProjection(props.sessionId);
+      var hasBoundCase = Boolean(boundProjection && !boundProjection.noCase && boundProjection.data && boundProjection.data.run && !boundProjection.data.error);
       var hookBlank = typeof props.useSessions === 'function'
         ? props.useSessions(function (state) {
           var s = state && state.byId && props.sessionId ? state.byId[props.sessionId] : null;
@@ -271,7 +274,7 @@ import { fill, tr } from '../style.mjs';
         if (!openMenu) return;
         setAlignMenuEnd(shouldFlipMenuEnd());
       }, [openMenu]);
-      if ((props.session && props.session.blank === true) || hookBlank) return null;
+      if ((props.session && props.session.blank === true) || hookBlank || hasBoundCase) return null;
       var choosePace = function (pace) {
         setOpenMenu(false);
         if (!workspace || (view && view.unavailable)) {

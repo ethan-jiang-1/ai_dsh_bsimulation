@@ -32,6 +32,12 @@ function stepLabel(t, stepId) {
   return tr(t, 'phase.' + stepId, stepId);
 }
 
+function caseHeadline(p, fallback) {
+  var q = p && p.run && typeof p.run.question === 'string' ? p.run.question.trim() : '';
+  if (q) return q;
+  return text(p && p.run ? p.run.id : '', fallback);
+}
+
 onStoreReset(resetAmbientState);
 
 function isBizSimView(view, props) {
@@ -150,22 +156,10 @@ export function SessionHeaderChip(props) {
     React.createElement(DshTag, { tone: summary.tone }, summary.label)),
     menuOpen
       ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
-        React.createElement('div', { className: 'bsim-popover-meta' }, text(p.run.id, '')),
+        React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(p, '')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
-        React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')),
-        p.final && p.final.exists && typeof props.openDocument === 'function'
-          ? React.createElement(DshButton, {
-            variant: 'ghost', size: 'sm',
-            onClick: function () {
-              setMenuOpen(false);
-              props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
-            },
-          }, tr(t, 'doc.previewFinal'))
-          : null,
-        typeof props.openCases === 'function'
-          ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { setMenuOpen(false); props.openCases(); } }, tr(t, 'ambient.openCases'))
-          : null)
+        React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')))
       : null);
 }
 
@@ -201,26 +195,24 @@ export function CaseProgressDock(props) {
           React.createElement(BizSimMark, { size: 14 }),
           React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
           pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
-          React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title')))),
+          React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title')))),
         React.createElement('div', { className: 'bsim-dock-actions' },
           vm.canResumeInChat
             ? React.createElement(DshButton, {
               variant: 'primary', size: 'sm',
               onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
             }, tr(t, 'viewer.resumePendingInChat'))
-            : null,
-          props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
-            ? React.createElement(DshButton, {
-              variant: 'ghost', size: 'sm',
-              onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
-            }, tr(t, 'ambient.openBrief'))
-            : null,
-          !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
-            ? React.createElement(DshButton, {
-              variant: 'ghost', size: 'sm',
-              onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
-            }, tr(t, 'ambient.openStudio'))
-            : null,
+            : (!vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+              ? React.createElement(DshButton, {
+                variant: 'ghost', size: 'sm',
+                onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
+              }, tr(t, 'ambient.openStudio'))
+              : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+                ? React.createElement(DshButton, {
+                  variant: 'ghost', size: 'sm',
+                  onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
+                }, tr(t, 'ambient.openBrief'))
+                : null)),
           typeof props.onNewSimulation === 'function'
             ? React.createElement(DshButton, {
               variant: vm.canResumeInChat ? 'ghost' : 'primary', size: 'sm',
@@ -238,7 +230,7 @@ export function CaseProgressDock(props) {
     React.createElement('div', { className: 'bsim-dock-head' },
       React.createElement('span', { className: 'bsim-dock-title' },
         React.createElement(BizSimMark, { size: 14 }),
-        React.createElement('strong', null, text(p.run.id, tr(t, 'tab.title'))),
+        React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title'))),
         React.createElement(DshTag, { tone: summary.tone }, summary.label),
         hitl ? React.createElement(DshTag, { tone: 'warn' }, hitl) : null),
       React.createElement('div', { className: 'bsim-dock-actions' },
@@ -309,7 +301,7 @@ export function DeliverableTurnCard(props) {
   return React.createElement('div', { className: 'bsim-turn-card' },
     React.createElement('div', { className: 'bsim-turn-meta' },
       React.createElement(BizSimMark, { size: 14 }),
-      React.createElement('strong', null, tr(t, 'ambient.deliverable') + ' · ' + text(p.run.id, '')),
+      React.createElement('strong', { title: text(p.run.id, '') }, tr(t, 'ambient.deliverable') + ' · ' + caseHeadline(p, '')),
       React.createElement(DshTag, { tone: summary.tone }, summary.label)),
     React.createElement('div', { className: 'bsim-dock-actions' },
       props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
@@ -321,6 +313,7 @@ export function DeliverableTurnCard(props) {
       p.final && p.final.exists
         ? React.createElement(DshButton, {
           variant: 'primary', size: 'sm',
+          className: 'bsim-turn-card-final',
           onClick: function () {
             if (typeof props.openDocument === 'function') {
               var ok = props.openDocument(props.sessionId, p.run.path, 'deliverables/FINAL.md');
