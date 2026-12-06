@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
 type: Feature
+review: user
+reviewed: 2026-12-06
+reviewer: human: user
+review_note: AC1: packages/bizsim-pack/cordis.patch.yml + packages/bizsim-pack/package.json + package.json + pnpm-lock.yaml; AC2: openspec/rejected/platform.md (R-059 supersedes R-005); AC3: tests/contracts/agent-preset-default.spec.mjs + tests/contracts/dsh-bundle-composition.spec.mjs; AC4: tests/checks/gates/framework.test.mjs + checks/release/profile-smoke.mjs + tests/installation/setup-doctor-boundaries.e2e.mjs; AC5: docs/reference/spec-trace.md + docs/distribution/pack-conformance.md + packages/bizsim-pack/README.md + tools/release/export-dist.mjs + _dist/安装手册.md + pnpm verify --strict-warnings + pnpm test PASS
 ---
 
 # Issue: 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉
@@ -55,4 +59,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `pack-zero-choice-lead-preset` (proposed)
+- change: `pack-zero-choice-lead-preset` (archived 2026-12-06)

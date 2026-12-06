@@ -5,7 +5,7 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 # BizSim 全入口极致体验审计：去工作区化、去 IDE 异物与零阻力首屏（Research 2）
 
-> 基线：`vendor/dsh` 钉住 `dsh-v0.2.1-rc.5`（commit `b830ec95`）；`packages/bizsim-pack` 版本 `0.5.6`；前序调研：[guided-intake-ux](../../_archive/research/2026-12-03-guided-intake-ux/README.md)（解决「能传什么格式 + inbox 安全入库」）、[single-role-preset-surface](../2026-12-06-single-role-preset-surface/README.md)（Research 1：解决「默认 Lead + 消除角色选择」）。
+> 基线：`vendor/dsh` 钉住 `dsh-v0.2.1-rc.5`（commit `b830ec95`）；`packages/bizsim-pack` 版本 `0.5.6`；前序调研：[guided-intake-ux](../../_archive/research/2026-12-03-guided-intake-ux/README.md)（解决「能传什么格式 + inbox 安全入库」）、[single-role-preset-surface](../../_archive/research/2026-12-06-single-role-preset-surface/README.md)（Research 1：解决「默认 Lead + 消除角色选择」）。
 
 ---
 
@@ -246,7 +246,7 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 ### Issue 2（`entry-ux-and-zero-workspace-friction`）精确交接清单
 
-- **前置依赖**：已产出两张 `待落地` Issue 卡——先落地 Issue 1（[2026-12-06-single-role-zero-choice-preset](../../issues/2026-12-06-single-role-zero-choice-preset.md) / `pack-zero-choice-lead-preset`），归档后顺接推进 Issue 2（[2026-12-06-entry-ux-and-zero-workspace-friction](../../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)），避免重复改动 `cordis.patch.yml`。
+- **前置依赖**：已产出两张 `待落地` Issue 卡——先落地 Issue 1（[2026-12-06-single-role-zero-choice-preset](../../_archive/issues/2026-12-06-single-role-zero-choice-preset.md) / `pack-zero-choice-lead-preset`），归档后顺接推进 Issue 2（[2026-12-06-entry-ux-and-zero-workspace-friction](../../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)），避免重复改动 `cordis.patch.yml`。
 - **双变更架构**（严格遵守 `R-049`）：
   - **Change 2A（`entry-de-ide-and-managed-workspace`｜`platform/host-boundary` + `platform/deployment`）**：`packages/bizsim-pack/cordis.patch.yml`（`ui-permission: disabled: true`、`ui-settings: enabled: false`）、`packages/bizsim-pack/package.json` & 根 `package.json`（如需镜像 peer）、`packages/bizsim-pack/src/host/default-workspace.mjs`（`setTitle('BizSim')` + 重名守卫）与 `tests/lib/host/host-default-workspace.spec.mjs`、`tests/contracts/dsh-bundle-composition.spec.mjs`。
   - **Change 2B（`entry-concierge-polish`｜`cockpit/ui`）**：`packages/bizsim-pack/src/client/{enhancements.mjs,surfaces/settings.mjs,surfaces/quickstart.mjs,surfaces/intake-actions.mjs,surfaces/cases.mjs,dictionaries-zh*.mjs,dictionaries-en*.mjs}`、`tests/contracts/{cockpit-settings-client,cockpit-intake-concierge,cockpit-client,cockpit-expert-onboarding}.spec.mjs`（对照 §5 的 10 状态矩阵、390×820/1280×800 及无 UI 副作用语言同步校验）。

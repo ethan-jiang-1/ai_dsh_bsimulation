@@ -13,7 +13,7 @@ review_note: 用户确认方案一（单角色零选择）并授权以 Owner/UX 
 > 消费者：用户调研委托（2026-12-06；对照 `dsh-company-pack` 的 `preset-surface-and-visibility`，评估 BizSim 单角色零选择预设体验）
 > 产出的卡：[2026-12-06-single-role-zero-choice-preset](../../issues/2026-12-06-single-role-zero-choice-preset.md)
 > 结论：已定性（采用「方案 1 彻底零选择」作为唯一前台心智；产出 1 个 `class: protected` 变更 `pack-zero-choice-lead-preset`，覆盖 `platform/host-boundary` + `platform/deployment`：在 `packages/bizsim-pack/cordis.patch.yml` 设 `agent-preset-registry.config.default: lead` 并设 `ui-agent-preset: disabled: true`，走 `Supersedes: R-005 -> R-059` 保留个人 profile/Settings 覆盖权；不加 `QuickstartDock` 非 `lead` 提示条；已产出 Issue 1 [2026-12-06-single-role-zero-choice-preset](../../issues/2026-12-06-single-role-zero-choice-preset.md)（`待落地`），串联 Research 2 的 Issue 2 UX v7）
-> 归档：—
+> 归档：2026-12-06
 
 ## 材料
 

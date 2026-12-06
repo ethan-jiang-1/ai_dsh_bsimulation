@@ -8,7 +8,7 @@ type: Feature
 
 ## 问题与期望结果
 
-源于已定性研究 [2026-12-06-entry-ux-and-zero-workspace-friction](../research/2026-12-06-entry-ux-and-zero-workspace-friction/README.md)，并与 Issue 1（[2026-12-06-single-role-zero-choice-preset](2026-12-06-single-role-zero-choice-preset.md)）串联推进：即便默认直进 `BizSim Lead` 后，面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，当前入口仍存在 6 大结构性摩擦：
+源于已定性研究 [2026-12-06-entry-ux-and-zero-workspace-friction](../research/2026-12-06-entry-ux-and-zero-workspace-friction/README.md)，并与 Issue 1（[2026-12-06-single-role-zero-choice-preset](../_archive/issues/2026-12-06-single-role-zero-choice-preset.md)）串联推进：即便默认直进 `BizSim Lead` 后，面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，当前入口仍存在 6 大结构性摩擦：
 
 1. 首屏与侧栏暴露技术目录名 `default-bsim-workspace`；
 2. 开发者 Chrome 噪音（`@deepseek-ai/dsh-ui-permission`「工作区写入」与代码工作视图 Diff 卡片）制造理解与安全恐慌；
@@ -33,7 +33,7 @@ type: Feature
 
 ## 下一步
 
-待 Issue 1（[2026-12-06-single-role-zero-choice-preset](2026-12-06-single-role-zero-choice-preset.md)）归档后，按 `Change map` 顺序依次通过 `pnpm openspec:new` 开立并落地：
+待 Issue 1（[2026-12-06-single-role-zero-choice-preset](../_archive/issues/2026-12-06-single-role-zero-choice-preset.md)）归档后，按 `Change map` 顺序依次通过 `pnpm openspec:new` 开立并落地：
 1. `entry-de-ide-and-managed-workspace`（`1/2`，`--domain platform`）
 2. `entry-concierge-polish`（`2/2`，`--domain cockpit`）
 
