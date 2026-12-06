@@ -1,12 +1,12 @@
 // Client module: enhancements.js.
 
 import { React } from './react.mjs';
-import { CASES_ID, KIND } from './constants.mjs';
+import { CASES_ID, KIND, NS } from './constants.mjs';
 import { BizSimMark, openCockpitTab } from './helpers.mjs';
-import { saveSettingsDraft, settingsEntry, updateSettings } from './settings.mjs';
+import { saveSettingsDraft, settingsEntry, subscribeSettings, syncSettingsLocale, updateSettings } from './settings.mjs';
 import { onStoreData, onStoreSubscribe, refreshAllProjections, refreshProjection, store } from './store.mjs';
 import { isDshDefaultWorkspacePath } from './surfaces/intake-actions.mjs';
-import { setOptionalRemote } from './surfaces/quickstart.mjs';
+import { HeroOptionsEntry, setOptionalRemote } from './surfaces/quickstart.mjs';
 import { tr } from './style.mjs';
 
 function BizSimCommandIcon(props) {
@@ -189,10 +189,81 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
 }
 
 /**
- * Mount optional host capabilities (`commandUi`, `shortcuts`, `remote`) via
- * runtime `ctx.inject` guards so minimal hosts activate cleanly without them.
+ * Headless locale sync so blank sessions persist interface locale to
+ * _run-settings.json even when SettingsEntry is hidden.
  */
-export function mountEnhancements(ctx, t) {
+export function installHeadlessLocaleSync(ctx, localeId) {
+  var activeUnsubs = {};
+  var disposers = [];
+  var readLocale = function () {
+    try { return typeof localeId === 'function' ? localeId() : 'zh'; } catch (e) { return 'zh'; }
+  };
+  var syncAll = function () {
+    var nextLocale = readLocale();
+    var seen = {};
+    var addWs = function (ws) {
+      if (typeof ws === 'string' && ws && !isDshDefaultWorkspacePath(ws)) seen[ws] = true;
+    };
+    try {
+      var sessSnap = ctx && ctx.sessions && ctx.sessions.list && typeof ctx.sessions.list.getSnapshot === 'function'
+        ? ctx.sessions.list.getSnapshot() : null;
+      var byId = (sessSnap && sessSnap.byId) || {};
+      Object.keys(byId).forEach(function (id) { addWs(byId[id] && byId[id].cwd); });
+    } catch (err) { warnOptional('headless locale sessions', err); }
+    try {
+      var wsService = getService(ctx, 'workspaces');
+      var wsSnap = wsService && wsService.list && typeof wsService.list.getSnapshot === 'function'
+        ? wsService.list.getSnapshot() : null;
+      var items = (wsSnap && wsSnap.items) || [];
+      items.forEach(function (item) { addWs(item && item.path); });
+    } catch (err) { warnOptional('headless locale workspaces', err); }
+    Object.keys(activeUnsubs).forEach(function (ws) {
+      if (!seen[ws]) { activeUnsubs[ws](); delete activeUnsubs[ws]; }
+    });
+    Object.keys(seen).forEach(function (ws) {
+      if (!activeUnsubs[ws]) {
+        activeUnsubs[ws] = subscribeSettings(ws, function (snap) {
+          if (snap && !snap.loading) syncSettingsLocale(ws, readLocale());
+        });
+      }
+      syncSettingsLocale(ws, nextLocale);
+    });
+  };
+  try {
+    if (ctx && ctx.locale && typeof ctx.locale.subscribe === 'function') {
+      disposers.push(ctx.locale.subscribe(syncAll));
+    }
+  } catch (err) { warnOptional('headless locale subscribe', err); }
+  return function () {
+    disposers.forEach(function (fn) { if (typeof fn === 'function') fn(); });
+    Object.keys(activeUnsubs).forEach(function (ws) { activeUnsubs[ws](); });
+    activeUnsubs = {};
+  };
+}
+
+/**
+ * Mount optional host capabilities (`commandUi`, `shortcuts`, `remote`) and UX
+ * v7 hero options cleanly under `ctx.inject` and `ctx.effect`.
+ */
+export function mountEnhancements(ctx, t, opts) {
+  var o = opts || {};
+  if (ctx && ctx.slots && typeof ctx.slots.inject === 'function' && typeof ctx.slots.register === 'function' && typeof ctx.effect === 'function') {
+    ctx.effect(function () {
+      return ctx.slots.inject('conversation.hero.options', function () {
+        return ctx.slots.register({ name: 'conversation.hero.options', id: 'bizsim-hero-options', order: 10, locale: NS }, function (props) {
+          return React.createElement(HeroOptionsEntry, Object.assign({}, props, {
+            t: t,
+            workspaces: o.workspaces || getService(ctx, 'workspaces'),
+            locale: o.localeId,
+            localeSubscribe: o.localeSubscribe,
+            resolveRemote: o.resolveRemote,
+            onOpenCases: o.openCasesHub,
+            onOpenSettings: function () { openCockpitTab(ctx.sidebarRight, 'settings'); },
+          }));
+        });
+      });
+    }, 'bizsim: hero options');
+  }
   if (typeof ctx.on === 'function') {
     ctx.effect(function () {
       return ctx.on('connection/reset', function () { refreshAllProjections(); });

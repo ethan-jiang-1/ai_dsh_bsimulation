@@ -70,3 +70,4 @@ type: Feature
 ## 落地关联
 
 - change: `entry-de-ide-and-managed-workspace` (archived 2026-12-06)
+- change: `entry-concierge-polish` (proposed)

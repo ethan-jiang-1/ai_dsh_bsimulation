@@ -19,6 +19,7 @@ var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
 var pickActionsBySession = {};
+var quickstartGuideBySession = {};
 
 function notifyIntake() {
   var list = intakeListeners.slice();
@@ -48,6 +49,20 @@ export function resetIntakeState() {
   optionalRemote = null;
   Object.keys(pickActionsBySession).forEach(function (k) { pickActionsBySession[k].cancel(); });
   pickActionsBySession = {};
+  quickstartGuideBySession = {};
+}
+
+export function setQuickstartGuideActive(sessionId, active) {
+  var key = sessionId || '__hero__';
+  var next = Boolean(active);
+  if (Boolean(quickstartGuideBySession[key]) === next) return;
+  if (next) quickstartGuideBySession[key] = true;
+  else delete quickstartGuideBySession[key];
+  notifyIntake();
+}
+
+export function isQuickstartGuideActive(sessionId) {
+  return Boolean(quickstartGuideBySession[sessionId || '__hero__']);
 }
 
 export function setHeroLeadActive(sessionId, active) {
@@ -341,7 +356,8 @@ export function ImportFolderEntry(props) {
   }, []);
 
   var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-  if (!isBlank) return null;
+
+  if (!isBlank || isQuickstartGuideActive(sid)) return null;
   if (view && view.data && view.data.run && !view.data.error) return null;
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)

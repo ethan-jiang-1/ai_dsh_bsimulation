@@ -7,12 +7,13 @@ import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { QuickstartDock, HeroOptionsEntry, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
 import { chooseProject } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { hooksRuntime } from '../helpers/client-hooks.mjs';
+import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -211,12 +212,13 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onOpenCases: () => { casesOpened += 1; },
     }));
     const wsBtns = findAll(wsTree, (n) => n.type === 'button');
-    const switchBtn = wsBtns.find((b) => /工作区|default-bsim-workspace/.test(textOf(b)));
-    assert.ok(switchBtn, 'must offer one-click BizSim workspace recovery on DSH default-workspace');
+    const switchBtn = wsBtns.find((b) => /专属空间|BizSim/.test(textOf(b)));
+    assert.ok(switchBtn, 'must offer calm one-click BizSim space recovery on DSH default-workspace without directory jargon');
+    assert.doesNotMatch(textOf(wsTree), /default-bsim-workspace|系统默认目录/);
     switchBtn.props.onClick();
     assert.equal(wsSwitched, 1);
 
-    // 4. "View sample brief" opens native Cases hub (zero shadow What-If)
+    // 4. UX v7 Variant A renders 3 micro-cards without 0-case sampleBrief dead link
     const emptyTree = renderFull(runtime.render(QuickstartDock, {
       t,
       sessionId: 's-empty',
@@ -226,11 +228,13 @@ test('QuickstartDock shows reactive cues for Excel warning, idea-only draft, def
       onImportFolder: () => {},
       onOpenCases: () => { casesOpened += 1; },
     }));
-    const sampleBtn = findAll(emptyTree, (n) => n.type === 'button').find((b) => /成品简报/.test(textOf(b)));
-    assert.ok(sampleBtn, 'must offer View sample brief button');
-    sampleBtn.props.onClick();
-    assert.equal(sampleBtn && casesOpened, 1);
-    assert.doesNotMatch(textOf(emptyTree), /\b(H0|SRC-1|Lead)\b/);
+    const emptyText = textOf(emptyTree);
+    const sampleBriefBtn = findAll(emptyTree, (n) => n.type === 'button').find((b) => /成品简报/.test(textOf(b)));
+    assert.equal(sampleBriefBtn, undefined, '0-case blank Hero must not render dead-link sampleBrief button');
+    assert.match(emptyText, /提交计划书/);
+    assert.match(emptyText, /只有一个商业想法/);
+    assert.match(emptyText, /1 分钟看完整示例/);
+    assert.doesNotMatch(emptyText, /\b(H0|SRC-1|Lead)\b/);
 
     // 5. Doc-only attached with empty draft -> docReady cue
     const docOnlyTree = renderFull(runtime.render(QuickstartDock, {
@@ -688,8 +692,8 @@ test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, now
     }));
     const entryTree = renderFull(runtime.render(ImportFolderEntry, {
       t,
-      sessionId: 's-icons',
-      session: { id: 's-icons', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
+      sessionId: 's-icons-entry',
+      session: { id: 's-icons-entry', blank: true, cwd: '/ws/bizsim', projectionValues: { agentPreset: 'lead' } },
       inputActions,
       onImportFolder: () => {},
     }));
@@ -801,7 +805,8 @@ test('BizSimHeroMark hides Lead subtitle on non-Lead blank hero while Quickstart
       onOpenCases: () => {},
     }));
     const dockTxt = textOf(defaultDock);
-    assert.match(dockTxt, /default-bsim-workspace|工作区/, 'non-Lead blank session in default-workspace must still show switch banner');
+    assert.match(dockTxt, /专属空间|BizSim/, 'non-Lead blank session in default-workspace must still show switch banner');
+    assert.doesNotMatch(dockTxt, /default-bsim-workspace|系统默认目录/);
     assert.doesNotMatch(dockTxt, /没有文档|直接提问/, 'non-Lead blank session must not show Lead-only concierge draft pills');
     const switchBtn = findAll(defaultDock, (n) => n.type === 'button')[0];
     assert.ok(switchBtn);
@@ -1152,6 +1157,151 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
     assert.ok(drafts.some((line) => line.includes('runs/_inbox-02/manifest.json')));
   } finally {
     t.mock.timers.reset();
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetIntakeState();
+    resetQuickstartState();
+    resetStore();
+  }
+});
+
+test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min demo calls setDraft+submit safely under composerBlock, and HeroOptionsEntry handles 0 vs >=1 cases', async () => {
+  resetIntakeState();
+  resetQuickstartState();
+  resetStore();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  try {
+    createClient(runtime.React, {
+      Button: (props) => runtime.React.createElement('button', { type: 'button', className: props.className, 'aria-label': props['aria-label'], onClick: props.onClick }, props.children),
+    });
+    const t = (key) => ZH[key] ?? key;
+    const drafts = [];
+    let submits = 0;
+    const baseSession = { id: 's-v7', blank: true, cwd: '/ws/v7', projectionValues: { agentPreset: 'lead' } };
+
+    // 1. Mounting active QuickstartDock empty guide hides ImportFolderEntry (zero duplicate folder CTAs)
+    const dockTree = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      input: { draft: '' },
+      inputActions: {
+        setDraft: (v) => drafts.push(v),
+        submit: () => { submits += 1; },
+      },
+      onImportFolder: () => {},
+    }));
+    const mutedBtn = renderFull(runtime.render(ImportFolderEntry, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      onImportFolder: () => {},
+    }));
+    assert.equal(mutedBtn, null, 'ImportFolderEntry must hide while QuickstartDock empty guide is active');
+
+    // 2. 1-min demo card calls setDraft + submit() cleanly when unblocked
+    const demoBtn = findAll(dockTree, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
+    assert.ok(demoBtn, 'QuickstartDock must expose 1-min demo v7 card');
+    demoBtn.props.onClick();
+    assert.equal(drafts.length, 1);
+    assert.equal(drafts[0], ZH['intake.draft.sample']);
+    assert.equal(submits, 1, '1-min demo must invoke submit() once');
+
+    // 3. Under composerBlock or throwing submit(), 1-min demo only sets draft cleanly without throwing
+    const blockedDock = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-v7-blocked',
+      session: { ...baseSession, id: 's-v7-blocked' },
+      input: { draft: '' },
+      composerBlock: { kind: 'model', reason: 'Select model first' },
+      inputActions: {
+        setDraft: (v) => drafts.push(v),
+        submit: () => { throw new Error('blocked submit must not run'); },
+      },
+      onImportFolder: () => {},
+    }));
+    const blockedDemoBtn = findAll(blockedDock, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
+    assert.doesNotThrow(() => blockedDemoBtn.props.onClick());
+    assert.equal(drafts.length, 2);
+
+    // Throwing submit() when composerBlock absent also caught cleanly
+    const throwingDock = renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-v7-throw',
+      session: { ...baseSession, id: 's-v7-throw' },
+      input: { draft: '' },
+      inputActions: {
+        setDraft: (v) => drafts.push(v),
+        submit: () => Promise.reject(new Error('network down')),
+      },
+      onImportFolder: () => {},
+    }));
+    const throwDemoBtn = findAll(throwingDock, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
+    assert.doesNotThrow(() => throwDemoBtn.props.onClick());
+
+    // 4. Dismissing QuickstartDock restores ImportFolderEntry
+    const dismissBtn = findAll(dockTree, (n) => n.type === 'button' && n.props?.['aria-label'] === ZH['quickstart.dismiss'])[0];
+    dismissBtn.props.onClick();
+    assert.equal(renderFull(runtime.render(QuickstartDock, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      input: { draft: '' },
+      inputActions: { setDraft: () => {} },
+      onImportFolder: () => {},
+    })), null);
+    const restoredBtn = renderFull(runtime.render(ImportFolderEntry, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      onImportFolder: () => {},
+    }));
+    assert.equal(findAll(restoredBtn, (n) => n.type === 'button').length, 1, 'ImportFolderEntry returns once QuickstartDock is dismissed');
+
+    // 5. HeroOptionsEntry: 0 cases -> quiet pace trigger; >=1 cases -> Cases (N) shortcut; non-blank -> null
+    let casesClicked = 0;
+    let settingsClicked = 0;
+    const makeWorkspaces = () => ({ list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws/v7', title: 'BizSim' }], phase: 'ready', state: 'idle' }), subscribe: () => () => {} } });
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/bizsim/cases')) {
+        return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws/v7', isWorkspace: true, runs: [{ isRun: true, slug: 'case-1' }] }] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ settings: { pace: 'fast' } }) };
+    };
+    const zeroHero = renderFull(runtime.render(HeroOptionsEntry, {
+      t,
+      sessionId: 's-v7',
+      session: baseSession,
+      onOpenCases: () => { casesClicked += 1; },
+      onOpenSettings: () => { settingsClicked += 1; },
+    }));
+    assert.equal(findAll(zeroHero, (n) => n.type === 'button' && /历史案件/.test(textOf(n))).length, 0);
+    const paceBtn = findAll(zeroHero, (n) => n.type === 'button').find((b) => /推演节奏/.test(textOf(b)));
+    assert.ok(paceBtn, '0-case HeroOptionsEntry renders quiet pace button');
+    paceBtn.props.onClick();
+    assert.equal(settingsClicked, 1);
+
+    const hydratedHero = renderFull(await settle(runtime, HeroOptionsEntry, {
+      t,
+      sessionId: 's-v7-cases',
+      session: { ...baseSession, id: 's-v7-cases' },
+      workspaces: makeWorkspaces(),
+      onOpenCases: () => { casesClicked += 1; },
+      onOpenSettings: () => { settingsClicked += 1; },
+    }));
+    const casesBtn = findAll(hydratedHero, (n) => n.type === 'button').find((b) => /历史案件 \(1\)/.test(textOf(b)));
+    assert.ok(casesBtn, 'HeroOptionsEntry renders Cases (1) shortcut when >=1 cases exist');
+    casesBtn.props.onClick();
+    assert.equal(casesClicked, 1);
+
+    // 6. Responsive 390px token CSS check
+    assert.match(SURFACE_CSS, /\.bsim-v7-cards/);
+    assert.match(SURFACE_CSS, /@media\s*\(max-width:\s*520px\)/);
+    assert.match(SURFACE_CSS, /min-height:\s*44px/);
+    assert.match(SURFACE_CSS, /\.bsim-cases-advanced/);
+    assert.doesNotMatch(SURFACE_CSS, /#[0-9a-fA-F]{3,8}\b/, 'SHELL CSS must use --dsw-* tokens only');
+  } finally {
     globalThis.fetch = origFetch;
     runtime.dispose();
     resetIntakeState();

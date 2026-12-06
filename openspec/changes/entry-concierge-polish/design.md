@@ -37,10 +37,10 @@
 | `@deepseek-ai/dsh-client-ui-conversation` `contract/input.ts#L255-L277` | `InputActions` exports `{ setDraft, insertText, submit }` | Calling `setDraft` then `submit()` triggers real `SessionInputShell` submission unless blocked |
 | `@deepseek-ai/dsh-client-locale` | `ctx.locale.getLocale()` (`{ active }`) + `ctx.locale.subscribe()` | Headless subscription captures live zh/en switches without requiring `SettingsEntry` DOM mount |
 
-- [ ] Failure & degraded error paths (`composerBlock`, `submit()` throw, missing optional services, picker cancel/timeout) verified without unhandled rejection
-- [ ] Rapid double-click / race concurrency guarded (dismiss toggle, `ImportFolderEntry` mutual exclusion, headless locale serialization)
-- [ ] `390x820` + `1280x800` zero horizontal overflow & pairwise zero button overlap verified in Playwright DOM replay
-- [ ] Keyboard `Tab` / `Enter` / `<details>` toggle / `Escape` focus retention verified
+- [x] Failure & degraded error paths (`composerBlock`, `submit()` throw, missing optional services, picker cancel/timeout) verified without unhandled rejection
+- [x] Rapid double-click / race concurrency guarded (dismiss toggle, `ImportFolderEntry` mutual exclusion, headless locale serialization)
+- [x] `390x820` + `1280x800` zero horizontal overflow & pairwise zero button overlap verified in Playwright DOM replay
+- [x] Keyboard `Tab` / `Enter` / `<details>` toggle / `Escape` focus retention verified
 
 ## Alternatives
 

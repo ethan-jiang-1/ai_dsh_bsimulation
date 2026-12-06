@@ -3,7 +3,7 @@
 import { React } from './react.mjs';
 import { openCaseDocument } from './dsh-primitives.mjs';
 import { CASES_ID, ID, KIND, NS, VIEW_ID } from './constants.mjs';
-import { mountEnhancements } from './enhancements.mjs';
+import { installHeadlessLocaleSync, mountEnhancements } from './enhancements.mjs';
 import { BizSimHeroMark, BizSimMark, BizSimName, openCockpitTab } from './helpers.mjs';
 import { chipNode } from './primitives.mjs';
 import { injectSurfaceStyles } from './shell.mjs';
@@ -73,7 +73,9 @@ import { resetSettings } from './settings.mjs';
         var disposeStyles = injectSurfaceStyles();
         var disposeGuard = installViewerReuseGuard(ctx);
         var disposeComposerLock = installReadOnlyViewerComposerLock(ctx, t);
+        var disposeLocaleSync = installHeadlessLocaleSync(ctx, localeId);
         return function () {
+          if (typeof disposeLocaleSync === 'function') disposeLocaleSync();
           if (typeof disposeComposerLock === 'function') disposeComposerLock();
           if (typeof disposeGuard === 'function') disposeGuard();
           if (typeof disposeStyles === 'function') disposeStyles();
@@ -380,7 +382,13 @@ import { resetSettings } from './settings.mjs';
           });
         });
       }, 'bizsim: turn tail');
-      mountEnhancements(ctx, t);
+      mountEnhancements(ctx, t, {
+        openCasesHub: openCasesHub,
+        localeId: localeId,
+        localeSubscribe: localeSubscribe,
+        workspaces: workspaces,
+        resolveRemote: resolveHostRemote,
+      });
     }
 
     export const inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];

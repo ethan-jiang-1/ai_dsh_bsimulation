@@ -682,8 +682,22 @@ var SURFACE_CSS = [
 	".bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }",
 	".bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }",
 	".bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }",
-	".bsim-intake-strip { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-intake-strip { display: grid; gap: 8px; padding: 0; margin-bottom: 10px; border: 0; background: transparent; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
 	".bsim-intake-strip--cue-only { border: 0; padding: 0; background: transparent; }",
+	".bsim-v7-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }",
+	".bsim-v7-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-v7-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }",
+	".bsim-v7-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; width: 100%; min-width: 0; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); cursor: pointer; font: inherit; transition: border-color 140ms ease, background 140ms ease; }",
+	".bsim-v7-card:hover:not(:disabled) { border-color: var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }",
+	".bsim-v7-card:focus-visible { outline: 1.5px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }",
+	".bsim-v7-card--primary { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
+	".bsim-v7-card-title { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--dsw-alias-label-primary); }",
+	".bsim-v7-card-desc { font-size: 11.5px; line-height: 1.4; color: var(--dsw-alias-label-secondary); }",
+	".bsim-hero-options { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+	".bsim-cases-advanced { margin-top: 10px; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l2); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-cases-advanced summary { cursor: pointer; user-select: none; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+	".bsim-cases-advanced summary:focus-visible { outline: 1.5px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }",
+	"@media (max-width: 520px) { .bsim-v7-cards { grid-template-columns: 1fr; } .bsim-v7-card { min-height: 44px; padding: 10px 12px; } }",
 	".bsim-intake-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }",
 	".bsim-intake-formats { flex: 1 1 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }",
 	".bsim-intake-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }",
@@ -1693,6 +1707,7 @@ var hostDefaultListeners = [];
 var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
 var pickActionsBySession = {};
+var quickstartGuideBySession = {};
 function notifyIntake() {
 	intakeListeners.slice().forEach(function(fn) {
 		fn();
@@ -1723,6 +1738,18 @@ function resetIntakeState() {
 		pickActionsBySession[k].cancel();
 	});
 	pickActionsBySession = {};
+	quickstartGuideBySession = {};
+}
+function setQuickstartGuideActive(sessionId, active) {
+	var key = sessionId || "__hero__";
+	var next = Boolean(active);
+	if (Boolean(quickstartGuideBySession[key]) === next) return;
+	if (next) quickstartGuideBySession[key] = true;
+	else delete quickstartGuideBySession[key];
+	notifyIntake();
+}
+function isQuickstartGuideActive(sessionId) {
+	return Boolean(quickstartGuideBySession[sessionId || "__hero__"]);
 }
 function setHeroLeadActive(sessionId, active) {
 	var next = Boolean(active);
@@ -2072,7 +2099,7 @@ function ImportFolderEntry(props) {
 			});
 		});
 	}, []);
-	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true)) return null;
+	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true) || isQuickstartGuideActive(sid)) return null;
 	if (view && view.data && view.data.run && !view.data.error) return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	if (typeof preset === "string" && preset) {
@@ -3009,6 +3036,10 @@ function triggerWorkspaceSwitch(sid, onUseDefaultWorkspace) {
 		setIntakeError(sid, "workspace-switch", err && err.message ? err.message : String(err));
 	}
 }
+function switchWorkspaceLabel(t, defaultWsName) {
+	if (!defaultWsName || defaultWsName === "default-bsim-workspace") return tr(t, "intake.switchWorkspace");
+	return fill(tr(t, "intake.switchWorkspaceNamed"), { name: defaultWsName });
+}
 function renderCueBanner(props) {
 	var t = props.t;
 	var intake = props.intake;
@@ -3026,7 +3057,7 @@ function renderCueBanner(props) {
 			onClick: function() {
 				triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace);
 			}
-		}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })) : null, React.createElement(DshButton, {
+		}, switchWorkspaceLabel(t, defaultWsName)) : null, React.createElement(DshButton, {
 			variant: "ghost",
 			size: "sm",
 			onClick: function() {
@@ -3040,7 +3071,7 @@ function renderCueBanner(props) {
 		onClick: function() {
 			triggerWorkspaceSwitch(sid, props.onUseDefaultWorkspace);
 		}
-	}, fill(tr(t, "intake.switchWorkspace"), { name: defaultWsName })));
+	}, switchWorkspaceLabel(t, defaultWsName)));
 	if (intake && intake.status === "ready" && intake.result) {
 		var res = intake.result;
 		var sum = res.summary || {};
@@ -3120,14 +3151,11 @@ function QuickstartDock(props) {
 		sid,
 		isLead
 	]);
-	if (!isBlank || hasBoundRun) return null;
+	var hookComposerBlock = typeof props.useComposerBlock === "function" ? props.useComposerBlock(function(s) {
+		return s;
+	}) : void 0;
+	var composerBlock = props.composerBlock !== void 0 ? props.composerBlock : hookComposerBlock;
 	var dismissed = Boolean(sid && dismissedBySession[sid]);
-	if (dismissed && !intake && !isDefaultWs) return null;
-	var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === "function");
-	var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === "error");
-	if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
-	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
-	if (isLead && !canDraft) return null;
 	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
 	var resolvedAttachments = null;
 	if (Array.isArray(hookAttIds) && hookAttIds.length > 0 && typeof props.resolveDraftAttachments === "function") resolvedAttachments = props.resolveDraftAttachments(hookAttIds);
@@ -3135,6 +3163,20 @@ function QuickstartDock(props) {
 	var hookAttCount = Array.isArray(hookAttIds) ? hookAttIds.length : Array.isArray(hookAttList) ? hookAttList.length : 0;
 	var hasDraft = String(draft).trim() !== "";
 	var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === "ready");
+	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
+	var showEmptyGuide = isBlank && !hasBoundRun && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+	React.useEffect(function() {
+		setQuickstartGuideActive(sid, showEmptyGuide);
+		return function() {
+			setQuickstartGuideActive(sid, false);
+		};
+	}, [sid, showEmptyGuide]);
+	if (!isBlank || hasBoundRun) return null;
+	if (dismissed && !intake && !isDefaultWs) return null;
+	var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === "function");
+	var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === "error");
+	if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
+	if (isLead && !canDraft) return null;
 	var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft) : false;
 	var cueNode = renderCueBanner({
 		t,
@@ -3148,28 +3190,19 @@ function QuickstartDock(props) {
 		hasDoc: isLead ? hasDoc : false,
 		hasDraft: isLead ? hasDraft : false
 	});
-	var showEmptyGuide = isLead && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
 	if (!cueNode && !showEmptyGuide) return null;
+	var isPicking = Boolean(intake && intake.status === "picking");
+	var importBusy = Boolean(intake && (isPicking || intake.status === "importing"));
+	var runSampleDemo = function() {
+		props.inputActions.setDraft(tr(t, "intake.draft.sample"));
+		if (!composerBlock && typeof props.inputActions.submit === "function") try {
+			Promise.resolve(props.inputActions.submit()).catch(function() {});
+		} catch (e) {}
+	};
 	return React.createElement("section", {
 		className: showEmptyGuide ? "bsim-intake-strip" : "bsim-intake-strip bsim-intake-strip--cue-only",
 		"aria-label": tr(t, "intake.title")
-	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-row" }, React.createElement("div", { className: "bsim-intake-formats" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.singleHint")), typeof props.onImportFolder === "function" ? React.createElement("span", null, tr(t, "intake.folderHint")) : null, typeof props.onImportFolder === "function" ? function() {
-		var isPicking = Boolean(intake && intake.status === "picking");
-		var importBusy = Boolean(intake && (isPicking || intake.status === "importing"));
-		return React.createElement(DshButton, {
-			variant: "outline",
-			size: "sm",
-			disabled: importBusy,
-			onClick: function() {
-				if (importBusy) return;
-				props.onImportFolder({
-					sessionId: sid,
-					workspace: cwd,
-					inputActions: props.inputActions
-				});
-			}
-		}, dshIcon("IconFolderOpenOutlineRegular", { size: 13 }) || null, tr(t, isPicking ? "cases.picking" : importBusy ? "intake.importing" : "intake.importFolder"));
-	}() : null), React.createElement(DshButton, {
+	}, cueNode, showEmptyGuide ? React.createElement("div", { className: "bsim-v7-head" }, React.createElement("span", { className: "bsim-v7-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("span", null, tr(t, "intake.title"))), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		"aria-label": tr(t, "quickstart.dismiss"),
@@ -3179,28 +3212,75 @@ function QuickstartDock(props) {
 				return v + 1;
 			});
 		}
-	}, dshIcon("IconCloseOutlineRegular", { size: 14 }) || tr(t, "quickstart.dismiss"))) : null, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-actions" }, React.createElement(DshButton, {
-		variant: "outline",
-		size: "sm",
-		className: "bsim-pill",
+	}, dshIcon("IconCloseOutlineRegular", { size: 14 }) || tr(t, "quickstart.dismiss"))) : null, showEmptyGuide ? React.createElement("div", { className: "bsim-v7-cards" }, typeof props.onImportFolder === "function" ? React.createElement("button", {
+		type: "button",
+		className: "bsim-v7-card bsim-v7-card--primary",
+		disabled: importBusy,
+		onClick: function() {
+			if (importBusy) return;
+			props.onImportFolder({
+				sessionId: sid,
+				workspace: cwd,
+				inputActions: props.inputActions
+			});
+		}
+	}, React.createElement("span", { className: "bsim-v7-card-title" }, dshIcon("IconFolderOpenOutlineRegular", { size: 13 }) || null, tr(t, isPicking ? "cases.picking" : importBusy ? "intake.importing" : "intake.v7.uploadTitle")), React.createElement("span", { className: "bsim-v7-card-desc" }, tr(t, "intake.v7.uploadDesc"))) : null, React.createElement("button", {
+		type: "button",
+		className: "bsim-v7-card",
 		onClick: function() {
 			props.inputActions.setDraft(tr(t, "intake.draft.noDoc"));
 		}
-	}, tr(t, "intake.action.noDoc")), React.createElement(DshButton, {
-		variant: "outline",
-		size: "sm",
-		className: "bsim-pill",
-		onClick: function() {
-			props.inputActions.setDraft(tr(t, "intake.draft.sample"));
-		}
-	}, tr(t, "intake.action.sample")), typeof props.onOpenCases === "function" ? React.createElement(DshButton, {
+	}, React.createElement("span", { className: "bsim-v7-card-title" }, tr(t, "intake.v7.ideaTitle")), React.createElement("span", { className: "bsim-v7-card-desc" }, tr(t, "intake.v7.ideaDesc"))), React.createElement("button", {
+		type: "button",
+		className: "bsim-v7-card",
+		onClick: runSampleDemo
+	}, React.createElement("span", { className: "bsim-v7-card-title" }, tr(t, "intake.v7.demoTitle")), React.createElement("span", { className: "bsim-v7-card-desc" }, tr(t, "intake.v7.demoDesc")))) : null);
+}
+/** Right-aligned Hero header controls in `conversation.hero.options`. */
+function HeroOptionsEntry(props) {
+	var t = props && props.t || function(k) {
+		return k;
+	};
+	var setTick = React.useState(0)[1];
+	var sid = props && (props.sessionId || props.session && (props.session.sessionId || props.session.id)) || "";
+	var hookSession = props && typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		return sid && state && state.byId ? state.byId[sid] : null;
+	}) : null;
+	var hookPreset = props && typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var cwd = hookSession && hookSession.cwd || props && props.session && props.session.cwd || props && props.cwd || "";
+	var view = useProjection(cwdKey({
+		sessionId: sid,
+		cwd
+	}, cwd));
+	var casesView = useCases(props && props.workspaces);
+	var runView = useRunSettings(cwd, useLocaleValue(props && props.locale, props && props.localeSubscribe));
+	React.useEffect(function() {
+		return subscribeHostDefaultPreset(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+	}, []);
+	var isBlank = Boolean(props && props.session && props.session.blank === true || hookSession && hookSession.blank === true);
+	var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
+	if (!isBlank || hasBoundRun) return null;
+	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props && props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
+	var remote = props && props.remote || (props && typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
+	if (!(typeof preset === "string" && preset ? preset === "lead" : readHostDefaultPreset(remote) === "lead")) return null;
+	var casesCount = (casesView && casesView.view && Array.isArray(casesView.view.rows) ? casesView.view.rows : []).reduce(function(sum, g) {
+		return sum + (Array.isArray(g && g.runs) ? g.runs.length : 0);
+	}, 0);
+	var pace = runView && (runView.persisted || runView.settings) && (runView.persisted || runView.settings).pace || (settingsEntry(cwd) || {}).settings && settingsEntry(cwd).settings.pace || "auto";
+	var paceLabel = tr(t, "settings.pace." + (pace === "fast" || pace === "medium" || pace === "slow" || pace === "custom" ? pace : "auto"));
+	return React.createElement("div", { className: "bsim-hero-options" }, casesCount > 0 && typeof props.onOpenCases === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
-		className: "bsim-pill",
-		onClick: function() {
-			props.onOpenCases();
-		}
-	}, tr(t, "intake.action.sampleBrief")) : null) : null);
+		onClick: props.onOpenCases
+	}, fill(tr(t, "intake.hero.casesLink"), { count: casesCount })) : null, typeof props.onOpenSettings === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: props.onOpenSettings
+	}, fill(tr(t, "intake.hero.pace"), { pace: paceLabel })) : null);
 }
 
 //#endregion
@@ -3409,10 +3489,99 @@ function watchWorkspaceFiles(ctx, scope, remote, workspaceFiles) {
 	};
 }
 /**
-* Mount optional host capabilities (`commandUi`, `shortcuts`, `remote`) via
-* runtime `ctx.inject` guards so minimal hosts activate cleanly without them.
+* Headless locale sync so blank sessions persist interface locale to
+* _run-settings.json even when SettingsEntry is hidden.
 */
-function mountEnhancements(ctx, t) {
+function installHeadlessLocaleSync(ctx, localeId) {
+	var activeUnsubs = {};
+	var disposers = [];
+	var readLocale = function() {
+		try {
+			return typeof localeId === "function" ? localeId() : "zh";
+		} catch (e) {
+			return "zh";
+		}
+	};
+	var syncAll = function() {
+		var nextLocale = readLocale();
+		var seen = {};
+		var addWs = function(ws) {
+			if (typeof ws === "string" && ws && !isDshDefaultWorkspacePath(ws)) seen[ws] = true;
+		};
+		try {
+			var sessSnap = ctx && ctx.sessions && ctx.sessions.list && typeof ctx.sessions.list.getSnapshot === "function" ? ctx.sessions.list.getSnapshot() : null;
+			var byId = sessSnap && sessSnap.byId || {};
+			Object.keys(byId).forEach(function(id) {
+				addWs(byId[id] && byId[id].cwd);
+			});
+		} catch (err) {
+			warnOptional("headless locale sessions", err);
+		}
+		try {
+			var wsService = getService(ctx, "workspaces");
+			var wsSnap = wsService && wsService.list && typeof wsService.list.getSnapshot === "function" ? wsService.list.getSnapshot() : null;
+			(wsSnap && wsSnap.items || []).forEach(function(item) {
+				addWs(item && item.path);
+			});
+		} catch (err) {
+			warnOptional("headless locale workspaces", err);
+		}
+		Object.keys(activeUnsubs).forEach(function(ws) {
+			if (!seen[ws]) {
+				activeUnsubs[ws]();
+				delete activeUnsubs[ws];
+			}
+		});
+		Object.keys(seen).forEach(function(ws) {
+			if (!activeUnsubs[ws]) activeUnsubs[ws] = subscribeSettings(ws, function(snap) {
+				if (snap && !snap.loading) syncSettingsLocale(ws, readLocale());
+			});
+			syncSettingsLocale(ws, nextLocale);
+		});
+	};
+	try {
+		if (ctx && ctx.locale && typeof ctx.locale.subscribe === "function") disposers.push(ctx.locale.subscribe(syncAll));
+	} catch (err) {
+		warnOptional("headless locale subscribe", err);
+	}
+	return function() {
+		disposers.forEach(function(fn) {
+			if (typeof fn === "function") fn();
+		});
+		Object.keys(activeUnsubs).forEach(function(ws) {
+			activeUnsubs[ws]();
+		});
+		activeUnsubs = {};
+	};
+}
+/**
+* Mount optional host capabilities (`commandUi`, `shortcuts`, `remote`) and UX
+* v7 hero options cleanly under `ctx.inject` and `ctx.effect`.
+*/
+function mountEnhancements(ctx, t, opts) {
+	var o = opts || {};
+	if (ctx && ctx.slots && typeof ctx.slots.inject === "function" && typeof ctx.slots.register === "function" && typeof ctx.effect === "function") ctx.effect(function() {
+		return ctx.slots.inject("conversation.hero.options", function() {
+			return ctx.slots.register({
+				name: "conversation.hero.options",
+				id: "bizsim-hero-options",
+				order: 10,
+				locale: NS
+			}, function(props) {
+				return React.createElement(HeroOptionsEntry, Object.assign({}, props, {
+					t,
+					workspaces: o.workspaces || getService(ctx, "workspaces"),
+					locale: o.localeId,
+					localeSubscribe: o.localeSubscribe,
+					resolveRemote: o.resolveRemote,
+					onOpenCases: o.openCasesHub,
+					onOpenSettings: function() {
+						openCockpitTab(ctx.sidebarRight, "settings");
+					}
+				}));
+			});
+		});
+	}, "bizsim: hero options");
 	if (typeof ctx.on === "function") ctx.effect(function() {
 		return ctx.on("connection/reset", function() {
 			refreshAllProjections();
@@ -6556,80 +6725,92 @@ function Cases(props) {
 	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
 	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
 	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
-	if (joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), React.createElement("p", { className: "bsim-note" }, tr(t, "new.taskDetail")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickHint")), React.createElement("div", { style: {
-		marginTop: 8,
-		display: "flex",
-		gap: 8,
-		flexWrap: "wrap"
-	} }, typeof props.onUseDefaultWorkspace === "function" ? React.createElement(DshButton, {
-		type: "button",
-		variant: "primary",
-		size: "sm",
-		disabled: switchingDefault.busy,
-		onClick: function() {
-			if (switchingDefault.busy) return;
-			setSwitchingDefault({
-				busy: true,
-				error: null
-			});
-			Promise.resolve().then(function() {
-				return props.onUseDefaultWorkspace();
-			}).then(function() {
+	if (joined.cases.length === 0) {
+		var primaryStart = typeof props.onUseDefaultWorkspace === "function" ? props.onUseDefaultWorkspace : typeof props.onNewSimulation === "function" ? props.onNewSimulation : null;
+		var primaryLabel = switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : defaultWsName && defaultWsName !== "default-bsim-workspace" ? fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }) : tr(t, "cases.startFirst");
+		return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), primaryStart ? React.createElement("div", { style: {
+			marginTop: 10,
+			display: "flex",
+			gap: 8,
+			flexWrap: "wrap"
+		} }, React.createElement(DshButton, {
+			type: "button",
+			variant: "primary",
+			size: "sm",
+			disabled: switchingDefault.busy,
+			onClick: function() {
+				if (switchingDefault.busy) return;
 				setSwitchingDefault({
-					busy: false,
+					busy: true,
 					error: null
 				});
-				retry();
-			}).catch(function(error) {
-				setSwitchingDefault({
-					busy: false,
-					error: error && error.message ? error.message : String(error)
-				});
-			});
-		}
-	}, switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName })) : null, React.createElement(DshButton, {
-		type: "button",
-		variant: typeof props.onUseDefaultWorkspace === "function" ? "outline" : "primary",
-		size: "sm",
-		disabled: picking.busy || typeof props.pickProject !== "function",
-		onClick: function() {
-			if (picking.busy || typeof props.pickProject !== "function") return;
-			var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
-			setPicking({
-				busy: true,
-				error: null,
-				canceled: false,
-				workspace: picking.workspace
-			});
-			pickActionRef.current.run(function() {
-				return props.pickProject();
-			}, { timeoutMs }).then(function(res) {
-				if (!mountedRef.current || res.stale) return;
-				var picked = res.value;
-				setPicking(function(prev) {
-					return {
+				Promise.resolve().then(function() {
+					return primaryStart();
+				}).then(function() {
+					setSwitchingDefault({
 						busy: false,
-						error: null,
-						canceled: picked === null,
-						workspace: picked || prev.workspace
-					};
-				});
-				if (picked) retry();
-			}).catch(function(error) {
-				if (!mountedRef.current) return;
-				var kind = classifyPickerError(error);
-				var msg = kind === "no-picker" ? tr(t, "cases.pickUnavailable") : kind === "timeout" ? tr(t, "cases.pickTimeout") : error && error.message ? error.message : String(error);
-				setPicking(function(prev) {
-					return {
+						error: null
+					});
+					retry();
+				}).catch(function(error) {
+					setSwitchingDefault({
 						busy: false,
-						error: msg,
-						canceled: false,
-						workspace: prev.workspace
-					};
+						error: error && error.message ? error.message : String(error)
+					});
 				});
-			});
-		}
-	}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject"))), switchingDefault.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switchingDefault.error) : null, picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
+			}
+		}, primaryLabel)) : null, React.createElement("details", { className: "bsim-cases-advanced" }, React.createElement("summary", null, tr(t, "cases.advancedToggle")), React.createElement("p", {
+			className: "bsim-note",
+			style: { marginTop: 6 }
+		}, tr(t, "cases.pickHint")), React.createElement("div", { style: {
+			marginTop: 6,
+			display: "flex",
+			gap: 8,
+			flexWrap: "wrap"
+		} }, React.createElement(DshButton, {
+			type: "button",
+			variant: primaryStart ? "outline" : "primary",
+			size: "sm",
+			disabled: picking.busy || typeof props.pickProject !== "function",
+			onClick: function() {
+				if (picking.busy || typeof props.pickProject !== "function") return;
+				var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
+				setPicking({
+					busy: true,
+					error: null,
+					canceled: false,
+					workspace: picking.workspace
+				});
+				pickActionRef.current.run(function() {
+					return props.pickProject();
+				}, { timeoutMs }).then(function(res) {
+					if (!mountedRef.current || res.stale) return;
+					var picked = res.value;
+					setPicking(function(prev) {
+						return {
+							busy: false,
+							error: null,
+							canceled: picked === null,
+							workspace: picked || prev.workspace
+						};
+					});
+					if (picked) retry();
+				}).catch(function(error) {
+					if (!mountedRef.current) return;
+					var kind = classifyPickerError(error);
+					var msg = kind === "no-picker" ? tr(t, "cases.pickUnavailable") : kind === "timeout" ? tr(t, "cases.pickTimeout") : error && error.message ? error.message : String(error);
+					setPicking(function(prev) {
+						return {
+							busy: false,
+							error: msg,
+							canceled: false,
+							workspace: prev.workspace
+						};
+					});
+				});
+			}
+		}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject")))), switchingDefault.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switchingDefault.error) : null, picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
+	}
 	var hostBound = !!view && view.currentRun !== void 0;
 	var boundRun = hostBound ? view.currentRun : currentCwd;
 	if (!hostBound) {
@@ -7243,6 +7424,10 @@ function SettingsTab(props) {
 function SettingsEntry(props) {
 	var workspace = useSessionWorkspace(props);
 	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
+	var hookBlank = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		var s = state && state.byId && props.sessionId ? state.byId[props.sessionId] : null;
+		return Boolean(s && s.blank === true);
+	}) : false;
 	var menuState = React.useState(false);
 	var openMenu = menuState[0];
 	var setOpenMenu = menuState[1];
@@ -7267,6 +7452,7 @@ function SettingsEntry(props) {
 		if (!openMenu) return;
 		setAlignMenuEnd(shouldFlipMenuEnd());
 	}, [openMenu]);
+	if (props.session && props.session.blank === true || hookBlank) return null;
 	var choosePace = function(pace) {
 		setOpenMenu(false);
 		if (!workspace || view && view.unavailable) {
@@ -7952,11 +8138,20 @@ var ZH_INTAKE = {
 	"intake.cue.docReady": "材料已就位 — 直接发送，我会先提炼 2–3 个关键决策角度供您确认",
 	"intake.cue.ideaOnly": "还没写文档也没关系 — 直接发送，我会问最多 3 个问题帮您整理成方案",
 	"intake.cue.excelWarn": "单张 Excel 表格缺少商业逻辑叙述，建议连同计划书放进同一文件夹点「导入资料文件夹」，或直接拖入 Word / PDF / PPT / MD / TXT",
-	"intake.cue.defaultWorkspace": "当前位于系统默认目录，切换到专属商业推演工作区后即可安全导入资料并保存案件",
-	"intake.switchWorkspace": "一键切换至 {name}",
+	"intake.cue.defaultWorkspace": "当前为通用空间，切换到 BizSim 专属空间后即可安全导入资料并保存案件",
+	"intake.switchWorkspace": "进入 BizSim 专属空间",
+	"intake.switchWorkspaceNamed": "进入 {name} 专属空间",
 	"intake.action.noDoc": "还没写文档？",
 	"intake.action.sample": "用示例项目体验",
 	"intake.action.sampleBrief": "看一份成品简报",
+	"intake.v7.uploadTitle": "提交计划书 / 资料包",
+	"intake.v7.uploadDesc": "拖入 Word / PDF / PPT，或点此导入多文件目录",
+	"intake.v7.ideaTitle": "只有一个商业想法",
+	"intake.v7.ideaDesc": "3 个问题帮您整理成完整商业方案",
+	"intake.v7.demoTitle": "1 分钟看完整示例",
+	"intake.v7.demoDesc": "一键启动社区咖啡店推演全流程",
+	"intake.hero.casesLink": "历史案件 ({count}) ↗",
+	"intake.hero.pace": "推演节奏：{pace}",
 	"intake.draft.noDoc": "我有一个商业想法，还没有正式商业计划书。我想评估：",
 	"intake.draft.sample": "请帮我推演以下商业计划：我们计划在华东二线城市新开 10 家精品社区咖啡直营店，单店初始投入 85 万元，预计日均 240 杯、客单价 26 元、毛利率 64%、单店月固定成本 7.5 万元，目标 14 个月内回本。核心决策问题：按当前资金与单店模型，是立即铺开 10 家店，还是先开 3 家试点验证复购？",
 	"intake.err.defaultWorkspace": "请先切换到专属商业推演工作区，再导入资料文件夹。",
@@ -8160,9 +8355,11 @@ var ZH = Object.assign({
 	"cases.guide": "选择案件",
 	"cases.loading": "正在读取案件…",
 	"cases.error": "暂时读不到案件",
-	"cases.empty": "还没有案件工作区",
+	"cases.empty": "还没有商业推演案件",
 	"cases.entryHint": "开始一个新推演：新会话 → 贴 BP",
-	"cases.pickProject": "选择项目目录",
+	"cases.startFirst": "开启第一次商业推演",
+	"cases.advancedToggle": "高级：选择本地项目目录",
+	"cases.pickProject": "选择本地项目目录",
 	"cases.picking": "正在选择目录…",
 	"cases.pickHint": "选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。",
 	"cases.pickFailed": "选择或登记项目目录失败",
@@ -8440,11 +8637,20 @@ var EN_INTAKE = {
 	"intake.cue.docReady": "Material ready — hit send and I will propose 2–3 key decision angles for you",
 	"intake.cue.ideaOnly": "No document needed — send your idea and I will ask up to 3 quick questions to structure it",
 	"intake.cue.excelWarn": "A standalone Excel sheet lacks business narrative — group it with a plan document via \"Import folder\", or attach Word / PDF / PPT / MD / TXT",
-	"intake.cue.defaultWorkspace": "You are in the generic default workspace — switch to your dedicated BizSim workspace to import materials and save cases",
-	"intake.switchWorkspace": "Switch to {name}",
+	"intake.cue.defaultWorkspace": "You are in a general space — switch to your dedicated BizSim space to import materials and save cases",
+	"intake.switchWorkspace": "Enter BizSim space",
+	"intake.switchWorkspaceNamed": "Enter {name} space",
 	"intake.action.noDoc": "No doc yet?",
 	"intake.action.sample": "Try a sample plan",
 	"intake.action.sampleBrief": "View sample brief",
+	"intake.v7.uploadTitle": "Submit plan or folder",
+	"intake.v7.uploadDesc": "Drop Word / PDF / PPT, or pick a materials folder",
+	"intake.v7.ideaTitle": "Just a business idea",
+	"intake.v7.ideaDesc": "3 quick questions to structure your idea",
+	"intake.v7.demoTitle": "1-min live demo",
+	"intake.v7.demoDesc": "One-click launch of a coffee-chain simulation",
+	"intake.hero.casesLink": "Cases ({count}) ↗",
+	"intake.hero.pace": "Pace: {pace}",
 	"intake.draft.noDoc": "I have an early business idea without a written plan yet. Here is what I want to evaluate: ",
 	"intake.draft.sample": "Please simulate this business plan: we plan to open 10 neighborhood specialty coffee stores in East China Tier-2 cities, with 850k CNY CapEx per store, 240 cups/day at 26 CNY ASP, 64% gross margin, and 75k CNY monthly fixed cost per store, targeting payback within 14 months. Decision question: should we roll out all 10 stores now or pilot 3 stores first to validate repeat rate?",
 	"intake.err.defaultWorkspace": "Switch to a dedicated BizSim workspace before importing a materials folder.",
@@ -8648,9 +8854,11 @@ var EN = Object.assign({
 	"cases.guide": "Choose a case",
 	"cases.loading": "Reading cases…",
 	"cases.error": "The cases are not available yet",
-	"cases.empty": "No case workspaces yet",
+	"cases.empty": "No business simulations yet",
 	"cases.entryHint": "Start a new run: new session → paste the BP",
-	"cases.pickProject": "Choose a project folder",
+	"cases.startFirst": "Start your first simulation",
+	"cases.advancedToggle": "Advanced: choose a local project folder",
+	"cases.pickProject": "Choose a local project folder",
 	"cases.picking": "Selecting folder…",
 	"cases.pickHint": "Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.",
 	"cases.pickFailed": "Could not choose or register the project folder",
@@ -8958,7 +9166,9 @@ function apply(ctx) {
 		var disposeStyles = injectSurfaceStyles();
 		var disposeGuard = installViewerReuseGuard(ctx);
 		var disposeComposerLock = installReadOnlyViewerComposerLock(ctx, t);
+		var disposeLocaleSync = installHeadlessLocaleSync(ctx, localeId);
 		return function() {
+			if (typeof disposeLocaleSync === "function") disposeLocaleSync();
 			if (typeof disposeComposerLock === "function") disposeComposerLock();
 			if (typeof disposeGuard === "function") disposeGuard();
 			if (typeof disposeStyles === "function") disposeStyles();
@@ -9308,7 +9518,13 @@ function apply(ctx) {
 			});
 		});
 	}, "bizsim: turn tail");
-	mountEnhancements(ctx, t);
+	mountEnhancements(ctx, t, {
+		openCasesHub,
+		localeId,
+		localeSubscribe,
+		workspaces,
+		resolveRemote: resolveHostRemote
+	});
 }
 const inject = [
 	"slots",

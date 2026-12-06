@@ -727,8 +727,12 @@ async function composerNarrow390Replay({ css, renderView }) {
 .dsh-doc-title { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; margin-right: 12px; font-size: 12px; }
 </style></head><body>
 <div class="dsh-shell-390">
-  <div data-composer-card>
+  <div data-blank-composer style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+    <div data-slot="conversation.hero.options" id="slot-hero-options"></div>
     <div data-slot="conversation.input.dock" id="slot-dock"></div>
+    <div id="slot-blank-left" style="display:flex;gap:6px;"></div>
+  </div>
+  <div data-composer-card>
     <div class="dsh-tools-row">
       <button type="button" class="dsh-native-btn">+</button>
       <button type="button" class="dsh-native-btn">${active === 'zh' ? '完全权限' : 'Full access'}</button>
@@ -753,9 +757,12 @@ async function composerNarrow390Replay({ css, renderView }) {
   window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
   var dictionaries = null;
   var dockComp = null;
+  var heroOptionsComp = null;
   var importComp = null;
   var settingsComp = null;
   var docActionsComp = null;
+  var blankSessionObj = { sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } };
+  var activeSessionObj = { sessionId: 's-active-390', cwd: '/fixture/ws', blank: false, projectionValues: { agentPreset: 'lead' } };
   var ctx = {
     effect: function (fn) { return fn(); },
     locale: {
@@ -774,13 +781,14 @@ async function composerNarrow390Replay({ css, renderView }) {
       inject: function (_name, callback) { return callback(); },
       register: function (definition, component) {
         if (definition && definition.id === 'bizsim-quickstart') dockComp = component;
+        if (definition && definition.id === 'bizsim-hero-options') heroOptionsComp = component;
         if (definition && definition.id === 'bizsim-import-folder') importComp = component;
         if (definition && definition.id === 'bizsim-settings-entry') settingsComp = component;
         if (definition && definition.id === 'bizsim-doc-actions') docActionsComp = component;
         return function () {};
       },
     },
-    sessions: { list: { getSnapshot: function () { return { byId: { 's-390': { id: 's-390', sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } } } }; } } },
+    sessions: { list: { getSnapshot: function () { return { byId: { 's-390': blankSessionObj, 's-active-390': activeSessionObj } }; } } },
     sidebarRight: { openTab: function () {} },
     workspaces: {},
   };
@@ -795,10 +803,10 @@ async function composerNarrow390Replay({ css, renderView }) {
     throw new Error('unexpected require: ' + id);
   });
   client.apply(ctx);
-  var sessionObj = { sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } };
-  var useSessions = function (select) { return select({ byId: { 's-390': sessionObj } }); };
+  var useSessions = function (select) { return select({ byId: { 's-390': blankSessionObj, 's-active-390': activeSessionObj } }); };
   var missingSlots = [];
   if (!dockComp) missingSlots.push('bizsim-quickstart');
+  if (!heroOptionsComp) missingSlots.push('bizsim-hero-options');
   if (!importComp) missingSlots.push('bizsim-import-folder');
   if (!settingsComp) missingSlots.push('bizsim-settings-entry');
   if (!docActionsComp) missingSlots.push('bizsim-doc-actions');
@@ -806,17 +814,30 @@ async function composerNarrow390Replay({ css, renderView }) {
     document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'missing slot components: ' + missingSlots.join(', '), pageErrors: pageErrors }));
     return;
   }
+  ReactDOM.createRoot(document.getElementById('slot-hero-options')).render(React.createElement(heroOptionsComp, {
+    sessionId: 's-390',
+    session: blankSessionObj,
+    cwd: '/fixture/ws',
+    useSessions: useSessions,
+    onOpenSettings: function () {},
+    onOpenCases: function () {},
+  }));
   ReactDOM.createRoot(document.getElementById('slot-dock')).render(React.createElement(dockComp, {
     sessionId: 's-390',
-    session: sessionObj,
+    session: blankSessionObj,
     cwd: '/fixture/ws',
     useSessions: useSessions,
     input: { draft: '' },
     inputActions: { setDraft: function () {} },
+    onImportFolder: function () {},
   }));
+  ReactDOM.createRoot(document.getElementById('slot-blank-left')).render(React.createElement(React.Fragment, null,
+    React.createElement(importComp, { sessionId: 's-390', session: blankSessionObj, cwd: '/fixture/ws', useSessions: useSessions }),
+    React.createElement(settingsComp, { sessionId: 's-390', session: blankSessionObj, cwd: '/fixture/ws', useSessions: useSessions })
+  ));
   ReactDOM.createRoot(document.getElementById('slot-left')).render(React.createElement(React.Fragment, null,
-    React.createElement(importComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions }),
-    React.createElement(settingsComp, { sessionId: 's-390', session: sessionObj, cwd: '/fixture/ws', useSessions: useSessions })
+    React.createElement(importComp, { sessionId: 's-import-390', session: { sessionId: 's-import-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } }, cwd: '/fixture/ws', useSessions: useSessions, onImportFolder: function () {} }),
+    React.createElement(settingsComp, { sessionId: 's-active-390', session: activeSessionObj, cwd: '/fixture/ws', useSessions: useSessions })
   ));
   ReactDOM.createRoot(document.getElementById('slot-doc-actions')).render(React.createElement(docActionsComp, {
     absolutePath: '/fixture/ws/runs/case-390/deliverables/FINAL.md',
@@ -854,6 +875,8 @@ async function composerNarrow390Replay({ css, renderView }) {
         var docMenuEl = document.querySelector('.bsim-doc-actions-menu');
         var dmr = docMenuEl ? docMenuEl.getBoundingClientRect() : null;
         var docMenuItems = docMenuEl ? docMenuEl.querySelectorAll('button').length : 0;
+        var blankRoot = document.querySelector('[data-blank-composer]');
+        var v7Cards = Array.from(document.querySelectorAll('.bsim-v7-card')).map(function (el) { return el.getBoundingClientRect().height; });
         var payload = {
           viewportWidth: window.innerWidth,
           card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
@@ -863,6 +886,11 @@ async function composerNarrow390Replay({ css, renderView }) {
           docButtons: docButtons,
           docMenu: dmr ? { left: dmr.left, right: dmr.right, top: dmr.top, bottom: dmr.bottom, items: docMenuItems } : null,
           dockMounted: Boolean(document.querySelector('.bsim-intake-strip')),
+          v7CardCount: v7Cards.length,
+          v7MinHeight: v7Cards.length > 0 ? Math.min.apply(null, v7Cards) : 0,
+          blankCardFit: blankRoot ? blankRoot.scrollWidth <= blankRoot.clientWidth : false,
+          heroOptionsMounted: Boolean(document.querySelector('.bsim-hero-options')),
+          blankToolbarClean: blankRoot ? !blankRoot.querySelector('.bsim-toolbar-entry') && !blankRoot.querySelector('.bsim-pace-toggle') : false,
           importMounted: Boolean(document.querySelector('.bsim-toolbar-entry')),
           pageErrors: pageErrors,
         };
@@ -903,6 +931,9 @@ async function composerNarrow390Replay({ css, renderView }) {
     exit: view.ok,
     screenshot: fs.existsSync(png),
     dockMounted: Boolean(measured && measured.dockMounted),
+    v7CardTouchSafe: Boolean(measured && measured.v7CardCount === 3 && measured.v7MinHeight >= 44 && measured.blankCardFit),
+    heroOptionsMounted: Boolean(measured && measured.heroOptionsMounted),
+    blankToolbarClean: Boolean(measured && measured.blankToolbarClean),
     importMounted: Boolean(measured && measured.importMounted),
     toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
     menuMeasured: Boolean(measured && measured.menu),

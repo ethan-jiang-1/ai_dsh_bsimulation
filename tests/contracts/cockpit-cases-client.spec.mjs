@@ -870,8 +870,10 @@ test('Cases empty state offers one-click switch to default-bsim-workspace via PO
     const surface = tab.comp({ sessionId: 's1', locale: () => 'en' });
     const tree = await settle(runtime, surface.type, surface.props);
     const buttons = findButtons(expand(tree));
-    const defBtn = buttons.find((btn) => /default-bsim-workspace/.test(JSON.stringify(btn)));
-    assert.ok(defBtn, 'Cases empty state must offer a button to use default-bsim-workspace');
+    const defBtn = buttons.find((btn) => /Start your first simulation/.test(JSON.stringify(btn)));
+    assert.ok(defBtn, 'Cases empty state must offer Start your first simulation primary button');
+    assert.match(JSON.stringify(tree), /bsim-cases-advanced/, 'pickProject must be folded under details.bsim-cases-advanced');
+    assert.doesNotMatch(JSON.stringify(tree), /No case workspaces yet/);
     await defBtn.props.onClick();
     await new Promise((resolve) => setImmediate(resolve));
     assert.ok(calls.some((call) => call.url === '/bizsim/workspace/default' && call.method === 'POST'));
@@ -934,8 +936,8 @@ test('Cases empty state renders profile-configured defaultWorkspaceName from GET
     const surface = tab.comp({ sessionId: 's1', locale: () => 'zh' });
     const tree = await settle(runtime, surface.type, surface.props);
     const buttons = findButtons(expand(tree));
-    const defBtn = buttons.find((btn) => /使用 acme-bsim-workspace/.test(JSON.stringify(btn)));
-    assert.ok(defBtn, `Cases empty state must render zh button '使用 acme-bsim-workspace', got: ${JSON.stringify(buttons)}`);
+    const defBtn = buttons.find((btn) => /acme-bsim-workspace|开启第一次商业推演/.test(JSON.stringify(btn)));
+    assert.ok(defBtn, `Cases empty state must render zh primary button for custom or default workspace, got: ${JSON.stringify(buttons)}`);
     await defBtn.props.onClick();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(opened, [{ workspaceId: 'ws-acme-1', options: { agentPreset: 'lead' } }]);

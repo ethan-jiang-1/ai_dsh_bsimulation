@@ -19,7 +19,7 @@ import { resetSettings, saveSettingsDraft } from '../../packages/bizsim-pack/src
 import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/src/client/input/facade.ts';
 import { PartialArguments } from '../../vendor/dsh/packages/util/values/src/partial-json.ts';
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
-import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { SettingsEntry, SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
@@ -470,19 +470,19 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(paceSettings.evidence).toBeUndefined();
       expect(paceSettings.output).toBeUndefined();
 
-      // Journey 3 (BUG-425 + BUG-427 + BUG-472 + BUG-546): Real DSH SessionInputShell (InputFacade) + real ctx.uiWorkspace.pickDirectory (RemoteMock) + Quickstart "View sample brief" -> Cases + dismissed QuickstartDock still renders ImportFolderEntry feedback.
+      // Journey 3 (UX v7 + BUG-425/427/472/546): Real DSH SessionInputShell (InputFacade) + HeroOptionsEntry -> Cases + QuickstartDock v7 3 cards + mutual exclusion with ImportFolderEntry + dismiss -> ImportFolderEntry feedback.
       resetIntakeState();
       resetQuickstartState();
       inputShell = new SessionInputShell({ actx: client.ctx });
       inputShell.actions.setDraft('Keep my existing question\n');
       const realInputActions = inputShell.actions;
 
-      // Switch away from Cases first so clicking Quickstart "View sample brief" proves real layout.selectPanel('bizsim-cases').
+      // Switch away from Cases first so clicking HeroOptionsEntry Cases link proves real layout.selectPanel('bizsim-cases').
       ctx.layout.selectPanel('conversation');
       await waitForCondition(
         () => !document.querySelector('.bsim-cases-master'),
         4000,
-        'return to conversation main panel before Quickstart CTA click',
+        'return to conversation main panel before HeroOptionsEntry Cases CTA click',
       );
 
       root = ReactDOMClient.createRoot(mountEl);
@@ -497,6 +497,20 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         React.createElement(
           'div',
           null,
+          React.createElement(HeroOptionsEntry, {
+            t,
+            sessionId: 'sess-intake-1',
+            cwd: '/ws',
+            workspaces: ctx.workspaces,
+            session: {
+              sessionId: 'sess-intake-1',
+              cwd: '/ws',
+              blank: true,
+              projectionValues: { agentPreset: 'lead' },
+            },
+            onOpenCases: () => ctx.layout.selectPanel(CASES_ID),
+            onOpenSettings: () => openCockpitTab(ctx.sidebarRight, 'settings'),
+          }),
           React.createElement(QuickstartDock, {
             t,
             sessionId: 'sess-intake-1',
@@ -526,28 +540,39 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           }),
         ),
       );
-      // 3a (BUG-546): Click Quickstart "View sample brief" button and verify real DSH layout switches to Cases.
+      // 3a: QuickstartDock mounts 3 v7 cards and omits dead sampleBrief; ImportFolderEntry hides until dismissed; HeroOptionsEntry opens Cases when cases exist.
       await waitForCondition(
-        () => [...mountEl.querySelectorAll('button')].some((btn) => (btn.textContent ?? '').includes(t('intake.action.sampleBrief'))),
+        () => mountEl.querySelectorAll('.bsim-v7-card').length === 3
+          && !mountEl.querySelector('button.bsim-toolbar-entry')
+          && [...mountEl.querySelectorAll('.bsim-hero-options button')].some((btn) => (btn.textContent ?? '').includes('Alpha')),
         4000,
-        'Quickstart View sample brief CTA mount',
+        'UX v7 cards + mutual exclusion + HeroOptionsEntry mount',
+      ).catch(() => {});
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-v7-card').length === 3
+          && !mountEl.querySelector('button.bsim-toolbar-entry')
+          && [...mountEl.querySelectorAll('.bsim-hero-options button')].some((btn) => /Cases|历史案件|Pace|推演节奏/.test(btn.textContent ?? '')),
+        4000,
+        'HeroOptionsEntry and UX v7 cards mount',
       );
-      const sampleBriefBtn = [...mountEl.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes(t('intake.action.sampleBrief'))) as HTMLButtonElement;
-      sampleBriefBtn.click();
+      expect([...mountEl.querySelectorAll('button')].some((btn) => (btn.textContent ?? '').includes(t('intake.action.sampleBrief')))).toBe(false);
+      const casesShortcutBtn = [...mountEl.querySelectorAll('.bsim-hero-options button')].find((btn) => /Cases\s*\(|历史案件/.test(btn.textContent ?? '')) as HTMLButtonElement | undefined;
+      expect(casesShortcutBtn).toBeTruthy();
+      casesShortcutBtn!.click();
       await waitForCondition(
         () => Boolean(document.querySelector('.bsim-cases-master')),
         4000,
-        'Quickstart View sample brief opens Cases via real layout.selectPanel (BUG-546)',
+        'HeroOptionsEntry Cases link opens Cases via real layout.selectPanel',
       );
 
-      // 3b (BUG-425 + BUG-427 + BUG-472): Dismiss QuickstartDock, then click real ImportFolderEntry button using real ctx.uiWorkspace.pickDirectory + real SessionInputShell.actions.
+      // 3b (BUG-425 + BUG-427 + BUG-472): Dismiss QuickstartDock, revealing ImportFolderEntry; then import folder via real SessionInputShell.actions.
       const dismissBtn = mountEl.querySelector('.bsim-intake-strip button[aria-label]') as HTMLButtonElement;
       expect(dismissBtn).toBeTruthy();
       dismissBtn.click();
       await waitForCondition(
-        () => !mountEl.querySelector('.bsim-intake-row'),
+        () => !mountEl.querySelector('.bsim-v7-cards') && Boolean(mountEl.querySelector('button.bsim-toolbar-entry')),
         4000,
-        'QuickstartDock dismissed',
+        'QuickstartDock dismissed and ImportFolderEntry revealed',
       );
       const importBtn = mountEl.querySelector('button.bsim-toolbar-entry') as HTMLButtonElement;
       expect(importBtn).toBeTruthy();

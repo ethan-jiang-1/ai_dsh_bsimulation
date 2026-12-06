@@ -243,6 +243,12 @@ import { fill, tr } from '../style.mjs';
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
       var view = useRunSettings(workspace, locale);
+      var hookBlank = typeof props.useSessions === 'function'
+        ? props.useSessions(function (state) {
+          var s = state && state.byId && props.sessionId ? state.byId[props.sessionId] : null;
+          return Boolean(s && s.blank === true);
+        })
+        : false;
       var menuState = React.useState(false);
       var openMenu = menuState[0];
       var setOpenMenu = menuState[1];
@@ -265,6 +271,7 @@ import { fill, tr } from '../style.mjs';
         if (!openMenu) return;
         setAlignMenuEnd(shouldFlipMenuEnd());
       }, [openMenu]);
+      if ((props.session && props.session.blank === true) || hookBlank) return null;
       var choosePace = function (pace) {
         setOpenMenu(false);
         if (!workspace || (view && view.unavailable)) {

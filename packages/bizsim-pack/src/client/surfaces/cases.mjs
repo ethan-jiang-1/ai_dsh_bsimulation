@@ -208,55 +208,65 @@ export function Cases(props) {
   if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
   if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)));
   if (joined.cases.length === 0) {
+    var primaryStart = typeof props.onUseDefaultWorkspace === 'function'
+      ? props.onUseDefaultWorkspace
+      : (typeof props.onNewSimulation === 'function' ? props.onNewSimulation : null);
+    var primaryLabel = switchingDefault.busy
+      ? tr(t, 'settings.switchingWorkspace')
+      : (defaultWsName && defaultWsName !== 'default-bsim-workspace'
+        ? fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName })
+        : tr(t, 'cases.startFirst'));
     return wrapMaster(React.createElement('div', null,
       React.createElement(StateBox, null, tr(t, 'cases.empty')),
       React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.entryHint')),
-      React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
-      React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickHint')),
-      React.createElement('div', { style: { marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' } },
-        typeof props.onUseDefaultWorkspace === 'function'
-          ? React.createElement(DshButton, {
+      primaryStart
+        ? React.createElement('div', { style: { marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' } },
+          React.createElement(DshButton, {
             type: 'button', variant: 'primary', size: 'sm', disabled: switchingDefault.busy,
             onClick: function () {
               if (switchingDefault.busy) return;
               setSwitchingDefault({ busy: true, error: null });
-              Promise.resolve().then(function () { return props.onUseDefaultWorkspace(); }).then(function () {
+              Promise.resolve().then(function () { return primaryStart(); }).then(function () {
                 setSwitchingDefault({ busy: false, error: null });
                 retry();
               }).catch(function (error) {
                 setSwitchingDefault({ busy: false, error: error && error.message ? error.message : String(error) });
               });
             },
-          }, switchingDefault.busy ? tr(t, 'settings.switchingWorkspace') : fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName }))
-          : null,
-        React.createElement(DshButton, {
-          type: 'button', variant: typeof props.onUseDefaultWorkspace === 'function' ? 'outline' : 'primary', size: 'sm',
-          disabled: picking.busy || typeof props.pickProject !== 'function',
-          onClick: function () {
-            if (picking.busy || typeof props.pickProject !== 'function') return;
-            var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
-            setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
-            pickActionRef.current.run(function () {
-              return props.pickProject();
-            }, { timeoutMs: timeoutMs }).then(function (res) {
-              if (!mountedRef.current || res.stale) return;
-              var picked = res.value;
-              setPicking(function (prev) { return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace }; });
-              if (picked) retry();
-            }).catch(function (error) {
-              if (!mountedRef.current) return;
-              var kind = classifyPickerError(error);
-              var msg = kind === 'no-picker'
-                ? tr(t, 'cases.pickUnavailable')
-                : kind === 'timeout'
-                  ? tr(t, 'cases.pickTimeout')
-                  : (error && error.message ? error.message : String(error));
-              setPicking(function (prev) {
-                return { busy: false, error: msg, canceled: false, workspace: prev.workspace };
+          }, primaryLabel))
+        : null,
+      React.createElement('details', { className: 'bsim-cases-advanced' },
+        React.createElement('summary', null, tr(t, 'cases.advancedToggle')),
+        React.createElement('p', { className: 'bsim-note', style: { marginTop: 6 } }, tr(t, 'cases.pickHint')),
+        React.createElement('div', { style: { marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' } },
+          React.createElement(DshButton, {
+            type: 'button', variant: primaryStart ? 'outline' : 'primary', size: 'sm',
+            disabled: picking.busy || typeof props.pickProject !== 'function',
+            onClick: function () {
+              if (picking.busy || typeof props.pickProject !== 'function') return;
+              var timeoutMs = resolvePickerTimeoutMs(props.pickTimeoutMs);
+              setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
+              pickActionRef.current.run(function () {
+                return props.pickProject();
+              }, { timeoutMs: timeoutMs }).then(function (res) {
+                if (!mountedRef.current || res.stale) return;
+                var picked = res.value;
+                setPicking(function (prev) { return { busy: false, error: null, canceled: picked === null, workspace: picked || prev.workspace }; });
+                if (picked) retry();
+              }).catch(function (error) {
+                if (!mountedRef.current) return;
+                var kind = classifyPickerError(error);
+                var msg = kind === 'no-picker'
+                  ? tr(t, 'cases.pickUnavailable')
+                  : kind === 'timeout'
+                    ? tr(t, 'cases.pickTimeout')
+                    : (error && error.message ? error.message : String(error));
+                setPicking(function (prev) {
+                  return { busy: false, error: msg, canceled: false, workspace: prev.workspace };
+                });
               });
-            });
-          },
-        }, picking.busy ? tr(t, 'cases.picking') : tr(t, 'cases.pickProject'))),
+            },
+          }, picking.busy ? tr(t, 'cases.picking') : tr(t, 'cases.pickProject')))),
       switchingDefault.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.switchFailed') + ': ' + switchingDefault.error) : null,
       picking.canceled ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickCanceled')) : null,
       picking.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'cases.pickFailed') + ': ' + picking.error) : null,

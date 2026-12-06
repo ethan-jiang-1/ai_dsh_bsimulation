@@ -1936,3 +1936,121 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   }
 });
 
+test('headless locale sync writes _run-settings.json without SettingsEntry mounted while SettingsEntry hides on blank sessions', async () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-headless-locale-'));
+  const routes = new Map();
+  registerCockpitRoutes({
+    connection: { requestRejection: () => undefined },
+    get: () => undefined,
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+  });
+  const settingsHandler = routes.get('/bizsim/run-settings');
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const bodyText = options.body ? String(options.body) : '';
+    const req = bodyText
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url) });
+    const out = { status: 0, body: '' };
+    await settingsHandler(req, {
+      writeHead: (status) => { out.status = status; },
+      end: (chunk) => { out.body = chunk ?? ''; },
+    });
+    return {
+      ok: out.status >= 200 && out.status < 300,
+      status: out.status,
+      json: async () => JSON.parse(out.body || '{}'),
+    };
+  };
+  const rt = hooksRuntime();
+  try {
+    createClient(rt.React, null);
+    let activeLocale = 'en';
+    const localeListeners = [];
+    const sessListeners = [];
+    const disposers = [];
+    const ctx = {
+      effect: (fn) => {
+        const d = fn();
+        if (typeof d === 'function') disposers.push(d);
+        return d;
+      },
+      locale: {
+        bind: () => (k) => k,
+        register: () => () => {},
+        getLocale: () => ({ active: activeLocale }),
+        subscribe: (fn) => { localeListeners.push(fn); return () => {}; },
+      },
+      sessions: {
+        list: {
+          getSnapshot: () => ({ byId: { 's-blank': { id: 's-blank', sessionId: 's-blank', cwd: ws, blank: true } } }),
+          subscribe: (fn) => { sessListeners.push(fn); return () => {}; },
+        },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ path: ws }] }),
+          subscribe: () => () => {},
+        },
+      },
+      slots: { inject: (_n, cb) => cb(), register: () => () => {} },
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      get: () => undefined,
+    };
+    const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+    apply(ctx);
+    // Live locale change syncs headlessly without SettingsEntry mounted
+    localeListeners.slice().forEach((fn) => fn());
+    await flushSettings();
+    let persisted = JSON.parse(fs.readFileSync(path.join(ws, 'runs', '_run-settings.json'), 'utf8'));
+    assert.equal(persisted.locale, 'en', 'initial locale update must sync headlessly without SettingsEntry mounted');
+
+    activeLocale = 'zh';
+    localeListeners.slice().forEach((fn) => fn());
+    await flushSettings();
+    persisted = JSON.parse(fs.readFileSync(path.join(ws, 'runs', '_run-settings.json'), 'utf8'));
+    assert.equal(persisted.locale, 'zh', 'live locale switch must sync headlessly without SettingsEntry mounted');
+
+    // SettingsEntry hides on blank === true sessions, renders on active non-blank sessions
+    const blankEntry = rt.render(SettingsEntry, {
+      t: (k) => EN[k] ?? k,
+      sessionId: 's-blank',
+      session: { id: 's-blank', blank: true, cwd: ws },
+      locale: () => 'en',
+      open: () => {},
+    });
+    assert.equal(blankEntry, null, 'SettingsEntry must stay hidden on blank sessions');
+
+    const activeEntry = expand(await settle(rt, SettingsEntry, {
+      t: (k) => EN[k] ?? k,
+      sessionId: 's-active',
+      session: { id: 's-active', blank: false, cwd: ws },
+      locale: () => 'en',
+      open: () => {},
+    }));
+    assert.ok(activeEntry, 'SettingsEntry must remain visible on active non-blank sessions');
+
+    // Fault/degrade guard + clean dispose: missing sessions/workspaces or throwing getter never throws
+    for (const d of disposers.splice(0)) d();
+    resetSettings();
+    assert.doesNotThrow(() => mountEnhancements({
+      effect: (fn) => {
+        const d = fn();
+        if (typeof d === 'function') d();
+      },
+      locale: {
+        getLocale: () => { throw new Error('locale getter fail'); },
+        subscribe: () => { throw new Error('subscribe fail'); },
+      },
+      get: () => { throw new Error('service lookup fail'); },
+    }, (k) => k));
+  } finally {
+    rt.dispose();
+    resetSettings();
+    globalThis.fetch = origFetch;
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+

@@ -169,7 +169,7 @@ test('QuickstartDock and mountEnhancements respect Cordis inject proxy guards fo
     inputActions,
   });
   const rendered = renderFull(runtime.render(el2.type, el2.props));
-  assert.equal(findAll(rendered, (n) => n.type === 'button').length, 5, 'QuickstartDock renders import folder + dismiss + 3 concierge actions once host default Lead resolves');
+  assert.equal(findAll(rendered, (n) => n.type === 'button').length, 4, 'QuickstartDock renders dismiss + 3 UX v7 cards once host default Lead resolves');
 
   // Boundary: minimal host without remote.agentPresets degrades cleanly to null without throwing
   for (const cleanup of disposers.splice(0)) cleanup();

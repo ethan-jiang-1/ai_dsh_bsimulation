@@ -172,6 +172,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
     'sidebar.session.row.leading',
     'sidebar.session.row.hover',
     'conversation.chat.turnTail',
+    'conversation.hero.options',
   ]);
   const entry = b.type('dsh-bizsim-pack');
   assert.equal(typeof entry.guide[0].icon, 'function', 'dsh-bizsim-pack Start guide entry must supply a compass icon');
@@ -264,7 +265,12 @@ test('the client identifies the pack in the sidebar without owning the document 
   assert.equal(heroSvg.type, 'svg');
   assert.equal(heroSvg.props.width, 34);
   assert.equal(heroSvg.props.className, undefined, 'hero compass omits fish-swim class');
-  assert.equal(b.registrations.some((entry) => String(entry.name).startsWith('conversation.hero.') && entry.name !== 'conversation.hero.brand.mark'), false);
+  assert.equal(
+    b.registrations.some((entry) => String(entry.name).startsWith('conversation.hero.')
+      && entry.name !== 'conversation.hero.brand.mark'
+      && entry.name !== 'conversation.hero.options'),
+    false,
+  );
   assert.match(b.source, /currentColor/);
   assert.doesNotMatch(b.source, /document\.title/);
 });
