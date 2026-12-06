@@ -8,19 +8,10 @@ import { settingsEntry, useLocaleValue, useRunSettings } from '../settings.mjs';
 import { cwdKey, onStoreReset, useCases, useProjection } from '../store.mjs';
 import { fill, tr } from '../style.mjs';
 import {
-  canShowBlankIntake,
-  clearHeroLeadActive,
-  clearIntakeState,
-  intakeErrorKey,
-  isDshDefaultWorkspacePath,
-  readHostDefaultPreset,
-  resetIntakeState,
-  setHeroLeadActive,
-  setIntakeError,
-  setOptionalRemote as setIntakeOptionalRemote,
-  setQuickstartGuideActive,
-  subscribeHostDefaultPreset,
-  useIntakeState,
+  canShowBlankIntake, clearHeroLeadActive, clearIntakeState, intakeErrorKey,
+  isDshDefaultWorkspacePath, readHostDefaultPreset, resetIntakeState, setHeroLeadActive,
+  setIntakeError, setOptionalRemote as setIntakeOptionalRemote, setQuickstartGuideActive,
+  subscribeHostDefaultPreset, useIntakeState,
 } from './intake-actions.mjs';
 import { subscribeViewSessions } from './viewer-lock.mjs';
 
@@ -171,29 +162,19 @@ export function QuickstartDock(props) {
   var sid = props.sessionId || (props.session && (props.session.sessionId || props.session.id)) || '';
 
   var hookSession = typeof props.useSessions === 'function'
-    ? props.useSessions(function (state) {
-      return sid && state && state.byId ? state.byId[sid] : null;
-    })
+    ? props.useSessions(function (state) { return sid && state && state.byId ? state.byId[sid] : null; })
     : null;
   var hookDraft = typeof props.useInput === 'function'
     ? props.useInput(function (state) { return state ? state.draft : undefined; })
     : undefined;
   var hookAttIds = typeof props.useInput === 'function'
-    ? props.useInput(function (state) {
-      return state && Array.isArray(state.attachmentIds) ? state.attachmentIds : null;
-    })
+    ? props.useInput(function (state) { return state && Array.isArray(state.attachmentIds) ? state.attachmentIds : null; })
     : null;
   var hookAttList = typeof props.useInput === 'function'
-    ? props.useInput(function (state) {
-      return state && Array.isArray(state.attachments) ? state.attachments : null;
-    })
+    ? props.useInput(function (state) { return state && Array.isArray(state.attachments) ? state.attachments : null; })
     : null;
-  var hookPreset = typeof props.useProjection === 'function'
-    ? props.useProjection('agentPreset')
-    : undefined;
-  var hookWorkingDir = typeof props.useProjection === 'function'
-    ? props.useProjection('workingDirectory')
-    : undefined;
+  var hookPreset = typeof props.useProjection === 'function' ? props.useProjection('agentPreset') : undefined;
+  var hookWorkingDir = typeof props.useProjection === 'function' ? props.useProjection('workingDirectory') : undefined;
 
   var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
