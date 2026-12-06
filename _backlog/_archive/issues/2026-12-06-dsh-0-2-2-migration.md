@@ -16,7 +16,7 @@ review_note: Approved on upgrade/dsh-0.2.2; AC1: vendor/MANIFEST.json + tools/de
 
 期望在隔离分支 `upgrade/dsh-0.2.2` 上**一次性彻底迁移** `dsh-bizsim-pack` 至 `dsh-v0.2.2-rc.5`（新交付版本 `0.6.0`，`engines.dsh: ">=0.2.2-rc.5 <0.3.0"`，`engines.node: ">=24.9.0"`，对齐 `@deepseek-ai/dsh@0.2.2-rc.5` 真实运行环境要求）：不留 `0.2.1` 历史适配尾巴，不碰 `vendor/dsh/` 任何文件，全套门禁、覆盖率测试、全客户端组装测试、变异基线、Clean-profile 冒烟与全局 `0.2.2` 隔离安装验收全绿，并同步更新 OpenSpec 契约、CI、文档与发布物。
 
-调研材料、阶段一实测证据与 5 项长远架构定案：[2026-12-06-dsh-0-2-2-upgrade-assessment](../../research/2026-12-06-dsh-0-2-2-upgrade-assessment/dsh-0-2-2-upgrade-assessment.md)。
+调研材料、阶段一实测证据与 5 项长远架构定案：[2026-12-06-dsh-0-2-2-upgrade-assessment](../research/2026-12-06-dsh-0-2-2-upgrade-assessment/dsh-0-2-2-upgrade-assessment.md)。
 
 ## 当前情况
 

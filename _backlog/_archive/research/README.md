@@ -83,10 +83,11 @@
 | [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 | [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
-## 设计与演进（9）
+## 设计与演进（10）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-06-dsh-0-2-2-upgrade-assessment/](2026-12-06-dsh-0-2-2-upgrade-assessment/README.md) · DSH 0.2.2-rc.5 升级可行性与彻底迁移评估 | 是否应立刻升级全局 DSH 到 0.2.2，以及将 vendor/dsh 与 bizsim-pack 从 0.2.1-rc.5 升级到 0.2.2-rc.5 的风险、障碍与迁移路线是什么？ | 1 份 | [2026-12-06-dsh-0-2-2-migration](../issues/2026-12-06-dsh-0-2-2-migration.md)（已结） | 2026-12-07 |
 | [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) · 单角色零选择预设：默认直进 BizSim Lead 并隐藏预设下拉 | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验？ | 1 份 | [single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（已结） | 2026-12-06 |
 | [2026-10-27-case-export-archive-design/](2026-10-27-case-export-archive-design/README.md) · Case export / archive / retention — design notes | 一个 case 离开 DSH 之后怎样带走、保留多久、谁能读？ | 1 份 | — | 2026-10-29 |
 | [2026-11-01-plugin-lifecycle-conformance/](2026-11-01-plugin-lifecycle-conformance/README.md) · 插件生命周期一致性：从“能装进 profile”到“能被社区市场正确安装” | 包形已是 bundle，为什么 `_dist/` 仍与宿主的分发/安装/初始化/卸载约定差一截；差距与修的顺序 | 3 份 | [plugin-lifecycle-release](../issues/2026-11-01-plugin-lifecycle-release.md) | 2026-11-02 |
