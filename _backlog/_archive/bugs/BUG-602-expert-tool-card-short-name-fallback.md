@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: cockpit-ui-022-intake-and-expert-hardening
 family: cockpit-ui-input-subagent-guards
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-602-expert-tool-card-short-name-fallback RED then GREEN; 14/14 whole-client + dom-replay PASS
 ---
 
 # BUG-602: ExpertToolCard leaks unresolved 0.2.2 short name into subagentchat URI and skips useProjection

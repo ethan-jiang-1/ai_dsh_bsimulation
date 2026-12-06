@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P2
 fix: cockpit-ui-022-intake-and-expert-hardening
 family: cockpit-ui-input-subagent-guards
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-606-quickstart-single-file-pdf-ppt-affordance RED then GREEN; 14/14 whole-client + dom-replay 390px/1280px PASS
 ---
 
 # BUG-606: First-screen upload card opens folder-only picker (PDF/PPT unselectable) while single-file + hint is unrendered

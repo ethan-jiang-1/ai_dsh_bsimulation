@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P2
 fix: cockpit-ui-022-intake-and-expert-hardening
 family: cockpit-ui-input-subagent-guards
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-603-quickstart-excel-warn-ignores-narrative-attachments RED then GREEN; 14/14 whole-client PASS
 ---
 
 # BUG-603: QuickstartDock shows standalone-Excel warning when PDF/PPT/Word plan is attached alongside Excel
