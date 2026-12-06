@@ -56,13 +56,17 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
   assert.equal(hostRow.disabled, undefined);
   assert.equal(hostRow.config?.defaultWorkspace?.directoryName, 'default-bsim-workspace');
 
-  // 2. Chinese locale base is applied onto the real upstream locale row.
+  // 2. Chinese locale base and Lead agent-preset base are applied onto upstream rows.
   const localeRow = byId.get('locale');
   assert.ok(localeRow, 'upstream locale row must exist');
   assert.equal(localeRow.config?.preference, 'zh');
+  const presetRow = byId.get('agent-preset-registry');
+  assert.ok(presetRow, 'upstream agent-preset-registry row must exist');
+  assert.equal(presetRow.config?.default, 'lead');
 
   // 3. Exact non-BizSim Web UI chrome rows are disabled in the composed bundle.
   const expectedDisabledChrome = [
+    'ui-agent-preset',
     'ui-plugin-manager',
     'ui-schedule',
     'entry-customization',
@@ -99,10 +103,11 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
   assert.deepEqual(warnings, []);
   const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
 
-  // The tab-bar chrome class: host nav surfaces a business reader would see and
-  // cannot use — Plugins, Automations, More/More tools, New Terminal, and the
-  // host Trajectory ledger (a debugging view, not a business surface).
+  // The tab-bar and preset-selector chrome class: host surfaces a business reader
+  // would see and cannot/should not pick — preset dropdown, Plugins, Automations,
+  // More/More tools, New Terminal, and the host Trajectory ledger.
   const hiddenChrome = [
+    'ui-agent-preset',
     'ui-plugin-manager',
     'ui-schedule',
     'entry-customization',
@@ -138,7 +143,7 @@ test('the composed BizSim profile defaults the ui-chat work-details mode to comp
   assert.deepEqual(warnings, []);
   const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
 
-  // R-005 (platform/host-boundary): like the locale base, the bundle declares the business-reader default
+  // R-059 (platform/host-boundary): like the locale base, the bundle declares the business-reader default
   // through the ui-chat row Config; the row itself stays enabled.
   const chat = byId.get('ui-chat');
   assert.ok(chat, 'upstream ui-chat row must exist');

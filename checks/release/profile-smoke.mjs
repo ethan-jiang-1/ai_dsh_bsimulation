@@ -236,11 +236,13 @@ process.exit(result.status ?? 1);
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'standalone profile');
-  // R-005 (platform/host-boundary): a profile with no locale preference gets the Chinese bundle base.
+  // R-059 (platform/host-boundary): a profile with no locale/preset/work-details preference gets bundle defaults.
   if (!/preference:\s*'?zh'?\b/.test(config)) {
     throw new Error('standalone profile did not get the Chinese locale base');
   }
-  // R-005 (platform/host-boundary): a profile with no work-details choice gets the compact bundle base.
+  if (!/default:\s*'?lead'?\b/.test(config)) {
+    throw new Error('standalone profile did not get the lead preset base');
+  }
   if (!/transcriptView:\s*'?compact'?\b/.test(config)) {
     throw new Error('standalone profile did not get the compact work-details base');
   }
@@ -272,6 +274,7 @@ function sharedSmoke(tarball) {
   dsh(['--profile', 'shared', '--from-default-profile', 'web', '--dump-config'], env);
   const profile = path.join(sharedHome, 'profiles/shared');
   fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), [
+    "- id: agent-preset-registry\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    default: standard\n",
     "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n",
     "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: detailed\n",
   ].join(''));
@@ -282,6 +285,7 @@ function sharedSmoke(tarball) {
     const out = [];
     for (let i = start + 1; i < lines.length; i += 1) {
       if (/^- id:/.test(lines[i])) break;
+      if (/^#/.test(lines[i])) continue;
       out.push(lines[i]);
     }
     return out.join('\n');
@@ -297,7 +301,7 @@ function sharedSmoke(tarball) {
   if (rowBlock(config, 'locale') !== rowBlock(before, 'locale')) {
     throw new Error('shared install changed the locale row');
   }
-  // R-005 (platform/host-boundary): a user's work-details choice (profile patch) survives the pack's compact base.
+  // R-059 (platform/host-boundary): a user's work-details choice (profile patch) survives the pack's compact base.
   if (rowBlock(config, 'ui-chat') !== rowBlock(before, 'ui-chat') || !rowBlock(config, 'ui-chat').includes('transcriptView: detailed')) {
     throw new Error('shared install overrode the user work-details choice');
   }

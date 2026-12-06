@@ -41,14 +41,6 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 - **Reopen when**: Upstream DSH makes Agent Teams non-exclusive with fixed `tool-subagent*` presets and provides deterministic role isolation.
 - **Origin**: `2026-11-11-worker-topology`, `docs/distribution/pack-conformance.md` (Legacy: D4, D100, D115)
 
-### <a id="r-005"></a>R-005 — Writing global `~/.dsh`, binding port `3080`, or mutating host/user settings from the pack
-- **Seam**: `host-boundary | deployment`
-- **Rejected**: Writing `~/.dsh` during dev/tests, binding default global GUI port `3080` in dev tooling, overriding host-global presets/tools (`workspace-controller`, default preset globally), calling `setLocale` / `setTranscriptView` to mutate user/profile files, or running `setup --from-tarball` / `--profile-mode` profile-owned installers.
-- **Why**: Contaminates a developer's or end-user's personal DSH home and profile composition ("impolite guest"), hijacks unrelated DSH profiles, and breaks DSH's native install order (`profile -> plugin add -> launch`).
-- **Instead**: Keep dev work isolated under `DSH_HOME=runtime/harness-home` (`tools/dev/env.sh`) on dedicated ports; express pack defaults (`locale.preference: zh`, `ui-chat: compact`) strictly as composition bases in `cordis.patch.yml` so profile/user overrides always win; let `dsh plugin add` own installation while `bsim setup` only validates and records `setup.json`.
-- **Reopen when**: never: core polite-guest and dev-isolation invariant (`docs/engineering/dev-environment.md`, `openspec/specs/platform/host-boundary/spec.md`).
-- **Origin**: `2026-10-26-install-coexistence-hardening`, `2026-11-02-pack-dsh-native-install`, `2026-11-02-profile-ownership`, `2026-11-12-bilingual-default-locale`, `2026-12-01-pack-compact-transcript-detail-default` (Legacy: D10, D42, D63, D65, D66, D91, D92, D94, D97, D112, D117, D151)
-
 ### <a id="r-006"></a>R-006 — Appending custom events into DSH session logs or mutating tool results for host telemetry
 - **Seam**: `host-boundary`
 - **Rejected**: Calling `Session.append` / `appendPluginRecord` to write custom BizSim event types into DSH session JSONL logs, or mutating tool result payloads to smuggle host telemetry.
@@ -113,6 +105,16 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 - **Reopen when**: never: host profile-patch ownership and local credential-store containment (note: if DSH's headless bundle natively mounts `credentials-local`, retire only the `tools/dev/headless.sh` wrapper patch in `Instead`; `T-025` resolved via wrapper).
 - **Origin**: `2026-11-02-profile-ownership`, `docs/distribution/pack-conformance.md`, `tools/dev/headless.sh` (Legacy: D99, D135)
 
+### <a id="r-059"></a>R-059 — Writing global `~/.dsh`, binding port `3080`, or mutating user profile settings from the pack
+- **Seam**: `host-boundary | deployment`
+- **Rejected**: Writing `~/.dsh` during dev/tests, binding default global GUI port `3080` in dev tooling, writing `agent-preset-registry` / `locale` / `ui-chat` into user profile patches from `bsim setup`, calling `setLocale` / `setTranscriptView` or mutating `selectedDefault` to overwrite user preferences, replacing `workspace-controller`, or running `setup --from-tarball` / `--profile-mode` profile-owned installers.
+- **Why**: Contaminates a developer's or end-user's personal DSH home and profile composition ("impolite guest"), hijacks user overrides, and breaks DSH's native install order (`profile -> plugin add -> launch`).
+- **Instead**: Keep dev work isolated under `DSH_HOME=runtime/harness-home` (`tools/dev/env.sh`) on dedicated ports; express pack defaults (`agent-preset-registry.config.default: lead`, `locale.preference: zh`, `ui-chat: compact`) strictly as overridable composition bases in `packages/bizsim-pack/cordis.patch.yml` so user Settings (`selectedDefault`) and profile patches always win; let `dsh plugin add` own installation while `bsim setup` only validates and records `setup.json`.
+- **Reopen when**: never: core polite-guest and dev-isolation invariant (`docs/engineering/dev-environment.md`, `openspec/specs/platform/host-boundary/spec.md`).
+- **Origin**: `pack-zero-choice-lead-preset` (supersedes `R-005`: preserves polite-guest bans while permitting overridable bundle `agent-preset-registry.config.default: lead`)
+
 ## Superseded
 
-- none
+| ID | Rejected route | Superseded by |
+|---|---|---|
+| <a id="r-005"></a>R-005 | Banning bundle-level `agent-preset-registry` default preset alongside global `~/.dsh`, port `3080`, and user profile-patch writes | `pack-zero-choice-lead-preset` (`R-059` keeps all host-home, port, and profile-patch write bans while permitting overridable bundle `default: lead`) |

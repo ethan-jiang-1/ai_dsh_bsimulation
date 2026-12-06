@@ -1,12 +1,13 @@
 # BizSim bundle layer: host-shared rows installed with `dsh plugin add`.
 # New rows must be under `- insert:`; `- id:` replaces an existing row wholesale.
 #
-# This layer is intentionally polite: it does not choose the profile's default
-# preset, does not disable host tools, and does not insert `tool-present` (the
-# Lead preset carries it). It does set a Chinese locale base (D117): a profile
-# patch or user Settings preference wins; the pack writes no user file.
-# `bsim setup` records a deployment; it never adds rows or chooses a default
-# preset or locale.
+# This layer expresses BizSim's polite composition defaults: Chinese locale base
+# (`preference: zh`), compact work-details base (`transcriptView: compact`), and
+# single-role zero-choice preset base (`default: lead` with `ui-agent-preset`
+# disabled). Any profile patch or user Settings preference (`selectedDefault`,
+# `preference`, `transcriptView`, `disabled: false`) wins; the pack never writes
+# user profile files or disables host tools, and does not insert `tool-present`
+# (the Lead preset carries it). `bsim setup` only records a deployment.
 
 # Full-run roles are fixed subagent tools in the Lead preset, not Agent Teams.
 # This layer carries only the pack's HITL answerer row.
@@ -16,6 +17,13 @@
       config:
         defaultWorkspace:
           directoryName: default-bsim-workspace
+
+# The product starts in BizSim Lead by default; user Settings selectedDefault or
+# a profile patch override always wins.
+- id: agent-preset-registry
+  name: '@deepseek-ai/dsh-agent-preset-registry'
+  config:
+    default: lead
 
 # The product starts Chinese; a profile or user preference overrides this base.
 - id: locale
@@ -35,10 +43,12 @@
     transcriptView: compact
 
 # Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
-# New Terminal, and the host Trajectory ledger — a debugging view, not a
-# business surface) on startup without touching any host agent tool or CLI
-# path. A user profile patch (`<profile>/cordis.patch.yml`) can set
-# `disabled: false` on any row to re-enable it.
+# New Terminal, the host Trajectory ledger, and the preset selector dropdown)
+# on startup without touching any host agent tool or CLI path. A user profile
+# patch (`<profile>/cordis.patch.yml`) can set `disabled: false` on any row to
+# re-enable it.
+- id: ui-agent-preset
+  disabled: true
 - id: ui-plugin-manager
   disabled: true
 - id: ui-schedule

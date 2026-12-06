@@ -233,7 +233,7 @@ dsh plugin --profile ${facts.profile} add ${facts.name}@${facts.version}
 \`bsim setup\` **不是启动的前提**。它只给这个 profile 写一条部署记录
 （\`${facts.setupRecord}\`），让后续命令与页面命中同一个项目；缺 profile 时它
 可能补建一个裸 web profile（只有 DSH 的 web 层），但不会安装 pack，也不写
-profile row/patch，不写 Lead 默认值或界面语言。界面语言默认中文来自 bundle
+profile row/patch，不写 Lead 默认值或界面语言。Lead 默认预设与界面语言默认中文均来自 bundle
 base；用户可在 DSH Settings 改。安装并重启后，可选地运行：
 
 \`\`\`sh

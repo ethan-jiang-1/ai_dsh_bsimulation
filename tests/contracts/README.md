@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Forty-eight `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Forty-nine `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -17,6 +17,7 @@ policy suites stay under `tests/checks/`.
 
 | Suite | Proves |
 |---|---|
+| `agent-preset-default.spec.mjs` | the bundle sets a `lead` agent-preset base (`agent-preset-registry`) and disables `ui-agent-preset` while user overrides win |
 | `archive-authority.spec.mjs` | a live page cites a decision, not an archived card, as the reason |
 | `authority.spec.mjs` | authority carriers describe the pinned submodule, not a tracked copy |
 | `checks-layout.spec.mjs` | the `tests/checks/` tree is subject-grouped and its map is complete |

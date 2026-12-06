@@ -409,6 +409,10 @@
       "lane": "spec",
       "tests": 13
     },
+    "tests/contracts/agent-preset-default.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
+    },
     "tests/contracts/archive-authority.spec.mjs": {
       "lane": "spec",
       "tests": 2

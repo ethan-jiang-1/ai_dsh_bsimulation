@@ -32,12 +32,12 @@ test('checkPack enforces exact peerDependencies and root devDependencies mirrori
     const packPkgPath = path.join(tmp, 'packages/bizsim-pack/package.json');
     const packPkg = JSON.parse(fs.readFileSync(packPkgPath, 'utf8'));
     delete packPkg.peerDependencies['@deepseek-ai/dsh-tool-subagent-control'];
-    packPkg.peerDependencies['@deepseek-ai/dsh-agent-preset-registry'] = '>=0.2.1-rc.5';
+    packPkg.peerDependencies['@deepseek-ai/dsh-tool-terminal'] = '>=0.2.1-rc.5';
     fs.writeFileSync(packPkgPath, `${JSON.stringify(packPkg, null, 2)}\n`);
     const peerDrift = checkPack(tmp);
     assert.equal(peerDrift.ok, false, 'missing/unmounted peerDependencies must fail checkPack');
     assert.match(peerDrift.errors.join('; '), /peerDependencies missing @deepseek-ai\/dsh-tool-subagent-control/);
-    assert.match(peerDrift.errors.join('; '), /peerDependencies declares unmounted @deepseek-ai\/dsh-agent-preset-registry/);
+    assert.match(peerDrift.errors.join('; '), /peerDependencies declares unmounted @deepseek-ai\/dsh-tool-terminal/);
 
     // Restore pack package.json, then inject retired experimental agent-team into root devDependencies -> RED
     fs.copyFileSync(path.join(root, 'packages/bizsim-pack/package.json'), packPkgPath);
