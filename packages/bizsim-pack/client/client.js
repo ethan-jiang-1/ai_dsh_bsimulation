@@ -1327,7 +1327,7 @@ function snapshot(current) {
 		failure: current.failure
 	};
 }
-function notify(current) {
+function notify$1(current) {
 	var next = snapshot(current);
 	for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
 }
@@ -1353,11 +1353,11 @@ function projectionUrl(key, detail) {
 function load(key) {
 	var current = entry(key);
 	var token = begin(current.seq, storeGeneration);
-	if (current.loading && !current.data) notify(current);
+	if (current.loading && !current.data) notify$1(current);
 	if (typeof fetch !== "function") {
 		current.loading = false;
 		current.error = "fetch unavailable";
-		notify(current);
+		notify$1(current);
 		return;
 	}
 	fetch(projectionUrl(key), { cache: "no-store" }).then(function(response) {
@@ -1390,7 +1390,7 @@ function load(key) {
 			};
 			notifyPassive(hitSid);
 		}
-		notify(current);
+		notify$1(current);
 		dataHooks.slice().forEach(function(fn) {
 			fn(key);
 		});
@@ -1414,7 +1414,7 @@ function load(key) {
 			};
 			notifyPassive(missSid);
 		}
-		notify(current);
+		notify$1(current);
 		schedule(key);
 	});
 }
@@ -2347,18 +2347,8 @@ var optionalRemote = null;
 var hostDefaultGeneration = createGeneration();
 var pickActionsBySession = {};
 var quickstartGuideBySession = {};
-function notifyIntake() {
-	intakeListeners.slice().forEach(function(fn) {
-		fn();
-	});
-}
-function notifyHeroLead() {
-	heroLeadListeners.slice().forEach(function(fn) {
-		fn();
-	});
-}
-function notifyHostDefaultResolved() {
-	hostDefaultListeners.slice().forEach(function(fn) {
+function notify(list) {
+	list.slice().forEach(function(fn) {
 		fn();
 	});
 }
@@ -2385,7 +2375,7 @@ function setQuickstartGuideActive(sessionId, active) {
 	if (Boolean(quickstartGuideBySession[key]) === next) return;
 	if (next) quickstartGuideBySession[key] = true;
 	else delete quickstartGuideBySession[key];
-	notifyIntake();
+	notify(intakeListeners);
 }
 function isQuickstartGuideActive(sessionId) {
 	return Boolean(quickstartGuideBySession[sessionId || "__hero__"]);
@@ -2395,15 +2385,15 @@ function setHeroLeadActive(sessionId, active) {
 	heroLeadOwner = sessionId || "__hero__";
 	if (heroLeadState === next) return;
 	heroLeadState = next;
-	notifyHeroLead();
+	notify(heroLeadListeners);
 }
 function clearHeroLeadActive(sessionId) {
 	if (heroLeadOwner !== (sessionId || "__hero__") || heroLeadState === null) return;
 	heroLeadOwner = "";
 	heroLeadState = null;
-	notifyHeroLead();
+	notify(heroLeadListeners);
 }
-function useHeroLeadActive() {
+function useListenerTick(getList, setList) {
 	var setTick = React.useState(0)[1];
 	React.useEffect(function() {
 		var fn = function() {
@@ -2411,13 +2401,20 @@ function useHeroLeadActive() {
 				return v + 1;
 			});
 		};
-		heroLeadListeners.push(fn);
+		getList().push(fn);
 		return function() {
-			heroLeadListeners = heroLeadListeners.filter(function(item) {
+			setList(getList().filter(function(item) {
 				return item !== fn;
-			});
+			}));
 		};
 	}, []);
+}
+function useHeroLeadActive() {
+	useListenerTick(function() {
+		return heroLeadListeners;
+	}, function(next) {
+		heroLeadListeners = next;
+	});
 	return heroLeadState;
 }
 function setOptionalRemote$1(remote) {
@@ -2446,13 +2443,13 @@ function readHostDefaultPreset(remote) {
 				return item && item.isDefault;
 			});
 			resolvedHostDefaultPreset = def && def.id ? String(def.id) : "";
-			notifyHostDefaultResolved();
+			notify(hostDefaultListeners);
 		}).catch(function(err) {
 			if (generation !== hostDefaultGeneration.value) return;
 			hostDefaultPending = null;
 			if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: agentPresets default fallback", err);
 			resolvedHostDefaultPreset = "";
-			notifyHostDefaultResolved();
+			notify(hostDefaultListeners);
 		});
 	}
 }
@@ -2463,33 +2460,23 @@ function setIntakeError(sessionId, code, message) {
 		errorCode: code || "generic",
 		errorMessage: message || ""
 	};
-	notifyIntake();
+	notify(intakeListeners);
 }
 onStoreReset(resetIntakeState);
 function getIntakeState(sessionId) {
-	if (!sessionId) return null;
-	return intakeBySession[sessionId] || null;
+	return sessionId ? intakeBySession[sessionId] || null : null;
 }
 function clearIntakeState(sessionId) {
 	if (!sessionId || !intakeBySession[sessionId]) return;
 	delete intakeBySession[sessionId];
-	notifyIntake();
+	notify(intakeListeners);
 }
 function useIntakeState(sessionId) {
-	var setTick = React.useState(0)[1];
-	React.useEffect(function() {
-		var fn = function() {
-			setTick(function(v) {
-				return v + 1;
-			});
-		};
-		intakeListeners.push(fn);
-		return function() {
-			intakeListeners = intakeListeners.filter(function(item) {
-				return item !== fn;
-			});
-		};
-	}, []);
+	useListenerTick(function() {
+		return intakeListeners;
+	}, function(next) {
+		intakeListeners = next;
+	});
 	return getIntakeState(sessionId);
 }
 /** Detect DSH's generic default-workspace path without hardcoding OS separators. */
@@ -2500,23 +2487,43 @@ function isDshDefaultWorkspacePath(cwd) {
 	var parent = parts[parts.length - 2] || "";
 	return leaf === "default-workspace" && (parent === "deepseek-harness" || parent === "workspaces");
 }
+var INTAKE_ERROR_KEYS = {
+	"no-workspace": "settings.noWorkspace",
+	"no-picker": "intake.err.noPicker",
+	"picker-timeout": "intake.err.pickerTimeout",
+	"dsh-default-workspace": "intake.err.defaultWorkspace",
+	unsupported_standalone_excel: "intake.err.excel",
+	unsupported_legacy_office: "intake.err.legacyOffice",
+	scanned_pdf: "intake.err.scannedPdf",
+	all_scanned_pdf: "intake.err.scannedPdf",
+	no_readable_documents: "intake.err.noDocs",
+	file_limit_exceeded: "intake.err.limit",
+	total_size_exceeded: "intake.err.limit",
+	file_too_large: "intake.err.limit",
+	directory_too_deep: "intake.err.limit",
+	sensitive_source_path: "intake.err.sensitive",
+	source_contains_workspace: "intake.err.sensitive",
+	source_inside_run_set: "intake.err.sensitive"
+};
 function intakeErrorKey(code) {
-	if (code === "no-workspace") return "settings.noWorkspace";
-	if (code === "no-picker") return "intake.err.noPicker";
-	if (code === "picker-timeout") return "intake.err.pickerTimeout";
-	if (code === "dsh-default-workspace") return "intake.err.defaultWorkspace";
-	if (code === "unsupported_standalone_excel") return "intake.err.excel";
-	if (code === "unsupported_legacy_office") return "intake.err.legacyOffice";
-	if (code === "scanned_pdf" || code === "all_scanned_pdf") return "intake.err.scannedPdf";
-	if (code === "no_readable_documents") return "intake.err.noDocs";
-	if (code === "file_limit_exceeded" || code === "total_size_exceeded" || code === "file_too_large" || code === "directory_too_deep") return "intake.err.limit";
-	if (code === "sensitive_source_path" || code === "source_contains_workspace" || code === "source_inside_run_set") return "intake.err.sensitive";
-	return "intake.err.generic";
+	return code && INTAKE_ERROR_KEYS[code] || "intake.err.generic";
 }
 function setSessionState(sessionId, next) {
 	if (!sessionId) return;
 	intakeBySession[sessionId] = next;
-	notifyIntake();
+	notify(intakeListeners);
+}
+function failIntake(sessionId, code, error) {
+	setSessionState(sessionId, {
+		status: "error",
+		errorCode: code,
+		errorMessage: error
+	});
+	return {
+		ok: false,
+		code,
+		error
+	};
 }
 function insertReferenceIntoComposer(inputActions, refLine) {
 	if (!inputActions || !refLine) return false;
@@ -2552,45 +2559,9 @@ function importFolderForSession(opts) {
 	};
 	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
 	var desktopPicker = typeof globalThis !== "undefined" ? globalThis.__DSH_DIRECTORY_PICKER__ : null;
-	if (!(desktopPicker && typeof desktopPicker.pick === "function" || uiWorkspace && typeof uiWorkspace.pickDirectory === "function")) {
-		var noPicker = {
-			ok: false,
-			code: "no-picker",
-			error: tr(t, "intake.err.noPicker")
-		};
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "no-picker",
-			errorMessage: noPicker.error
-		});
-		return Promise.resolve(noPicker);
-	}
-	if (!workspace || String(workspace).trim() === "") {
-		var noWs = {
-			ok: false,
-			code: "no-workspace",
-			error: tr(t, "settings.noWorkspace")
-		};
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "no-workspace",
-			errorMessage: noWs.error
-		});
-		return Promise.resolve(noWs);
-	}
-	if (isDshDefaultWorkspacePath(workspace)) {
-		var wsErr = {
-			ok: false,
-			code: "dsh-default-workspace",
-			error: tr(t, "intake.err.defaultWorkspace")
-		};
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: "dsh-default-workspace",
-			errorMessage: wsErr.error
-		});
-		return Promise.resolve(wsErr);
-	}
+	if (!(desktopPicker && typeof desktopPicker.pick === "function" || uiWorkspace && typeof uiWorkspace.pickDirectory === "function")) return Promise.resolve(failIntake(sessionId, "no-picker", tr(t, "intake.err.noPicker")));
+	if (!workspace || String(workspace).trim() === "") return Promise.resolve(failIntake(sessionId, "no-workspace", tr(t, "settings.noWorkspace")));
+	if (isDshDefaultWorkspacePath(workspace)) return Promise.resolve(failIntake(sessionId, "dsh-default-workspace", tr(t, "intake.err.defaultWorkspace")));
 	var curState = sessionId ? intakeBySession[sessionId] : null;
 	if (curState && (curState.status === "picking" || curState.status === "importing")) return Promise.resolve({
 		ok: false,
@@ -2618,19 +2589,7 @@ function importFolderForSession(opts) {
 			};
 		}
 		setSessionState(sessionId, { status: "importing" });
-		if (typeof fetch !== "function") {
-			var noFetch = {
-				ok: false,
-				code: "no-fetch",
-				error: "fetch is unavailable"
-			};
-			setSessionState(sessionId, {
-				status: "error",
-				errorCode: "no-fetch",
-				errorMessage: noFetch.error
-			});
-			return noFetch;
-		}
+		if (typeof fetch !== "function") return failIntake(sessionId, "no-fetch", "fetch is unavailable");
 		return action.run(function(ctrl) {
 			return fetch("/bizsim/intake/import", {
 				method: "POST",
@@ -2662,20 +2621,7 @@ function importFolderForSession(opts) {
 					ok: false,
 					cancelled: true
 				};
-				if (!res.ok) {
-					var code = res.data && res.data.code || "ingest-failed";
-					var message = res.data && res.data.error || "HTTP " + res.status;
-					setSessionState(sessionId, {
-						status: "error",
-						errorCode: code,
-						errorMessage: message
-					});
-					return {
-						ok: false,
-						code,
-						error: message
-					};
-				}
+				if (!res.ok) return failIntake(sessionId, res.data && res.data.code || "ingest-failed", res.data && res.data.error || "HTTP " + res.status);
 				var data = res.data || {};
 				setSessionState(sessionId, {
 					status: "ready",
@@ -2700,25 +2646,14 @@ function importFolderForSession(opts) {
 			cancelled: true
 		};
 		var kind = classifyPickerError(err);
-		var code = kind === "no-picker" ? "no-picker" : kind === "timeout" ? "picker-timeout" : "network";
-		var msg = kind === "no-picker" ? tr(t, "intake.err.noPicker") : kind === "timeout" ? tr(t, "intake.err.pickerTimeout") : err && err.message ? err.message : String(err);
-		setSessionState(sessionId, {
-			status: "error",
-			errorCode: code,
-			errorMessage: msg
-		});
-		return {
-			ok: false,
-			code,
-			error: msg
-		};
+		return failIntake(sessionId, kind === "no-picker" ? "no-picker" : kind === "timeout" ? "picker-timeout" : "network", kind === "no-picker" ? tr(t, "intake.err.noPicker") : kind === "timeout" ? tr(t, "intake.err.pickerTimeout") : err && err.message ? err.message : String(err));
 	});
 }
 /** Single-owner guard for blank-intake surfaces (`QuickstartDock`, `HeroOptionsEntry`, `ImportFolderEntry`). */
 function canShowBlankIntake(opts) {
 	var propSession = opts.propSession;
 	var hookSession = opts.hookSession;
-	if (!Boolean(propSession && propSession.blank === true || hookSession && hookSession.blank === true)) return false;
+	if (!(propSession && propSession.blank === true || hookSession && hookSession.blank === true)) return false;
 	var wd = hookSession && hookSession.projectionValues && hookSession.projectionValues.workingDirectory || propSession && propSession.projectionValues && propSession.projectionValues.workingDirectory || (typeof opts.hookWorkingDir === "string" ? opts.hookWorkingDir : "");
 	var readonlyLocked = Boolean(opts.composerBlock && opts.t && opts.composerBlock.reason === tr(opts.t, "viewer.composerBlocked"));
 	return sessionCapabilities(deriveSessionMode({
@@ -2749,16 +2684,13 @@ function ImportFolderEntry(props) {
 	}, cwd));
 	var intake = useIntakeState(sid);
 	React.useEffect(function() {
-		var unsubPreset = subscribeHostDefaultPreset(function() {
+		var bumpTick = function() {
 			setTick(function(v) {
 				return v + 1;
 			});
-		});
-		var unsubView = subscribeViewSessions(function() {
-			setTick(function(v) {
-				return v + 1;
-			});
-		});
+		};
+		var unsubPreset = subscribeHostDefaultPreset(bumpTick);
+		var unsubView = subscribeViewSessions(bumpTick);
 		return function() {
 			unsubPreset();
 			unsubView();
@@ -3945,16 +3877,13 @@ function HeroOptionsEntry(props) {
 	var casesView = useCases(props && props.workspaces);
 	var runView = useRunSettings(cwd, useLocaleValue(props && props.locale, props && props.localeSubscribe));
 	React.useEffect(function() {
-		var unsubPreset = subscribeHostDefaultPreset(function() {
+		var bumpTick = function() {
 			setTick(function(v) {
 				return v + 1;
 			});
-		});
-		var unsubView = subscribeViewSessions(function() {
-			setTick(function(v) {
-				return v + 1;
-			});
-		});
+		};
+		var unsubPreset = subscribeHostDefaultPreset(bumpTick);
+		var unsubView = subscribeViewSessions(bumpTick);
 		return function() {
 			unsubPreset();
 			unsubView();

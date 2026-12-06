@@ -347,8 +347,7 @@ export function QuickstartDock(props) {
 /** Right-aligned Hero header controls in `conversation.hero.options`. */
 export function HeroOptionsEntry(props) {
   var t = (props && props.t) || function (k) { return k; };
-  var tickState = React.useState(0);
-  var setTick = tickState[1];
+  var setTick = React.useState(0)[1];
   var sid = (props && (props.sessionId || (props.session && (props.session.sessionId || props.session.id)))) || '';
   var hookSession = props && typeof props.useSessions === 'function'
     ? props.useSessions(function (state) { return sid && state && state.byId ? state.byId[sid] : null; })
@@ -362,20 +361,15 @@ export function HeroOptionsEntry(props) {
   var runView = useRunSettings(cwd, locale);
 
   React.useEffect(function () {
-    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
-    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+    var bumpTick = function () { setTick(function (v) { return v + 1; }); };
+    var unsubPreset = subscribeHostDefaultPreset(bumpTick);
+    var unsubView = subscribeViewSessions(bumpTick);
     return function () { unsubPreset(); unsubView(); };
   }, []);
 
-  if (!canShowBlankIntake({
-    sid: sid,
-    propSession: props && props.session,
-    hookSession: hookSession,
-    hookWorkingDir: hookWorkingDir,
-    cwd: cwd,
-    view: view,
-    t: t,
-  })) return null;
+  if (!canShowBlankIntake({ sid: sid, propSession: props && props.session, hookSession: hookSession, hookWorkingDir: hookWorkingDir, cwd: cwd, view: view, t: t })) {
+    return null;
+  }
 
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props && props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
