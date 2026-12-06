@@ -269,11 +269,15 @@ export function installReadOnlyViewerComposerLock(ctx, t) {
     };
     sync();
     var unsub = list && typeof list.subscribe === 'function' ? list.subscribe(sync) : null;
+    var unsubLocale = ctx && ctx.locale && typeof ctx.locale.subscribe === 'function'
+      ? ctx.locale.subscribe(sync)
+      : null;
     composerBlockSyncers.push(sync);
     return function () {
       var idx = composerBlockSyncers.indexOf(sync);
       if (idx >= 0) composerBlockSyncers.splice(idx, 1);
       if (typeof unsub === 'function') unsub();
+      if (typeof unsubLocale === 'function') unsubLocale();
       Object.keys(blockedByUs).forEach(function (id) {
         blocks.set(id, undefined);
       });
@@ -318,13 +322,15 @@ export function resumePendingCaseInChat(ctx, runPath, hitl, t) {
   if (!wsId) return Promise.reject(new Error(tr(translate, 'cases.noService')));
   var slug = typeof runPath === 'string' ? (runPath.split('/').filter(Boolean).pop() || runPath) : 'case';
   var hitlType = hitl && hitl.type ? hitl.type : 'human_review';
-  var question = hitl && hitl.question ? String(hitl.question) : '';
+  var hitlLabel = tr(translate, 'hitl.' + hitlType, hitlType);
+  var question = hitl && hitl.question ? String(hitl.question).trim() : '';
   var draft = fill(tr(translate, 'viewer.resumePendingDraft'), {
     caseName: slug,
     runPath: String(runPath || slug),
-    hitlType: hitlType,
+    hitlType: hitlLabel,
     question: question,
   });
+  if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, '');
   var uiWorkspace = ctx && (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace);
   if (uiWorkspace && typeof uiWorkspace.startSession === 'function') {
     return Promise.resolve(uiWorkspace.startSession(wsId, {

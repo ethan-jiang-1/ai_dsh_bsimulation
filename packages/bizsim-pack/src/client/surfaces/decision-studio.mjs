@@ -169,7 +169,10 @@ export function decisionDocument(props) {
     return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
   });
   var againstItems = dissentItems.concat(redTeamItems);
-  var canChat = typeof props.openView === 'function';
+  var canChat = !props.readonly && typeof props.openView === 'function';
+  var resumeHitl = vm.pendingHitl
+    ? { type: vm.pendingHitl.type, question: vm.pendingHitl.question || (ask && ask.question) || '' }
+    : null;
 
   return React.createElement(DshHoverCardGroup, { className: 'bsim-studio' },
     vm.degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'brief.degraded')) : null,
@@ -193,7 +196,7 @@ export function decisionDocument(props) {
             type: 'button',
             variant: 'primary',
             size: 'sm',
-            onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
+            onClick: function () { props.onResumePendingCase(runPath, resumeHitl); },
           }, tr(t, 'viewer.resumePendingInChat'))
           : null)),
     React.createElement('section', { className: 'bsim-studio-hero' + heroTone },
@@ -279,7 +282,7 @@ export function decisionDocument(props) {
       React.createElement('div', { className: 'bsim-ask-banner' },
         React.createElement('div', { style: { flex: '1 1 320px' } },
           React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
-          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }),
+          React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: props.readonly || ask.recorded ? null : tr(t, 'view.answerInComposer') }),
           React.createElement('p', { className: 'bsim-next' },
             React.createElement('strong', null, tr(t, 'brief.next') + ': '), nextStepLabel(t, p))),
         canChat ? React.createElement(DshButton, {
@@ -293,7 +296,7 @@ export function decisionDocument(props) {
             type: 'button',
             variant: 'primary',
             size: 'sm',
-            onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
+            onClick: function () { props.onResumePendingCase(runPath, resumeHitl); },
           }, tr(t, 'viewer.resumePendingInChat'))
           : null)),
     React.createElement('section', { className: 'bsim-card bsim-card--plain' },
@@ -356,7 +359,7 @@ export function DecisionView(props) {
     body = decisionDocument({
       t: t, p: p, studio: studioView.data, studioError: studioView.error, cwd: cwd, sessionId: props.sessionId,
       locale: localeOf(props), openDocument: props.openDocument, openResource: props.openResource,
-      inputActions: props.inputActions, openView: props.openView, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase,
+      inputActions: isBlankViewer ? null : props.inputActions, openView: props.openView, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase,
     });
   }
   return React.createElement('div', { className: 'bsim-view bsim-view--wide' }, body);

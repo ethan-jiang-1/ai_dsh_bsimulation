@@ -22,13 +22,14 @@ import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../
 import { HeroOptionsEntry, QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
 import { SettingsEntry, SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
-import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
-import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { DecisionView, WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
+import { briefDocument, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { markViewSession } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
+import { markViewSession, resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
 import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/src/client/locales.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -2415,6 +2416,359 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       await client?.dispose();
       plainHostRow.remove();
       globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('installReadOnlyViewerComposerLock updates conversation.blocks reason immediately on live locale switch', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
+    const { mock } = makeWholeClientMock();
+    mock.load({
+      unary: {
+        'session/list': ok({
+          items: [
+            {
+              sessionId: 'sess-ro-locale',
+              title: '',
+              displayTitle: '',
+              cwd: '/ws',
+              blank: true,
+              running: false,
+              updatedAt: 0,
+            },
+          ],
+        }),
+        'session/projections': () => ok({ kind: 'sequenced', asOfSeq: 1, values: { workingDirectory: '/ws/runs/case-alpha' } }),
+      },
+      stream: {
+        'session/control': openStream([
+          {
+            type: 'baseline',
+            value: {
+              projections: {
+                'sess-ro-locale': {
+                  asOfSeq: 1,
+                  values: { workingDirectory: '/ws/runs/case-alpha' },
+                },
+              },
+            },
+          },
+        ]),
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: {
+              items: [
+                {
+                  workspaceId: 'ws-alpha',
+                  path: '/ws',
+                  title: 'Alpha Project',
+                  sessionIds: ['sess-ro-locale'],
+                  createdAt: '2026-11-29T00:00:00.000Z',
+                  updatedAt: '2026-11-29T00:00:00.000Z',
+                },
+              ],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          },
+        ]),
+      },
+    });
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      const conv = ctx.get?.('conversation') ?? ctx.conversation;
+      const readReason = () => conv?.blocks?.storeFor?.('sess-ro-locale')?.getSnapshot?.()?.reason;
+      ctx.locale.setLocale('zh');
+      await waitForCondition(
+        () => readReason() === ZH['viewer.composerBlocked'],
+        4000,
+        'zh readonly viewer block reason applied',
+      );
+
+      // Live locale switch zh -> en must update conversation.blocks reason immediately.
+      ctx.locale.setLocale('en');
+      await waitForCondition(
+        () => readReason() === EN['viewer.composerBlocked'],
+        1000,
+        () => `en readonly viewer block reason updated (actual=${JSON.stringify(readReason())})`,
+      );
+      expect(readReason()).toBe(EN['viewer.composerBlocked']);
+
+      // Boundary: switching back en -> zh updates cleanly again.
+      ctx.locale.setLocale('zh');
+      await waitForCondition(
+        () => readReason() === ZH['viewer.composerBlocked'],
+        1000,
+        'zh readonly viewer block reason restored',
+      );
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('DecisionView masks composer draft CTAs and answer-in-composer copy on readonly viewers while preserving resume CTA', async () => {
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    const projectionPayload = {
+      run: { id: 'case-ro-dec', path: '/ws/runs/case-ro-dec', type: 'decision_review', schema: 11, iteration: 0, phase: 'reviewed', question: 'Should we pilot in DACH?' },
+      readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'high', confidence_reason: 'Runway holds' },
+        crux: [], against: { dissent: [], red_team: [] }, gaps: [],
+        ask: { question: 'Approve capped pilot?', options: [{ label: 'Adopt', protocol_option: 'adopt', consequence: 'Start pilot' }] },
+      },
+      process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+      ask: { hitl: { type: 'candidate_disposition' } },
+      final: { path: 'deliverables/FINAL.md', exists: true },
+      errors: [],
+      missing: [],
+    };
+    const studioPayload = {
+      basis: {
+        items: [
+          { id: 'B-001', label: 'cash', value: '600000', unit: 'EUR', status: 'usable' },
+          { id: 'B-002', label: 'burn', value: '50000', unit: 'EUR/month', status: 'usable' },
+        ],
+        counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 },
+      },
+      model: {
+        numericBasis: { 'B-001': 600000, 'B-002': 50000 },
+        derived: [{ metric_id: 'runway', label: 'Runway', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, unit: 'months' }],
+      },
+      verdicts: [],
+      scenarios: [],
+      sources: [],
+      criteria: [],
+      errors: [],
+    };
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('detail=studio')) {
+        return new Response(JSON.stringify(studioPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/bizsim/projection')) {
+        return new Response(JSON.stringify(projectionPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const commonProps = {
+        t,
+        cwd: '/ws',
+        locale: 'zh',
+        inputActions: { setDraft: () => {} },
+        openView: () => {},
+        onResumePendingCase: () => {},
+      };
+
+      // 1. Readonly blank case viewer: must hide active chat composer CTAs & answer-in-composer footnote, while keeping local What-If & resumePendingInChat.
+      root.render(
+        React.createElement(DecisionView, {
+          ...commonProps,
+          sessionId: 'sess-ro-studio',
+          session: { id: 'sess-ro-studio', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-ro-dec' } },
+        }),
+      );
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-whatif-lab')), 4000, 'readonly DecisionView with WhatIfLab renders');
+      const roText = mountEl.textContent ?? '';
+      expect(roText).toContain(ZH['viewer.resumePendingInChat']);
+      expect(roText).not.toContain(ZH['studio.whatIfAsk']);
+      expect(roText).not.toContain(ZH['studio.backToChat']);
+      expect(roText).not.toContain(ZH['view.answerInComposer']);
+
+      // 2. Boundary: live writable session (blank: false) keeps What-If ask-in-chat, backToChat, and answer-in-composer footnote.
+      root.render(
+        React.createElement(DecisionView, {
+          ...commonProps,
+          sessionId: 'sess-live-studio',
+          session: { id: 'sess-live-studio', cwd: '/ws', blank: false, projectionValues: { workingDirectory: '/ws/runs/case-ro-dec' } },
+        }),
+      );
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes(ZH['studio.whatIfAsk']),
+        4000,
+        'live DecisionView exposes active chat CTAs',
+      );
+      const liveText = mountEl.textContent ?? '';
+      expect(liveText).toContain(ZH['studio.whatIfAsk']);
+      expect(liveText).toContain(ZH['studio.backToChat']);
+      expect(liveText).toContain(ZH['view.answerInComposer']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('CaseDetailPane and readonly Brief hide contradictory chat-composer guidance while keeping live Brief guidance intact', async () => {
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    const pendingProjection = {
+      run: { id: 'case-preview-h2', path: '/ws/runs/case-preview-h2', type: 'decision_review', schema: 11, iteration: 0, phase: 'reviewed', question: 'Should we expand in Q4?' },
+      readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'high', confidence_reason: 'Runway holds' },
+        crux: [], against: { dissent: [], red_team: [] }, gaps: [],
+        ask: { question: 'Approve Q4 expansion?', options: [{ label: 'Adopt', protocol_option: 'adopt', consequence: 'Go' }] },
+      },
+      process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+      ask: { hitl: { type: 'candidate_disposition' } },
+      final: { path: 'deliverables/FINAL.md', exists: true },
+      errors: [],
+      missing: [],
+    };
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/cases')) {
+        return new Response(JSON.stringify({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              isRun: true,
+              path: '/ws/runs/case-preview-h2',
+              slug: 'case-preview-h2',
+              phase: 'reviewed',
+              runType: 'decision_review',
+              question: 'Should we expand in Q4?',
+              recommendation: 'conditional_go',
+              ready: 'ready',
+              pending: 'human_review',
+              session: 'unlinked',
+              updatedAt: '2026-12-06T00:00:00.000Z',
+            }],
+          }],
+          currentRun: null,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/bizsim/projection')) {
+        return new Response(JSON.stringify(pendingProjection), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      // 1. Cases Hub preview (CaseDetailPane): must NOT show brief.answer or dead brief.answerInChat.
+      const fakeWorkspaces = {
+        list: {
+          getSnapshot: () => ({
+            phase: 'ready',
+            items: [{ workspaceId: 'ws-1', path: '/ws', title: 'Alpha', sessionIds: [] }],
+            archivedSessionIds: [],
+          }),
+          subscribe: () => () => {},
+        },
+      };
+      root.render(React.createElement(Cases, { t, locale: 'zh', workspaces: fakeWorkspaces, openCase: async () => {} }));
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-case')), 4000, 'Cases card renders');
+      (mountEl.querySelector('.bsim-case') as HTMLElement).click();
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-cases-detail .bsim-ask')),
+        4000,
+        'CaseDetailPane renders pending brief',
+      );
+      const detailText = mountEl.querySelector('.bsim-cases-detail')?.textContent ?? '';
+      expect(detailText).not.toContain(ZH['brief.answer']);
+      expect(detailText).not.toContain(ZH['brief.answerInChat']);
+
+      // 2. Readonly Brief (readonly: true): must NOT show brief.answer or brief.answerInChat.
+      root.render(React.createElement('div', null, briefDocument({ t, p: pendingProjection, cwd: '/ws', sessionId: 's-ro', readonly: true })));
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-ask')), 2000, 'readonly briefDocument renders');
+      const roBriefText = mountEl.textContent ?? '';
+      expect(roBriefText).not.toContain(ZH['brief.answer']);
+      expect(roBriefText).not.toContain(ZH['brief.answerInChat']);
+
+      // 3. Boundary: live writable Brief (readonly: false) with pending HITL preserves both brief.answer and brief.answerInChat.
+      root.render(React.createElement('div', null, briefDocument({ t, p: pendingProjection, cwd: '/ws', sessionId: 's-live', readonly: false })));
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['brief.answer']), 2000, 'live briefDocument renders guidance');
+      expect(mountEl.textContent ?? '').toContain(ZH['brief.answer']);
+      expect(mountEl.textContent ?? '').toContain(ZH['brief.answerInChat']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('resumePendingCaseInChat localizes HITL checkpoint without dangling colon and QuickstartDock suppresses idea-only cue on resume drafts', async () => {
+    resetQuickstartState();
+    resetIntakeState();
+    createClient(React, realPrimitives);
+    const tZh = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const tEn = (key: string) => (EN as Record<string, string>)[key] ?? key;
+    const started: Array<{ id: string; opts: any }> = [];
+    const fakeCtx = {
+      workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws' }], archivedSessionIds: [] }) } },
+      sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+      get: (n: string) => (n === 'uiWorkspace' ? { startSession: (id: string, opts: any) => started.push({ id, opts }) } : undefined),
+    };
+
+    // 1. Chinese resume with empty question: must localize candidate_disposition -> 采纳决定 and strip dangling colon.
+    await resumePendingCaseInChat(fakeCtx, '/ws/runs/case-h2', { type: 'candidate_disposition' }, tZh);
+    expect(started.length).toBe(1);
+    const zhPrompt = String(started[0].opts.prompt);
+    expect(zhPrompt).toContain('/ws/runs/case-h2');
+    expect(zhPrompt).toContain(ZH['hitl.candidate_disposition']);
+    expect(zhPrompt).not.toContain('candidate_disposition');
+    expect(zhPrompt).not.toMatch(/[:：]\s*$/);
+
+    // 2. English resume with resolved question: localizes enum and preserves question cleanly.
+    await resumePendingCaseInChat(fakeCtx, '/ws/runs/case-h2', { type: 'candidate_disposition', question: 'Approve pilot?' }, tEn);
+    const enPrompt = String(started[1].opts.prompt);
+    expect(enPrompt).toContain(EN['hitl.candidate_disposition']);
+    expect(enPrompt).toContain('Approve pilot?');
+    expect(enPrompt).not.toContain('candidate_disposition');
+
+    // 3. QuickstartDock must suppress intake.cue.ideaOnly when draft is a resume-case prompt, while keeping it for plain idea drafts.
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const baseProps = {
+        t: tZh,
+        sessionId: 'sess-resume-cue',
+        session: { id: 'sess-resume-cue', cwd: '/ws', blank: true, projectionValues: { agentPreset: 'lead' } },
+        hostDefaultPreset: 'lead',
+        inputActions: { setDraft: () => {} },
+      };
+      root.render(React.createElement(QuickstartDock, { ...baseProps, input: { draft: zhPrompt } }));
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.textContent ?? '').not.toContain(ZH['intake.cue.ideaOnly']);
+
+      // Boundary: plain business idea draft still shows ideaOnly cue.
+      root.render(React.createElement(QuickstartDock, { ...baseProps, input: { draft: '我想开一家精品咖啡店' } }));
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['intake.cue.ideaOnly']), 2000, 'plain idea draft shows ideaOnly cue');
+      expect(mountEl.textContent ?? '').toContain(ZH['intake.cue.ideaOnly']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      resetQuickstartState();
+      resetIntakeState();
     }
   });
 });

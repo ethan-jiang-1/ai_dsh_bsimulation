@@ -200,7 +200,12 @@ export function CaseProgressDock(props) {
           vm.canResumeInChat
             ? React.createElement(DshButton, {
               variant: 'primary', size: 'sm',
-              onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
+              onClick: function () {
+                props.onResumePendingCase(vm.runPath, {
+                  type: vm.pendingHitl.type,
+                  question: vm.pendingHitl.question || (vm.pendingAsk && vm.pendingAsk.question) || (vm.ask && vm.ask.question) || '',
+                });
+              },
             }, tr(t, 'viewer.resumePendingInChat'))
             : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
               ? React.createElement(DshButton, {

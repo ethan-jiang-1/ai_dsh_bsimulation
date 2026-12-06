@@ -96,7 +96,12 @@ function objectRows(value) {
             React.createElement(DshButton, {
               variant: 'primary',
               size: 'sm',
-              onClick: function () { props.onResumePendingCase(runPath, vm.pendingHitl); },
+              onClick: function () {
+                props.onResumePendingCase(runPath, {
+                  type: vm.pendingHitl.type,
+                  question: vm.pendingHitl.question || (pendingAsk && pendingAsk.question) || '',
+                });
+              },
             }, tr(t, 'viewer.resumePendingInChat')))
           : null,
         canDraft
@@ -359,13 +364,18 @@ function objectRows(value) {
             React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.hitlFocus'))) : null,
           React.createElement('div', { className: 'bsim-ask' },
             React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
-            React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }),
+            React.createElement(AskOptions, { t: t, ask: ask, footnote: props.readonly || ask.recorded ? null : tr(t, 'brief.answer') }),
             vm.canResumeInChat
               ? React.createElement('div', { className: 'bsim-notready-actions' },
                 React.createElement(DshButton, {
                   variant: 'primary',
                   size: 'sm',
-                  onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
+                  onClick: function () {
+                    props.onResumePendingCase(vm.runPath, {
+                      type: vm.pendingHitl.type,
+                      question: vm.pendingHitl.question || (ask && ask.question) || '',
+                    });
+                  },
                 }, tr(t, 'viewer.resumePendingInChat')))
               : (hitlType && !props.readonly
                 ? React.createElement('div', { className: 'bsim-notready-actions bsim-hitl-return' },

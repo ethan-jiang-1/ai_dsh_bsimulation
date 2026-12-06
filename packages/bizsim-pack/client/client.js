@@ -2270,11 +2270,13 @@ function installReadOnlyViewerComposerLock(ctx, t) {
 		};
 		sync();
 		var unsub = list && typeof list.subscribe === "function" ? list.subscribe(sync) : null;
+		var unsubLocale = ctx && ctx.locale && typeof ctx.locale.subscribe === "function" ? ctx.locale.subscribe(sync) : null;
 		composerBlockSyncers.push(sync);
 		return function() {
 			var idx = composerBlockSyncers.indexOf(sync);
 			if (idx >= 0) composerBlockSyncers.splice(idx, 1);
 			if (typeof unsub === "function") unsub();
+			if (typeof unsubLocale === "function") unsubLocale();
 			Object.keys(blockedByUs).forEach(function(id) {
 				blocks.set(id, void 0);
 			});
@@ -2314,13 +2316,15 @@ function resumePendingCaseInChat(ctx, runPath, hitl, t) {
 	if (!wsId) return Promise.reject(new Error(tr(translate, "cases.noService")));
 	var slug = typeof runPath === "string" ? runPath.split("/").filter(Boolean).pop() || runPath : "case";
 	var hitlType = hitl && hitl.type ? hitl.type : "human_review";
-	var question = hitl && hitl.question ? String(hitl.question) : "";
+	var hitlLabel = tr(translate, "hitl." + hitlType, hitlType);
+	var question = hitl && hitl.question ? String(hitl.question).trim() : "";
 	var draft = fill(tr(translate, "viewer.resumePendingDraft"), {
 		caseName: slug,
 		runPath: String(runPath || slug),
-		hitlType,
+		hitlType: hitlLabel,
 		question
 	});
+	if (!question) draft = draft.replace(/[:\uFF1A]\s*$/, "");
 	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
 	if (uiWorkspace && typeof uiWorkspace.startSession === "function") return Promise.resolve(uiWorkspace.startSession(wsId, {
 		agentPreset: "lead",
@@ -3621,6 +3625,7 @@ function attachmentName(att) {
 }
 var EXCEL_FILE_RE = /\.(xlsx|xls|xlsm|xlsb|csv)$/i;
 var NARRATIVE_PLAN_RE = /\.(pdf|pptx|docx|md|markdown|txt)$/i;
+var RESUME_CASE_DRAFT_RE = /runs[/\\](?![._])[^/\\\s)\uFF09]+/i;
 function hasExcelAttachment(attachments, draft, inboxReady) {
 	if (inboxReady) return false;
 	if (Array.isArray(attachments) && attachments.length > 0) {
@@ -3820,7 +3825,7 @@ function QuickstartDock(props) {
 		onUseDefaultWorkspace: props.onUseDefaultWorkspace,
 		excelWarn,
 		hasDoc: isLead ? hasDoc : false,
-		hasDraft: isLead ? hasDraft : false
+		hasDraft: isLead ? hasDraft && !RESUME_CASE_DRAFT_RE.test(String(draft || "")) : false
 	});
 	if (!cueNode && !showEmptyGuide) return null;
 	var isPicking = Boolean(intake && intake.status === "picking");
@@ -4901,7 +4906,10 @@ function CaseProgressDock(props) {
 			variant: "primary",
 			size: "sm",
 			onClick: function() {
-				props.onResumePendingCase(vm.runPath, vm.pendingHitl);
+				props.onResumePendingCase(vm.runPath, {
+					type: vm.pendingHitl.type,
+					question: vm.pendingHitl.question || vm.pendingAsk && vm.pendingAsk.question || vm.ask && vm.ask.question || ""
+				});
 			}
 		}, tr(t, "viewer.resumePendingInChat")) : props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 			variant: "ghost",
@@ -5881,7 +5889,11 @@ function decisionDocument(props) {
 		return tr(t, "brief.againstRedTeam") + ": " + text(item.failure_mode, "") + " — " + tr(t, "view.kill", "kill") + ": " + text(item.kill_criterion, "");
 	});
 	var againstItems = dissentItems.concat(redTeamItems);
-	var canChat = typeof props.openView === "function";
+	var canChat = !props.readonly && typeof props.openView === "function";
+	var resumeHitl = vm.pendingHitl ? {
+		type: vm.pendingHitl.type,
+		question: vm.pendingHitl.question || ask && ask.question || ""
+	} : null;
 	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", { title: text(p.run && p.run.id, "") || void 0 }, tr(t, "view.decision") + " · " + (p.run ? caseQuestion(t, p.run.question) : "")), React.createElement("time", {
 		className: "bsim-note",
 		dateTime: asOf || void 0,
@@ -5906,7 +5918,7 @@ function decisionDocument(props) {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, vm.pendingHitl);
+			props.onResumePendingCase(runPath, resumeHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat")) : null)), React.createElement("section", { className: "bsim-studio-hero" + heroTone }, React.createElement("div", null, React.createElement("div", { className: "bsim-hero-meta" }, recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null, confidence ? React.createElement("span", { className: "bsim-hero-confidence" }, confidence, React.createElement(Meter, {
 		level: call.confidence,
@@ -5982,7 +5994,7 @@ function decisionDocument(props) {
 		t,
 		ask,
 		expanded: true,
-		footnote: tr(t, "view.answerInComposer")
+		footnote: props.readonly || ask.recorded ? null : tr(t, "view.answerInComposer")
 	}), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), nextStepLabel(t, p))), canChat ? React.createElement(DshButton, {
 		type: "button",
 		variant: "primary",
@@ -5995,7 +6007,7 @@ function decisionDocument(props) {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, vm.pendingHitl);
+			props.onResumePendingCase(runPath, resumeHitl);
 		}
 	}, tr(t, "viewer.resumePendingInChat")) : null)), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.evidence") }, React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, tr(t, "view.source") + ": " + (p.provenance && p.provenance.sources || []).join(", ")), React.createElement("span", {
 		className: "bsim-note",
@@ -6080,7 +6092,7 @@ function DecisionView(props) {
 		locale: localeOf(props),
 		openDocument: props.openDocument,
 		openResource: props.openResource,
-		inputActions: props.inputActions,
+		inputActions: isBlankViewer ? null : props.inputActions,
 		openView: props.openView,
 		readonly: isBlankViewer,
 		onResumePendingCase: props.onResumePendingCase
@@ -6173,7 +6185,10 @@ function briefNotReady(props) {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(runPath, vm.pendingHitl);
+			props.onResumePendingCase(runPath, {
+				type: vm.pendingHitl.type,
+				question: vm.pendingHitl.question || pendingAsk && pendingAsk.question || ""
+			});
 		}
 	}, tr(t, "viewer.resumePendingInChat"))) : null, canDraft ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
 		variant: "primary",
@@ -6464,12 +6479,15 @@ function briefDocument(props) {
 	}, tr(t, "brief.hitlFocus"))) : null, React.createElement("div", { className: "bsim-ask" }, React.createElement("p", { className: "bsim-ask-question" }, text(ask.question, "")), React.createElement(AskOptions, {
 		t,
 		ask,
-		footnote: tr(t, "brief.answer")
+		footnote: props.readonly || ask.recorded ? null : tr(t, "brief.answer")
 	}), vm.canResumeInChat ? React.createElement("div", { className: "bsim-notready-actions" }, React.createElement(DshButton, {
 		variant: "primary",
 		size: "sm",
 		onClick: function() {
-			props.onResumePendingCase(vm.runPath, vm.pendingHitl);
+			props.onResumePendingCase(vm.runPath, {
+				type: vm.pendingHitl.type,
+				question: vm.pendingHitl.question || ask && ask.question || ""
+			});
 		}
 	}, tr(t, "viewer.resumePendingInChat"))) : hitlType && !props.readonly ? React.createElement("div", { className: "bsim-notready-actions bsim-hitl-return" }, typeof props.openView === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
@@ -6600,6 +6618,7 @@ function CaseDetailPane(props) {
 		cwd: selected.row.path,
 		sessionId: docSessionId,
 		preferRunHref: true,
+		readonly: true,
 		openDocument: openDetailDocument
 	}) : briefDocument({
 		t,
@@ -6607,6 +6626,7 @@ function CaseDetailPane(props) {
 		cwd: selected.row.path,
 		sessionId: docSessionId,
 		preferRunHref: true,
+		readonly: true,
 		openDocument: openDetailDocument
 	});
 	return React.createElement("aside", {

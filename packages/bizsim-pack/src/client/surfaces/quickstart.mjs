@@ -36,6 +36,7 @@ function attachmentName(att) {
 
 var EXCEL_FILE_RE = /\.(xlsx|xls|xlsm|xlsb|csv)$/i;
 var NARRATIVE_PLAN_RE = /\.(pdf|pptx|docx|md|markdown|txt)$/i;
+var RESUME_CASE_DRAFT_RE = /runs[/\\](?![._])[^/\\\s)\uFF09]+/i;
 
 function hasExcelAttachment(attachments, draft, inboxReady) {
   if (inboxReady) return false;
@@ -265,7 +266,7 @@ export function QuickstartDock(props) {
     onUseDefaultWorkspace: props.onUseDefaultWorkspace,
     excelWarn: excelWarn,
     hasDoc: isLead ? hasDoc : false,
-    hasDraft: isLead ? hasDraft : false,
+    hasDraft: isLead ? (hasDraft && !RESUME_CASE_DRAFT_RE.test(String(draft || ''))) : false,
   });
 
   if (!cueNode && !showEmptyGuide) return null;
