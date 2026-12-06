@@ -160,8 +160,10 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /\[data-slot="conversation\.chat\.turnTail"\]:has\(\[data-presented-files-row\]\)\s+\.bsim-turn-card-final\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS deduplicates DeliverableTurnCard FINAL button when ui-deliverables presents files');
   assert.match(css, /\[data-slot="settings\.action"\]\s*>\s*\*\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides Settings open-config-file action children under inline display:contents slot wrapper');
   assert.doesNotMatch(css, /\[data-slot="settings\.action"\]\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS must not target bare settings.action slot wrapper overridden by inline display:contents');
-  assert.match(css, /\[data-slot="settings\.general\.item"\]\s*>\s*:has\(button\[role="switch"\]\[aria-label="Show coding view"\]\)/, 'SURFACE_CSS hides DeveloperToolsRow switch in en/zh without :nth-child');
+  assert.match(css, /\[data-slot="settings\.general\.item"\]\s*>\s*:has\(button\[role="switch"\]\[aria-label="Show coding view"\]\)/, 'SURFACE_CSS hides DeveloperToolsRow switch across DSH 0.2.2 locales without :nth-child');
   assert.match(css, /\[data-composer-dock\]\s*>\s*span:has\(button\[aria-haspopup="dialog"\]\s+svg\[viewBox="0 0 14 14"\]\)\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides ContextMeter below composer');
+  assert.match(css, /\[data-composer-dock\]\s+\[data-composer-stat\]\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides DSH 0.2.2 data-composer-stat telemetry pills below composer');
+  assert.match(css, /div:has\(>\s*div\s*>\s*\[data-slot="conversation\.hero\.options"\]\s+\.bsim-hero-options\)\s*\{[^}]*flex-wrap:\s*wrap/, 'SURFACE_CSS allows Hero workspace row wrapping HeroOptionsEntry to wrap on narrow viewports');
   assert.match(css, /\[data-slot="conversation\.input\.model"\]\s+button\[aria-haspopup="menu"\]\s*>\s*span:has\(\[data-model-id\]\)\s*\+\s*span:not\(\[data-state\]\)\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides ModelSelect outer effort suffix while keeping StateDot intact');
   assert.doesNotMatch(css, /:nth-child\(/, 'SURFACE_CSS must never rely on fragile :nth-child selectors');
   assert.match(source, /bizsim-surface/);

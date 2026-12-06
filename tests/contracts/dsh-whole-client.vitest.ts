@@ -29,6 +29,7 @@ import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockp
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { markViewSession } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
+import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/src/client/locales.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
@@ -2138,6 +2139,282 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       mountEl.remove();
       resetQuickstartState();
       resetIntakeState();
+    }
+  });
+
+  it('SURFACE_CSS hides Settings Show coding view switch across all 8 DSH 0.2.2 built-in locales without hiding sibling General rows', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
+    const { mock } = makeWholeClientMock();
+    mock.unary('settings/describe', () => ok({ writable: true, hasDocument: true, namespaces: [] }));
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      // Open the real DSH Settings modal.
+      const launcherBtn = (
+        document.querySelector('[data-slot="settings.launcher"] button')
+        || document.querySelector('[data-slot="sidebar.settings"] button')
+      ) as HTMLButtonElement | null;
+      expect(launcherBtn).toBeTruthy();
+      launcherBtn!.click();
+      if (!document.querySelector('[data-shortcut-modal="settings"]')) {
+        await waitForCondition(
+          () => [...document.querySelectorAll('[role="menuitem"], button')].some((el) => /^(Settings|设置)$/.test((el.textContent || '').trim())),
+          4000,
+          'Settings menuitem appears',
+        );
+        const settingsItem = [...document.querySelectorAll('[role="menuitem"], button')].find(
+          (el) => /^(Settings|设置)$/.test((el.textContent || '').trim()),
+        ) as HTMLElement;
+        settingsItem.click();
+      }
+      await waitForCondition(
+        () => Boolean(document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]')),
+        4000,
+        'Settings general slot mounts',
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const localeEntries = Object.entries(settingsGeneralLocales).filter(
+        ([, dict]) => dict && typeof dict === 'object' && typeof (dict as Record<string, unknown>)['developerTools.title'] === 'string',
+      ) as Array<[string, Record<string, string>]>;
+      expect(localeEntries.length).toBe(8);
+
+      for (const [code, dict] of localeEntries) {
+        const expectedLabel = dict['developerTools.title'];
+        ctx.locale.setLocale(code);
+        const findDevSwitch = () => {
+          const slot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]');
+          if (!slot) return null;
+          return [...slot.querySelectorAll('button[role="switch"]')].find(
+            (btn) => btn.getAttribute('aria-label') === expectedLabel,
+          ) as HTMLElement | null;
+        };
+        await waitForCondition(
+          () => Boolean(findDevSwitch()),
+          4000,
+          `DeveloperToolsRow switch mounts for locale ${code} (${expectedLabel})`,
+        );
+
+        const generalSlot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]') as HTMLElement;
+        const devSwitch = findDevSwitch();
+        expect(devSwitch).toBeTruthy();
+
+        const devRow = [...generalSlot.children].find((child) => child.contains(devSwitch)) as HTMLElement | undefined;
+        expect(devRow).toBeTruthy();
+        expect(window.getComputedStyle(devRow!).display, `DeveloperToolsRow must be hidden in locale ${code} (${expectedLabel})`).toBe('none');
+
+        // Boundary: sibling General rows (e.g. language, theme) must stay visible in every locale.
+        const visibleSiblings = [...generalSlot.children].filter(
+          (child) => child !== devRow && window.getComputedStyle(child as HTMLElement).display !== 'none',
+        );
+        expect(visibleSiblings.length, `Sibling General rows must remain visible in locale ${code}`).toBeGreaterThanOrEqual(2);
+      }
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('SURFACE_CSS hides DSH 0.2.2 data-composer-stat telemetry pills below composer while keeping input controls intact', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
+    const { mock } = makeWholeClientMock();
+
+    const probeDock = document.createElement('div');
+    probeDock.setAttribute('data-composer-dock', '');
+    probeDock.innerHTML = [
+      '<span data-composer-stat="activity">240 tok/s</span>',
+      '<span data-composer-stat="usage">缓存命中 61%</span>',
+      '<button type="button" data-composer-control="send">Send</button>',
+    ].join('');
+    document.body.appendChild(probeDock);
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      expect(document.getElementById('bizsim-surface')).toBeTruthy();
+      const activityPill = probeDock.querySelector('[data-composer-stat="activity"]') as HTMLElement;
+      const usagePill = probeDock.querySelector('[data-composer-stat="usage"]') as HTMLElement;
+      const sendBtn = probeDock.querySelector('[data-composer-control="send"]') as HTMLElement;
+
+      expect(window.getComputedStyle(activityPill).display).toBe('none');
+      expect(window.getComputedStyle(usagePill).display).toBe('none');
+      // Boundary: non-stat composer controls stay visible.
+      expect(window.getComputedStyle(sendBtn).display).not.toBe('none');
+
+      // Teardown boundary: disposing the plugin cleanly removes #bizsim-surface.
+      await client.dispose();
+      client = undefined;
+      expect(document.getElementById('bizsim-surface')).toBeNull();
+      expect(window.getComputedStyle(activityPill).display).not.toBe('none');
+      expect(window.getComputedStyle(usagePill).display).not.toBe('none');
+    } finally {
+      await client?.dispose();
+      probeDock.remove();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('SURFACE_CSS allows Hero workspace row to wrap HeroOptionsEntry cleanly without clipping on narrow 390px viewports', async () => {
+    resetQuickstartState();
+    resetIntakeState();
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    const baseStub = makeBizSimFetchStub(fetchedUrls);
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/projection')) {
+        fetchedUrls.push(url);
+        return new Response(
+          JSON.stringify({ code: 'no-case', error: 'no case' }),
+          { status: 404, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return baseStub(input);
+    }) as typeof fetch;
+    const { mock } = makeWholeClientMock();
+    mock.load({
+      unary: {
+        'agentPresets/list': ok({ presets: [{ id: 'lead', name: 'BizSim', isDefault: true }] }),
+        'session/list': ok({
+          items: [
+            {
+              sessionId: 'sess-alpha-1',
+              title: '',
+              displayTitle: '',
+              cwd: '/ws',
+              blank: true,
+              running: false,
+              updatedAt: 0,
+            },
+          ],
+        }),
+        'session/projections': () => ok({ kind: 'sequenced', asOfSeq: 1, values: { agentPreset: 'lead' } }),
+      },
+      stream: {
+        'session/control': openStream([
+          {
+            type: 'baseline',
+            value: {
+              projections: {
+                'sess-alpha-1': {
+                  asOfSeq: 1,
+                  values: { agentPreset: 'lead' },
+                },
+              },
+            },
+          },
+        ]),
+        'workspace/follow': openStream([
+          {
+            type: 'baseline',
+            value: {
+              items: [
+                {
+                  workspaceId: 'ws-alpha',
+                  path: '/ws',
+                  title: 'Alpha Project',
+                  sessionIds: ['sess-alpha-1'],
+                  createdAt: '2026-11-29T00:00:00.000Z',
+                  updatedAt: '2026-11-29T00:00:00.000Z',
+                },
+              ],
+              archivedSessionIds: [],
+              pinnedSessionIds: [],
+            },
+          },
+        ]),
+      },
+    });
+
+    // Non-BizSim control row without .bsim-hero-options to verify scoped :has() boundary.
+    const plainHostRow = document.createElement('div');
+    plainHostRow.innerHTML = '<div><div data-slot="conversation.hero.options"><div class="other-plugin-options"></div></div></div>';
+    document.body.appendChild(plainHostRow);
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      await waitForCondition(
+        () => Boolean(document.querySelector('[data-slot="conversation.hero.options"] .bsim-hero-options')),
+        5000,
+        'Real HeroOptionsEntry mounts inside conversation.hero.options on blank Hero',
+      );
+
+      const heroOptionsEl = document.querySelector('[data-slot="conversation.hero.options"] .bsim-hero-options') as HTMLElement;
+      const slotEl = heroOptionsEl.closest('[data-slot="conversation.hero.options"]') as HTMLElement;
+      const heroOptionsWrapper = slotEl.parentElement as HTMLElement;
+      const heroWorkspaceRow = heroOptionsWrapper.parentElement as HTMLElement;
+
+      expect(heroOptionsWrapper.tagName).toBe('DIV');
+      expect(heroWorkspaceRow.tagName).toBe('DIV');
+
+      // Host row wrapping HeroOptionsEntry must wrap cleanly on narrow 390px viewports without clipping.
+      const rowStyle = window.getComputedStyle(heroWorkspaceRow);
+      expect(rowStyle.flexWrap).toBe('wrap');
+      expect(rowStyle.rowGap).toBe('4px');
+
+      const optionsWrapperStyle = window.getComputedStyle(heroOptionsWrapper);
+      expect(optionsWrapperStyle.flexShrink).toBe('1');
+      expect(optionsWrapperStyle.maxWidth).toBe('100%');
+
+      const innerOptionsStyle = window.getComputedStyle(heroOptionsEl);
+      expect(innerOptionsStyle.maxWidth).toBe('100%');
+
+      // Boundary: Quickstart primary folder card title keeps icon + text cleanly spaced.
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-v7-card-title')),
+        4000,
+        'Quickstart card title mounts',
+      );
+      const cardTitleStyle = window.getComputedStyle(document.querySelector('.bsim-v7-card-title') as HTMLElement);
+      expect(cardTitleStyle.display).toBe('inline-flex');
+      expect(cardTitleStyle.gap).toBe('5px');
+
+      // Negative boundary: non-BizSim hero workspace rows without .bsim-hero-options are NOT mutated.
+      const plainRowStyle = window.getComputedStyle(plainHostRow);
+      expect(plainRowStyle.flexWrap).not.toBe('wrap');
+    } finally {
+      await client?.dispose();
+      plainHostRow.remove();
+      globalThis.fetch = prevFetch;
     }
   });
 });
