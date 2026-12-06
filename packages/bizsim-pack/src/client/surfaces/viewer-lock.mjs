@@ -12,6 +12,20 @@ export function markViewSession(sessionId, active) {
   if (!sessionId) return;
   if (active) viewSessions[sessionId] = true;
   else delete viewSessions[sessionId];
+  notifyComposerBlockSyncers();
+}
+
+export function isViewSession(sessionId) {
+  return Boolean(sessionId && viewSessions[sessionId]);
+}
+
+export function subscribeViewSessions(fn) {
+  if (typeof fn !== 'function') return function () {};
+  composerBlockSyncers.push(fn);
+  return function () {
+    var idx = composerBlockSyncers.indexOf(fn);
+    if (idx >= 0) composerBlockSyncers.splice(idx, 1);
+  };
 }
 
 export function getViewSessionsMap() {

@@ -1,0 +1,9 @@
+schema: bizsim
+created: 2026-12-06
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+  - "cockpit/ui::Every cockpit string is bilingual and key-complete"
+x-schema-rev: 4

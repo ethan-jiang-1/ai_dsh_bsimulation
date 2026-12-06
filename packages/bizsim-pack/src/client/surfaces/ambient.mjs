@@ -202,17 +202,12 @@ export function CaseProgressDock(props) {
               variant: 'primary', size: 'sm',
               onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
             }, tr(t, 'viewer.resumePendingInChat'))
-            : (!vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+            : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
               ? React.createElement(DshButton, {
                 variant: 'ghost', size: 'sm',
-                onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
-              }, tr(t, 'ambient.openStudio'))
-              : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
-                ? React.createElement(DshButton, {
-                  variant: 'ghost', size: 'sm',
-                  onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
-                }, tr(t, 'ambient.openBrief'))
-                : null)),
+                onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
+              }, tr(t, 'ambient.openBrief'))
+              : null),
           typeof props.onNewSimulation === 'function'
             ? React.createElement(DshButton, {
               variant: vm.canResumeInChat ? 'ghost' : 'primary', size: 'sm',

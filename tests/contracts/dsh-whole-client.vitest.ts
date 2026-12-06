@@ -24,6 +24,10 @@ import { SettingsEntry, SettingsTab } from '../../packages/bizsim-pack/src/clien
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
+import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { markViewSession } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -1333,6 +1337,259 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       );
       expect(visibleGeneralChildren.length).toBeGreaterThanOrEqual(3);
     } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('readonly case viewer dock opens brief instead of sidebar studio and avoids stale 决策工作台 copy', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      fetchedUrls.push(url);
+      if (url.includes('/bizsim/projection') && !url.includes('detail=studio')) {
+        return new Response(
+          JSON.stringify({
+            run: { id: 'case-whatif', path: '/ws/runs/case-whatif', type: 'decision_review', schema: 11, iteration: 0, question: '是否开设 10 家精品咖啡直营店？' },
+            readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+            brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: '先试点 3 家' }, crux: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] } },
+            process: { level: 'decision', steps: [{ id: 'basis', state: 'ran' }] },
+            ask: { hitl: null },
+            final: { path: 'deliverables/FINAL.md', exists: true },
+            errors: [],
+            missing: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub(fetchedUrls)(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+    const openedTabs: Array<{ kind: string; opts: any }> = [];
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      ctx.locale.setLocale('zh');
+      await waitForCondition(() => ctx.locale.bind('bizsim')('tab.guide') === '商业决策简报', 4000, 'zh locale active');
+      const t = ctx.locale.bind('bizsim');
+
+      // Dictionary purification: stale 决策工作台 / Decision studio copy must be retired.
+      expect(ZH['ambient.openStudio']).toBe('决策台');
+      expect(EN['ambient.openStudio']).toBe('Decision Desk');
+
+      const fakeSidebarRight = {
+        mounted: { getSnapshot: () => 'sess-ro-whatif', subscribe: () => () => {} },
+        openTab: (kind: string, opts: any) => openedTabs.push({ kind, opts }),
+      };
+      const useRoSessions = (sel: (s: unknown) => unknown) =>
+        sel({ byId: { 'sess-ro-whatif': { id: 'sess-ro-whatif', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-whatif' } } } });
+
+      root = ReactDOMClient.createRoot(mountEl);
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(CaseProgressDock, {
+            t,
+            sessionId: 'sess-ro-whatif',
+            session: { id: 'sess-ro-whatif', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-whatif' } },
+            useSessions: useRoSessions,
+            sidebarRight: fakeSidebarRight,
+            onNewSimulation: () => {},
+          }),
+          React.createElement(CockpitHub, {
+            t,
+            locale: () => 'zh',
+            sessionId: 'sess-ro-whatif',
+            session: { id: 'sess-ro-whatif', cwd: '/ws', blank: true, projectionValues: { workingDirectory: '/ws/runs/case-whatif' } },
+            useSessions: useRoSessions,
+            useTabInfo: () => ({ tab: { navigation: { params: { section: 'decision' }, revision: 1 } } }),
+          }),
+        ),
+      );
+
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-dock--readonly')) && Boolean(mountEl.querySelector('[data-bizsim-shell="cockpit"]')),
+        4000,
+        'readonly dock and CockpitHub mount',
+      );
+
+      const dockEl = mountEl.querySelector('.bsim-dock--readonly') as HTMLElement;
+      const dockButtons = [...dockEl.querySelectorAll('button')].map((b) => (b.textContent || '').trim());
+      expect(dockButtons.length).toBeLessThanOrEqual(2);
+      expect(dockButtons).not.toContain('决策工作台');
+      expect(dockButtons).toContain(ZH['ambient.openBrief']);
+
+      const openBriefBtn = [...dockEl.querySelectorAll('button')].find((b) => (b.textContent || '').trim() === ZH['ambient.openBrief']) as HTMLButtonElement;
+      openBriefBtn.click();
+      expect(openedTabs.length).toBeGreaterThanOrEqual(1);
+      expect(openedTabs.every((entry) => entry.opts?.params?.section === 'brief')).toBe(true);
+
+      // CockpitHub maps legacy section=decision back to brief even on blank readonly viewers; never squeezes .bsim-studio into narrow sidebar.
+      const hubEl = mountEl.querySelector('[data-bizsim-shell="cockpit"]') as HTMLElement;
+      expect(hubEl.querySelector('.bsim-studio')).toBeNull();
+      expect(hubEl.querySelector('.bsim-segmented')).toBeTruthy();
+    } finally {
+      root?.unmount();
+      mountEl.remove();
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('QuickstartDock and sibling intake controls stay hidden on run-bound readonly viewers while projection is loading or errored', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    let resolvePendingProj: ((r: Response) => void) | null = null;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/projection') && url.includes('sess-loading-malformed')) {
+        return new Promise<Response>((resolve) => { resolvePendingProj = resolve; });
+      }
+      if (url.includes('/bizsim/projection') && url.includes('sess-errored-malformed')) {
+        return new Response(
+          JSON.stringify({ run: { id: 'case-malformed', path: '/ws/runs/case-malformed' }, error: 'corrupt brief' }),
+          { status: 500, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/bizsim/projection') && url.includes('sess-blank-clean')) {
+        return new Response(
+          JSON.stringify({ run: null, code: 'no-run', errors: [], missing: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    let inputShell: SessionInputShell | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+      resetIntakeState();
+      resetQuickstartState();
+      inputShell = new SessionInputShell({ actx: client.ctx });
+      root = ReactDOMClient.createRoot(mountEl);
+
+      // 1. Run-bound readonly viewer while projection is STILL LOADING: QuickstartDock, HeroOptionsEntry, ImportFolderEntry must all stay null.
+      markViewSession('sess-loading-malformed', true);
+      const loadingSession = {
+        id: 'sess-loading-malformed',
+        sessionId: 'sess-loading-malformed',
+        cwd: '/ws',
+        blank: true,
+        projectionValues: { agentPreset: 'lead', workingDirectory: '/ws/runs/case-malformed' },
+      };
+      const renderIntakeSuite = (sessionObj: any, extraProps: Record<string, unknown> = {}) => {
+        root!.render(
+          React.createElement(
+            'div',
+            null,
+            React.createElement(QuickstartDock, {
+              t,
+              sessionId: sessionObj.sessionId,
+              cwd: sessionObj.cwd,
+              session: sessionObj,
+              input: { draft: '' },
+              inputActions: inputShell!.actions,
+              onImportFolder: () => Promise.resolve({ ok: true }),
+              ...extraProps,
+            }),
+            React.createElement(HeroOptionsEntry, {
+              t,
+              sessionId: sessionObj.sessionId,
+              cwd: sessionObj.cwd,
+              workspaces: ctx.workspaces,
+              session: sessionObj,
+              onOpenCases: () => {},
+              onOpenSettings: () => {},
+            }),
+            React.createElement(ImportFolderEntry, {
+              t,
+              sessionId: sessionObj.sessionId,
+              cwd: sessionObj.cwd,
+              session: sessionObj,
+              onImportFolder: () => Promise.resolve({ ok: true }),
+            }),
+          ),
+        );
+      };
+
+      renderIntakeSuite(loadingSession, { composerBlock: { reason: t('viewer.composerBlocked') } });
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.querySelector('.bsim-intake-strip')).toBeNull();
+      expect(mountEl.querySelector('.bsim-hero-options')).toBeNull();
+      expect(mountEl.querySelector('button.bsim-toolbar-entry')).toBeNull();
+
+      // 2. Run-bound readonly viewer whose projection returns 500 error (even without markViewSession): still stays hidden via workingDirectory.
+      const erroredSession = {
+        id: 'sess-errored-malformed',
+        sessionId: 'sess-errored-malformed',
+        cwd: '/ws',
+        blank: true,
+        projectionValues: { agentPreset: 'lead', workingDirectory: '/ws/runs/case-malformed' },
+      };
+      renderIntakeSuite(erroredSession);
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.querySelector('.bsim-intake-strip')).toBeNull();
+      expect(mountEl.querySelector('.bsim-hero-options')).toBeNull();
+      expect(mountEl.querySelector('button.bsim-toolbar-entry')).toBeNull();
+
+      // 3. Boundary: genuinely unbound blank_intake Lead session still renders QuickstartDock 3 cards and HeroOptionsEntry (even with a generic model composerBlock).
+      const cleanSession = {
+        id: 'sess-blank-clean',
+        sessionId: 'sess-blank-clean',
+        cwd: '/ws',
+        blank: true,
+        projectionValues: { agentPreset: 'lead', workingDirectory: '/ws' },
+      };
+      renderIntakeSuite(cleanSession, { composerBlock: { kind: 'model', reason: 'Select model first' } });
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-v7-card').length === 3 && Boolean(mountEl.querySelector('.bsim-hero-options')),
+        4000,
+        'clean blank_intake renders QuickstartDock 3 cards and HeroOptionsEntry',
+      );
+      expect(mountEl.querySelectorAll('.bsim-v7-card').length).toBe(3);
+    } finally {
+      markViewSession('sess-loading-malformed', false);
+      if (resolvePendingProj) {
+        resolvePendingProj(new Response(JSON.stringify({ run: null, code: 'no-run' }), { status: 200 }));
+      }
+      inputShell?.dispose();
+      root?.unmount();
+      mountEl.remove();
       await client?.dispose();
       globalThis.fetch = prevFetch;
     }

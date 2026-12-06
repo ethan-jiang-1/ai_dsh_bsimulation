@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-06
 severity: P1
-fix: none
+fix: fix-readonly-viewer-surface-isolation
 family: readonly-viewer-isolation
 ---
 
@@ -49,10 +49,266 @@ family: readonly-viewer-isolation
 
 ## 红绿证据
 
-<!-- 已落修时补齐 -->
+- 先红: `vendor/dsh/node_modules/.bin/vitest run --config checks/test/whole-client.vitest.config.ts -t "QuickstartDock and sibling intake controls stay hidden" tests/contracts/dsh-whole-client.vitest.ts` -> `AssertionError: expected <section class="bsim-intake-strip"> to be null`
+- 后绿: 同一 Vitest 命令 -> `1 passed`；`cockpit-{client,intake-concierge,view-model}.spec.mjs` -> `104/104 pass`
+- 变异: `pnpm backlog:prove-red BUG-597-quickstart-mounts-over-locked-viewer`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+index 7a875d1c..ad89622b 100644
+--- b/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
+@@ -7,8 +7,6 @@ import { DshButton, dshIcon } from '../dsh-primitives.mjs';
+ import { pickDirectoryFromHost } from '../helpers.mjs';
+ import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
+ import { tr } from '../style.mjs';
+-import { deriveSessionMode, sessionCapabilities } from '../view-model.mjs';
+-import { isViewSession, subscribeViewSessions } from './viewer-lock.mjs';
+ 
+ var intakeBySession = {};
+ var intakeListeners = [];
+@@ -335,31 +333,6 @@ export function importFolderForSession(opts) {
+   });
+ }
+ 
+-/** Single-owner guard for blank-intake surfaces (`QuickstartDock`, `HeroOptionsEntry`, `ImportFolderEntry`). */
+-export function canShowBlankIntake(opts) {
+-  var propSession = opts.propSession;
+-  var hookSession = opts.hookSession;
+-  var isBlank = Boolean((propSession && propSession.blank === true) || (hookSession && hookSession.blank === true));
+-  if (!isBlank) return false;
+-  var wd = (hookSession && hookSession.projectionValues && hookSession.projectionValues.workingDirectory)
+-    || (propSession && propSession.projectionValues && propSession.projectionValues.workingDirectory)
+-    || (typeof opts.hookWorkingDir === 'string' ? opts.hookWorkingDir : '');
+-  var readonlyLocked = Boolean(
+-    opts.composerBlock
+-    && opts.t
+-    && opts.composerBlock.reason === tr(opts.t, 'viewer.composerBlocked'),
+-  );
+-  var mode = deriveSessionMode({
+-    session: { blank: true },
+-    isViewed: isViewSession(opts.sid),
+-    workingDirectory: wd,
+-    cwd: opts.cwd,
+-    projection: opts.view && opts.view.data ? opts.view.data : null,
+-    readonly: readonlyLocked,
+-  });
+-  return sessionCapabilities(mode).showIntakeStrip;
+-}
+-
+ /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
+ export function ImportFolderEntry(props) {
+   var t = props.t || function (k) { return k; };
+@@ -374,29 +347,18 @@ export function ImportFolderEntry(props) {
+   var hookPreset = typeof props.useProjection === 'function'
+     ? props.useProjection('agentPreset')
+     : undefined;
+-  var hookWorkingDir = typeof props.useProjection === 'function'
+-    ? props.useProjection('workingDirectory')
+-    : undefined;
+   var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
+   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
+   var intake = useIntakeState(sid);
+ 
+   React.useEffect(function () {
+-    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+-    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+-    return function () { unsubPreset(); unsubView(); };
++    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+   }, []);
+ 
+-  var allowIntake = canShowBlankIntake({
+-    sid: sid,
+-    propSession: props.session,
+-    hookSession: hookSession,
+-    hookWorkingDir: hookWorkingDir,
+-    cwd: cwd,
+-    view: view,
+-    t: t,
+-  });
+-  if (!allowIntake || isQuickstartGuideActive(sid)) return null;
++  var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
++
++  if (!isBlank || isQuickstartGuideActive(sid)) return null;
++  if (view && view.data && view.data.run && !view.data.error) return null;
+   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
+     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
+     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
+diff --git b/packages/bizsim-pack/src/client/surfaces/quickstart.mjs a/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+index 23b2557b..f64037e8 100644
+--- b/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/quickstart.mjs
+@@ -8,7 +8,6 @@ import { settingsEntry, useLocaleValue, useRunSettings } from '../settings.mjs';
+ import { cwdKey, onStoreReset, useCases, useProjection } from '../store.mjs';
+ import { fill, tr } from '../style.mjs';
+ import {
+-  canShowBlankIntake,
+   clearHeroLeadActive,
+   clearIntakeState,
+   intakeErrorKey,
+@@ -22,7 +21,6 @@ import {
+   subscribeHostDefaultPreset,
+   useIntakeState,
+ } from './intake-actions.mjs';
+-import { subscribeViewSessions } from './viewer-lock.mjs';
+ 
+ var dismissedBySession = {};
+ 
+@@ -181,9 +179,6 @@ export function QuickstartDock(props) {
+   var hookPreset = typeof props.useProjection === 'function'
+     ? props.useProjection('agentPreset')
+     : undefined;
+-  var hookWorkingDir = typeof props.useProjection === 'function'
+-    ? props.useProjection('workingDirectory')
+-    : undefined;
+ 
+   var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
+   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
+@@ -192,26 +187,11 @@ export function QuickstartDock(props) {
+   var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
+ 
+   React.useEffect(function () {
+-    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+-    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+-    return function () { unsubPreset(); unsubView(); };
++    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+   }, []);
+ 
+-  var hookComposerBlock = typeof props.useComposerBlock === 'function'
+-    ? props.useComposerBlock(function (s) { return s; })
+-    : undefined;
+-  var composerBlock = props.composerBlock !== undefined ? props.composerBlock : hookComposerBlock;
+-
+-  var allowIntake = canShowBlankIntake({
+-    sid: sid,
+-    propSession: props.session,
+-    hookSession: hookSession,
+-    hookWorkingDir: hookWorkingDir,
+-    cwd: cwd,
+-    view: view,
+-    composerBlock: composerBlock,
+-    t: t,
+-  });
++  var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
++  var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
+   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
+     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
+     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
+@@ -227,11 +207,16 @@ export function QuickstartDock(props) {
+   }
+ 
+   React.useEffect(function () {
+-    if (!allowIntake) return undefined;
++    if (!isBlank || hasBoundRun) return undefined;
+     var heroKey = sid || '__hero__';
+     setHeroLeadActive(heroKey, isLead);
+     return function () { clearHeroLeadActive(heroKey); };
+-  }, [allowIntake, sid, isLead]);
++  }, [isBlank, hasBoundRun, sid, isLead]);
++
++  var hookComposerBlock = typeof props.useComposerBlock === 'function'
++    ? props.useComposerBlock(function (s) { return s; })
++    : undefined;
++  var composerBlock = props.composerBlock !== undefined ? props.composerBlock : hookComposerBlock;
+ 
+   var dismissed = Boolean(sid && dismissedBySession[sid]);
+   var draft = props.input && typeof props.input.draft === 'string'
+@@ -248,14 +233,14 @@ export function QuickstartDock(props) {
+   var hasDraft = String(draft).trim() !== '';
+   var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === 'ready');
+   var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
+-  var showEmptyGuide = allowIntake && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
++  var showEmptyGuide = isBlank && !hasBoundRun && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+ 
+   React.useEffect(function () {
+     setQuickstartGuideActive(sid, showEmptyGuide);
+     return function () { setQuickstartGuideActive(sid, false); };
+   }, [sid, showEmptyGuide]);
+ 
+-  if (!allowIntake) return null;
++  if (!isBlank || hasBoundRun) return null;
+   if (dismissed && !intake && !isDefaultWs) return null;
+ 
+   var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === 'function');
+@@ -354,7 +339,6 @@ export function HeroOptionsEntry(props) {
+     ? props.useSessions(function (state) { return sid && state && state.byId ? state.byId[sid] : null; })
+     : null;
+   var hookPreset = props && typeof props.useProjection === 'function' ? props.useProjection('agentPreset') : undefined;
+-  var hookWorkingDir = props && typeof props.useProjection === 'function' ? props.useProjection('workingDirectory') : undefined;
+   var cwd = (hookSession && hookSession.cwd) || (props && props.session && props.session.cwd) || (props && props.cwd) || '';
+   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
+   var casesView = useCases(props && props.workspaces);
+@@ -362,20 +346,12 @@ export function HeroOptionsEntry(props) {
+   var runView = useRunSettings(cwd, locale);
+ 
+   React.useEffect(function () {
+-    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+-    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+-    return function () { unsubPreset(); unsubView(); };
++    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+   }, []);
+ 
+-  if (!canShowBlankIntake({
+-    sid: sid,
+-    propSession: props && props.session,
+-    hookSession: hookSession,
+-    hookWorkingDir: hookWorkingDir,
+-    cwd: cwd,
+-    view: view,
+-    t: t,
+-  })) return null;
++  var isBlank = Boolean((props && props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
++  var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
++  if (!isBlank || hasBoundRun) return null;
+ 
+   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
+     || (props && props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
+diff --git b/packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs a/packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
+index 1a64eb73..a7612596 100644
+--- b/packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
+@@ -12,20 +12,6 @@ export function markViewSession(sessionId, active) {
+   if (!sessionId) return;
+   if (active) viewSessions[sessionId] = true;
+   else delete viewSessions[sessionId];
+-  notifyComposerBlockSyncers();
+-}
+-
+-export function isViewSession(sessionId) {
+-  return Boolean(sessionId && viewSessions[sessionId]);
+-}
+-
+-export function subscribeViewSessions(fn) {
+-  if (typeof fn !== 'function') return function () {};
+-  composerBlockSyncers.push(fn);
+-  return function () {
+-    var idx = composerBlockSyncers.indexOf(fn);
+-    if (idx >= 0) composerBlockSyncers.splice(idx, 1);
+-  };
+ }
+ 
+ export function getViewSessionsMap() {
+diff --git b/packages/bizsim-pack/src/client/view-model.mjs a/packages/bizsim-pack/src/client/view-model.mjs
+index abf9baf9..56c2447e 100644
+--- b/packages/bizsim-pack/src/client/view-model.mjs
++++ a/packages/bizsim-pack/src/client/view-model.mjs
+@@ -62,7 +62,7 @@ export function deriveSessionMode(options) {
+   var cwd = opts.cwd !== undefined ? opts.cwd : (session ? session.cwd : '');
+   var isBlank = Boolean(session && session.blank === true);
+   var projection = opts.projection && typeof opts.projection === 'object' ? opts.projection : null;
+-  var hasProjectionRun = Boolean(projection && projection.run);
++  var hasProjectionRun = Boolean(projection && projection.run && !projection.error);
+   var isReadonly = Boolean(
+     opts.readonly
+     || (isBlank && (Boolean(opts.isViewed) || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun)),
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/surfaces/quickstart.mjs`
+- Fix change: `openspec/changes/fix-readonly-viewer-surface-isolation`
+- 单一守卫：`packages/bizsim-pack/src/client/surfaces/intake-actions.mjs`（`canShowBlankIntake` + `ImportFolderEntry`）
+- 同族扫面：`packages/bizsim-pack/src/client/surfaces/quickstart.mjs`（`QuickstartDock` + `HeroOptionsEntry`）
+- `packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs`（`isViewSession` + `subscribeViewSessions`）
 - `packages/bizsim-pack/src/client/view-model.mjs`
-- `tests/contracts/cockpit-intake-concierge.spec.mjs`
+- `packages/bizsim-pack/client/client.js`
+- `tests/contracts/dsh-whole-client.vitest.ts`

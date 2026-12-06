@@ -46,7 +46,7 @@ export var EN_INTAKE = {
   'ambient.readonlyTag': 'Historical Case · Read-Only',
   'ambient.readonlyHint': 'Browse the brief and process on the right, or start a new simulation.',
   'ambient.startNewSim': 'Start new simulation',
-  'ambient.openStudio': 'Decision studio',
+  'ambient.openStudio': 'Decision Desk',
   'studio.loadError': 'Detailed studio data could not be loaded right now; the brief below remains readable.',
   'studio.partialError': 'Some studio artifacts failed validation: ',
   'md.code.copy': 'Copy code',

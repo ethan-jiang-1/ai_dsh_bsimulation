@@ -435,9 +435,9 @@ test('CaseProgressDock renders read-only historical handoff banner with Start ne
     assert.ok(newBtn, 'blank historical viewer must offer Start new simulation');
     newBtn.props.onClick();
     assert.equal(startedNew, 1);
-    const studioBtn = btns.find((b) => /工作台|决策台/.test(textOf(b)));
-    assert.ok(studioBtn, 'readonly non-legacy blank viewer exposes Decision Studio entry');
-    studioBtn.props.onClick();
+    const briefBtn = btns.find((b) => /打开简报|Open brief/.test(textOf(b)));
+    assert.ok(briefBtn, 'readonly blank viewer exposes Open brief entry instead of sidebar studio');
+    briefBtn.props.onClick();
     assert.equal(openedBrief, 1);
     // Active-run step dots must NOT hijack the blank historical viewer
     assert.equal(findAll(blankViewer, (n) => n.props?.className === 'bsim-dock-steps').length, 0);

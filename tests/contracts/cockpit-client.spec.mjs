@@ -3521,7 +3521,7 @@ test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock 
     const hubReg = regs.find((r) => r.name === 'sidebar.right.pane.tab');
     assert.ok(dockReg && hubReg);
 
-    // 1. Blank viewer CaseProgressDock renders Studio entry opening section=decision.
+    // 1. Blank viewer CaseProgressDock renders Brief entry (never sidebar studio / section=decision).
     const dockWrapper = await settle(runtime, dockReg.component, {
       sessionId: 's-ro',
       session: { cwd: '/ws', blank: true },
@@ -3530,10 +3530,11 @@ test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock 
     });
     const dockEl = dockWrapper && typeof dockWrapper.type === 'function' ? dockWrapper : { type: dockReg.component, props: dockWrapper?.props };
     const dockTree = await settle(runtime, dockEl.type, dockEl.props);
-    const studioDockBtn = findNode(dockTree, (n) => typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('ambient.openStudio'));
-    assert.ok(studioDockBtn, 'readonly dock must expose ambient.openStudio button');
-    studioDockBtn.props.onClick();
-    assert.ok(openedTabs.some((t) => t.opts?.params?.section === 'decision'), 'clicking studio button opens section=decision');
+    const briefDockBtn = findNode(dockTree, (n) => typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('ambient.openBrief'));
+    assert.ok(briefDockBtn, 'readonly dock must expose ambient.openBrief button');
+    assert.equal(findNode(dockTree, (n) => JSON.stringify(n.kids || n.props?.children || '').includes('ambient.openStudio')), null, 'readonly dock must not expose sidebar studio button');
+    briefDockBtn.props.onClick();
+    assert.ok(openedTabs.some((t) => t.opts?.params?.section === 'brief'), 'clicking brief button opens section=brief');
 
     const findDeep = (node, pred) => {
       if (!node || typeof node !== 'object') return null;
@@ -3544,7 +3545,7 @@ test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock 
       if (pred(node)) return node;
       return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
     };
-    // 2. CockpitHub renders DecisionView directly on section=decision without hiding CaseProgressDock.
+    // 2. CockpitHub maps legacy section=decision back to Brief even on blank readonly viewers (never squeezes DecisionView into narrow sidebar).
     const hubWrapper = await settle(runtime, hubReg.component, {
       sessionId: 's-ro',
       useSessions,
@@ -3553,12 +3554,11 @@ test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock 
     const hubNode = findDeep(hubWrapper, (n) => n && n.type && n.type.name === 'CockpitHub') || hubWrapper;
     const hubTree = await settle(runtime, hubNode.type, hubNode.props);
     const dvNode = findDeep(hubTree, (n) => n && n.type && n.type.name === 'DecisionView');
-    assert.ok(dvNode, 'CockpitHub section=decision must mount DecisionView');
-    const dvTree = await settle(runtime, dvNode.type, dvNode.props);
-    const dvText = JSON.stringify(dvTree);
-    assert.match(dvText, /bsim-studio|SensitivityTornado|WhatIfLab|studio\.sensitivity|brief\.headline/, 'CockpitHub DecisionView renders full studio');
+    assert.equal(dvNode, null, 'CockpitHub section=decision must not mount DecisionView inside narrow sidebar');
+    const briefNode = findDeep(hubTree, (n) => n && n.type && n.type.name === 'Brief');
+    assert.ok(briefNode, 'CockpitHub maps legacy section=decision back to Brief');
     const dockAfter = await settle(runtime, dockEl.type, dockEl.props);
-    assert.ok(dockAfter, 'embedded CockpitHub DecisionView must not hide readonly CaseProgressDock');
+    assert.ok(dockAfter, 'readonly CaseProgressDock remains mounted');
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();

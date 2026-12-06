@@ -8,11 +8,10 @@ import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
 import { Brief } from './brief.mjs';
-import { DecisionView } from './decision-studio.mjs';
 import { ProcessTab } from './process.mjs';
 import { SettingsTab } from './settings.mjs';
 
-var HUB_SECTIONS = ['brief', 'decision', 'process', 'settings'];
+var HUB_SECTIONS = ['brief', 'process', 'settings'];
 var hubInstanceSeq = 0;
 
 export function normalizeHubSection(value) {
@@ -37,9 +36,8 @@ function readNavigation(props, tabInfo) {
 
 /**
  * Unified right-sidebar BizSim workbench keeping orthogonal primary tabs
- * (`Brief | Process`) while allowing `settings` (and blank readonly-viewer
- * `decision` where DSH hides main-canvas view tabs, BUG-549) only as explicit
- * secondary views with a one-click return bar.
+ * (`Brief | Process`) while allowing `settings` only as an explicit secondary
+ * view with a one-click return bar (legacy `decision` maps back to `brief`).
  */
 export function CockpitHub(props) {
   var t = props.t || function (key) { return key; };
@@ -54,7 +52,6 @@ export function CockpitHub(props) {
     })
     : undefined;
   var cwd = sessionInfo ? sessionInfo.cwd : undefined;
-  var isReadonlyViewer = Boolean((props.session && props.session.blank === true) || (sessionInfo && sessionInfo.blank === true));
   var proj = useProjection(cwdKey(props, cwd));
   var p = proj.data;
   var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
@@ -81,20 +78,15 @@ export function CockpitHub(props) {
     { value: 'process', label: tr(t, 'process.title'), id: uid + '-tab-process', panelId: uid + '-panel-process' },
   ];
 
-  // Active non-blank sessions expose DSH's wide main-canvas Decision tab; only
-  // blank readonly viewers (where DSH hides conversation view tabs) fall back
-  // to secondary embedded DecisionView.
-  var effectiveSection = section === 'decision' && !isReadonlyViewer ? 'brief' : section;
-  var isSecondary = effectiveSection === 'settings' || effectiveSection === 'decision';
-  var secondaryTitle = effectiveSection === 'decision' ? tr(t, 'view.decision') : tr(t, 'settings.title');
+  var effectiveSection = section === 'process' || section === 'settings' ? section : 'brief';
+  var isSecondary = effectiveSection === 'settings';
+  var secondaryTitle = tr(t, 'settings.title');
   var childProps = Object.assign({}, props, { embedded: true });
-  var activePanel = effectiveSection === 'decision'
-    ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd: cwd }))
-    : effectiveSection === 'process'
-      ? React.createElement(ProcessTab, childProps)
-      : effectiveSection === 'settings'
-        ? React.createElement(SettingsTab, childProps)
-        : React.createElement(Brief, childProps);
+  var activePanel = effectiveSection === 'process'
+    ? React.createElement(ProcessTab, childProps)
+    : effectiveSection === 'settings'
+      ? React.createElement(SettingsTab, childProps)
+      : React.createElement(Brief, childProps);
 
   return React.createElement(CockpitShell, {
     kind: 'cockpit',

@@ -1715,6 +1715,622 @@ function resetStore() {
 }
 
 //#endregion
+//#region packages/bizsim-pack/src/client/view-model.mjs
+var SESSION_MODES = Object.freeze([
+	"blank_intake",
+	"live_case",
+	"readonly_viewer",
+	"readonly_resumable_hitl"
+]);
+var SESSION_CAPABILITY_MATRIX = Object.freeze({
+	blank_intake: Object.freeze({
+		mode: "blank_intake",
+		readonly: false,
+		lockComposer: false,
+		canDraft: true,
+		canResumePendingHitl: false,
+		showIntakeStrip: true
+	}),
+	live_case: Object.freeze({
+		mode: "live_case",
+		readonly: false,
+		lockComposer: false,
+		canDraft: true,
+		canResumePendingHitl: false,
+		showIntakeStrip: false
+	}),
+	readonly_viewer: Object.freeze({
+		mode: "readonly_viewer",
+		readonly: true,
+		lockComposer: true,
+		canDraft: false,
+		canResumePendingHitl: false,
+		showIntakeStrip: false
+	}),
+	readonly_resumable_hitl: Object.freeze({
+		mode: "readonly_resumable_hitl",
+		readonly: true,
+		lockComposer: true,
+		canDraft: false,
+		canResumePendingHitl: true,
+		showIntakeStrip: false
+	})
+});
+function isRunBoundWorkingDir(workingDirectory, cwd) {
+	return typeof workingDirectory === "string" && workingDirectory !== "" && Boolean(cwd) && workingDirectory !== cwd;
+}
+function deriveSessionMode(options) {
+	var opts = options && typeof options === "object" ? options : {};
+	var session = opts.session && typeof opts.session === "object" ? opts.session : null;
+	var wd = opts.workingDirectory !== void 0 ? opts.workingDirectory : session && session.projectionValues ? session.projectionValues.workingDirectory : "";
+	var cwd = opts.cwd !== void 0 ? opts.cwd : session ? session.cwd : "";
+	var isBlank = Boolean(session && session.blank === true);
+	var projection = opts.projection && typeof opts.projection === "object" ? opts.projection : null;
+	var hasProjectionRun = Boolean(projection && projection.run);
+	if (Boolean(opts.readonly || isBlank && (Boolean(opts.isViewed) || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))) return hasResumablePendingHitl(projection) ? "readonly_resumable_hitl" : "readonly_viewer";
+	return isBlank ? "blank_intake" : "live_case";
+}
+function sessionCapabilities(mode) {
+	if (typeof mode === "string" && Object.prototype.hasOwnProperty.call(SESSION_CAPABILITY_MATRIX, mode)) return SESSION_CAPABILITY_MATRIX[mode];
+	return SESSION_CAPABILITY_MATRIX.readonly_viewer;
+}
+function normalizeErrors(list) {
+	return Array.isArray(list) ? list.filter(Boolean) : [];
+}
+function resolveStatus(opts, viewState, proj, readinessState) {
+	if (opts.missingWorkspace) return "no-workspace";
+	if (opts.view && opts.view.loading && !proj) return "loading";
+	if (viewState.kind === "run-set") return "run-set";
+	if (viewState.kind === "no-case") return "no-case";
+	if (!proj) return "error";
+	if (proj.legacy) return "legacy";
+	if (!proj.readiness || readinessState === "not_ready") return "not_ready";
+	return "ready";
+}
+function deriveCaseViewModel(options) {
+	var opts = options && typeof options === "object" ? options : {};
+	var view = opts.view || null;
+	var proj = opts.p || opts.projection || view && view.data || null;
+	var processDetail = opts.processDetail || opts.d || null;
+	var studioDetail = opts.studioDetail || opts.studio || null;
+	var viewState = view ? projectionState(view) : {
+		kind: "ok",
+		workspace: null
+	};
+	var readinessState = proj && proj.readiness && proj.readiness.state ? proj.readiness.state : "not_ready";
+	var status = resolveStatus(opts, viewState, proj, readinessState);
+	var mode = deriveSessionMode({
+		session: opts.session,
+		isViewed: opts.isViewed,
+		workingDirectory: opts.workingDirectory,
+		cwd: opts.cwd,
+		projection: proj,
+		readonly: opts.readonly
+	});
+	var capabilities = sessionCapabilities(mode);
+	var legacy = Boolean(proj && proj.legacy);
+	var hasReadiness = Boolean(proj && proj.readiness && proj.readiness.state);
+	var canShowRecommendation = Boolean(proj && !proj.legacy && (hasReadiness ? readinessState === "ready" || readinessState === "ready_with_gaps" : Boolean(opts.allowImplicitReadiness)));
+	var call = proj && proj.brief && proj.brief.call ? proj.brief.call : null;
+	var recommendation = canShowRecommendation && call && call.recommendation ? call.recommendation : null;
+	var confidence = canShowRecommendation && call && call.confidence ? call.confidence : null;
+	var pendingHitl = proj && proj.ask && proj.ask.hitl && proj.ask.hitl.type ? proj.ask.hitl : null;
+	var hasResumableHitl = hasResumablePendingHitl(proj);
+	var ask = askWithRecorded(proj && proj.brief || {}, proj || {});
+	var pendingAsk = pendingHitl && pendingHitl.type !== "blocked" ? askWithRecorded({}, proj || {}) : null;
+	var conditions = (processDetail && Array.isArray(processDetail.conditions) && processDetail.conditions.length ? processDetail.conditions : proj && proj.process && Array.isArray(proj.process.conditions) ? proj.process.conditions : []).filter(Boolean);
+	var projErrors = normalizeErrors(proj && proj.errors);
+	var procErrors = normalizeErrors(processDetail && processDetail.errors);
+	var studioErrors = normalizeErrors(studioDetail && studioDetail.errors);
+	return {
+		mode,
+		capabilities,
+		status,
+		viewKind: viewState.kind,
+		workspace: viewState.workspace || null,
+		readinessState,
+		legacy,
+		canShowRecommendation,
+		recommendation,
+		confidence,
+		pendingHitl,
+		hasResumableHitl,
+		ask,
+		pendingAsk,
+		conditions,
+		errors: {
+			projection: projErrors,
+			process: procErrors,
+			studio: studioErrors,
+			studioLoad: Boolean(opts.studioError)
+		},
+		degraded: projErrors.length > 0,
+		runPath: proj && proj.run ? proj.run.path : null,
+		finalExists: Boolean(proj && proj.final && proj.final.exists === true),
+		canDraftInComposer: Boolean(capabilities.canDraft && opts.inputActions && typeof opts.inputActions.setDraft === "function"),
+		canResumeInChat: Boolean(capabilities.canResumePendingHitl && typeof opts.onResumePendingCase === "function"),
+		shouldAutoOpen: Boolean(proj && !(view && view.failure) && (readinessState === "ready" || readinessState === "ready_with_gaps" || Boolean(pendingHitl)))
+	};
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/viewer-tabs.mjs
+var STORAGE_KEY = "bizsim.activeViewers.v1";
+var VIEWER_TTL_MS = 480 * 60 * 1e3;
+var TAB_ID = "tab-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+var currentTabSessionId = "";
+function withTabStorage(fn, fallback) {
+	try {
+		var storage = typeof globalThis !== "undefined" ? globalThis.localStorage : null;
+		if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") return fallback;
+		return fn(storage);
+	} catch (_error) {
+		return fallback;
+	}
+}
+function readTabMap(storage) {
+	var raw = storage.getItem(STORAGE_KEY);
+	if (!raw) return {};
+	var parsed = JSON.parse(raw);
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+	var now = Date.now();
+	var out = {};
+	var keys = Object.keys(parsed);
+	for (var i = 0; i < keys.length; i += 1) {
+		var k = keys[i];
+		var entry = parsed[k];
+		if (entry && typeof entry.sessionId === "string" && entry.sessionId !== "" && typeof entry.ts === "number" && now - entry.ts < VIEWER_TTL_MS) out[k] = entry;
+	}
+	return out;
+}
+function setTabActiveViewer(sessionId) {
+	currentTabSessionId = typeof sessionId === "string" ? sessionId : "";
+	return withTabStorage(function(storage) {
+		var map = readTabMap(storage);
+		if (currentTabSessionId) map[TAB_ID] = {
+			sessionId: currentTabSessionId,
+			ts: Date.now()
+		};
+		else delete map[TAB_ID];
+		if (Object.keys(map).length === 0 && typeof storage.removeItem === "function") storage.removeItem(STORAGE_KEY);
+		else storage.setItem(STORAGE_KEY, JSON.stringify(map));
+		return true;
+	}, false);
+}
+function currentTabViewer() {
+	return currentTabSessionId;
+}
+function otherTabActiveSessions() {
+	return withTabStorage(function(storage) {
+		var map = readTabMap(storage);
+		var active = {};
+		var keys = Object.keys(map);
+		for (var i = 0; i < keys.length; i += 1) {
+			var k = keys[i];
+			if (k !== TAB_ID && map[k] && map[k].sessionId) active[map[k].sessionId] = true;
+		}
+		return active;
+	}, {});
+}
+function trackTabMainView(ctx) {
+	var sessions = ctx && (ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0));
+	var list = sessions && sessions.list;
+	var sawMainViewRetain = false;
+	var syncFromSnapshot = function() {
+		if (!list || typeof list.getSnapshot !== "function") return;
+		var snap = list.getSnapshot();
+		var byId = snap && snap.byId;
+		if (!byId) return;
+		var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+		var activeId = "";
+		for (var i = 0; i < ids.length; i += 1) {
+			var s = byId[ids[i]];
+			if (s && s.retainedBy && s.retainedBy.mainView > 0) {
+				activeId = s.id || ids[i];
+				break;
+			}
+		}
+		if (activeId) {
+			sawMainViewRetain = true;
+			setTabActiveViewer(activeId);
+		} else if (sawMainViewRetain) {
+			sawMainViewRetain = false;
+			setTabActiveViewer("");
+		}
+	};
+	syncFromSnapshot();
+	var unsub = list && typeof list.subscribe === "function" ? list.subscribe(syncFromSnapshot) : null;
+	var win = typeof globalThis !== "undefined" && globalThis.window ? globalThis.window : null;
+	var clear = function() {
+		sawMainViewRetain = false;
+		setTabActiveViewer("");
+	};
+	if (win && typeof win.addEventListener === "function") {
+		win.addEventListener("pagehide", clear);
+		win.addEventListener("beforeunload", clear);
+	}
+	return function() {
+		if (typeof unsub === "function") unsub();
+		if (win && typeof win.removeEventListener === "function") {
+			win.removeEventListener("pagehide", clear);
+			win.removeEventListener("beforeunload", clear);
+		}
+		clear();
+	};
+}
+/**
+* Select blank workspace viewer candidates while sparing sessions retained in
+* other tabs or external mainView mounts.
+*/
+function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers, viewSessions, selfViewerId) {
+	try {
+		if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return {
+			candidates: [],
+			activeSessions: []
+		};
+		var snapshot = sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+		if (!snapshot || !snapshot.byId) return {
+			candidates: [],
+			activeSessions: []
+		};
+		var otherActive = otherTabActiveSessions();
+		var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
+		var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+		var matches = [];
+		var rest = [];
+		for (var i = 0; i < ids.length; i += 1) {
+			var id = ids[i];
+			if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0 || otherActive[id]) continue;
+			var summary = snapshot.byId[id];
+			if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
+			var isSelfViewer = Boolean(viewSessions && viewSessions[id] || selfViewerId && id === selfViewerId);
+			if (summary.retainedBy && summary.retainedBy.mainView > 0 && !isSelfViewer) continue;
+			var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
+			var boundElsewhere = typeof workingDirectory === "string" && workingDirectory !== "" && workingDirectory !== workspacePath;
+			if (onlyViewers && !isSelfViewer && !boundElsewhere) continue;
+			if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
+			else rest.push(id);
+		}
+		return {
+			candidates: matches.concat(rest).slice(0, 200),
+			activeSessions: Object.keys(otherActive)
+		};
+	} catch (_error) {
+		return {
+			candidates: [],
+			activeSessions: []
+		};
+	}
+}
+
+//#endregion
+//#region packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
+var viewSessions = {};
+var composerBlockSyncers = [];
+function markViewSession(sessionId, active) {
+	if (!sessionId) return;
+	if (active) viewSessions[sessionId] = true;
+	else delete viewSessions[sessionId];
+	notifyComposerBlockSyncers();
+}
+function isViewSession(sessionId) {
+	return Boolean(sessionId && viewSessions[sessionId]);
+}
+function subscribeViewSessions(fn) {
+	if (typeof fn !== "function") return function() {};
+	composerBlockSyncers.push(fn);
+	return function() {
+		var idx = composerBlockSyncers.indexOf(fn);
+		if (idx >= 0) composerBlockSyncers.splice(idx, 1);
+	};
+}
+function getViewSessionsMap() {
+	return viewSessions;
+}
+function notifyComposerBlockSyncers() {
+	composerBlockSyncers.slice().forEach(function(fn) {
+		try {
+			fn();
+		} catch (_err) {}
+	});
+}
+onStoreReset(function() {
+	viewSessions = {};
+	setTabActiveViewer("");
+	notifyComposerBlockSyncers();
+});
+function postSessionEnter(body) {
+	return fetch("/bizsim/session/enter", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+		cache: "no-store"
+	});
+}
+function syncRetiredSessions(workspaces, retired) {
+	var list = Array.isArray(retired) ? retired : [];
+	if (list.length === 0) return Promise.resolve();
+	for (var idx = 0; idx < list.length; idx += 1) delete viewSessions[list[idx]];
+	notifyComposerBlockSyncers();
+	if (!workspaces || typeof workspaces.archiveSession !== "function") return Promise.resolve();
+	return Promise.all(list.map(function(id) {
+		try {
+			return Promise.resolve(workspaces.archiveSession(id)).catch(function(error) {
+				console.warn("bizsim: retired viewer archive sync failed", error);
+			});
+		} catch (error) {
+			console.warn("bizsim: retired viewer archive sync failed", error);
+			return Promise.resolve();
+		}
+	})).then(function() {});
+}
+function resolveTargetWorkspace(ctx, workspaceId) {
+	var workspaces = ctx && (ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0));
+	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
+	var items = listed && Array.isArray(listed.items) ? listed.items : [];
+	if (!items.length) return {
+		listed,
+		workspace: null
+	};
+	var match = workspaceId ? items.find(function(item) {
+		return item && (item.workspaceId === workspaceId || item.id === workspaceId);
+	}) : null;
+	if (match) return {
+		listed,
+		workspace: match
+	};
+	var sessions = ctx && (ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0));
+	var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+	var byId = snap && snap.byId ? snap.byId : {};
+	var selfViewer = currentTabViewer();
+	var activeSession = selfViewer && byId[selfViewer] || null;
+	if (!activeSession) {
+		var keys = Object.keys(byId);
+		for (var i = 0; i < keys.length; i += 1) if (byId[keys[i]] && byId[keys[i]].retainedBy && byId[keys[i]].retainedBy.mainView > 0) {
+			activeSession = byId[keys[i]];
+			break;
+		}
+	}
+	if (activeSession && activeSession.cwd) {
+		var byCwd = items.find(function(item) {
+			return item && item.path && (activeSession.cwd === item.path || activeSession.cwd.indexOf(item.path + "/") === 0);
+		});
+		if (byCwd) return {
+			listed,
+			workspace: byCwd
+		};
+	}
+	return {
+		listed,
+		workspace: items[0] || null
+	};
+}
+function resetLandedSessionIfNeeded(ctx, sessionId, workspacePath) {
+	if (!ctx || !sessionId || !workspacePath || typeof fetch !== "function") return Promise.resolve();
+	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
+	var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
+	var summary = snap && snap.byId ? snap.byId[sessionId] : null;
+	if (summary && summary.blank === false) return Promise.resolve();
+	var wd = summary && summary.projectionValues ? summary.projectionValues.workingDirectory : "";
+	if (!(typeof wd === "string" && wd !== "" && wd !== workspacePath) && !viewSessions[sessionId]) return Promise.resolve();
+	delete viewSessions[sessionId];
+	notifyComposerBlockSyncers();
+	return postSessionEnter({
+		sessionId,
+		mode: "reset",
+		workspace: workspacePath
+	}).then(function(response) {
+		if (response.ok && sessions && typeof sessions.refreshProjections === "function") return Promise.resolve(sessions.refreshProjections(sessionId)).catch(function() {});
+	}, function() {});
+}
+function retireWorkspaceViewers(ctx, workspaceId, capturedViewer) {
+	var selfViewer = typeof capturedViewer === "string" && capturedViewer !== "" ? capturedViewer : currentTabViewer();
+	setTabActiveViewer("");
+	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
+	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
+	var resolved = resolveTargetWorkspace(ctx, workspaceId);
+	var listed = resolved.listed;
+	var workspace = resolved.workspace;
+	if (!workspace || !workspace.path || !sessions) return Promise.resolve();
+	var selection = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true, viewSessions, selfViewer);
+	if (selection.candidates.length === 0 || typeof fetch !== "function") return Promise.resolve();
+	var payload = {
+		mode: "retire",
+		workspace: workspace.path,
+		candidates: selection.candidates
+	};
+	if (selection.activeSessions.length > 0) payload.activeSessions = selection.activeSessions;
+	return postSessionEnter(payload).then(function(response) {
+		if (!response.ok) return void 0;
+		return response.json().then(function(body) {
+			return syncRetiredSessions(workspaces, body && body.retired);
+		}, function() {});
+	}, function() {});
+}
+function wrapUiWorkspace(ctx, uiWorkspace) {
+	if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== "function") return function() {};
+	var state = uiWorkspace.__bizsimViewerGuard;
+	if (state && typeof state === "object" && state.active) return function() {};
+	var untrack = trackTabMainView(ctx);
+	if (state && typeof state === "object") {
+		state.active = true;
+		state.ctx = ctx;
+		return function() {
+			untrack();
+			if (uiWorkspace.__bizsimViewerGuard !== state) return;
+			state.active = false;
+			state.ctx = null;
+		};
+	}
+	var hadOwn = Object.prototype.hasOwnProperty.call(uiWorkspace, "openWorkspace");
+	var originalOpenWorkspace = uiWorkspace.openWorkspace;
+	state = {
+		active: true,
+		ctx
+	};
+	var wrappedOpenWorkspace = function(workspaceId, beforeOpen, options) {
+		if (!state.active || !state.ctx) return originalOpenWorkspace.call(uiWorkspace, workspaceId, beforeOpen, options);
+		var activeCtx = state.ctx;
+		var selfViewer = currentTabViewer();
+		var target = resolveTargetWorkspace(activeCtx, workspaceId);
+		var wsId = workspaceId || target.workspace && (target.workspace.workspaceId || target.workspace.id);
+		var wsPath = target.workspace && target.workspace.path ? target.workspace.path : "";
+		var resetTask = Promise.resolve();
+		var wrappedBeforeOpen = function(landedId) {
+			if (typeof beforeOpen === "function") beforeOpen(landedId);
+			if (landedId && wsPath) resetTask = resetLandedSessionIfNeeded(activeCtx, landedId, wsPath);
+		};
+		return retireWorkspaceViewers(activeCtx, wsId, selfViewer).catch(function(error) {
+			console.warn("bizsim: viewer retire before new session failed", error);
+		}).then(function() {
+			return originalOpenWorkspace.call(uiWorkspace, wsId, wrappedBeforeOpen, options);
+		}).then(function(res) {
+			return Promise.resolve(resetTask).then(function() {
+				return res;
+			});
+		});
+	};
+	uiWorkspace.openWorkspace = wrappedOpenWorkspace;
+	uiWorkspace.__bizsimViewerGuard = state;
+	return function() {
+		untrack();
+		if (uiWorkspace.__bizsimViewerGuard !== state) return;
+		state.active = false;
+		state.ctx = null;
+		if (!hadOwn) {
+			delete uiWorkspace.openWorkspace;
+			delete uiWorkspace.__bizsimViewerGuard;
+		} else if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
+			uiWorkspace.openWorkspace = originalOpenWorkspace;
+			delete uiWorkspace.__bizsimViewerGuard;
+		}
+	};
+}
+function installViewerReuseGuard(ctx) {
+	var direct = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
+	if (direct && typeof direct.openWorkspace === "function") return wrapUiWorkspace(ctx, direct);
+	if (typeof ctx.inject !== "function") return function() {};
+	var restore = null;
+	ctx.inject(["uiWorkspace"], function(scope) {
+		var target = scope ? typeof scope.get === "function" ? scope.get("uiWorkspace") : scope.uiWorkspace : void 0;
+		if (!target || typeof target.openWorkspace !== "function") return;
+		if (scope && typeof scope.effect === "function") scope.effect(function() {
+			return wrapUiWorkspace(ctx, target);
+		}, "bizsim: viewer reuse guard");
+		else restore = wrapUiWorkspace(ctx, target);
+	});
+	return function() {
+		if (typeof restore === "function") restore();
+		restore = null;
+	};
+}
+/**
+* Lock DSH's native composer on any readonly viewer session (`blank === true` and
+* viewed/bound to a case working directory) via `conversation.blocks`, and
+* release the lock once the session turns non-blank, resets, or unmounts.
+*/
+function installReadOnlyViewerComposerLock(ctx, t) {
+	var bindBlocks = function(scope) {
+		var conv = scope && (typeof scope.get === "function" ? scope.get("conversation") : scope.conversation);
+		var blocks = conv && conv.blocks;
+		if (!blocks || typeof blocks.set !== "function") return function() {};
+		var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
+		var list = sessions && sessions.list;
+		var blockedByUs = {};
+		var sync = function() {
+			var snap = list && typeof list.getSnapshot === "function" ? list.getSnapshot() : null;
+			var byId = snap && snap.byId ? snap.byId : {};
+			var ids = snap && Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+			var shouldBlock = {};
+			for (var i = 0; i < ids.length; i += 1) {
+				var id = ids[i];
+				var summary = byId[id];
+				if (!summary || summary.blank !== true || summary.archived) continue;
+				if (sessionCapabilities(deriveSessionMode({
+					session: summary,
+					isViewed: Boolean(viewSessions[id])
+				})).lockComposer) shouldBlock[id] = true;
+			}
+			Object.keys(blockedByUs).forEach(function(id) {
+				if (!shouldBlock[id]) {
+					delete blockedByUs[id];
+					blocks.set(id, void 0);
+				}
+			});
+			Object.keys(shouldBlock).forEach(function(id) {
+				blockedByUs[id] = true;
+				blocks.set(id, { reason: tr(t, "viewer.composerBlocked") });
+			});
+		};
+		sync();
+		var unsub = list && typeof list.subscribe === "function" ? list.subscribe(sync) : null;
+		composerBlockSyncers.push(sync);
+		return function() {
+			var idx = composerBlockSyncers.indexOf(sync);
+			if (idx >= 0) composerBlockSyncers.splice(idx, 1);
+			if (typeof unsub === "function") unsub();
+			Object.keys(blockedByUs).forEach(function(id) {
+				blocks.set(id, void 0);
+			});
+			blockedByUs = {};
+		};
+	};
+	var direct = typeof ctx.get === "function" ? ctx.get("conversation") : ctx.conversation;
+	if (direct && direct.blocks && typeof direct.blocks.set === "function") return bindBlocks(ctx);
+	if (typeof ctx.inject !== "function") return function() {};
+	var disposeInner = null;
+	ctx.inject(["conversation"], function(scope) {
+		if (scope && typeof scope.effect === "function") scope.effect(function() {
+			return bindBlocks(scope);
+		}, "bizsim: viewer composer lock");
+		else disposeInner = bindBlocks(scope);
+	});
+	return function() {
+		if (typeof disposeInner === "function") disposeInner();
+		disposeInner = null;
+	};
+}
+/**
+* Open a fresh Lead session on the owning project workspace pre-filled (never
+* auto-sent) with a localized prompt referencing the case path and pending HITL
+* when the original linked session is dead/absent from the read-only viewer.
+*/
+function resumePendingCaseInChat(ctx, runPath, hitl, t) {
+	var translate = typeof t === "function" ? t : function(k) {
+		return k;
+	};
+	var workspaces = ctx && (ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0));
+	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
+	var wsMatch = (listed && Array.isArray(listed.items) ? listed.items : []).find(function(item) {
+		return item && item.path && typeof runPath === "string" && runPath.indexOf(item.path + "/") === 0;
+	}) || resolveTargetWorkspace(ctx).workspace;
+	var wsId = wsMatch && (wsMatch.workspaceId || wsMatch.id);
+	if (!wsId) return Promise.reject(new Error(tr(translate, "cases.noService")));
+	var slug = typeof runPath === "string" ? runPath.split("/").filter(Boolean).pop() || runPath : "case";
+	var hitlType = hitl && hitl.type ? hitl.type : "human_review";
+	var question = hitl && hitl.question ? String(hitl.question) : "";
+	var draft = fill(tr(translate, "viewer.resumePendingDraft"), {
+		caseName: slug,
+		runPath: String(runPath || slug),
+		hitlType,
+		question
+	});
+	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
+	if (uiWorkspace && typeof uiWorkspace.startSession === "function") return Promise.resolve(uiWorkspace.startSession(wsId, {
+		agentPreset: "lead",
+		prompt: draft,
+		whenDraftExists: "replace"
+	}));
+	if (uiWorkspace && typeof uiWorkspace.openWorkspace === "function") {
+		var inputActions = ctx && (typeof ctx.get === "function" ? ctx.get("inputActions") : ctx.inputActions);
+		return Promise.resolve(uiWorkspace.openWorkspace(wsId, function(sid) {
+			if (inputActions && typeof inputActions.insertText === "function") inputActions.insertText(sid, draft);
+		}, { agentPreset: "lead" }));
+	}
+	return Promise.reject(new Error(tr(translate, "cases.noService")));
+}
+
+//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/intake-actions.mjs
 var intakeBySession = {};
 var intakeListeners = [];
@@ -2095,6 +2711,22 @@ function importFolderForSession(opts) {
 		};
 	});
 }
+/** Single-owner guard for blank-intake surfaces (`QuickstartDock`, `HeroOptionsEntry`, `ImportFolderEntry`). */
+function canShowBlankIntake(opts) {
+	var propSession = opts.propSession;
+	var hookSession = opts.hookSession;
+	if (!Boolean(propSession && propSession.blank === true || hookSession && hookSession.blank === true)) return false;
+	var wd = hookSession && hookSession.projectionValues && hookSession.projectionValues.workingDirectory || propSession && propSession.projectionValues && propSession.projectionValues.workingDirectory || (typeof opts.hookWorkingDir === "string" ? opts.hookWorkingDir : "");
+	var readonlyLocked = Boolean(opts.composerBlock && opts.t && opts.composerBlock.reason === tr(opts.t, "viewer.composerBlocked"));
+	return sessionCapabilities(deriveSessionMode({
+		session: { blank: true },
+		isViewed: isViewSession(opts.sid),
+		workingDirectory: wd,
+		cwd: opts.cwd,
+		projection: opts.view && opts.view.data ? opts.view.data : null,
+		readonly: readonlyLocked
+	})).showIntakeStrip;
+}
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
 function ImportFolderEntry(props) {
 	var t = props.t || function(k) {
@@ -2106,6 +2738,7 @@ function ImportFolderEntry(props) {
 		return sid && state && state.byId ? state.byId[sid] : null;
 	}) : null;
 	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var hookWorkingDir = typeof props.useProjection === "function" ? props.useProjection("workingDirectory") : void 0;
 	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
 	var view = useProjection(cwdKey({
 		sessionId: sid,
@@ -2113,14 +2746,30 @@ function ImportFolderEntry(props) {
 	}, cwd));
 	var intake = useIntakeState(sid);
 	React.useEffect(function() {
-		return subscribeHostDefaultPreset(function() {
+		var unsubPreset = subscribeHostDefaultPreset(function() {
 			setTick(function(v) {
 				return v + 1;
 			});
 		});
+		var unsubView = subscribeViewSessions(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+		return function() {
+			unsubPreset();
+			unsubView();
+		};
 	}, []);
-	if (!Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true) || isQuickstartGuideActive(sid)) return null;
-	if (view && view.data && view.data.run && !view.data.error) return null;
+	if (!canShowBlankIntake({
+		sid,
+		propSession: props.session,
+		hookSession,
+		hookWorkingDir,
+		cwd,
+		view,
+		t
+	}) || isQuickstartGuideActive(sid)) return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	if (typeof preset === "string" && preset) {
 		if (preset !== "lead") return null;
@@ -3134,6 +3783,7 @@ function QuickstartDock(props) {
 		return state && Array.isArray(state.attachments) ? state.attachments : null;
 	}) : null;
 	var hookPreset = typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var hookWorkingDir = typeof props.useProjection === "function" ? props.useProjection("workingDirectory") : void 0;
 	var cwd = hookSession && hookSession.cwd || props.session && props.session.cwd || props.cwd || "";
 	var view = useProjection(cwdKey({
 		sessionId: sid,
@@ -3143,14 +3793,35 @@ function QuickstartDock(props) {
 	var isDefaultWs = isDshDefaultWorkspacePath(cwd);
 	var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 	React.useEffect(function() {
-		return subscribeHostDefaultPreset(function() {
+		var unsubPreset = subscribeHostDefaultPreset(function() {
 			setTick(function(v) {
 				return v + 1;
 			});
 		});
+		var unsubView = subscribeViewSessions(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+		return function() {
+			unsubPreset();
+			unsubView();
+		};
 	}, []);
-	var isBlank = Boolean(props.session && props.session.blank === true || hookSession && hookSession.blank === true);
-	var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
+	var hookComposerBlock = typeof props.useComposerBlock === "function" ? props.useComposerBlock(function(s) {
+		return s;
+	}) : void 0;
+	var composerBlock = props.composerBlock !== void 0 ? props.composerBlock : hookComposerBlock;
+	var allowIntake = canShowBlankIntake({
+		sid,
+		propSession: props.session,
+		hookSession,
+		hookWorkingDir,
+		cwd,
+		view,
+		composerBlock,
+		t
+	});
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	var isLead = false;
 	if (typeof preset === "string" && preset) isLead = preset === "lead";
@@ -3159,22 +3830,17 @@ function QuickstartDock(props) {
 		isLead = (props.hostDefaultPreset !== void 0 ? props.hostDefaultPreset : readHostDefaultPreset(remote)) === "lead";
 	}
 	React.useEffect(function() {
-		if (!isBlank || hasBoundRun) return void 0;
+		if (!allowIntake) return void 0;
 		var heroKey = sid || "__hero__";
 		setHeroLeadActive(heroKey, isLead);
 		return function() {
 			clearHeroLeadActive(heroKey);
 		};
 	}, [
-		isBlank,
-		hasBoundRun,
+		allowIntake,
 		sid,
 		isLead
 	]);
-	var hookComposerBlock = typeof props.useComposerBlock === "function" ? props.useComposerBlock(function(s) {
-		return s;
-	}) : void 0;
-	var composerBlock = props.composerBlock !== void 0 ? props.composerBlock : hookComposerBlock;
 	var dismissed = Boolean(sid && dismissedBySession[sid]);
 	var draft = props.input && typeof props.input.draft === "string" ? props.input.draft : typeof hookDraft === "string" ? hookDraft : "";
 	var resolvedAttachments = null;
@@ -3184,14 +3850,14 @@ function QuickstartDock(props) {
 	var hasDraft = String(draft).trim() !== "";
 	var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === "ready");
 	var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === "function");
-	var showEmptyGuide = isBlank && !hasBoundRun && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+	var showEmptyGuide = allowIntake && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
 	React.useEffect(function() {
 		setQuickstartGuideActive(sid, showEmptyGuide);
 		return function() {
 			setQuickstartGuideActive(sid, false);
 		};
 	}, [sid, showEmptyGuide]);
-	if (!isBlank || hasBoundRun) return null;
+	if (!allowIntake) return null;
 	if (dismissed && !intake && !isDefaultWs) return null;
 	var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === "function");
 	var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === "error");
@@ -3267,6 +3933,7 @@ function HeroOptionsEntry(props) {
 		return sid && state && state.byId ? state.byId[sid] : null;
 	}) : null;
 	var hookPreset = props && typeof props.useProjection === "function" ? props.useProjection("agentPreset") : void 0;
+	var hookWorkingDir = props && typeof props.useProjection === "function" ? props.useProjection("workingDirectory") : void 0;
 	var cwd = hookSession && hookSession.cwd || props && props.session && props.session.cwd || props && props.cwd || "";
 	var view = useProjection(cwdKey({
 		sessionId: sid,
@@ -3275,15 +3942,30 @@ function HeroOptionsEntry(props) {
 	var casesView = useCases(props && props.workspaces);
 	var runView = useRunSettings(cwd, useLocaleValue(props && props.locale, props && props.localeSubscribe));
 	React.useEffect(function() {
-		return subscribeHostDefaultPreset(function() {
+		var unsubPreset = subscribeHostDefaultPreset(function() {
 			setTick(function(v) {
 				return v + 1;
 			});
 		});
+		var unsubView = subscribeViewSessions(function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		});
+		return function() {
+			unsubPreset();
+			unsubView();
+		};
 	}, []);
-	var isBlank = Boolean(props && props.session && props.session.blank === true || hookSession && hookSession.blank === true);
-	var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
-	if (!isBlank || hasBoundRun) return null;
+	if (!canShowBlankIntake({
+		sid,
+		propSession: props && props.session,
+		hookSession,
+		hookWorkingDir,
+		cwd,
+		view,
+		t
+	})) return null;
 	var preset = hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset || props && props.session && props.session.projectionValues && props.session.projectionValues.agentPreset || (typeof hookPreset === "string" && hookPreset ? hookPreset : void 0);
 	var remote = props && props.remote || (props && typeof props.resolveRemote === "function" ? props.resolveRemote() : null);
 	if (!(typeof preset === "string" && preset ? preset === "lead" : readHostDefaultPreset(remote) === "lead")) return null;
@@ -3835,610 +4517,6 @@ function groupCases(cases, currentCwd) {
 }
 
 //#endregion
-//#region packages/bizsim-pack/src/client/viewer-tabs.mjs
-var STORAGE_KEY = "bizsim.activeViewers.v1";
-var VIEWER_TTL_MS = 480 * 60 * 1e3;
-var TAB_ID = "tab-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
-var currentTabSessionId = "";
-function withTabStorage(fn, fallback) {
-	try {
-		var storage = typeof globalThis !== "undefined" ? globalThis.localStorage : null;
-		if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") return fallback;
-		return fn(storage);
-	} catch (_error) {
-		return fallback;
-	}
-}
-function readTabMap(storage) {
-	var raw = storage.getItem(STORAGE_KEY);
-	if (!raw) return {};
-	var parsed = JSON.parse(raw);
-	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-	var now = Date.now();
-	var out = {};
-	var keys = Object.keys(parsed);
-	for (var i = 0; i < keys.length; i += 1) {
-		var k = keys[i];
-		var entry = parsed[k];
-		if (entry && typeof entry.sessionId === "string" && entry.sessionId !== "" && typeof entry.ts === "number" && now - entry.ts < VIEWER_TTL_MS) out[k] = entry;
-	}
-	return out;
-}
-function setTabActiveViewer(sessionId) {
-	currentTabSessionId = typeof sessionId === "string" ? sessionId : "";
-	return withTabStorage(function(storage) {
-		var map = readTabMap(storage);
-		if (currentTabSessionId) map[TAB_ID] = {
-			sessionId: currentTabSessionId,
-			ts: Date.now()
-		};
-		else delete map[TAB_ID];
-		if (Object.keys(map).length === 0 && typeof storage.removeItem === "function") storage.removeItem(STORAGE_KEY);
-		else storage.setItem(STORAGE_KEY, JSON.stringify(map));
-		return true;
-	}, false);
-}
-function currentTabViewer() {
-	return currentTabSessionId;
-}
-function otherTabActiveSessions() {
-	return withTabStorage(function(storage) {
-		var map = readTabMap(storage);
-		var active = {};
-		var keys = Object.keys(map);
-		for (var i = 0; i < keys.length; i += 1) {
-			var k = keys[i];
-			if (k !== TAB_ID && map[k] && map[k].sessionId) active[map[k].sessionId] = true;
-		}
-		return active;
-	}, {});
-}
-function trackTabMainView(ctx) {
-	var sessions = ctx && (ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0));
-	var list = sessions && sessions.list;
-	var sawMainViewRetain = false;
-	var syncFromSnapshot = function() {
-		if (!list || typeof list.getSnapshot !== "function") return;
-		var snap = list.getSnapshot();
-		var byId = snap && snap.byId;
-		if (!byId) return;
-		var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
-		var activeId = "";
-		for (var i = 0; i < ids.length; i += 1) {
-			var s = byId[ids[i]];
-			if (s && s.retainedBy && s.retainedBy.mainView > 0) {
-				activeId = s.id || ids[i];
-				break;
-			}
-		}
-		if (activeId) {
-			sawMainViewRetain = true;
-			setTabActiveViewer(activeId);
-		} else if (sawMainViewRetain) {
-			sawMainViewRetain = false;
-			setTabActiveViewer("");
-		}
-	};
-	syncFromSnapshot();
-	var unsub = list && typeof list.subscribe === "function" ? list.subscribe(syncFromSnapshot) : null;
-	var win = typeof globalThis !== "undefined" && globalThis.window ? globalThis.window : null;
-	var clear = function() {
-		sawMainViewRetain = false;
-		setTabActiveViewer("");
-	};
-	if (win && typeof win.addEventListener === "function") {
-		win.addEventListener("pagehide", clear);
-		win.addEventListener("beforeunload", clear);
-	}
-	return function() {
-		if (typeof unsub === "function") unsub();
-		if (win && typeof win.removeEventListener === "function") {
-			win.removeEventListener("pagehide", clear);
-			win.removeEventListener("beforeunload", clear);
-		}
-		clear();
-	};
-}
-/**
-* Select blank workspace viewer candidates while sparing sessions retained in
-* other tabs or external mainView mounts.
-*/
-function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath, onlyViewers, viewSessions, selfViewerId) {
-	try {
-		if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return {
-			candidates: [],
-			activeSessions: []
-		};
-		var snapshot = sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-		if (!snapshot || !snapshot.byId) return {
-			candidates: [],
-			activeSessions: []
-		};
-		var otherActive = otherTabActiveSessions();
-		var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
-		var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
-		var matches = [];
-		var rest = [];
-		for (var i = 0; i < ids.length; i += 1) {
-			var id = ids[i];
-			if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0 || otherActive[id]) continue;
-			var summary = snapshot.byId[id];
-			if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
-			var isSelfViewer = Boolean(viewSessions && viewSessions[id] || selfViewerId && id === selfViewerId);
-			if (summary.retainedBy && summary.retainedBy.mainView > 0 && !isSelfViewer) continue;
-			var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
-			var boundElsewhere = typeof workingDirectory === "string" && workingDirectory !== "" && workingDirectory !== workspacePath;
-			if (onlyViewers && !isSelfViewer && !boundElsewhere) continue;
-			if (runPath ? workingDirectory === runPath : boundElsewhere) matches.push(id);
-			else rest.push(id);
-		}
-		return {
-			candidates: matches.concat(rest).slice(0, 200),
-			activeSessions: Object.keys(otherActive)
-		};
-	} catch (_error) {
-		return {
-			candidates: [],
-			activeSessions: []
-		};
-	}
-}
-
-//#endregion
-//#region packages/bizsim-pack/src/client/view-model.mjs
-var SESSION_MODES = Object.freeze([
-	"blank_intake",
-	"live_case",
-	"readonly_viewer",
-	"readonly_resumable_hitl"
-]);
-var SESSION_CAPABILITY_MATRIX = Object.freeze({
-	blank_intake: Object.freeze({
-		mode: "blank_intake",
-		readonly: false,
-		lockComposer: false,
-		canDraft: true,
-		canResumePendingHitl: false,
-		showIntakeStrip: true
-	}),
-	live_case: Object.freeze({
-		mode: "live_case",
-		readonly: false,
-		lockComposer: false,
-		canDraft: true,
-		canResumePendingHitl: false,
-		showIntakeStrip: false
-	}),
-	readonly_viewer: Object.freeze({
-		mode: "readonly_viewer",
-		readonly: true,
-		lockComposer: true,
-		canDraft: false,
-		canResumePendingHitl: false,
-		showIntakeStrip: false
-	}),
-	readonly_resumable_hitl: Object.freeze({
-		mode: "readonly_resumable_hitl",
-		readonly: true,
-		lockComposer: true,
-		canDraft: false,
-		canResumePendingHitl: true,
-		showIntakeStrip: false
-	})
-});
-function isRunBoundWorkingDir(workingDirectory, cwd) {
-	return typeof workingDirectory === "string" && workingDirectory !== "" && Boolean(cwd) && workingDirectory !== cwd;
-}
-function deriveSessionMode(options) {
-	var opts = options && typeof options === "object" ? options : {};
-	var session = opts.session && typeof opts.session === "object" ? opts.session : null;
-	var wd = opts.workingDirectory !== void 0 ? opts.workingDirectory : session && session.projectionValues ? session.projectionValues.workingDirectory : "";
-	var cwd = opts.cwd !== void 0 ? opts.cwd : session ? session.cwd : "";
-	var isBlank = Boolean(session && session.blank === true);
-	var projection = opts.projection && typeof opts.projection === "object" ? opts.projection : null;
-	var hasProjectionRun = Boolean(projection && projection.run && !projection.error);
-	if (Boolean(opts.readonly || isBlank && (Boolean(opts.isViewed) || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun))) return hasResumablePendingHitl(projection) ? "readonly_resumable_hitl" : "readonly_viewer";
-	return isBlank ? "blank_intake" : "live_case";
-}
-function sessionCapabilities(mode) {
-	if (typeof mode === "string" && Object.prototype.hasOwnProperty.call(SESSION_CAPABILITY_MATRIX, mode)) return SESSION_CAPABILITY_MATRIX[mode];
-	return SESSION_CAPABILITY_MATRIX.readonly_viewer;
-}
-function normalizeErrors(list) {
-	return Array.isArray(list) ? list.filter(Boolean) : [];
-}
-function resolveStatus(opts, viewState, proj, readinessState) {
-	if (opts.missingWorkspace) return "no-workspace";
-	if (opts.view && opts.view.loading && !proj) return "loading";
-	if (viewState.kind === "run-set") return "run-set";
-	if (viewState.kind === "no-case") return "no-case";
-	if (!proj) return "error";
-	if (proj.legacy) return "legacy";
-	if (!proj.readiness || readinessState === "not_ready") return "not_ready";
-	return "ready";
-}
-function deriveCaseViewModel(options) {
-	var opts = options && typeof options === "object" ? options : {};
-	var view = opts.view || null;
-	var proj = opts.p || opts.projection || view && view.data || null;
-	var processDetail = opts.processDetail || opts.d || null;
-	var studioDetail = opts.studioDetail || opts.studio || null;
-	var viewState = view ? projectionState(view) : {
-		kind: "ok",
-		workspace: null
-	};
-	var readinessState = proj && proj.readiness && proj.readiness.state ? proj.readiness.state : "not_ready";
-	var status = resolveStatus(opts, viewState, proj, readinessState);
-	var mode = deriveSessionMode({
-		session: opts.session,
-		isViewed: opts.isViewed,
-		workingDirectory: opts.workingDirectory,
-		cwd: opts.cwd,
-		projection: proj,
-		readonly: opts.readonly
-	});
-	var capabilities = sessionCapabilities(mode);
-	var legacy = Boolean(proj && proj.legacy);
-	var hasReadiness = Boolean(proj && proj.readiness && proj.readiness.state);
-	var canShowRecommendation = Boolean(proj && !proj.legacy && (hasReadiness ? readinessState === "ready" || readinessState === "ready_with_gaps" : Boolean(opts.allowImplicitReadiness)));
-	var call = proj && proj.brief && proj.brief.call ? proj.brief.call : null;
-	var recommendation = canShowRecommendation && call && call.recommendation ? call.recommendation : null;
-	var confidence = canShowRecommendation && call && call.confidence ? call.confidence : null;
-	var pendingHitl = proj && proj.ask && proj.ask.hitl && proj.ask.hitl.type ? proj.ask.hitl : null;
-	var hasResumableHitl = hasResumablePendingHitl(proj);
-	var ask = askWithRecorded(proj && proj.brief || {}, proj || {});
-	var pendingAsk = pendingHitl && pendingHitl.type !== "blocked" ? askWithRecorded({}, proj || {}) : null;
-	var conditions = (processDetail && Array.isArray(processDetail.conditions) && processDetail.conditions.length ? processDetail.conditions : proj && proj.process && Array.isArray(proj.process.conditions) ? proj.process.conditions : []).filter(Boolean);
-	var projErrors = normalizeErrors(proj && proj.errors);
-	var procErrors = normalizeErrors(processDetail && processDetail.errors);
-	var studioErrors = normalizeErrors(studioDetail && studioDetail.errors);
-	return {
-		mode,
-		capabilities,
-		status,
-		viewKind: viewState.kind,
-		workspace: viewState.workspace || null,
-		readinessState,
-		legacy,
-		canShowRecommendation,
-		recommendation,
-		confidence,
-		pendingHitl,
-		hasResumableHitl,
-		ask,
-		pendingAsk,
-		conditions,
-		errors: {
-			projection: projErrors,
-			process: procErrors,
-			studio: studioErrors,
-			studioLoad: Boolean(opts.studioError)
-		},
-		degraded: projErrors.length > 0,
-		runPath: proj && proj.run ? proj.run.path : null,
-		finalExists: Boolean(proj && proj.final && proj.final.exists === true),
-		canDraftInComposer: Boolean(capabilities.canDraft && opts.inputActions && typeof opts.inputActions.setDraft === "function"),
-		canResumeInChat: Boolean(capabilities.canResumePendingHitl && typeof opts.onResumePendingCase === "function"),
-		shouldAutoOpen: Boolean(proj && !(view && view.failure) && (readinessState === "ready" || readinessState === "ready_with_gaps" || Boolean(pendingHitl)))
-	};
-}
-
-//#endregion
-//#region packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs
-var viewSessions = {};
-var composerBlockSyncers = [];
-function markViewSession(sessionId, active) {
-	if (!sessionId) return;
-	if (active) viewSessions[sessionId] = true;
-	else delete viewSessions[sessionId];
-}
-function getViewSessionsMap() {
-	return viewSessions;
-}
-function notifyComposerBlockSyncers() {
-	composerBlockSyncers.slice().forEach(function(fn) {
-		try {
-			fn();
-		} catch (_err) {}
-	});
-}
-onStoreReset(function() {
-	viewSessions = {};
-	setTabActiveViewer("");
-	notifyComposerBlockSyncers();
-});
-function postSessionEnter(body) {
-	return fetch("/bizsim/session/enter", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
-		cache: "no-store"
-	});
-}
-function syncRetiredSessions(workspaces, retired) {
-	var list = Array.isArray(retired) ? retired : [];
-	if (list.length === 0) return Promise.resolve();
-	for (var idx = 0; idx < list.length; idx += 1) delete viewSessions[list[idx]];
-	notifyComposerBlockSyncers();
-	if (!workspaces || typeof workspaces.archiveSession !== "function") return Promise.resolve();
-	return Promise.all(list.map(function(id) {
-		try {
-			return Promise.resolve(workspaces.archiveSession(id)).catch(function(error) {
-				console.warn("bizsim: retired viewer archive sync failed", error);
-			});
-		} catch (error) {
-			console.warn("bizsim: retired viewer archive sync failed", error);
-			return Promise.resolve();
-		}
-	})).then(function() {});
-}
-function resolveTargetWorkspace(ctx, workspaceId) {
-	var workspaces = ctx && (ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0));
-	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
-	var items = listed && Array.isArray(listed.items) ? listed.items : [];
-	if (!items.length) return {
-		listed,
-		workspace: null
-	};
-	var match = workspaceId ? items.find(function(item) {
-		return item && (item.workspaceId === workspaceId || item.id === workspaceId);
-	}) : null;
-	if (match) return {
-		listed,
-		workspace: match
-	};
-	var sessions = ctx && (ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0));
-	var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-	var byId = snap && snap.byId ? snap.byId : {};
-	var selfViewer = currentTabViewer();
-	var activeSession = selfViewer && byId[selfViewer] || null;
-	if (!activeSession) {
-		var keys = Object.keys(byId);
-		for (var i = 0; i < keys.length; i += 1) if (byId[keys[i]] && byId[keys[i]].retainedBy && byId[keys[i]].retainedBy.mainView > 0) {
-			activeSession = byId[keys[i]];
-			break;
-		}
-	}
-	if (activeSession && activeSession.cwd) {
-		var byCwd = items.find(function(item) {
-			return item && item.path && (activeSession.cwd === item.path || activeSession.cwd.indexOf(item.path + "/") === 0);
-		});
-		if (byCwd) return {
-			listed,
-			workspace: byCwd
-		};
-	}
-	return {
-		listed,
-		workspace: items[0] || null
-	};
-}
-function resetLandedSessionIfNeeded(ctx, sessionId, workspacePath) {
-	if (!ctx || !sessionId || !workspacePath || typeof fetch !== "function") return Promise.resolve();
-	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
-	var snap = sessions && sessions.list && typeof sessions.list.getSnapshot === "function" ? sessions.list.getSnapshot() : null;
-	var summary = snap && snap.byId ? snap.byId[sessionId] : null;
-	if (summary && summary.blank === false) return Promise.resolve();
-	var wd = summary && summary.projectionValues ? summary.projectionValues.workingDirectory : "";
-	if (!(typeof wd === "string" && wd !== "" && wd !== workspacePath) && !viewSessions[sessionId]) return Promise.resolve();
-	delete viewSessions[sessionId];
-	notifyComposerBlockSyncers();
-	return postSessionEnter({
-		sessionId,
-		mode: "reset",
-		workspace: workspacePath
-	}).then(function(response) {
-		if (response.ok && sessions && typeof sessions.refreshProjections === "function") return Promise.resolve(sessions.refreshProjections(sessionId)).catch(function() {});
-	}, function() {});
-}
-function retireWorkspaceViewers(ctx, workspaceId, capturedViewer) {
-	var selfViewer = typeof capturedViewer === "string" && capturedViewer !== "" ? capturedViewer : currentTabViewer();
-	setTabActiveViewer("");
-	var workspaces = ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0);
-	var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
-	var resolved = resolveTargetWorkspace(ctx, workspaceId);
-	var listed = resolved.listed;
-	var workspace = resolved.workspace;
-	if (!workspace || !workspace.path || !sessions) return Promise.resolve();
-	var selection = blankWorkspaceMembers(sessions, listed, workspace, workspace.path, null, null, true, viewSessions, selfViewer);
-	if (selection.candidates.length === 0 || typeof fetch !== "function") return Promise.resolve();
-	var payload = {
-		mode: "retire",
-		workspace: workspace.path,
-		candidates: selection.candidates
-	};
-	if (selection.activeSessions.length > 0) payload.activeSessions = selection.activeSessions;
-	return postSessionEnter(payload).then(function(response) {
-		if (!response.ok) return void 0;
-		return response.json().then(function(body) {
-			return syncRetiredSessions(workspaces, body && body.retired);
-		}, function() {});
-	}, function() {});
-}
-function wrapUiWorkspace(ctx, uiWorkspace) {
-	if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== "function") return function() {};
-	var state = uiWorkspace.__bizsimViewerGuard;
-	if (state && typeof state === "object" && state.active) return function() {};
-	var untrack = trackTabMainView(ctx);
-	if (state && typeof state === "object") {
-		state.active = true;
-		state.ctx = ctx;
-		return function() {
-			untrack();
-			if (uiWorkspace.__bizsimViewerGuard !== state) return;
-			state.active = false;
-			state.ctx = null;
-		};
-	}
-	var hadOwn = Object.prototype.hasOwnProperty.call(uiWorkspace, "openWorkspace");
-	var originalOpenWorkspace = uiWorkspace.openWorkspace;
-	state = {
-		active: true,
-		ctx
-	};
-	var wrappedOpenWorkspace = function(workspaceId, beforeOpen, options) {
-		if (!state.active || !state.ctx) return originalOpenWorkspace.call(uiWorkspace, workspaceId, beforeOpen, options);
-		var activeCtx = state.ctx;
-		var selfViewer = currentTabViewer();
-		var target = resolveTargetWorkspace(activeCtx, workspaceId);
-		var wsId = workspaceId || target.workspace && (target.workspace.workspaceId || target.workspace.id);
-		var wsPath = target.workspace && target.workspace.path ? target.workspace.path : "";
-		var resetTask = Promise.resolve();
-		var wrappedBeforeOpen = function(landedId) {
-			if (typeof beforeOpen === "function") beforeOpen(landedId);
-			if (landedId && wsPath) resetTask = resetLandedSessionIfNeeded(activeCtx, landedId, wsPath);
-		};
-		return retireWorkspaceViewers(activeCtx, wsId, selfViewer).catch(function(error) {
-			console.warn("bizsim: viewer retire before new session failed", error);
-		}).then(function() {
-			return originalOpenWorkspace.call(uiWorkspace, wsId, wrappedBeforeOpen, options);
-		}).then(function(res) {
-			return Promise.resolve(resetTask).then(function() {
-				return res;
-			});
-		});
-	};
-	uiWorkspace.openWorkspace = wrappedOpenWorkspace;
-	uiWorkspace.__bizsimViewerGuard = state;
-	return function() {
-		untrack();
-		if (uiWorkspace.__bizsimViewerGuard !== state) return;
-		state.active = false;
-		state.ctx = null;
-		if (!hadOwn) {
-			delete uiWorkspace.openWorkspace;
-			delete uiWorkspace.__bizsimViewerGuard;
-		} else if (uiWorkspace.openWorkspace === wrappedOpenWorkspace) {
-			uiWorkspace.openWorkspace = originalOpenWorkspace;
-			delete uiWorkspace.__bizsimViewerGuard;
-		}
-	};
-}
-function installViewerReuseGuard(ctx) {
-	var direct = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace;
-	if (direct && typeof direct.openWorkspace === "function") return wrapUiWorkspace(ctx, direct);
-	if (typeof ctx.inject !== "function") return function() {};
-	var restore = null;
-	ctx.inject(["uiWorkspace"], function(scope) {
-		var target = scope ? typeof scope.get === "function" ? scope.get("uiWorkspace") : scope.uiWorkspace : void 0;
-		if (!target || typeof target.openWorkspace !== "function") return;
-		if (scope && typeof scope.effect === "function") scope.effect(function() {
-			return wrapUiWorkspace(ctx, target);
-		}, "bizsim: viewer reuse guard");
-		else restore = wrapUiWorkspace(ctx, target);
-	});
-	return function() {
-		if (typeof restore === "function") restore();
-		restore = null;
-	};
-}
-/**
-* Lock DSH's native composer on any readonly viewer session (`blank === true` and
-* viewed/bound to a case working directory) via `conversation.blocks`, and
-* release the lock once the session turns non-blank, resets, or unmounts.
-*/
-function installReadOnlyViewerComposerLock(ctx, t) {
-	var bindBlocks = function(scope) {
-		var conv = scope && (typeof scope.get === "function" ? scope.get("conversation") : scope.conversation);
-		var blocks = conv && conv.blocks;
-		if (!blocks || typeof blocks.set !== "function") return function() {};
-		var sessions = ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0);
-		var list = sessions && sessions.list;
-		var blockedByUs = {};
-		var sync = function() {
-			var snap = list && typeof list.getSnapshot === "function" ? list.getSnapshot() : null;
-			var byId = snap && snap.byId ? snap.byId : {};
-			var ids = snap && Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
-			var shouldBlock = {};
-			for (var i = 0; i < ids.length; i += 1) {
-				var id = ids[i];
-				var summary = byId[id];
-				if (!summary || summary.blank !== true || summary.archived) continue;
-				if (sessionCapabilities(deriveSessionMode({
-					session: summary,
-					isViewed: Boolean(viewSessions[id])
-				})).lockComposer) shouldBlock[id] = true;
-			}
-			Object.keys(blockedByUs).forEach(function(id) {
-				if (!shouldBlock[id]) {
-					delete blockedByUs[id];
-					blocks.set(id, void 0);
-				}
-			});
-			Object.keys(shouldBlock).forEach(function(id) {
-				blockedByUs[id] = true;
-				blocks.set(id, { reason: tr(t, "viewer.composerBlocked") });
-			});
-		};
-		sync();
-		var unsub = list && typeof list.subscribe === "function" ? list.subscribe(sync) : null;
-		composerBlockSyncers.push(sync);
-		return function() {
-			var idx = composerBlockSyncers.indexOf(sync);
-			if (idx >= 0) composerBlockSyncers.splice(idx, 1);
-			if (typeof unsub === "function") unsub();
-			Object.keys(blockedByUs).forEach(function(id) {
-				blocks.set(id, void 0);
-			});
-			blockedByUs = {};
-		};
-	};
-	var direct = typeof ctx.get === "function" ? ctx.get("conversation") : ctx.conversation;
-	if (direct && direct.blocks && typeof direct.blocks.set === "function") return bindBlocks(ctx);
-	if (typeof ctx.inject !== "function") return function() {};
-	var disposeInner = null;
-	ctx.inject(["conversation"], function(scope) {
-		if (scope && typeof scope.effect === "function") scope.effect(function() {
-			return bindBlocks(scope);
-		}, "bizsim: viewer composer lock");
-		else disposeInner = bindBlocks(scope);
-	});
-	return function() {
-		if (typeof disposeInner === "function") disposeInner();
-		disposeInner = null;
-	};
-}
-/**
-* Open a fresh Lead session on the owning project workspace pre-filled (never
-* auto-sent) with a localized prompt referencing the case path and pending HITL
-* when the original linked session is dead/absent from the read-only viewer.
-*/
-function resumePendingCaseInChat(ctx, runPath, hitl, t) {
-	var translate = typeof t === "function" ? t : function(k) {
-		return k;
-	};
-	var workspaces = ctx && (ctx.workspaces || (typeof ctx.get === "function" ? ctx.get("workspaces") : void 0));
-	var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === "function" ? workspaces.list.getSnapshot() : null;
-	var wsMatch = (listed && Array.isArray(listed.items) ? listed.items : []).find(function(item) {
-		return item && item.path && typeof runPath === "string" && runPath.indexOf(item.path + "/") === 0;
-	}) || resolveTargetWorkspace(ctx).workspace;
-	var wsId = wsMatch && (wsMatch.workspaceId || wsMatch.id);
-	if (!wsId) return Promise.reject(new Error(tr(translate, "cases.noService")));
-	var slug = typeof runPath === "string" ? runPath.split("/").filter(Boolean).pop() || runPath : "case";
-	var hitlType = hitl && hitl.type ? hitl.type : "human_review";
-	var question = hitl && hitl.question ? String(hitl.question) : "";
-	var draft = fill(tr(translate, "viewer.resumePendingDraft"), {
-		caseName: slug,
-		runPath: String(runPath || slug),
-		hitlType,
-		question
-	});
-	var uiWorkspace = ctx && (typeof ctx.get === "function" ? ctx.get("uiWorkspace") : ctx.uiWorkspace);
-	if (uiWorkspace && typeof uiWorkspace.startSession === "function") return Promise.resolve(uiWorkspace.startSession(wsId, {
-		agentPreset: "lead",
-		prompt: draft,
-		whenDraftExists: "replace"
-	}));
-	if (uiWorkspace && typeof uiWorkspace.openWorkspace === "function") {
-		var inputActions = ctx && (typeof ctx.get === "function" ? ctx.get("inputActions") : ctx.inputActions);
-		return Promise.resolve(uiWorkspace.openWorkspace(wsId, function(sid) {
-			if (inputActions && typeof inputActions.insertText === "function") inputActions.insertText(sid, draft);
-		}, { agentPreset: "lead" }));
-	}
-	return Promise.reject(new Error(tr(translate, "cases.noService")));
-}
-
-//#endregion
 //#region packages/bizsim-pack/src/client/surfaces/actions.mjs
 var openGeneration = 0;
 var activeAutoOpenCleanups = [];
@@ -4868,13 +4946,7 @@ function CaseProgressDock(props) {
 			onClick: function() {
 				props.onResumePendingCase(vm.runPath, vm.pendingHitl);
 			}
-		}, tr(t, "viewer.resumePendingInChat")) : !vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
-			variant: "ghost",
-			size: "sm",
-			onClick: function() {
-				openCockpitTab(props.sidebarRight, "decision", props.sessionId);
-			}
-		}, tr(t, "ambient.openStudio")) : props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+		}, tr(t, "viewer.resumePendingInChat")) : props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 			variant: "ghost",
 			size: "sm",
 			onClick: function() {
@@ -7600,7 +7672,6 @@ function SettingsEntry(props) {
 //#region packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
 var HUB_SECTIONS = [
 	"brief",
-	"decision",
 	"process",
 	"settings"
 ];
@@ -7623,9 +7694,8 @@ function readNavigation(props, tabInfo) {
 }
 /**
 * Unified right-sidebar BizSim workbench keeping orthogonal primary tabs
-* (`Brief | Process`) while allowing `settings` (and blank readonly-viewer
-* `decision` where DSH hides main-canvas view tabs, BUG-549) only as explicit
-* secondary views with a one-click return bar.
+* (`Brief | Process`) while allowing `settings` only as an explicit secondary
+* view with a one-click return bar (legacy `decision` maps back to `brief`).
 */
 function CockpitHub(props) {
 	var t = props.t || function(key) {
@@ -7638,9 +7708,7 @@ function CockpitHub(props) {
 	var sessionInfo = props.useSessions ? props.useSessions(function(s) {
 		return s && s.byId ? s.byId[props.sessionId] : void 0;
 	}) : void 0;
-	var cwd = sessionInfo ? sessionInfo.cwd : void 0;
-	var isReadonlyViewer = Boolean(props.session && props.session.blank === true || sessionInfo && sessionInfo.blank === true);
-	var p = useProjection(cwdKey(props, cwd)).data;
+	var p = useProjection(cwdKey(props, sessionInfo ? sessionInfo.cwd : void 0)).data;
 	var level = p && p.process && p.process.level ? tr(t, "level." + p.process.level, p.process.level) : null;
 	var caseLabel = p && p.run ? typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : p.run.id : null;
 	var readiness = p && p.readiness && p.readiness.state ? {
@@ -7670,11 +7738,11 @@ function CockpitHub(props) {
 		id: uid + "-tab-process",
 		panelId: uid + "-panel-process"
 	}];
-	var effectiveSection = section === "decision" && !isReadonlyViewer ? "brief" : section;
-	var isSecondary = effectiveSection === "settings" || effectiveSection === "decision";
-	var secondaryTitle = effectiveSection === "decision" ? tr(t, "view.decision") : tr(t, "settings.title");
+	var effectiveSection = section === "process" || section === "settings" ? section : "brief";
+	var isSecondary = effectiveSection === "settings";
+	var secondaryTitle = tr(t, "settings.title");
 	var childProps = Object.assign({}, props, { embedded: true });
-	var activePanel = effectiveSection === "decision" ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd })) : effectiveSection === "process" ? React.createElement(ProcessTab, childProps) : effectiveSection === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
+	var activePanel = effectiveSection === "process" ? React.createElement(ProcessTab, childProps) : effectiveSection === "settings" ? React.createElement(SettingsTab, childProps) : React.createElement(Brief, childProps);
 	return React.createElement(CockpitShell, {
 		kind: "cockpit",
 		header: React.createElement(SurfaceHeader, {
@@ -8261,7 +8329,7 @@ var ZH_INTAKE = {
 	"ambient.readonlyTag": "历史案件 · 只读复盘",
 	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。",
 	"ambient.startNewSim": "开启全新商业推演",
-	"ambient.openStudio": "决策工作台",
+	"ambient.openStudio": "决策台",
 	"studio.loadError": "推演工作台详细数据暂时无法加载；下方简报仍可浏览。",
 	"studio.partialError": "部分工作台数据校验失败：",
 	"md.code.copy": "复制代码",
@@ -8780,7 +8848,7 @@ var EN_INTAKE = {
 	"ambient.readonlyTag": "Historical Case · Read-Only",
 	"ambient.readonlyHint": "Browse the brief and process on the right, or start a new simulation.",
 	"ambient.startNewSim": "Start new simulation",
-	"ambient.openStudio": "Decision studio",
+	"ambient.openStudio": "Decision Desk",
 	"studio.loadError": "Detailed studio data could not be loaded right now; the brief below remains readable.",
 	"studio.partialError": "Some studio artifacts failed validation: ",
 	"md.code.copy": "Copy code",

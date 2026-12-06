@@ -8,6 +8,7 @@ import { settingsEntry, useLocaleValue, useRunSettings } from '../settings.mjs';
 import { cwdKey, onStoreReset, useCases, useProjection } from '../store.mjs';
 import { fill, tr } from '../style.mjs';
 import {
+  canShowBlankIntake,
   clearHeroLeadActive,
   clearIntakeState,
   intakeErrorKey,
@@ -21,6 +22,7 @@ import {
   subscribeHostDefaultPreset,
   useIntakeState,
 } from './intake-actions.mjs';
+import { subscribeViewSessions } from './viewer-lock.mjs';
 
 var dismissedBySession = {};
 
@@ -179,6 +181,9 @@ export function QuickstartDock(props) {
   var hookPreset = typeof props.useProjection === 'function'
     ? props.useProjection('agentPreset')
     : undefined;
+  var hookWorkingDir = typeof props.useProjection === 'function'
+    ? props.useProjection('workingDirectory')
+    : undefined;
 
   var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
@@ -187,11 +192,26 @@ export function QuickstartDock(props) {
   var defaultWsName = useDefaultWorkspaceName(isDefaultWs);
 
   React.useEffect(function () {
-    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+    return function () { unsubPreset(); unsubView(); };
   }, []);
 
-  var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-  var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
+  var hookComposerBlock = typeof props.useComposerBlock === 'function'
+    ? props.useComposerBlock(function (s) { return s; })
+    : undefined;
+  var composerBlock = props.composerBlock !== undefined ? props.composerBlock : hookComposerBlock;
+
+  var allowIntake = canShowBlankIntake({
+    sid: sid,
+    propSession: props.session,
+    hookSession: hookSession,
+    hookWorkingDir: hookWorkingDir,
+    cwd: cwd,
+    view: view,
+    composerBlock: composerBlock,
+    t: t,
+  });
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);
@@ -207,16 +227,11 @@ export function QuickstartDock(props) {
   }
 
   React.useEffect(function () {
-    if (!isBlank || hasBoundRun) return undefined;
+    if (!allowIntake) return undefined;
     var heroKey = sid || '__hero__';
     setHeroLeadActive(heroKey, isLead);
     return function () { clearHeroLeadActive(heroKey); };
-  }, [isBlank, hasBoundRun, sid, isLead]);
-
-  var hookComposerBlock = typeof props.useComposerBlock === 'function'
-    ? props.useComposerBlock(function (s) { return s; })
-    : undefined;
-  var composerBlock = props.composerBlock !== undefined ? props.composerBlock : hookComposerBlock;
+  }, [allowIntake, sid, isLead]);
 
   var dismissed = Boolean(sid && dismissedBySession[sid]);
   var draft = props.input && typeof props.input.draft === 'string'
@@ -233,14 +248,14 @@ export function QuickstartDock(props) {
   var hasDraft = String(draft).trim() !== '';
   var hasDoc = hasAnyAttachment(props.input, resolvedAttachments, hookAttCount) || Boolean(intake && intake.status === 'ready');
   var canDraft = Boolean(props.inputActions && typeof props.inputActions.setDraft === 'function');
-  var showEmptyGuide = isBlank && !hasBoundRun && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
+  var showEmptyGuide = allowIntake && isLead && canDraft && !dismissed && !hasDraft && !hasDoc && !isDefaultWs;
 
   React.useEffect(function () {
     setQuickstartGuideActive(sid, showEmptyGuide);
     return function () { setQuickstartGuideActive(sid, false); };
   }, [sid, showEmptyGuide]);
 
-  if (!isBlank || hasBoundRun) return null;
+  if (!allowIntake) return null;
   if (dismissed && !intake && !isDefaultWs) return null;
 
   var showNonLeadDefaultWsCue = Boolean(!isLead && isDefaultWs && typeof props.onUseDefaultWorkspace === 'function');
@@ -339,6 +354,7 @@ export function HeroOptionsEntry(props) {
     ? props.useSessions(function (state) { return sid && state && state.byId ? state.byId[sid] : null; })
     : null;
   var hookPreset = props && typeof props.useProjection === 'function' ? props.useProjection('agentPreset') : undefined;
+  var hookWorkingDir = props && typeof props.useProjection === 'function' ? props.useProjection('workingDirectory') : undefined;
   var cwd = (hookSession && hookSession.cwd) || (props && props.session && props.session.cwd) || (props && props.cwd) || '';
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
   var casesView = useCases(props && props.workspaces);
@@ -346,12 +362,20 @@ export function HeroOptionsEntry(props) {
   var runView = useRunSettings(cwd, locale);
 
   React.useEffect(function () {
-    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+    return function () { unsubPreset(); unsubView(); };
   }, []);
 
-  var isBlank = Boolean((props && props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-  var hasBoundRun = Boolean(view && view.data && view.data.run && !view.data.error);
-  if (!isBlank || hasBoundRun) return null;
+  if (!canShowBlankIntake({
+    sid: sid,
+    propSession: props && props.session,
+    hookSession: hookSession,
+    hookWorkingDir: hookWorkingDir,
+    cwd: cwd,
+    view: view,
+    t: t,
+  })) return null;
 
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props && props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)

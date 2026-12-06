@@ -7,6 +7,8 @@ import { DshButton, dshIcon } from '../dsh-primitives.mjs';
 import { pickDirectoryFromHost } from '../helpers.mjs';
 import { cwdKey, onStoreReset, useProjection } from '../store.mjs';
 import { tr } from '../style.mjs';
+import { deriveSessionMode, sessionCapabilities } from '../view-model.mjs';
+import { isViewSession, subscribeViewSessions } from './viewer-lock.mjs';
 
 var intakeBySession = {};
 var intakeListeners = [];
@@ -333,6 +335,31 @@ export function importFolderForSession(opts) {
   });
 }
 
+/** Single-owner guard for blank-intake surfaces (`QuickstartDock`, `HeroOptionsEntry`, `ImportFolderEntry`). */
+export function canShowBlankIntake(opts) {
+  var propSession = opts.propSession;
+  var hookSession = opts.hookSession;
+  var isBlank = Boolean((propSession && propSession.blank === true) || (hookSession && hookSession.blank === true));
+  if (!isBlank) return false;
+  var wd = (hookSession && hookSession.projectionValues && hookSession.projectionValues.workingDirectory)
+    || (propSession && propSession.projectionValues && propSession.projectionValues.workingDirectory)
+    || (typeof opts.hookWorkingDir === 'string' ? opts.hookWorkingDir : '');
+  var readonlyLocked = Boolean(
+    opts.composerBlock
+    && opts.t
+    && opts.composerBlock.reason === tr(opts.t, 'viewer.composerBlocked'),
+  );
+  var mode = deriveSessionMode({
+    session: { blank: true },
+    isViewed: isViewSession(opts.sid),
+    workingDirectory: wd,
+    cwd: opts.cwd,
+    projection: opts.view && opts.view.data ? opts.view.data : null,
+    readonly: readonlyLocked,
+  });
+  return sessionCapabilities(mode).showIntakeStrip;
+}
+
 /** Compact native `conversation.input.left` button for blank sessions without a bound case. */
 export function ImportFolderEntry(props) {
   var t = props.t || function (k) { return k; };
@@ -347,18 +374,29 @@ export function ImportFolderEntry(props) {
   var hookPreset = typeof props.useProjection === 'function'
     ? props.useProjection('agentPreset')
     : undefined;
+  var hookWorkingDir = typeof props.useProjection === 'function'
+    ? props.useProjection('workingDirectory')
+    : undefined;
   var cwd = (hookSession && hookSession.cwd) || (props.session && props.session.cwd) || props.cwd || '';
   var view = useProjection(cwdKey({ sessionId: sid, cwd: cwd }, cwd));
   var intake = useIntakeState(sid);
 
   React.useEffect(function () {
-    return subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubPreset = subscribeHostDefaultPreset(function () { setTick(function (v) { return v + 1; }); });
+    var unsubView = subscribeViewSessions(function () { setTick(function (v) { return v + 1; }); });
+    return function () { unsubPreset(); unsubView(); };
   }, []);
 
-  var isBlank = Boolean((props.session && props.session.blank === true) || (hookSession && hookSession.blank === true));
-
-  if (!isBlank || isQuickstartGuideActive(sid)) return null;
-  if (view && view.data && view.data.run && !view.data.error) return null;
+  var allowIntake = canShowBlankIntake({
+    sid: sid,
+    propSession: props.session,
+    hookSession: hookSession,
+    hookWorkingDir: hookWorkingDir,
+    cwd: cwd,
+    view: view,
+    t: t,
+  });
+  if (!allowIntake || isQuickstartGuideActive(sid)) return null;
   var preset = (hookSession && hookSession.projectionValues && hookSession.projectionValues.agentPreset)
     || (props.session && props.session.projectionValues && props.session.projectionValues.agentPreset)
     || (typeof hookPreset === 'string' && hookPreset ? hookPreset : undefined);

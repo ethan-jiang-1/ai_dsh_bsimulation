@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-06
 severity: P1
-fix: none
+fix: fix-readonly-viewer-surface-isolation
 family: readonly-viewer-isolation
 ---
 
@@ -52,11 +52,139 @@ family: readonly-viewer-isolation
 
 ## 红绿证据
 
-<!-- 已落修时补齐 -->
+- 先红: `vendor/dsh/node_modules/.bin/vitest run --config checks/test/whole-client.vitest.config.ts -t "readonly case viewer dock opens brief" tests/contracts/dsh-whole-client.vitest.ts` -> `AssertionError: expected '决策工作台' to be '决策台'`（同时只读 dock 渲染 `ambient.openStudio` 打开 `section: 'decision'`，`CockpitHub` 将宽屏 `.bsim-studio` 塞入窄右栏）
+- 后绿: 同一 Vitest 命令 -> `1 passed`；`cockpit-{client,intake-concierge,view-model}.spec.mjs` -> `104/104 pass`
+- 变异: `pnpm backlog:prove-red BUG-596-readonly-dock-sidebar-studio-branch`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/dictionaries-en-intake.mjs a/packages/bizsim-pack/src/client/dictionaries-en-intake.mjs
+index 4622916b..3e60eccb 100644
+--- b/packages/bizsim-pack/src/client/dictionaries-en-intake.mjs
++++ a/packages/bizsim-pack/src/client/dictionaries-en-intake.mjs
+@@ -46,7 +46,7 @@ export var EN_INTAKE = {
+   'ambient.readonlyTag': 'Historical Case · Read-Only',
+   'ambient.readonlyHint': 'Browse the brief and process on the right, or start a new simulation.',
+   'ambient.startNewSim': 'Start new simulation',
+-  'ambient.openStudio': 'Decision Desk',
++  'ambient.openStudio': 'Decision studio',
+   'studio.loadError': 'Detailed studio data could not be loaded right now; the brief below remains readable.',
+   'studio.partialError': 'Some studio artifacts failed validation: ',
+   'md.code.copy': 'Copy code',
+diff --git b/packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs a/packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs
+index 0db6aa3f..f79eeb20 100644
+--- b/packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs
++++ a/packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs
+@@ -46,7 +46,7 @@ export var ZH_INTAKE = {
+   'ambient.readonlyTag': '历史案件 · 只读复盘',
+   'ambient.readonlyHint': '右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。',
+   'ambient.startNewSim': '开启全新商业推演',
+-  'ambient.openStudio': '决策台',
++  'ambient.openStudio': '决策工作台',
+   'studio.loadError': '推演工作台详细数据暂时无法加载；下方简报仍可浏览。',
+   'studio.partialError': '部分工作台数据校验失败：',
+   'md.code.copy': '复制代码',
+diff --git b/packages/bizsim-pack/src/client/surfaces/ambient.mjs a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index aeb24dee..9e736ad2 100644
+--- b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -202,12 +202,17 @@ export function CaseProgressDock(props) {
+               variant: 'primary', size: 'sm',
+               onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
+             }, tr(t, 'viewer.resumePendingInChat'))
+-            : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
++            : (!vm.legacy && props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+               ? React.createElement(DshButton, {
+                 variant: 'ghost', size: 'sm',
+-                onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
+-              }, tr(t, 'ambient.openBrief'))
+-              : null),
++                onClick: function () { openCockpitTab(props.sidebarRight, 'decision', props.sessionId); },
++              }, tr(t, 'ambient.openStudio'))
++              : (props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
++                ? React.createElement(DshButton, {
++                  variant: 'ghost', size: 'sm',
++                  onClick: function () { openCockpitTab(props.sidebarRight, 'brief', props.sessionId); },
++                }, tr(t, 'ambient.openBrief'))
++                : null)),
+           typeof props.onNewSimulation === 'function'
+             ? React.createElement(DshButton, {
+               variant: vm.canResumeInChat ? 'ghost' : 'primary', size: 'sm',
+diff --git b/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs a/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
+index bca364fd..697bba46 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
+@@ -8,10 +8,11 @@ import { CockpitShell } from '../shell.mjs';
+ import { cwdKey, useProjection } from '../store.mjs';
+ import { tr } from '../style.mjs';
+ import { Brief } from './brief.mjs';
++import { DecisionView } from './decision-studio.mjs';
+ import { ProcessTab } from './process.mjs';
+ import { SettingsTab } from './settings.mjs';
+ 
+-var HUB_SECTIONS = ['brief', 'process', 'settings'];
++var HUB_SECTIONS = ['brief', 'decision', 'process', 'settings'];
+ var hubInstanceSeq = 0;
+ 
+ export function normalizeHubSection(value) {
+@@ -36,8 +37,9 @@ function readNavigation(props, tabInfo) {
+ 
+ /**
+  * Unified right-sidebar BizSim workbench keeping orthogonal primary tabs
+- * (`Brief | Process`) while allowing `settings` only as an explicit secondary
+- * view with a one-click return bar (legacy `decision` maps back to `brief`).
++ * (`Brief | Process`) while allowing `settings` (and blank readonly-viewer
++ * `decision` where DSH hides main-canvas view tabs, BUG-549) only as explicit
++ * secondary views with a one-click return bar.
+  */
+ export function CockpitHub(props) {
+   var t = props.t || function (key) { return key; };
+@@ -52,6 +54,7 @@ export function CockpitHub(props) {
+     })
+     : undefined;
+   var cwd = sessionInfo ? sessionInfo.cwd : undefined;
++  var isReadonlyViewer = Boolean((props.session && props.session.blank === true) || (sessionInfo && sessionInfo.blank === true));
+   var proj = useProjection(cwdKey(props, cwd));
+   var p = proj.data;
+   var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
+@@ -78,15 +81,20 @@ export function CockpitHub(props) {
+     { value: 'process', label: tr(t, 'process.title'), id: uid + '-tab-process', panelId: uid + '-panel-process' },
+   ];
+ 
+-  var effectiveSection = section === 'process' || section === 'settings' ? section : 'brief';
+-  var isSecondary = effectiveSection === 'settings';
+-  var secondaryTitle = tr(t, 'settings.title');
++  // Active non-blank sessions expose DSH's wide main-canvas Decision tab; only
++  // blank readonly viewers (where DSH hides conversation view tabs) fall back
++  // to secondary embedded DecisionView.
++  var effectiveSection = section === 'decision' && !isReadonlyViewer ? 'brief' : section;
++  var isSecondary = effectiveSection === 'settings' || effectiveSection === 'decision';
++  var secondaryTitle = effectiveSection === 'decision' ? tr(t, 'view.decision') : tr(t, 'settings.title');
+   var childProps = Object.assign({}, props, { embedded: true });
+-  var activePanel = effectiveSection === 'process'
+-    ? React.createElement(ProcessTab, childProps)
+-    : effectiveSection === 'settings'
+-      ? React.createElement(SettingsTab, childProps)
+-      : React.createElement(Brief, childProps);
++  var activePanel = effectiveSection === 'decision'
++    ? React.createElement(DecisionView, Object.assign({}, childProps, { cwd: cwd }))
++    : effectiveSection === 'process'
++      ? React.createElement(ProcessTab, childProps)
++      : effectiveSection === 'settings'
++        ? React.createElement(SettingsTab, childProps)
++        : React.createElement(Brief, childProps);
+ 
+   return React.createElement(CockpitShell, {
+     kind: 'cockpit',
+```
 
 ## 修复关联
 
+- Fix change: `openspec/changes/fix-readonly-viewer-surface-isolation`
 - `packages/bizsim-pack/src/client/surfaces/ambient.mjs`
 - `packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs`
-- `packages/bizsim-pack/src/client/dictionaries-zh.mjs`
+- `packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs`
+- `packages/bizsim-pack/src/client/dictionaries-en-intake.mjs`
+- `packages/bizsim-pack/client/client.js`
+- `tests/contracts/dsh-whole-client.vitest.ts`
 - `tests/contracts/cockpit-client.spec.mjs`
+- `tests/contracts/cockpit-intake-concierge.spec.mjs`

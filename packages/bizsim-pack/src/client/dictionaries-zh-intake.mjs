@@ -46,7 +46,7 @@ export var ZH_INTAKE = {
   'ambient.readonlyTag': '历史案件 · 只读复盘',
   'ambient.readonlyHint': '右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。',
   'ambient.startNewSim': '开启全新商业推演',
-  'ambient.openStudio': '决策工作台',
+  'ambient.openStudio': '决策台',
   'studio.loadError': '推演工作台详细数据暂时无法加载；下方简报仍可浏览。',
   'studio.partialError': '部分工作台数据校验失败：',
   'md.code.copy': '复制代码',

@@ -62,7 +62,7 @@ export function deriveSessionMode(options) {
   var cwd = opts.cwd !== undefined ? opts.cwd : (session ? session.cwd : '');
   var isBlank = Boolean(session && session.blank === true);
   var projection = opts.projection && typeof opts.projection === 'object' ? opts.projection : null;
-  var hasProjectionRun = Boolean(projection && projection.run && !projection.error);
+  var hasProjectionRun = Boolean(projection && projection.run);
   var isReadonly = Boolean(
     opts.readonly
     || (isBlank && (Boolean(opts.isViewed) || isRunBoundWorkingDir(wd, cwd) || hasProjectionRun)),
