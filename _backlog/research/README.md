@@ -85,6 +85,8 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-06-entry-ux-and-zero-workspace-friction/](2026-12-06-entry-ux-and-zero-workspace-friction/README.md) | 面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，BizSim 当前入口体验存在哪些结构性摩擦？在不改 vendor/dsh 且遵守既有护栏的前提下，如何把首屏打磨到接近极致，又有哪些能力应沉淀为 DSH 上游诉求？ | [2026-12-06-entry-ux-and-zero-workspace-friction](../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)（用户调研委托 2026-12-06） | [2026-12-06-entry-ux-and-zero-workspace-friction.md](2026-12-06-entry-ux-and-zero-workspace-friction/2026-12-06-entry-ux-and-zero-workspace-friction.md)、[ux/index.html](2026-12-06-entry-ux-and-zero-workspace-friction/ux/index.html) |
+| [2026-12-06-single-role-preset-surface/](2026-12-06-single-role-preset-surface/README.md) | BizSim 只有唯一面向用户的入口角色（BizSim Lead），如何在不改 vendor/dsh 的前提下实现无需用户选择预设的「零选择（Zero-Choice）」体验，并妥善处理默认预设基线、内部子代理隔离、旧空白会话恢复与既有 R-005 护栏边界？ | [2026-12-06-single-role-zero-choice-preset](../issues/2026-12-06-single-role-zero-choice-preset.md)（用户调研委托 2026-12-06） | [2026-12-06-single-role-preset-surface.md](2026-12-06-single-role-preset-surface/2026-12-06-single-role-preset-surface.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
