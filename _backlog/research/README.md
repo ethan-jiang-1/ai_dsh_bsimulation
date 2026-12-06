@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-06-zero-confusion-decision-desk-ux-v8/](2026-12-06-zero-confusion-decision-desk-ux-v8/README.md) | 在 UX v7 完成零阻力首屏入口之后，BizSim 在推演全生命周期与全桌面如何实现 UX v8 零困惑原生商业决策台？ | [2026-12-06-ux-v8-zero-confusion-decision-desk](../issues/2026-12-06-ux-v8-zero-confusion-decision-desk.md) | 1 份 + `ux/` 原型 |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

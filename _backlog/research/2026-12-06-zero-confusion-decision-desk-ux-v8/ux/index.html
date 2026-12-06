@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BizSim UX v8 诚实高保真交互原型 · 全旅程零困惑原生商业决策台（UX v7 现状 vs UX v8 目标态）</title>
+  <link rel="stylesheet" href="./ux-v8.css" />
+</head>
+<body data-theme="dark" data-xray="false">
+  <!-- PROTOTYPE CONTROL BAR (NOT PART OF PRODUCT UI) -->
+  <header class="lab-bar">
+    <span class="lab-badge">BIZSIM UX v8 PROTOTYPE</span>
+    <div class="lab-group" id="modeToggle">
+      <button type="button" class="lab-btn" id="btnV7">UX v7 现状（混乱/工程味）</button>
+      <button type="button" class="lab-btn active" id="btnV8">UX v8 目标态（零困惑商业决策台）</button>
+    </div>
+    <span class="lab-sep"></span>
+    <div class="lab-group" id="scenarioBar"></div>
+    <div class="lab-right">
+      <button type="button" class="lab-btn" id="btnSettingsDemo">⚙ 打开设置对比</button>
+      <button type="button" class="lab-btn" id="btnXray">🔍 透视：已清噪音 & 上游边界</button>
+      <button type="button" class="lab-btn" id="btnViewport">🖥 1280px</button>
+      <button type="button" class="lab-btn" id="btnTheme">🌙 暗色</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="viewport" id="viewport"></div>
+  </main>
+
+  <script>
+  (() => {
+    const SCENARIOS = [
+      { id: 'S1', label: 'S1 空白首屏' },
+      { id: 'S2', label: 'S2 推演进行中' },
+      { id: 'S3', label: 'S3 H1/H2 拍板' },
+      { id: 'S4', label: 'S4 全景决策台 (What-If)' },
+      { id: 'S5', label: 'S5 交付收官' },
+      { id: 'S6', label: 'S6 历史案件与只读复盘' },
+    ];
+
+    const state = {
+      version: 'v8', // 'v7' | 'v8'
+      scenario: 'S2',
+      xray: false,
+      mobile: false,
+      theme: 'dark',
+      slashOpen: false,
+      modelOpen: false,
+      modelPane: 'root', // 'root' | 'model' | 'effort'
+      modelName: 'DeepSeek-V3.2',
+      effort: 'Low',
+      settingsOpen: false,
+      settingsTab: 'general',
+      rightTab: 'brief', // 'brief' | 'process' | 'settings' | 'decision' (v7 ghost) | 'guide'
+      mainView: 'chat', // 'chat' | 'decision'
+      selectedHitl: 'candidates',
+      hitlPulsed: false,
+      selectedCase: 'coffee',
+      caseReadonlyOpen: false,
+      hoveredRef: null,
+      toast: null,
+      // Real interactive What-If parameters (Coffee shop expansion BP)
+      whatIf: {
+        cups: 240,      // base 240 cups/day
+        ticket: 26,     // base 26 CNY
+        margin: 64,     // base 64%
+        fixedCost: 7.5, // base 7.5 万元/月
+      },
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      state.toast = msg;
+      render();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { state.toast = null; render(); }, 2800);
+    }
+
+    function calcCoffee(p) {
+      const invest = 85; // 85 万元单店初始投入
+      const revMonthly = (p.cups * p.ticket * 30) / 10000; // 万元
+      const grossMonthly = revMonthly * (p.margin / 100);
+      const netMonthly = grossMonthly - p.fixedCost;
+      const payback = netMonthly > 0.1 ? invest / netMonthly : 99.9;
+      const breakEvenCups = Math.ceil((p.fixedCost * 10000) / (30 * p.ticket * (p.margin / 100)));
+      return {
+        payback: Number(payback.toFixed(1)),
+        netMonthly: Number(netMonthly.toFixed(2)),
+        breakEvenCups,
+      };
+    }
+
+    const BASE_METRICS = calcCoffee({ cups: 240, ticket: 26, margin: 64, fixedCost: 7.5 });
+
+    const BASIS_REFS = {
+      'B-01': { title: 'B-01 · 预计单店日均销量', value: '240 杯 / 天', status: '有条件（未验证复购）', source: 'SRC-1 · 商业计划书 p.4（创始人估算）' },
+      'B-04': { title: 'B-04 · 单店月固定成本', value: '7.5 万元 / 月', status: '可用（含租金与人工）', source: 'SRC-2 · 华东商铺租赁报价表' },
+      'B-07': { title: 'B-07 · 饮品毛利率', value: '64%', status: '可用（对标行业中位）', source: 'SRC-1 · 商业计划书 p.6' },
+    };
+
+    function markSvg(size = 16) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" opacity="0.9"/>
+        <path d="M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z" fill="currentColor"/>
+        <circle cx="12" cy="12" r="1.1" fill="currentColor"/>
+      </svg>`;
+    }
+
+    function renderScenarioBar() {
+      const bar = document.getElementById('scenarioBar');
+      bar.innerHTML = SCENARIOS.map(s =>
+        `<button type="button" class="lab-btn ${state.scenario === s.id ? 'active' : ''}" data-sc="${s.id}">${s.label}</button>`
+      ).join('');
+      bar.querySelectorAll('[data-sc]').forEach(btn => {
+        btn.onclick = () => {
+          state.scenario = btn.dataset.sc;
+          state.slashOpen = false;
+          state.modelOpen = false;
+          state.caseReadonlyOpen = (state.scenario === 'S6' && state.caseReadonlyOpen);
+          if (state.scenario === 'S4') {
+            state.mainView = 'decision';
+          } else {
+            state.mainView = 'chat';
+          }
+          if (state.scenario === 'S1') state.rightTab = 'guide';
+          else if (state.rightTab === 'guide' || state.rightTab === 'decision') state.rightTab = 'brief';
+          render();
+        };
+      });
+    }
+
+    function renderLeftSidebar() {
+      const isCases = state.scenario === 'S6' && !state.caseReadonlyOpen;
+      const isV8 = state.version === 'v8';
+      return `
+        <aside class="sidebar-left">
+          <div class="brand-row">${markSvg(18)}<span>BizSim</span></div>
+          <button type="button" class="nav-item ${state.scenario === 'S1' ? 'active' : ''}" data-act="go-s1">＋ ${isV8 ? '新建推演' : '新会话'}</button>
+          <button type="button" class="nav-item ${isCases ? 'active' : ''}" data-act="go-s6">🗂 ${isV8 ? '历史案件' : '案件'}</button>
+
+          <div class="nav-section-label">
+            <span>工作区</span>
+            <span class="xray-tag boundary">上游边界 #5</span>
+          </div>
+          <div style="padding:2px 6px;font-size:12px;color:var(--dsw-alias-label-secondary);">▾ 📂 BizSim</div>
+          <div class="session-row ${state.scenario !== 'S1' && !isCases ? 'active' : ''}" data-act="go-active">
+            ${markSvg(13)}
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">华东 10 家社区咖啡直营店扩张…</span>
+          </div>
+          <div class="session-row" data-act="go-s6-ro">
+            ${markSvg(13)}
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">B2B 工业软件海外定价策略</span>
+          </div>
+
+          <div class="sidebar-foot">
+            <button type="button" class="nav-item" data-act="open-settings">⚙ 设置 ${!isV8 ? '<span class="tag danger" style="margin-left:auto;">IDE 全家桶</span>' : '<span class="tag success" style="margin-left:auto;">纯净双栏</span>'}</button>
+          </div>
+        </aside>
+      `;
+    }
+
+    function renderSlashMenu() {
+      if (!state.slashOpen) return '';
+      const isV8 = state.version === 'v8';
+      if (!isV8) {
+        return `
+          <div class="popover left">
+            <div class="micro" style="padding:2px 6px;">UX v7 现状：11+ 项混杂（含 7 个内部英文 skill）</div>
+            <button type="button" class="pop-item" data-act="close-pop"><span>📎 添加文件</span><span class="micro mono">/file</span></button>
+            <button type="button" class="pop-item" data-act="close-pop"><span>🧭 BizSim</span><span class="micro mono">/bizsim</span></button>
+            <button type="button" class="pop-item" data-act="close-pop"><span>🎚 档位</span><span class="micro mono">/pace</span></button>
+            <button type="button" class="pop-item" data-act="close-pop"><span>🤖 切换模型</span><span class="micro mono">/model</span></button>
+            <button type="button" class="pop-item noisy" data-act="noisy-hit"><span>⚠ /start · /intake · /basis · /simulate · /candidate · /synthesize · /deliver</span><span class="tag danger">7 内部 skill</span></button>
+            <button type="button" class="pop-item noisy" data-act="noisy-hit"><span>⚠ /export · 导出 Session JSONL 日志 ZIP</span><span class="tag danger">撞名误导</span></button>
+            <button type="button" class="pop-item noisy" data-act="noisy-hit"><span>⚠ /feedback · 提交研发反馈</span><span class="tag danger">出戏</span></button>
+            <button type="button" class="pop-item noisy" data-act="noisy-hit"><span>⚠ /permission &lt;preset&gt;</span><span class="tag warn">宿主命令</span></button>
+          </div>
+        `;
+      }
+      return `
+        <div class="popover left">
+          <div class="micro" style="padding:2px 6px;">UX v8 纯净商业指令（已禁 ui-skill / export / feedback）</div>
+          <button type="button" class="pop-item" data-act="pick-cmd" data-cmd="添加商业计划书文件"><span>📎 添加文件</span><span class="micro mono">/file</span></button>
+          <button type="button" class="pop-item" data-act="pick-cmd" data-cmd="打开商业决策台"><span>🧭 商业决策台</span><span class="micro mono">/bizsim</span></button>
+          <button type="button" class="pop-item" data-act="pick-cmd" data-cmd="调整下一次新推演偏好"><span>🎚 新推演偏好</span><span class="micro mono">/pace</span></button>
+          <button type="button" class="pop-item" data-act="pick-cmd" data-cmd="切换底层模型"><span>🤖 切换模型</span><span class="micro mono">/model</span></button>
+          <div style="border-top:0.5px dashed var(--dsw-alias-border-l2);margin-top:4px;padding:5px 8px;font-size:11px;color:var(--dsw-alias-label-tertiary);">
+            诚实边界 #3（Owner 终裁）：保留宿主 <code>permission</code> 保会话安全锚定零风险，菜单底部残留一行无弹窗 <code>/permission</code>（沉淀上游隐藏命令开关诉求）。
+          </div>
+        </div>
+      `;
+    }
+
+    function renderModelMenu() {
+      if (!state.modelOpen) return '';
+      if (state.modelPane === 'root') {
+        return `
+          <div class="popover right">
+            <div class="micro" style="padding:2px 6px;">DSH 原生 ModelSelect 两级菜单（诚实边界 #2）</div>
+            <button type="button" class="pop-item" data-act="model-pane" data-pane="model"><span>模型</span><span class="micro">${state.modelName} ›</span></button>
+            <button type="button" class="pop-item" data-act="model-pane" data-pane="effort"><span>思考力度（上游原生行）</span><span class="micro">${state.effort} ›</span></button>
+          </div>
+        `;
+      }
+      if (state.modelPane === 'model') {
+        return `
+          <div class="popover right">
+            <button type="button" class="pop-item" data-act="model-pane" data-pane="root">‹ 返回模型菜单</button>
+            ${['DeepSeek-V3.2', 'DeepSeek-R1'].map(m =>
+              `<button type="button" class="pop-item" data-act="set-model" data-val="${m}"><span>${m}</span><span>${state.modelName === m ? '✓' : ''}</span></button>`
+            ).join('')}
+          </div>
+        `;
+      }
+      return `
+        <div class="popover right">
+          <button type="button" class="pop-item" data-act="model-pane" data-pane="root">‹ 返回模型菜单</button>
+          ${['Low', 'Medium', 'High'].map(e =>
+            `<button type="button" class="pop-item" data-act="set-effort" data-val="${e}"><span>${e}</span><span>${state.effort === e ? '✓' : ''}</span></button>`
+          ).join('')}
+        </div>
+      `;
+    }
+
+    function renderComposer(opts = {}) {
+      const isV8 = state.version === 'v8';
+      const isBlank = opts.blank === true;
+      const isReadonly = opts.readonly === true;
+      const showDock = !isBlank && !isReadonly && state.mainView === 'chat';
+
+      let docksHtml = '';
+      if (showDock) {
+        if (!isV8) {
+          // UX v7: 3 stacked bars!
+          docksHtml = `
+            <div class="dock-bar xray-outline-removed">
+              <span class="muted">☑ 任务清单 · 2 已完成 · 1 进行中</span>
+              <span class="xray-tag removed">叠罗汉 #1：TodoPanel (order:0)</span>
+            </div>
+            <div class="dock-bar goal-danger xray-outline-removed">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                🎯 <strong>目标进行中</strong>：完成 BP 推演直至 publish 交付，遵守 H0/H1/H2 硬门禁 (max_goal_rounds=12)
+              </span>
+              <span style="display:inline-flex;gap:4px;">
+                <button type="button" class="btn xs danger" data-act="danger-goal">⏸ 暂停</button>
+                <button type="button" class="btn xs danger" data-act="danger-goal">✎ 编辑</button>
+                <button type="button" class="btn xs danger" data-act="danger-goal">🗑 清除</button>
+              </span>
+              <span class="xray-tag removed">P0-1 危险：ui-goal 暴露内部 prompt 与毁损按钮</span>
+            </div>
+            <div class="dock-bar xray-outline">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${markSvg(14)} <strong>case-coffee-10stores</strong>
+                <span class="tag">${state.scenario === 'S3' ? '有条件进入' : '未就绪'}</span>
+                ${state.scenario === 'S3' ? '<span class="tag warn">路线选择</span>' : ''}
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button type="button" class="btn xs" data-act="open-right-brief">打开简报</button>
+                <button type="button" class="btn xs">收起进度</button>
+              </div>
+              <div class="dock-steps" style="width:100%;">
+                <span class="dock-step"><span class="dot done"></span>基准</span>
+                <span class="dock-step"><span class="dot done"></span>情景</span>
+                <span class="dock-step"><span class="dot ${state.scenario === 'S2' ? 'active' : 'done'}"></span>评估</span>
+                <span class="dock-step"><span class="dot ${state.scenario === 'S3' || state.scenario === 'S5' ? 'done' : 'idle'}"></span>评审</span>
+                <span class="dock-step"><span class="dot ${state.scenario === 'S5' ? 'done' : 'idle'}"></span>验证</span>
+              </div>
+            </div>
+          `;
+        } else {
+          // UX v8: Single sleek commercial phase strip
+          const stepDone = state.scenario === 'S2' ? 2 : (state.scenario === 'S3' ? 4 : 6);
+          const steps = ['立项', '依据', '情景', '评审', '验证', '简报'];
+          const hitlCue = state.scenario === 'S3'
+            ? `<span class="tag warn">待你拍板：路线选择</span>`
+            : (state.scenario === 'S5' ? `<span class="tag success">有条件进入 · 已交付</span>` : `<span class="tag info">专家评审中</span>`);
+          docksHtml = `
+            <div class="dock-bar xray-outline">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
+                ${markSvg(14)}
+                <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;">华东 10 家咖啡店扩张评估</strong>
+                ${hitlCue}
+                <div class="dock-steps">
+                  ${steps.map((s, i) => `<span class="dock-step"><span class="dot ${i < stepDone ? 'done' : (i === stepDone ? 'active' : 'idle')}"></span>${s}</span>`).join('')}
+                </div>
+              </div>
+              <button type="button" class="btn xs primary" data-act="go-studio">${state.scenario === 'S2' ? '查看进展' : '全景决策台 ↗'}</button>
+              <span class="xray-tag">已禁 ui-goal（tool-goal 引擎照跑）+ 条件收拢 TodoPanel → 唯一单行商业阶段带</span>
+            </div>
+          `;
+        }
+      }
+
+      if (isReadonly) {
+        if (!isV8) {
+          docksHtml = `
+            <div class="dock-bar xray-outline-removed">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;justify-content:space-between;">
+                <span style="display:inline-flex;align-items:center;gap:6px;">${markSvg(14)}<span class="tag">只读查看历史案件</span><span class="tag warn">采纳决定</span><strong>case-b2b-pricing</strong></span>
+                <span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+                  <button type="button" class="btn xs primary" data-act="resume-ro">在新建对话中继续回答</button>
+                  <button type="button" class="btn xs" data-act="open-right-brief">打开简报</button>
+                  <button type="button" class="btn xs" data-act="v7-ghost-studio">决策工作台</button>
+                  <button type="button" class="btn xs" data-act="go-s1">开启全新商业推演</button>
+                </span>
+              </div>
+              <div class="micro">该案件有待你决定的步骤，但原挂接会话已失效；点击「在新建对话中继续回答」可开启新会话继续处理。</div>
+              <span class="xray-tag removed">P2-4：4 按钮轰炸 + 下方锁定红条指位写错「右上」</span>
+            </div>
+          `;
+        } else {
+          docksHtml = `
+            <div class="dock-bar xray-outline">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                ${markSvg(14)}
+                <strong>历史案件 · 只读复盘模式</strong>
+                <span class="muted">右侧可完整阅读决策简报与过程；此案有待你确认的最终拍板</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn xs" data-act="go-studio">打开全景决策台</button>
+                <button type="button" class="btn xs solid" data-act="resume-ro">新开对话继续拍板 →</button>
+              </div>
+              <span class="xray-tag">收敛为单一温和复盘横幅（≤ 2 按钮，无重复红框警告）</span>
+            </div>
+          `;
+        }
+      }
+
+      const placeholder = isBlank
+        ? '描述你想要构建的内容, / 调用指令, @ 文件或对话'
+        : (isReadonly
+          ? (isV8 ? '此历史案件处于只读复盘模式，可使用上方入口继续拍板或开启新推演。' : '当前为只读历史查看器；如需继续，请使用下方入口或在项目工作区点击右上「开启全新商业推演」。')
+          : '补充商业信息、回答决策问题，或输入追问…');
+
+      return `
+        <div class="composer-area">
+          <div class="composer-wrap">
+            ${docksHtml}
+            ${renderSlashMenu()}
+            ${renderModelMenu()}
+            <div class="composer-box ${isReadonly ? 'locked' : ''}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div class="composer-placeholder">${placeholder}</div>
+                ${isBlank ? '<span class="xray-tag boundary">诚实边界 #1：上游 placeholder</span>' : ''}
+              </div>
+              <div class="composer-toolbar">
+                <div class="toolbar-left">
+                  <button type="button" class="btn xs" data-act="toggle-slash" title="指令菜单">＋</button>
+                  ${(!isV8 && !isBlank && !isReadonly) ? `
+                    <button type="button" class="btn xs xray-outline-removed" data-act="wrong-settings">设置 · 自动 ▾</button>
+                    <span class="xray-tag removed">P3-1 时空错位：推演中蹦出「只影响新推演」的设置！</span>
+                  ` : ''}
+                </div>
+                <div class="toolbar-right">
+                  <button type="button" class="btn xs" data-act="toggle-model">
+                    🤖 ${state.modelName} ${!isV8 ? `<span class="tag warn xray-outline-removed">· ${state.effort}</span>` : ''} ▾
+                  </button>
+                  ${isV8 ? '<span class="xray-tag">隐藏外部 ·Low 尾巴，消除与推演档位双轨冲突</span>' : ''}
+                  <button type="button" class="btn xs solid" ${isReadonly ? 'disabled' : ''}>↑</button>
+                </div>
+              </div>
+            </div>
+            ${!isV8 && !isBlank ? `
+              <div class="context-meter xray-outline-removed">
+                <span>◔ 上下文已用 34%</span>
+                <span class="xray-tag removed">P1-3：已隐藏 ContextMeter 焦虑圆环</span>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeader() {
+      const isV8 = state.version === 'v8';
+      const isBlank = state.scenario === 'S1';
+      const isCases = state.scenario === 'S6' && !state.caseReadonlyOpen;
+      if (isCases) return '';
+
+      if (isBlank) {
+        return `
+          <div class="conv-header">
+            <div class="header-left"><span class="muted">${isV8 ? '新建商业推演' : '新会话'}</span></div>
+            <div class="header-right">
+              <button type="button" class="btn xs" data-act="toggle-right-guide">◫ 右栏起点 (${isV8 ? '商业简报首位' : '文件树排第一'})</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const title = isV8
+        ? (state.caseReadonlyOpen ? 'B2B 工业软件海外定价策略' : '华东 10 家社区咖啡直营店扩张评估')
+        : (state.caseReadonlyOpen ? 'case-b2b-pricing' : 'case-coffee-10stores');
+
+      return `
+        <div class="conv-header">
+          <div class="header-left">
+            <span class="header-title">${title}</span>
+            <div class="view-tabs">
+              <button type="button" class="view-tab ${state.mainView === 'chat' ? 'active' : ''}" data-act="view-chat">对话</button>
+              <button type="button" class="view-tab ${state.mainView === 'decision' ? 'active' : ''}" data-act="view-decision">${isV8 ? '决策台' : '决策'}</button>
+            </div>
+          </div>
+          <div class="header-right">
+            ${!isV8 ? `
+              <span class="tag xray-outline-removed">4 个子智能体</span>
+              <span class="tag danger xray-outline-removed">后台任务 (ui-jobs)</span>
+            ` : `
+              <span class="xray-tag">已禁 ui-jobs，顶栏释放呼吸感</span>
+            `}
+            <button type="button" class="btn xs" data-act="open-right-brief">
+              <span class="dot ${state.scenario === 'S3' ? 'warn' : (state.scenario === 'S5' ? 'done' : 'active')}"></span>
+              <span>${isV8 ? '简报' : 'BizSim'}</span>
+              <span class="tag ${state.scenario === 'S5' || state.scenario === 'S3' || state.scenario === 'S4' ? 'warn' : ''}">${state.scenario === 'S2' ? (isV8 ? '推演中' : '未就绪') : '有条件进入'}</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBlankHero() {
+      const isV8 = state.version === 'v8';
+      return `
+        <div class="hero-wrap">
+          <div class="hero-title">${markSvg(30)}<span>商业推演工作台</span><span class="hero-badge">BizSim</span></div>
+          <div class="hero-sub">把商业计划或资料文件夹交给我，自动算清账、找漏洞、出决策简报</div>
+          <div class="hero-ws-row">
+            <span class="muted">📂 BizSim ▾</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn xs" data-act="go-s6">历史案件 (3) ↗</button>
+              <button type="button" class="btn xs" data-act="open-right-settings">新推演偏好：自动</button>
+            </div>
+          </div>
+          <div class="v7-cards">
+            <button type="button" class="v7-card primary" data-act="go-s2">
+              <strong style="font-size:12.5px;">📂 提交计划书 / 资料包</strong>
+              <span class="micro">拖入 Word / PDF / PPT，或点此导入多文件目录</span>
+            </button>
+            <button type="button" class="v7-card" data-act="go-s2">
+              <strong style="font-size:12.5px;">💡 只有一个商业想法</strong>
+              <span class="micro">3 个问题帮您整理成完整商业方案</span>
+            </button>
+            <button type="button" class="v7-card" data-act="go-s2">
+              <strong style="font-size:12.5px;">⚡ 1 分钟看完整示例</strong>
+              <span class="micro">一键启动社区咖啡店推演全流程</span>
+            </button>
+          </div>
+          <div class="card" style="width:100%;margin-top:8px;">
+            <div class="micro">
+              <strong>本页交互体验提示</strong>：点击下方输入框左下角 <strong>「＋」</strong> 可对比 UX v7 vs UX v8 的斜杠菜单净化；点击左下角 <strong>「⚙ 设置」</strong> 可对比设置弹窗；点击顶栏 <strong>「右栏起点」</strong> 可对比右栏空态 Guide。
+              ${isV8 ? '<span class="tag success" style="margin-left:6px;">UX v7 首屏优势 100% 继承</span>' : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActiveRunChat() {
+      const isV8 = state.version === 'v8';
+      return `
+        <div class="conv-inner">
+          <div class="msg-user">请帮我推演华东二线城市开 10 家精品社区咖啡直营店的扩张计划：单店投入 85 万，预期日均 240 杯、客单价 26 元、毛利 64%、月固定成本 7.5 万，14 个月回本。是直接铺开 10 家，还是先开 3 家试点？</div>
+          <div class="msg-ai">
+            <div class="compact-fold">▸ 已完成立项确认与证据锚定（8 项财务/经营假设）</div>
+            <div>已完成首轮财务单店模型核算与红队压力测试，正在并行召集 <strong>3 席独立专家评审</strong>：</div>
+
+            <div class="expert-card">
+              <div class="card-head" style="margin-bottom:2px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span class="dot done"></span>
+                  <span class="tag warn">红队质疑官</span>
+                  <span class="muted">已完成 · 耗时 18.4s</span>
+                </span>
+              </div>
+              <div>直营 10 店并发投入 850 万，若复购率低于预期导致日均销量跌至 175 杯，单店回本将从 14 个月拉长至 36 个月以上，存在现金流断裂风险。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn xs" data-act="demo-open-sub">${isV8 ? '查看完整推理过程' : '查看子会话'}</button>
+                <button type="button" class="btn xs ${!isV8 ? 'xray-outline-removed' : ''}" data-act="demo-open-doc" title="work/red-team.md">${isV8 ? '查阅红队报告' : '打开产出: work/red-team.md'}</button>
+              </div>
+            </div>
+
+            <div class="expert-card">
+              <div class="card-head" style="margin-bottom:2px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span class="dot active"></span>
+                  <span class="tag info">独立评审席 · 财务与现金流</span>
+                  <span class="muted">推演分析中…</span>
+                </span>
+                <span class="tag warn">有条件</span>
+              </div>
+              <div>正在核验 3 店试点与 10 店并发的现金流安全垫与租赁违约止损阈值…</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn xs" data-act="demo-open-sub">${isV8 ? '查看完整推理过程' : '查看子会话'}</button>
+                <button type="button" class="btn xs ${!isV8 ? 'xray-outline-removed' : ''}" data-act="demo-open-doc" title="panel/verdicts/cfo.json">${isV8 ? '查阅评审意见' : '打开产出: panel/verdicts/cfo.json'}</button>
+              </div>
+            </div>
+
+            ${!isV8 ? `
+              <div class="perf-strip xray-outline-removed">tokens: in 18.4k (cache 62%) · out 2.1k · 48.2 tok/s · 22.8s <span class="xray-tag removed">P1-1：ui-chat 漏设 performanceUsage: compact</span></div>
+            ` : `
+              <span class="xray-tag">P1-1 已净化：ui-chat 补齐 performanceUsage: compact，不再每轮刷 Token 统计</span>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHitlChat() {
+      const options = [
+        { id: 'candidates', label: '先对比「3 店试点 vs 10 店直铺」两套候选方案', desc: '生成可量化对比的阶段止损门槛与资金占用曲线，再进入独立验证', rec: true },
+        { id: 'finalize', label: '直接按当前「有条件进入」评估定稿并交付简报', desc: '不展开多方案对比，直接进入最终验证与决策简报交付', rec: false },
+        { id: 'stop', label: '暂停投入，保留现有记录归档', desc: '保留已完成证据与红队风险清单，不再继续推演', rec: false },
+      ];
+      return `
+        <div class="conv-inner">
+          <div class="msg-ai">
+            <div class="compact-fold">▸ 3 席独立专家评审与红队对抗已完成（支持 1 · 有条件 1 · 反对 1）</div>
+            <div><strong>关键分歧已收敛：</strong>财务与运营专家均指出，核心赌注不在毛利率，而在<strong>新店第 3 个月后的自然复购杯量</strong>（盈亏平衡线为 151 杯/天，回本线需 ≥ 215 杯/天）。请您决定下一步路线：</div>
+
+            <div class="hitl-card ${state.hitlPulsed ? 'pulse' : ''}" id="hitlCard">
+              <div class="card-head">
+                <span class="card-title"><span class="tag warn">待你拍板</span> 下一步选择哪条推演路线？</span>
+                <span class="micro">人类决策留痕 · 系统不替您拍板</span>
+              </div>
+              ${options.map((o, idx) => `
+                <button type="button" class="hitl-opt ${state.selectedHitl === o.id ? 'selected' : ''}" data-act="pick-hitl" data-val="${o.id}">
+                  <div>
+                    <div style="font-weight:600;">${idx + 1}. ${o.label} ${o.rec ? '<span class="tag success" style="margin-left:4px;">推荐</span>' : ''}</div>
+                    <div class="micro" style="margin-top:2px;">${o.desc}</div>
+                  </div>
+                  <span>${state.selectedHitl === o.id ? '✓' : ''}</span>
+                </button>
+              `).join('')}
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+                <button type="button" class="btn xs" data-act="go-studio">先去决策台试算 What-If ↗</button>
+                <button type="button" class="btn xs solid" data-act="submit-hitl">确认此决定并继续推演</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDeliveryChat() {
+      const isV8 = state.version === 'v8';
+      return `
+        <div class="conv-inner">
+          <div class="msg-ai">
+            <div class="compact-fold">▸ 独立验证通过 · 最终决策简报已生成</div>
+            <div><strong>核心建议：有条件进入（先开 3 家试点，90 天复购达标后再扩至 10 家）。</strong></div>
+            <div class="muted">3 家试点将初始资金风险从 850 万降至 255 万，并在第 90 天以「日均销量 ≥ 215 杯且复购率 ≥ 32%」作为二期扩张硬门槛。完整论证与证据链已整理如下：</div>
+
+            <!-- DSH Native ui-deliverables card -->
+            <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:20px;">📄</span>
+                <div>
+                  <div style="font-weight:600;">${isV8 ? '完整决策简报 · 华东社区咖啡扩张评估' : 'deliverables/FINAL.md'}</div>
+                  <div class="micro">${isV8 ? 'deliverables/FINAL.md · 含核心判断、反方分歧、止损门槛与证据链' : '由 present 工具交付'}</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn xs primary" data-act="open-right-brief">分屏阅读</button>
+                <button type="button" class="btn xs" data-act="demo-open-app">在本地应用打开 ↗</button>
+                <button type="button" class="btn xs" data-act="copy-onepager">复制一页纸</button>
+              </div>
+            </div>
+
+            ${!isV8 ? `
+              <!-- UX v7 duplicate DeliverableTurnCard! -->
+              <div class="card error-tint xray-outline-removed" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  ${markSvg(14)} <strong>已生成决策简报 · case-coffee-10stores</strong> <span class="tag warn">有条件进入</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn xs" data-act="open-right-brief">打开简报</button>
+                  <button type="button" class="btn xs primary" data-act="open-right-brief">分屏预览 FINAL</button>
+                </div>
+                <span class="xray-tag removed">P0-3 双交付卡打架：与上方 ui-deliverables 重复！</span>
+              </div>
+              <div class="perf-strip xray-outline-removed">tokens: in 42.1k · out 5.8k · 51.4 tok/s · 38.2s</div>
+            ` : `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+                <span class="micro">想调整日均杯量或租金假设测算翻盘阈值？</span>
+                <button type="button" class="btn xs" data-act="go-studio">在全景决策台做敏感性试算 ↗</button>
+              </div>
+              <span class="xray-tag">P0-3 已解决：单一交付卡（保留 ui-open-in-app 本地外开）+ 轻量全景试算引导</span>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDecisionStudio(narrow = false) {
+      const isV8 = state.version === 'v8';
+      const cur = calcCoffee(state.whatIf);
+      const dPayback = Number((cur.payback - BASE_METRICS.payback).toFixed(1));
+      const dNet = Number((cur.netMonthly - BASE_METRICS.netMonthly).toFixed(2));
+      const dBe = cur.breakEvenCups - BASE_METRICS.breakEvenCups;
+      const fmtDelta = (v, unit) => v === 0 ? '与基准一致' : (v > 0 ? `+${v} ${unit}` : `${v} ${unit}`);
+
+      const refChip = (id) => `<button type="button" class="ref-chip" data-ref="${id}">${id}</button>`;
+      const hoverBox = state.hoveredRef && BASIS_REFS[state.hoveredRef]
+        ? `<div class="card" style="border-color:var(--dsw-alias-state-business-primary);margin-top:6px;">
+            <div class="card-head" style="margin-bottom:4px;">
+              <strong>${BASIS_REFS[state.hoveredRef].title}</strong>
+              <span class="tag info">${BASIS_REFS[state.hoveredRef].status}</span>
+            </div>
+            <div style="font-size:14px;font-weight:700;">${BASIS_REFS[state.hoveredRef].value}</div>
+            <div class="micro" style="margin-top:4px;">出处：${BASIS_REFS[state.hoveredRef].source}（点击可分屏定位原表）</div>
+          </div>`
+        : '';
+
+      return `
+        <div class="${narrow ? '' : 'studio-inner'}">
+          ${narrow ? `<div class="card error-tint xray-outline-removed"><strong>⚠ UX v7 幽灵 Tab 现场还原</strong><div class="micro">右栏分段控件 3 个标签全部失焦无高亮，1120px 宽屏多列试算台被硬挤进 392px 窄栏！切回 UX v8 后，点击「全景决策台」将直接切到主画布宽屏视图。</div></div>` : ''}
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:0.5px solid var(--dsw-alias-border-l2);">
+            <div>
+              <strong style="font-size:15px;">${isV8 ? '全景决策台 · 华东 10 家社区咖啡直营店扩张评估' : '决策 · case-coffee-10stores'}</strong>
+              <div class="micro">截至 2 分钟前 · 交互试算仅在本地预览，不修改当前案件记录</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn xs" data-act="open-right-brief">${isV8 ? '完整决策简报' : 'FINAL'}</button>
+              <button type="button" class="btn xs solid" data-act="back-to-hitl">回到对话拍板 →</button>
+            </div>
+          </div>
+
+          <section class="card warn-tint">
+            <div class="card-head">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="tag warn">有条件进入</span>
+                <span class="muted">置信度：中 ●●○</span>
+                <span class="tag info">${isV8 ? '决策准绳：14 个月回本 · 资金安全优先' : '决策偏好（Criteria）：回本周期'}</span>
+              </div>
+              <span class="micro">证据 6/8 可用 · 独立评审 3 席 · 验证通过</span>
+            </div>
+            <div style="font-size:14px;font-weight:600;line-height:1.5;">建议先开 3 家试点店验证 90 天自然复购，达到日均 ≥ 215 杯后再启动剩余 7 店扩张；直接铺开 10 家在悲观复购下存在 180 万现金流缺口。</div>
+            <div class="micro" style="margin-top:6px;"><strong>重开条件：</strong>3 家试点店第 3 个月日均销量低于 185 杯，或商铺月固定成本超 8.5 万元。</div>
+          </section>
+
+          <div class="${narrow ? '' : 'grid-2'}" style="display:grid;gap:14px;">
+            <!-- Tornado Sensitivity -->
+            <section class="card">
+              <div class="card-head">
+                <span class="card-title">最可能改变判断的关键变量</span>
+                <span class="micro">点击蓝色编号可溯源</span>
+              </div>
+              <div class="sens-row">
+                <div><strong>单店日均杯量</strong>${refChip('B-01')}<div class="micro">当前 240 杯 · 阈值 185 杯</div></div>
+                <div class="sens-bar-track"><div class="sens-bar-fill" style="width:92%;background:var(--dsw-alias-state-error-primary);"></div></div>
+                <div style="text-align:right;font-weight:600;color:var(--dsw-alias-state-error-primary);">回本 +14.2 月</div>
+              </div>
+              <div class="sens-row">
+                <div><strong>单店月固定成本</strong>${refChip('B-04')}<div class="micro">当前 7.5 万 · 阈值 8.5 万</div></div>
+                <div class="sens-bar-track"><div class="sens-bar-fill" style="width:66%;background:var(--dsw-alias-state-error-primary);"></div></div>
+                <div style="text-align:right;font-weight:600;color:var(--dsw-alias-state-error-primary);">回本 +6.4 月</div>
+              </div>
+              <div class="sens-row">
+                <div><strong>饮品综合毛利率</strong>${refChip('B-07')}<div class="micro">当前 64% · 阈值 58%</div></div>
+                <div class="sens-bar-track"><div class="sens-bar-fill" style="width:52%;background:var(--dsw-alias-state-success-primary);"></div></div>
+                <div style="text-align:right;font-weight:600;color:var(--dsw-alias-state-success-primary);">回本 -3.1 月</div>
+              </div>
+              ${hoverBox}
+            </section>
+
+            <!-- Live Interactive What-If Lab -->
+            <section class="card">
+              <div class="card-head">
+                <span class="card-title">${isV8 ? '敏感性试算台' : 'What-If 交互试算器'} <span class="tag info">本地只读 · 实时重算</span></span>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" class="btn xs" data-act="reset-whatif">重置基准</button>
+                  <button type="button" class="btn xs primary" data-act="ask-whatif">带参数回对话追问</button>
+                </div>
+              </div>
+              <div class="kpi-grid">
+                <div class="kpi-box">
+                  <div class="micro">${isV8 ? '单店回本周期' : 'payback_months (F-02)'}</div>
+                  <div class="kpi-val" style="color:${cur.payback > 18 ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)'};">${cur.payback} 月</div>
+                  <div class="micro">${fmtDelta(dPayback, '月')}</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="micro">${isV8 ? '单店月净利' : 'monthly_net (F-01)'}</div>
+                  <div class="kpi-val">${cur.netMonthly} 万</div>
+                  <div class="micro">${fmtDelta(dNet, '万')}</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="micro">${isV8 ? '盈亏平衡杯量' : 'breakeven_cups (F-03)'}</div>
+                  <div class="kpi-val">${cur.breakEvenCups} 杯</div>
+                  <div class="micro">${fmtDelta(dBe, '杯/天')}</div>
+                </div>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-head"><span>单店日均杯量 ${refChip('B-01')}</span><strong>${state.whatIf.cups} 杯/天</strong></div>
+                <input type="range" min="140" max="340" step="5" value="${state.whatIf.cups}" data-slider="cups" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>平均客单价</span><strong>${state.whatIf.ticket} 元</strong></div>
+                <input type="range" min="18" max="38" step="1" value="${state.whatIf.ticket}" data-slider="ticket" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>饮品毛利率 ${refChip('B-07')}</span><strong>${state.whatIf.margin}%</strong></div>
+                <input type="range" min="50" max="75" step="1" value="${state.whatIf.margin}" data-slider="margin" />
+              </div>
+              <div class="slider-row" style="margin-bottom:0;">
+                <div class="slider-head"><span>单店月固定成本 ${refChip('B-04')}</span><strong>${state.whatIf.fixedCost} 万元</strong></div>
+                <input type="range" min="5.5" max="10.5" step="0.5" value="${state.whatIf.fixedCost}" data-slider="fixedCost" />
+              </div>
+            </section>
+          </div>
+
+          <section class="card">
+            <div class="card-head">
+              <span class="card-title">独立专家评审团 (3)</span>
+              <div style="display:flex;gap:5px;">
+                <span class="tag success">支持 1</span><span class="tag warn">有条件 1</span><span class="tag danger">反对 1</span>
+              </div>
+            </div>
+            <div class="panel-grid">
+              <div class="seat-card">
+                <div class="card-head" style="margin:0;"><strong>选址与增长视角</strong><span class="tag success">支持 · 4/5</span></div>
+                <div class="micro">二线成熟社区咖啡渗透率仍在上升期，26 元客单价对标竞品具备性价比。</div>
+              </div>
+              <div class="seat-card">
+                <div class="card-head" style="margin:0;"><strong>财务与现金流视角</strong><span class="tag warn">有条件 · 4/5</span></div>
+                <div class="micro">必须以 3 店试点锁定 90 天复购数据，否则 10 店并发投入将放大租赁沉淀成本。</div>
+              </div>
+              <div class="seat-card">
+                <div class="card-head" style="margin:0;"><strong>供应链与运营视角</strong><span class="tag danger">反对 · 3/5</span></div>
+                <div class="micro">首批 10 位合格店长招募与品控督导周期至少需 4 个月，同期直开必致体验滑坡。</div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <span class="micro">${isV8 ? '判断条目 12 项 · 人工决策 2 项 · 证据来源：商业计划书、租赁报价表' : '来源: SRC-1, SRC-2 · D-ID: 12 · DEC: 2'}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${isV8
+                ? '<button type="button" class="btn xs" data-act="demo-open-doc">证据依据</button><button type="button" class="btn xs" data-act="demo-open-doc">情景测算</button><button type="button" class="btn xs" data-act="demo-open-doc">专家评审录</button>'
+                : '<button type="button" class="btn xs xray-outline-removed">BASIS.md</button><button type="button" class="btn xs xray-outline-removed">SCENARIOS.md</button><button type="button" class="btn xs xray-outline-removed">PANEL.md</button>'}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderCasesPage() {
+      const isV8 = state.version === 'v8';
+      const cases = [
+        {
+          id: 'coffee',
+          slug: 'case-coffee-10stores',
+          q: '华东二线城市 10 家精品社区咖啡直营店：直接铺开还是先开 3 家试点？',
+          rec: '有条件进入',
+          recTone: 'warn',
+          pending: '待你拍板',
+          phase: '已评审',
+          time: '2 分钟前',
+          ready: '完整',
+          session: '会话已挂接',
+          current: true,
+        },
+        {
+          id: 'pricing',
+          slug: 'case-b2b-pricing',
+          q: 'B2B 工业软件东南亚市场：按席位订阅还是按工厂吞吐量分级定价？',
+          rec: '进入',
+          recTone: 'success',
+          pending: '待你拍板',
+          phase: '候选验证',
+          time: '昨天',
+          ready: '有已记录的缺口',
+          session: '会话已失效',
+          current: false,
+        },
+        {
+          id: 'channel',
+          slug: 'case-channel-shift',
+          q: '医疗耗材从直销转区域代理的现金流承压与渠道违约风险评估',
+          rec: '不进入',
+          recTone: 'danger',
+          pending: null,
+          phase: '已关闭',
+          time: '3 天前',
+          ready: '完整',
+          session: '会话未挂接',
+          current: false,
+        },
+      ];
+
+      return `
+        <div class="conv-body">
+          <div class="studio-inner">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <h1 style="margin:0;font-size:20px;font-weight:600;">${isV8 ? '历史商业推演案件' : '案件'} <span class="micro" style="font-weight:400;margin-left:6px;">3 个案件</span></h1>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn xs">刷新</button>
+                <button type="button" class="btn xs solid" data-act="go-s1">＋ ${isV8 ? '新建推演' : '新建会话'}</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="tag info">全部</span><span class="tag">待你决定 (2)</span><span class="tag">进行中</span><span class="tag">已关闭 (1)</span>
+            </div>
+            <div style="display:grid;gap:10px;">
+              ${cases.map(c => `
+                <div class="case-card ${state.selectedCase === c.id ? 'selected' : ''}" data-act="select-case" data-id="${c.id}">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:13.5px;font-weight:600;margin-bottom:6px;">${c.q}</div>
+                    ${!isV8 ? `
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;" class="xray-outline-removed">
+                        <span class="tag ${c.recTone}">${c.rec}</span>
+                        ${c.pending ? `<span class="tag warn">${c.pending}</span>` : ''}
+                        ${c.current ? '<span class="tag success">当前</span>' : ''}
+                        <span class="tag">BizSim</span>
+                        <span class="micro mono">${c.slug}</span>
+                        <span class="micro">${c.phase} · ${c.time}</span>
+                        <span class="tag">${c.ready}</span>
+                        <span class="tag ${c.session === '会话已挂接' ? 'success' : 'warn'}">${c.session}</span>
+                        <span class="xray-tag removed">P3-3：单卡塞满 9 元素与工程挂接词</span>
+                      </div>
+                    ` : `
+                      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                        <span class="tag ${c.recTone}">${c.rec}</span>
+                        ${c.pending ? `<span class="tag warn">${c.pending}</span>` : ''}
+                        <span class="micro">${c.phase} · ${c.time}</span>
+                        ${c.session === '会话已失效' ? '<span class="micro">· 需新开续跑</span>' : ''}
+                        <span class="xray-tag">极简 4 要素：商业问题 + 核心结论/待决 + 阶段时间 + 打开</span>
+                      </div>
+                    `}
+                  </div>
+                  <button type="button" class="btn xs primary" data-act="open-case-item" data-id="${c.id}">打开</button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="micro">提示：点击第 2 个案件「B2B 工业软件海外定价策略」右侧的 <strong>「打开」</strong>，即可对比 v7 与 v8 的「历史案件只读复盘」体验！</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRightSidebar() {
+      const isV8 = state.version === 'v8';
+      const isCases = state.scenario === 'S6' && !state.caseReadonlyOpen;
+      if (isCases) return '';
+
+      // Guide empty state (S1)
+      if (state.rightTab === 'guide') {
+        return `
+          <aside class="sidebar-right">
+            <div class="right-tabbar">
+              <span class="muted">起始页</span>
+              <span class="xray-tag">严守 R-041：不整体替换 guide 槽</span>
+            </div>
+            <div class="right-body" style="align-items:center;justify-content:center;">
+              <div style="font-size:36px;opacity:0.45;">🧭</div>
+              ${!isV8 ? `
+                <button type="button" class="card xray-outline-removed" style="width:100%;text-align:left;cursor:pointer;" data-act="demo-files-trap">
+                  <div class="card-title">📁 工作区文件 <span class="xray-tag removed">P2-1：排第一，点开撞 state.json！</span></div>
+                  <div class="micro">浏览工作区原始目录与工程文件</div>
+                </button>
+                <button type="button" class="card" style="width:100%;text-align:left;cursor:pointer;" data-act="open-right-brief">
+                  <div class="card-title">${markSvg(15)} BizSim Cockpit</div>
+                  <div class="micro">决策简报（排在第二且半英文）</div>
+                </button>
+              ` : `
+                <button type="button" class="card xray-outline" style="width:100%;text-align:left;cursor:pointer;border-color:var(--dsw-alias-state-business-primary);" data-act="open-right-brief">
+                  <div class="card-title">${markSvg(16)} 商业决策简报与过程</div>
+                  <div class="micro">查看当前推演的核心判断、反方分歧、实时进度与可溯源证据</div>
+                </button>
+                <div class="micro" style="text-align:center;">已将 BizSim additive guide 提至 order: 5 首位，并声明式禁用 <code>ui-sidebar-files</code>（本地查看走 <code>ui-open-in-app</code>）。</div>
+              `}
+            </div>
+          </aside>
+        `;
+      }
+
+      const tabs = isV8
+        ? [{ id: 'brief', label: '简报' }, { id: 'process', label: '过程' }]
+        : [{ id: 'brief', label: '简报' }, { id: 'process', label: '过程' }, { id: 'settings', label: '设置' }];
+
+      let bodyHtml = '';
+      if (state.rightTab === 'decision' && !isV8) {
+        bodyHtml = renderDecisionStudio(true);
+      } else if (state.rightTab === 'settings') {
+        bodyHtml = `
+          <div class="card">
+            <div class="card-title" style="margin-bottom:6px;">新推演默认偏好</div>
+            <div class="micro" style="margin-bottom:10px;">仅作为下一次新推演的默认偏好，不影响已有案件。</div>
+            <div style="display:grid;gap:8px;">
+              <div><strong style="font-size:12px;">推演档位</strong><div class="micro">✓ 自动（由系统根据 BP 复杂度判断） · 快 · 中速 · 慢（尽调）</div></div>
+              <div><strong style="font-size:12px;">证据来源</strong><div class="micro">✓ 自动 · 只看 BP · 公开研究 · 内部数据</div></div>
+              <div><strong style="font-size:12px;">交付形式</strong><div class="micro">✓ 自动 · 决策简报 · 一页纸 · 投委会材料</div></div>
+            </div>
+          </div>
+        `;
+      } else if (state.rightTab === 'process') {
+        bodyHtml = `
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">口径与可信度</span>
+              <span class="tag success">人工决策</span>
+            </div>
+            <div class="micro">证据 6/8 可用 · 独立评审 3 席 · 独立评估验证通过</div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="margin-bottom:8px;">推演阶段轨</div>
+            <div style="display:grid;gap:7px;font-size:12px;">
+              <div><span class="dot done"></span> <strong>立项与框架</strong> <span class="micro">· 问题、边界与成功标准已确认</span></div>
+              <div><span class="dot done"></span> <strong>证据依据</strong> <span class="micro">· 数据 8 条（6 可用 / 2 有条件）</span></div>
+              <div><span class="dot done"></span> <strong>情景与评估</strong> <span class="micro">· 3 套单店敏感性情景已完成</span></div>
+              <div><span class="dot ${state.scenario === 'S2' ? 'active' : 'done'}"></span> <strong>独立专家评审</strong> <span class="micro">· 3 席（支持 1 / 有条件 1 / 反对 1）</span></div>
+              <div><span class="dot ${state.scenario === 'S5' ? 'done' : 'idle'}"></span> <strong>${isV8 ? '独立评估验证' : '验证（直达线已完成 PEV-A）'}</strong></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="margin-bottom:8px;">角色推演记录</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn xs" data-act="demo-open-sub">${isV8 ? '查看推理记录 · 证据分析师' : '查看子会话 (analyst)'}</button>
+              <button type="button" class="btn xs" data-act="demo-open-sub">${isV8 ? '查看推理记录 · 红队质疑官' : '查看子会话 (critic)'}</button>
+            </div>
+          </div>
+          ${!isV8 ? `<div class="card error-tint xray-outline-removed"><div class="micro">UX v7 过程页还重复复制了 Brief 里的「缺口」「重开条件」段 + 「不是真实董事会决定」警示（P3-5）。</div></div>` : '<span class="xray-tag">P3-5 已去重：不再重复复读 Brief 的缺口与重开条件</span>'}
+        `;
+      } else {
+        // Brief tab
+        if (state.scenario === 'S2') {
+          if (!isV8) {
+            bodyHtml = `
+              <div class="card xray-outline-removed">
+                <div class="card-head"><strong>简报还没准备好</strong><span class="tag">已模拟</span></div>
+                <div class="muted" style="margin-bottom:6px;">当前停在推演早期，决策简报尚未生成，可先补充以下内容：</div>
+                <ul class="micro" style="padding-left:16px;margin:0 0 8px;">
+                  <li>决策简报（待完成模拟与评估阶段后自动产出）</li>
+                  <li>核心结论与推荐判断</li>
+                  <li>待你拍板的问题与备选方案</li>
+                </ul>
+                <details class="micro"><summary>技术明细（原始缺失字段）</summary><div>brief — missing assessment/DECISION.json</div></details>
+                <span class="xray-tag removed" style="margin-top:8px;">P1-6：活跃推演中却像报错缺字段墙</span>
+              </div>
+            `;
+          } else {
+            bodyHtml = `
+              <div class="card xray-outline" style="border-color:var(--dsw-alias-state-business-primary);">
+                <div class="card-head">
+                  <span class="card-title"><span class="dot active"></span> 正在推进商业推演</span>
+                  <span class="tag info">第 4/6 步</span>
+                </div>
+                <div style="font-weight:600;margin-bottom:6px;">华东 10 家社区咖啡直营店扩张评估</div>
+                <div class="muted" style="margin-bottom:10px;">已完成财务依据核对（8 项假设）与红队压力测试，正在汇总 3 席独立专家意见；完成后将自动生成决策简报并请您拍板路线。</div>
+                <div style="display:grid;gap:6px;font-size:12px;">
+                  <div><span class="dot done"></span> 依据锚定：已识别 2 项关键复购假设</div>
+                  <div><span class="dot done"></span> 红队质疑：发现 185 杯/天现金流翻盘线</div>
+                  <div><span class="dot active"></span> 专家评审：财务与运营席正在出立场地</div>
+                </div>
+                <span class="xray-tag" style="margin-top:8px;">P1-6 升级：活推演现场卡取代冰冷缺字段报错墙</span>
+              </div>
+            `;
+          }
+        } else {
+          bodyHtml = `
+            <div class="card warn-tint">
+              <div class="card-head">
+                <span class="tag warn">有条件进入</span>
+                <span class="micro">置信度：中 ●●○</span>
+                <button type="button" class="btn xs primary" data-act="${isV8 ? 'go-studio' : 'v7-ghost-studio'}">${isV8 ? '全景决策台 ↗' : '决策工作台'}</button>
+              </div>
+              <div style="font-size:12.5px;line-height:1.5;">建议先开 3 家试点店验证 90 天复购，达标后再铺开剩余 7 店；直铺 10 家在悲观情景下资金承压过高。</div>
+              <div class="micro" style="margin-top:6px;">可靠性：证据 6/8 · 独立评审 3 席 · 验证通过</div>
+            </div>
+
+            <div class="card ${state.scenario === 'S3' ? 'warn-tint' : ''}">
+              <div class="card-title" style="margin-bottom:4px;">核心反方分歧</div>
+              <div class="micro"><strong>反对 · 供应链与运营：</strong>同步招募 10 位合格店长至少需 4 个月，强行齐开必导致单店品控滑坡。</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head" style="margin-bottom:4px;">
+                <span class="card-title">你的决定</span>
+                ${state.scenario === 'S3' ? '<span class="tag warn">待拍板</span>' : '<span class="tag success">已记录</span>'}
+              </div>
+              <div class="micro" style="margin-bottom:8px;">1. 先对比「3 店试点 vs 10 店直铺」两套候选方案（推荐）<br/>2. 直接按当前评估定稿交付简报</div>
+              ${isV8 && state.scenario === 'S3'
+                ? `<button type="button" class="btn xs solid" style="width:100%;justify-content:center;" data-act="back-to-hitl">回到对话拍板 →</button>`
+                : `<div class="micro">在对话里回答；这里只读</div>`}
+            </div>
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:0.5px solid var(--dsw-alias-border-l2);">
+              ${isV8
+                ? '<button type="button" class="btn xs primary" data-act="demo-open-doc">完整决策简报</button><button type="button" class="btn xs" data-act="demo-open-doc">证据依据</button><button type="button" class="btn xs" data-act="demo-open-doc">情景测算</button><button type="button" class="btn xs" data-act="demo-open-doc">专家评审录</button>'
+                : '<button type="button" class="btn xs primary">FINAL</button><button type="button" class="btn xs">BASIS.md</button><button type="button" class="btn xs">SCENARIOS.md</button><button type="button" class="btn xs">PANEL.md</button>'}
+            </div>
+          `;
+        }
+      }
+
+      return `
+        <aside class="sidebar-right">
+          <div class="right-tabbar">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;">${markSvg(14)} ${isV8 ? '商业决策简报' : 'BizSim'}</span>
+            <span class="micro">${isV8 ? '随行摘要' : 'case-coffee-10stores'}</span>
+          </div>
+          <div class="right-body">
+            <div class="seg-tabs">
+              ${tabs.map(t => `<button type="button" class="seg-tab ${state.rightTab === t.id ? 'active' : ''}" data-act="right-tab" data-tab="${t.id}">${t.label}</button>`).join('')}
+            </div>
+            ${bodyHtml}
+          </div>
+        </aside>
+      `;
+    }
+
+    function renderSettingsModal() {
+      if (!state.settingsOpen) return '';
+      const isV8 = state.version === 'v8';
+      const navItems = isV8
+        ? [{ id: 'general', label: '通用设置' }, { id: 'models', label: '模型' }]
+        : [
+            { id: 'general', label: '通用设置' },
+            { id: 'models', label: '模型' },
+            { id: 'plugins', label: '内置插件 ⚠', noisy: true },
+          ];
+      if (isV8 && state.settingsTab === 'plugins') state.settingsTab = 'general';
+
+      let body = '';
+      if (state.settingsTab === 'models') {
+        body = `
+          <div class="card">
+            <div class="card-title">DeepSeek 官方 / 自定义 API 模型配置</div>
+            <div class="micro" style="margin-top:4px;">管理 API Key 与可用模型清单（安全保存在本地凭据库）。</div>
+          </div>
+        `;
+      } else if (state.settingsTab === 'plugins') {
+        body = `
+          <div class="card error-tint">
+            <div class="card-title">UX v7 漏网开发者插件全家桶（P0-5）</div>
+            <ul class="micro" style="padding-left:16px;margin:8px 0 0;display:grid;gap:4px;">
+              <li>终端设置（<code>ui-settings-shell</code>）</li>
+              <li>Agent 循环并行轮次（<code>ui-settings-agent-loop</code>）</li>
+              <li>子智能体模型路由（<code>ui-settings-subagent</code>）</li>
+              <li>网页搜索服务配置（<code>ui-settings-web-search</code> — 而 Lead 甚至关了 search!）</li>
+              <li>几十个 <code>@deepseek-ai/dsh-*</code> 内部插件包清单（<code>ui-settings-plugin-inventory</code>）</li>
+            </ul>
+          </div>
+        `;
+      } else {
+        body = `
+          <div class="setting-row"><div><strong>外观主题</strong><div class="micro">跟随系统 / 浅色 / 深色</div></div><span class="tag">${state.theme === 'dark' ? '深色' : '浅色'}</span></div>
+          <div class="setting-row"><div><strong>界面语言</strong><div class="micro">简体中文 / English</div></div><span class="tag">简体中文</span></div>
+          <div class="setting-row"><div><strong>工作步骤展示</strong><div class="micro">默认简洁（隐藏底层工具明细）</div></div><span class="tag success">简洁</span></div>
+          <div class="setting-row"><div><strong>性能与用量</strong><div class="micro">${isV8 ? '默认简洁（不刷 Token 监控条）' : '当前默认：详细（每轮刷 Token）'}</div></div><span class="tag ${isV8 ? 'success' : 'warn'}">${isV8 ? '简洁' : '详细'}</span></div>
+          <div class="setting-row"><div><strong>网页链接打开方式 / 繁忙时回车行为</strong><div class="micro">消费级交互偏好</div></div><span class="tag">默认</span></div>
+          ${!isV8 ? `
+            <div class="setting-row xray-outline-removed" style="border-color:var(--dsw-alias-state-error-primary);">
+              <div><strong>显示代码工作视图 ⚠</strong><div class="micro">开启后显示轨迹、本轮代码差异、完整的 Agent 预设切换</div></div>
+              <span class="tag danger">开发者遗留</span>
+            </div>
+            <div class="setting-row xray-outline-removed" style="border-color:var(--dsw-alias-state-error-primary);">
+              <div><strong>快捷键 / 上传 Session Log ⚠</strong><div class="micro"><code>ui-shortcuts</code> + <code>ui-settings-session-log</code></div></div>
+              <span class="tag danger">工程师词</span>
+            </div>
+          ` : `
+            <div class="micro" style="padding:4px 6px;">UX v8 已声明式禁用 8 项开发者设置插件，并用稳定语义锚点隐藏顶栏「打开配置文件」与「显示代码工作视图」（底层 <code>shortcuts</code> 快捷键服务照常生效）。</div>
+          `}
+          <div class="micro" style="padding:4px 6px;">当前版本：dsh-v0.2.1-rc.5 · BizSim Pack</div>
+        `;
+      }
+
+      return `
+        <div class="modal-mask" data-act="close-settings-mask">
+          <div class="settings-modal" onclick="event.stopPropagation()">
+            <nav class="settings-nav">
+              <div style="font-weight:600;padding:4px 8px 10px;">设置</div>
+              ${navItems.map(n => `
+                <button type="button" class="nav-item ${state.settingsTab === n.id ? 'active' : ''}" data-act="settings-tab" data-tab="${n.id}" style="${n.noisy ? 'color:var(--dsw-alias-state-error-primary);' : ''}">${n.label}</button>
+              `).join('')}
+            </nav>
+            <div class="settings-main">
+              <div class="settings-head">
+                ${!isV8 ? `<button type="button" class="btn xs danger xray-outline-removed" data-act="noisy-hit">📄 打开配置文件 (YAML)</button>` : '<span class="tag success">消费级纯净设置</span>'}
+                <button type="button" class="btn xs" data-act="close-settings">✕</button>
+              </div>
+              <div class="settings-body">${body}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMainContent() {
+      if (state.scenario === 'S6' && !state.caseReadonlyOpen) return renderCasesPage();
+      if (state.scenario === 'S1') return `<div class="conv-body">${renderBlankHero()}</div>`;
+      if (state.mainView === 'decision') return `<div class="conv-body">${renderDecisionStudio(false)}</div>`;
+      if (state.scenario === 'S2') return `<div class="conv-body">${renderActiveRunChat()}</div>`;
+      if (state.scenario === 'S3') return `<div class="conv-body">${renderHitlChat()}</div>`;
+      if (state.scenario === 'S5') return `<div class="conv-body">${renderDeliveryChat()}</div>`;
+      if (state.scenario === 'S6' && state.caseReadonlyOpen) {
+        return `<div class="conv-body"><div class="conv-inner" style="padding-top:42px;text-align:center;">
+          <div style="font-size:28px;margin-bottom:8px;">📑</div>
+          <strong style="font-size:15px;">B2B 工业软件海外定价策略</strong>
+          <div class="muted" style="margin-top:6px;">该案件原对话会话已归档；完整结论、敏感性试算与专家意见均保留在右侧决策简报与全景决策台中。</div>
+        </div></div>`;
+      }
+      return `<div class="conv-body">${renderActiveRunChat()}</div>`;
+    }
+
+    function render() {
+      document.body.dataset.theme = state.theme;
+      document.body.dataset.xray = String(state.xray);
+      document.getElementById('btnV7').className = 'lab-btn ' + (state.version === 'v7' ? 'v7-active' : '');
+      document.getElementById('btnV8').className = 'lab-btn ' + (state.version === 'v8' ? 'active' : '');
+      document.getElementById('btnXray').className = 'lab-btn ' + (state.xray ? 'warn-active' : '');
+      document.getElementById('btnViewport').textContent = state.mobile ? '📱 390px 窄屏' : '🖥 1280px 桌面';
+      document.getElementById('btnTheme').textContent = state.theme === 'dark' ? '🌙 暗色' : '☀ 亮色';
+      renderScenarioBar();
+
+      const vp = document.getElementById('viewport');
+      vp.className = 'viewport' + (state.mobile ? ' mobile' : '');
+      const isCases = state.scenario === 'S6' && !state.caseReadonlyOpen;
+      const showComposer = !isCases && state.mainView === 'chat';
+
+      vp.innerHTML = `
+        <div class="shell">
+          ${renderLeftSidebar()}
+          <section class="main-col">
+            ${renderHeader()}
+            ${renderMainContent()}
+            ${showComposer ? renderComposer({ blank: state.scenario === 'S1', readonly: state.scenario === 'S6' && state.caseReadonlyOpen }) : ''}
+          </section>
+          ${renderRightSidebar()}
+        </div>
+        ${renderSettingsModal()}
+        ${state.toast ? `<div class="toast">${state.toast}</div>` : ''}
+      `;
+      bindEvents();
+    }
+
+    function bindEvents() {
+      const vp = document.getElementById('viewport');
+      vp.querySelectorAll('[data-act]').forEach(el => {
+        el.onclick = (e) => {
+          const act = el.dataset.act;
+          if (act === 'go-s1') { state.scenario = 'S1'; state.mainView = 'chat'; state.rightTab = 'guide'; state.caseReadonlyOpen = false; }
+          else if (act === 'go-s2') { state.scenario = 'S2'; state.mainView = 'chat'; state.rightTab = 'brief'; state.caseReadonlyOpen = false; }
+          else if (act === 'go-active') { state.scenario = 'S2'; state.mainView = 'chat'; state.rightTab = 'brief'; state.caseReadonlyOpen = false; }
+          else if (act === 'go-s6') { state.scenario = 'S6'; state.caseReadonlyOpen = false; state.mainView = 'chat'; }
+          else if (act === 'go-s6-ro') { state.scenario = 'S6'; state.caseReadonlyOpen = true; state.mainView = 'chat'; state.rightTab = 'brief'; }
+          else if (act === 'go-studio') { state.scenario = 'S4'; state.mainView = 'decision'; state.rightTab = 'brief'; }
+          else if (act === 'v7-ghost-studio') { state.rightTab = 'decision'; showToast('UX v7 复现：掉进无高亮 Ghost Tab，1120px 试算台被硬挤在窄右栏！'); }
+          else if (act === 'view-chat') { state.mainView = 'chat'; if (state.scenario === 'S4') state.scenario = 'S3'; }
+          else if (act === 'view-decision') { state.mainView = 'decision'; state.scenario = 'S4'; }
+          else if (act === 'open-right-brief') { state.rightTab = 'brief'; }
+          else if (act === 'open-right-settings') { state.rightTab = 'settings'; }
+          else if (act === 'toggle-right-guide') { state.rightTab = state.rightTab === 'guide' ? 'brief' : 'guide'; }
+          else if (act === 'right-tab') { state.rightTab = el.dataset.tab; }
+          else if (act === 'toggle-slash') { state.slashOpen = !state.slashOpen; state.modelOpen = false; }
+          else if (act === 'toggle-model') { state.modelOpen = !state.modelOpen; state.modelPane = 'root'; state.slashOpen = false; }
+          else if (act === 'model-pane') { state.modelPane = el.dataset.pane; }
+          else if (act === 'set-model') { state.modelName = el.dataset.val; state.modelOpen = false; showToast('已切换模型：' + state.modelName); return; }
+          else if (act === 'set-effort') { state.effort = el.dataset.val; state.modelOpen = false; showToast('上游思考力度：' + state.effort + (state.version === 'v8' ? '（v8 外层按钮静默不显示尾巴）' : '')); return; }
+          else if (act === 'close-pop') { state.slashOpen = false; }
+          else if (act === 'pick-cmd') { state.slashOpen = false; showToast('已触发商业指令：' + el.dataset.cmd); return; }
+          else if (act === 'noisy-hit') { state.slashOpen = false; showToast('⚠ 这正是 UX v8 要清理掉的工程师暴露面！'); return; }
+          else if (act === 'danger-goal') { showToast('⚠ 危险：误点 GoalBar 暂停/清除将打断 Lead 受治理推演循环！'); return; }
+          else if (act === 'wrong-settings') { showToast('⚠ 语义错位：推演设置只影响下一次新推演，改它不会加深当前推演！'); return; }
+          else if (act === 'open-settings') { state.settingsOpen = true; }
+          else if (act === 'close-settings' || act === 'close-settings-mask') { state.settingsOpen = false; }
+          else if (act === 'settings-tab') { state.settingsTab = el.dataset.tab; }
+          else if (act === 'pick-hitl') { state.selectedHitl = el.dataset.val; }
+          else if (act === 'submit-hitl') { state.scenario = 'S5'; state.mainView = 'chat'; showToast('人类决定已留痕，推演完成验证并交付决策简报！'); return; }
+          else if (act === 'back-to-hitl') {
+            state.scenario = 'S3'; state.mainView = 'chat'; state.hitlPulsed = true;
+            render();
+            setTimeout(() => { state.hitlPulsed = false; render(); }, 600);
+            showToast('已定位至对话拍板卡，可直接确认您的商业决定');
+            return;
+          }
+          else if (act === 'reset-whatif') { state.whatIf = { cups: 240, ticket: 26, margin: 64, fixedCost: 7.5 }; }
+          else if (act === 'ask-whatif') {
+            const cur = calcCoffee(state.whatIf);
+            const draft = state.version === 'v8'
+              ? `已带入纯人话追问草稿：「按日均 ${state.whatIf.cups} 杯 / 月固定成本 ${state.whatIf.fixedCost} 万试算，回本周期变为 ${cur.payback} 个月，仅作试算不改案件记录，请评估对扩张策略的影响」`
+              : `v7 工程味草稿：「请基于以下只读 What-If 假设评估结论影响（不直接写 state）：cups=${state.whatIf.cups}...」`;
+            showToast(draft);
+            return;
+          }
+          else if (act === 'select-case') { state.selectedCase = el.dataset.id; }
+          else if (act === 'open-case-item') {
+            e.stopPropagation();
+            if (el.dataset.id === 'pricing') { state.caseReadonlyOpen = true; state.mainView = 'chat'; state.rightTab = 'brief'; }
+            else { state.scenario = 'S3'; state.mainView = 'chat'; state.rightTab = 'brief'; state.caseReadonlyOpen = false; }
+          }
+          else if (act === 'resume-ro') { state.scenario = 'S3'; state.caseReadonlyOpen = false; state.mainView = 'chat'; showToast('已开启新对话并带入该案件待决拍板问题！'); return; }
+          else if (act === 'demo-open-sub') { showToast('已在右栏新标签打开该专家角色的完整推理过程'); return; }
+          else if (act === 'demo-open-doc') { showToast('已在右栏分屏打开可读文档（鼠标悬停可溯源真实文件路径）'); return; }
+          else if (act === 'demo-open-app') { showToast('调用 DSH 原生 ui-open-in-app：在本地应用打开 / 在 Finder 显示'); return; }
+          else if (act === 'copy-onepager') { showToast('已复制一页纸决策摘要到剪贴板！'); return; }
+          else if (act === 'demo-files-trap') { showToast('⚠ 点开后直接面对 runs/case-coffee-10stores/state.json 工程文件树！'); return; }
+          render();
+        };
+      });
+
+      vp.querySelectorAll('[data-slider]').forEach(inp => {
+        inp.oninput = () => {
+          state.whatIf[inp.dataset.slider] = Number(inp.value);
+          render();
+        };
+      });
+
+      vp.querySelectorAll('[data-ref]').forEach(chip => {
+        chip.onclick = () => {
+          state.hoveredRef = state.hoveredRef === chip.dataset.ref ? null : chip.dataset.ref;
+          render();
+        };
+      });
+    }
+
+    document.getElementById('btnV7').onclick = () => { state.version = 'v7'; render(); };
+    document.getElementById('btnV8').onclick = () => { state.version = 'v8'; if (state.rightTab === 'decision') state.rightTab = 'brief'; render(); };
+    document.getElementById('btnSettingsDemo').onclick = () => { state.settingsOpen = !state.settingsOpen; render(); };
+    document.getElementById('btnXray').onclick = () => { state.xray = !state.xray; render(); };
+    document.getElementById('btnViewport').onclick = () => { state.mobile = !state.mobile; render(); };
+    document.getElementById('btnTheme').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; render(); };
+
+    render();
+  })();
+  </script>
+</body>
+</html>
