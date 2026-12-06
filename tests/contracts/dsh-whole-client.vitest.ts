@@ -218,12 +218,38 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       '@deepseek-ai/dsh-client-ui-schedule',
       '@deepseek-ai/dsh-client-ui-entry-customization',
       '@deepseek-ai/dsh-client-ui-sidebar-terminal',
+      '@deepseek-ai/dsh-client-ui-goal',
+      '@deepseek-ai/dsh-client-ui-skill',
+      '@deepseek-ai/dsh-client-ui-plan',
+      '@deepseek-ai/dsh-client-ui-jobs',
+      '@deepseek-ai/dsh-client-ui-cordis',
+      '@deepseek-ai/dsh-client-ui-workflow-run',
+      '@deepseek-ai/dsh-client-ui-message-feedback',
+      '@deepseek-ai/dsh-client-ui-settings-plugins',
+      '@deepseek-ai/dsh-client-ui-settings-plugin-inventory',
+      '@deepseek-ai/dsh-client-ui-settings-shell',
+      '@deepseek-ai/dsh-client-ui-settings-agent-loop',
+      '@deepseek-ai/dsh-client-ui-settings-subagent',
+      '@deepseek-ai/dsh-client-ui-settings-web-search',
+      '@deepseek-ai/dsh-client-ui-shortcuts',
+      '@deepseek-ai/dsh-client-ui-settings-session-log',
+      '@deepseek-ai/dsh-client-ui-sidebar-files',
     ];
     for (const pkg of expectedDisabled) {
       expect(disabledNames.has(pkg)).toBe(true);
       expect(roster.rows.some((row) => row.name === pkg)).toBe(false);
     }
-    expect(roster.rows.length).toBeGreaterThanOrEqual(60);
+    for (const requiredPkg of [
+      '@deepseek-ai/dsh-client-shortcuts',
+      '@deepseek-ai/dsh-client-ui-deliverables',
+      '@deepseek-ai/dsh-client-ui-open-in-app',
+      '@deepseek-ai/dsh-client-ui-sidebar-documentpreview',
+      '@deepseek-ai/dsh-client-ui-user-questions',
+      '@deepseek-ai/dsh-client-ui-subagent',
+    ]) {
+      expect(roster.rows.some((row) => row.name === requiredPkg)).toBe(true);
+    }
+    expect(roster.rows.length).toBeGreaterThanOrEqual(40);
 
     const prevFetch = globalThis.fetch;
     const prevConsoleError = console.error;

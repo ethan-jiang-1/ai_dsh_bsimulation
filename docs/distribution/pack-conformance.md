@@ -22,12 +22,18 @@ Our pack therefore ships:
   subagent tools inside the Lead preset, and no host agent tool is disabled. It
   supplies an overridable Lead default preset (`default: lead` on
   `agent-preset-registry`), Chinese locale base (`preference: zh`), compact
-  work-details base (`transcriptView: compact`), and code-view off base
-  (`enabled: false` on `ui-settings`, keeping `ui-open-in-app` enabled), and
-  hides host-only Web UI chrome rows (`ui-agent-preset`, `ui-permission`,
+  work-details and usage base (`transcriptView: compact`,
+  `performanceUsage: compact`), and code-view off base (`enabled: false` on
+  `ui-settings`, keeping `ui-open-in-app` enabled), and hides 25 host-only Web
+  UI and developer chrome rows (`ui-agent-preset`, `ui-permission`,
   `ui-plugin-manager`, `ui-schedule`, `entry-customization`,
-  `ui-sidebar-terminal`, `ui-trajectory`) that a profile patch or user
-  preference can override.
+  `ui-sidebar-terminal`, `ui-trajectory`, `ui-goal`, `ui-plan`, `ui-jobs`,
+  `ui-cordis`, `ui-workflow-run`, `ui-skill`, `session-log-download`,
+  `command-feedback`, `ui-message-feedback`, 8 developer Settings panels, and
+  `ui-sidebar-files`) while keeping `permission`, `goal`/`goal-round-driver`,
+  `shortcuts`, `ui-deliverables`, `ui-open-in-app`, and
+  `ui-sidebar-documentpreview` enabled and letting a profile patch or user
+  preference override any row.
 - Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
 - presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;

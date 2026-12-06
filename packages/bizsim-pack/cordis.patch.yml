@@ -2,10 +2,12 @@
 # New rows must be under `- insert:`; `- id:` replaces an existing row wholesale.
 #
 # This layer expresses BizSim's polite composition defaults: Chinese locale base
-# (`preference: zh`), compact work-details base (`transcriptView: compact`), and
-# single-role zero-choice preset base (`default: lead` with `ui-agent-preset`
-# disabled). Any profile patch or user Settings preference (`selectedDefault`,
-# `preference`, `transcriptView`, `disabled: false`) wins; the pack never writes
+# (`preference: zh`), compact work-details and compact usage base
+# (`transcriptView: compact`, `performanceUsage: compact`), code-view off base
+# (`ui-settings.enabled: false`), and single-role zero-choice preset base
+# (`default: lead` with `ui-agent-preset` disabled). Any profile patch or user
+# Settings preference (`selectedDefault`, `preference`, `transcriptView`,
+# `performanceUsage`, `enabled`, `disabled: false`) wins; the pack never writes
 # user profile files or disables host tools, and does not insert `tool-present`
 # (the Lead preset carries it). `bsim setup` only records a deployment.
 
@@ -31,16 +33,18 @@
   config:
     preference: zh
 
-# Business readers open the conversation in compact work details: completed
-# Turns fold, group titles show no command/path detail, and reasoning rows do
-# not preview their first line (D151). This is the ui-chat row's own Config, the
-# same layer as the locale base: the Settings row writes a user's choice to the
-# profile patch, which wins. Only the mode is set; the row's other preferences
-# keep their host schema defaults.
+# Business readers open the conversation in compact work details and compact
+# usage display: completed Turns fold, group titles show no command/path detail,
+# reasoning rows do not preview their first line, and reply footers omit verbose
+# token/latency telemetry (D151, UX v8). This is the ui-chat row's own Config,
+# the same layer as the locale base: the Settings row writes a user's choice to
+# the profile patch, which wins. The row's other preferences (`collapseTiming`,
+# `linkOpening`) keep their host schema defaults.
 - id: ui-chat
   name: '@deepseek-ai/dsh-client-ui-chat'
   config:
     transcriptView: compact
+    performanceUsage: compact
 
 # Default developer/code-work views off (`enabled: false`) while preserving
 # native `ui-open-in-app` so business users open `FINAL.md` deliverables locally;
@@ -50,11 +54,14 @@
   config:
     enabled: false
 
-# Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
-# New Terminal, the host Trajectory ledger, the preset selector dropdown, and
-# developer permission presets) on startup without touching any host agent tool
-# or CLI path. A user profile patch (`<profile>/cordis.patch.yml`) can set
+# Hide non-BizSim Web UI and developer chrome rows (25 pure UI/developer rows)
+# on startup without touching any required host engine, agent tool, or CLI path
+# (`permission`, `goal`, `goal-round-driver`, `shortcuts`, `tool-goal`,
+# `tool-skill`, `tool-todo`, `ui-deliverables`, `ui-open-in-app`,
+# `ui-sidebar-documentpreview`, `ui-user-questions`, and `ui-subagent` all stay
+# enabled). A user profile patch (`<profile>/cordis.patch.yml`) can set
 # `disabled: false` on any row to re-enable it.
+# Navigation, preset, permission, and trajectory chrome (7)
 - id: ui-agent-preset
   disabled: true
 - id: ui-permission
@@ -68,4 +75,44 @@
 - id: ui-sidebar-terminal
   disabled: true
 - id: ui-trajectory
+  disabled: true
+# Engineering run/plan/jobs/workflow/diagnostics UI chrome (5)
+- id: ui-goal
+  disabled: true
+- id: ui-plan
+  disabled: true
+- id: ui-jobs
+  disabled: true
+- id: ui-cordis
+  disabled: true
+- id: ui-workflow-run
+  disabled: true
+# Internal skill slash-list, raw log export, and dev feedback UI chrome (4)
+- id: ui-skill
+  disabled: true
+- id: session-log-download
+  disabled: true
+- id: command-feedback
+  disabled: true
+- id: ui-message-feedback
+  disabled: true
+# Developer Settings sections and shortcut overlay UI (8)
+- id: ui-settings-plugins
+  disabled: true
+- id: ui-settings-plugin-inventory
+  disabled: true
+- id: ui-settings-shell
+  disabled: true
+- id: ui-settings-agent-loop
+  disabled: true
+- id: ui-settings-subagent
+  disabled: true
+- id: ui-settings-web-search
+  disabled: true
+- id: ui-shortcuts
+  disabled: true
+- id: ui-settings-session-log
+  disabled: true
+# Right-sidebar raw workspace file tree (1)
+- id: ui-sidebar-files
   disabled: true

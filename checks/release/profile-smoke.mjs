@@ -246,6 +246,9 @@ process.exit(result.status ?? 1);
   if (!/transcriptView:\s*'?compact'?\b/.test(config)) {
     throw new Error('standalone profile did not get the compact work-details base');
   }
+  if (!/performanceUsage:\s*'?compact'?\b/.test(config)) {
+    throw new Error('standalone profile did not get the compact performance-usage base');
+  }
   if (!/id:\s*ui-settings[\s\S]{0,120}?enabled:\s*false\b/.test(config)) {
     throw new Error('standalone profile did not get the ui-settings enabled: false base');
   }

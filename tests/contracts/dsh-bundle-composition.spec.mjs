@@ -75,6 +75,25 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
     'ui-schedule',
     'entry-customization',
     'ui-sidebar-terminal',
+    'ui-trajectory',
+    'ui-goal',
+    'ui-plan',
+    'ui-jobs',
+    'ui-cordis',
+    'ui-workflow-run',
+    'ui-skill',
+    'session-log-download',
+    'command-feedback',
+    'ui-message-feedback',
+    'ui-settings-plugins',
+    'ui-settings-plugin-inventory',
+    'ui-settings-shell',
+    'ui-settings-agent-loop',
+    'ui-settings-subagent',
+    'ui-settings-web-search',
+    'ui-shortcuts',
+    'ui-settings-session-log',
+    'ui-sidebar-files',
   ];
   for (const id of expectedDisabledChrome) {
     const row = byId.get(id);
@@ -82,8 +101,24 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
     assert.equal(row.disabled, true, `chrome row "${id}" must be disabled by bizsim-pack`);
   }
 
-  // 4. Core BizSim-required host tools and workspace/session surfaces remain enabled.
-  for (const requiredId of ['session', 'llm', 'storage', 'ui-workspace', 'ui-sidebar-right', 'ui-conversation', 'ui-open-in-app']) {
+  // 4. Core BizSim-required host tools, runtime engines, and workspace/session surfaces remain enabled.
+  for (const requiredId of [
+    'session',
+    'llm',
+    'storage',
+    'permission',
+    'goal',
+    'goal-round-driver',
+    'shortcuts',
+    'ui-workspace',
+    'ui-sidebar-right',
+    'ui-conversation',
+    'ui-deliverables',
+    'ui-open-in-app',
+    'ui-sidebar-documentpreview',
+    'ui-user-questions',
+    'ui-subagent',
+  ]) {
     const row = byId.get(requiredId);
     assert.ok(row, `upstream row "${requiredId}" must exist`);
     assert.notEqual(row.disabled, true, `required DSH row "${requiredId}" must never be disabled`);
@@ -107,9 +142,8 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
   assert.deepEqual(warnings, []);
   const byId = new Map(flattenEntries(entries).filter((e) => e.id).map((e) => [e.id, e]));
 
-  // The tab-bar and preset-selector chrome class: host surfaces a business reader
-  // would see and cannot/should not pick — preset dropdown, Plugins, Automations,
-  // More/More tools, New Terminal, and the host Trajectory ledger.
+  // The purified host chrome class: 25 pure UI / developer chrome rows hidden
+  // from business readers while preserving every execution engine and delivery surface.
   const hiddenChrome = [
     'ui-agent-preset',
     'ui-permission',
@@ -118,6 +152,24 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     'entry-customization',
     'ui-sidebar-terminal',
     'ui-trajectory',
+    'ui-goal',
+    'ui-plan',
+    'ui-jobs',
+    'ui-cordis',
+    'ui-workflow-run',
+    'ui-skill',
+    'session-log-download',
+    'command-feedback',
+    'ui-message-feedback',
+    'ui-settings-plugins',
+    'ui-settings-plugin-inventory',
+    'ui-settings-shell',
+    'ui-settings-agent-loop',
+    'ui-settings-subagent',
+    'ui-settings-web-search',
+    'ui-shortcuts',
+    'ui-settings-session-log',
+    'ui-sidebar-files',
   ];
   for (const id of hiddenChrome) {
     const row = byId.get(id);
@@ -125,22 +177,41 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     assert.equal(row.disabled, true, `chrome row "${id}" must be disabled by bizsim-pack`);
   }
 
-  // The business surfaces stay on: conversation, both sidebars, the workspace, and ui-open-in-app.
-  for (const id of ['ui-conversation', 'ui-sidebar', 'ui-sidebar-right', 'ui-workspace', 'ui-open-in-app']) {
+  // The business surfaces and execution engines stay on.
+  for (const id of [
+    'ui-conversation',
+    'ui-sidebar',
+    'ui-sidebar-right',
+    'ui-workspace',
+    'permission',
+    'goal',
+    'goal-round-driver',
+    'shortcuts',
+    'ui-deliverables',
+    'ui-open-in-app',
+    'ui-sidebar-documentpreview',
+    'ui-user-questions',
+    'ui-subagent',
+  ]) {
     const row = byId.get(id);
     assert.ok(row, `upstream row "${id}" must exist`);
     assert.notEqual(row.disabled, true, `business surface "${id}" must stay enabled`);
   }
 
-  // Boundary: a user profile patch re-enables the hidden tab — the pack hides
+  // Boundary: a user profile patch re-enables any hidden row — the pack hides
   // the row, it never removes the host's ability to install it.
   const userPatched = await composeWebBundleWithPack([
     { id: 'ui-trajectory', disabled: false },
+    { id: 'ui-sidebar-files', disabled: false },
+    { id: 'ui-goal', disabled: false },
   ]);
   assert.deepEqual(userPatched.warnings, []);
   const userById = new Map(flattenEntries(userPatched.entries).filter((e) => e.id).map((e) => [e.id, e]));
   assert.equal(userById.get('ui-trajectory')?.disabled, false, 'a user patch must be able to re-enable the tab');
+  assert.equal(userById.get('ui-sidebar-files')?.disabled, false, 'a user patch must be able to re-enable ui-sidebar-files');
+  assert.equal(userById.get('ui-goal')?.disabled, false, 'a user patch must be able to re-enable ui-goal');
   assert.equal(userById.get('ui-plugin-manager')?.disabled, true, 'the other hidden rows stay hidden');
+  assert.equal(userById.get('ui-skill')?.disabled, true, 'unpatched newly hidden rows stay hidden');
 });
 
 test('the composed BizSim profile defaults the ui-chat work-details mode to compact and a user patch overrides it', async () => {
@@ -154,21 +225,23 @@ test('the composed BizSim profile defaults the ui-chat work-details mode to comp
   assert.ok(chat, 'upstream ui-chat row must exist');
   assert.equal(chat.name, '@deepseek-ai/dsh-client-ui-chat');
   assert.equal(chat.config?.transcriptView, 'compact', 'ui-chat work-details base must be compact');
+  assert.equal(chat.config?.performanceUsage, 'compact', 'ui-chat performance-usage base must be compact');
   assert.notEqual(chat.disabled, true, 'ui-chat must stay enabled');
   assert.deepEqual(
     Object.keys(chat.config ?? {}),
-    ['transcriptView'],
-    'the bundle sets only the work-details mode; the other preferences keep their schema defaults',
+    ['transcriptView', 'performanceUsage'],
+    'the bundle sets only transcriptView and performanceUsage; the other preferences keep their schema defaults',
   );
 
   // Boundary: a user profile patch (where the Settings row writes) wins over
-  // the bundle base for any of the four modes.
+  // the bundle base for any of the transcriptView or performanceUsage modes.
   for (const mode of ['standard', 'detailed', 'verbose']) {
     const userPatched = await composeWebBundleWithPack([
-      { id: 'ui-chat', name: '@deepseek-ai/dsh-client-ui-chat', config: { transcriptView: mode } },
+      { id: 'ui-chat', name: '@deepseek-ai/dsh-client-ui-chat', config: { transcriptView: mode, performanceUsage: 'detailed' } },
     ]);
     assert.deepEqual(userPatched.warnings, []);
     const userById = new Map(flattenEntries(userPatched.entries).filter((e) => e.id).map((e) => [e.id, e]));
     assert.equal(userById.get('ui-chat')?.config?.transcriptView, mode, `a user patch choosing ${mode} must win over the bundle base`);
+    assert.equal(userById.get('ui-chat')?.config?.performanceUsage, 'detailed', 'a user patch choosing detailed performanceUsage must win');
   }
 });

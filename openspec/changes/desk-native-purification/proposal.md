@@ -35,7 +35,7 @@
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/cordis.patch.yml`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `tests/contracts/transcript-detail-default.spec.mjs`, `checks/release/profile-smoke.mjs`, `snapshots/surface/assembled.json`, `docs/distribution/pack-conformance.md`, `packages/bizsim-pack/README.md`
+- Owner files: `packages/bizsim-pack/cordis.patch.yml`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `tests/contracts/transcript-detail-default.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `checks/release/profile-smoke.mjs`, `docs/distribution/pack-conformance.md`, `packages/bizsim-pack/README.md`
 - Compatibility: backward-compatible; every default and `disabled: true` row lives in the bundle layer and is overridden by any user `<profile>/cordis.patch.yml` or DSH Settings preference (`R-059`). Zero agent tools or CLI paths are disabled.
 - Acceptance: `tests/contracts/dsh-bundle-composition.spec.mjs`, `tests/contracts/transcript-detail-default.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `checks/release/profile-smoke.mjs`, `pnpm openspec:check`, `pnpm test`, `pnpm verify --strict-warnings`.
 

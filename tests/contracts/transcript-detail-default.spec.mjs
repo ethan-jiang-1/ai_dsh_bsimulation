@@ -13,8 +13,8 @@ test('the bundle sets a compact work-details base that a profile or user prefere
   const patch = fs.readFileSync(PATCH, 'utf8');
   assert.match(
     patch,
-    /^- id: ui-chat\n  name: '@deepseek-ai\/dsh-client-ui-chat'\n  config:\n    transcriptView: compact$/m,
-    'the bundle must set the compact base through the ui-chat row Config; a profile or user preference wins',
+    /^- id: ui-chat\n  name: '@deepseek-ai\/dsh-client-ui-chat'\n  config:\n    transcriptView: compact\n    performanceUsage: compact$/m,
+    'the bundle must set compact transcriptView and performanceUsage through the ui-chat row Config; a profile or user preference wins',
   );
   const row = patch.split(/^- id: ui-chat\n/m)[1]?.split(/\n(?=\S)/)[0];
   assert.ok(row, 'the ui-chat override block must exist');
@@ -23,7 +23,7 @@ test('the bundle sets a compact work-details base that a profile or user prefere
 
 test('the pack client never writes the work-details preference', () => {
   const source = fs.readFileSync(CLIENT, 'utf8');
-  assert.doesNotMatch(source, /setTranscriptView|transcriptView\s*[:=]/, 'the settings row owns the preference; the plugin must not write it');
+  assert.doesNotMatch(source, /setTranscriptView|transcriptView\s*[:=]|setPerformanceUsage|performanceUsage\s*[:=]/, 'the settings row owns ui-chat preferences; the plugin must not write them');
 });
 
 test('upstream ui-chat Config keeps the wholesale row override safe', async () => {
