@@ -65,3 +65,4 @@ type: Feature
 ## 落地关联
 
 - change: `desk-native-purification` (archived 2026-12-06)
+- change: `desk-orthogonal-ia-and-live-run` (proposed)
