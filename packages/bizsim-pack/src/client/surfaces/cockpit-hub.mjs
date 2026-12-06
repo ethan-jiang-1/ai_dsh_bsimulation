@@ -2,6 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshSegmentedTabs } from '../dsh-primitives.mjs';
+import { caseQuestion } from '../cases.mjs';
 import { toneForReadiness } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
@@ -55,9 +56,7 @@ export function CockpitHub(props) {
   var proj = useProjection(cwdKey(props, cwd));
   var p = proj.data;
   var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
-  var caseLabel = p && p.run
-    ? (typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : p.run.id)
-    : null;
+  var caseLabel = p && p.run ? caseQuestion(t, p.run.question) : null;
   var readiness = p && p.readiness && p.readiness.state
     ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
     : null;
@@ -94,6 +93,7 @@ export function CockpitHub(props) {
       t: t,
       title: tr(t, 'tab.title'),
       level: [level, caseLabel].filter(Boolean).join(' · ') || null,
+      levelTitle: p && p.run ? p.run.id : undefined,
       readiness: readiness,
       asOf: p && p.run ? p.run.as_of : null,
       locale: props.locale,

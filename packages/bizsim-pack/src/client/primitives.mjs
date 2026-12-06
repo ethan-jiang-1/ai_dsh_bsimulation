@@ -106,7 +106,7 @@ export function Tag(props) {
         React.createElement('div', { className: 'bsim-header-id' },
           React.createElement(BizSimMark, { size: 16 }),
           React.createElement('strong', { className: 'bsim-header-title', style: SHELL.headerTitle }, props.title),
-          props.level ? React.createElement('span', { className: 'bsim-header-level' }, props.level) : null,
+          props.level ? React.createElement('span', { className: 'bsim-header-level', title: props.levelTitle || undefined }, props.level) : null,
           props.readiness ? React.createElement(Tag, { tone: props.readiness.tone }, props.readiness.label) : null),
         React.createElement('div', { className: 'bsim-header-meta' },
           asOf ? React.createElement('time', { className: 'bsim-time', dateTime: props.asOf, title: props.asOf }, asOf) : null,

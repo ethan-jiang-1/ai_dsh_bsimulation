@@ -1,0 +1,8 @@
+schema: bizsim
+created: 2026-12-06
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+  - "cockpit/ui::Every cockpit string is bilingual and key-complete"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+x-schema-rev: 4

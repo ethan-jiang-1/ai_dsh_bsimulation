@@ -11,8 +11,9 @@ export function caseReadiness(t, ready) {
     }
 
     export function caseQuestion(t, question) {
-      if (!question || question === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
-      return question;
+      var q = typeof question === 'string' ? question.trim() : '';
+      if (!q || q === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
+      return q;
     }
 
     function isEmptyDefaultBsimWorkspace(pathValue, row) {

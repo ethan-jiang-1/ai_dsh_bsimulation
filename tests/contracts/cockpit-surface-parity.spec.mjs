@@ -305,7 +305,8 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
         assert.equal(r.briefText.includes(nogoLabel), false, `${slug} (${locale}): Brief leaked recommendation`);
       }
 
-      // Invariant 2: pending HITL appears on Cases (needsYou), not_ready Brief, AND Decision Studio
+      // Invariant 2: pending HITL appears on Cases (needsYou), not_ready Brief, AND Decision Studio;
+      // pending-H0 cases display commercial pendingQuestion rather than raw case-* slug.
       for (const [slug, hitlKey] of [['case-intake-h0', 'hitl.frame_run'], ['case-basis-auth', 'hitl.basis_authorize']]) {
         const r = renderAll(slug);
         assert.equal(rowNeedsHuman(r.row), true, `${slug}: must be grouped as needing human`);
@@ -313,6 +314,11 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
         assert.ok(r.studioText.includes(t(hitlKey)), `${slug} (${locale}): Decision Studio missing pending HITL cue`);
         assert.ok(r.briefText.includes(t('brief.next')), `${slug} (${locale}): Brief missing next-step label`);
         assert.ok(r.studioText.includes(t('brief.next')), `${slug} (${locale}): Decision Studio missing next-step label`);
+        if (slug === 'case-intake-h0') {
+          assert.ok(r.studioText.includes(t('cases.pendingQuestion')), `${slug} (${locale}): Decision Studio must display pendingQuestion`);
+          assert.equal(r.studioText.includes(slug), false, `${slug} (${locale}): Decision Studio must not leak raw slug in visible text`);
+          assert.ok(r.studioHtml.includes(`title="${slug}"`), `${slug} (${locale}): Decision Studio keeps raw slug on title tooltip`);
+        }
       }
 
       // Invariant 3: H1 review_route filters illegal rework/abandon options

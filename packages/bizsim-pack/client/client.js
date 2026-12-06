@@ -909,7 +909,10 @@ function SurfaceHeader(props) {
 	return React.createElement("div", { style: SHELL.headerRow }, React.createElement("div", { className: "bsim-header-id" }, React.createElement(BizSimMark, { size: 16 }), React.createElement("strong", {
 		className: "bsim-header-title",
 		style: SHELL.headerTitle
-	}, props.title), props.level ? React.createElement("span", { className: "bsim-header-level" }, props.level) : null, props.readiness ? React.createElement(Tag, { tone: props.readiness.tone }, props.readiness.label) : null), React.createElement("div", { className: "bsim-header-meta" }, asOf ? React.createElement("time", {
+	}, props.title), props.level ? React.createElement("span", {
+		className: "bsim-header-level",
+		title: props.levelTitle || void 0
+	}, props.level) : null, props.readiness ? React.createElement(Tag, { tone: props.readiness.tone }, props.readiness.label) : null), React.createElement("div", { className: "bsim-header-meta" }, asOf ? React.createElement("time", {
 		className: "bsim-time",
 		dateTime: props.asOf,
 		title: props.asOf
@@ -4423,8 +4426,9 @@ function mountEnhancements(ctx, t, opts) {
 //#endregion
 //#region packages/bizsim-pack/src/client/cases.mjs
 function caseQuestion(t, question) {
-	if (!question || question === "(H0 pending)") return tr(t, "cases.pendingQuestion");
-	return question;
+	var q = typeof question === "string" ? question.trim() : "";
+	if (!q || q === "(H0 pending)") return tr(t, "cases.pendingQuestion");
+	return q;
 }
 function isEmptyDefaultBsimWorkspace(pathValue, row) {
 	if (!row || row.error || row.legacyRun || !Array.isArray(row.runs) || row.runs.length > 0) return false;
@@ -4767,10 +4771,9 @@ function stepLabel(t, stepId) {
 	if (mapped && mapped !== key) return mapped;
 	return tr(t, "phase." + stepId, stepId);
 }
-function caseHeadline(p, fallback) {
-	var q = p && p.run && typeof p.run.question === "string" ? p.run.question.trim() : "";
-	if (q) return q;
-	return text(p && p.run ? p.run.id : "", fallback);
+function caseHeadline(t, p, fallback) {
+	if (p && p.run) return caseQuestion(t, p.run.question);
+	return fallback || "";
 }
 onStoreReset(resetAmbientState);
 function isBizSimView(view, props) {
@@ -4900,7 +4903,7 @@ function SessionHeaderChip(props) {
 	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" }, React.createElement("div", {
 		className: "bsim-popover-meta",
 		title: text(p.run.id, "")
-	}, caseHeadline(p, "")), React.createElement(DshButton, {
+	}, caseHeadline(t, p, "")), React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -4949,7 +4952,7 @@ function CaseProgressDock(props) {
 		return React.createElement("div", { className: "bsim-dock bsim-dock--readonly" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title bsim-dock-title--nowrap" }, React.createElement(BizSimMark, { size: 14 }), React.createElement(DshTag, { tone: "neutral" }, tr(t, "ambient.readonlyTag")), pendingHitlLabel ? React.createElement(DshTag, { tone: "warn" }, pendingHitlLabel) : null, React.createElement("strong", {
 			className: "bsim-dock-question",
 			title: text(p.run.id, "")
-		}, caseHeadline(p, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, vm.canResumeInChat ? React.createElement(DshButton, {
+		}, caseHeadline(t, p, tr(t, "tab.title")))), React.createElement("div", { className: "bsim-dock-actions" }, vm.canResumeInChat ? React.createElement(DshButton, {
 			variant: "primary",
 			size: "sm",
 			onClick: function() {
@@ -4980,7 +4983,7 @@ function CaseProgressDock(props) {
 	return React.createElement("div", { className: "bsim-dock" }, React.createElement("div", { className: "bsim-dock-head" }, React.createElement("span", { className: "bsim-dock-title" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", {
 		className: "bsim-dock-question",
 		title: text(p.run.id, "")
-	}, caseHeadline(p, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label), hitl ? React.createElement(DshTag, { tone: "warn" }, hitl) : null), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+	}, caseHeadline(t, p, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label), hitl ? React.createElement(DshTag, { tone: "warn" }, hitl) : null), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -5055,7 +5058,7 @@ function DeliverableTurnCard(props) {
 	var p = view.data;
 	if (!(p.readiness && (p.readiness.state === "ready" || p.readiness.state === "ready_with_gaps")) && !(p.final && p.final.exists)) return null;
 	var summary = callSummaryTag(t, p);
-	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", { title: text(p.run.id, "") }, tr(t, "ambient.deliverable") + " · " + caseHeadline(p, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
+	return React.createElement("div", { className: "bsim-turn-card" }, React.createElement("div", { className: "bsim-turn-meta" }, React.createElement(BizSimMark, { size: 14 }), React.createElement("strong", { title: text(p.run.id, "") }, tr(t, "ambient.deliverable") + " · " + caseHeadline(t, p, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), React.createElement("div", { className: "bsim-dock-actions" }, props.sidebarRight && typeof props.sidebarRight.openTab === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
 		onClick: function() {
@@ -5934,7 +5937,7 @@ function decisionDocument(props) {
 	});
 	var againstItems = dissentItems.concat(redTeamItems);
 	var canChat = typeof props.openView === "function";
-	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", { title: text(p.run && p.run.id, "") || void 0 }, tr(t, "view.decision") + " · " + text(p.run && typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : p.run && p.run.id, "")), React.createElement("time", {
+	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", { title: text(p.run && p.run.id, "") || void 0 }, tr(t, "view.decision") + " · " + (p.run ? caseQuestion(t, p.run.question) : "")), React.createElement("time", {
 		className: "bsim-note",
 		dateTime: asOf || void 0,
 		title: asOf || void 0,
@@ -7719,7 +7722,7 @@ function CockpitHub(props) {
 	}) : void 0;
 	var p = useProjection(cwdKey(props, sessionInfo ? sessionInfo.cwd : void 0)).data;
 	var level = p && p.process && p.process.level ? tr(t, "level." + p.process.level, p.process.level) : null;
-	var caseLabel = p && p.run ? typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : p.run.id : null;
+	var caseLabel = p && p.run ? caseQuestion(t, p.run.question) : null;
 	var readiness = p && p.readiness && p.readiness.state ? {
 		label: tr(t, "readiness." + p.readiness.state, p.readiness.state),
 		tone: toneForReadiness(p.readiness.state)
@@ -7758,6 +7761,7 @@ function CockpitHub(props) {
 			t,
 			title: tr(t, "tab.title"),
 			level: [level, caseLabel].filter(Boolean).join(" · ") || null,
+			levelTitle: p && p.run ? p.run.id : void 0,
 			readiness,
 			asOf: p && p.run ? p.run.as_of : null,
 			locale: props.locale

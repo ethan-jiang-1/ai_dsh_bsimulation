@@ -24,7 +24,7 @@ import { SettingsEntry, SettingsTab } from '../../packages/bizsim-pack/src/clien
 import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
 import { WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
@@ -1754,6 +1754,127 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       );
       expect(document.querySelectorAll('.bsim-case-ws-pill').length).toBe(2);
     } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('pending-H0 cases display commercial pendingQuestion instead of raw case-* slug across CockpitHub, ambient surfaces, and DecisionView', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/projection') && !url.includes('detail=studio')) {
+        return new Response(
+          JSON.stringify({
+            run: { id: 'case-notready', path: '/ws/runs/case-notready', type: 'stress_test', phase: 'intake', schema: 11, iteration: 0, question: null },
+            readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+            brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pending' }, crux: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] } },
+            process: { level: 'stress', steps: [{ id: 'basis', state: 'ran' }] },
+            ask: { hitl: { type: 'frame_run' } },
+            final: { path: 'deliverables/FINAL.md', exists: true },
+            errors: [],
+            missing: [],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      ctx.locale.setLocale('zh');
+      await waitForCondition(() => ctx.locale.bind('bizsim')('cases.pendingQuestion') === '立项待确认', 4000, 'zh locale active');
+      const t = ctx.locale.bind('bizsim');
+
+      const sid = 'sess-pending-h0';
+      const usePendingSessions = (sel: (s: unknown) => unknown) =>
+        sel({ byId: { [sid]: { id: sid, cwd: '/ws', blank: false } } });
+
+      root = ReactDOMClient.createRoot(mountEl);
+      root.render(
+        React.createElement(
+          'div',
+          null,
+          React.createElement(CockpitHub, { t, locale: () => 'zh', sessionId: sid, useSessions: usePendingSessions }),
+          React.createElement(CaseProgressDock, { t, sessionId: sid, session: { id: sid, cwd: '/ws', blank: false }, useSessions: usePendingSessions }),
+          React.createElement(SessionHeaderChip, { t, sessionId: sid, useSessions: usePendingSessions }),
+          React.createElement(DeliverableTurnCard, { t, sessionId: sid, seq: 1, useSessions: usePendingSessions }),
+          React.createElement(decisionDocument, {
+            t,
+            locale: 'zh',
+            cwd: '/ws/runs/case-notready',
+            studio: {},
+            p: {
+              run: { id: 'case-notready', path: '/ws/runs/case-notready', question: null },
+              readiness: { state: 'ready' },
+              brief: { call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'ok' }, crux: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] } },
+              process: { level: 'stress', steps: [] },
+              ask: { hitl: null },
+              final: { exists: false },
+              errors: [],
+            },
+          }),
+        ),
+      );
+
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-header-level'))
+          && Boolean(mountEl.querySelector('.bsim-dock-question'))
+          && Boolean(mountEl.querySelector('.bsim-turn-card'))
+          && Boolean(mountEl.querySelector('.bsim-studio-topbar')),
+        4000,
+        'all four surfaces mount for pending-H0 case',
+      );
+
+      // Click SessionHeaderChip to verify popover meta too.
+      (mountEl.querySelector('.bsim-header-trigger') as HTMLButtonElement).click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-popover-meta')), 4000, 'header chip popover opens');
+
+      const headerLevel = mountEl.querySelector('.bsim-header-level') as HTMLElement;
+      expect(headerLevel.textContent ?? '').toContain('立项待确认');
+      expect(headerLevel.textContent ?? '').not.toContain('case-notready');
+      expect(headerLevel.getAttribute('title')).toBe('case-notready');
+
+      const dockQ = mountEl.querySelector('.bsim-dock-question') as HTMLElement;
+      expect(dockQ.textContent ?? '').toContain('立项待确认');
+      expect(dockQ.textContent ?? '').not.toContain('case-notready');
+      expect(dockQ.getAttribute('title')).toBe('case-notready');
+
+      const popoverMeta = mountEl.querySelector('.bsim-popover-meta') as HTMLElement;
+      expect(popoverMeta.textContent ?? '').toContain('立项待确认');
+      expect(popoverMeta.textContent ?? '').not.toContain('case-notready');
+      expect(popoverMeta.getAttribute('title')).toBe('case-notready');
+
+      const turnStrong = mountEl.querySelector('.bsim-turn-card strong') as HTMLElement;
+      expect(turnStrong.textContent ?? '').toContain('立项待确认');
+      expect(turnStrong.textContent ?? '').not.toContain('case-notready');
+      expect(turnStrong.getAttribute('title')).toBe('case-notready');
+
+      const studioStrong = mountEl.querySelector('.bsim-studio-topbar strong') as HTMLElement;
+      expect(studioStrong.textContent ?? '').toContain('立项待确认');
+      expect(studioStrong.textContent ?? '').not.toContain('case-notready');
+      expect(studioStrong.getAttribute('title')).toBe('case-notready');
+    } finally {
+      root?.unmount();
+      mountEl.remove();
       await client?.dispose();
       globalThis.fetch = prevFetch;
     }

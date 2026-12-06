@@ -2,6 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
+import { caseQuestion } from '../cases.mjs';
 import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
 import { deriveCaseViewModel } from '../view-model.mjs';
 import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
@@ -32,10 +33,9 @@ function stepLabel(t, stepId) {
   return tr(t, 'phase.' + stepId, stepId);
 }
 
-function caseHeadline(p, fallback) {
-  var q = p && p.run && typeof p.run.question === 'string' ? p.run.question.trim() : '';
-  if (q) return q;
-  return text(p && p.run ? p.run.id : '', fallback);
+function caseHeadline(t, p, fallback) {
+  if (p && p.run) return caseQuestion(t, p.run.question);
+  return fallback || '';
 }
 
 onStoreReset(resetAmbientState);
@@ -156,7 +156,7 @@ export function SessionHeaderChip(props) {
     React.createElement(DshTag, { tone: summary.tone }, summary.label)),
     menuOpen
       ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
-        React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(p, '')),
+        React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(t, p, '')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')))
@@ -195,7 +195,7 @@ export function CaseProgressDock(props) {
           React.createElement(BizSimMark, { size: 14 }),
           React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
           pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
-          React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title')))),
+          React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(t, p, tr(t, 'tab.title')))),
         React.createElement('div', { className: 'bsim-dock-actions' },
           vm.canResumeInChat
             ? React.createElement(DshButton, {
@@ -225,7 +225,7 @@ export function CaseProgressDock(props) {
     React.createElement('div', { className: 'bsim-dock-head' },
       React.createElement('span', { className: 'bsim-dock-title' },
         React.createElement(BizSimMark, { size: 14 }),
-        React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title'))),
+        React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(t, p, tr(t, 'tab.title'))),
         React.createElement(DshTag, { tone: summary.tone }, summary.label),
         hitl ? React.createElement(DshTag, { tone: 'warn' }, hitl) : null),
       React.createElement('div', { className: 'bsim-dock-actions' },
@@ -296,7 +296,7 @@ export function DeliverableTurnCard(props) {
   return React.createElement('div', { className: 'bsim-turn-card' },
     React.createElement('div', { className: 'bsim-turn-meta' },
       React.createElement(BizSimMark, { size: 14 }),
-      React.createElement('strong', { title: text(p.run.id, '') }, tr(t, 'ambient.deliverable') + ' · ' + caseHeadline(p, '')),
+      React.createElement('strong', { title: text(p.run.id, '') }, tr(t, 'ambient.deliverable') + ' · ' + caseHeadline(t, p, '')),
       React.createElement(DshTag, { tone: summary.tone }, summary.label)),
     React.createElement('div', { className: 'bsim-dock-actions' },
       props.sidebarRight && typeof props.sidebarRight.openTab === 'function'

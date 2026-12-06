@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-06
 severity: P1
-fix: none
+fix: fix-pending-question-commercial-headline
 family: none
 ---
 
@@ -46,17 +46,169 @@ family: none
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-surface-parity.spec.mjs :: pending-H0 cases display commercial pendingQuestion instead of raw case-* slug across CockpitHub, ambient dock/chip/card, and DecisionView
+- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: pending-H0 cases display commercial pendingQuestion instead of raw case-* slug across CockpitHub, ambient surfaces, and DecisionView
 - Boundary：已有明确商业问题的案件优先显示 `run.question` 并把 `run.id` 放在 `title` 悬停提示；`projection.mjs` 对无问题案件的行为不破坏现有 `cockpit.e2e.mjs`。
 
 ## 红绿证据
 
-<!-- 已落修时补齐 -->
+- 先红: 修复前渲染 `run.question === null` 的 `case-notready` 时，`CockpitHub`/`CaseProgressDock`/`SessionHeaderChip`/`DeliverableTurnCard`/`DecisionView` 均输出 `case-notready` 而未显示 `立项待确认`
+- 后绿: `vendor/dsh/node_modules/.bin/vitest run --config checks/test/whole-client.vitest.config.ts -t "pending-H0 cases display commercial pendingQuestion" tests/contracts/dsh-whole-client.vitest.ts` -> `1 passed`；`tests/contracts/cockpit-surface-parity.spec.mjs` -> `1/1 pass`
+- 变异: `pnpm backlog:prove-red BUG-599-pending-question-leaks-raw-slug-in-cockpit`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/cases.mjs a/packages/bizsim-pack/src/client/cases.mjs
+index d398912a..74db85b6 100644
+--- b/packages/bizsim-pack/src/client/cases.mjs
++++ a/packages/bizsim-pack/src/client/cases.mjs
+@@ -11,9 +11,8 @@ export function caseReadiness(t, ready) {
+     }
+ 
+     export function caseQuestion(t, question) {
+-      var q = typeof question === 'string' ? question.trim() : '';
+-      if (!q || q === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
+-      return q;
++      if (!question || question === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
++      return question;
+     }
+ 
+     function isEmptyDefaultBsimWorkspace(pathValue, row) {
+diff --git b/packages/bizsim-pack/src/client/primitives.mjs a/packages/bizsim-pack/src/client/primitives.mjs
+index 7e728049..37a332e0 100644
+--- b/packages/bizsim-pack/src/client/primitives.mjs
++++ a/packages/bizsim-pack/src/client/primitives.mjs
+@@ -106,7 +106,7 @@ export function Tag(props) {
+         React.createElement('div', { className: 'bsim-header-id' },
+           React.createElement(BizSimMark, { size: 16 }),
+           React.createElement('strong', { className: 'bsim-header-title', style: SHELL.headerTitle }, props.title),
+-          props.level ? React.createElement('span', { className: 'bsim-header-level', title: props.levelTitle || undefined }, props.level) : null,
++          props.level ? React.createElement('span', { className: 'bsim-header-level' }, props.level) : null,
+           props.readiness ? React.createElement(Tag, { tone: props.readiness.tone }, props.readiness.label) : null),
+         React.createElement('div', { className: 'bsim-header-meta' },
+           asOf ? React.createElement('time', { className: 'bsim-time', dateTime: props.asOf, title: props.asOf }, asOf) : null,
+diff --git b/packages/bizsim-pack/src/client/surfaces/ambient.mjs a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+index 9e1fe68d..aeb24dee 100644
+--- b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
+@@ -2,7 +2,6 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshMenuSurface, DshStateDot, DshTag, usePopoverDismiss } from '../dsh-primitives.mjs';
+-import { caseQuestion } from '../cases.mjs';
+ import { BizSimMark, openCockpitTab, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+ import { deriveCaseViewModel } from '../view-model.mjs';
+ import { cwdKey, hasAutoOpenedSession, onStoreReset, tryAutoOpenCockpitTab, useDecisionViewActive, usePassiveProjection, useProjection } from '../store.mjs';
+@@ -33,9 +32,10 @@ function stepLabel(t, stepId) {
+   return tr(t, 'phase.' + stepId, stepId);
+ }
+ 
+-function caseHeadline(t, p, fallback) {
+-  if (p && p.run) return caseQuestion(t, p.run.question);
+-  return fallback || '';
++function caseHeadline(p, fallback) {
++  var q = p && p.run && typeof p.run.question === 'string' ? p.run.question.trim() : '';
++  if (q) return q;
++  return text(p && p.run ? p.run.id : '', fallback);
+ }
+ 
+ onStoreReset(resetAmbientState);
+@@ -156,7 +156,7 @@ export function SessionHeaderChip(props) {
+     React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+     menuOpen
+       ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
+-        React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(t, p, '')),
++        React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(p, '')),
+         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
+         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
+         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('settings'); } }, tr(t, 'ambient.openSettings')))
+@@ -195,7 +195,7 @@ export function CaseProgressDock(props) {
+           React.createElement(BizSimMark, { size: 14 }),
+           React.createElement(DshTag, { tone: 'neutral' }, tr(t, 'ambient.readonlyTag')),
+           pendingHitlLabel ? React.createElement(DshTag, { tone: 'warn' }, pendingHitlLabel) : null,
+-          React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(t, p, tr(t, 'tab.title')))),
++          React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title')))),
+         React.createElement('div', { className: 'bsim-dock-actions' },
+           vm.canResumeInChat
+             ? React.createElement(DshButton, {
+@@ -225,7 +225,7 @@ export function CaseProgressDock(props) {
+     React.createElement('div', { className: 'bsim-dock-head' },
+       React.createElement('span', { className: 'bsim-dock-title' },
+         React.createElement(BizSimMark, { size: 14 }),
+-        React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(t, p, tr(t, 'tab.title'))),
++        React.createElement('strong', { className: 'bsim-dock-question', title: text(p.run.id, '') }, caseHeadline(p, tr(t, 'tab.title'))),
+         React.createElement(DshTag, { tone: summary.tone }, summary.label),
+         hitl ? React.createElement(DshTag, { tone: 'warn' }, hitl) : null),
+       React.createElement('div', { className: 'bsim-dock-actions' },
+@@ -296,7 +296,7 @@ export function DeliverableTurnCard(props) {
+   return React.createElement('div', { className: 'bsim-turn-card' },
+     React.createElement('div', { className: 'bsim-turn-meta' },
+       React.createElement(BizSimMark, { size: 14 }),
+-      React.createElement('strong', { title: text(p.run.id, '') }, tr(t, 'ambient.deliverable') + ' · ' + caseHeadline(t, p, '')),
++      React.createElement('strong', { title: text(p.run.id, '') }, tr(t, 'ambient.deliverable') + ' · ' + caseHeadline(p, '')),
+       React.createElement(DshTag, { tone: summary.tone }, summary.label)),
+     React.createElement('div', { className: 'bsim-dock-actions' },
+       props.sidebarRight && typeof props.sidebarRight.openTab === 'function'
+diff --git b/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs a/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
+index 232380db..bca364fd 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs
+@@ -2,7 +2,6 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshSegmentedTabs } from '../dsh-primitives.mjs';
+-import { caseQuestion } from '../cases.mjs';
+ import { toneForReadiness } from '../helpers.mjs';
+ import { SurfaceHeader } from '../primitives.mjs';
+ import { CockpitShell } from '../shell.mjs';
+@@ -56,7 +55,9 @@ export function CockpitHub(props) {
+   var proj = useProjection(cwdKey(props, cwd));
+   var p = proj.data;
+   var level = p && p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
+-  var caseLabel = p && p.run ? caseQuestion(t, p.run.question) : null;
++  var caseLabel = p && p.run
++    ? (typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : p.run.id)
++    : null;
+   var readiness = p && p.readiness && p.readiness.state
+     ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
+     : null;
+@@ -93,7 +94,6 @@ export function CockpitHub(props) {
+       t: t,
+       title: tr(t, 'tab.title'),
+       level: [level, caseLabel].filter(Boolean).join(' · ') || null,
+-      levelTitle: p && p.run ? p.run.id : undefined,
+       readiness: readiness,
+       asOf: p && p.run ? p.run.as_of : null,
+       locale: props.locale,
+diff --git b/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs a/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+index 0cf0e80a..e90d185c 100644
+--- b/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/decision-studio.mjs
+@@ -2,7 +2,6 @@
+ 
+ import { React } from '../react.mjs';
+ import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+-import { caseQuestion } from '../cases.mjs';
+ import { RunSetState, localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../helpers.mjs';
+ import { deriveCaseViewModel } from '../view-model.mjs';
+ import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
+@@ -178,7 +177,7 @@ export function decisionDocument(props) {
+     React.createElement('div', { className: 'bsim-studio-topbar' },
+       React.createElement('div', { className: 'bsim-studio-titlewrap' },
+         React.createElement('strong', { title: text(p.run && p.run.id, '') || undefined },
+-          tr(t, 'view.decision') + ' · ' + (p.run ? caseQuestion(t, p.run.question) : '')),
++          tr(t, 'view.decision') + ' · ' + text(p.run && typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : (p.run && p.run.id), '')),
+         React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
+       React.createElement('div', { className: 'bsim-studio-actions' },
+         React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }),
+```
 
 ## 修复关联
 
+- Fix change: `openspec/changes/fix-pending-question-commercial-headline`
+- 单一商业标题格式化：`packages/bizsim-pack/src/client/cases.mjs`（`caseQuestion`）
+- `packages/bizsim-pack/src/client/primitives.mjs`（`SurfaceHeader` `levelTitle`）
 - `packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs`
 - `packages/bizsim-pack/src/client/surfaces/ambient.mjs`
 - `packages/bizsim-pack/src/client/surfaces/decision-studio.mjs`
-- `packages/bizsim-pack/src/client/cases.mjs`
-- `tests/contracts/cockpit-client.spec.mjs`
+- `packages/bizsim-pack/client/client.js`
+- `tests/contracts/dsh-whole-client.vitest.ts`
+- `tests/contracts/cockpit-surface-parity.spec.mjs`

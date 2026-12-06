@@ -2,6 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshHoverCardGroup, DshMarkdown, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
+import { caseQuestion } from '../cases.mjs';
 import { RunSetState, localeOf, nextStepLabel, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { deriveCaseViewModel } from '../view-model.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
@@ -177,7 +178,7 @@ export function decisionDocument(props) {
     React.createElement('div', { className: 'bsim-studio-topbar' },
       React.createElement('div', { className: 'bsim-studio-titlewrap' },
         React.createElement('strong', { title: text(p.run && p.run.id, '') || undefined },
-          tr(t, 'view.decision') + ' · ' + text(p.run && typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : (p.run && p.run.id), '')),
+          tr(t, 'view.decision') + ' · ' + (p.run ? caseQuestion(t, p.run.question) : '')),
         React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
       React.createElement('div', { className: 'bsim-studio-actions' },
         React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }),
