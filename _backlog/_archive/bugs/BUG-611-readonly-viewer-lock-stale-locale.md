@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-readonly-viewer-and-resume-hardening
 family: cockpit-022-readonly-viewer-and-resume-hardening
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-611-readonly-viewer-lock-stale-locale RED then GREEN; whole-client vitest + cockpit specs PASS
 ---
 
 # BUG-611: Read-only case viewer composer lock stays frozen in previous language after live locale switch

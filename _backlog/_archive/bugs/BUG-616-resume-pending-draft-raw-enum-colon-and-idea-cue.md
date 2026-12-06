@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-readonly-viewer-and-resume-hardening
 family: cockpit-022-readonly-viewer-and-resume-hardening
+review: agent
+reviewed: 2026-12-06
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-616-resume-pending-draft-raw-enum-colon-and-idea-cue RED then GREEN; archived with cockpit-ui-022-readonly-viewer-and-resume-hardening
 ---
 
 # BUG-616: resumePendingCaseInChat pre-fills raw HITL enum with dangling colon and triggers idea-only cue
