@@ -61,3 +61,7 @@ type: Feature
 - why_this_many: 平台 bundle 声明净化（`platform/deployment` + `platform/host-boundary`）、客户端三域正交结构与活态收敛（`cockpit/ui`）、以及商业语言/投影标签/卡片与复盘收口（`cockpit/ui` + `cockpit/projection`）分属清晰独立的能力域与验证边界，拆为 3 个 `contract` 变更严守 `R-049`（每变更 ≤ 2 能力域）且每切片均可独立验证、独立归档与安全回滚。
 - not_split_because: 切片 1 内 `ui-chat` 紧凑用量与 18 项纯 UI 插件声明式禁用同属 `cordis.patch.yml` 单一平台层桌面净化；切片 2 内右栏双 Tab、同槽叠罗汉消解、单交付卡、活态 `not_ready`、Guide 提权与语义 CSS 降噪同属推演进行态空间布局重构闭环；切片 3 内投影问题/KPI 标签补齐、14 处商业词表净化、案件卡 4 要素降噪、过程去重与 HITL/只读闭环同属表达层商业化收口闭环。
 - landing_order: 1. desk-native-purification -> 2. desk-orthogonal-ia-and-live-run -> 3. desk-commercial-language-and-closures
+
+## 落地关联
+
+- change: `desk-native-purification` (proposed)
