@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { decisionSurfaceError, probePrerequisiteError, workspaceArgError, workspaceChipError } from '../../../probes/e2e/preflight.mjs';
+import { resolveSignedInWorkspace } from '../../../probes/e2e/decision-signedin.mjs';
 
 test('a named workspace must exist and be a directory', () => {
   assert.equal(workspaceArgError(null), null);
@@ -55,4 +56,47 @@ test('the probe refuses missing prerequisites before spawning', () => {
 
   assert.match(probePrerequisiteError({ chromeBin: path.join(root, 'missing-chrome') }), /Chrome not found/);
   assert.equal(probePrerequisiteError({ chromeBin: 'google-chrome' }), null);
+});
+
+test('decision-signedin resolves target workspace cleanly without cross-workspace bind refusal', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-signedin-ws-'));
+  try {
+    const home = path.join(root, 'home');
+    const wsDefault = path.join(root, 'default-bsim-workspace');
+    const wsOther = path.join(root, 'other-ws');
+    fs.mkdirSync(path.join(home, 'storages'), { recursive: true });
+    fs.mkdirSync(wsDefault, { recursive: true });
+    fs.mkdirSync(wsOther, { recursive: true });
+
+    // Without workspace.json, falls back to runtime/workspaces/page-decision/project.
+    assert.equal(
+      resolveSignedInWorkspace(home, null, root),
+      path.join(root, 'runtime/workspaces/page-decision/project'),
+    );
+
+    // Explicit --workspace always wins.
+    assert.equal(resolveSignedInWorkspace(home, wsOther, root), wsOther);
+
+    // With workspace.json defaultWorkspaceId pointing to an existing dir, resolves to it.
+    fs.writeFileSync(
+      path.join(home, 'storages/workspace.json'),
+      JSON.stringify({
+        unit: { name: 'workspace', version: 2 },
+        global: { initialized: true, defaultWorkspaceId: 'ws-def', workspaceIds: ['ws-other', 'ws-def'] },
+        tables: {
+          workspaces: {
+            'ws-other': { path: wsOther, title: 'other-ws' },
+            'ws-def': { path: wsDefault, title: 'default-bsim-workspace' },
+          },
+        },
+      }),
+    );
+    assert.equal(resolveSignedInWorkspace(home, null, root), wsDefault);
+
+    // When defaultWorkspaceId is missing on disk, falls back to first existing registered workspace.
+    fs.rmSync(wsDefault, { recursive: true, force: true });
+    assert.equal(resolveSignedInWorkspace(home, null, root), wsOther);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

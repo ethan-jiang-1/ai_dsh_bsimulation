@@ -91,8 +91,11 @@ function runTest(root, file, title) {
   return { ...run(spec.command, spec.args, root), kind: spec.kind };
 }
 
+const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
+
 export function vitestCounts(out) {
-  const line = String(out ?? '').split('\n').find((row) => /^\s*Tests\s+/.test(row)) ?? '';
+  const clean = String(out ?? '').replace(ANSI_SGR_RE, '');
+  const line = clean.split('\n').find((row) => /^\s*Tests\s+/.test(row)) ?? '';
   const readCount = (label) => {
     const match = line.match(new RegExp(`(\\d+)\\s+${label}\\b`));
     return match ? Number(match[1]) : 0;

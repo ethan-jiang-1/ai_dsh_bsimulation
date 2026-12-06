@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { matchesFailure, proveRed, selectRunner } from '../../../tools/backlog/prove-red.mjs';
+import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.mjs';
 import { redGreenEvidence } from '../../../tools/backlog/card.mjs';
 import { write } from '../../helpers/paths.mjs';
 
@@ -172,4 +172,15 @@ test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsuppo
   assert.equal(matchesFailure({ kind: 'vitest', out: 'Tests  6 skipped (6)' }, 'locks readonly (BUG-548/591)'), false);
 
   assert.throws(() => selectRunner('/repo', 'packages/bizsim-pack/src/client/helpers.mjs', 'x'), /unsupported permanent regression runner/);
+});
+
+test('vitestCounts parses ANSI-colored Vitest 4 Tests summary lines', () => {
+  const ansiOut = [
+    ' \x1b[32m✓\x1b[39m ../../tests/contracts/dsh-whole-client.vitest.ts \x1b[2m(14 tests | 13 skipped)\x1b[22m 74ms',
+    ' \x1b[2mTest Files \x1b[22m \x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m \x1b[2m(1)\x1b[22m',
+    '      \x1b[2mTests \x1b[22m \x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m \x1b[2m|\x1b[22m \x1b[33m13 skipped\x1b[39m \x1b[2m(14)\x1b[22m',
+  ].join('\n');
+  assert.deepEqual(vitestCounts(ansiOut), { passed: 1, failed: 0, skipped: 13 });
+  const failAnsi = '      \x1b[2mTests \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m \x1b[2m|\x1b[22m \x1b[33m13 skipped\x1b[39m \x1b[2m(14)\x1b[22m';
+  assert.deepEqual(vitestCounts(failAnsi), { passed: 0, failed: 1, skipped: 13 });
 });

@@ -39,7 +39,7 @@
     },
     "tests/checks/backlog/prove-red.test.mjs": {
       "lane": "checks",
-      "tests": 5
+      "tests": 6
     },
     "tests/checks/dev/dev-headless.test.mjs": {
       "lane": "checks",
@@ -71,7 +71,7 @@
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/e2e/probe-report.test.mjs": {
       "lane": "checks",

@@ -33,24 +33,56 @@ function hold(runDir, holdMs = HOLD_MS) {
   return { held, exited };
 }
 
+/** Start the holder in explicit manual-release mode: stays locked until `release()` is called. */
+function holdManual(runDir) {
+  const child = spawn(process.execPath, [HOLDER, runDir, '0', '--manual'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  child.stdin.on('error', () => {});
+  let out = '';
+  const held = new Promise((resolve, reject) => {
+    child.stdout.on('data', (chunk) => {
+      out += chunk;
+      if (out.includes('held')) resolve();
+    });
+    child.on('error', reject);
+  });
+  const exited = new Promise((resolve, reject) => {
+    child.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`lock holder exited ${code}`));
+    });
+  });
+  let released = false;
+  const release = () => {
+    if (!released) {
+      released = true;
+      try { child.stdin.end('release\n'); } catch { /* already closed */ }
+    }
+    return exited;
+  };
+  return { held, release, exited };
+}
+
 test('a held lock fails a second writer closed, then the writer proceeds', async () => {
   const runDir = initViaCli();
   const before = readState(runDir);
-  const holder = hold(runDir);
+  const holder = holdManual(runDir);
   await holder.held;
-
-  // `session` mutates state without evaluating gates, so the lock is the only
-  // thing that can stop it.
-  const link = ['session', runDir, '--id', 'session-lock-0001'];
-  const blocked = bsim(link, { DSH_HOME: '' });
-  assert.notEqual(blocked.status, 0, 'a held lock must fail the writer');
-  assert.match(blocked.stderr, /locked by another bsim process/);
-  const during = readState(runDir);
-  assert.equal(during.revision, before.revision, 'a failed writer must not bump the revision');
-  assert.equal(during.session_id, null);
-
-  await holder.exited;
-  const passed = bsim(link, { DSH_HOME: '' });
+  try {
+    // `session` mutates state without evaluating gates, so the lock is the only
+    // thing that can stop it.
+    const link = ['session', runDir, '--id', 'session-lock-0001'];
+    const blocked = bsim(link, { DSH_HOME: '' });
+    assert.notEqual(blocked.status, 0, 'a held lock must fail the writer');
+    assert.match(blocked.stderr, /locked by another bsim process/);
+    const during = readState(runDir);
+    assert.equal(during.revision, before.revision, 'a failed writer must not bump the revision');
+    assert.equal(during.session_id, null);
+  } finally {
+    await holder.release();
+  }
+  const passed = bsim(['session', runDir, '--id', 'session-lock-0001'], { DSH_HOME: '' });
   assert.equal(passed.status, 0, passed.stderr);
   const after = readState(runDir);
   assert.equal(after.session_id, 'session-lock-0001');
@@ -151,13 +183,16 @@ test('restore and purge wait for a live writer lock', async () => {
   const archivedDir = path.join(archiveRoot, archivedName);
 
   // Restore must wait for a live writer lock on the archived bundle (fail closed when wait budget expires).
-  const holder1 = hold(archivedDir, 1000);
+  const holder1 = holdManual(archivedDir);
   await holder1.held;
-  const blockedRestore = bsim(['restore', archivedDir], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(blockedRestore.status, 0, 'restore must refuse while another process holds the lock');
-  assert.match(blockedRestore.stderr, /locked by another bsim process/);
-  assert.equal(fs.existsSync(archivedDir), true, 'archived bundle must stay untouched while locked');
-  await holder1.exited;
+  try {
+    const blockedRestore = bsim(['restore', archivedDir], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(blockedRestore.status, 0, 'restore must refuse while another process holds the lock');
+    assert.match(blockedRestore.stderr, /locked by another bsim process/);
+    assert.equal(fs.existsSync(archivedDir), true, 'archived bundle must stay untouched while locked');
+  } finally {
+    await holder1.release();
+  }
 
   const okRestore = bsim(['restore', archivedDir], { DSH_HOME: '' });
   assert.equal(okRestore.status, 0, okRestore.stderr);
@@ -165,15 +200,18 @@ test('restore and purge wait for a live writer lock', async () => {
 
   // Boundary: restore/purge on an active (non-archived) run must reject immediately
   // without acquiring or waiting on `.bsim.lock`.
-  const activeHolder = hold(runDir, 1000);
+  const activeHolder = holdManual(runDir);
   await activeHolder.held;
-  const nonArchivedRestore = bsim(['restore', runDir], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(nonArchivedRestore.status, 0);
-  assert.match(nonArchivedRestore.stderr, /not an archived case/);
-  const nonArchivedPurge = bsim(['purge', runDir, '--id', runId, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(nonArchivedPurge.status, 0);
-  assert.match(nonArchivedPurge.stderr, /refusing to purge a non-archived case/);
-  await activeHolder.exited;
+  try {
+    const nonArchivedRestore = bsim(['restore', runDir], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(nonArchivedRestore.status, 0);
+    assert.match(nonArchivedRestore.stderr, /not an archived case/);
+    const nonArchivedPurge = bsim(['purge', runDir, '--id', runId, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(nonArchivedPurge.status, 0);
+    assert.match(nonArchivedPurge.stderr, /refusing to purge a non-archived case/);
+  } finally {
+    await activeHolder.release();
+  }
 
   // Re-archive and verify purge also waits for a live writer lock.
   const archived2 = bsim(['archive', runDir, '--yes'], { DSH_HOME: '' });
@@ -182,13 +220,16 @@ test('restore and purge wait for a live writer lock', async () => {
     .find((name) => name.startsWith(path.basename(runDir)) && !name.endsWith('.json'));
   const archivedDir2 = path.join(archiveRoot, archivedName2);
 
-  const holder2 = hold(archivedDir2, 1000);
+  const holder2 = holdManual(archivedDir2);
   await holder2.held;
-  const blockedPurge = bsim(['purge', archivedDir2, '--id', runId, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(blockedPurge.status, 0, 'purge must refuse while another process holds the lock');
-  assert.match(blockedPurge.stderr, /locked by another bsim process/);
-  assert.equal(fs.existsSync(archivedDir2), true, 'archived bundle must not be deleted while locked');
-  await holder2.exited;
+  try {
+    const blockedPurge = bsim(['purge', archivedDir2, '--id', runId, '--yes'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(blockedPurge.status, 0, 'purge must refuse while another process holds the lock');
+    assert.match(blockedPurge.stderr, /locked by another bsim process/);
+    assert.equal(fs.existsSync(archivedDir2), true, 'archived bundle must not be deleted while locked');
+  } finally {
+    await holder2.release();
+  }
 
   const okPurge = bsim(['purge', archivedDir2, '--id', runId, '--yes'], { DSH_HOME: '' });
   assert.equal(okPurge.status, 0, okPurge.stderr);
