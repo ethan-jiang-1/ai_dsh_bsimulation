@@ -7,8 +7,8 @@ intent: 基于全 101 篇升级指南、65 个关联 DSH 包逐包源码 diff、
 
 > 审计基线（2026-12-06，第二轮深度源码与活体探针审计）：
 > - 本仓当前 pin：`vendor/dsh` = `dsh-v0.2.1-rc.5`（commit `b830ec950faba0a46dda564be3e2d854afed94f1`，见 `vendor/MANIFEST.json`）
-> - 本机全局 `dsh`：`/Users/bowhead/.nvm/versions/node/v24.23.0/bin/dsh` → `@deepseek-ai/dsh@0.2.1-rc.5`；本机 Node `v24.23.0`（满足 `>=24.9.0`），pnpm `11.7.0`
-> - 上游目标对照：本地 `/Users/bowhead/deepseek-harness` 仓 tag `dsh-v0.2.2-rc.5`（commit `9c2670d3bce5275e0d1610272958121af87787bb`）、全部新增/变更升级指南（覆盖 `v0.2.1-rc.1`~`v0.2.2-rc.4`）与迁移手册 `/Users/bowhead/deepseek-harness/_misc/plugin-migration-0.2.1-to-0.2.2/`
+> - 本机全局 `dsh`：`~/.nvm/versions/node/v24.23.0/bin/dsh` → `@deepseek-ai/dsh@0.2.1-rc.5`（后升至 `0.2.2-rc.5`）；本机 Node `v24.23.0`（满足 `>=24.9.0`），pnpm `11.7.0`
+> - 上游目标对照：本地 `~/deepseek-harness` 仓 tag `dsh-v0.2.2-rc.5`（commit `9c2670d3bce5275e0d1610272958121af87787bb`）、全部新增/变更升级指南（覆盖 `v0.2.1-rc.1`~`v0.2.2-rc.4`）与迁移手册 `~/deepseek-harness/_misc/plugin-migration-0.2.1-to-0.2.2/`
 
 ---
 
