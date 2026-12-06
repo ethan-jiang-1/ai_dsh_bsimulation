@@ -231,6 +231,7 @@ export var SHELL = {
       '.bsim-dock-step { display: inline-flex; align-items: center; gap: 4px; }',
       '.bsim-row-mark { display: inline-flex; align-items: center; color: var(--dsw-alias-state-business-primary); }',
       '.bsim-row-hover { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1); }',
+      '.bsim-row-hover-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
       '.bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }',
       '.bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }',
       '[data-composer-card] div:has(> [data-slot="conversation.input.left"]) { flex-wrap: wrap; row-gap: 6px; max-width: 100%; }',

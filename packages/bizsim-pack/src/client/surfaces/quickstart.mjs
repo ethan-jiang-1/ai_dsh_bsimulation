@@ -380,10 +380,7 @@ export function HeroOptionsEntry(props) {
 
   var groups = casesView && casesView.view && Array.isArray(casesView.view.rows) ? casesView.view.rows : [];
   var casesCount = groups.reduce(function (sum, g) { return sum + (Array.isArray(g && g.runs) ? g.runs.length : 0); }, 0);
-  var pace = (runView && (runView.persisted || runView.settings) && (runView.persisted || runView.settings).pace)
-    || ((settingsEntry(cwd) || {}).settings && settingsEntry(cwd).settings.pace)
-    || 'auto';
-  var paceLabel = tr(t, 'settings.pace.' + (pace === 'fast' || pace === 'medium' || pace === 'slow' || pace === 'custom' ? pace : 'auto'));
+  var paceText = heroPaceLabel(t, runView, cwd);
 
   return React.createElement('div', { className: 'bsim-hero-options' },
     casesCount > 0 && typeof props.onOpenCases === 'function'
@@ -392,6 +389,24 @@ export function HeroOptionsEntry(props) {
       : null,
     typeof props.onOpenSettings === 'function'
       ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: props.onOpenSettings },
-        fill(tr(t, 'intake.hero.pace'), { pace: paceLabel }))
+        paceText)
       : null);
+}
+
+function heroPaceLabel(t, view, cwd) {
+  var base = tr(t, 'settings.entry');
+  var entry = view || settingsEntry(cwd) || null;
+  if (entry && entry.unavailable) return base;
+  if (entry && entry.error) return tr(t, 'settings.entryUnread', base);
+  if (entry && entry.localeError) return tr(t, 'settings.entryLocaleLost', base);
+  if (entry && entry.saveError) return base;
+  var persisted = entry && entry.persisted !== undefined ? entry.persisted : (entry && entry.settings);
+  var pace = persisted && persisted.pace;
+  if (pace === 'custom' && String(persisted.pace_text || '').trim() === '') {
+    pace = 'auto';
+  }
+  if (pace !== 'fast' && pace !== 'medium' && pace !== 'slow' && pace !== 'custom') {
+    pace = 'auto';
+  }
+  return fill(tr(t, 'intake.hero.pace'), { pace: tr(t, 'settings.pace.' + pace) });
 }

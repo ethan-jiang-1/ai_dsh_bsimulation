@@ -663,6 +663,7 @@ var SURFACE_CSS = [
 	".bsim-dock-step { display: inline-flex; align-items: center; gap: 4px; }",
 	".bsim-row-mark { display: inline-flex; align-items: center; color: var(--dsw-alias-state-business-primary); }",
 	".bsim-row-hover { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1); }",
+	".bsim-row-hover-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
 	".bsim-turn-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	".bsim-turn-meta { display: inline-flex; align-items: center; gap: 6px; }",
 	"[data-composer-card] div:has(> [data-slot=\"conversation.input.left\"]) { flex-wrap: wrap; row-gap: 6px; max-width: 100%; }",
@@ -3925,8 +3926,7 @@ function HeroOptionsEntry(props) {
 	var casesCount = (casesView && casesView.view && Array.isArray(casesView.view.rows) ? casesView.view.rows : []).reduce(function(sum, g) {
 		return sum + (Array.isArray(g && g.runs) ? g.runs.length : 0);
 	}, 0);
-	var pace = runView && (runView.persisted || runView.settings) && (runView.persisted || runView.settings).pace || (settingsEntry(cwd) || {}).settings && settingsEntry(cwd).settings.pace || "auto";
-	var paceLabel = tr(t, "settings.pace." + (pace === "fast" || pace === "medium" || pace === "slow" || pace === "custom" ? pace : "auto"));
+	var paceText = heroPaceLabel(t, runView, cwd);
 	return React.createElement("div", { className: "bsim-hero-options" }, casesCount > 0 && typeof props.onOpenCases === "function" ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
@@ -3935,7 +3935,20 @@ function HeroOptionsEntry(props) {
 		variant: "ghost",
 		size: "sm",
 		onClick: props.onOpenSettings
-	}, fill(tr(t, "intake.hero.pace"), { pace: paceLabel })) : null);
+	}, paceText) : null);
+}
+function heroPaceLabel(t, view, cwd) {
+	var base = tr(t, "settings.entry");
+	var entry = view || settingsEntry(cwd) || null;
+	if (entry && entry.unavailable) return base;
+	if (entry && entry.error) return tr(t, "settings.entryUnread", base);
+	if (entry && entry.localeError) return tr(t, "settings.entryLocaleLost", base);
+	if (entry && entry.saveError) return base;
+	var persisted = entry && entry.persisted !== void 0 ? entry.persisted : entry && entry.settings;
+	var pace = persisted && persisted.pace;
+	if (pace === "custom" && String(persisted.pace_text || "").trim() === "") pace = "auto";
+	if (pace !== "fast" && pace !== "medium" && pace !== "slow" && pace !== "custom") pace = "auto";
+	return fill(tr(t, "intake.hero.pace"), { pace: tr(t, "settings.pace." + pace) });
 }
 
 //#endregion
@@ -4980,10 +4993,12 @@ function SessionRowHover(props) {
 	var cached = usePassiveProjection(props.sessionId);
 	if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
 	var summary = callSummaryTag(t, cached.data);
+	var runId = text(cached.data.run.id, "");
 	return React.createElement("div", { className: "bsim-row-hover" }, React.createElement("span", {
-		className: "bsim-note",
+		className: "bsim-note bsim-row-hover-title",
+		title: runId || void 0,
 		style: { margin: 0 }
-	}, tr(t, "tab.title") + ": " + text(cached.data.run.id, "")), React.createElement(DshTag, { tone: summary.tone }, summary.label));
+	}, caseHeadline(t, cached.data, tr(t, "tab.title"))), React.createElement(DshTag, { tone: summary.tone }, summary.label));
 }
 function DeliverableTurnCard(props) {
 	var t = props.t || function(key) {
@@ -6729,7 +6744,9 @@ function Cases(props) {
 	React.useEffect(function() {
 		if (!selectedPath || typeof document === "undefined" || typeof document.addEventListener !== "function") return void 0;
 		var onKey = function(event) {
-			if (event && event.key === "Escape") setSelectedPath(null);
+			if (!event || event.key !== "Escape" || event.defaultPrevented) return;
+			if (typeof document.querySelector === "function" && document.querySelector("[data-shortcut-modal], [role=\"dialog\"], [role=\"menu\"], [role=\"listbox\"]")) return;
+			setSelectedPath(null);
 		};
 		document.addEventListener("keydown", onKey);
 		return function() {
@@ -6739,6 +6756,17 @@ function Cases(props) {
 	var loaded = useCases(props.workspaces, refresh, resolvedSessionId);
 	var view = loaded.view;
 	var joined = joinCases(loaded.items, view.rows, loaded.paths);
+	var filtered = filterItems(joined.cases, filter, search);
+	var selectedItem = selectedPath ? filtered.find(function(item) {
+		return normalizePath(item.row.path) === normalizePath(selectedPath);
+	}) || null : null;
+	React.useEffect(function() {
+		if (selectedPath && joined.cases.length > 0 && !selectedItem) setSelectedPath(null);
+	}, [
+		selectedPath,
+		joined.cases.length,
+		selectedItem
+	]);
 	var snapshot = loaded.snapshot;
 	var workspaceError = snapshot && snapshot.error ? text(snapshot.error.message, String(snapshot.error)) : null;
 	var workspacePending = !snapshot || snapshot.phase !== "ready";
@@ -6945,11 +6973,7 @@ function Cases(props) {
 			break;
 		}
 	}
-	var filtered = filterItems(joined.cases, filter, search);
 	var groups = groupCases(filtered, boundRun);
-	var selectedItem = selectedPath ? joined.cases.find(function(item) {
-		return normalizePath(item.row.path) === normalizePath(selectedPath);
-	}) || null : null;
 	var openItem = function(item, openDoc) {
 		if (!item || item.row.error) return;
 		openSelected(item.workspace.workspaceId, item.row.path, {
@@ -7029,7 +7053,7 @@ function Cases(props) {
 		className: "bsim-cases-page" + (selectedItem ? " bsim-cases-page--detail" : ""),
 		"aria-label": tr(t, "cases.title"),
 		onKeyDown: function(event) {
-			if (event && event.key === "Escape" && selectedItem) setSelectedPath(null);
+			if (event && event.key === "Escape" && !event.defaultPrevented && selectedItem) setSelectedPath(null);
 		}
 	}, masterContent, selectedItem ? React.createElement(CaseDetailPane, {
 		t,

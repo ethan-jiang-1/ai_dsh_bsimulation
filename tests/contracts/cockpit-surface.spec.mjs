@@ -175,8 +175,8 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
   const runtime = hooksRuntime();
   const regs = [];
   const dicts = {
-    zh: { 'tab.title': 'BizSim', 'call.go': '建议推进' },
-    en: { 'tab.title': 'BizSim', 'call.go': 'Go' },
+    zh: { 'tab.title': 'BizSim', 'call.go': '建议推进', 'cases.pendingQuestion': '立项待确认' },
+    en: { 'tab.title': 'BizSim', 'call.go': 'Go', 'cases.pendingQuestion': 'Framing pending' },
   };
   let fetchCount = 0;
   const prevFetch = globalThis.fetch;
@@ -242,7 +242,10 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
     unsub();
     assert.ok(updatedLead && String(updatedLead.props?.className || '').includes('bsim-row-mark'), 'SessionRowMark renders without tree remount');
     assert.ok(updatedHover && String(updatedHover.props?.className || '').includes('bsim-row-hover'), 'SessionRowHover renders without tree remount');
-    assert.match(textOf(updatedHover), /case-reactive/);
+    assert.doesNotMatch(textOf(updatedHover), /case-reactive/, 'SessionRowHover must not leak raw case slug in visible text');
+    assert.match(textOf(updatedHover), /Framing pending/);
+    const hoverTitleNode = (updatedHover.kids || updatedHover.children || updatedHover.props?.children || [])[0];
+    assert.equal(hoverTitleNode?.props?.title, 'case-reactive', 'raw case slug stays on title tooltip');
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();

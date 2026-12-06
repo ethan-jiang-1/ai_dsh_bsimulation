@@ -271,8 +271,13 @@ export function SessionRowHover(props) {
   var cached = usePassiveProjection(props.sessionId);
   if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
   var summary = callSummaryTag(t, cached.data);
+  var runId = text(cached.data.run.id, '');
   return React.createElement('div', { className: 'bsim-row-hover' },
-    React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'tab.title') + ': ' + text(cached.data.run.id, '')),
+    React.createElement('span', {
+      className: 'bsim-note bsim-row-hover-title',
+      title: runId || undefined,
+      style: { margin: 0 },
+    }, caseHeadline(t, cached.data, tr(t, 'tab.title'))),
     React.createElement(DshTag, { tone: summary.tone }, summary.label));
 }
 

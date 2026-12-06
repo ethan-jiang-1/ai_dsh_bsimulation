@@ -15,7 +15,8 @@ import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/constants.mjs';
 import { setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
 import { openCockpitTab } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { resetSettings, saveSettingsDraft } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { resetSettings, saveSettingsDraft, updateSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
+import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/src/client/input/facade.ts';
 import { PartialArguments } from '../../vendor/dsh/packages/util/values/src/partial-json.ts';
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
@@ -25,7 +26,7 @@ import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/sr
 import { DecisionView, WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { briefDocument, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
@@ -2769,6 +2770,283 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       mountEl.remove();
       resetQuickstartState();
       resetIntakeState();
+    }
+  });
+
+  it('SessionRowHover renders commercial case headline instead of raw case slug while keeping slug on title tooltip', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/bizsim/projection') && url.includes('sess-hover-q')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-whatif', question: 'Should the plan hold?', phase: 'reviewed', status: 'reviewed' },
+          brief: { recommendation: 'conditional_go' },
+          readiness: { state: 'ready' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/bizsim/projection') && url.includes('sess-hover-empty')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-unframed', question: null, phase: 'init', status: 'running' },
+          readiness: { state: 'not_ready' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      // Mount SessionHeaderChip + SessionRowHover together so passive cache hydrates through real store flow.
+      root.render(React.createElement(
+        'div',
+        null,
+        React.createElement(SessionHeaderChip, { t, sessionId: 'sess-hover-q', cwd: '/ws/runs/case-whatif' }),
+        React.createElement('div', { 'data-testid': 'hover-q' }, React.createElement(SessionRowHover, { t, sessionId: 'sess-hover-q' })),
+        React.createElement(SessionHeaderChip, { t, sessionId: 'sess-hover-empty', cwd: '/ws/runs/case-unframed' }),
+        React.createElement('div', { 'data-testid': 'hover-empty' }, React.createElement(SessionRowHover, { t, sessionId: 'sess-hover-empty' })),
+      ));
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('[data-testid="hover-q"] .bsim-row-hover'))
+          && Boolean(mountEl.querySelector('[data-testid="hover-empty"] .bsim-row-hover')),
+        4000,
+        'both SessionRowHover instances hydrate',
+      );
+      const hoverQ = mountEl.querySelector('[data-testid="hover-q"] .bsim-row-hover')!;
+      const hoverEmpty = mountEl.querySelector('[data-testid="hover-empty"] .bsim-row-hover')!;
+      expect(hoverQ.textContent ?? '').toContain('Should the plan hold?');
+      expect(hoverQ.textContent ?? '').not.toContain('case-whatif');
+      expect(hoverQ.querySelector('[title="case-whatif"]')).toBeTruthy();
+
+      expect(hoverEmpty.textContent ?? '').toContain(ZH['cases.pendingQuestion']);
+      expect(hoverEmpty.textContent ?? '').not.toContain('case-unframed');
+      expect(hoverEmpty.querySelector('[title="case-unframed"]')).toBeTruthy();
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('Cases hides stale detail preview when filtered out and ignores Escape while a host modal is open', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/bizsim/cases')) {
+        return new Response(JSON.stringify({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              {
+                isRun: true,
+                path: '/ws/runs/case-alpha',
+                slug: 'case-alpha',
+                phase: 'reviewed',
+                runType: 'decision_review',
+                question: 'Should Alpha expand into Europe?',
+                recommendation: 'go',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-12-07T00:00:00.000Z',
+              },
+              {
+                isRun: true,
+                path: '/ws/runs/case-beta',
+                slug: 'case-beta',
+                phase: 'closed',
+                status: 'closed',
+                runType: 'decision_review',
+                question: 'Should Beta sunset legacy SKU?',
+                recommendation: 'no_go',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-12-06T00:00:00.000Z',
+              },
+            ],
+          }],
+          currentRun: null,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/bizsim/projection')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-alpha', question: 'Should Alpha expand into Europe?', phase: 'reviewed', status: 'reviewed' },
+          brief: { recommendation: 'go', verdict: 'Go with staged milestones' },
+          readiness: { state: 'ready' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const workspaces = {
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'Project' }], phase: 'ready', state: 'idle' }),
+        subscribe: () => () => {},
+      },
+    };
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    let modalEl: HTMLDivElement | null = null;
+    try {
+      root.render(React.createElement(Cases, { t, workspaces, openCase: async () => {} }));
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-case').length === 2,
+        4000,
+        'Cases renders two cards',
+      );
+
+      // 1. Click first card to open CaseDetailPane.
+      const firstCard = mountEl.querySelectorAll<HTMLElement>('.bsim-case')[0];
+      firstCard.click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-cases-detail')), 2000, 'CaseDetailPane opens');
+
+      // 2. While a host modal ([role="dialog"]) is open, pressing Escape must NOT dismiss CaseDetailPane.
+      modalEl = document.createElement('div');
+      modalEl.setAttribute('role', 'dialog');
+      document.body.appendChild(modalEl);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.querySelector('.bsim-cases-detail')).toBeTruthy();
+
+      // Remove host modal -> pressing Escape without modal DOES close CaseDetailPane (boundary).
+      modalEl.remove();
+      modalEl = null;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await waitForCondition(() => !mountEl.querySelector('.bsim-cases-detail'), 2000, 'Escape without modal closes detail');
+
+      // 3. Re-open preview on Alpha, then switch filter to Closed (excludes Alpha) -> preview must immediately hide.
+      mountEl.querySelectorAll<HTMLElement>('.bsim-case')[0].click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-cases-detail')), 2000, 'CaseDetailPane re-opens');
+      const closedPill = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('.bsim-filter-pill'))
+        .find((btn) => (btn.textContent ?? '').includes(ZH['cases.filterClosed']));
+      expect(closedPill).toBeTruthy();
+      closedPill!.click();
+      await waitForCondition(() => !mountEl.querySelector('.bsim-cases-detail'), 2000, 'filtering out selected case hides CaseDetailPane');
+
+      // Switching back to All must NOT resurrect the dismissed preview.
+      const allPill = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('.bsim-filter-pill'))
+        .find((btn) => (btn.textContent ?? '').includes(ZH['cases.filterAll']));
+      allPill!.click();
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.querySelector('.bsim-cases-detail')).toBeNull();
+    } finally {
+      if (modalEl) modalEl.remove();
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('HeroOptionsEntry reports truthful settings state when workspace settings are unavailable, errored, or unpersisted custom', async () => {
+    resetStore();
+    resetSettings();
+    resetQuickstartState();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('/bizsim/projection')) {
+        return new Response(JSON.stringify({ code: 'no-run', error: 'no run' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/default'))) {
+        return new Response(JSON.stringify({ settings: null, code: 'dsh-default-workspace' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/err500'))) {
+        return new Response(JSON.stringify({ error: 'internal failure' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/custom-draft'))) {
+        return new Response(JSON.stringify({
+          settings: { pace: 'fast', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'zh' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      // 1. dsh-default-workspace (unavailable): must show bare settings.entry, NOT "推演节奏：自动".
+      root.render(React.createElement(HeroOptionsEntry, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-hero-default',
+        session: { id: 'sess-hero-default', cwd: '/ws/default', blank: true, projectionValues: { agentPreset: 'lead' } },
+        onOpenSettings: () => {},
+      }));
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes(ZH['settings.entry']) && !(mountEl.textContent ?? '').includes(ZH['settings.pace.auto']),
+        3000,
+        'unavailable workspace drops fake Auto pace',
+      );
+      expect(mountEl.textContent ?? '').toBe(ZH['settings.entry']);
+
+      // 2. HTTP 500 (/bizsim/run-settings error): must show settings.entryUnread, NOT "推演节奏：自动".
+      root.render(React.createElement(HeroOptionsEntry, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-hero-500',
+        session: { id: 'sess-hero-500', cwd: '/ws/err500', blank: true, projectionValues: { agentPreset: 'lead' } },
+        onOpenSettings: () => {},
+      }));
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes(ZH['settings.entryUnread']),
+        3000,
+        'HTTP 500 shows settings.entryUnread',
+      );
+      expect(mountEl.textContent ?? '').not.toContain(ZH['settings.pace.auto']);
+
+      // 3. Unpersisted empty custom draft over persisted pace=fast: must still show Fast, never Custom.
+      root.render(React.createElement(HeroOptionsEntry, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-hero-custom',
+        session: { id: 'sess-hero-custom', cwd: '/ws/custom-draft', blank: true, projectionValues: { agentPreset: 'lead' } },
+        onOpenSettings: () => {},
+      }));
+      await waitForCondition(
+        () => (mountEl.textContent ?? '').includes(ZH['settings.pace.fast']),
+        3000,
+        'hydrated workspace shows persisted Fast pace',
+      );
+      updateSettings('/ws/custom-draft', {
+        pace: 'custom',
+        pace_text: '',
+        evidence: 'auto',
+        evidence_text: '',
+        output: 'auto',
+        output_text: '',
+        locale: 'zh',
+      });
+      await new Promise((r) => setTimeout(r, 80));
+      expect(mountEl.textContent ?? '').toContain(ZH['settings.pace.fast']);
+      expect(mountEl.textContent ?? '').not.toContain(ZH['settings.pace.custom']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetSettings();
+      resetQuickstartState();
+      resetStore();
     }
   });
 });
