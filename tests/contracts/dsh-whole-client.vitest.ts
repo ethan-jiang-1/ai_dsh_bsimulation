@@ -1265,4 +1265,76 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('hides settings.action Open configuration file button inside real ui-slots wrapper without hiding general settings', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    globalThis.fetch = makeBizSimFetchStub(fetchedUrls);
+
+    const { mock } = makeWholeClientMock();
+    // Real host returns hasDocument: true so SettingsDocumentAction mounts inside [data-slot="settings.action"].
+    mock.unary('settings/describe', () => ok({ writable: true, hasDocument: true, namespaces: [] }));
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      // Open the real DSH Settings modal via [data-slot="settings.launcher"] (AccountMenu -> Settings or fallback trigger).
+      const launcherBtn = (
+        document.querySelector('[data-slot="settings.launcher"] button')
+        || document.querySelector('[data-slot="sidebar.settings"] button')
+      ) as HTMLButtonElement | null;
+      expect(launcherBtn).toBeTruthy();
+      launcherBtn!.click();
+      if (!document.querySelector('[data-shortcut-modal="settings"]')) {
+        await waitForCondition(
+          () => [...document.querySelectorAll('[role="menuitem"], button')].some((el) => /^(Settings|设置)$/.test((el.textContent || '').trim())),
+          4000,
+          'Settings menuitem appears',
+        );
+        const settingsItem = [...document.querySelectorAll('[role="menuitem"], button')].find(
+          (el) => /^(Settings|设置)$/.test((el.textContent || '').trim()),
+        ) as HTMLElement;
+        settingsItem.click();
+      }
+
+      await waitForCondition(
+        () => Boolean(document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.action"] button')),
+        4000,
+        () => `Settings modal and settings.action button mount (modal=${Boolean(document.querySelector('[data-shortcut-modal="settings"]'))}, slotHtml=${document.querySelector('[data-slot="settings.action"]')?.outerHTML ?? 'null'})`,
+      );
+
+      const actionSlot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.action"]') as HTMLElement;
+      expect(actionSlot).toBeTruthy();
+      expect(actionSlot.style.display).toBe('contents');
+      const actionChild = actionSlot.firstElementChild as HTMLElement;
+      expect(actionChild).toBeTruthy();
+      expect(actionChild.querySelector('button')).toBeTruthy();
+
+      // Prove the computed style of the action wrapper inside the real inline display:contents slot is none.
+      const computedChildDisplay = window.getComputedStyle(actionChild).display;
+      expect(computedChildDisplay).toBe('none');
+
+      // Boundary: general settings section remains visible and interactive (not hidden).
+      const generalSlot = document.querySelector('[data-shortcut-modal="settings"] [data-slot="settings.general.item"]') as HTMLElement | null;
+      expect(generalSlot).toBeTruthy();
+      const visibleGeneralChildren = [...generalSlot!.children].filter(
+        (child) => window.getComputedStyle(child as HTMLElement).display !== 'none',
+      );
+      expect(visibleGeneralChildren.length).toBeGreaterThanOrEqual(3);
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

@@ -280,7 +280,7 @@ export var SHELL = {
       '.bsim-live-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); font-size: 11px; color: var(--dsw-alias-label-secondary); }',
       '[data-slot="conversation.input.dock"]:has(.bsim-dock) [data-testid="todo-panel"] { display: none; }',
       '[data-slot="conversation.chat.turnTail"]:has([data-presented-files-row]) .bsim-turn-card-final { display: none; }',
-      '[data-slot="settings.action"] { display: none; }',
+      '[data-slot="settings.action"] > * { display: none; }',
       '[data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="\\663e \\793a \\4ee3 \\7801 \\5de5 \\4f5c \\89c6 \\56fe"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Show coding view"]) { display: none; }',
       '[data-composer-dock] > span:has(button[aria-haspopup="dialog"] svg[viewBox="0 0 14 14"]) { display: none; }',
       '[data-slot="conversation.input.model"] button[aria-haspopup="menu"] > span:has([data-model-id]) + span:not([data-state]) { display: none; }',

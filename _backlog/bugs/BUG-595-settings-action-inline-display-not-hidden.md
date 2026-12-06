@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 已落修
 opened: 2026-12-06
 severity: P1
-fix: none
+fix: fix-settings-action-chrome-hiding
 family: none
 ---
 
@@ -36,7 +36,10 @@ family: none
 ## 修复编组
 
 - 编组: solo
-- 不并组: BUG-596/BUG-597/BUG-598 分属不同组件与契约家族。
+- 共同契约: none: one symptom, one contract
+- 同组: none
+- 不并组: BUG-596/BUG-597（只读查看器隔离）、BUG-598（Cases 工作区标签）、BUG-599（商业标题回退）与 BUG-600/BUG-601（E2E 探针）分属不同契约家族。
+- rejected 检查: R-001（不改 `vendor/dsh/`）、R-042（仅 token-only 语义 CSS，零 `:nth-child`/hex/CJK）、R-043（走 rolldown 构建）、R-046（浏览器无关的 66 插件运行时验证）。
 
 ## 修好判据
 
@@ -45,9 +48,30 @@ family: none
 
 ## 红绿证据
 
-<!-- 已落修时补齐 -->
+- 先红: `vendor/dsh/node_modules/.bin/vitest run --config checks/test/whole-client.vitest.config.ts -t "hides settings.action Open configuration file button inside real ui-slots wrapper without hiding general settings" tests/contracts/dsh-whole-client.vitest.ts` -> `AssertionError: expected 'block' to be 'none'`（`[data-slot="settings.action"]` 的宿主内联 `style="display: contents;"` 覆盖了旧规则）
+- 后绿: 同一 Vitest 命令 -> `1 passed`；`tests/contracts/cockpit-surface.spec.mjs` -> `11/11 pass`
+- 变异: `pnpm backlog:prove-red BUG-595-settings-action-inline-display-not-hidden`
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/shell.mjs a/packages/bizsim-pack/src/client/shell.mjs
+index a9ef9db7..933998e3 100644
+--- b/packages/bizsim-pack/src/client/shell.mjs
++++ a/packages/bizsim-pack/src/client/shell.mjs
+@@ -280,7 +280,7 @@ export var SHELL = {
+       '.bsim-live-steps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; margin-bottom: 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); font-size: 11px; color: var(--dsw-alias-label-secondary); }',
+       '[data-slot="conversation.input.dock"]:has(.bsim-dock) [data-testid="todo-panel"] { display: none; }',
+       '[data-slot="conversation.chat.turnTail"]:has([data-presented-files-row]) .bsim-turn-card-final { display: none; }',
+-      '[data-slot="settings.action"] > * { display: none; }',
++      '[data-slot="settings.action"] { display: none; }',
+       '[data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="\\663e \\793a \\4ee3 \\7801 \\5de5 \\4f5c \\89c6 \\56fe"]), [data-slot="settings.general.item"] > :has(button[role="switch"][aria-label="Show coding view"]) { display: none; }',
+       '[data-composer-dock] > span:has(button[aria-haspopup="dialog"] svg[viewBox="0 0 14 14"]) { display: none; }',
+       '[data-slot="conversation.input.model"] button[aria-haspopup="menu"] > span:has([data-model-id]) + span:not([data-state]) { display: none; }',
+```
 
 ## 修复关联
 
-- `packages/bizsim-pack/src/client/shell.mjs`
+- Fix change: `openspec/changes/fix-settings-action-chrome-hiding`
+- `packages/bizsim-pack/src/client/shell.mjs`（同文件其余 `[data-slot="..."]` 规则已逐一扫面，仅 `settings.action` 直接命中带内联 `display: contents` 的容器）
+- `packages/bizsim-pack/client/client.js`
 - `tests/contracts/dsh-whole-client.vitest.ts`
+- `tests/contracts/cockpit-surface.spec.mjs`

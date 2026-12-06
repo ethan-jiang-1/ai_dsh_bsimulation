@@ -158,7 +158,8 @@ test('the surface stylesheet is token-only, focus-visible, and motion-aware', ()
   assert.match(css, /\.bsim-hero-brand-badge\s*\{[^}]*border-radius:\s*999px[^}]*corner-shape:\s*round/s);
   assert.match(css, /\[data-slot="conversation\.input\.dock"\]:has\(\.bsim-dock\)\s+\[data-testid="todo-panel"\]\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS silences same-dock TodoPanel only when .bsim-dock mounts');
   assert.match(css, /\[data-slot="conversation\.chat\.turnTail"\]:has\(\[data-presented-files-row\]\)\s+\.bsim-turn-card-final\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS deduplicates DeliverableTurnCard FINAL button when ui-deliverables presents files');
-  assert.match(css, /\[data-slot="settings\.action"\]\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides Settings open-config-file action');
+  assert.match(css, /\[data-slot="settings\.action"\]\s*>\s*\*\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides Settings open-config-file action children under inline display:contents slot wrapper');
+  assert.doesNotMatch(css, /\[data-slot="settings\.action"\]\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS must not target bare settings.action slot wrapper overridden by inline display:contents');
   assert.match(css, /\[data-slot="settings\.general\.item"\]\s*>\s*:has\(button\[role="switch"\]\[aria-label="Show coding view"\]\)/, 'SURFACE_CSS hides DeveloperToolsRow switch in en/zh without :nth-child');
   assert.match(css, /\[data-composer-dock\]\s*>\s*span:has\(button\[aria-haspopup="dialog"\]\s+svg\[viewBox="0 0 14 14"\]\)\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides ContextMeter below composer');
   assert.match(css, /\[data-slot="conversation\.input\.model"\]\s+button\[aria-haspopup="menu"\]\s*>\s*span:has\(\[data-model-id\]\)\s*\+\s*span:not\(\[data-state\]\)\s*\{\s*display:\s*none;\s*\}/, 'SURFACE_CSS hides ModelSelect outer effort suffix while keeping StateDot intact');
