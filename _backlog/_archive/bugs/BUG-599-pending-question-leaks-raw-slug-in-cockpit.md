@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-pending-question-commercial-headline
 family: none
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: backlog:prove-red BUG-599-pending-question-leaks-raw-slug-in-cockpit RED then GREEN
 ---
 
 # BUG-599: 立项待确认案件在右栏、进度条与决策台回退为原始 case-* 目录名
