@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-cases-sidebar-and-hero-truthfulness
 family: cockpit-022-cases-sidebar-and-hero-truthfulness
+review: agent
+reviewed: 2026-12-06
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-615-cases-detail-stale-on-filter-and-modal-escape RED then GREEN; archived with cockpit-ui-022-cases-sidebar-and-hero-truthfulness
 ---
 
 # BUG-615: Cases preview stays open on filtered-out items and closes when pressing Escape in host modals

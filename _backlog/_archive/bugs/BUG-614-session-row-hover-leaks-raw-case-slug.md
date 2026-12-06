@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-cases-sidebar-and-hero-truthfulness
 family: cockpit-022-cases-sidebar-and-hero-truthfulness
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-614-session-row-hover-leaks-raw-case-slug RED then GREEN; whole-client vitest + cockpit specs PASS
 ---
 
 # BUG-614: SessionRowHover leaks raw case directory slug instead of commercial case question
@@ -51,7 +55,7 @@ family: cockpit-022-cases-sidebar-and-hero-truthfulness
 diff --git a/packages/bizsim-pack/src/client/surfaces/ambient.mjs b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
 --- a/packages/bizsim-pack/src/client/surfaces/ambient.mjs
 +++ b/packages/bizsim-pack/src/client/surfaces/ambient.mjs
-@@ -271,13 +271,8 @@ export function SessionRowHover(props) {
+@@ -271,12 +271,7 @@ export function SessionRowHover(props) {
    var cached = usePassiveProjection(props.sessionId);
    if (!cached || cached.noCase || !cached.data || !cached.data.run) return null;
    var summary = callSummaryTag(t, cached.data);
