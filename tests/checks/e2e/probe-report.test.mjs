@@ -79,11 +79,12 @@ test('session probe accepts hidden ui-agent-preset default and verifies session.
   const source = fs.readFileSync(new URL('../../../probes/e2e/session.mjs', import.meta.url), 'utf8');
   // When ui-agent-preset is disabled (default lead in cordis.patch.yml), readPresetSeat/selector returns absent
   // and session.mjs must NOT throw "Lead preset not found in the new-task seat" when no preset seat trigger exists.
-  assert.match(source, /为新任务选择智能体预设/, 'session probe checks zh and en preset seat titles');
+  assert.match(source, /选择新任务使用的 Agent 预设/, 'session probe checks real vendor/dsh zh and en preset seat titles');
   assert.match(source, /presetSeatHidden|ui-agent-preset|seatTrigger/, 'session probe explicitly detects hidden preset seat');
   assert.match(source, /if\s*\(\s*opened\s*\)/, 'session probe only selects preset menu items when a visible preset seat actually opened');
   assert.match(source, /选择工作区/, 'session probe supports zh workspace picker aria-label alongside en');
   assert.match(source, /Completed in\|已完成，用时/, 'session probe detects turn completion under compact performanceUsage');
+  assert.match(source, /\^Completed\$/, 'session probe recognizes standalone English Completed turn state');
   assert.match(source, /session\.agentPreset !== presetId/, 'session probe keeps mandatory session-log preset provenance check');
 });
 
@@ -101,9 +102,12 @@ test('journey probe selectors match UX v8 commercial labels and title-anchored c
   assert.match(source, /历史早期案件/, 'J6 matches UX v8 legacy case notice');
   assert.match(source, /正在推进商业推演/, 'J7 matches UX v8 live in-progress not-ready brief card');
   assert.match(source, /开始新推演/, 'J12 clicks UX v8 Start simulation button');
-  // Safety & provenance assertions remain intact (R-037, G18, symlink containment, corrupt settings).
+  // Safety, secondary settings routing, & provenance assertions remain intact (R-037, G18, symlink containment, settings write/corrupt).
+  assert.match(source, /推演设置/, 'focusSection routes settings through UX v8 secondary popover');
+  assert.match(source, /\.bsim-hub-subbar/, 'focusSection returns from secondary settings view before switching primary tabs');
   assert.match(source, /no answer control/, 'R-037 read-only check preserved');
   assert.match(source, /symlink-final/, 'J9 symlink refusal preserved');
   assert.match(source, /unreadable:brief/, 'J17 G18 contract preserved');
+  assert.match(source, /settings-write/, 'J13 settings persistence check preserved');
   assert.match(source, /corrupt settings survive a reload/, 'J15 corrupt settings preservation intact');
 });

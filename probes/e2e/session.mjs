@@ -317,7 +317,7 @@ try {
   // `agent-preset-registry.default` is `lead`), no preset selector trigger
   // mounts in the composer — rely on the session log `agentPreset` provenance
   // check instead of failing on a hidden chip.
-  const presetSeatSelector = '[title="Choose the agent preset for your new task"], [title="为新任务选择智能体预设"], [data-slot="conversation.input.agentPreset"] button';
+  const presetSeatSelector = '[title="Choose the agent preset for your new task"], [title="选择新任务使用的 Agent 预设"]';
   const readPresetSeat = `(() => {
     const seatTrigger = document.querySelector(${JSON.stringify(presetSeatSelector)});
     if (!seatTrigger) return { present: false, label: null };
@@ -475,7 +475,7 @@ try {
   }
 
   report.answer = null;
-  report.turnState = /Completed in|已完成/.test(text) ? 'completed' : 'unknown';
+  report.turnState = /(?:Completed in|已完成)|^Completed$/m.test(text) ? 'completed' : 'unknown';
   report.elapsedMs = Date.now() - sentAt;
   report.consoleErrors = exceptions;
 

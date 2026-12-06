@@ -25,7 +25,7 @@
 ## Decisions
 
 1. **Hidden preset seat fallback with mandatory log provenance (`probes/e2e/session.mjs`)**:
-   - Query `[title="Choose the agent preset for your new task"], [title="为新任务选择智能体预设"], [data-slot="conversation.input.agentPreset"] button`.
+   - Query `[title="Choose the agent preset for your new task"], [title="选择新任务使用的 Agent 预设"]` (verified against `vendor/dsh/packages/client/ui-agent-preset/src/client/locales.ts`).
    - When the trigger is absent (`!seatInfo?.present`), set `report.presetSeat = 'hidden-default'` and skip the dropdown click instead of throwing. When present, preserve the existing check and selection flow.
    - Keep the post-turn `session.agentPreset !== presetId` error intact as the provenance authority.
    - Expand workspace picker selector to `[aria-label="Choose workspace"], [aria-label="选择工作区"]` and generalize `usageCount` to `completionCount` matching both detailed (`Usage`/`用量 ... tok`) and compact (`Completed in`/`已完成，用时`/`Completed`/`已完成`) completion markers.

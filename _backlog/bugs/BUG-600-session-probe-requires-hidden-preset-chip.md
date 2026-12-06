@@ -56,7 +56,7 @@ family: e2e-probe-ux-sync
 
 ```diff
 diff --git b/probes/e2e/session.mjs a/probes/e2e/session.mjs
-index 820ab182..1bb4a899 100644
+index 7b45c12e..1bb4a899 100644
 --- b/probes/e2e/session.mjs
 +++ a/probes/e2e/session.mjs
 @@ -312,47 +312,39 @@ try {
@@ -68,7 +68,7 @@ index 820ab182..1bb4a899 100644
 -  // `agent-preset-registry.default` is `lead`), no preset selector trigger
 -  // mounts in the composer — rely on the session log `agentPreset` provenance
 -  // check instead of failing on a hidden chip.
--  const presetSeatSelector = '[title="Choose the agent preset for your new task"], [title="为新任务选择智能体预设"], [data-slot="conversation.input.agentPreset"] button';
+-  const presetSeatSelector = '[title="Choose the agent preset for your new task"], [title="选择新任务使用的 Agent 预设"]';
 +  // The header controls are native buttons without stable test ids. Prefer the
 +  // documented title, then fall back to the visible chip text; a selector miss
 +  // is not a turn failure, because the session log is the provenance authority.
@@ -176,6 +176,14 @@ index 820ab182..1bb4a899 100644
        const failed = text.match(/This turn failed([\s\S]{0,300})/);
        if (failed) {
          failure = failed[1].split('\n').filter(Boolean).slice(0, 3).join(' ');
+@@ -475,7 +462,7 @@ try {
+   }
+ 
+   report.answer = null;
+-  report.turnState = /(?:Completed in|已完成)|^Completed$/m.test(text) ? 'completed' : 'unknown';
++  report.turnState = /Completed in|已完成/.test(text) ? 'completed' : 'unknown';
+   report.elapsedMs = Date.now() - sentAt;
+   report.consoleErrors = exceptions;
 ```
 
 ## 修复关联
