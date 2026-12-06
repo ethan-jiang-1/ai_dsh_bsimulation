@@ -66,3 +66,4 @@ type: Feature
 
 - change: `desk-native-purification` (archived 2026-12-06)
 - change: `desk-orthogonal-ia-and-live-run` (archived 2026-12-06)
+- change: `desk-commercial-language-and-closures` (proposed)
