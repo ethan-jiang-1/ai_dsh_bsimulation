@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
-family: none
+family: e2e-probe-ux-sync
 ---
 
 # BUG-601: 端到端多旅程探针 journey.mjs 因 UX v8 文案与架构收敛大面积失败（15/19 失败）
@@ -40,9 +40,10 @@ family: none
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: 浏览器 E2E 探针集（`probes/e2e/`）必须与当前打包交付的 UI 锚点、预设行为和词表保持一致。
-- 同组: BUG-600, BUG-601
+- 共同契约: see BUG-600-session-probe-requires-hidden-preset-chip
+- 同组: BUG-600-session-probe-requires-hidden-preset-chip
 - 不并组: BUG-595..BUG-599 属于产品源码缺陷，而非探针脚本失配。
+- rejected 检查: R-046（保持 `pnpm test` 无浏览器依赖）、R-037（严守 `J4`/`J5` 无回答按钮、`J8` 读错、`J9`/`J17`/`J18` 符号链接隔离、`J13`/`J15` 写盘校验）。
 
 ## 修好判据
 

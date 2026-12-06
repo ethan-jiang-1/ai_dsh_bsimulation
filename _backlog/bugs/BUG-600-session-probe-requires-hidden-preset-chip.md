@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
-family: none
+family: e2e-probe-ux-sync
 ---
 
 # BUG-600: 端到端实机探针 session.mjs 因 ui-agent-preset 已默认隐藏而恒定报错失败
@@ -38,8 +38,10 @@ family: none
 
 - 编组: cluster
 - 共同契约: 浏览器 E2E 探针集（`probes/e2e/`）必须与当前打包交付的 UI 锚点、预设行为和词表保持一致。
-- 同组: BUG-600, BUG-601
+- 同组: BUG-600-session-probe-requires-hidden-preset-chip, BUG-601-journey-probe-broken-by-ux-v8
 - 不并组: 与产品源码缺陷（BUG-595..BUG-599）分属探针契约家族。
+- 落地顺序: 1/1
+- rejected 检查: R-046（不把 live Chrome 探针塞入 `pnpm test`；探针逻辑与锚点契约在 `tests/checks/e2e/probe-report.test.mjs` 做浏览器无关单测）、R-037（保留探针的只读与安全断言）。
 
 ## 修好判据
 

@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
-family: none
+family: readonly-viewer-isolation
 ---
 
 # BUG-597: 损坏案件与加载中的只读会话仍显示空白接待台卡片并覆盖锁定输入框
@@ -36,13 +36,16 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 与 BUG-595/BUG-596/BUG-598 分属不同契约家族。
+- 编组: cluster
+- 共同契约: see BUG-596-readonly-dock-sidebar-studio-branch
+- 同组: BUG-596-readonly-dock-sidebar-studio-branch
+- 不并组: 与 BUG-595（CSS 级联）、BUG-598（Cases 工作区标签）、BUG-599（H0 商业标题）、BUG-600/601（E2E 探针）分属不同契约家族。
+- rejected 检查: R-038（保留 DSH 原生 composer，仅通过 `deriveSessionMode`/`sessionCapabilities` 守卫 `QuickstartDock` 与同族 `HeroOptionsEntry`/`ImportFolderEntry`）、R-043、R-046。
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-intake-concierge.spec.mjs :: QuickstartDock stays hidden on run-bound or composer-blocked readonly viewers even while projection is loading or errored
-- Boundary：真正未绑案的 `blank_intake` Lead 会话正常渲染 `QuickstartDock` 三卡与 `default-workspace` 切换提示。
+- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: QuickstartDock and sibling intake controls stay hidden on run-bound readonly viewers while projection is loading or errored
+- Boundary：真正未绑案的 `blank_intake` Lead 会话正常渲染 `QuickstartDock` 三卡、`HeroOptionsEntry`、`ImportFolderEntry` 与 `default-workspace` 切换提示（含通用 `composerBlock` 下的 demo 降级）。
 
 ## 红绿证据
 

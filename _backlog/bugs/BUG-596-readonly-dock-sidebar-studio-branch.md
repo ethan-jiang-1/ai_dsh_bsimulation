@@ -1,9 +1,9 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
-family: none
+family: readonly-viewer-isolation
 ---
 
 # BUG-596: 只读复盘操作栏仍保留决策工作台按钮并把宽屏决策台挤入窄右栏
@@ -38,12 +38,16 @@ family: none
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 与 BUG-595（CSS inline 覆盖）、BUG-597（Quickstart 隔离守卫）、BUG-598（Cases 工作区标签逻辑）分属不同契约家族。
+- 编组: cluster
+- 共同契约: 只读历史案件查看器（`view-model.mjs` `readonly_viewer` / `readonly_resumable_hitl`）在主输入区与右栏严格维持只读边界：只展示平静复盘操作栏（打开 `brief` 而非把宽屏 `DecisionView` 塞入窄右栏、不留旧词 `决策工作台`），且即使 `/bizsim/projection` 处于加载或报错态也绝不挂载空白接待台卡片与入口。
+- 同组: BUG-596-readonly-dock-sidebar-studio-branch, BUG-597-quickstart-mounts-over-locked-viewer
+- 不并组: BUG-595（设置页 CSS 级联）、BUG-598（Cases 默认工作区噪声）、BUG-599（H0 商业标题回退）、BUG-600/601（E2E 探针）分属不同契约家族。
+- 落地顺序: 1/1
+- rejected 检查: R-037（严守只读不写案件）、R-038（保留 DSH 原生 composer）、R-042（文案进双语字典）、R-043（走 rolldown 构建）、R-046（在 66 插件真实客户端运行时验证，不把 live Chrome 放进 `pnpm test`）。
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-client.spec.mjs :: CaseProgressDock readonly handoff banner opens brief instead of sidebar studio and avoids stale 决策工作台 copy
+- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: readonly case viewer dock opens brief instead of sidebar studio and avoids stale 决策工作台 copy
 - Boundary：活跃非空白会话主画布 `conversation.view` 中的 `决策台`（含 `WhatIfLab` 与 `带参数回对话追问`）及 `canResumeInChat` 的 HITL 续写路径不受影响。
 
 ## 红绿证据

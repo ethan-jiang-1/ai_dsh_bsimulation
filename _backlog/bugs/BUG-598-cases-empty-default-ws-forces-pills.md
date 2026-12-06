@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
@@ -37,12 +37,15 @@ family: none
 ## 修复编组
 
 - 编组: solo
-- 不并组: 与 BUG-595/BUG-596/BUG-597 分属不同契约家族。
+- 共同契约: none: one symptom, one contract
+- 同组: none
+- 不并组: 与 BUG-595/BUG-596/BUG-597/BUG-599/BUG-600/BUG-601 分属不同契约家族。
+- rejected 检查: R-037（保持只读）、R-045（仍仅限已登记工作区，不扫描磁盘根目录）、R-046（在 66 插件运行时与纯逻辑单测中回归验证）。
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-cases-client.spec.mjs :: hides workspace pill and non-case noise when only an empty default-bsim-workspace coexists with one project workspace
-- Boundary：当 `>= 2` 个工作区均包含案件时，卡片与详情页继续显示工作区胶囊以区分项目归属。
+- 永久回归: tests/contracts/dsh-whole-client.vitest.ts :: Cases hides workspace pill and non-case noise when empty default-bsim-workspace coexists with one project workspace
+- Boundary：当 `>= 2` 个工作区均包含案件时，卡片与详情页继续显示工作区胶囊以区分项目归属；普通非默认空目录仍准确计入 `notRun`；符号链接 `runs/` 仍被 400 拒绝。
 
 ## 红绿证据
 

@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-settings-action-chrome-hiding
 family: none
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: backlog:prove-red BUG-595-settings-action-inline-display-not-hidden RED then GREEN
 ---
 
 # BUG-595: 设置弹窗右上角打开配置文件按钮未被隐藏（inline style 覆盖 CSS）

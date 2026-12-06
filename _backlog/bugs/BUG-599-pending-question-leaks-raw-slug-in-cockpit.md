@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-12-06
 severity: P1
 fix: none
@@ -39,11 +39,14 @@ family: none
 ## 修复编组
 
 - 编组: solo
-- 不并组: 与 BUG-595/BUG-596/BUG-597/BUG-598 分属不同契约家族。
+- 共同契约: none: one symptom, one contract
+- 同组: none
+- 不并组: 与 BUG-595/BUG-596/BUG-597/BUG-598/BUG-600/BUG-601 分属不同契约家族。
+- rejected 检查: R-037（不改只读投影契约）、R-042（复用双语字典 `cases.pendingQuestion`，悬停 `title` 保留内部 slug）、R-043（走 rolldown 构建）。
 
 ## 修好判据
 
-- 永久回归: tests/contracts/cockpit-client.spec.mjs :: CockpitHub, CaseProgressDock, and DecisionView display pendingQuestion instead of raw case-* slug when run.question is null
+- 永久回归: tests/contracts/cockpit-surface-parity.spec.mjs :: pending-H0 cases display commercial pendingQuestion instead of raw case-* slug across CockpitHub, ambient dock/chip/card, and DecisionView
 - Boundary：已有明确商业问题的案件优先显示 `run.question` 并把 `run.id` 放在 `title` 悬停提示；`projection.mjs` 对无问题案件的行为不破坏现有 `cockpit.e2e.mjs`。
 
 ## 红绿证据
