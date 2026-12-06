@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-e2e-probes-ux-v8-alignment
 family: e2e-probe-ux-sync
+review: agent
+reviewed: 2026-12-06
+reviewer: subagent:1b45bebf-9442-4903-bfd1-eb21a85f6ba3
+review_note: backlog:prove-red BUG-600-session-probe-requires-hidden-preset-chip RED then GREEN; independent subagent review PASS on 9cb6f2d0
 ---
 
 # BUG-600: 端到端实机探针 session.mjs 因 ui-agent-preset 已默认隐藏而恒定报错失败
