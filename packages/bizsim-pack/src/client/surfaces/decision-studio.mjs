@@ -7,7 +7,7 @@ import { deriveCaseViewModel } from '../view-model.mjs';
 import { AskOptions, EvidenceFooter, FinalLink, Meter, Paragraph, Section, Skeleton, StateBox, Tag } from '../primitives.mjs';
 import { cwdKey, retainDecisionView, useProjection } from '../store.mjs';
 import { useStudio } from '../studio-store.mjs';
-import { buildWhatIfDraft, evaluateWhatIf, extractWhatIfDrivers } from '../what-if-calc.mjs';
+import { buildWhatIfDraft, evaluateWhatIf, extractWhatIfDrivers, formatWhatIfMetricLabel } from '../what-if-calc.mjs';
 import { reliabilityText, reversibilityLabel, text, tr } from '../style.mjs';
 import { briefNotReady } from './brief.mjs';
 import { BasisRefChip, EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado } from './charts.mjs';
@@ -67,8 +67,9 @@ export function WhatIfLab(props) {
         }, tr(t, 'studio.whatIfAsk')) : null)),
     React.createElement('div', { className: 'bsim-whatif-kpis' }, results.map(function (r) {
       var deltaStr = r.delta === 0 ? '±0' : (r.delta > 0 ? '+' + r.delta : String(r.delta));
+      var auditTip = r.metric_id + ' (' + r.formula_ref + ')';
       return React.createElement('div', { key: r.metric_id, className: 'bsim-kpi-box' },
-        React.createElement('div', { className: 'bsim-kpi-label' }, r.metric_id + ' (' + r.formula_ref + ')'),
+        React.createElement('div', { className: 'bsim-kpi-label', title: auditTip }, formatWhatIfMetricLabel(t, r)),
         React.createElement('div', { className: 'bsim-kpi-num' }, String(r.currentValue) + (r.unit ? ' ' + r.unit : '')),
         React.createElement('div', { className: 'bsim-kpi-delta' }, deltaStr + ' ' + tr(t, 'studio.vsBase')));
     })),
@@ -111,7 +112,7 @@ function ScenariosCard(props) {
   return React.createElement('section', { className: 'bsim-card bsim-card--plain' },
     React.createElement('div', { className: 'bsim-card-head' },
       React.createElement('div', { className: 'bsim-card-title' }, tr(t, 'studio.scenariosTitle')),
-      openScenarios ? React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: openScenarios }, tr(t, 'doc.scenarios')) : null),
+      openScenarios ? React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', title: 'scenarios/SCENARIOS.md', onClick: openScenarios }, tr(t, 'doc.scenarios')) : null),
     React.createElement('div', { className: 'bsim-table-wrap' },
       React.createElement('table', { className: 'bsim-table' },
         React.createElement('thead', null, React.createElement('tr', null,
@@ -175,7 +176,8 @@ export function decisionDocument(props) {
     vm.errors.studio.length ? React.createElement('div', { className: 'bsim-state bsim-state--error' }, tr(t, 'studio.partialError') + vm.errors.studio.join('; ')) : null,
     React.createElement('div', { className: 'bsim-studio-topbar' },
       React.createElement('div', { className: 'bsim-studio-titlewrap' },
-        React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run && p.run.id, '')),
+        React.createElement('strong', { title: text(p.run && p.run.id, '') || undefined },
+          tr(t, 'view.decision') + ' · ' + text(p.run && typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : (p.run && p.run.id), '')),
         React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
       React.createElement('div', { className: 'bsim-studio-actions' },
         React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, runPath: runPath, finalExists: vm.finalExists, openDocument: props.openDocument, label: tr(t, 'brief.final') }),
@@ -297,8 +299,8 @@ export function decisionDocument(props) {
       React.createElement(Section, { title: tr(t, 'view.evidence') },
         React.createElement('div', null,
           React.createElement('span', { className: 'bsim-note' }, tr(t, 'view.source') + ': ' + ((p.provenance && p.provenance.sources) || []).join(', ')),
-          React.createElement('span', { className: 'bsim-note', style: { marginLeft: 12 } }, 'D-ID: ' + String(p.audit ? p.audit.dids : 0)),
-          React.createElement('span', { className: 'bsim-note', style: { marginLeft: 12 } }, 'DEC: ' + String(p.audit ? p.audit.decisions : 0)),
+          React.createElement('span', { className: 'bsim-note', style: { marginLeft: 12 }, title: 'D-ID' }, tr(t, 'view.settledJudgments') + ': ' + String(p.audit ? p.audit.dids : 0)),
+          React.createElement('span', { className: 'bsim-note', style: { marginLeft: 12 }, title: 'DEC' }, tr(t, 'view.recordedDecisions') + ': ' + String(p.audit ? p.audit.decisions : 0)),
           EvidenceFooter({
             t: t, cwd: cwd, sessionId: props.sessionId, runPath: runPath,
             finalExists: false,

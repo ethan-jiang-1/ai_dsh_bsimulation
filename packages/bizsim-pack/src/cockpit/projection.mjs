@@ -7,6 +7,7 @@ import { basisDigest } from '../lib/digest.mjs';
 import { comparisonSet, iterationNumber, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
+import { readQuestionSafe } from '../lib/navigation.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
 import { parseDocument, registerRows, tableRows } from '../lib/document.mjs';
@@ -503,11 +504,15 @@ export function buildProjection(runDir) {
     if (!errors.includes(line)) errors.push(line);
   }
   const panel = panelStats(runDir, errors);
+  const rawQuestion = readQuestionSafe(runDir);
+  const question = rawQuestion && rawQuestion !== '(H0 pending)' ? rawQuestion : null;
   return {
     run: {
       id: state.run_id,
       path: path.resolve(runDir),
       type: state.run_type,
+      phase: state.phase,
+      question,
       iteration: state.iteration,
       schema: state.run_schema_version ?? null,
       updated_at: state.updated_at,

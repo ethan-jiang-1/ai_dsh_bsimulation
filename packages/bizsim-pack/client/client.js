@@ -849,6 +849,7 @@ function FinalLink(props) {
 	} : void 0;
 	return React.createElement("a", {
 		className: "bsim-link",
+		title: props.docPath || "deliverables/FINAL.md",
 		href: props.sessionId && !props.preferRunHref ? "/bizsim/final?session=" + encodeURIComponent(props.sessionId) : "/bizsim/final?run=" + encodeURIComponent(props.cwd),
 		target: "_blank",
 		rel: "noreferrer",
@@ -878,6 +879,7 @@ function EvidenceFooter(props) {
 			type: "button",
 			variant: "ghost",
 			size: "sm",
+			title: doc.rel,
 			onClick: function() {
 				props.openDocument(props.sessionId, props.runPath, doc.rel);
 			}
@@ -3738,12 +3740,6 @@ function mountEnhancements(ctx, t, opts) {
 
 //#endregion
 //#region packages/bizsim-pack/src/client/cases.mjs
-function caseReadiness(t, ready) {
-	if (ready === true) return tr(t, "readiness.ready");
-	if (ready === false) return tr(t, "readiness.not_ready");
-	if (typeof ready === "string" && ready !== "") return tr(t, "readiness." + ready, ready);
-	return "—";
-}
 function caseQuestion(t, question) {
 	if (!question || question === "(H0 pending)") return tr(t, "cases.pendingQuestion");
 	return question;
@@ -5649,6 +5645,23 @@ function extractWhatIfDrivers(studio) {
 	});
 	return drivers;
 }
+var DEFAULT_METRIC_LABELS = {
+	"calc.revenue.v1": "Revenue",
+	"calc.cac.v1": "Customer acquisition cost",
+	"calc.ltv.v1": "Customer lifetime value",
+	"calc.runway.v1": "Cash runway",
+	"calc.human_efficiency.v1": "Revenue per employee"
+};
+function formatWhatIfMetricLabel(t, r) {
+	var raw = r && typeof r.label === "string" ? r.label.trim() : "";
+	var ref = r && r.formula_ref ? r.formula_ref : "";
+	var fallback = DEFAULT_METRIC_LABELS[ref] || "";
+	if (raw && raw !== fallback && raw !== r.metric_id && raw !== ref) return raw;
+	var key = ref ? "studio.metric." + ref : "";
+	var localized = key ? tr(t, key, "") : "";
+	if (localized && localized !== key) return localized;
+	return raw || r && (r.metric_id || ref) || "";
+}
 function evaluateWhatIf(studio, overrides) {
 	if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
 	var baseValues = studio.model.numericBasis;
@@ -5673,6 +5686,7 @@ function evaluateWhatIf(studio, overrides) {
 		if (!baseRes || !curRes) return;
 		out.push({
 			metric_id: entry.metric_id || entry.formula_ref,
+			label: typeof entry.label === "string" ? entry.label : "",
 			formula_ref: entry.formula_ref,
 			unit: entry.unit || curRes.unit,
 			time_scope: entry.time_scope || "",
@@ -5689,7 +5703,7 @@ function buildWhatIfDraft(t, drivers, overrides, results) {
 		return d.id + " (" + d.label + "): " + val + (d.unit ? " " + d.unit : "");
 	});
 	var metrics = (results || []).map(function(r) {
-		return r.metric_id + " = " + r.currentValue + (r.unit ? " " + r.unit : "");
+		return formatWhatIfMetricLabel(t, r) + " = " + r.currentValue + (r.unit ? " " + r.unit : "");
 	});
 	return trParams(t, "studio.whatIfDraft", {
 		inputs: parts.join(", "),
@@ -5745,10 +5759,14 @@ function WhatIfLab(props) {
 		}
 	}, tr(t, "studio.whatIfAsk")) : null)), React.createElement("div", { className: "bsim-whatif-kpis" }, results.map(function(r) {
 		var deltaStr = r.delta === 0 ? "±0" : r.delta > 0 ? "+" + r.delta : String(r.delta);
+		var auditTip = r.metric_id + " (" + r.formula_ref + ")";
 		return React.createElement("div", {
 			key: r.metric_id,
 			className: "bsim-kpi-box"
-		}, React.createElement("div", { className: "bsim-kpi-label" }, r.metric_id + " (" + r.formula_ref + ")"), React.createElement("div", { className: "bsim-kpi-num" }, String(r.currentValue) + (r.unit ? " " + r.unit : "")), React.createElement("div", { className: "bsim-kpi-delta" }, deltaStr + " " + tr(t, "studio.vsBase")));
+		}, React.createElement("div", {
+			className: "bsim-kpi-label",
+			title: auditTip
+		}, formatWhatIfMetricLabel(t, r)), React.createElement("div", { className: "bsim-kpi-num" }, String(r.currentValue) + (r.unit ? " " + r.unit : "")), React.createElement("div", { className: "bsim-kpi-delta" }, deltaStr + " " + tr(t, "studio.vsBase")));
 	})), React.createElement("div", { className: "bsim-slider-grid" }, drivers.map(function(d) {
 		var current = d.id in overrides ? overrides[d.id] : d.base;
 		return React.createElement("label", {
@@ -5792,6 +5810,7 @@ function ScenariosCard(props) {
 		type: "button",
 		variant: "ghost",
 		size: "sm",
+		title: "scenarios/SCENARIOS.md",
 		onClick: openScenarios
 	}, tr(t, "doc.scenarios")) : null), React.createElement("div", { className: "bsim-table-wrap" }, React.createElement("table", { className: "bsim-table" }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", null, tr(t, "studio.scenarioCol")), React.createElement("th", null, tr(t, "studio.outputCol")), React.createElement("th", null, tr(t, "view.trigger")), React.createElement("th", null, tr(t, "view.owner")))), React.createElement("tbody", null, scenarios.map(function(row, idx) {
 		return React.createElement("tr", { key: "sc-" + idx }, React.createElement("td", null, React.createElement("strong", null, text(row.scenario, ""))), React.createElement("td", null, text(row.outputs, text(row.delta, "—"))), React.createElement("td", null, text(row.trigger, "—")), React.createElement("td", null, text(row.human_owner, "—")));
@@ -5834,7 +5853,7 @@ function decisionDocument(props) {
 	});
 	var againstItems = dissentItems.concat(redTeamItems);
 	var canChat = typeof props.openView === "function";
-	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", null, tr(t, "view.decision") + " · " + text(p.run && p.run.id, "")), React.createElement("time", {
+	return React.createElement(DshHoverCardGroup, { className: "bsim-studio" }, vm.degraded ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "brief.degraded")) : null, vm.errors.studioLoad ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.loadError")) : null, vm.errors.studio.length ? React.createElement("div", { className: "bsim-state bsim-state--error" }, tr(t, "studio.partialError") + vm.errors.studio.join("; ")) : null, React.createElement("div", { className: "bsim-studio-topbar" }, React.createElement("div", { className: "bsim-studio-titlewrap" }, React.createElement("strong", { title: text(p.run && p.run.id, "") || void 0 }, tr(t, "view.decision") + " · " + text(p.run && typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : p.run && p.run.id, "")), React.createElement("time", {
 		className: "bsim-note",
 		dateTime: asOf || void 0,
 		title: asOf || void 0,
@@ -5951,11 +5970,13 @@ function decisionDocument(props) {
 		}
 	}, tr(t, "viewer.resumePendingInChat")) : null)), React.createElement("section", { className: "bsim-card bsim-card--plain" }, React.createElement(Section, { title: tr(t, "view.evidence") }, React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, tr(t, "view.source") + ": " + (p.provenance && p.provenance.sources || []).join(", ")), React.createElement("span", {
 		className: "bsim-note",
-		style: { marginLeft: 12 }
-	}, "D-ID: " + String(p.audit ? p.audit.dids : 0)), React.createElement("span", {
+		style: { marginLeft: 12 },
+		title: "D-ID"
+	}, tr(t, "view.settledJudgments") + ": " + String(p.audit ? p.audit.dids : 0)), React.createElement("span", {
 		className: "bsim-note",
-		style: { marginLeft: 12 }
-	}, "DEC: " + String(p.audit ? p.audit.decisions : 0)), EvidenceFooter({
+		style: { marginLeft: 12 },
+		title: "DEC"
+	}, tr(t, "view.recordedDecisions") + ": " + String(p.audit ? p.audit.decisions : 0)), EvidenceFooter({
 		t,
 		cwd,
 		sessionId: props.sessionId,
@@ -6303,6 +6324,7 @@ function Brief(props) {
 		sessionId: props.sessionId,
 		openDocument: props.openDocument,
 		onOpenDecision: props.onOpenDecision,
+		openView: props.openView,
 		readonly: isBlankViewer,
 		onResumePendingCase: props.onResumePendingCase
 	});
@@ -6420,7 +6442,19 @@ function briefDocument(props) {
 		onClick: function() {
 			props.onResumePendingCase(vm.runPath, vm.pendingHitl);
 		}
-	}, tr(t, "viewer.resumePendingInChat"))) : null)), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), next), EvidenceFooter({
+	}, tr(t, "viewer.resumePendingInChat"))) : hitlType && !props.readonly ? React.createElement("div", { className: "bsim-notready-actions bsim-hitl-return" }, typeof props.openView === "function" ? React.createElement(DshButton, {
+		variant: "ghost",
+		size: "sm",
+		onClick: function() {
+			props.openView("chat", "");
+		}
+	}, tr(t, "brief.answerInChat")) : React.createElement("span", {
+		className: "bsim-note",
+		style: {
+			margin: 0,
+			fontWeight: 500
+		}
+	}, tr(t, "brief.answerInChat"))) : null)), React.createElement("p", { className: "bsim-next" }, React.createElement("strong", null, tr(t, "brief.next") + ": "), next), EvidenceFooter({
 		t,
 		cwd,
 		sessionId: props.sessionId,
@@ -6470,7 +6504,7 @@ function CaseCard(props) {
 		return React.createElement("div", cardProps, React.createElement("p", {
 			className: "bsim-case-question-title",
 			title: String(row.error)
-		}, errorHint), React.createElement("div", { className: "bsim-case-head" }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("div", { className: "bsim-case-meta" }, React.createElement(Tag, { tone: "warn" }, tr(t, "cases.unreadable")), React.createElement(DshButton, {
+		}, errorHint), React.createElement("div", { className: "bsim-case-head" }, props.showWorkspace ? React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)) : null, React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—"))), React.createElement("div", { className: "bsim-case-meta" }, React.createElement(Tag, { tone: "warn" }, tr(t, "cases.unreadable")), React.createElement(DshButton, {
 			type: "button",
 			disabled: true,
 			variant: "ghost",
@@ -6480,13 +6514,15 @@ function CaseCard(props) {
 	}
 	var recLabel = row.recommendation ? tr(t, "recommendation." + row.recommendation, row.recommendation) : null;
 	var liveness = props.sessionLiveness || (row.session === "linked" ? "live" : "unlinked");
-	var tagTone = liveness === "live" ? "success" : "warn";
-	var tagKey = liveness === "live" ? "cases.linked" : liveness === "stale" ? "cases.sessionStale" : "cases.unlinked";
-	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", { className: "bsim-case-question-title" }, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending === "human_review" || !row.pending && rowNeedsHuman(row) ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.humanReview")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(row.slug, "—")), React.createElement("span", null, phase), React.createElement("time", {
+	var abnormalKey = liveness === "stale" ? "cases.sessionStale" : liveness === "unlinked" ? "cases.unlinked" : null;
+	return React.createElement("div", cardProps, React.createElement("div", { className: "bsim-case-row" }, React.createElement("div", { className: "bsim-case-main" }, React.createElement("p", {
+		className: "bsim-case-question-title",
+		title: text(row.slug, "") || void 0
+	}, caseQuestion(t, row.question)), React.createElement("div", { className: "bsim-case-meta" }, recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null, row.pending === "blocked" ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.blocked")) : row.pending === "human_review" || !row.pending && rowNeedsHuman(row) ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.humanReview")) : row.pending ? React.createElement(Tag, { tone: "warn" }, tr(t, "cases.pending")) : null, props.current ? React.createElement(Tag, { tone: "success" }, tr(t, "cases.current")) : null, abnormalKey ? React.createElement(Tag, { tone: "warn" }, tr(t, abnormalKey)) : null, props.showWorkspace ? React.createElement("span", { className: "bsim-case-ws-pill" }, text(workspace.title, workspace.workspaceId)) : null, React.createElement("span", null, phase), React.createElement("time", {
 		className: "bsim-time",
 		dateTime: text(row.updatedAt, ""),
 		title: text(row.updatedAt, "")
-	}, updated), React.createElement(Tag, { tone: "neutral" }, caseReadiness(t, row.ready)), React.createElement(Tag, { tone: tagTone }, tr(t, tagKey)))), React.createElement(DshButton, {
+	}, updated))), React.createElement(DshButton, {
 		type: "button",
 		disabled: Boolean(busy || props.disableOpen),
 		variant: "primary",
@@ -6553,13 +6589,14 @@ function CaseDetailPane(props) {
 		overflowWrap: "anywhere"
 	} }, React.createElement("div", {
 		className: "bsim-case-question-title",
-		style: { marginBottom: 4 }
-	}, caseQuestion(t, selected.row.question)), React.createElement("div", { style: {
+		style: { marginBottom: 4 },
+		title: text(selected.row.slug, "") || void 0
+	}, caseQuestion(t, selected.row.question)), props.showWorkspace ? React.createElement("div", { style: {
 		display: "flex",
 		alignItems: "center",
 		gap: 6,
 		flexWrap: "wrap"
-	} }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(selected.workspace.title, selected.workspace.workspaceId)), React.createElement("span", { className: "bsim-case-slug" }, text(selected.row.slug, "")))), React.createElement("div", { style: {
+	} }, React.createElement("span", { className: "bsim-case-ws-pill" }, text(selected.workspace.title, selected.workspace.workspaceId))) : null), React.createElement("div", { style: {
 		display: "flex",
 		gap: 6,
 		flexShrink: 0
@@ -6874,6 +6911,7 @@ function Cases(props) {
 		});
 	};
 	var anyOpening = opening.id !== null;
+	var showWorkspace = loaded.items.length > 1;
 	var renderGroup = function(key, label, items) {
 		if (!items.length) return null;
 		return React.createElement(Section, {
@@ -6886,6 +6924,7 @@ function Cases(props) {
 				locale: props.locale,
 				workspace: item.workspace,
 				row: item.row,
+				showWorkspace,
 				sessionLiveness: sessionLivenessOf(item.row, sessionSnapshot, snapshot),
 				selected: Boolean(selectedItem && normalizePath(item.row.path) === normalizePath(selectedItem.row.path)),
 				current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
@@ -6946,6 +6985,7 @@ function Cases(props) {
 	}, masterContent, selectedItem ? React.createElement(CaseDetailPane, {
 		t,
 		selected: selectedItem,
+		showWorkspace,
 		sessionId: selectedItem.row && selectedItem.row.sessionId || resolvedSessionId || fallbackSessionId || null,
 		openDocument: props.openDocument,
 		openWithDoc: function(rel) {
@@ -7060,8 +7100,6 @@ function processDocument(props) {
 		u: scope.counts && scope.counts.user || 0
 	}) : tr(t, "process.scopeUnknown");
 	var scopeTone = scope.kind === "simulated" || scope.kind === "mixed" ? "warn" : "neutral";
-	var gaps = p.brief && p.brief.gaps || [];
-	var trigger = p.brief && p.brief.call ? p.brief.call.trigger : null;
 	var exceptions = (d.phases || []).filter(function(phase) {
 		return phase.exception;
 	});
@@ -7179,15 +7217,10 @@ function processDocument(props) {
 			label: row.id + " · " + tr(t, "hitl." + row.type, row.type),
 			value: tr(t, "hitl.option." + row.option, row.option) + " · " + tr(t, "hitl.owner." + row.owner, row.owner) + " · " + tr(t, "hitl.status." + row.status, row.status)
 		});
-	})) : null, gaps.length ? React.createElement(Section, { title: tr(t, "process.gaps") }, gaps.map(function(item) {
-		var impact = text(item.impact, text(item.why, tr(t, "view.notProvided")));
-		return React.createElement(Paragraph, {
-			key: item.gap,
-			muted: true
-		}, text(item.gap, "") + (item.critical ? " (" + tr(t, "process.critical", "critical") + ")" : "") + " — " + tr(t, "brief.impact") + ": " + impact + (item.route ? " · " + tr(t, "view.route") + ": " + text(item.route, "") : "") + (item.owner ? " · " + tr(t, "brief.gapOwner") + ": " + text(item.owner, "") : ""));
-	})) : null, trigger ? React.createElement(Section, { title: tr(t, "view.trigger") }, React.createElement(Paragraph, null, trigger)) : null, subagents.length && props.sessionId && typeof props.openResource === "function" ? React.createElement(Section, { title: tr(t, "process.subagentSection") }, React.createElement("div", { className: "bsim-doc-actions" }, subagents.map(function(sub) {
+	})) : null, subagents.length && props.sessionId && typeof props.openResource === "function" ? React.createElement(Section, { title: tr(t, "process.subagentSection") }, React.createElement("div", { className: "bsim-doc-actions" }, subagents.map(function(sub) {
 		var available = sub.available !== false;
-		var label = tr(t, "process.openSubagent") + (sub.role ? " (" + sub.role + ")" : "");
+		var roleText = sub.role ? tr(t, "tool.role." + sub.role, sub.role) : "";
+		var label = tr(t, "process.openSubagent") + (roleText ? " (" + roleText + ")" : "");
 		return React.createElement(DshButton, {
 			key: sub.sessionId,
 			variant: "ghost",
@@ -8010,6 +8043,23 @@ function extractArtifactPath(prompt) {
 	if (rel.indexOf("..") !== -1 || rel.indexOf("\\") !== -1 || rel.indexOf("://") !== -1 || rel.charAt(0) === "/") return null;
 	return rel;
 }
+var ARTIFACT_PREFIX_KEYS = [
+	["panel/verdicts/", "tool.artifact.verdict"],
+	["basis/", "tool.artifact.basis"],
+	["scenarios/", "tool.artifact.scenarios"],
+	["assessment/", "tool.artifact.assessment"],
+	["panel/", "tool.artifact.panel"],
+	["deliverables/", "tool.artifact.deliverables"],
+	["candidates/", "tool.artifact.candidates"],
+	["decisions/", "tool.artifact.decisions"],
+	["research/", "tool.artifact.research"],
+	["frame/", "tool.artifact.frame"]
+];
+function artifactLabelKey(rel) {
+	if (typeof rel !== "string" || !rel) return "tool.openArtifact";
+	for (var i = 0; i < ARTIFACT_PREFIX_KEYS.length; i += 1) if (rel.indexOf(ARTIFACT_PREFIX_KEYS[i][0]) === 0) return ARTIFACT_PREFIX_KEYS[i][1];
+	return "tool.openArtifact";
+}
 function cachedRunPathOf(props) {
 	if (props && typeof props.runPath === "string" && props.runPath) return props.runPath.replace(/\/+$/, "");
 	var passive = props && props.sessionId ? getCachedProjection(props.sessionId) : null;
@@ -8137,10 +8187,11 @@ function ExpertToolCard(props) {
 	}, tr(t, "tool.openSubagent")) : null, canOpenArtifact ? React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
+		title: artifactRel,
 		onClick: function() {
 			openExpertArtifact(props, artifactRel, runPath);
 		}
-	}, tr(t, "tool.openArtifact") + ": " + artifactRel) : null) : null);
+	}, tr(t, artifactLabelKey(artifactRel))) : null) : null);
 }
 function registerExpertToolViews(ctx, deps) {
 	EXPERT_TOOL_NAMES.forEach(function(roleName) {
@@ -8207,8 +8258,8 @@ var ZH_INTAKE = {
 	"intake.err.generic": "导入资料失败：{detail}",
 	"intake.err.noPicker": "当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。",
 	"intake.err.pickerTimeout": "选择目录等待超时，请重试；若系统弹窗在后台，请先关闭或切换回去后再试。",
-	"ambient.readonlyTag": "只读查看历史案件",
-	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」",
+	"ambient.readonlyTag": "历史案件 · 只读复盘",
+	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。",
 	"ambient.startNewSim": "开启全新商业推演",
 	"ambient.openStudio": "决策工作台",
 	"studio.loadError": "推演工作台详细数据暂时无法加载；下方简报仍可浏览。",
@@ -8232,16 +8283,16 @@ var ZH_INTAKE = {
 	"studio.panelSupport": "支持",
 	"studio.panelConditional": "有条件",
 	"studio.panelOppose": "反对",
-	"studio.whatIfTitle": "What-If 交互试算器",
+	"studio.whatIfTitle": "敏感性交互试算",
 	"studio.whatIfReadOnly": "本地只读 · 不改案件状态",
 	"studio.whatIfReset": "重置基准",
 	"studio.whatIfAsk": "带参数回对话追问",
-	"studio.whatIfDraft": "请基于以下只读 What-If 假设评估结论影响（不直接写 state）：{inputs}。当前试算结果：{metrics}。",
+	"studio.whatIfDraft": "请基于以下假设调整评估对结论的影响（仅作试算，不修改当前案件记录）：{inputs}。当前试算结果：{metrics}。",
 	"studio.vsBase": "较基准",
 	"studio.scenariosTitle": "情景矩阵",
 	"studio.scenarioCol": "情景",
 	"studio.outputCol": "关键输出",
-	"studio.criteriaTitle": "决策偏好（Criteria）",
+	"studio.criteriaTitle": "决策准绳",
 	"studio.backToChat": "回到对话拍板 →",
 	"panel.support": "支持",
 	"panel.strong_support": "强烈支持",
@@ -8258,8 +8309,26 @@ var ZH_INTAKE = {
 	"tool.status.error": "执行异常",
 	"tool.elapsed": "耗时",
 	"tool.preparing": "正在组装任务指令…",
-	"tool.openSubagent": "查看子会话",
-	"tool.openArtifact": "打开产出",
+	"tool.openSubagent": "查看完整推理过程",
+	"tool.openArtifact": "查阅产出",
+	"tool.artifact.verdict": "查阅评审意见",
+	"tool.artifact.basis": "查阅证据依据",
+	"tool.artifact.scenarios": "查阅情景测算",
+	"tool.artifact.assessment": "查阅综合评估",
+	"tool.artifact.panel": "查阅专家评审录",
+	"tool.artifact.deliverables": "查阅完整简报",
+	"tool.artifact.candidates": "查阅候选方案",
+	"tool.artifact.decisions": "查阅决策记录",
+	"tool.artifact.research": "查阅研究记录",
+	"tool.artifact.frame": "查阅立项边界",
+	"view.settledJudgments": "已核实判断",
+	"view.recordedDecisions": "人类决策记录",
+	"brief.answerInChat": "请回到左侧对话区拍板 →",
+	"studio.metric.calc.revenue.v1": "营收规模",
+	"studio.metric.calc.cac.v1": "单客获取成本",
+	"studio.metric.calc.ltv.v1": "客户生命周期价值",
+	"studio.metric.calc.runway.v1": "资金跑道",
+	"studio.metric.calc.human_efficiency.v1": "人均产出",
 	"quickstart.title": "商业推演快速启动",
 	"quickstart.bpHint": "可直接粘贴或拖入 BP 文件",
 	"quickstart.dismiss": "收起",
@@ -8286,7 +8355,7 @@ var ZH_INTAKE = {
 //#region packages/bizsim-pack/src/client/dictionaries-zh.mjs
 var ZH = Object.assign({
 	"tab.title": "BizSim",
-	"tab.guide": "BizSim Cockpit",
+	"tab.guide": "商业决策简报",
 	"hub.brief": "简报",
 	"hub.settings": "设置",
 	"hub.backToBrief": "← 返回简报",
@@ -8299,7 +8368,7 @@ var ZH = Object.assign({
 	"brief.runSet": "这个工作区是 runs 目录本身，不是项目目录",
 	"brief.runSetHint": "请打开它的上一级项目目录；案件都在那里",
 	"brief.degraded": "部分文件读取失败，显示的是降级视图",
-	"brief.legacy": "这个案件早于决策简报；可以打开 FINAL",
+	"brief.legacy": "历史早期案件，可直接阅读完整决策简报。",
 	"brief.notReady": "简报还没准备好",
 	"brief.inProgress": "正在推进商业推演",
 	"brief.missing": "还缺",
@@ -8308,7 +8377,7 @@ var ZH = Object.assign({
 	"brief.call": "我的判断",
 	"brief.crux": "关键点",
 	"brief.ask": "你的决定",
-	"brief.final": "FINAL",
+	"brief.final": "完整决策简报",
 	"brief.updated": "截至",
 	"brief.recommended": "推荐",
 	"brief.answer": "在对话里回答；这里只读",
@@ -8326,13 +8395,13 @@ var ZH = Object.assign({
 	"confidence.low": "低",
 	"confidence.medium": "中",
 	"confidence.high": "高",
-	"view.decision": "决策",
+	"view.decision": "决策台",
 	"view.call": "判断",
 	"view.crux": "关键点",
 	"view.change": "最可能改变判断的",
 	"view.against": "反方",
 	"view.gaps": "还不知道的",
-	"view.instrument": "这个 run 是怎么做出来的",
+	"view.instrument": "本次推演边界与未覆盖项",
 	"view.ask": "你的决定",
 	"view.evidence": "证据",
 	"view.answerInComposer": "在对话里回答；这里不回答问题",
@@ -8359,7 +8428,7 @@ var ZH = Object.assign({
 	"reversibility.irreversible": "不可逆",
 	"cases.title": "案件",
 	"cases.found": "{n} 个案件",
-	"cases.newSession": "新建会话",
+	"cases.newSession": "开始新推演",
 	"cases.filterAll": "全部",
 	"cases.filterAttention": "待你决定",
 	"cases.filterActive": "进行中",
@@ -8420,17 +8489,17 @@ var ZH = Object.assign({
 	"cases.unreadableDecisionsHint": "这个案件的 decisions/DECISIONS.md 无法读取；修复后刷新再打开",
 	"cases.unlinked": "会话未挂接",
 	"cases.sessionStale": "会话已失效",
-	"viewer.composerBlocked": "当前为只读历史查看器；如需继续，请使用下方入口或在项目工作区点击右上「开启全新商业推演」。",
+	"viewer.composerBlocked": "当前为历史案件只读复盘模式；如需继续决策或开始新推演，请使用上方复盘操作栏。",
 	"viewer.resumePendingInChat": "在新建对话中继续回答",
 	"viewer.resumePendingDraft": "请继续处理案件 {caseName}（{runPath}）的待决人类决策 {hitlType}：{question}",
-	"ambient.readonlyPendingHint": "该案件有待你决定的步骤，但原挂接会话已失效；点击「在新建对话中继续回答」可开启新会话继续处理。",
+	"ambient.readonlyPendingHint": "该案件有待你拍板的步骤，原对话已结束；点击「在新建对话中继续回答」即可承接上下文继续。",
 	"cases.opening": "正在打开…",
 	"cases.openFailed": "打开失败",
 	"cases.question": "决策问题",
 	"cases.phase": "阶段",
 	"cases.updated": "更新",
 	"cases.readiness": "就绪度",
-	"cases.pendingQuestion": "H0 待填写",
+	"cases.pendingQuestion": "立项待确认",
 	"cases.noService": "工作区服务不可用",
 	"phase.intake": "立项",
 	"phase.framed": "已框定",
@@ -8468,7 +8537,7 @@ var ZH = Object.assign({
 	"process.summary.candidatesBlocked": "候选路线已阻塞",
 	"process.summary.candidatesDone": "候选已生成",
 	"process.summary.validatedSkipped": "未走验证流程",
-	"process.summary.validatedDirectOnly": "未走候选验证（直达线已完成 PEV-A）",
+	"process.summary.validatedDirectOnly": "未走候选方案验证（主评估已完成独立复核）",
 	"process.summary.validatedPending": "待验证",
 	"process.summary.validatedDone": "验证已完成",
 	"process.summary.closedDelivered": "已关闭并交付",
@@ -8556,7 +8625,7 @@ var ZH = Object.assign({
 	"hitl.consequence.stop": "保留现有记录并停止继续投入",
 	"hitl.consequence.confirm": "按当前框定边界开始推演",
 	"hitl.consequence.approve": "授权使用上述来源与依据开始推演",
-	"hitl.consequence.select": "确认进入本轮对比与 PEV-C 验证的候选集合",
+	"hitl.consequence.select": "确认进入本轮对比与独立验证的候选方案",
 	"hitl.consequence.build_alternatives": "先生成新的备选方案后再选择",
 	"hitl.consequence.block": "保持运行阻塞，暂停继续推进",
 	"hitl.consequence.resume": "解除阻塞并按现有依据恢复推进",
@@ -8613,7 +8682,7 @@ var ZH = Object.assign({
 	"settings.saveFailed": "保存失败",
 	"settings.error": "暂时读不到设置，请稍后重试",
 	"settings.noWorkspace": "没有工作区",
-	"settings.dshDefaultWorkspace": "当前位于 DSH 通用默认工作区，无法保存 BizSim 推演设置与界面语言。",
+	"settings.dshDefaultWorkspace": "当前位于通用空间，切换到专属空间后即可保存推演偏好与界面语言。",
 	"settings.useDefaultBsimWorkspace": "使用 {name}",
 	"settings.switchingWorkspace": "正在切换工作区…",
 	"settings.switchFailed": "切换工作区失败",
@@ -8621,17 +8690,17 @@ var ZH = Object.assign({
 	"settings.entryWith": "{entry} · {pace}",
 	"settings.entryUnread": "设置 · 未读取",
 	"settings.entryLocaleLost": "设置 · 语言未记录",
-	"settings.localeUnrecorded": "界面语言没有写入设置文件；H0 会按 zh 回退。检查连接后重试，或在 H0 说明交付语言。",
-	"settings.note": "只写工作区的设置文件；不碰案件文件。",
-	"new.taskDetail": "需要：一个决策问题 + 可读的商业计划。交付：决策简报与一页纸 FINAL，带出处。拍板：你——系统只给建议，不代替你采纳。",
+	"settings.localeUnrecorded": "界面语言暂未写入偏好；新推演将默认使用中文，也可在开场对话中说明交付语言。",
+	"settings.note": "仅保存下次推演偏好，不会修改已有案件内容。",
+	"new.taskDetail": "需要：一个决策问题 + 可读的商业计划。交付：完整决策简报与一页纸摘要，带证据出处。拍板：你——系统只给建议，不代替你采纳。",
 	"language.zh": "中文",
 	"language.en": "English",
 	"new.submitting": "正在创建…",
-	"doc.basis": "BASIS.md",
-	"doc.scenarios": "SCENARIOS.md",
-	"doc.assessment": "ASSESSMENT.md",
-	"doc.panel": "PANEL.md",
-	"doc.previewFinal": "分屏预览 FINAL",
+	"doc.basis": "证据依据",
+	"doc.scenarios": "情景测算",
+	"doc.assessment": "综合评估",
+	"doc.panel": "专家评审录",
+	"doc.previewFinal": "分屏阅读完整简报",
 	"ambient.openBrief": "打开简报",
 	"ambient.openProcess": "查看过程",
 	"ambient.openSettings": "推演设置",
@@ -8642,7 +8711,7 @@ var ZH = Object.assign({
 	"cmd.bizsimDesc": "打开 BizSim 简报、过程、设置或案件面板",
 	"cmd.paceDesc": "设置下一次新推演的默认档位",
 	"process.subagentSection": "角色推演对话",
-	"process.openSubagent": "查看子会话",
+	"process.openSubagent": "查看完整推理过程",
 	"process.subagentUnavailable": "记录不可用",
 	"brief.notReadyLead": "当前推演仍在推进中，完成以下关键内容后将自动汇总决策简报：",
 	"brief.askInChat": "带到对话去补齐",
@@ -8708,8 +8777,8 @@ var EN_INTAKE = {
 	"intake.err.generic": "Folder import failed: {detail}",
 	"intake.err.noPicker": "Directory picker is unavailable here; drag a single plan file directly into the input box.",
 	"intake.err.pickerTimeout": "Directory selection timed out. Please try again; if a system dialog is still open in the background, close or switch to it first.",
-	"ambient.readonlyTag": "Read-only historical case",
-	"ambient.readonlyHint": "Browse the brief and process on the right, or start a fresh simulation",
+	"ambient.readonlyTag": "Historical Case · Read-Only",
+	"ambient.readonlyHint": "Browse the brief and process on the right, or start a new simulation.",
 	"ambient.startNewSim": "Start new simulation",
 	"ambient.openStudio": "Decision studio",
 	"studio.loadError": "Detailed studio data could not be loaded right now; the brief below remains readable.",
@@ -8733,16 +8802,16 @@ var EN_INTAKE = {
 	"studio.panelSupport": "Support",
 	"studio.panelConditional": "Conditional",
 	"studio.panelOppose": "Oppose",
-	"studio.whatIfTitle": "What-If sandbox",
+	"studio.whatIfTitle": "Sensitivity Sandbox",
 	"studio.whatIfReadOnly": "Local read-only · state untouched",
 	"studio.whatIfReset": "Reset baseline",
 	"studio.whatIfAsk": "Ask in chat",
-	"studio.whatIfDraft": "Please evaluate the impact of these read-only What-If assumptions without writing state directly: {inputs}. Estimated metrics: {metrics}.",
+	"studio.whatIfDraft": "Evaluate how these sensitivity adjustments affect the conclusion (simulation only; does not modify case records): {inputs}. Simulated outputs: {metrics}.",
 	"studio.vsBase": "vs base",
 	"studio.scenariosTitle": "Scenario matrix",
 	"studio.scenarioCol": "Scenario",
 	"studio.outputCol": "Outputs",
-	"studio.criteriaTitle": "Decision criteria",
+	"studio.criteriaTitle": "Decision Criteria",
 	"studio.backToChat": "Back to chat to decide →",
 	"panel.support": "Support",
 	"panel.strong_support": "Strong support",
@@ -8759,8 +8828,26 @@ var EN_INTAKE = {
 	"tool.status.error": "Execution failed",
 	"tool.elapsed": "Elapsed",
 	"tool.preparing": "Preparing delegation…",
-	"tool.openSubagent": "Open subagent",
-	"tool.openArtifact": "Open artifact",
+	"tool.openSubagent": "View reasoning",
+	"tool.openArtifact": "View output",
+	"tool.artifact.verdict": "Read verdict",
+	"tool.artifact.basis": "Read basis",
+	"tool.artifact.scenarios": "Read scenarios",
+	"tool.artifact.assessment": "Read assessment",
+	"tool.artifact.panel": "Read panel",
+	"tool.artifact.deliverables": "Read brief",
+	"tool.artifact.candidates": "Read candidates",
+	"tool.artifact.decisions": "Read decisions",
+	"tool.artifact.research": "Read research",
+	"tool.artifact.frame": "Read framing",
+	"view.settledJudgments": "Settled judgments",
+	"view.recordedDecisions": "Human decisions",
+	"brief.answerInChat": "Return to chat on the left to decide →",
+	"studio.metric.calc.revenue.v1": "Revenue",
+	"studio.metric.calc.cac.v1": "Customer acquisition cost",
+	"studio.metric.calc.ltv.v1": "Customer lifetime value",
+	"studio.metric.calc.runway.v1": "Cash runway",
+	"studio.metric.calc.human_efficiency.v1": "Revenue per employee",
 	"quickstart.title": "BizSim Quickstart",
 	"quickstart.bpHint": "Paste or drop your BP anytime",
 	"quickstart.dismiss": "Dismiss",
@@ -8787,7 +8874,7 @@ var EN_INTAKE = {
 //#region packages/bizsim-pack/src/client/dictionaries-en.mjs
 var EN = Object.assign({
 	"tab.title": "BizSim",
-	"tab.guide": "BizSim Cockpit",
+	"tab.guide": "Decision Brief",
 	"hub.brief": "Brief",
 	"hub.settings": "Settings",
 	"hub.backToBrief": "← Back to brief",
@@ -8800,7 +8887,7 @@ var EN = Object.assign({
 	"brief.runSet": "This workspace is the runs folder itself, not the project",
 	"brief.runSetHint": "Open the parent project directory; the cases live there",
 	"brief.degraded": "Some files failed to read; this is a degraded view",
-	"brief.legacy": "This case predates the decision brief; FINAL is available",
+	"brief.legacy": "Legacy case; open the full decision brief directly.",
 	"brief.notReady": "The brief is not ready",
 	"brief.inProgress": "Simulation in progress",
 	"brief.missing": "Missing",
@@ -8809,7 +8896,7 @@ var EN = Object.assign({
 	"brief.call": "The call",
 	"brief.crux": "The crux",
 	"brief.ask": "Your decision",
-	"brief.final": "FINAL",
+	"brief.final": "Full Decision Brief",
 	"brief.updated": "As of",
 	"brief.recommended": "Recommended",
 	"brief.answer": "Answer in the composer; this surface is read-only",
@@ -8827,13 +8914,13 @@ var EN = Object.assign({
 	"confidence.low": "Low",
 	"confidence.medium": "Medium",
 	"confidence.high": "High",
-	"view.decision": "Decision",
+	"view.decision": "Decision Desk",
 	"view.call": "The call",
 	"view.crux": "The crux",
 	"view.change": "What would change the answer",
 	"view.against": "The case against",
 	"view.gaps": "What we don't know",
-	"view.instrument": "How this run was made",
+	"view.instrument": "Scope & uncovered items",
 	"view.ask": "Your call",
 	"view.evidence": "Evidence",
 	"view.answerInComposer": "Answer in the composer; this surface does not answer",
@@ -8860,7 +8947,7 @@ var EN = Object.assign({
 	"reversibility.irreversible": "Irreversible",
 	"cases.title": "Cases",
 	"cases.found": "{n} cases",
-	"cases.newSession": "New session",
+	"cases.newSession": "Start simulation",
 	"cases.filterAll": "All",
 	"cases.filterAttention": "Needs you",
 	"cases.filterActive": "Active",
@@ -8921,17 +9008,17 @@ var EN = Object.assign({
 	"cases.unreadableDecisionsHint": "This case decisions/DECISIONS.md cannot be read; repair it and refresh",
 	"cases.unlinked": "Session not linked",
 	"cases.sessionStale": "Session stale",
-	"viewer.composerBlocked": "Read-only case viewer; use the action below or start a new session to reply.",
+	"viewer.composerBlocked": "Read-only historical case review; use the review bar above to resume pending decisions or start a new simulation.",
 	"viewer.resumePendingInChat": "Continue in new session",
 	"viewer.resumePendingDraft": "Continue the pending HITL decision ({hitlType}) for case {caseName} ({runPath}): {question}",
-	"ambient.readonlyPendingHint": "This case has a pending decision while its linked session is offline; use Continue in new session to finish it.",
+	"ambient.readonlyPendingHint": "This case has a pending decision from an ended session; click Continue in new session to resume.",
 	"cases.opening": "Opening…",
 	"cases.openFailed": "Could not open the case",
 	"cases.question": "Decision question",
 	"cases.phase": "Phase",
 	"cases.updated": "Updated",
 	"cases.readiness": "Readiness",
-	"cases.pendingQuestion": "H0 pending",
+	"cases.pendingQuestion": "Framing pending",
 	"cases.noService": "The workspaces service is unavailable",
 	"phase.intake": "Intake",
 	"phase.framed": "Framed",
@@ -8969,7 +9056,7 @@ var EN = Object.assign({
 	"process.summary.candidatesBlocked": "Candidate route blocked",
 	"process.summary.candidatesDone": "Candidates produced",
 	"process.summary.validatedSkipped": "Validation skipped",
-	"process.summary.validatedDirectOnly": "Candidate lane skipped (direct PEV-A completed)",
+	"process.summary.validatedDirectOnly": "Candidate lane skipped (assessment independently verified)",
 	"process.summary.validatedPending": "Validation pending",
 	"process.summary.validatedDone": "Validation complete",
 	"process.summary.closedDelivered": "Closed and delivered",
@@ -9052,12 +9139,12 @@ var EN = Object.assign({
 	"hitl.consequence.revise": "Revise conditions before adopting",
 	"hitl.consequence.alternative": "Switch to another candidate route",
 	"hitl.consequence.reject": "Reject and record lessons in retro",
-	"hitl.consequence.finalize": "Proceed directly to PEV-A validation and adoption",
+	"hitl.consequence.finalize": "Proceed directly to independent validation and adoption",
 	"hitl.consequence.candidates": "Compare 1–3 concrete candidate variants first",
 	"hitl.consequence.stop": "Keep the review record and stop further work",
 	"hitl.consequence.confirm": "Start the simulation with this framing",
 	"hitl.consequence.approve": "Authorize these sources and basis for modeling",
-	"hitl.consequence.select": "Confirm the candidate set for comparison and PEV-C validation",
+	"hitl.consequence.select": "Confirm the candidate set for comparison and independent verification",
 	"hitl.consequence.build_alternatives": "Generate fresh alternative candidates first",
 	"hitl.consequence.block": "Keep the run blocked without advancing",
 	"hitl.consequence.resume": "Clear the block and resume from current evidence",
@@ -9114,7 +9201,7 @@ var EN = Object.assign({
 	"settings.saveFailed": "Save failed",
 	"settings.error": "Settings are not available right now; try again",
 	"settings.noWorkspace": "No workspace",
-	"settings.dshDefaultWorkspace": "This session is in DSH generic default-workspace, so BizSim run settings and interface language handoff are unavailable here.",
+	"settings.dshDefaultWorkspace": "You are in a general space; switch to your dedicated BizSim space to save simulation preferences and language.",
 	"settings.useDefaultBsimWorkspace": "Use {name}",
 	"settings.switchingWorkspace": "Switching workspace…",
 	"settings.switchFailed": "Workspace switch failed",
@@ -9122,17 +9209,17 @@ var EN = Object.assign({
 	"settings.entryWith": "{entry} · {pace}",
 	"settings.entryUnread": "Settings · Unavailable",
 	"settings.entryLocaleLost": "Settings · Language not recorded",
-	"settings.localeUnrecorded": "The interface language was not written to the settings file; H0 will fall back to zh. Retry after checking the connection, or state the delivery language in H0.",
-	"settings.note": "Writes the workspace settings file only; no case file.",
-	"new.taskDetail": "Needs: one decision question plus a readable business plan. Delivers: a decision brief and a one-page FINAL with provenance. Decides: you; the system only recommends.",
+	"settings.localeUnrecorded": "Interface language was not saved; new simulations will default to Chinese unless specified in chat.",
+	"settings.note": "Saves preferences for future simulations only; never modifies existing cases.",
+	"new.taskDetail": "Needs: one decision question plus a readable business plan. Delivers: a full decision brief and one-page executive summary with provenance. Decides: you; the system only recommends.",
 	"language.zh": "中文",
 	"language.en": "English",
 	"new.submitting": "Creating…",
-	"doc.basis": "BASIS.md",
-	"doc.scenarios": "SCENARIOS.md",
-	"doc.assessment": "ASSESSMENT.md",
-	"doc.panel": "PANEL.md",
-	"doc.previewFinal": "Preview FINAL",
+	"doc.basis": "Evidence Basis",
+	"doc.scenarios": "Scenarios",
+	"doc.assessment": "Assessment",
+	"doc.panel": "Expert Panel",
+	"doc.previewFinal": "Read full brief",
 	"ambient.openBrief": "Open brief",
 	"ambient.openProcess": "View process",
 	"ambient.openSettings": "Run settings",
@@ -9143,7 +9230,7 @@ var EN = Object.assign({
 	"cmd.bizsimDesc": "Open BizSim Brief, Process, Settings, or Cases hub",
 	"cmd.paceDesc": "Set default pace for upcoming runs",
 	"process.subagentSection": "Subagent chats",
-	"process.openSubagent": "Open subagent chat",
+	"process.openSubagent": "View reasoning",
 	"process.subagentUnavailable": "Transcript unavailable",
 	"brief.notReadyLead": "The simulation is actively progressing; the executive brief will assemble once these items are ready:",
 	"brief.askInChat": "Continue in chat",

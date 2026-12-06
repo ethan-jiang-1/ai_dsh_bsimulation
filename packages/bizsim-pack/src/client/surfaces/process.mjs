@@ -7,7 +7,7 @@ import { deriveCaseViewModel } from '../view-model.mjs';
 import { EvidenceFooter, FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag, ValidationConditions } from '../primitives.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProcess, useProjection } from '../store.mjs';
-import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
+import { exceptionText, summaryText, tr, trParams, verdictLabel } from '../style.mjs';
 
 export function subagentChatAddress(parentSessionId, childSessionId, mode) {
   var validMode = mode === 'one-shot' || mode === 'continuable' ? mode : 'unknown';
@@ -98,8 +98,6 @@ export function ProcessTab(props) {
             ? trParams(t, 'process.scopeMixed', { o: (scope.counts && scope.counts.operator) || 0, u: (scope.counts && scope.counts.user) || 0 })
             : tr(t, 'process.scopeUnknown');
       var scopeTone = scope.kind === 'simulated' || scope.kind === 'mixed' ? 'warn' : 'neutral';
-      var gaps = (p.brief && p.brief.gaps) || [];
-      var trigger = p.brief && p.brief.call ? p.brief.call.trigger : null;
       var exceptions = (d.phases || []).filter(function (phase) { return phase.exception; });
       var attempts = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.attempts || 0); }, 0);
       var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
@@ -217,26 +215,12 @@ export function ProcessTab(props) {
               });
             }))
           : null,
-        gaps.length
-          ? React.createElement(Section, { title: tr(t, 'process.gaps') },
-            gaps.map(function (item) {
-              var impact = text(item.impact, text(item.why, tr(t, 'view.notProvided')));
-              return React.createElement(Paragraph, { key: item.gap, muted: true },
-                text(item.gap, '') + (item.critical ? ' (' + tr(t, 'process.critical', 'critical') + ')' : '')
-                + ' — ' + tr(t, 'brief.impact') + ': ' + impact
-                + (item.route ? ' · ' + tr(t, 'view.route') + ': ' + text(item.route, '') : '')
-                + (item.owner ? ' · ' + tr(t, 'brief.gapOwner') + ': ' + text(item.owner, '') : ''));
-            }))
-          : null,
-        trigger
-          ? React.createElement(Section, { title: tr(t, 'view.trigger') },
-            React.createElement(Paragraph, null, trigger))
-          : null,
         subagents.length && props.sessionId && typeof props.openResource === 'function'
           ? React.createElement(Section, { title: tr(t, 'process.subagentSection') },
             React.createElement('div', { className: 'bsim-doc-actions' }, subagents.map(function (sub) {
               var available = sub.available !== false;
-              var label = tr(t, 'process.openSubagent') + (sub.role ? ' (' + sub.role + ')' : '');
+              var roleText = sub.role ? tr(t, 'tool.role.' + sub.role, sub.role) : '';
+              var label = tr(t, 'process.openSubagent') + (roleText ? ' (' + roleText + ')' : '');
               return React.createElement(DshButton, {
                 key: sub.sessionId,
                 variant: 'ghost',

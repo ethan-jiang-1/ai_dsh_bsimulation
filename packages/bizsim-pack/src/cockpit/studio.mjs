@@ -43,6 +43,20 @@ function deriveBasisLabel(raw, md, id) {
   return clip(measure || scope || role || id, 160);
 }
 
+const DEFAULT_METRIC_LABELS = {
+  'calc.revenue.v1': 'Revenue',
+  'calc.cac.v1': 'Customer acquisition cost',
+  'calc.ltv.v1': 'Customer lifetime value',
+  'calc.runway.v1': 'Cash runway',
+  'calc.human_efficiency.v1': 'Revenue per employee',
+};
+
+function deriveMetricLabel(entry, md, formulaRef, metricId) {
+  const explicit = stripInlineMarkdown(entry.label ?? entry.name ?? md.label ?? '');
+  if (explicit) return clip(explicit, 80);
+  return clip(DEFAULT_METRIC_LABELS[formulaRef] || metricId || formulaRef, 80);
+}
+
 function clipList(list, maxItems = CAPS.listItems) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -175,6 +189,9 @@ function readModel(runDir, numericBasis, unitMap, errors) {
   const mdById = new Map();
   if (table) {
     const idCol = table.headers.indexOf('metric_id');
+    const labelCol = ['label', 'name', 'title', 'metric_name', 'description', '指标', '指标名称', '名称']
+      .map((h) => columnIndex(table.headers, h))
+      .find((idx) => idx >= 0) ?? -1;
     const refCol = table.headers.indexOf('formula_ref');
     const unitCol = table.headers.indexOf('unit');
     const scopeCol = table.headers.indexOf('time_scope');
@@ -183,6 +200,7 @@ function readModel(runDir, numericBasis, unitMap, errors) {
         const id = clip(row[idCol], 64);
         if (!id) continue;
         mdById.set(id, {
+          label: labelCol >= 0 ? clip(stripInlineMarkdown(row[labelCol]), 80) : '',
           formula_ref: refCol >= 0 ? clip(row[refCol], 64) : '',
           unit: unitCol >= 0 ? clip(row[unitCol], 32) : '',
           time_scope: scopeCol >= 0 ? clip(row[scopeCol], 64) : '',
@@ -227,6 +245,7 @@ function readModel(runDir, numericBasis, unitMap, errors) {
     const outputNum = parseStrictNumeric(entry.output);
     derived.push({
       metric_id: metricId || formulaRef,
+      label: deriveMetricLabel(entry, md, formulaRef, metricId),
       formula_ref: formulaRef,
       inputs: mapped,
       output: outputNum !== null ? outputNum : null,

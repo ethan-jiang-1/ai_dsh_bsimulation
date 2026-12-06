@@ -301,6 +301,25 @@ export function extractWhatIfDrivers(studio) {
   return drivers;
 }
 
+var DEFAULT_METRIC_LABELS = {
+  'calc.revenue.v1': 'Revenue',
+  'calc.cac.v1': 'Customer acquisition cost',
+  'calc.ltv.v1': 'Customer lifetime value',
+  'calc.runway.v1': 'Cash runway',
+  'calc.human_efficiency.v1': 'Revenue per employee',
+};
+
+export function formatWhatIfMetricLabel(t, r) {
+  var raw = r && typeof r.label === 'string' ? r.label.trim() : '';
+  var ref = r && r.formula_ref ? r.formula_ref : '';
+  var fallback = DEFAULT_METRIC_LABELS[ref] || '';
+  if (raw && raw !== fallback && raw !== r.metric_id && raw !== ref) return raw;
+  var key = ref ? 'studio.metric.' + ref : '';
+  var localized = key ? tr(t, key, '') : '';
+  if (localized && localized !== key) return localized;
+  return raw || (r && (r.metric_id || ref)) || '';
+}
+
 export function evaluateWhatIf(studio, overrides) {
   if (!studio || !studio.model || !Array.isArray(studio.model.derived) || !studio.model.numericBasis) return [];
   var baseValues = studio.model.numericBasis;
@@ -325,6 +344,7 @@ export function evaluateWhatIf(studio, overrides) {
     if (!baseRes || !curRes) return;
     out.push({
       metric_id: entry.metric_id || entry.formula_ref,
+      label: typeof entry.label === 'string' ? entry.label : '',
       formula_ref: entry.formula_ref,
       unit: entry.unit || curRes.unit,
       time_scope: entry.time_scope || '',
@@ -342,7 +362,7 @@ export function buildWhatIfDraft(t, drivers, overrides, results) {
     return d.id + ' (' + d.label + '): ' + val + (d.unit ? ' ' + d.unit : '');
   });
   var metrics = (results || []).map(function (r) {
-    return r.metric_id + ' = ' + r.currentValue + (r.unit ? ' ' + r.unit : '');
+    return formatWhatIfMetricLabel(t, r) + ' = ' + r.currentValue + (r.unit ? ' ' + r.unit : '');
   });
   return trParams(t, 'studio.whatIfDraft', {
     inputs: parts.join(', '),

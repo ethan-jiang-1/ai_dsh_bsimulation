@@ -3,9 +3,10 @@
 > Read when: you are changing the client surfaces or the host projection.
 
 One read-only projection feeds the cockpit surfaces: the unified right-sidebar
-`BizSim Cockpit` hub (`Brief`, `Process`, and `Run settings`), the left-sidebar
-`Cases` Master-Detail preview, the full `conversation.view` `Decision`, and
-read-only ambient conversation perception slots. The cockpit never writes a run
+`Decision Brief` hub (primary `Brief` / `Process` plus secondary `Run settings`),
+the left-sidebar `Cases` Master-Detail preview, the full `conversation.view`
+`Decision Desk`, and read-only ambient conversation perception slots. The cockpit
+never writes a run
 file, never scans a runs root, never adds a second HITL answer path, and never
 duplicates the Team task board.
 
@@ -14,7 +15,7 @@ duplicates the Team task board.
 `src/cockpit/projection.mjs` reads only known bundle files and returns:
 
 ```text
-run { id, path, type, iteration, schema, updated_at, as_of },
+run { id, path, type, phase, question, iteration, schema, updated_at, as_of },
 session ('linked' | 'unlinked'),
 readiness { completeness, evidence, judgments, state, missing[], errors[] },
 brief { ...the DECISION.json shape, or null... },
@@ -71,19 +72,21 @@ registry row whose path is a run is legacy and is not a project workspace.
 `client/client.js` is the pack's prebuilt client bundle. It injects
 `slots`, `sessions`, `sidebarRightTabs`, `sidebarRight`, `locale`, and `workspaces`.
 
-- **Unified right-sidebar `BizSim Cockpit` (`SegmentedTabs`)**: the single
-  right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 so
-  DSH restores native card descriptions) owns a single compact `SurfaceHeader`
-  and switches via DSH native Grid `SegmentedTabs` between short localized tabs
-  (**Brief / Process / Settings** | `简报 / 过程 / 设置`), honoring
-  `navigation.params.section` (Composer `SettingsEntry` deep-links to
-  `section: 'settings'`). Embedded `Brief` and `ProcessTab` omit duplicate nested
-  headers. **Brief** is a compact body with a slim Hero (`EvidenceCoverageBar`
-  plus compact metadata strip), up to three crux items (status and falsifier),
-  up to two countercase lines, up to three gaps with impact/owner/due, reliability,
-  the ask, the next step, and the FINAL link (highlighting `against` and `ask`
-  when `ask.hitl.type` is `H1` or `H2`); **Settings** arranges options in
-  a compact two-column card-radio grid.
+- **Unified right-sidebar `Decision Brief` (`SegmentedTabs`)**: the single
+  right-sidebar page type (`bizsim-cockpit`, keeping Start-page entries <= 4 and
+  promoting its additive guide card to `order: 5`) owns a single compact
+  `SurfaceHeader` and switches via DSH native Grid `SegmentedTabs` between the
+  two primary tabs (**Brief / Process** | `简报 / 过程`), while exposing
+  **Run settings** as an explicit secondary view with a back-to-brief bar,
+  honoring `navigation.params.section`. Embedded `Brief` and `ProcessTab` omit
+  duplicate nested headers. **Brief** is a compact body with a slim Hero
+  (`EvidenceCoverageBar` plus compact metadata strip), up to three crux items
+  (status and falsifier), up to two countercase lines, up to three gaps with
+  impact/owner/due, reliability, the ask with a strictly read-only return-to-chat
+  cue when active HITL awaits, the next step, and the full decision brief link
+  (highlighting `against` and `ask` when `ask.hitl.type` is `H1` or `H2`);
+  **Process** omits duplicated `gaps`/`trigger` and localizes subagent role
+  names; **Settings** arranges options in a compact two-column card-radio grid.
 - **Live Expert Room & Scoped Onboarding (`tool.call.toolview`, `conversation.input.dock`, `document.actions`)**:
   `surfaces/tool-views.mjs` registers keyed role cards for `analyst`,
   `critic`, `panelist`, and `validator` (live `DshTextShimmer` progress via
@@ -92,7 +95,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   dismissible 3-scenario draft starter exclusively on blank Lead sessions with
   empty drafts; `surfaces/doc-actions.mjs` adds Back-to-brief and `FINAL.md`
   `writeClipboard` Copy one-pager actions strictly for case file paths.
-- **Full-width Decision Studio (`conversation.view`: `Decision` / `决策`)**:
+- **Full-width Decision Studio (`conversation.view`: `Decision Desk` / `决策台`)**:
   rendered in `surfaces/decision-studio.mjs` and `surfaces/charts.mjs` with lazy
   `useStudio` (`detail=studio`), rendering up to 1120px multi-column visual layout
   (dual-column Hero + `EvidenceCoverageBar`, `--dsw-*` SVG `SensitivityTornado`,

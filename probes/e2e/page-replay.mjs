@@ -34,7 +34,7 @@ const port = Number(flag('--port', '3167'));
 const cdpPort = Number(flag('--cdp-port', '9239'));
 const workspace = flag('--workspace', null);
 const sessionTitle = flag('--session', null);
-const expect = flag('--expect', 'FINAL');
+const expect = flag('--expect', '完整决策简报|Full Decision Brief|FINAL');
 const timeoutMs = Number(flag('--timeout-ms', '60000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/replay/page.png'));
 const profile = flag('--profile', 'bizsim');
@@ -363,7 +363,7 @@ try {
   if (openedRight) await sleep(800);
   const clickedBizSim = await evaluate(`(() => {
     const nodes = [...document.querySelectorAll('[role="tab"], button, a')];
-    const hit = nodes.find((node) => /BizSim Cockpit/.test((node.innerText || '').trim()) || /BizSim/.test(node.getAttribute('aria-label') || ''));
+    const hit = nodes.find((node) => /BizSim Cockpit|商业决策简报|Decision Brief/.test((node.innerText || '').trim()) || /BizSim/.test(node.getAttribute('aria-label') || ''));
     if (!hit) return false;
     hit.click();
     return true;
@@ -391,11 +391,13 @@ try {
   }
   report.directDocument = Boolean(directText);
   report.directState = directState;
-  const directHit = Boolean(directText && directText.includes(expect));
+  const expectTokens = String(expect).split('|').map((s) => s.trim()).filter(Boolean);
+  const matchesExpect = (txt) => Boolean(txt && expectTokens.some((tok) => txt.includes(tok)));
+  const directHit = matchesExpect(directText);
 
   const clicked = await evaluate(`(() => {
     const nodes = [...document.querySelectorAll('button, [role="tab"], a')];
-    const hit = nodes.find((node) => /^(决策|Decision)$/.test((node.innerText || '').trim()));
+    const hit = nodes.find((node) => /^(决策台|决策|Decision Desk|Decision)$/.test((node.innerText || '').trim()));
     if (!hit) return { clicked: false, labels: [...new Set(nodes.map((node) => (node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || '').trim()).filter(Boolean))].slice(0, 60) };
     hit.click();
     return { clicked: true };
@@ -424,7 +426,7 @@ try {
     })()`);
     problem = decisionSurfaceError(surface);
     if (problem) break;
-    if (surface.text.includes(expect)) { report.found = true; break; }
+    if (matchesExpect(surface.text)) { report.found = true; break; }
   }
   report.surface = surface.kind;
   if (problem) throw new Error(problem);
@@ -536,7 +538,7 @@ try {
     for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
       await sleep(500);
       guideHit = await evaluate(`(() => {
-        const target = /^(BizSim Cockpit|BizSim)$/;
+        const target = /^(BizSim Cockpit|商业决策简报|Decision Brief|BizSim)$/;
         const minLeft = window.innerWidth * 0.35;
         const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
         const hit = nodes.find((node) => {

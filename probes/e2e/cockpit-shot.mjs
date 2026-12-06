@@ -296,7 +296,7 @@ try {
       entry[0].click();
       await sleep(2500);
       const body = document.body.innerText || '';
-      return body.includes('会话已挂接') || body.includes('Session linked') ? 'linked-visible'
+      return document.querySelectorAll('.bsim-case').length > 0 ? 'cases-visible'
         : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
         : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
     })()`);

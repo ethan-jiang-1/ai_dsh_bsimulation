@@ -248,7 +248,7 @@ function objectRows(value) {
       } else if (vm.status === 'not_ready') {
         body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, readonly: isBlankViewer, inputActions: isBlankViewer ? null : props.inputActions, onResumePendingCase: props.onResumePendingCase });
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, openDocument: props.openDocument, onOpenDecision: props.onOpenDecision, openView: props.openView, readonly: isBlankViewer, onResumePendingCase: props.onResumePendingCase });
       }
       if (props.embedded) {
         return React.createElement('div', { className: 'bsim-embedded' }, body);
@@ -367,7 +367,12 @@ function objectRows(value) {
                   size: 'sm',
                   onClick: function () { props.onResumePendingCase(vm.runPath, vm.pendingHitl); },
                 }, tr(t, 'viewer.resumePendingInChat')))
-              : null)),
+              : (hitlType && !props.readonly
+                ? React.createElement('div', { className: 'bsim-notready-actions bsim-hitl-return' },
+                  typeof props.openView === 'function'
+                    ? React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { props.openView('chat', ''); } }, tr(t, 'brief.answerInChat'))
+                    : React.createElement('span', { className: 'bsim-note', style: { margin: 0, fontWeight: 500 } }, tr(t, 'brief.answerInChat')))
+                : null))),
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         EvidenceFooter({

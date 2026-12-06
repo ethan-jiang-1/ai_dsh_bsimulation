@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton } from '../dsh-primitives.mjs';
-import { caseQuestion, caseReadiness, rowNeedsHuman } from '../cases.mjs';
+import { caseQuestion, rowNeedsHuman } from '../cases.mjs';
 import { BizSimMark, localeOf, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { Tag } from '../primitives.mjs';
 import { text, tr } from '../style.mjs';
@@ -38,7 +38,7 @@ export function CaseCard(props) {
     return React.createElement('div', cardProps,
       React.createElement('p', { className: 'bsim-case-question-title', title: String(row.error) }, errorHint),
       React.createElement('div', { className: 'bsim-case-head' },
-        React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
+        props.showWorkspace ? React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)) : null,
         React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
       React.createElement('div', { className: 'bsim-case-meta' },
         React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
@@ -48,12 +48,11 @@ export function CaseCard(props) {
   }
   var recLabel = row.recommendation ? tr(t, 'recommendation.' + row.recommendation, row.recommendation) : null;
   var liveness = props.sessionLiveness || (row.session === 'linked' ? 'live' : 'unlinked');
-  var tagTone = liveness === 'live' ? 'success' : 'warn';
-  var tagKey = liveness === 'live' ? 'cases.linked' : (liveness === 'stale' ? 'cases.sessionStale' : 'cases.unlinked');
+  var abnormalKey = liveness === 'stale' ? 'cases.sessionStale' : (liveness === 'unlinked' ? 'cases.unlinked' : null);
   return React.createElement('div', cardProps,
     React.createElement('div', { className: 'bsim-case-row' },
       React.createElement('div', { className: 'bsim-case-main' },
-        React.createElement('p', { className: 'bsim-case-question-title' }, caseQuestion(t, row.question)),
+        React.createElement('p', { className: 'bsim-case-question-title', title: text(row.slug, '') || undefined }, caseQuestion(t, row.question)),
         React.createElement('div', { className: 'bsim-case-meta' },
           recLabel ? React.createElement(Tag, { tone: toneForRecommendation(row.recommendation) }, recLabel) : null,
           row.pending === 'blocked'
@@ -62,12 +61,10 @@ export function CaseCard(props) {
               ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.humanReview'))
               : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
-          React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)),
-          React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—')),
+          abnormalKey ? React.createElement(Tag, { tone: 'warn' }, tr(t, abnormalKey)) : null,
+          props.showWorkspace ? React.createElement('span', { className: 'bsim-case-ws-pill' }, text(workspace.title, workspace.workspaceId)) : null,
           React.createElement('span', null, phase),
-          React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
-          React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
-          React.createElement(Tag, { tone: tagTone }, tr(t, tagKey)))),
+          React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated))),
       React.createElement(DshButton, {
         type: 'button',
         disabled: Boolean(busy || props.disableOpen),

@@ -358,7 +358,8 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         () => `Cases render (fetched=${JSON.stringify(fetchedUrls)}, hasMaster=${Boolean(document.querySelector('.bsim-cases-master'))}, panel=${JSON.stringify(ctx.layout?.panelInfo?.getSnapshot?.())})`,
       );
       expect(document.querySelector('.bsim-cases-master')).toBeTruthy();
-      expect(document.body.textContent ?? '').toContain('case-alpha');
+      expect(document.querySelector('.bsim-case-question-title')?.getAttribute('title')).toBe('case-alpha');
+      expect(document.querySelector('.bsim-case-slug')).toBeNull();
 
       mock.assertNoUnmatched();
       expect(slotCrashes).toEqual([]);
@@ -998,12 +999,13 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       );
       (document.querySelector('.bsim-case') as HTMLElement).click();
       await waitForCondition(
-        () => [...document.querySelectorAll('.bsim-cases-detail button')].some((b) => (b.textContent ?? '').includes('BASIS')),
+        () => [...document.querySelectorAll('.bsim-cases-detail button')].some((b) => b.getAttribute('title') === 'basis/BASIS.md'),
         4000,
-        'CaseDetailPane shows BASIS evidence button',
+        'CaseDetailPane shows Evidence Basis button with basis/BASIS.md tooltip',
       );
       viewerCreated = true;
-      const basisBtn = [...document.querySelectorAll('.bsim-cases-detail button')].find((b) => (b.textContent ?? '').includes('BASIS')) as HTMLButtonElement;
+      const basisBtn = [...document.querySelectorAll('.bsim-cases-detail button')].find((b) => b.getAttribute('title') === 'basis/BASIS.md') as HTMLButtonElement;
+      expect(basisBtn.textContent ?? '').toMatch(/Evidence Basis|证据依据/);
       basisBtn.click();
       await waitForCondition(
         () => enterPosts.some((body) => body.run === '/ws/runs/case-alpha' && body.mode === 'view'),

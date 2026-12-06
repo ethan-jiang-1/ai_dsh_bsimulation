@@ -46,10 +46,11 @@ function CaseDetailPane(props) {
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
-        React.createElement('div', { className: 'bsim-case-question-title', style: { marginBottom: 4 } }, caseQuestion(t, selected.row.question)),
-        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
-          React.createElement('span', { className: 'bsim-case-ws-pill' }, text(selected.workspace.title, selected.workspace.workspaceId)),
-          React.createElement('span', { className: 'bsim-case-slug' }, text(selected.row.slug, '')))),
+        React.createElement('div', { className: 'bsim-case-question-title', style: { marginBottom: 4 }, title: text(selected.row.slug, '') || undefined }, caseQuestion(t, selected.row.question)),
+        props.showWorkspace
+          ? React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+            React.createElement('span', { className: 'bsim-case-ws-pill' }, text(selected.workspace.title, selected.workspace.workspaceId)))
+          : null),
       React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
         React.createElement(DshButton, { type: 'button', variant: 'primary', size: 'sm', disabled: Boolean(selected.row.error) || props.busy || props.disableOpen, onClick: props.open }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
         React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: props.close }, tr(t, 'cases.closePreview')))),
@@ -290,11 +291,13 @@ export function Cases(props) {
     openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
   };
   var anyOpening = opening.id !== null;
+  var showWorkspace = loaded.items.length > 1;
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
     return React.createElement(Section, { key: key, title: label }, React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
       return React.createElement(CaseCard, {
         key: item.row.path, t: t, locale: props.locale, workspace: item.workspace, row: item.row,
+        showWorkspace: showWorkspace,
         sessionLiveness: sessionLivenessOf(item.row, sessionSnapshot, snapshot),
         selected: Boolean(selectedItem && normalizePath(item.row.path) === normalizePath(selectedItem.row.path)),
         current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
@@ -330,6 +333,7 @@ export function Cases(props) {
     ? React.createElement(CaseDetailPane, {
       t: t,
       selected: selectedItem,
+      showWorkspace: showWorkspace,
       sessionId: (selectedItem.row && selectedItem.row.sessionId) || resolvedSessionId || fallbackSessionId || null,
       openDocument: props.openDocument,
       openWithDoc: function (rel) { openItem(selectedItem, rel); },

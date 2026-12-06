@@ -673,3 +673,93 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
     resetStore();
   }
 });
+
+test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, WhatIfLab renders friendly KPI labels with tooltips, and Decision Desk headlines run.question with localized audit labels', () => {
+  const runDir = seedStudioCase();
+  try {
+    // Default fallback labels when neither model.json nor SCENARIOS.md declares label
+    const studioDefault = buildStudioDetail(runDir);
+    assert.equal(studioDefault.model.derived.length, 2);
+    assert.equal(studioDefault.model.derived[0].label, 'Cash runway');
+    assert.equal(studioDefault.model.derived[1].label, 'Revenue');
+
+    // Explicit authored label in model.json & SCENARIOS.md Derived Metrics table wins
+    fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), JSON.stringify({
+      derived: [
+        { metric_id: 'M-RUNWAY', label: '现金跑道（月）', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-001', monthly_burn: 'B-002' }, output: 13.33, unit: 'months', time_scope: 'month 0' },
+        { metric_id: 'M-REV', formula_ref: 'calc.revenue.v1', inputs: { customers: 'B-003', arpu: 'B-004' }, output: 27840, unit: 'EUR', time_scope: 'month 12' },
+      ],
+    }), 'utf8');
+    fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), [
+      '# Scenarios',
+      '',
+      '## Derived Metrics',
+      '',
+      '| metric_id | label | formula | formula_ref | input_basis_refs | output | unit | time_scope |',
+      '|---|---|---|---|---|---|---|---|',
+      '| M-RUNWAY | Fallback runway | cash / burn | calc.runway.v1 | B-001, B-002 | 13.33 | months | month 0 |',
+      '| M-REV | **首年**月营收 | customers * arpu | calc.revenue.v1 | B-003, B-004 | 27840 | EUR | month 12 |',
+    ].join('\n'), 'utf8');
+    const studioAuthored = buildStudioDetail(runDir);
+    assert.equal(studioAuthored.model.derived[0].label, '现金跑道（月）');
+    assert.equal(studioAuthored.model.derived[1].label, '首年月营收');
+
+    // Client WhatIfLab + decisionDocument in zh
+    setReact(elementReact);
+    const tZh = (key) => ZH[key] ?? key;
+    const tEn = (key) => EN[key] ?? key;
+    const kpiTreeZh = WhatIfLab({ t: tZh, studio: studioDefault, runPath: runDir });
+    const kpiLabelsZh = findAll(kpiTreeZh, (n) => n.props?.className === 'bsim-kpi-label');
+    assert.equal(kpiLabelsZh.length, 2);
+    assert.equal(kpiLabelsZh[0].kids.join(''), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly');
+    assert.equal(kpiLabelsZh[0].props.title, 'M-RUNWAY (calc.runway.v1)', 'raw metric_id and formula_ref move to title tooltip');
+    assert.equal(kpiLabelsZh[1].kids.join(''), '营收规模');
+
+    const kpiTreeCustom = WhatIfLab({ t: tZh, studio: studioAuthored, runPath: runDir });
+    const kpiLabelsCustom = findAll(kpiTreeCustom, (n) => n.props?.className === 'bsim-kpi-label');
+    assert.equal(kpiLabelsCustom[0].kids.join(''), '现金跑道（月）', 'authored custom label wins over default formula label');
+    assert.equal(kpiLabelsCustom[1].kids.join(''), '首年月营收');
+
+    const docZh = decisionDocument({
+      t: tZh,
+      cwd: runDir,
+      studio: studioDefault,
+      p: {
+        run: { id: 'case-coffee-pilot', question: '是否先开 3 家试点门店验证复购？', as_of: '2026-12-06T00:00:00.000Z' },
+        brief: {
+          call: { recommendation: 'conditional_go', confidence: 'medium', confidence_reason: 'pilot first' },
+          crux: [], change: [], against: { dissent: [], red_team: [] }, gaps: [], ask: { question: 'Q', options: [] },
+        },
+        process: { steps: [{ id: 'basis', state: 'ran' }] },
+        provenance: { sources: ['SRC-1'] },
+        audit: { dids: 5, decisions: 2 },
+        final: { path: 'deliverables/FINAL.md', exists: true },
+        errors: [],
+      },
+    });
+    const docTextZh = sharedTextOf(docZh, { separator: ' ', props: false });
+    assert.match(docTextZh, /是否先开 3 家试点门店验证复购？/, 'Decision Desk topbar headlines run.question');
+    assert.match(docTextZh, /已核实判断: 5/, 'Decision Desk localizes D-ID count');
+    assert.match(docTextZh, /人类决策记录: 2/, 'Decision Desk localizes DEC count');
+    assert.doesNotMatch(docTextZh, /\bD-ID:\s*5|\bDEC:\s*2/, 'raw D-ID:/DEC: prefixes do not leak into visible text');
+    const auditDid = findAll(docZh, (n) => n.props?.title === 'D-ID')[0];
+    const auditDec = findAll(docZh, (n) => n.props?.title === 'DEC')[0];
+    assert.ok(auditDid && auditDec, 'D-ID and DEC preserved on title tooltips');
+
+    const docEn = decisionDocument({
+      t: tEn,
+      cwd: runDir,
+      studio: studioDefault,
+      p: {
+        run: { id: 'case-coffee-pilot', question: 'Pilot 3 stores first?', as_of: '2026-12-06T00:00:00.000Z' },
+        brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'clear' }, crux: [], change: [], against: {}, gaps: [], ask: { question: 'Q', options: [] } },
+        process: { steps: [] }, provenance: { sources: [] }, audit: { dids: 3, decisions: 1 }, final: { exists: false }, errors: [],
+      },
+    });
+    const docTextEn = sharedTextOf(docEn, { separator: ' ', props: false });
+    assert.match(docTextEn, /Settled judgments: 3/);
+    assert.match(docTextEn, /Human decisions: 1/);
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true });
+  }
+});

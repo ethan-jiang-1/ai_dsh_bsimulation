@@ -48,6 +48,7 @@ export function Tag(props) {
         : undefined;
       return React.createElement('a', {
         className: 'bsim-link',
+        title: props.docPath || 'deliverables/FINAL.md',
         href: props.sessionId && !props.preferRunHref
           ? '/bizsim/final?session=' + encodeURIComponent(props.sessionId)
           : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
@@ -84,6 +85,7 @@ export function Tag(props) {
                 type: 'button',
                 variant: 'ghost',
                 size: 'sm',
+                title: doc.rel,
                 onClick: function () { props.openDocument(props.sessionId, props.runPath, doc.rel); },
               }, props.t ? tr(props.t, doc.key) : doc.key);
             }))

@@ -1912,12 +1912,79 @@ test('BUG-593: a dead linked session is not labelled linked in Cases', async () 
       return out;
     };
     const jsonText = JSON.stringify(tree);
-    assert.match(jsonText, /cases\.linked/, 'live linked session still renders cases.linked');
+    assert.doesNotMatch(jsonText, /cases\.linked/, 'UX v8: healthy live linked card omits redundant cases.linked badge');
     assert.match(jsonText, /cases\.sessionStale/, 'dead linked session renders cases.sessionStale instead of cases.linked');
+    assert.doesNotMatch(jsonText, /bsim-case-ws-pill/, 'single-workspace Cases list hides redundant workspace pill');
+    assert.doesNotMatch(jsonText, /bsim-case-slug/, 'normal CaseCard hides raw slug from visible body');
   } finally {
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
+  }
+});
+
+test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title, shows workspace pill only when multi-workspace, and flags stale/unlinked', async () => {
+  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/surfaces/case-card.mjs');
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const tZh = (k) => ZH[k] ?? k;
+  const row = {
+    path: '/ws/runs/case-coffee-pilot',
+    slug: 'case-coffee-pilot',
+    question: '是否先开 3 家试点门店？',
+    phase: 'reviewed',
+    ready: 'ready',
+    recommendation: 'conditional_go',
+    session: 'linked',
+    sessionId: 'sess-1',
+    pending: null,
+    updatedAt: '2026-12-06T00:00:00.000Z',
+  };
+  try {
+    const singleWsCard = expand(CaseCard({
+      t: tZh,
+      locale: 'zh',
+      workspace: { workspaceId: 'w1', title: 'BizSim' },
+      row,
+      showWorkspace: false,
+      sessionLiveness: 'live',
+      open: () => {},
+    }));
+    const singleJson = JSON.stringify(singleWsCard);
+    assert.match(singleJson, /是否先开 3 家试点门店？/);
+    assert.match(singleJson, /有条件进入/);
+    assert.match(singleJson, /已评审/);
+    assert.match(singleJson, /"title":"case-coffee-pilot"/, 'raw slug moves to title tooltip');
+    assert.doesNotMatch(singleJson, /bsim-case-ws-pill/, 'single-workspace card omits workspace pill');
+    assert.doesNotMatch(singleJson, /bsim-case-slug/, 'normal card omits visible slug chip');
+    assert.doesNotMatch(singleJson, /会话已挂接/, 'healthy card omits noisy Session linked tag');
+    assert.doesNotMatch(singleJson, /"完整"/, 'normal card omits redundant readiness pill');
+
+    const multiWsCard = expand(CaseCard({
+      t: tZh,
+      locale: 'zh',
+      workspace: { workspaceId: 'w2', title: '华东项目' },
+      row: { ...row, session: 'unlinked', sessionId: null },
+      showWorkspace: true,
+      sessionLiveness: 'unlinked',
+      open: () => {},
+    }));
+    const multiJson = JSON.stringify(multiWsCard);
+    assert.match(multiJson, /bsim-case-ws-pill/, 'multi-workspace card keeps workspace pill');
+    assert.match(multiJson, /华东项目/);
+    assert.match(multiJson, /会话未挂接/, 'unlinked abnormal card still surfaces unlinked badge');
+  } finally {
+    runtime.dispose();
   }
 });
 

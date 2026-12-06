@@ -218,7 +218,7 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
     StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
   });
@@ -423,7 +423,7 @@ test('CaseDocActions scopes strictly to case paths, opens Brief tab, and copies 
   const runtime = hooksRuntime();
   const copied = [];
   createClient(runtime.React, {
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     writeClipboard: async (value) => { copied.push(value); return true; },
   });
 
@@ -502,7 +502,7 @@ test('CaseDocActions cachedBriefText scopes fallback strictly to runRoot and ref
   const runtime = hooksRuntime();
   const copied = [];
   createClient(runtime.React, {
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     writeClipboard: async (value) => { copied.push(value); return true; },
   });
   storeEntry('session:case-a').data = {
@@ -569,7 +569,7 @@ test('CaseDocActions matches adopted and imported non-case run directories while
   const runtime = hooksRuntime();
   try {
     createClient(runtime.React, {
-      Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+      Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     });
     const tree = renderFull(runtime.render(CaseDocActions, {
       t,
@@ -626,7 +626,7 @@ test('ExpertToolCard resolves open artifact against cached runPath on workspace 
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', null, props.children),
     StateDot: (props) => runtime.React.createElement('span', null),
   });
@@ -681,7 +681,7 @@ test('ExpertToolCard reads PartialArguments text fields during start phase witho
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', null, props.children),
     StateDot: (props) => runtime.React.createElement('span', null),
   });
@@ -707,6 +707,7 @@ test('ExpertToolCard reads PartialArguments text fields during start phase witho
     }));
     const txt = textOf(tree);
     assert.match(txt, /Verify cash runway/);
+    assert.match(txt, /tool\.artifact\.basis/);
     assert.match(txt, /basis\/BASIS\.md/);
     assert.doesNotMatch(txt, /tool\.preparing/);
 
@@ -729,7 +730,7 @@ test('ExpertToolCard reads useSessionStatus running true for unopened background
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', null, props.children),
     StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
   });
@@ -787,7 +788,7 @@ test('ExpertToolCard renders elapsed duration from real ToolResultNode callTime'
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', null, props.children),
     StateDot: (props) => runtime.React.createElement('span', null),
   });
@@ -833,7 +834,7 @@ test('ExpertToolCard attributes panelist verdict by artifact path and word bound
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
     StateDot: (props) => runtime.React.createElement('span', null),
   });
@@ -909,7 +910,7 @@ test('BUG-566: CaseDocActions refuses 400 symlink or 500 error as copyFailed wit
   const runtime = hooksRuntime();
   const copied = [];
   createClient(runtime.React, {
-    Button: (props) => runtime.React.createElement('button', { type: 'button', onClick: props.onClick }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
     writeClipboard: async (value) => { copied.push(value); return true; },
   });
   storeEntry('session:case-sym').data = {
@@ -1067,5 +1068,76 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
+  }
+});
+
+test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en and keeps raw relative path on title', async () => {
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', null, props.children),
+    StateDot: () => runtime.React.createElement('span', null),
+    TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
+  });
+  try {
+    const opened = [];
+    const zhCard = renderFull(ExpertToolCard({
+      t: (k) => ZH[k] ?? k,
+      toolName: 'panelist',
+      phase: 'result',
+      sessionId: 'sess-art',
+      runPath: '/ws/runs/case-art',
+      block: {
+        kind: 'tool_result',
+        callId: 'c-art',
+        isError: false,
+        call: { name: 'panelist', argsRaw: JSON.stringify({ description: '财务视角复核', prompt: 'Write panel/verdicts/cfo.json' }) },
+        content: [{ type: 'text', text: 'started subagent child-99' }],
+      },
+      openResource: () => {},
+      openDocument: (sid, rp, rel) => { opened.push({ sid, rp, rel }); return true; },
+    }));
+    const btns = findAll(zhCard, (n) => n.type === 'button');
+    assert.equal(btns.length, 2);
+    assert.equal(sharedTextOf(btns[0], { separator: ' ', props: false }), '查看完整推理过程');
+    assert.equal(sharedTextOf(btns[1], { separator: ' ', props: false }), '查阅评审意见', 'button hides raw JSON path from visible copy');
+    assert.equal(btns[1].props.title, 'panel/verdicts/cfo.json', 'raw relative path stays inspectable on title tooltip');
+    btns[1].props.onClick();
+    assert.deepEqual(opened, [{ sid: 'sess-art', rp: '/ws/runs/case-art', rel: 'panel/verdicts/cfo.json' }]);
+
+    const enCard = renderFull(ExpertToolCard({
+      t: (k) => EN[k] ?? k,
+      toolName: 'analyst',
+      phase: 'result',
+      sessionId: 'sess-art',
+      runPath: '/ws/runs/case-art',
+      block: {
+        kind: 'tool_result',
+        callId: 'c-basis',
+        isError: false,
+        call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Check basis', prompt: 'Inspect basis/BASIS.md' }) },
+        content: [],
+      },
+      openDocument: () => true,
+    }));
+    const enBtn = findAll(enCard, (n) => n.type === 'button')[0];
+    assert.equal(sharedTextOf(enBtn, { separator: ' ', props: false }), 'Read basis');
+    assert.equal(enBtn.props.title, 'basis/BASIS.md');
+
+    const { artifactLabelKey } = await import('../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs');
+    assert.equal(artifactLabelKey('scenarios/SCENARIOS.md'), 'tool.artifact.scenarios');
+    assert.equal(artifactLabelKey('assessment/ASSESSMENT.md'), 'tool.artifact.assessment');
+    assert.equal(artifactLabelKey('panel/PANEL.md'), 'tool.artifact.panel');
+    assert.equal(artifactLabelKey('deliverables/FINAL.md'), 'tool.artifact.deliverables');
+    assert.equal(artifactLabelKey('candidates/C1/PLAN.md'), 'tool.artifact.candidates');
+    assert.equal(artifactLabelKey('decisions/DECISIONS.md'), 'tool.artifact.decisions');
+    assert.equal(artifactLabelKey('research/R1.md'), 'tool.artifact.research');
+    assert.equal(artifactLabelKey('frame/GOAL.md'), 'tool.artifact.frame');
+    assert.equal(artifactLabelKey('work/other.md'), 'tool.openArtifact');
+    assert.equal(artifactLabelKey(''), 'tool.openArtifact');
+  } finally {
+    runtime.dispose();
   }
 });

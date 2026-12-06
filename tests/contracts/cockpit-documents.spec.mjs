@@ -986,3 +986,71 @@ test('human_review_needed without a protocol HITL is grouped as needing the huma
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('UX v8 (3/3): Process omits duplicated gaps/trigger and localizes subagent roles, Brief shows read-only HITL return cue, and EvidenceFooter/FinalLink keep raw paths on title', async () => {
+  const { processDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/process.mjs');
+  const { briefDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  react.setReact(elementReact);
+  const expand = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expand(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expand) };
+  };
+  const tZh = (k) => ZH[k] ?? k;
+  const tEn = (k) => EN[k] ?? k;
+  const p = {
+    ...projection,
+    run: { id: 'case-u8', path: '/ws/runs/case-u8', as_of: '2026-12-06T00:00:00.000Z' },
+    brief: {
+      ...projection.brief,
+      call: { ...projection.brief.call, trigger: 'REOPEN_UNIQUE_TRIGGER_XYZ' },
+      gaps: [{ gap: 'UNIQUE_GAP_XYZ', critical: true, owner: 'lead', route: 'research', due: 'Q2' }],
+    },
+    ask: {
+      ...projection.brief.ask,
+      hitl: { type: 'review_route', phase: 'reviewed', options: '' },
+    },
+    process: { steps: [{ id: 'basis', state: 'ran' }, { id: 'scenario', state: 'ran' }] },
+  };
+  const d = {
+    ...process,
+    subagents: [{ sessionId: 'sub-1', role: 'critic', mode: 'one-shot', available: true }],
+  };
+
+  // Process omits duplicated gaps & trigger and localizes subagent role
+  const pTree = expand(processDocument({
+    t: tZh,
+    p,
+    d,
+    cwd: '/ws/runs/case-u8',
+    sessionId: 'sess-u8',
+    openDocument: () => true,
+    openResource: () => true,
+  }));
+  const pVisible = sharedTextOf(pTree, { separator: ' ', props: false });
+  assert.doesNotMatch(pVisible, /UNIQUE_GAP_XYZ/, 'Process must not duplicate Brief gaps');
+  assert.doesNotMatch(pVisible, /REOPEN_UNIQUE_TRIGGER_XYZ/, 'Process must not duplicate Brief trigger');
+  assert.match(pVisible, /查看完整推理过程 \(红队质疑官\)/, 'Process localizes subagent role name');
+  assert.doesNotMatch(pVisible, /\(critic\)/, 'raw English subagent role must not leak in zh');
+  assert.match(pVisible, /证据依据/, 'EvidenceFooter displays localized basis doc label');
+  assert.match(pVisible, /情景测算/, 'EvidenceFooter displays localized scenarios doc label');
+  const basisBtn = findElement(pTree, (n) => n.props?.title === 'basis/BASIS.md');
+  assert.ok(basisBtn, 'EvidenceFooter preserves basis/BASIS.md on title tooltip');
+  const finalLink = findElement(pTree, (n) => n.type === 'a' && n.props?.title === 'deliverables/FINAL.md');
+  assert.ok(finalLink, 'FinalLink preserves deliverables/FINAL.md on title tooltip');
+
+  // Brief shows read-only HITL return-to-chat cue on active session, omits on readonly viewer
+  const bActiveZh = expand(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }));
+  const bActiveEn = expand(briefDocument({ t: tEn, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: false }));
+  assert.match(sharedTextOf(bActiveZh, { separator: ' ', props: false }), /请回到左侧对话区拍板/);
+  assert.match(sharedTextOf(bActiveEn, { separator: ' ', props: false }), /Return to chat on the left to decide/);
+
+  const bReadonlyZh = expand(briefDocument({ t: tZh, p, cwd: '/ws/runs/case-u8', sessionId: 'sess-u8', readonly: true }));
+  assert.doesNotMatch(sharedTextOf(bReadonlyZh, { separator: ' ', props: false }), /请回到左侧对话区拍板/);
+});

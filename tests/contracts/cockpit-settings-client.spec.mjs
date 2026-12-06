@@ -624,7 +624,7 @@ test('a failed locale write is visible until a retry records it', async (t) => {
     );
     assert.match(
       textOf(expand(tabTree)),
-      /The interface language was not written to the settings file/,
+      /Interface language was not saved/,
       'the settings page carries a readable, specific failure',
     );
 
@@ -1310,7 +1310,7 @@ test('slash /pace command honors session.cwd fallback and rejects dsh-default-wo
     const dshDefault = '/ext/Documents/deepseek-harness/default-workspace';
     await assert.rejects(
       () => Promise.resolve().then(() => paceCmd.ui.onSelect({ id: 'fast' }, { sessionId: 's-dsh', cwd: dshDefault })),
-      /default workspace|preset workspace|dsh/i,
+      /general space|dedicated BizSim space/i,
     );
     assert.equal(fetchUrls.length, 0, 'dsh-default-workspace /pace must not issue POST /bizsim/run-settings');
   } finally {

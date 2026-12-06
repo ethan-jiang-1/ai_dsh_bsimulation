@@ -148,7 +148,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
   assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack']);
   assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit']);
   assert.equal(b.type('dsh-bizsim-pack').title(''), 'BizSim', 'the product tab keeps the product name in zh');
-  assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), 'BizSim Cockpit');
+  assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), '商业决策简报');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].description(), '决策简报');
   assert.deepEqual(b.registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
@@ -206,7 +206,7 @@ test('the client registers one unified BizSim tab, left-sidebar Cases hub, and c
 test('the cockpit tab is discoverable and carries the next HITL ask', () => {
   const b = boot();
   const guide = b.type('dsh-bizsim-pack').guide[0];
-  assert.equal(guide.title(), 'BizSim Cockpit');
+  assert.equal(guide.title(), '商业决策简报');
   assert.equal(guide.description(), '决策简报');
   const ask = {
     question: 'Which route?',
@@ -245,7 +245,7 @@ test('the client registers one Decision view and its session-local injection', (
   assert.equal(view.id, 'bizsim-decision');
   assert.equal(view.order, 20);
   assert.equal(view.locale, 'bizsim');
-  assert.equal(view.label(), '决策');
+  assert.equal(view.label(), '决策台');
   const injected = view.inject('session-1');
   assert.equal(injected.cwd, '/tmp/case');
   assert.equal(typeof injected.t, 'function');
@@ -280,10 +280,10 @@ test('Chinese copy translates prose and keeps identifiers in English', () => {
   const en = boot('en');
   const dictionaries = zh.dictionaries();
   assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
-  assert.equal(dictionaries.zh['view.decision'], '决策');
-  assert.equal(dictionaries.en['view.decision'], 'Decision');
-  assert.equal(dictionaries.zh['brief.final'], 'FINAL');
-  assert.equal(dictionaries.en['brief.final'], 'FINAL');
+  assert.equal(dictionaries.zh['view.decision'], '决策台');
+  assert.equal(dictionaries.en['view.decision'], 'Decision Desk');
+  assert.equal(dictionaries.zh['brief.final'], '完整决策简报');
+  assert.equal(dictionaries.en['brief.final'], 'Full Decision Brief');
   assert.equal(dictionaries.zh['view.evidence'], '证据');
   assert.equal(dictionaries.zh['view.recorded'], '已记录');
   assert.equal(dictionaries.zh['cases.open'], '打开');
@@ -1738,7 +1738,7 @@ test('the documented sidebar tabs match the registered tabs', () => {
     fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
     fs.readFileSync(at('docs/architecture/cockpit.md'), 'utf8'),
   ].join('\n');
-  for (const label of ['BizSim Cockpit', 'Cases', 'Process', 'Run settings', 'SegmentedTabs']) {
+  for (const label of ['Decision Brief', 'Cases', 'Process', 'Run settings', 'SegmentedTabs']) {
     assert.match(docs, new RegExp(label), `the docs omit ${label}`);
   }
   assert.doesNotMatch(docs, /New simulation|新建推演/, 'the docs still list the retired entry');
@@ -4259,4 +4259,49 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
     console.warn = prevWarn;
     globalThis.fetch = prevFetch;
   }
+});
+
+test('UX v8 (3/3): 14 commercial vocabulary purifications ship symmetrically in zh and en without jargon regressions', () => {
+  assert.deepEqual(Object.keys(ZH).sort(), Object.keys(EN).sort(), 'zh and en dictionary keys stay 100% symmetric');
+  const checks = [
+    ['tab.guide', '商业决策简报', 'Decision Brief'],
+    ['view.decision', '决策台', 'Decision Desk'],
+    ['brief.final', '完整决策简报', 'Full Decision Brief'],
+    ['doc.previewFinal', '分屏阅读完整简报', 'Read full brief'],
+    ['doc.basis', '证据依据', 'Evidence Basis'],
+    ['doc.scenarios', '情景测算', 'Scenarios'],
+    ['doc.assessment', '综合评估', 'Assessment'],
+    ['doc.panel', '专家评审录', 'Expert Panel'],
+    ['view.instrument', '本次推演边界与未覆盖项', 'Scope & uncovered items'],
+    ['studio.criteriaTitle', '决策准绳', 'Decision Criteria'],
+    ['studio.whatIfTitle', '敏感性交互试算', 'Sensitivity Sandbox'],
+    ['cases.newSession', '开始新推演', 'Start simulation'],
+    ['cases.pendingQuestion', '立项待确认', 'Framing pending'],
+    ['tool.openSubagent', '查看完整推理过程', 'View reasoning'],
+    ['process.openSubagent', '查看完整推理过程', 'View reasoning'],
+    ['view.settledJudgments', '已核实判断', 'Settled judgments'],
+    ['view.recordedDecisions', '人类决策记录', 'Human decisions'],
+    ['brief.answerInChat', '请回到左侧对话区拍板 →', 'Return to chat on the left to decide →'],
+  ];
+  for (const [key, zhVal, enVal] of checks) {
+    assert.equal(ZH[key], zhVal, `ZH[${key}]`);
+    assert.equal(EN[key], enVal, `EN[${key}]`);
+  }
+  assert.doesNotMatch(ZH['studio.whatIfDraft'], /不直接写 state|What-If/);
+  assert.doesNotMatch(EN['studio.whatIfDraft'], /writing state/);
+  assert.doesNotMatch(ZH['process.summary.validatedDirectOnly'], /PEV-A/);
+  assert.doesNotMatch(EN['process.summary.validatedDirectOnly'], /PEV-A/);
+  assert.doesNotMatch(ZH['hitl.consequence.select'], /PEV-C/);
+  assert.doesNotMatch(EN['hitl.consequence.select'], /PEV-C/);
+  assert.doesNotMatch(EN['hitl.consequence.finalize'], /PEV-A/);
+  assert.doesNotMatch(ZH['settings.localeUnrecorded'], /\bH0\b|\bzh\b/);
+  assert.doesNotMatch(EN['settings.localeUnrecorded'], /\bH0\b|\bzh\b/);
+  assert.doesNotMatch(ZH['settings.dshDefaultWorkspace'], /DSH/);
+  assert.doesNotMatch(EN['settings.dshDefaultWorkspace'], /default-workspace/);
+  assert.doesNotMatch(ZH['settings.note'], /工作区的设置文件/);
+  assert.doesNotMatch(ZH['viewer.composerBlocked'], /点击右上|下方入口/);
+  assert.doesNotMatch(ZH['brief.legacy'], /FINAL/);
+  assert.doesNotMatch(EN['brief.legacy'], /FINAL/);
+  assert.doesNotMatch(ZH['cases.newSession'], new RegExp(['新', '建推演'].join('')));
+  assert.doesNotMatch(EN['cases.newSession'], /New simulation/);
 });

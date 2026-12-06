@@ -79,6 +79,27 @@ export function extractArtifactPath(prompt) {
   return rel;
 }
 
+var ARTIFACT_PREFIX_KEYS = [
+  ['panel/verdicts/', 'tool.artifact.verdict'],
+  ['basis/', 'tool.artifact.basis'],
+  ['scenarios/', 'tool.artifact.scenarios'],
+  ['assessment/', 'tool.artifact.assessment'],
+  ['panel/', 'tool.artifact.panel'],
+  ['deliverables/', 'tool.artifact.deliverables'],
+  ['candidates/', 'tool.artifact.candidates'],
+  ['decisions/', 'tool.artifact.decisions'],
+  ['research/', 'tool.artifact.research'],
+  ['frame/', 'tool.artifact.frame'],
+];
+
+export function artifactLabelKey(rel) {
+  if (typeof rel !== 'string' || !rel) return 'tool.openArtifact';
+  for (var i = 0; i < ARTIFACT_PREFIX_KEYS.length; i += 1) {
+    if (rel.indexOf(ARTIFACT_PREFIX_KEYS[i][0]) === 0) return ARTIFACT_PREFIX_KEYS[i][1];
+  }
+  return 'tool.openArtifact';
+}
+
 function cachedRunPathOf(props) {
   if (props && typeof props.runPath === 'string' && props.runPath) return props.runPath.replace(/\/+$/, '');
   var passive = props && props.sessionId ? getCachedProjection(props.sessionId) : null;
@@ -244,10 +265,11 @@ export function ExpertToolCard(props) {
       canOpenArtifact ? React.createElement(DshButton, {
         variant: 'ghost',
         size: 'sm',
+        title: artifactRel,
         onClick: function () {
           openExpertArtifact(props, artifactRel, runPath);
         },
-      }, tr(t, 'tool.openArtifact') + ': ' + artifactRel) : null)
+      }, tr(t, artifactLabelKey(artifactRel))) : null)
     : null);
 }
 

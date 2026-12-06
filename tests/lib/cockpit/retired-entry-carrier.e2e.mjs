@@ -44,11 +44,23 @@ test('the retired entry has no live carrier', () => {
 
   // A spec requirement may quote the retired entry in a negative rule; the
   // Purpose must not, and it must name all four live tabs (the sweep missed it).
+  // When an active OpenSpec change carries a cockpit/ui delta, specs/ is updated
+  // at archive time, so allow the active delta to carry a newly renamed label
+  // until archive syncs Purpose; once no active cockpit/ui delta exists, Purpose
+  // itself is strictly enforced.
   const purpose = specText.slice(specText.indexOf('## Purpose'), specText.indexOf('## Requirements'));
   assert.doesNotMatch(purpose, RETIRED, 'the spec Purpose names the retired entry');
+  const activeUiDeltas = fs.existsSync(at('openspec/changes'))
+    ? fs.readdirSync(at('openspec/changes'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name !== 'archive')
+      .map((d) => at(`openspec/changes/${d.name}/specs/cockpit/ui/spec.md`))
+      .filter((f) => fs.existsSync(f))
+      .map((f) => fs.readFileSync(f, 'utf8'))
+    : [];
+  const purposeAndActiveDelta = [purpose, ...activeUiDeltas].join('\n');
   const purposeLabels = ['tab.guide', 'cases.title', 'process.title', 'settings.title'].map((key) => EN[key]);
   for (const label of purposeLabels) {
-    assert.ok(purpose.includes(label), `the spec Purpose omits the live tab "${label}"`);
+    assert.ok(purposeAndActiveDelta.includes(label), `the spec Purpose omits the live tab "${label}"`);
   }
 
   const trackedFiles = execFileSync('git', ['ls-files'], { cwd: at('.'), encoding: 'utf8' })

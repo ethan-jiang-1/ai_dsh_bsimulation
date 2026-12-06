@@ -2,18 +2,19 @@
 
 `../../client/client.js` is the pack's generated browser bundle; its source is the ES module
 graph in this directory (`pnpm build:client`). The bundle registers
-one unified right-sidebar tab (`bizsim-cockpit` / **BizSim Cockpit**) with
-native `SegmentedTabs` switching **Brief**, **Process**, and **Run settings**,
-one left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) + full-width `main`
-**Cases** Master-Detail hub, and one conversation view, **Decision**: `BizSim
-Cockpit` fetches `/bizsim/projection?run=<session cwd>` and links to
+one unified right-sidebar tab (`bizsim-cockpit` / **Decision Brief**) with
+native `SegmentedTabs` switching primary **Brief** and **Process** views (plus
+**Run settings** as an explicit secondary view), one left-sidebar
+`sidebar.panellist` (`dsh-bizsim-cases`) + full-width `main` **Cases**
+Master-Detail hub, and one conversation view, **Decision Desk**: `Decision
+Brief` fetches `/bizsim/projection?run=<session cwd>` and links to
 `/bizsim/final` (and opens DSH document preview via `openResource`); the left
 `案件`/`Cases` hub lists registered project workspaces, posts their bounded
 paths to `/bizsim/cases`, offers status filters, `Input` search, right-pane
 read-only Brief preview, and opens cases through `sessions.create` +
-`uiWorkspace.openSession` (plus New session via `uiWorkspace.startSession`);
+`uiWorkspace.openSession` (plus Start simulation via `uiWorkspace.startSession`);
 the **Process** section reads the bounded process projection; **Run settings**
-persists `_run-settings.json` per workspace; and **Decision** renders the full
+persists `_run-settings.json` per workspace; and **Decision Desk** renders the full
 case document in the reading column. Keeping right-sidebar entries within DSH's
 4-card Start limit restores native host card descriptions automatically. Every
 title comes from the `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`);

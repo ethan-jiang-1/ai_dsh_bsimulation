@@ -732,4 +732,24 @@ test('consistency probe exits 1 with failing === 1 on tests/fixtures/consistency
   assert.ok(byName['case-bad'].problems.length > 0);
 });
 
+test('UX v8 (3/3): buildProjection exposes read-only run.question and run.phase without mutating files', () => {
+  const runDir = reviewedRun();
+  fs.writeFileSync(
+    path.join(runDir, 'RUN.md'),
+    '# RUN\n\n## Decision question\n\nShould we pilot 3 East China specialty coffee stores first?\n',
+    'utf8',
+  );
+  const before = fileHashes(runDir);
+  const data = buildProjection(runDir);
+  assert.equal(data.run.phase, 'reviewed');
+  assert.equal(data.run.question, 'Should we pilot 3 East China specialty coffee stores first?');
+  assert.deepEqual(fileHashes(runDir), before, 'reading run.question/phase must stay strictly read-only');
+
+  fs.writeFileSync(path.join(runDir, 'RUN.md'), '# RUN\n\n(empty)\n', 'utf8');
+  const withoutQuestion = buildProjection(runDir);
+  assert.equal(withoutQuestion.run.question, null);
+  assert.equal(withoutQuestion.run.phase, 'reviewed');
+});
+
+
 

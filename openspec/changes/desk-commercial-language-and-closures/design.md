@@ -44,10 +44,10 @@
 | `conversation.blocks` & `sidebar.right.pane.tab` | `blocks.set(id, { reason })` & `sidebarRightTabs.register({ guide })` | Updated localized `viewer.composerBlocked` and `tab.guide` (`Decision Brief` / `商业决策简报`) flow directly into native DSH slots |
 | `tool.call.toolview` & `conversation.view` | Keyed `analyst`/`critic`/`panelist`/`validator` & `bizsim-decision` | Path-mapped commercial artifact labels keep exact relative paths on `title` and click handlers; `view.decision` updates native conversation tab label |
 
-- [ ] Failure & degraded error paths (500 / missing workspace / unavailable) verified without unhandled rejection
-- [ ] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
-- [ ] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
-- [ ] Keyboard Enter / Escape focus retention verified
+- [x] Failure & degraded error paths (500 / missing workspace / unavailable) verified without unhandled rejection
+- [x] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
+- [x] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
+- [x] Keyboard Enter / Escape focus retention verified
 
 ## Alternatives
 

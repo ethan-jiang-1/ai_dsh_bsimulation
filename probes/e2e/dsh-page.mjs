@@ -152,10 +152,8 @@ function main() {
     // case document. Clicking the dead fixture would prove only the empty state.
     '--no-session-click',
     '--new-session',
-    // The brief document carries a FINAL action in its own body; the label is an
-    // identifier the copy rules keep in English, so it survives the zh/en switch
-    // a fresh home (English) and the dev profile (Chinese) disagree about.
-    '--expect', 'FINAL',
+    // The brief document carries a localized Full Decision Brief link in its body.
+    '--expect', '完整决策简报|Full Decision Brief|FINAL',
     '--out', out,
     '--port', port,
     '--cdp-port', cdpPort,

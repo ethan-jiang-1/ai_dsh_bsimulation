@@ -447,7 +447,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 27
+      "tests": 28
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
@@ -455,15 +455,15 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 77
+      "tests": 78
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 27
+      "tests": 28
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",
-      "tests": 17
+      "tests": 18
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",
@@ -483,7 +483,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 15
     },
     "tests/contracts/cockpit-surface-parity.spec.mjs": {
       "lane": "spec",
@@ -707,7 +707,7 @@
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 34
+      "tests": 35
     },
     "tests/lib/cockpit/consistency-oracle.spec.mjs": {
       "lane": "spec",
