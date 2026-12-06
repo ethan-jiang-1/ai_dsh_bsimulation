@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-readonly-viewer-surface-isolation
 family: readonly-viewer-isolation
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: backlog:prove-red BUG-597-quickstart-mounts-over-locked-viewer RED then GREEN
 ---
 
 # BUG-597: 损坏案件与加载中的只读会话仍显示空白接待台卡片并覆盖锁定输入框

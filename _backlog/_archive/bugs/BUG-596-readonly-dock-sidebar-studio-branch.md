@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-readonly-viewer-surface-isolation
 family: readonly-viewer-isolation
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: backlog:prove-red BUG-596-readonly-dock-sidebar-studio-branch RED then GREEN
 ---
 
 # BUG-596: 只读复盘操作栏仍保留决策工作台按钮并把宽屏决策台挤入窄右栏
