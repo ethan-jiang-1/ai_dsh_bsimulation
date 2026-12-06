@@ -59,8 +59,7 @@ diff --git a/probes/e2e/session.mjs b/probes/e2e/session.mjs
 index 7b45c12e..1bb4a899 100644
 --- a/probes/e2e/session.mjs
 +++ b/probes/e2e/session.mjs
-@@ -312,47 +312,39 @@ try {
-   })()`);
+@@ -313,45 +313,37 @@ try {
    if (dismissed) await sleep(800);
  
 -  // The header controls are native buttons without stable test ids. When
@@ -132,18 +131,14 @@ index 7b45c12e..1bb4a899 100644
 +    const titled = document.querySelector('[aria-label="Choose workspace"]');
      if (titled) return titled.innerText.trim();
      const button = [...document.querySelectorAll('button')]
-       .find((item) => /case-|runs/.test(item.innerText || ''));
-@@ -368,7 +360,7 @@ try {
-     const expected = path.basename(path.resolve(workspace));
+@@ -369,5 +361,5 @@ try {
      log(`workspace chip is ${report.workspace}; trying to select ${expected}`);
      const opened = await evaluate(`(() => {
 -      const trigger = document.querySelector(${JSON.stringify(workspacePickerSelector)});
 +      const trigger = document.querySelector('[aria-label="Choose workspace"]');
        if (!trigger) return false;
        trigger.click();
-       return true;
-@@ -415,12 +407,7 @@ try {
-   }
+@@ -416,10 +408,5 @@ try {
    if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance');
  
 -  // Detailed mode renders `Usage 1.2K tok` / `用量 1.2K tok`; compact mode
@@ -155,18 +150,14 @@ index 7b45c12e..1bb4a899 100644
 +  const usageCount = (value) => (String(value).match(/(?:Usage|用量) \d+(\.\d+)?K? tok/g) ?? []).length;
    let attempt = 0;
    let sentAt = 0;
-   let text = '';
-@@ -438,7 +425,7 @@ try {
-       fs.writeFileSync(path.join(path.dirname(out), 'modal-debug.json'), JSON.stringify({ buttons, modal }, null, 2));
+@@ -439,5 +426,5 @@ try {
        throw new Error(`send button stayed disabled after typing (composer=${JSON.stringify(composerText)}): ${JSON.stringify(buttons).slice(0, 2000)}`);
      }
 -    const usageBefore = completionCount(await evaluate(`document.body.innerText`));
 +    const usageBefore = usageCount(await evaluate(`document.body.innerText`));
      sentAt = Date.now();
      await evaluate(`document.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]').click()`);
- 
-@@ -449,8 +436,8 @@ try {
-       await sleep(1500);
+@@ -450,6 +437,6 @@ try {
        text = (await evaluate(`document.body.innerText`)) ?? '';
        // The prompt itself carries the expected token, so "present" is not
 -      // enough: a completed turn adds a completion/usage marker and the answer.
@@ -175,16 +166,13 @@ index 7b45c12e..1bb4a899 100644
 +      if (text.includes(expect) && usageCount(text) > usageBefore) { marker = true; break; }
        const failed = text.match(/This turn failed([\s\S]{0,300})/);
        if (failed) {
-         failure = failed[1].split('\n').filter(Boolean).slice(0, 3).join(' ');
-@@ -475,7 +462,7 @@ try {
-   }
+@@ -476,5 +463,5 @@ try {
  
    report.answer = null;
 -  report.turnState = /(?:Completed in|已完成)|^Completed$/m.test(text) ? 'completed' : 'unknown';
 +  report.turnState = /Completed in|已完成/.test(text) ? 'completed' : 'unknown';
    report.elapsedMs = Date.now() - sentAt;
    report.consoleErrors = exceptions;
- 
 ```
 
 ## 修复关联
