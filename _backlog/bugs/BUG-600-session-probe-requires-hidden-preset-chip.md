@@ -55,10 +55,10 @@ family: e2e-probe-ux-sync
 - 变异: `pnpm backlog:prove-red BUG-600-session-probe-requires-hidden-preset-chip`
 
 ```diff
-diff --git b/probes/e2e/session.mjs a/probes/e2e/session.mjs
+diff --git a/probes/e2e/session.mjs b/probes/e2e/session.mjs
 index 7b45c12e..1bb4a899 100644
---- b/probes/e2e/session.mjs
-+++ a/probes/e2e/session.mjs
+--- a/probes/e2e/session.mjs
++++ b/probes/e2e/session.mjs
 @@ -312,47 +312,39 @@ try {
    })()`);
    if (dismissed) await sleep(800);
@@ -184,6 +184,7 @@ index 7b45c12e..1bb4a899 100644
 +  report.turnState = /Completed in|已完成/.test(text) ? 'completed' : 'unknown';
    report.elapsedMs = Date.now() - sentAt;
    report.consoleErrors = exceptions;
+ 
 ```
 
 ## 修复关联
