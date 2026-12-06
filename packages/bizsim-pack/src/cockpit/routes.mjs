@@ -4,6 +4,7 @@ import { buildProcessDetail } from './process.mjs';
 import { buildStudioDetail } from './studio.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import {
+  defaultBsimWorkspacePath,
   ensureDefaultBsimWorkspace,
   isDshDefaultWorkspace,
   resolveConfiguredStartupWorkspace,
@@ -205,7 +206,13 @@ async function readJsonBody(req, limit = MAX_CASE_BODY_BYTES) {
  * not a run becomes an `isRun: false` row; a malformed request is a 400, never
  * a 500. Nothing is written and no runs root is scanned.
  */
-async function casesRoute(ctx, req, res) {
+/**
+ * @param {any} ctx
+ * @param {any} req
+ * @param {any} res
+ * @param {{ directoryName?: string | null, documentsDir?: string | null, home?: string, env?: Record<string, string | undefined> } | undefined} [defaultWorkspaceConfig]
+ */
+async function casesRoute(ctx, req, res, defaultWorkspaceConfig = undefined) {
   if (req.method !== undefined && req.method !== 'POST') {
     send(res, 405, { error: 'POST required' });
     return;
@@ -230,7 +237,8 @@ async function casesRoute(ctx, req, res) {
   // 400 rather than listing runs from outside the workspace.
   let cases;
   try {
-    cases = readCases(payload.paths);
+    const defaultWorkspacePath = defaultBsimWorkspacePath(defaultWorkspaceConfig);
+    cases = readCases(payload.paths, { defaultWorkspacePath });
   } catch (error) {
     send(res, 400, { error: error.message, code: error.code ?? 'cases-unreadable' });
     return;
@@ -556,7 +564,7 @@ export function registerCockpitRoutes(ctx, options = {}) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, projectionRoute)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res)) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res, defaultWorkspaceConfig)) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute(ctx, defaultWorkspaceConfig), () => true) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: observeRouteErrors(ctx, '/bizsim/run-settings', runSettingsRoute(ctx, defaultWorkspaceConfig), (req) => String(req?.method ?? '').toUpperCase() === 'POST') }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig)) }),

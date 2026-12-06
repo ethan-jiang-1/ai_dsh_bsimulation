@@ -1594,4 +1594,168 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('Cases hides workspace pill and non-case noise when empty default-bsim-workspace coexists with one project workspace', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const defaultWsPath = '/docs/deepseek-harness/default-bsim-workspace';
+    const projectAPath = '/ws/project-a';
+    const projectBPath = '/ws/project-b';
+    let mode: 'single-plus-default' | 'two-projects' = 'single-plus-default';
+
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/bizsim/cases')) {
+        const cases = mode === 'single-plus-default'
+          ? [
+            { path: defaultWsPath, isWorkspace: false, runs: [] },
+            {
+              path: projectAPath,
+              isWorkspace: true,
+              runs: [{
+                isRun: true,
+                path: `${projectAPath}/runs/case-one`,
+                slug: 'case-one',
+                phase: 'reviewed',
+                runType: 'decision_review',
+                question: 'Should Project A launch in Q3?',
+                recommendation: 'go',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-12-06T00:00:00.000Z',
+              }],
+            },
+          ]
+          : [
+            { path: defaultWsPath, isWorkspace: false, runs: [] },
+            {
+              path: projectAPath,
+              isWorkspace: true,
+              runs: [{
+                isRun: true,
+                path: `${projectAPath}/runs/case-one`,
+                slug: 'case-one',
+                phase: 'reviewed',
+                runType: 'decision_review',
+                question: 'Should Project A launch in Q3?',
+                recommendation: 'go',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-12-06T00:00:00.000Z',
+              }],
+            },
+            {
+              path: projectBPath,
+              isWorkspace: true,
+              runs: [{
+                isRun: true,
+                path: `${projectBPath}/runs/case-two`,
+                slug: 'case-two',
+                phase: 'reviewed',
+                runType: 'decision_review',
+                question: 'Should Project B expand?',
+                recommendation: 'conditional_go',
+                ready: 'ready',
+                session: 'unlinked',
+                updatedAt: '2026-12-06T00:00:00.000Z',
+              }],
+            },
+          ];
+        return new Response(JSON.stringify({ cases, currentRun: null }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const makeMockWithWorkspaces = (items: Array<{ workspaceId: string; path: string; title: string }>) =>
+      RemoteMock.create()
+        .load(remoteDefaultResponses)
+        .load({
+          unary: {
+            'session/create': () => ok({ sessionId: 'sess-cases-1' }),
+            'session/canOpenWorkspacePath': ok(true),
+            'session/workspacePathApplications': ok([]),
+          },
+          stream: {
+            'workspaceFiles/changes': openStream([{ kind: 'ready' }]),
+            'session/follow': openStream([]),
+            'workspace/follow': openStream([
+              {
+                type: 'baseline',
+                value: {
+                  items: items.map((w) => ({
+                    ...w,
+                    sessionIds: [],
+                    createdAt: '2026-12-06T00:00:00.000Z',
+                    updatedAt: '2026-12-06T00:00:00.000Z',
+                  })),
+                  archivedSessionIds: [],
+                  pinnedSessionIds: [],
+                },
+              },
+            ]),
+          },
+        });
+
+    let client: TestClient | undefined;
+    try {
+      // 1. Empty default-bsim-workspace + 1 project workspace -> no workspace pill, no "Other workspaces are not cases" noise.
+      const mock1 = makeMockWithWorkspaces([
+        { workspaceId: 'ws-default', path: defaultWsPath, title: 'BizSim' },
+        { workspaceId: 'ws-a', path: projectAPath, title: 'Project A' },
+      ]);
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock1,
+        { mount: true },
+      );
+      const ctx = client.ctx as Record<string, any>;
+      ctx.layout.selectPanel(CASES_ID);
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-case')) && (document.body.textContent ?? '').includes('Should Project A launch in Q3?'),
+        4000,
+        'Cases mounts single project alongside empty default-bsim-workspace',
+      );
+      expect(document.querySelector('.bsim-case-ws-pill')).toBeNull();
+      expect(document.body.textContent ?? '').not.toContain('Other workspaces are not cases');
+      expect(document.body.textContent ?? '').not.toContain('另有工作区不是案件');
+      await client.dispose();
+      client = undefined;
+
+      // 2. Boundary: 2 project workspaces with cases -> workspace pills MUST appear.
+      mode = 'two-projects';
+      const mock2 = makeMockWithWorkspaces([
+        { workspaceId: 'ws-default', path: defaultWsPath, title: 'BizSim' },
+        { workspaceId: 'ws-a', path: projectAPath, title: 'Project A' },
+        { workspaceId: 'ws-b', path: projectBPath, title: 'Project B' },
+      ]);
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock2,
+        { mount: true },
+      );
+      (client.ctx as Record<string, any>).layout.selectPanel(CASES_ID);
+      await waitForCondition(
+        () => document.querySelectorAll('.bsim-case').length === 2,
+        4000,
+        'Cases mounts two project workspaces',
+      );
+      expect(document.querySelectorAll('.bsim-case-ws-pill').length).toBe(2);
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

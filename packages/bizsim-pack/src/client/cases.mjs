@@ -15,6 +15,13 @@ export function caseReadiness(t, ready) {
       return question;
     }
 
+    function isEmptyDefaultBsimWorkspace(pathValue, row) {
+      if (!row || row.error || row.legacyRun || !Array.isArray(row.runs) || row.runs.length > 0) return false;
+      if (row.isDefaultWorkspace === true) return true;
+      var parts = String(pathValue || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/');
+      return parts[parts.length - 1] === 'default-bsim-workspace' && parts[parts.length - 2] === 'deepseek-harness';
+    }
+
     // Join the host project rows to the workspace snapshot by canonical path.
     // A row is a project workspace with its runs; a run is never a project.
     export function joinCases(items, rows, paths) {
@@ -28,6 +35,7 @@ export function caseReadiness(t, ready) {
       for (i = 0; i < paths.length; i += 1) posted[paths[i]] = true;
       var cases = [];
       var notRun = 0;
+      var caseWorkspaces = {};
       var seen = {};
       for (i = 0; i < items.length; i += 1) {
         var item = items[i];
@@ -37,9 +45,10 @@ export function caseReadiness(t, ready) {
         var row = byPath[path];
         if (!row) continue;
         if (!row.isWorkspace || !Array.isArray(row.runs)) {
-          notRun += 1;
+          if (!isEmptyDefaultBsimWorkspace(path, row)) notRun += 1;
           continue;
         }
+        if (row.runs.length > 0) caseWorkspaces[path] = true;
         for (var runIndex = 0; runIndex < row.runs.length; runIndex += 1) {
           cases.push({ workspace: item, row: row.runs[runIndex] });
         }
@@ -47,7 +56,7 @@ export function caseReadiness(t, ready) {
       cases.sort(function (left, right) {
         return String(right.row.updatedAt || '').localeCompare(String(left.row.updatedAt || ''));
       });
-      return { cases: cases, notRun: notRun };
+      return { cases: cases, notRun: notRun, workspaceCount: Object.keys(caseWorkspaces).length };
     }
 
 export function isClosedCaseRow(row) {

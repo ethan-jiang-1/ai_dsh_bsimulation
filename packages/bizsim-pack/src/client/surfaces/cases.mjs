@@ -291,7 +291,7 @@ export function Cases(props) {
     openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
   };
   var anyOpening = opening.id !== null;
-  var showWorkspace = loaded.items.length > 1;
+  var showWorkspace = joined.workspaceCount > 1;
   var renderGroup = function (key, label, items) {
     if (!items.length) return null;
     return React.createElement(Section, { key: key, title: label }, React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {

@@ -72,8 +72,12 @@ function readCase(pathValue) {
   };
 }
 
-/** Read one client-posted project workspace and its runs. */
-function readWorkspace(pathValue) {
+/**
+ * Read one client-posted project workspace and its runs.
+ * @param {unknown} pathValue
+ * @param {string | null} [defaultWorkspaceDir]
+ */
+function readWorkspace(pathValue, defaultWorkspaceDir = null) {
   if (typeof pathValue !== 'string') {
     return { path: null, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' };
   }
@@ -94,10 +98,17 @@ function readWorkspace(pathValue) {
     .filter(isRunDir)
     .map(readCase);
   const marked = hasRunSetMarker(runsDir);
-  return { path: dir, isWorkspace: marked || runs.length > 0, runs };
+  const isWorkspace = marked || runs.length > 0;
+  const isDefaultWorkspace = !isWorkspace && Boolean(defaultWorkspaceDir) && dir === defaultWorkspaceDir;
+  return isDefaultWorkspace
+    ? { path: dir, isWorkspace: false, runs, isDefaultWorkspace: true }
+    : { path: dir, isWorkspace, runs };
 }
 
 /** Read the client-posted project paths, in order; no browser root walk. */
-export function readCases(paths) {
-  return paths.map(readWorkspace);
+export function readCases(paths, options = {}) {
+  const defaultWorkspaceDir = typeof options?.defaultWorkspacePath === 'string' && path.isAbsolute(options.defaultWorkspacePath)
+    ? path.resolve(options.defaultWorkspacePath)
+    : null;
+  return paths.map((value) => readWorkspace(value, defaultWorkspaceDir));
 }

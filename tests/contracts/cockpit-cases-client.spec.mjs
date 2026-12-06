@@ -1996,6 +1996,35 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
     );
     assert.equal(joined.notRun, 1);
     assert.equal(joined.cases.length, 1);
+    assert.equal(joined.workspaceCount, 1);
+
+    const joinedWithDefault = joinCases(
+      [
+        { workspaceId: 'wd', path: '/docs/deepseek-harness/default-bsim-workspace', title: 'BizSim' },
+        { workspaceId: 'wc', path: '/docs/deepseek-harness/custom-ws', title: 'Custom' },
+        { workspaceId: 'w2', path: '/ws-run', title: 'Run' },
+      ],
+      [
+        { path: '/docs/deepseek-harness/default-bsim-workspace', isWorkspace: false, runs: [] },
+        { path: '/docs/deepseek-harness/custom-ws', isWorkspace: false, runs: [], isDefaultWorkspace: true },
+        { path: '/ws-run', isWorkspace: true, runs: [row] },
+      ],
+      ['/docs/deepseek-harness/default-bsim-workspace', '/docs/deepseek-harness/custom-ws', '/ws-run'],
+    );
+    assert.equal(joinedWithDefault.notRun, 0, 'empty default BizSim workspaces must not inflate notRun');
+    assert.equal(joinedWithDefault.workspaceCount, 1);
+
+    const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.mjs');
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const tmpDef = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-defws-'));
+    try {
+      const [defRow] = readCases([tmpDef], { defaultWorkspacePath: tmpDef });
+      assert.equal(defRow.isDefaultWorkspace, true, 'readCases marks empty configured default workspace');
+    } finally {
+      fs.rmSync(tmpDef, { recursive: true, force: true });
+    }
   } finally {
     runtime.dispose();
   }
