@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P1
 fix: fix-cases-empty-default-workspace-noise
 family: none
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: backlog:prove-red BUG-598-cases-empty-default-ws-forces-pills RED then GREEN
 ---
 
 # BUG-598: 默认 BizSim 工作区空置时污染单项目案件库（误报非案件与强制工作区标签）
