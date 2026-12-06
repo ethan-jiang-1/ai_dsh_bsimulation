@@ -28,6 +28,7 @@ import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
 import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import {
   getViewSessionsMap,
   installReadOnlyViewerComposerLock,
@@ -995,4 +996,43 @@ test('UX v8 (3/3): 14 commercial vocabulary purifications ship symmetrically in 
   assert.doesNotMatch(EN['brief.legacy'], /FINAL/);
   assert.doesNotMatch(ZH['cases.newSession'], new RegExp(['新', '建推演'].join('')));
   assert.doesNotMatch(EN['cases.newSession'], /New simulation/);
+});
+
+test('briefDocument readonly pending-HITL forwards resolved ask.question on resumePendingCase and hides composer guidance', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, null);
+  const t = (key) => ZH[key] || key;
+  const resumed = [];
+  const tree = briefDocument({
+    t,
+    cwd: '/ws',
+    sessionId: 's-ro-brief',
+    readonly: true,
+    onResumePendingCase: (runPath, hitl) => resumed.push({ runPath, hitl }),
+    p: {
+      run: { id: 'case-h2', path: '/ws/runs/case-h2', question: 'Approve pilot?', phase: 'reviewed', status: 'reviewed' },
+      readiness: { state: 'ready' },
+      brief: {
+        call: { recommendation: 'conditional_go', confidence: 'high', headline: 'Run capped pilot' },
+        against: { red_team: [{ failure_mode: 'CAC spikes', kill_criterion: 'CAC > $500' }] },
+        ask: {
+          question: 'Should we approve the capped DACH pilot?',
+          options: [{ label: 'Adopt', consequence: 'Start pilot' }],
+        },
+      },
+      ask: { hitl: { type: 'candidate_disposition' } },
+      final: { exists: false },
+    },
+  });
+  const text = flatText(tree);
+  assert.doesNotMatch(text, new RegExp(ZH['brief.answer']));
+  assert.doesNotMatch(text, new RegExp(ZH['brief.answerInChat']));
+  const resumeBtn = findNode(tree, (n) => typeof n?.props?.onClick === 'function' && flatText(n).includes(ZH['viewer.resumePendingInChat']));
+  assert.ok(resumeBtn, 'readonly pending-HITL briefDocument renders resume button');
+  resumeBtn.props.onClick();
+  assert.deepEqual(resumed, [{
+    runPath: '/ws/runs/case-h2',
+    hitl: { type: 'candidate_disposition', question: 'Should we approve the capped DACH pilot?' },
+  }]);
+  runtime.dispose();
 });
