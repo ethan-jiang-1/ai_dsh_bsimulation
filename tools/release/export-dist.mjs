@@ -144,7 +144,7 @@ const manual = `# ${facts.name} 安装手册
 | 安装包 | \`${facts.tarball}\`（与本手册同目录） |
 | SHA-256 | \`${facts.digest ?? '(not packed)'}\` |
 | 打包日期 | ${facts.date} |
-| 验证基线 | DSH \`${facts.baseline}\`（Node 22.19+ / 24+） |
+| 验证基线 | DSH \`${facts.baseline}\`（Node \`${facts.enginesNode}\`） |
 
 它给 DSH 加了一层受治理的业务推演：业务计划（BP）进，Basis、情景、专家面板、
 决策简报出；产物写进你自己的项目目录。**它不是独立应用，也不是新运行时**：
@@ -169,7 +169,7 @@ pack（只读内容） → profile（启动组合） → 你的 workspace（用�
 
 ## 二、前置条件
 
-- Node \`^22.19.0 || >=24.0.0\`；pnpm/Corepack 可用。
+- Node \`${facts.enginesNode}\`；pnpm/Corepack 可用。
 - 已安装 DSH：支持范围 \`${facts.enginesDsh}\`（两端都是声明值，\`engines.dsh\` 同时收上限）；
   用 \`dsh --version\` 确认；低于地板会在写入依赖前被拒绝。
 - 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball 或解包路径。
@@ -301,8 +301,8 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
    dsh --profile ${facts.profile} --dump-config
    \`\`\`
 
-   输出里能看到 \`bizsim-hitl-answerer\` 与 \`preset-lead\` 等 preset 行，且没有
-   \`agent-team\`/\`tool-agent-team\`；dump 只合成补丁栈，**不证明 row 激活**。
+   输出里能看到 \`bizsim-hitl-answerer\` 与 \`preset-lead\` 等 preset 行，不含实验性 Agent Teams profile 包，
+   且 \`ui-agent-team\` / \`ui-brand-official\` / \`skill-office\` 默认 \`disabled: true\`；dump 只合成补丁栈，**不证明 row 激活**。
 4. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port\`
    输出 PASS；profile 正在运行时必须加 \`--no-port\`，否则端口检查会把运行中的
    端口判为占用。官方 Agent Teams profile 冲突会被点名。
@@ -330,7 +330,7 @@ ${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-
 
 bundle 成员变化要重启 profile；安装成功后**没有命令级回滚**，回退 = 重装旧版本
 （被兼容性检查拒绝的那次安装由 DSH 自己恢复 manifest 与 lockfile）。
-升级前保留旧 tarball 与 run 备份。
+升级前保留旧 tarball 与 run 备份。注意：DSH 0.2.2 写入命名子代理目录（\`subagent/catalog\` v3）后会话存储为单向升级，旧版 DSH 0.2.1 无法再打开新会话；回退前请另备会话目录。
 
 ## 九、卸载与数据
 

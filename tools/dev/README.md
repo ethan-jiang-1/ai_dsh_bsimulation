@@ -12,8 +12,7 @@
 | `runtime-clean.mjs` | `pnpm runtime:status` / `pnpm runtime:clean`: inventories `runtime/` slots, flags unregistered orphans and doc citations, and safely prunes `runtime/cache/`, stale `runtime/tmp/`, and old `runtime/logs/` (dry-run by default; pass `--apply`) |
 | `lib/dev-instance.mjs` | shared pure-Node helper for `runtime/gui.state` parsing, sandbox-safe `pid <-> port` attribution, and isolated `DSH_HOME` `session.lock` holder inspection/reaping; tested by `tests/checks/dev/dev-instance.test.mjs` |
 | `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.mjs` |
-| `vendor-build.sh` | full host/client build (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
-| `vendor-host-bundle.config.ts` / `vendor-typert-emit.mjs` | build helpers for the vendored tree |
+| `vendor-build.sh` | full host/client build via upstream `build:artifacts` + manifest entry check (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |
 | `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [dev-environment](../../docs/engineering/dev-environment.md#permission-mode-of-the-dev-host)) |

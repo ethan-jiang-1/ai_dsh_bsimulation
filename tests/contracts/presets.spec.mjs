@@ -165,8 +165,12 @@ test('the Lead mounts four fixed role tools and no team rows', () => {
   }
   assert.doesNotMatch(lead, /allowedAgentPresets/, 'no model-selected preset fallback');
   assert.doesNotMatch(lead, /^\s*- id: tool-subagent\s*$/m, 'no generic subagent tool');
-  assert.match(lead, /id: tool-subagent-control/, 'the Lead must steer its children');
-  assert.match(lead, /id: tool-subagent-list-agents/);
+  assert.match(
+    lead,
+    /id: tool-subagent-control[\s\S]*?name: '@deepseek-ai\/dsh-tool-subagent-control'[\s\S]*?config:\n\s+interrupt: false/,
+    'the Lead must mount tool-subagent-control with interrupt: false (DSH 0.2.2 main entry provides send_message, list_agents, wait_agent)',
+  );
+  assert.doesNotMatch(lead, /tool-subagent-list-agents|\/list-agents/, 'removed DSH 0.2.1 /list-agents subpath must not appear');
   assert.doesNotMatch(lead, /spawn_teammate/, 'the Lead prompt must not name a team tool');
 });
 

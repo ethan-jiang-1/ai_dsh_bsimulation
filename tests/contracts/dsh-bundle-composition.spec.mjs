@@ -94,12 +94,17 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
     'ui-shortcuts',
     'ui-settings-session-log',
     'ui-sidebar-files',
+    'ui-agent-team',
+    'ui-brand-official',
+    'skill-office',
   ];
   for (const id of expectedDisabledChrome) {
     const row = byId.get(id);
     assert.ok(row, `expected upstream DSH chrome row "${id}" to exist`);
     assert.equal(row.disabled, true, `chrome row "${id}" must be disabled by bizsim-pack`);
   }
+  // D2: follow DSH 0.2.2 default-off fs-observation-policy without counter-overriding it.
+  assert.equal(byId.get('fs-observation-policy')?.disabled, true, 'fs-observation-policy must stay at DSH 0.2.2 default disabled: true');
 
   // 4. Core BizSim-required host tools, runtime engines, and workspace/session surfaces remain enabled.
   for (const requiredId of [
@@ -170,6 +175,9 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     'ui-shortcuts',
     'ui-settings-session-log',
     'ui-sidebar-files',
+    'ui-agent-team',
+    'ui-brand-official',
+    'skill-office',
   ];
   for (const id of hiddenChrome) {
     const row = byId.get(id);
@@ -204,12 +212,18 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     { id: 'ui-trajectory', disabled: false },
     { id: 'ui-sidebar-files', disabled: false },
     { id: 'ui-goal', disabled: false },
+    { id: 'skill-office', disabled: false },
+    { id: 'ui-agent-team', disabled: false },
+    { id: 'ui-brand-official', disabled: false },
   ]);
   assert.deepEqual(userPatched.warnings, []);
   const userById = new Map(flattenEntries(userPatched.entries).filter((e) => e.id).map((e) => [e.id, e]));
   assert.equal(userById.get('ui-trajectory')?.disabled, false, 'a user patch must be able to re-enable the tab');
   assert.equal(userById.get('ui-sidebar-files')?.disabled, false, 'a user patch must be able to re-enable ui-sidebar-files');
   assert.equal(userById.get('ui-goal')?.disabled, false, 'a user patch must be able to re-enable ui-goal');
+  assert.equal(userById.get('skill-office')?.disabled, false, 'a user patch must be able to re-enable skill-office');
+  assert.equal(userById.get('ui-agent-team')?.disabled, false, 'a user patch must be able to re-enable ui-agent-team');
+  assert.equal(userById.get('ui-brand-official')?.disabled, false, 'a user patch must be able to re-enable ui-brand-official');
   assert.equal(userById.get('ui-plugin-manager')?.disabled, true, 'the other hidden rows stay hidden');
   assert.equal(userById.get('ui-skill')?.disabled, true, 'unpatched newly hidden rows stay hidden');
 });

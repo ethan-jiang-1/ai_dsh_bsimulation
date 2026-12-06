@@ -13,7 +13,7 @@ the git tag, and the tarball. They must agree.
 | `dsh-bizsim-pack-<version>.tgz` | artifact | produced by `pnpm pack` from that commit |
 
 `vendor/MANIFEST.json` → `tag` is the pinned **DSH host**
-(`dsh-v0.2.1-rc.5`), a different project. Never compare it with this repo's
+(`dsh-v0.2.2-rc.5`), a different project. Never compare it with this repo's
 version.
 
 ## Handoff
@@ -43,9 +43,9 @@ Current install and lifecycle facts are owned by
 [distribution/contract](contract.md).
 
 - **Working cut vs tag:** `0.5.5` is the last tagged release (its artifact record is
-  frozen). Both `package.json` files declare `0.5.6` (untagged working cut),
+  frozen). Both `package.json` files declare `0.6.0` (untagged working cut),
   `_dist/` is rebuilt from the cut commit named by
-  `checks/release/artifact-manifest.json`, and the next release tags `0.5.6` in
+  `checks/release/artifact-manifest.json`, and the next release tags `0.6.0` in
   the same commit as its artifact record. `pnpm release:tag-manifest <ver> --at-head`
   enforces that a release tag sits at HEAD at cut time (without `--at-head`, an
   ancestor tag passes after release).
@@ -58,7 +58,7 @@ Current install and lifecycle facts are owned by
 - **Install & publish:** install goes through the in-app **Plugins** page (local
   tarball path) or `dsh plugin --profile <p> add <spec>`; npm publication is
   pending. `bsim setup` only records the deployment after the pack is already a
-  profile layer. The manifest declares `engines.dsh: ">=0.2.1-rc.5 <0.3.0"`,
+  profile layer. The manifest declares `engines.dsh: ">=0.2.2-rc.5 <0.3.0"`,
   `license`, `repository`, and no `bin`.
 - **Gates:** `pnpm verify` runs `pack-artifact` and `pack-install` (`profile-smoke.mjs`
   + standalone setup/doctor). On a fresh clone without the vendored Web build,
@@ -208,7 +208,7 @@ signature; an operator or agent cannot sign the release gate.
 
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a
 user-facing `description`, **no `bin`** (the data CLI is invoked by its path), and `engines.dsh` stating a
-**tested range** (`>=0.2.1-rc.5 <0.3.0`): rc.5 already enforces engines, and a
+**tested range** (`>=0.2.2-rc.5 <0.3.0`): rc.5 already enforces engines, and a
 floor-only range would admit 0.3+ hosts the pack never ran. A vendor bump is a
 pack compatibility event; widen the ceiling only after the new host is tested.
 

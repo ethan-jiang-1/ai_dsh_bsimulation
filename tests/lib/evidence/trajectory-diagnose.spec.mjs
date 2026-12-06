@@ -97,7 +97,7 @@ function makeLeadEvents({ leadId, workspace, runDir, analystId, validatorId, bas
     { type: 'request/header', seq: 4, time: t(2), data: { header: { tools: [{ name: 'bash' }, { name: 'write' }, { name: 'read' }, { name: 'analyst' }, { name: 'validator' }] } } },
     { type: 'assistant/message', seq: 5, time: t(6), data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: 'Delegating.' }] }, usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 800 } } },
     { type: 'tool/call', seq: 6, time: t(7), data: { turn: 1, step: 1, callId: 'c1', name: 'analyst', arguments: JSON.stringify({ prompt: 'Run finance check and call send_message when done.' }) } },
-    { type: 'subagent/catalog', seq: 7, time: t(7), data: { childId: analystId, label: 'Finance lens' } },
+    { type: 'subagent/catalog', seq: 7, time: t(7), version: 3, data: { childId: analystId, name: 'analyst-1', mode: 'continuable', label: 'Finance lens' } },
     { type: 'tool/result', seq: 8, time: t(20), data: { turn: 1, step: 1, message: { source: { callId: 'c1' }, isError: false, content: [{ type: 'text', text: 'done' }] } } },
     { type: 'tool/call', seq: 9, time: t(21), data: { turn: 1, step: 1, callId: 'c2', name: 'bash', arguments: JSON.stringify({ command: 'sleep 10' }) } },
     { type: 'tool/result', seq: 10, time: t(31), data: { turn: 1, step: 1, message: { source: { callId: 'c2' }, isError: false, content: [{ type: 'text', text: '' }] } } },

@@ -62,8 +62,19 @@ function assertRows(config, label) {
   const required = ['preset-lead', 'preset-analyst', 'preset-critic', 'preset-panelist', 'preset-validator', 'bizsim-hitl-answerer'];
   const missing = required.filter((row) => !config.includes(`id: ${row}`) && !config.includes(`id: '${row}'`));
   if (missing.length > 0) throw new Error(`${label} is missing: ${missing.join(', ')}`);
-  const stale = ['agent-team', 'tool-agent-team'].filter((row) => config.includes(`id: ${row}`) || config.includes(`id: '${row}'`));
+  // DSH 0.2.2 dsh-base ships dormant `agent-team`/`tool-agent-team` rows; verify the pack
+  // carries no retired experimental AT bundle or removed `/list-agents` subpath, and keeps
+  // `ui-agent-team`, `ui-brand-official`, and `skill-office` disabled by bundle base.
+  const stale = [
+    '@deepseek-ai/dsh-experimental-agent-team-profile',
+    '@deepseek-ai/dsh-tool-subagent-control/list-agents',
+    'tool-subagent-list-agents',
+  ].filter((needle) => config.includes(needle));
   if (stale.length > 0) throw new Error(`${label} still contains: ${stale.join(', ')}`);
+  for (const disabledId of ['ui-agent-team', 'ui-brand-official', 'skill-office']) {
+    const rowMatch = new RegExp(`- id: '?${disabledId}'?(?:(?!\\n- id: )[\\s\\S])*?\\n  disabled: true\\b`).test(config);
+    if (!rowMatch) throw new Error(`${label} did not disable ${disabledId}`);
+  }
   return required.length;
 }
 

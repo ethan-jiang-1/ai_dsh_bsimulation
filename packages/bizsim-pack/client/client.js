@@ -8033,8 +8033,10 @@ function parseToolCallArgs(block) {
 		return {};
 	}
 }
-function extractSubagentId(block) {
-	if (!block || typeof block !== "object" || !Array.isArray(block.content)) return null;
+function extractSubagentRef(block) {
+	if (!block || typeof block !== "object") return null;
+	if (block.meta && typeof block.meta.name === "string" && block.meta.name.trim()) return block.meta.name.trim();
+	if (!Array.isArray(block.content)) return null;
 	for (var i = 0; i < block.content.length; i += 1) {
 		var item = block.content[i];
 		if (item && item.type === "text" && typeof item.text === "string") {
@@ -8142,18 +8144,20 @@ function ExpertToolCard(props) {
 	var block = props.block || {};
 	var phase = props.phase || ("kind" in block ? "result" : block.phase === "preparing" ? "preparing" : "start");
 	var args = parseToolCallArgs(block);
-	var childId = phase === "result" ? extractSubagentId(block) : null;
+	var childRef = phase === "result" ? extractSubagentRef(block) : null;
 	var sessionInfo = typeof props.useSessions === "function" ? props.useSessions(function(state) {
-		var child = childId && state && state.byId ? state.byId[childId] : null;
 		var catalog = props.sessionId && state && state.projectionsBySession && state.projectionsBySession[props.sessionId] && state.projectionsBySession[props.sessionId].values ? state.projectionsBySession[props.sessionId].values.subagentCatalog : null;
-		var entry = childId && Array.isArray(catalog) ? catalog.find(function(item) {
-			return item && item.id === childId;
+		var entry = childRef && Array.isArray(catalog) ? catalog.find(function(item) {
+			return item && (item.id === childRef || typeof item.name === "string" && item.name === childRef);
 		}) || null : null;
+		var resolvedId = entry && typeof entry.id === "string" && entry.id ? entry.id : childRef;
 		return {
-			child,
+			child: resolvedId && state && state.byId ? state.byId[resolvedId] : null,
+			resolvedId,
 			catalogMode: entry ? entry.mode : null
 		};
 	}) : null;
+	var childId = sessionInfo && sessionInfo.resolvedId || childRef;
 	var childSession = sessionInfo && sessionInfo.child;
 	var childStatus = typeof props.useSessionStatus === "function" ? props.useSessionStatus(function(statuses) {
 		if (!childId || !statuses) return null;

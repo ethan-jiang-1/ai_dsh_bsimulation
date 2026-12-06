@@ -241,7 +241,7 @@ shows the rendered brief behind the keyless **Get started / Add API Key** modal
 (the modal is expected in a home with no credentials and does not block the
 render). The probe installs via `dsh plugin add link:` and uses the project/run
 identity. CI still runs it only on manual `workflow_dispatch`, and it installs
-`@deepseek-ai/dsh@0.2.1-rc.5` — the declared floor of `engines.dsh`, because a
+`@deepseek-ai/dsh@0.2.2-rc.5` — the declared floor of `engines.dsh`, because a
 pack that mounts on a newer rc but not on its own floor has a lying range.
 This is a pinned-host observation, now green, not a keyless `pnpm test` gate.
 

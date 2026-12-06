@@ -20,7 +20,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Cache vendored DSH build artifacts
@@ -58,7 +58,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
@@ -78,7 +78,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
@@ -136,7 +136,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.filter.outputs.run == 'true'
         with:
-          node-version: 22
+          node-version: 24
       - if: steps.filter.outputs.run == 'true'
         run: corepack enable
       - if: steps.filter.outputs.run == 'true'
@@ -146,7 +146,7 @@ jobs:
       # range. Developers exercise the current release (rc.5) in their own home;
       # see probes/e2e/README.md.
       - if: steps.filter.outputs.run == 'true'
-        run: npm install -g @deepseek-ai/dsh@0.2.1-rc.5
+        run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
       - if: steps.filter.outputs.run == 'true'
         run: pnpm test:page:dsh
       - uses: actions/upload-artifact@v4
@@ -166,5 +166,5 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: node checks/release/windows-canary.mjs

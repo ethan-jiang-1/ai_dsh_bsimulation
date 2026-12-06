@@ -31,7 +31,7 @@ test('upstream ui-chat Config keeps the wholesale row override safe', async () =
   assert.ok(Config && typeof Config.dict === 'object', 'expected Schemastery object Config on the upstream ui-chat Node half');
   assert.deepEqual(
     Object.keys(Config.dict),
-    ['transcriptView', 'collapseTiming', 'performanceUsage', 'linkOpening'],
+    ['transcriptView', 'collapseTiming', 'foldedReplies', 'performanceUsage', 'linkOpening'],
     'upstream ui-chat Config gained, renamed, or reordered fields; review the wholesale - id: ui-chat override in cordis.patch.yml',
   );
   for (const [key, field] of Object.entries(Config.dict)) {
@@ -41,10 +41,11 @@ test('upstream ui-chat Config keeps the wholesale row override safe', async () =
   assert.deepEqual(
     {
       collapseTiming: Config.dict.collapseTiming.meta.default,
+      foldedReplies: Config.dict.foldedReplies.meta.default,
       performanceUsage: Config.dict.performanceUsage.meta.default,
       linkOpening: Config.dict.linkOpening.meta.default,
     },
-    { collapseTiming: 'completion', performanceUsage: 'detailed', linkOpening: 'sidebar' },
-    'the three fields the bundle does not set must keep schema defaults equal to the host Web defaults; otherwise the wholesale override drops them',
+    { collapseTiming: 'completion', foldedReplies: 'all', performanceUsage: 'detailed', linkOpening: 'sidebar' },
+    'the four fields the bundle does not set must keep schema defaults equal to the host Web defaults; otherwise the wholesale override drops them',
   );
 });

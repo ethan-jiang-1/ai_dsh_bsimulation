@@ -29,7 +29,7 @@ export function checkVendor(root) {
     if (!(key in manifest)) errors.push(`vendor/MANIFEST.json missing ${key}`);
   }
   if (manifest.mode !== 'submodule') errors.push(`vendor mode must be submodule, got ${manifest.mode}`);
-  if (manifest.tag !== 'dsh-v0.2.1-rc.5') errors.push(`unexpected vendor tag: ${manifest.tag}`);
+  if (manifest.tag !== 'dsh-v0.2.2-rc.5') errors.push(`unexpected vendor tag: ${manifest.tag}`);
   const validGuides = Array.isArray(manifest.reviewedUpgradeGuides)
     && manifest.reviewedUpgradeGuides.every((entry) => typeof entry === 'string' && entry.trim() !== '')
     && new Set(manifest.reviewedUpgradeGuides).size === manifest.reviewedUpgradeGuides.length;

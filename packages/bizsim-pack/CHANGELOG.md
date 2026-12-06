@@ -6,6 +6,26 @@ and the tarball name.
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-06
+
+- **Migrated host baseline to DSH `dsh-v0.2.2-rc.5` and Node `>=24.9.0`.**
+  Updated `engines.dsh` to `>=0.2.2-rc.5 <0.3.0`, `engines.node` to `>=24.9.0`,
+  and all 19 `@deepseek-ai/*` peer dependencies to `>=0.2.2-rc.5`. Simplified
+  dev vendor build to upstream `build:artifacts` and retired legacy custom
+  build shims.
+- **Aligned Lead subagent control and client navigation with DSH `0.2.2`.**
+  Removed the retired `@deepseek-ai/dsh-tool-subagent-control/list-agents`
+  entry from the Lead preset and configured `tool-subagent-control` with
+  `interrupt: false` (`send_message`, `list_agents`, `wait_agent` on main
+  entry). Updated `ExpertToolCard` to resolve `0.2.2` short-name subagent
+  receipts and `block.meta.name` through `subagentCatalog` to real child UUIDs.
+- **Purified new `0.2.2` host defaults as overridable bundle bases.**
+  Disabled `skill-office`, `ui-agent-team`, and `ui-brand-official` in
+  `cordis.patch.yml` (each remains re-enableable via profile patch / Settings),
+  and followed `0.2.2` default-off `fs-observation-policy`.
+- **Upgrade note (one-way session store).** DSH `0.2.2` writes named subagent
+  catalog records (`subagent/catalog` v3) that DSH `0.2.1` cannot open; back up
+  existing sessions and tarballs before upgrading.
 - **The blank-session hero displays BizSim's bilingual headline and badge.**
   `conversation.hero.brand.mark` mounts `BizSimHeroMark` (`商业推演工作台` /
   `Business Simulation` + `BizSim`), while `[data-slot="conversation.hero.brand.mark"]`

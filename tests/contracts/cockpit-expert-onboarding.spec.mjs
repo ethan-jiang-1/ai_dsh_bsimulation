@@ -293,6 +293,84 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
   assert.ok(findAll(errTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'error').length === 1);
 });
 
+test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name via subagentCatalog to real child UUIDs', () => {
+  const runtime = hooksRuntime();
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', { className: 'mock-shimmer', 'data-active': props.active }, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
+    StateDot: (props) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': props.state }),
+  });
+  const t = (k) => k;
+
+  const catalog = [
+    { id: 'sess-uuid-analyst-1', name: 'analyst-1', createdAt: 1000, mode: 'continuable', label: 'Market sizing' },
+    { id: 'sess-uuid-critic-2', name: 'critic-2', createdAt: 2000, mode: 'one-shot', label: 'Red team' },
+  ];
+  const statuses = new Map([['sess-uuid-analyst-1', { running: true }]]);
+  const opened = [];
+
+  // 1. Text receipt `started subagent analyst-1` resolves to real UUID `sess-uuid-analyst-1` for status & openResource.
+  const namedTree = renderFull(ExpertToolCard({
+    t,
+    toolName: 'analyst',
+    phase: 'result',
+    sessionId: 'sess-lead',
+    block: {
+      kind: 'tool_result',
+      callId: 'c-named-1',
+      isError: false,
+      call: { name: 'analyst', argsRaw: JSON.stringify({ description: 'Market sizing' }) },
+      content: [{ type: 'text', text: 'started subagent analyst-1' }],
+    },
+    useSessions: (sel) => sel({
+      byId: { 'sess-uuid-analyst-1': { status: 'running', running: true } },
+      projectionsBySession: { 'sess-lead': { values: { subagentCatalog: catalog } } },
+    }),
+    useSessionStatus: (sel) => sel(statuses),
+    openResource: (addr, opts) => opened.push({ addr, opts }),
+  }));
+  assert.ok(
+    findAll(namedTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'ongoing').length === 1,
+    'short-name receipt must resolve real UUID status (ongoing dot)',
+  );
+  assert.ok(
+    findAll(namedTree, (n) => n.props?.className === 'mock-shimmer' && n.props['data-active'] === true).length === 1,
+    'short-name receipt must resolve real UUID status (active shimmer)',
+  );
+  const btns1 = findAll(namedTree, (n) => n.type === 'button');
+  assert.equal(btns1.length, 1);
+  btns1[0].props.onClick();
+  assert.equal(opened.length, 1);
+  assert.match(opened[0].addr, /^dsh-resource:\/\/subagentchat\/session\/sess-uuid-analyst-1\?.*mode=continuable/);
+
+  // 2. Top-level result `block.meta: { kind: 'activation', name: 'critic-2' }` resolves even when text is absent.
+  const metaTree = renderFull(ExpertToolCard({
+    t,
+    toolName: 'critic',
+    phase: 'result',
+    sessionId: 'sess-lead',
+    block: {
+      kind: 'tool_result',
+      callId: 'c-meta-2',
+      isError: false,
+      meta: { kind: 'activation', name: 'critic-2' },
+      call: { name: 'critic', argsRaw: JSON.stringify({ description: 'Red team' }) },
+      content: [],
+    },
+    useSessions: (sel) => sel({
+      byId: { 'sess-uuid-critic-2': { status: 'idle', running: false } },
+      projectionsBySession: { 'sess-lead': { values: { subagentCatalog: catalog } } },
+    }),
+    openResource: (addr, opts) => opened.push({ addr, opts }),
+  }));
+  const btns2 = findAll(metaTree, (n) => n.type === 'button');
+  assert.equal(btns2.length, 1);
+  btns2[0].props.onClick();
+  assert.equal(opened.length, 2);
+  assert.match(opened[1].addr, /^dsh-resource:\/\/subagentchat\/session\/sess-uuid-critic-2\?.*mode=one-shot/);
+});
+
 test('QuickstartDock enforces 4-guard isolation (Lead/default Lead, blank, no case, empty draft) and only sets draft', async () => {
   resetQuickstartState();
   resetStore();

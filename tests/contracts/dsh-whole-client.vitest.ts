@@ -209,6 +209,9 @@ function makeWholeClientMock() {
 describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)', () => {
   beforeAll(() => {
     setStrictPrimitivesCheck(true);
+    if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !== 'function') {
+      Element.prototype.scrollIntoView = () => {};
+    }
   });
   afterAll(() => {
     setStrictPrimitivesCheck(false);
@@ -238,6 +241,8 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       '@deepseek-ai/dsh-client-ui-shortcuts',
       '@deepseek-ai/dsh-client-ui-settings-session-log',
       '@deepseek-ai/dsh-client-ui-sidebar-files',
+      '@deepseek-ai/dsh-client-ui-agent-team',
+      '@deepseek-ai/dsh-client-ui-brand-official',
     ];
     for (const pkg of expectedDisabled) {
       expect(disabledNames.has(pkg)).toBe(true);
@@ -262,7 +267,15 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       const rendered = args
         .map((item) => (item instanceof Error ? `${item.message}\n${item.stack ?? ''}` : String(item)))
         .join(' ');
-      if (/slot entry crashed|without inject|SlotErrorBoundary/i.test(rendered)) {
+      // DSH 0.2.2 upstream SessionMaybeEntryBody triggers a benign React dev warning
+      // (printf-formatted) whose component stack happens to include `at SlotErrorBoundary` (not a crash).
+      const isBenignUpstreamRenderWarn =
+        /Cannot update a component \(`(?:%s|WorkspaceBrowser)`\) while rendering a different component \(`(?:%s|SessionMaybeEntryBody)`\)/.test(
+          rendered,
+        ) &&
+        rendered.includes('WorkspaceBrowser') &&
+        rendered.includes('SessionMaybeEntryBody');
+      if (!isBenignUpstreamRenderWarn && /slot entry crashed|without inject|SlotErrorBoundary/i.test(rendered)) {
         slotCrashes.push(rendered);
       }
       prevConsoleError(...args);
@@ -1094,10 +1107,19 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
         sel({
           byId: {
             'sess-child-bg': { id: 'sess-child-bg', running: false, blank: false },
+            'sess-child-short': { id: 'sess-child-short', running: false, blank: false },
+          },
+          subagentCatalog: {
+            'sess-alpha-1': [{ id: 'sess-child-short', name: 'critic-1' }],
           },
         });
       const useSessionStatusStub = (sel: (m: Map<string, { running: boolean }>) => unknown) =>
-        sel(new Map([['sess-child-bg', { running: true }]]));
+        sel(
+          new Map([
+            ['sess-child-bg', { running: true }],
+            ['sess-child-short', { running: true }],
+          ]),
+        );
 
       root.render(
         React.createElement(
@@ -1129,16 +1151,36 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
               content: [{ type: 'text', text: 'started subagent sess-child-bg' }],
             },
           }),
+          React.createElement(ExpertToolCard, {
+            t,
+            toolName: 'critic',
+            phase: 'result',
+            sessionId: 'sess-alpha-1',
+            runPath: '/ws/runs/case-alpha',
+            useSessions: useSessionsStub,
+            useSessionStatus: useSessionStatusStub,
+            block: {
+              kind: 'tool-result',
+              isError: false,
+              time: 12_000,
+              callTime: 8_000,
+              call: { name: 'critic', argsRaw: '{}' },
+              args: partialArgs,
+              meta: { name: 'critic-1' },
+              content: [{ type: 'text', text: 'started subagent critic-1' }],
+            },
+          }),
         ),
       );
       await waitForCondition(
-        () => mountEl.querySelectorAll('.bsim-expert-card').length === 2,
+        () => mountEl.querySelectorAll('.bsim-expert-card').length === 3,
         4000,
-        'ExpertToolCard start + result cards mount',
+        'ExpertToolCard start + result + 0.2.2 short-name cards mount',
       );
       const renderedText = mountEl.textContent ?? '';
       expect(renderedText).toContain('Inspect market sizing');
       expect(renderedText).toContain('5.5s');
+      expect(renderedText).toContain('4.0s');
       expect(renderedText).toContain(t('tool.status.running'));
     } finally {
       root?.unmount();

@@ -96,6 +96,7 @@ const frames = client.open('session/follow', {
   args: {
     request: {
       address: { kind: 'session', sessionId },
+      activate: true,
       maxMessages: 200,
     },
   },

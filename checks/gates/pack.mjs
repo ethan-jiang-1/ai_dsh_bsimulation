@@ -111,7 +111,7 @@ export function checkPack(root) {
   }
 
   const vendorManifestPath = path.join(root, 'vendor/MANIFEST.json');
-  let hostTag = 'dsh-v0.2.1-rc.5';
+  let hostTag = 'dsh-v0.2.2-rc.5';
   if (exists(vendorManifestPath)) {
     const vendorData = readJsonObject(vendorManifestPath, 'vendor/MANIFEST.json', errors);
     if (vendorData) {

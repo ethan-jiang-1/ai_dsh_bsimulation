@@ -1,6 +1,6 @@
 {
   "name": "dsh-bizsim-pack",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "type": "module",
   "main": "./src/index.js",
   "description": "DSH-native business-plan simulation: a BP in, a governed what-if simulation, expert panel, and decision brief out.",
@@ -24,25 +24,25 @@
     "./icon": "./icon.svg"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent-instructions": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-agent-preset": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-client-ui-chat": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-persona": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-ask-user": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-bash": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-fs": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-fs-search": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-goal": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-present": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-skill": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-subagent": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-subagent-control": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-todo": ">=0.2.1-rc.5",
-    "@deepseek-ai/dsh-tool-web": ">=0.2.1-rc.5"
+    "@deepseek-ai/dsh-agent-instructions": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent-preset": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-chat": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-persona": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-ask-user": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-bash": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-fs": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-fs-search": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-goal": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-present": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-skill": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-subagent": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-subagent-control": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-todo": ">=0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-web": ">=0.2.2-rc.5"
   },
   "dsh": {
     "bundle": {
@@ -79,8 +79,8 @@
   },
   "homepage": "https://github.com/ethan-jiang-1/ai_dsh_bsimulation#readme",
   "engines": {
-    "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.5 <0.3.0"
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
   "publishConfig": {
     "access": "public"

@@ -39,7 +39,7 @@
 # token/latency telemetry (D151, UX v8). This is the ui-chat row's own Config,
 # the same layer as the locale base: the Settings row writes a user's choice to
 # the profile patch, which wins. The row's other preferences (`collapseTiming`,
-# `linkOpening`) keep their host schema defaults.
+# `foldedReplies`, `linkOpening`) keep their host schema defaults.
 - id: ui-chat
   name: '@deepseek-ai/dsh-client-ui-chat'
   config:
@@ -54,15 +54,20 @@
   config:
     enabled: false
 
-# Hide non-BizSim Web UI and developer chrome rows (25 pure UI/developer rows)
-# on startup without touching any required host engine, agent tool, or CLI path
-# (`permission`, `goal`, `goal-round-driver`, `shortcuts`, `tool-goal`,
+# Hide non-BizSim Web UI, brand canvas, host Office skills, and developer chrome
+# rows (28 rows) on startup without touching any required host engine, agent tool,
+# or CLI path (`permission`, `goal`, `goal-round-driver`, `shortcuts`, `tool-goal`,
 # `tool-skill`, `tool-todo`, `ui-deliverables`, `ui-open-in-app`,
 # `ui-sidebar-documentpreview`, `ui-user-questions`, and `ui-subagent` all stay
-# enabled). A user profile patch (`<profile>/cordis.patch.yml`) can set
-# `disabled: false` on any row to re-enable it.
-# Navigation, preset, permission, and trajectory chrome (7)
+# enabled; `fs-observation-policy` keeps DSH 0.2.2 default `disabled: true`).
+# A user profile patch (`<profile>/cordis.patch.yml`) can set `disabled: false`
+# on any row to re-enable it.
+# Navigation, preset, permission, team, brand, and trajectory chrome (9)
 - id: ui-agent-preset
+  disabled: true
+- id: ui-agent-team
+  disabled: true
+- id: ui-brand-official
   disabled: true
 - id: ui-permission
   disabled: true
@@ -87,8 +92,10 @@
   disabled: true
 - id: ui-workflow-run
   disabled: true
-# Internal skill slash-list, raw log export, and dev feedback UI chrome (4)
+# Internal skill slash-list, host Office skills, raw log export, and dev feedback chrome (5)
 - id: ui-skill
+  disabled: true
+- id: skill-office
   disabled: true
 - id: session-log-download
   disabled: true

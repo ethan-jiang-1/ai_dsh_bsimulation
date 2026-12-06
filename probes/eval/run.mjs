@@ -144,16 +144,19 @@ export async function buildRoleHostPatchYaml(role = 'lead') {
     config: { includeDefaultRoots: false, bundledSkillDir: skillsDir },
   });
 
-  // Always suppress SDK coding/office extras outside the target BizSim role preset.
+  // Always suppress SDK coding/office/schedule/team/plugin extras outside the target BizSim role preset.
   const disableAlways = [
     'skill-office',
+    'tool-office',
+    'tool-schedule',
+    'tool-plugin-manager',
+    'tool-agent-team',
     'tool-workflow',
     'workflow-ptc',
     'ptc-runtime',
     'tool-subagent',
     'tool-subagent-fork',
     'tool-subagent-control',
-    'tool-subagent-list-agents',
   ];
   for (const id of disableAlways) patchRows.push({ id, disabled: true });
 
@@ -163,21 +166,19 @@ export async function buildRoleHostPatchYaml(role = 'lead') {
     if (!allowed) patchRows.push({ id, disabled: true });
   }
 
-  const inserts = [];
+  // DSH 0.2.2 sdk-app mounts `tool-ask-user` and `present` directly; override or disable by id.
   if (byId.has('tool-ask-user')) {
-    inserts.push({
+    patchRows.push({
       id: 'tool-ask-user',
       name: '@deepseek-ai/dsh-tool-ask-user',
       config: { mode: 'timed', timeout: 8 },
     });
+  } else {
+    patchRows.push({ id: 'tool-ask-user', disabled: true });
   }
-  if (byId.has('tool-present')) {
-    inserts.push({
-      id: 'tool-present',
-      name: '@deepseek-ai/dsh-tool-present',
-    });
+  if (!byId.has('tool-present')) {
+    patchRows.push({ id: 'present', disabled: true });
   }
-  if (inserts.length > 0) patchRows.push({ insert: inserts });
 
   return yaml.dump(patchRows);
 }

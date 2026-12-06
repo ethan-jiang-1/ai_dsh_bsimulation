@@ -99,7 +99,7 @@ condition that retires it.
   feature request recorded in `_backlog/issues/`, not a distribution decision.
 - We do not ship a Desktop app, a second launcher, a second installer, or a
   second updater.
-- Distribution behavior is verified against the pinned `dsh-v0.2.1-rc.5` host (`vendor/MANIFEST.json`, including `reviewedUpgradeGuides` checked by `pnpm verify`); any adjustment to `vendor/dsh` requires an explicit, deterministic human instruction (`class: protected`) and may proceed **only** via clean upstream sync.
+- Distribution behavior is verified against the pinned `dsh-v0.2.2-rc.5` host (`vendor/MANIFEST.json`, including `reviewedUpgradeGuides` checked by `pnpm verify`); any adjustment to `vendor/dsh` requires an explicit, deterministic human instruction (`class: protected`) and may proceed **only** via clean upstream sync.
 
 ## See also
 

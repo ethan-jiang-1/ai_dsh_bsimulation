@@ -4,8 +4,8 @@
 superproject stores one gitlink (mode `160000`) at the commit recorded in
 [`MANIFEST.json`](MANIFEST.json):
 
-- tag `dsh-v0.2.1-rc.5`
-- commit `b830ec950faba0a46dda564be3e2d854afed94f1`
+- tag `dsh-v0.2.2-rc.5`
+- commit `9c2670d3bce5275e0d1610272958121af87787bb`
 - URL `https://github.com/deepseek-ai/deepseek-harness.git`
 
 ## First clone
