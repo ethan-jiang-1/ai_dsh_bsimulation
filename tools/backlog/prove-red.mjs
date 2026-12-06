@@ -113,7 +113,7 @@ export function matchesFailure(red, title) {
   if (red.kind === 'dom-replay') {
     return red.out.includes(title) || /failed|Error/i.test(red.out);
   }
-  return red.out.includes('not ok') && red.out.includes(title);
+  return (red.out.includes('not ok') || red.out.includes('✖') || /\bfail\s+[1-9]/.test(red.out)) && red.out.includes(title);
 }
 
 function linkWorktreeSupport(root, worktree, needsVendorSymlink) {
@@ -152,7 +152,7 @@ function patchPaths(patch) {
 }
 
 function firstFailure(out) {
-  return out.split('\n').find((line) => line.startsWith('not ok'))?.trim() ?? '';
+  return out.split('\n').find((line) => /^(?:not ok\b|[✖×]\s)/.test(line.trim()))?.trim() ?? '';
 }
 
 export function proveRed(root, id, { keep = false } = {}) {

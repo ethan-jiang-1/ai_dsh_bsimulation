@@ -1983,6 +1983,19 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
     assert.match(multiJson, /bsim-case-ws-pill/, 'multi-workspace card keeps workspace pill');
     assert.match(multiJson, /华东项目/);
     assert.match(multiJson, /会话未挂接/, 'unlinked abnormal card still surfaces unlinked badge');
+
+    const { caseReadiness, joinCases } = await import('../../packages/bizsim-pack/src/client/cases.mjs');
+    assert.equal(caseReadiness(tZh, true), ZH['readiness.ready']);
+    assert.equal(caseReadiness(tZh, false), ZH['readiness.not_ready']);
+    assert.equal(caseReadiness(tZh, 'ready_with_gaps'), ZH['readiness.ready_with_gaps']);
+    assert.equal(caseReadiness(tZh, ''), '—');
+    const joined = joinCases(
+      [{ workspaceId: 'w1', path: '/ws-plain', title: 'Plain' }, { workspaceId: 'w2', path: '/ws-run', title: 'Run' }],
+      [{ path: '/ws-plain', isWorkspace: false, runs: [] }, { path: '/ws-run', isWorkspace: true, runs: [row] }],
+      ['/ws-plain', '/ws-run'],
+    );
+    assert.equal(joined.notRun, 1);
+    assert.equal(joined.cases.length, 1);
   } finally {
     runtime.dispose();
   }
