@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
 type: Feature
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: AC1: packages/bizsim-pack/cordis.patch.yml + tests/contracts/dsh-bundle-composition.spec.mjs + tests/contracts/transcript-detail-default.spec.mjs (desk-native-purification); AC2: packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs + registration.mjs + ambient.mjs + tests/contracts/cockpit-client.spec.mjs (desk-orthogonal-ia-and-live-run); AC3: packages/bizsim-pack/src/client/shell.mjs + surfaces/settings.mjs + surfaces/brief.mjs + tests/contracts/cockpit-surface.spec.mjs + tests/contracts/cockpit-settings-client.spec.mjs (desk-orthogonal-ia-and-live-run); AC4: packages/bizsim-pack/src/cockpit/projection.mjs + studio.mjs + dictionaries-zh.mjs + dictionaries-en.mjs + surfaces/decision-studio.mjs + surfaces/tool-views.mjs + tests/lib/cockpit/cockpit.e2e.mjs + tests/contracts/cockpit-studio.spec.mjs + tests/contracts/cockpit-expert-onboarding.spec.mjs + tests/contracts/cockpit-client.spec.mjs; AC5: packages/bizsim-pack/src/client/surfaces/case-card.mjs + cases.mjs + process.mjs + brief.mjs + tests/contracts/cockpit-cases-client.spec.mjs + tests/contracts/cockpit-documents.spec.mjs; AC6: packages/bizsim-pack/client/client.js + pnpm test:client:whole + pnpm test:page + pnpm openspec:check + pnpm verify:fast (dist and mutant baseline settled post-archive)
 ---
 
 # Issue: UX v8 全旅程零困惑原生商业决策台：桌面二次净化、三域正交重构与商业语言收口
@@ -18,9 +22,9 @@ type: Feature
 
 ## 当前情况
 
-- [packages/bizsim-pack/cordis.patch.yml](../../packages/bizsim-pack/cordis.patch.yml) 仅配置了 `ui-chat.config.transcriptView: compact`（未设 `performanceUsage: compact`）与 7 项 `disabled: true` 插件，未覆盖上述 18 项纯 UI/开发者插件。
-- [packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs](../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs)、[registration.mjs](../../packages/bizsim-pack/src/client/registration.mjs)、[surfaces/ambient.mjs](../../packages/bizsim-pack/src/client/surfaces/ambient.mjs)、[surfaces/brief.mjs](../../packages/bizsim-pack/src/client/surfaces/brief.mjs)、[surfaces/settings.mjs](../../packages/bizsim-pack/src/client/surfaces/settings.mjs) 与 [shell.mjs](../../packages/bizsim-pack/src/client/shell.mjs) 存在三 Tab + 幽灵 `decision` 分支、同槽叠罗汉、双交付卡、冷态 `not_ready`、`order: 40` Guide 卡片与残余工程 UI。
-- [packages/bizsim-pack/src/client/dictionaries-zh.mjs](../../packages/bizsim-pack/src/client/dictionaries-zh.mjs)、[dictionaries-en.mjs](../../packages/bizsim-pack/src/client/dictionaries-en.mjs)、[surfaces/case-card.mjs](../../packages/bizsim-pack/src/client/surfaces/case-card.mjs)、[surfaces/process.mjs](../../packages/bizsim-pack/src/client/surfaces/process.mjs)、[surfaces/decision-studio.mjs](../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs)、[surfaces/tool-views.mjs](../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs)、[surfaces/viewer-lock.mjs](../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs) 及 [packages/bizsim-pack/src/cockpit/](../../packages/bizsim-pack/src/cockpit/) 存在 14 处词表/标签工程泄露、9 要素案件卡堆叠、Process/Brief 重复区与只读双横幅。
+- [packages/bizsim-pack/cordis.patch.yml](../../../packages/bizsim-pack/cordis.patch.yml) 仅配置了 `ui-chat.config.transcriptView: compact`（未设 `performanceUsage: compact`）与 7 项 `disabled: true` 插件，未覆盖上述 18 项纯 UI/开发者插件。
+- [packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs](../../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs)、[registration.mjs](../../../packages/bizsim-pack/src/client/registration.mjs)、[surfaces/ambient.mjs](../../../packages/bizsim-pack/src/client/surfaces/ambient.mjs)、[surfaces/brief.mjs](../../../packages/bizsim-pack/src/client/surfaces/brief.mjs)、[surfaces/settings.mjs](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs) 与 [shell.mjs](../../../packages/bizsim-pack/src/client/shell.mjs) 存在三 Tab + 幽灵 `decision` 分支、同槽叠罗汉、双交付卡、冷态 `not_ready`、`order: 40` Guide 卡片与残余工程 UI。
+- [packages/bizsim-pack/src/client/dictionaries-zh.mjs](../../../packages/bizsim-pack/src/client/dictionaries-zh.mjs)、[dictionaries-en.mjs](../../../packages/bizsim-pack/src/client/dictionaries-en.mjs)、[surfaces/case-card.mjs](../../../packages/bizsim-pack/src/client/surfaces/case-card.mjs)、[surfaces/process.mjs](../../../packages/bizsim-pack/src/client/surfaces/process.mjs)、[surfaces/decision-studio.mjs](../../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs)、[surfaces/tool-views.mjs](../../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs)、[surfaces/viewer-lock.mjs](../../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs) 及 [packages/bizsim-pack/src/cockpit/](../../../packages/bizsim-pack/src/cockpit/) 存在 14 处词表/标签工程泄露、9 要素案件卡堆叠、Process/Brief 重复区与只读双横幅。
 
 ## 未决问题
 
@@ -36,7 +40,7 @@ type: Feature
 
 ## 方案与取舍
 
-已逐项核对 `openspec/rejected/`（`platform.md` / `cockpit.md`）与 [openspec/triggers.md](../../openspec/triggers.md)：
+已逐项核对 `openspec/rejected/`（`platform.md` / `cockpit.md`）与 [openspec/triggers.md](../../../openspec/triggers.md)：
 
 - **严守 `R-001`**：`vendor/dsh/` 绝对只读；5 项上游硬边界（`permission` 菜单末尾行、Hero 内联 `WorkspaceChip`、空态原装输入框 placeholder、`模型 ▾` 二级菜单内思考力度项、设置页 5 条系统通用项）诚实保留，不 patch 宿主。
 - **商业推演引擎与个人助理的本质边界**：仅禁用浏览器 UI 插件 `ui-goal` / `ui-skill` / `ui-shortcuts` / `ui-sidebar-files`，**严格保留** `tool-goal` / `goal` / `goal-round-driver`（多阶段推演推进引擎）、`tool-skill`（7 份内置方法论 skill）、`tool-todo`（过程追踪）、`permission`（`pinInitialPermission` 持久化边界）、`shortcuts`（`Cmd+Shift+J` 快捷键运行时）、`ui-deliverables`、`ui-open-in-app`、`ui-sidebar-documentpreview`、`ui-user-questions`、`ui-subagent`。不抄袭个人助理“快答/深想”按钮，保留商业方法论节奏并仅用 CSS 隐藏模型按钮外显 `.triggerEffort` 后缀。
@@ -66,4 +70,4 @@ type: Feature
 
 - change: `desk-native-purification` (archived 2026-12-06)
 - change: `desk-orthogonal-ia-and-live-run` (archived 2026-12-06)
-- change: `desk-commercial-language-and-closures` (proposed)
+- change: `desk-commercial-language-and-closures` (archived 2026-12-06)

@@ -59,10 +59,11 @@
 | [bizsim-harness-gap/](bizsim-harness-gap/README.md) · Research program: BizSim-on-DSH vs the old Harness | 旧 Harness 的能力图谱与 BizSim-on-DSH 的差距在哪，按什么顺序补？ | 6 份 | [00-index](../../../docs/00-index.md) | 2026-10-23 |
 | [2026-11-13-test-asset-fence/](2026-11-13-test-asset-fence/README.md) · 测试资产围栏 — 成本分级、真入口与 e2e 政策 | 测试资产该更新/补充/淘汰什么，才能让缺陷主要在快的单元与集成层被抓住？ | 2 份 | [test-hermetic-home](../bugs/BUG-049-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md) | 2026-11-13 |
 
-## Cockpit 与管理者面（18）
+## Cockpit 与管理者面（19）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-12-06-zero-confusion-decision-desk-ux-v8/](2026-12-06-zero-confusion-decision-desk-ux-v8/README.md) · UX v8 全旅程零困惑原生商业决策台 | 在 UX v7 完成零阻力首屏入口之后，BizSim 在推演全生命周期与全桌面如何实现 UX v8 零困惑原生商业决策台？ | 1 份 + `ux/`（`index.html`, `ux-v8.css`） | [ux-v8-zero-confusion-decision-desk](../issues/2026-12-06-ux-v8-zero-confusion-decision-desk.md)（已结） | 2026-12-06 |
 | [2026-12-06-entry-ux-and-zero-workspace-friction/](2026-12-06-entry-ux-and-zero-workspace-friction/README.md) · 面向没有工作区/预设/权限概念商业用户的极致入口 UX（UX v7 方案 A）与去工作区摩擦 | 面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，BizSim 当前入口体验存在哪些结构性摩擦，如何将首屏打磨至 UX v7 方案 A？ | 1 份 + `ux/`（`index.html`, `dsh-shell.css`） | [entry-ux-and-zero-workspace-friction](../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)（已结） | 2026-12-06 |
 | [2026-12-03-guided-intake-ux/](2026-12-03-guided-intake-ux/README.md) · 面向管理者的商业推演幕僚接待台（Guided Intake UX）与多格式材料安全入库转换 | 如何在 DSH 空白会话与启动入口清晰传达 BizSim 的商业材料输入契约（Word/PDF/PPT/MD/TXT 与多文件资料文件夹），通过 100% DSH 原生槽位与安全入库转换引导管理者无痛启动？ | 1 份 + `ux/`（5 方案原型，Final Variant E） | [executive-concierge-guided-intake](../issues/2026-12-04-executive-concierge-guided-intake.md)（已结） | 2026-12-04 |
 | [2026-11-28-bizsim-decision-workbench-ux/](2026-11-28-bizsim-decision-workbench-ux/README.md) · BizSim 决策工作台 UX/UI 深度调研与 DSH 原生能力实验 | 如何跳出侧栏只读工程表单，充分利用 DSH 103 槽位与高阶原生原语，把 BizSim 演进为可视化、可溯源、可试算、且在多代理推演期现场可见的商业决策工作台？ | 3 份 + 交互原型 | [bizsim-decision-studio-and-native-ux](../issues/2026-11-28-bizsim-decision-studio-and-native-ux.md)（已结） | 2026-12-02 |
