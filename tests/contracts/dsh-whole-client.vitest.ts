@@ -2122,7 +2122,11 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
             onImportFolder: () => {},
           }),
         );
-        await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-v7-cards')), 2000, 'quickstart cards render');
+        await waitForCondition(
+          () => Boolean(mountEl.querySelector('.bsim-v7-cards')) && (mountEl.textContent ?? '').includes(t('intake.title')),
+          2000,
+          'quickstart cards render in active locale',
+        );
         const txt = mountEl.textContent ?? '';
         expect(txt).toContain(t('intake.singleHint'));
         const firstCardTitle = mountEl.querySelector('.bsim-v7-card--primary .bsim-v7-card-title')?.textContent ?? '';
