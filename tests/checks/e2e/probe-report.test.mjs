@@ -57,8 +57,8 @@ test('dsh-page opens a live session instead of the dead fixture session', () => 
   assert.doesNotMatch(source, /'--session', SESSION_TITLE/, 'the dead fixture session must not be the one opened');
   assert.match(
     source,
-    /'--expect', 'FINAL'/,
-    'the expectation must be a locale-stable identifier inside the brief, not translated copy',
+    /'--expect', '完整决策简报\|Full Decision Brief\|FINAL'/,
+    'the expectation must match the bilingual Full Decision Brief action across zh and en',
   );
 });
 
