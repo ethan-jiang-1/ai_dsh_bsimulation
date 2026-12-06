@@ -10,10 +10,10 @@ review_note: 已完成 vendor/dsh 与 bizsim-pack 全源码核验（含 ui-setti
 # entry-ux-and-zero-workspace-friction：面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，BizSim 当前入口体验存在哪些结构性摩擦？在不改 vendor/dsh 且遵守既有护栏的前提下，如何把首屏打磨到接近极致，又有哪些能力应沉淀为 DSH 上游诉求？
 
 > 问题：面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，BizSim 当前入口体验存在哪些结构性摩擦？在不改 vendor/dsh 且遵守既有护栏的前提下，如何把首屏打磨到接近极致，又有哪些能力应沉淀为 DSH 上游诉求？
-> 消费者：用户调研委托（2026-12-06；继 [single-role-preset-surface](../../_archive/research/2026-12-06-single-role-preset-surface/README.md) 后，对 BizSim 全入口首屏与去工作区化做极致 UI/UX 审计）
+> 消费者：用户调研委托（2026-12-06；继 [single-role-preset-surface](../2026-12-06-single-role-preset-surface/README.md) 后，对 BizSim 全入口首屏与去工作区化做极致 UI/UX 审计）
 > 产出的卡：[2026-12-06-entry-ux-and-zero-workspace-friction](../../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)
 > 结论：已定性（紧随 Issue 1 串联产出 Issue 2，拆分为 2 个 `contract` 变更：① `entry-de-ide-and-managed-workspace`（`platform/host-boundary` + `platform/deployment`）：禁用 `ui-permission`、设 `ui-settings: { enabled: false }` 隐代码 Diff 且保留 `ui-open-in-app`、`workspace.setTitle('BizSim')`（带重名守卫）消除 `default-bsim-workspace` 裸串、通用 `default-workspace` 改去黑话一键切换；② `entry-concierge-polish`（`cockpit/ui`）：抽离 `syncSettingsLocale` 为无 UI 副作用、空白态隐藏 `SettingsEntry` 与重复文件夹按钮、在 `conversation.input.dock` 与 `conversation.hero.options` 落地 **UX v7 方案 A（幕僚三路微卡 + 右对齐历史案件/节奏入口 + `inputActions.submit()` 一键示例直跑）** 并按 0 案隐藏简报断链、重塑 `Cases` 空态去工作区化，按 10 状态 UX 矩阵与 `ux/index.html` 原型验收；Tier 3 的 4 项宿主底座能力留待 DSH 上游演进）
-> 归档：—
+> 归档：2026-12-06
 
 ## 材料
 

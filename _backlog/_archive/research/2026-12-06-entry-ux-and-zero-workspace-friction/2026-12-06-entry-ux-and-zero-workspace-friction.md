@@ -5,7 +5,7 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 # BizSim 全入口极致体验审计：去工作区化、去 IDE 异物与零阻力首屏（Research 2）
 
-> 基线：`vendor/dsh` 钉住 `dsh-v0.2.1-rc.5`（commit `b830ec95`）；`packages/bizsim-pack` 版本 `0.5.6`；前序调研：[guided-intake-ux](../../_archive/research/2026-12-03-guided-intake-ux/README.md)（解决「能传什么格式 + inbox 安全入库」）、[single-role-preset-surface](../../_archive/research/2026-12-06-single-role-preset-surface/README.md)（Research 1：解决「默认 Lead + 消除角色选择」）。
+> 基线：`vendor/dsh` 钉住 `dsh-v0.2.1-rc.5`（commit `b830ec95`）；`packages/bizsim-pack` 版本 `0.5.6`；前序调研：[guided-intake-ux](../2026-12-03-guided-intake-ux/README.md)（解决「能传什么格式 + inbox 安全入库」）、[single-role-preset-surface](../2026-12-06-single-role-preset-surface/README.md)（Research 1：解决「默认 Lead + 消除角色选择」）。
 
 ---
 
@@ -27,11 +27,11 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 ## 1. 总体诊断：为什么当前入口只有 ~60 分，而非「极致用户体验」
 
-前序 [guided-intake-ux](../../_archive/research/2026-12-03-guided-intake-ux/README.md) 解决了文档格式边界与安全转换，Research 1 解决了「不要让用户选角色」。但站在**从来没用过 IDE、不懂什么叫「工作区 / 写入权限 / 斜杠指令」的普通商业管理者 / 创业者**视角，把今天实际渲染出的首屏逐像素拆解后，会发现它本质上仍是**「穿了一件商业外套的开发者 IDE」**。
+前序 [guided-intake-ux](../2026-12-03-guided-intake-ux/README.md) 解决了文档格式边界与安全转换，Research 1 解决了「不要让用户选角色」。但站在**从来没用过 IDE、不懂什么叫「工作区 / 写入权限 / 斜杠指令」的普通商业管理者 / 创业者**视角，把今天实际渲染出的首屏逐像素拆解后，会发现它本质上仍是**「穿了一件商业外套的开发者 IDE」**。
 
 ### 1.1 今日真实首屏解剖图（源码实证）
 
-结合 [ConversationContent.tsx](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L110-L170)、[InputBar.tsx](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx#L439-L518)、[registration.mjs](../../../packages/bizsim-pack/src/client/registration.mjs#L219-L326)、[quickstart.mjs](../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L248-L308)：
+结合 [ConversationContent.tsx](../../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L110-L170)、[InputBar.tsx](../../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx#L439-L518)、[registration.mjs](../../../../packages/bizsim-pack/src/client/registration.mjs#L219-L326)、[quickstart.mjs](../../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L248-L308)：
 
 ```text
 ┌───────────────────────────┬─────────────────────────────────────────────────────────────┐
@@ -67,47 +67,47 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 ### 摩擦 1（最高痛点）：「工作区（Workspace）」概念泄露与双目录选择器混淆
 
 1. **裸露工程师 kebab-case 目录名**：
-   - [default-workspace.mjs](../../../packages/bizsim-pack/src/host/default-workspace.mjs#L20) 把默认空间建在 `<Documents>/deepseek-harness/default-bsim-workspace`。
-   - DSH 自己的 `default-workspace` 因为写入了固定标识，客户端靠 [default-workspace.ts](../../../vendor/dsh/packages/api/workspace-controller/src/default-workspace.ts#L28-L29)（`workspaceDisplayTitle`）自动翻译为「默认工作区 / Default workspace」。
-   - 但 BizSim 从未调用 DSH 公开的 [workspace.setTitle(...)](../../../vendor/dsh/packages/workspace/workspace/src/entity.ts#L106) 方法，导致 **`default-bsim-workspace` 这串纯英文斜杠代码字符串直接暴露在首页芯片、左侧栏、Cases 胶囊与提示按钮上**（[dictionaries-zh-intake.mjs](../../../packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs#L21) `一键切换至 {name}`）。
+   - [default-workspace.mjs](../../../../packages/bizsim-pack/src/host/default-workspace.mjs#L20) 把默认空间建在 `<Documents>/deepseek-harness/default-bsim-workspace`。
+   - DSH 自己的 `default-workspace` 因为写入了固定标识，客户端靠 [default-workspace.ts](../../../../vendor/dsh/packages/api/workspace-controller/src/default-workspace.ts#L28-L29)（`workspaceDisplayTitle`）自动翻译为「默认工作区 / Default workspace」。
+   - 但 BizSim 从未调用 DSH 公开的 [workspace.setTitle(...)](../../../../vendor/dsh/packages/workspace/workspace/src/entity.ts#L106) 方法，导致 **`default-bsim-workspace` 这串纯英文斜杠代码字符串直接暴露在首页芯片、左侧栏、Cases 胶囊与提示按钮上**（[dictionaries-zh-intake.mjs](../../../../packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs#L21) `一键切换至 {name}`）。
 2. **两个「选文件夹」让用户彻底分不清「存放地」和「资料源」**：
    - Hero 行的 `[📂 default-bsim-workspace ▾]` 菜单里是「添加工作区…」（打开系统目录选择器，用来选*未来所有运行结果的存放项目目录*）；
    - 下方仅隔几十像素就是 `[📂 导入资料文件夹]`（也打开系统目录选择器，用来选*本次商业计划书资料夹*）。
    - 普通用户根本理解不了「为什么我为了分析一个项目，要先选一个叫工作区的文件夹，再选一个叫资料文件夹的文件夹」——极易误把 BP 文件夹直接选成 Workspace（污染资料夹生出 `runs/`），或把 `runs/` 选成 Workspace 触发 `run-set-as-workspace` 报错。
 3. **老 DSH 用户的「双默认夹死结」**：
-   - 为了遵守 [R-009](../../../openspec/rejected/platform.md#r-009)（不劫持非空 DSH home 的默认工作区），[bootstrapDefaultWorkspace](../../../packages/bizsim-pack/src/host/default-workspace.mjs#L329-L354) 在检测到已有历史时直接跳过注册 `default-bsim-workspace`。
+   - 为了遵守 [R-009](../../../../openspec/rejected/platform.md#r-009)（不劫持非空 DSH home 的默认工作区），[bootstrapDefaultWorkspace](../../../../packages/bizsim-pack/src/host/default-workspace.mjs#L329-L354) 在检测到已有历史时直接跳过注册 `default-bsim-workspace`。
    - 结果：任何之前跑过一次通用 DSH（或做过开发测试）的用户，打开 `dsh --profile bizsim` 会直接落入通用 `default-workspace`，**首屏第一眼就吃一条黄色警告横幅**（`当前位于系统默认目录，切换到专属商业推演工作区后即可安全导入资料并保存案件`）。
 4. **Cases 空态强化目录焦虑**：
-   - [dictionaries-zh.mjs](../../../packages/bizsim-pack/src/client/dictionaries-zh.mjs#L116-L120) 首句写 `"还没有案件工作区"` + `"选择一个已存在的项目文件夹"`，把用户推进文件管理器，而不是先让他们把第一个商业问题跑起来。
+   - [dictionaries-zh.mjs](../../../../packages/bizsim-pack/src/client/dictionaries-zh.mjs#L116-L120) 首句写 `"还没有案件工作区"` + `"选择一个已存在的项目文件夹"`，把用户推进文件管理器，而不是先让他们把第一个商业问题跑起来。
 
 ### 摩擦 2（与 Research 1 联动）：Hero 第一行挤满开发者控制台芯片
 
-- [ConversationContent.tsx](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L110-L135) 在标题与输入区之间固定放置了 `heroWorkspaceRow`（工作区芯片 + 预设芯片）。
+- [ConversationContent.tsx](../../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L110-L135) 在标题与输入区之间固定放置了 `heroWorkspaceRow`（工作区芯片 + 预设芯片）。
 - Research 1（禁用 `ui-agent-preset` + 默认 `lead`）将彻底清空右侧的预设芯片；剩下左侧的 `WorkspaceChip` 如果仍显示 `default-bsim-workspace` 且占据视觉 C 位，就会成为首屏最刺眼的唯一工程异物。
 
 ### 摩擦 3：输入框内残留 3 个「写代码 IDE」异物
 
-1. **编程导向占位符**：[vendor/dsh/packages/client/ui-conversation/src/client/locales.ts](../../../vendor/dsh/packages/client/ui-conversation/src/client/locales.ts#L23) 硬编码了 `placeholder.hero: '描述你想要构建的内容, / 调用指令, @ 文件或对话'`（英文 `'Describe what you want to build, / commands, @ files or sessions'`）。商业用户在商业推演台里看到「构建内容」「`/` 调用指令」，心智会瞬间被拉回写代码工具。
+1. **编程导向占位符**：[vendor/dsh/packages/client/ui-conversation/src/client/locales.ts](../../../../vendor/dsh/packages/client/ui-conversation/src/client/locales.ts#L23) 硬编码了 `placeholder.hero: '描述你想要构建的内容, / 调用指令, @ 文件或对话'`（英文 `'Describe what you want to build, / commands, @ files or sessions'`）。商业用户在商业推演台里看到「构建内容」「`/` 调用指令」，心智会瞬间被拉回写代码工具。
 2. **危险且无意义的沙盒权限下拉（`ui-permission`）**：
-   - [vendor/dsh/packages/bundle/web-app/cordis.patch.yml](../../../vendor/dsh/packages/bundle/web-app/cordis.patch.yml#L418) 默认挂载了 `@deepseek-ai/dsh-client-ui-permission-presets`，在输入框左下角渲染 `[🛡 工作区写入 ▾]`（[InputBar.tsx](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx#L464)），点开是 `只读 / 工作区写入 / 完全访问 / Auto review`（[PermissionSelect.tsx](../../../vendor/dsh/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx#L28-L51)）。
-   - 经查 [ui-permission-presets/src/index.ts](../../../vendor/dsh/packages/client/ui-permission-presets/src/index.ts#L9)，其 Node 半 `apply()` 是**空函数**，不提供任何 Host 服务。对商业用户而言，「只读」会直接导致 `bsim init` 无法写运行目录、「完全访问」弹窗的风险警告更是莫名其妙的恐吓。
+   - [vendor/dsh/packages/bundle/web-app/cordis.patch.yml](../../../../vendor/dsh/packages/bundle/web-app/cordis.patch.yml#L418) 默认挂载了 `@deepseek-ai/dsh-client-ui-permission-presets`，在输入框左下角渲染 `[🛡 工作区写入 ▾]`（[InputBar.tsx](../../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx#L464)），点开是 `只读 / 工作区写入 / 完全访问 / Auto review`（[PermissionSelect.tsx](../../../../vendor/dsh/packages/client/ui-permission-presets/src/client/PermissionSelect.tsx#L28-L51)）。
+   - 经查 [ui-permission-presets/src/index.ts](../../../../vendor/dsh/packages/client/ui-permission-presets/src/index.ts#L9)，其 Node 半 `apply()` 是**空函数**，不提供任何 Host 服务。对商业用户而言，「只读」会直接导致 `bsim init` 无法写运行目录、「完全访问」弹窗的风险警告更是莫名其妙的恐吓。
 3. **左下角工具栏拥挤不堪（5 个控件挤在一起）**：
    - 左下角依次排着：`[+]` · `[🛡 工作区写入 ▾]` · `[📂 资料文件夹]` · `[推演设置 · 自动]` `[▾]`。
-   - 其中 [SettingsEntry](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L322) 在首屏空白态**不仅占用了两个按钮位（主按钮 + 小箭头），还承担着把浏览器语言同步写入 `runs/_run-settings.json` 的隐性副作用**（L241 注释明确写着：`Mounting this entry is what hands the interface locale to H0`）。绝大多数新用户在还没放进 BP 前根本不懂「快速/深入/慢速」有何区别，H0 本身就会确认推演深度。
+   - 其中 [SettingsEntry](../../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L322) 在首屏空白态**不仅占用了两个按钮位（主按钮 + 小箭头），还承担着把浏览器语言同步写入 `runs/_run-settings.json` 的隐性副作用**（L241 注释明确写着：`Mounting this entry is what hands the interface locale to H0`）。绝大多数新用户在还没放进 BP 前根本不懂「快速/深入/慢速」有何区别，H0 本身就会确认推演深度。
 
 ### 摩擦 4：「双盒套盒 + 重复按钮 + 说明书墙」（`QuickstartDock` 视觉过载）
 
 1. **同一按钮在 16px 间距内出现两次**：
-   - [QuickstartDock](../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L261-L275) 内嵌了一个 `[📂 导入资料文件夹]` 按钮；
-   - 紧挨着下方的 `InputBar` 左下角，[ImportFolderEntry](../../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs#L360-L377) 又渲染了一个 `[📂 资料文件夹]` 按钮！两套入口垂直对齐叠在一起，用户不知道该点哪一个。
+   - [QuickstartDock](../../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L261-L275) 内嵌了一个 `[📂 导入资料文件夹]` 按钮；
+   - 紧挨着下方的 `InputBar` 左下角，[ImportFolderEntry](../../../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs#L360-L377) 又渲染了一个 `[📂 资料文件夹]` 按钮！两套入口垂直对齐叠在一起，用户不知道该点哪一个。
 2. **用「说明书 prose」掩盖 `+` 上传入口难发现**：
-   - 因为 DSH 原生 `+` 按钮点开是 `/` 斜杠指令菜单而非文件选择器，[dictionaries-zh-intake.mjs](../../../packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs#L7) 只好写了一整句使用说明书：`一份计划书（Word / PDF / PPT / MD / TXT）：直接拖入输入框，或点左下角 + 选文件`。阅读成本高，不像现代消费级/专业级产品，更像软件说明书。
+   - 因为 DSH 原生 `+` 按钮点开是 `/` 斜杠指令菜单而非文件选择器，[dictionaries-zh-intake.mjs](../../../../packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs#L7) 只好写了一整句使用说明书：`一份计划书（Word / PDF / PPT / MD / TXT）：直接拖入输入框，或点左下角 + 选文件`。阅读成本高，不像现代消费级/专业级产品，更像软件说明书。
 3. **双层边框叠床架屋**：`bsim-intake-strip`（带 0.5px 边框和背景色）压在同样带描边阴影的 `InputBar` 上方，视觉重心被撕成两半。
 
 ### 摩擦 5：新用户点击「看一份成品简报」直接撞上「空页面」断链
 
-- [QuickstartDock](../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L300-L307) 为零经验新用户提供 `[看一份成品简报]`（`intake.action.sampleBrief`），[registration.mjs](../../../packages/bizsim-pack/src/client/registration.mjs#L45-L48) 把它绑定到 `openCasesHub`（切换到左侧 `案件` 主面板）。
-- 然而对于**首次使用的用户（0 个案件）**，点开后看到的不是「成品简报」，而是 [cases.mjs](../../../packages/bizsim-pack/src/client/surfaces/cases.mjs#L210-L264) 的空态：**「还没有案件工作区」+「选择项目目录」**！
+- [QuickstartDock](../../../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs#L300-L307) 为零经验新用户提供 `[看一份成品简报]`（`intake.action.sampleBrief`），[registration.mjs](../../../../packages/bizsim-pack/src/client/registration.mjs#L45-L48) 把它绑定到 `openCasesHub`（切换到左侧 `案件` 主面板）。
+- 然而对于**首次使用的用户（0 个案件）**，点开后看到的不是「成品简报」，而是 [cases.mjs](../../../../packages/bizsim-pack/src/client/surfaces/cases.mjs#L210-L264) 的空态：**「还没有案件工作区」+「选择项目目录」**！
 - 在用户最想通过成品建立信心的那一刻，给一个空洞的报错式空态页，是典型的信任断链。
 
 ### 摩擦 6：左侧栏「案件 vs 工作区/会话」双轨心智分裂
@@ -119,19 +119,19 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 ## 3. 三层可行性矩阵：零改 `vendor/dsh` 能做到 90 分，最后 10 分归上游
 
-严格遵守 [R-001](../../../openspec/rejected/platform.md#r-001)（`vendor/dsh` 绝对只读）、[R-038](../../../openspec/rejected/cockpit.md#r-038)（不接管 `conversation.composer` overlay、不造影子 What-If 弹窗）、[R-039](../../../openspec/rejected/cockpit.md#r-039)（不造独立新建表单）、[R-040](../../../openspec/rejected/cockpit.md#r-040)（禁止 `createPortal`/`MutationObserver` 黑魔法），将所有优化清晰分为三层：
+严格遵守 [R-001](../../../../openspec/rejected/platform.md#r-001)（`vendor/dsh` 绝对只读）、[R-038](../../../../openspec/rejected/cockpit.md#r-038)（不接管 `conversation.composer` overlay、不造影子 What-If 弹窗）、[R-039](../../../../openspec/rejected/cockpit.md#r-039)（不造独立新建表单）、[R-040](../../../../openspec/rejected/cockpit.md#r-040)（禁止 `createPortal`/`MutationObserver` 黑魔法），将所有优化清晰分为三层：
 
 | 层次 | 优化项 | 技术机制（真源码实证） | 护栏与风险 | 体验收益 |
 |---|---|---|---|---|
 | **Tier 1：零改 `vendor/dsh` 立刻可做** | **1A. 隐藏 `ui-permission`（`工作区写入 ▾`）** | `packages/bizsim-pack/cordis.patch.yml` 增加 `- id: ui-permission` + `disabled: true`（`ui-permission-presets/src/index.ts` 为空壳，Host 沙盒策略完全照旧；用户可用 profile patch `disabled: false` 恢复） | 无冲突；对齐 `platform/deployment` 的非业务 chrome 隐藏条款 | 消除首屏最大开发者威胁词 |
 | **Tier 1** | **1B. 赋予默认空间人类名称（`BizSim`，含重名守卫）** | `src/host/default-workspace.mjs` 在首次创建/bootstrap 默认工作区后调用公开接口 `workspace.setTitle('BizSim')`（`vendor/dsh/packages/workspace/workspace/src/entity.ts#L106`）；因 `workspace-controller/src/commands.ts#L78-L87` 强制工作区标题唯一，写入前必须检查同 `$DSH_HOME` 下是否已存在标题为 `'BizSim'` 的工作区以避免冲突报错。磁盘目录保持 `default-bsim-workspace` 不变 | `ensureDefaultBsimWorkspace` 返回 `title` 与 `path` 须分清；不破坏 `assertWorkspace` | 彻底消灭首屏和侧栏里的英文斜杠目录名 |
 | **Tier 1** | **1C. 重构 `QuickstartDock`：消重、消框、去说明书墙** | ① 移除 `QuickstartDock` 与 `ImportFolderEntry` 重复的「文件夹」按钮（**空白态仅保留一处，已发送/收起后再暴露工具栏入口**）；② 用无外框、极简的三路卡片/药丸替换 45 字说明书墙（`拖放计划书或导入文件夹` / `只有想法，3 问起草` / `跑一个 1 分钟咖啡店示例`） | 保持 `conversation.input.dock` 与 `conversation.input.left` 官方槽位 | 减少 ~40% 首屏视觉噪点，消除双按钮错愕 |
-| **Tier 1** | **1D. 抽离语言同步副作用 + 空白首屏收敛 `推演设置`** | 将 `useRunSettings(workspace, locale)` 的 `syncSettingsLocale` 从 [SettingsEntry](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 抽离至 [enhancements.mjs](../../../packages/bizsim-pack/src/client/enhancements.mjs) 作为无 UI 副作用运行；空白首屏下不再在输入框左下角常驻沉重的 `[推演设置 · 自动] [▾]` 拆分按钮（保留 `/pace` 命令与右侧栏 Cockpit「推演设置」页） | **关键约束**：必须确保 H0 语言在用户不点开按钮时依然 100% 写入 `runs/_run-settings.json`（`cockpit-settings-client.spec.mjs` 守门） | 左下角从 **5 个控件骤减到 1–2 个** |
+| **Tier 1** | **1D. 抽离语言同步副作用 + 空白首屏收敛 `推演设置`** | 将 `useRunSettings(workspace, locale)` 的 `syncSettingsLocale` 从 [SettingsEntry](../../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 抽离至 [enhancements.mjs](../../../../packages/bizsim-pack/src/client/enhancements.mjs) 作为无 UI 副作用运行；空白首屏下不再在输入框左下角常驻沉重的 `[推演设置 · 自动] [▾]` 拆分按钮（保留 `/pace` 命令与右侧栏 Cockpit「推演设置」页） | **关键约束**：必须确保 H0 语言在用户不点开按钮时依然 100% 写入 `runs/_run-settings.json`（`cockpit-settings-client.spec.mjs` 守门） | 左下角从 **5 个控件骤减到 1–2 个** |
 | **Tier 1** | **1E. 修复零案件「看一份成品简报」断链** | 当 `cases.length === 0` 时不在 `QuickstartDock` 展示指向空页面的「看一份成品简报」（改由「跑一个示例项目」直接启动完整闭环，或仅在已有至少 1 个案件时展示「查看已有案件简报」） | 严守 `R-038`（不自造静态影子 Brief/What-If 弹窗） | 零案件点击死链 **1 → 0** |
 | **Tier 1** | **1F. 重塑 `Cases` 空态去工作区化** | 修改 `dictionaries-{zh,en}.mjs` 与 `cases.mjs`：空态标题改为「还没有商业推演案件」，主按钮改为「开启第一次商业推演」（直接拉起 `default-bsim-workspace` 或 `startNewLeadSimulation`），把「选择本地项目目录」收进次级/高级折叠链接 | 保留 `R-039` 单一新建入口，不建独立表单 | 消除「还没建案件工作区」的专业术语劝退 |
 | **Tier 1** | **1G. 关闭代码工作视图（`ui-settings`）并显式保留 `ui-open-in-app`** | `cordis.patch.yml` 对 `@deepseek-ai/dsh-ui-settings` 设 `enabled: false`（`vendor/dsh/packages/client/ui-settings/src/index.ts` `Config` 仅含 `['enabled']` volatile 字段，在 `Deliverables.tsx#L75-L87` 直接控制 `showCodeDiff`——关闭后隐藏工具调用代码 Diff 卡片，但 100% 保留 `FINAL.md` 等 `matched.presented` 交付卡，与 `ui-settings-account/src/client/onboarding-state.ts#L123` `developerTools: false` 对齐）；同时**严禁禁用 `ui-open-in-app`**（`ui-open-in-app/src/client/index.ts#L117-L134` 为商业用户提供在 Finder/Excel/Word 中打开交付件的能力） | 必须核对 `ui-settings` `Config` 仅配置允许字段 `enabled` | 隐藏开发者代码 Diff 噪音，同时保留商业文件一键外开 |
 | **Tier 2：护栏权衡选项** | **2A. 老 DSH 用户落在 `default-workspace` 的无感/温和过渡** | **选项 A（稳妥，零冲突 `R-009`）**：保留黄色引导条，但彻底重写文案，不提「系统默认目录 / `default-bsim-workspace`」，改说「当前为临时实验空间 · 点击开启专属推演空间」；<br>**选项 B（极致无感，需评估 `R-009`）**：仅当 `bizsim` profile 打开的是一个**空白且未发任何消息的 `default-workspace` 会话**时，客户端自动触发 `useDefaultBsimWorkspace` 创建并切换（绝不改动全局 `~/.dsh` 注册表默认设置） | `R-009` 禁止在 Host boot 阶段劫持已有 home 默认工作区；选项 B 属于仅针对空白会话的客户端自动导向，需测试确认不会在多 profile 切换时引起闪跳 | 让老 DSH 用户装完 BizSim 也能零点击开跑 |
-| **Tier 2** | **2B. Hero `WorkspaceChip` 能否用 CSS 隐藏？** | [ConversationContent.tsx](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L112) 硬编码 `<WorkspaceChip>`（无 slot）。CSS 强行 `display: none` 属于脆弱样式 Hack，且当遇到 `dsh-default-workspace` 切换失败或用户想跨项目切目录时会导致**完全失去切换入口** | **明确不推荐 CSS 隐藏**——先靠 1B 赋予人类名称，长期靠 Tier 3 上游配置化收起 | 避免因过度隐藏导致不可恢复的死胡同 |
+| **Tier 2** | **2B. Hero `WorkspaceChip` 能否用 CSS 隐藏？** | [ConversationContent.tsx](../../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx#L112) 硬编码 `<WorkspaceChip>`（无 slot）。CSS 强行 `display: none` 属于脆弱样式 Hack，且当遇到 `dsh-default-workspace` 切换失败或用户想跨项目切目录时会导致**完全失去切换入口** | **明确不推荐 CSS 隐藏**——先靠 1B 赋予人类名称，长期靠 Tier 3 上游配置化收起 | 避免因过度隐藏导致不可恢复的死胡同 |
 | **Tier 3：上游 DSH 诉求（90→100 分）** | **3A–3D. 4 项宿主底座能力** | ① `conversation.hero.placeholder` 定制权（替换「描述你想要构建的内容, / 调用指令」）；<br>② `ui-workspace` / `ui-conversation` 托管单工作区模式（实证 `ui-workspace/src/client/stores.ts#L82-L91` 目前无 Cordis `Config` 且在 `dsh.workspace.view.v5` 硬编码 `groupBy: 'workspace'`；需上游支持 `workspaceMode: 'managed-default'` 以隐去 Hero `WorkspaceChip` 并默认 `groupBy: 'flat'`）；<br>③ 公开 `inputActions.pickFiles()`（一键直达系统选文件，告别 `+ → /file`）；<br>④ Research 1 的 `agent-preset` `visibility` 与单角色自动折叠 | 零 Hack 遵守 `R-001`；作为上游 feature request 沉淀 | 首屏实现 100% 原生消费级产品质感 |
 
 ---
@@ -216,8 +216,8 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 ## 7. 风险、既有测试与护栏核对
 
 - **双语契约（`CHARTER.md` §10）**：所有文案调整同步更新 `dictionaries-zh*.mjs` 与 `dictionaries-en*.mjs`，确保 `cockpit-client.spec.mjs` 键集一致且无字典外 CJK 字面量。
-- **隐藏 `SettingsEntry` 时的语言同步风险**：当前 [settings.mjs](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 依赖 `SettingsEntry` 挂载才执行 `useRunSettings(workspace, locale)` 写 `runs/_run-settings.json`。实施 Issue 2 时**必须**把这段同步逻辑提炼成独立无界面 hook/effect 在 `registration.mjs` / `enhancements.mjs` 挂载，并让 [cockpit-settings-client.spec.mjs](../../../tests/contracts/cockpit-settings-client.spec.mjs) 验证「不挂载 `SettingsEntry` 时切语言依然同步到 `run-settings`」。
-- **默认工作区 `title` vs `directoryName` 与重名冲突**：[host-default-workspace.spec.mjs](../../../tests/lib/host/host-default-workspace.spec.mjs) 与 [cockpit-intake-concierge.spec.mjs](../../../tests/contracts/cockpit-intake-concierge.spec.mjs) 中存在对 `default-bsim-workspace` 的路径及名称断言。需区分「磁盘叶目录名仍为 `default-bsim-workspace`」与「UI 展示用 `title` 为 `'BizSim'`」，调用 `setTitle('BizSim')` 前检查现有工作区标题避免触发 `commands.ts#L78-L87` 唯一标题冲突，同时切勿破坏 `isDshDefaultWorkspace` 或自定义 `config.defaultWorkspace.directoryName` 契约。
+- **隐藏 `SettingsEntry` 时的语言同步风险**：当前 [settings.mjs](../../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 依赖 `SettingsEntry` 挂载才执行 `useRunSettings(workspace, locale)` 写 `runs/_run-settings.json`。实施 Issue 2 时**必须**把这段同步逻辑提炼成独立无界面 hook/effect 在 `registration.mjs` / `enhancements.mjs` 挂载，并让 [cockpit-settings-client.spec.mjs](../../../../tests/contracts/cockpit-settings-client.spec.mjs) 验证「不挂载 `SettingsEntry` 时切语言依然同步到 `run-settings`」。
+- **默认工作区 `title` vs `directoryName` 与重名冲突**：[host-default-workspace.spec.mjs](../../../../tests/lib/host/host-default-workspace.spec.mjs) 与 [cockpit-intake-concierge.spec.mjs](../../../../tests/contracts/cockpit-intake-concierge.spec.mjs) 中存在对 `default-bsim-workspace` 的路径及名称断言。需区分「磁盘叶目录名仍为 `default-bsim-workspace`」与「UI 展示用 `title` 为 `'BizSim'`」，调用 `setTitle('BizSim')` 前检查现有工作区标题避免触发 `commands.ts#L78-L87` 唯一标题冲突，同时切勿破坏 `isDshDefaultWorkspace` 或自定义 `config.defaultWorkspace.directoryName` 契约。
 - **`ui-settings.config.enabled: false` 与交付卡片共存验证**：确认 `@deepseek-ai/dsh-ui-settings` `Config` 仅允许 `enabled` 布尔键；补契约测试验证代码 Diff 隐藏的同时 `FINAL.md` 交付卡片与 `ui-open-in-app` 本地打开入口保持完整。
 - **禁止复发 `R-009` / `R-038` / `R-039` / `R-040` / `R-049`**：不修改全局 `~/.dsh`；不接管 `conversation.composer` overlay；不在客户端写静态影子简报弹窗；不加「新建推演」表单页；不用 `MutationObserver`/DOM 黑魔法强删 `WorkspaceChip`；单个 OpenSpec 变更不超过 2 个能力域。
 
@@ -246,7 +246,7 @@ intent: 从顶级 UI/UX 专家与 DSH 架构师双视角，基于 packages/bizsi
 
 ### Issue 2（`entry-ux-and-zero-workspace-friction`）精确交接清单
 
-- **前置依赖**：已产出两张 `待落地` Issue 卡——先落地 Issue 1（[2026-12-06-single-role-zero-choice-preset](../../_archive/issues/2026-12-06-single-role-zero-choice-preset.md) / `pack-zero-choice-lead-preset`），归档后顺接推进 Issue 2（[2026-12-06-entry-ux-and-zero-workspace-friction](../../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)），避免重复改动 `cordis.patch.yml`。
+- **前置依赖**：已产出两张 `待落地` Issue 卡——先落地 Issue 1（[2026-12-06-single-role-zero-choice-preset](../../issues/2026-12-06-single-role-zero-choice-preset.md) / `pack-zero-choice-lead-preset`），归档后顺接推进 Issue 2（[2026-12-06-entry-ux-and-zero-workspace-friction](../../issues/2026-12-06-entry-ux-and-zero-workspace-friction.md)），避免重复改动 `cordis.patch.yml`。
 - **双变更架构**（严格遵守 `R-049`）：
   - **Change 2A（`entry-de-ide-and-managed-workspace`｜`platform/host-boundary` + `platform/deployment`）**：`packages/bizsim-pack/cordis.patch.yml`（`ui-permission: disabled: true`、`ui-settings: enabled: false`）、`packages/bizsim-pack/package.json` & 根 `package.json`（如需镜像 peer）、`packages/bizsim-pack/src/host/default-workspace.mjs`（`setTitle('BizSim')` + 重名守卫）与 `tests/lib/host/host-default-workspace.spec.mjs`、`tests/contracts/dsh-bundle-composition.spec.mjs`。
   - **Change 2B（`entry-concierge-polish`｜`cockpit/ui`）**：`packages/bizsim-pack/src/client/{enhancements.mjs,surfaces/settings.mjs,surfaces/quickstart.mjs,surfaces/intake-actions.mjs,surfaces/cases.mjs,dictionaries-zh*.mjs,dictionaries-en*.mjs}`、`tests/contracts/{cockpit-settings-client,cockpit-intake-concierge,cockpit-client,cockpit-expert-onboarding}.spec.mjs`（对照 §5 的 10 状态矩阵、390×820/1280×800 及无 UI 副作用语言同步校验）。

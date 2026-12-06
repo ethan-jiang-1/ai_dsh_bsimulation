@@ -1,14 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
 type: Feature
+review: agent
+reviewed: 2026-12-06
+reviewer: agent
+review_note: AC1: packages/bizsim-pack/cordis.patch.yml + tests/contracts/code-view-default.spec.mjs; AC2: packages/bizsim-pack/src/host/default-workspace.mjs + tests/lib/host/host-default-workspace.spec.mjs; AC3: packages/bizsim-pack/src/client/dictionaries-zh-intake.mjs + tests/contracts/cockpit-intake-concierge.spec.mjs; AC4: packages/bizsim-pack/src/client/enhancements.mjs + packages/bizsim-pack/src/client/surfaces/settings.mjs + packages/bizsim-pack/src/client/surfaces/intake-actions.mjs + tests/contracts/cockpit-settings-client.spec.mjs; AC5: packages/bizsim-pack/src/client/surfaces/quickstart.mjs + packages/bizsim-pack/src/client/surfaces/cases.mjs + tests/contracts/cockpit-cases-client.spec.mjs; AC6: packages/bizsim-pack/client/client.js + probes/e2e/dom-replay.mjs + tests/contracts/dsh-whole-client.vitest.ts + pnpm verify --strict-warnings + pnpm test:coverage PASS
 ---
 
 # Issue: 入口极致 UX 与去工作区摩擦：首屏去 IDE 化、托管空间命名与零断链引导
 
 ## 问题与期望结果
 
-源于已定性研究 [2026-12-06-entry-ux-and-zero-workspace-friction](../research/2026-12-06-entry-ux-and-zero-workspace-friction/README.md)，并与 Issue 1（[2026-12-06-single-role-zero-choice-preset](../_archive/issues/2026-12-06-single-role-zero-choice-preset.md)）串联推进：即便默认直进 `BizSim Lead` 后，面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，当前入口仍存在 6 大结构性摩擦：
+源于已定性研究 [2026-12-06-entry-ux-and-zero-workspace-friction](../research/2026-12-06-entry-ux-and-zero-workspace-friction/README.md)，并与 Issue 1（[2026-12-06-single-role-zero-choice-preset](2026-12-06-single-role-zero-choice-preset.md)）串联推进：即便默认直进 `BizSim Lead` 后，面向没有「工作区 / 预设 / 权限 / 斜杠指令」概念的普通商业用户，当前入口仍存在 6 大结构性摩擦：
 
 1. 首屏与侧栏暴露技术目录名 `default-bsim-workspace`；
 2. 开发者 Chrome 噪音（`@deepseek-ai/dsh-ui-permission`「工作区写入」与代码工作视图 Diff 卡片）制造理解与安全恐慌；
@@ -21,9 +25,9 @@ type: Feature
 
 ## 当前情况
 
-- [packages/bizsim-pack/cordis.patch.yml](../../packages/bizsim-pack/cordis.patch.yml) 未禁用 `@deepseek-ai/dsh-ui-permission`，也未将 `@deepseek-ai/dsh-ui-settings` 设为 `enabled: false`（`showCodeDiff` 默认开启）。
-- [packages/bizsim-pack/src/host/default-workspace.mjs](../../packages/bizsim-pack/src/host/default-workspace.mjs) 创建默认托管工作区后未调用 `workspace.setTitle('BizSim')`，导致 UI 直接显示叶目录名 `default-bsim-workspace`。
-- [packages/bizsim-pack/src/client/surfaces/settings.mjs](../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 目前把 `useRunSettings(workspace, locale)`（`syncSettingsLocale`）绑定在 `SettingsEntry` 渲染上；直接隐藏空白态 `SettingsEntry` 会影响 H0 语言同步。
+- [packages/bizsim-pack/cordis.patch.yml](../../../packages/bizsim-pack/cordis.patch.yml) 未禁用 `@deepseek-ai/dsh-ui-permission`，也未将 `@deepseek-ai/dsh-ui-settings` 设为 `enabled: false`（`showCodeDiff` 默认开启）。
+- [packages/bizsim-pack/src/host/default-workspace.mjs](../../../packages/bizsim-pack/src/host/default-workspace.mjs) 创建默认托管工作区后未调用 `workspace.setTitle('BizSim')`，导致 UI 直接显示叶目录名 `default-bsim-workspace`。
+- [packages/bizsim-pack/src/client/surfaces/settings.mjs](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs#L240-L243) 目前把 `useRunSettings(workspace, locale)`（`syncSettingsLocale`）绑定在 `SettingsEntry` 渲染上；直接隐藏空白态 `SettingsEntry` 会影响 H0 语言同步。
 - `QuickstartDock`（`surfaces/quickstart.mjs`）、`ImportFolderEntry`（`surfaces/intake-actions.mjs`）、`Cases`（`surfaces/cases.mjs`）及 `dictionaries-zh.mjs` / `dictionaries-en.mjs` 存在双文件夹入口重复、45 字框体说明、零案件「看一份成品简报」空态跳转与工程化文案。
 - Tier 3 宿主底座诉求（`conversation.hero.placeholder` 定制、`ui-workspace` `stores.ts` 硬编码 `groupBy: 'workspace'` 的扁平单空间模式、`inputActions.pickFiles()`、原生单角色折叠）受 `R-001` 限制留在上游 DSH 诉求清单，不纳入本卡改动范围。
 
@@ -33,13 +37,13 @@ type: Feature
 
 ## 下一步
 
-待 Issue 1（[2026-12-06-single-role-zero-choice-preset](../_archive/issues/2026-12-06-single-role-zero-choice-preset.md)）归档后，按 `Change map` 顺序依次通过 `pnpm openspec:new` 开立并落地：
+待 Issue 1（[2026-12-06-single-role-zero-choice-preset](2026-12-06-single-role-zero-choice-preset.md)）归档后，按 `Change map` 顺序依次通过 `pnpm openspec:new` 开立并落地：
 1. `entry-de-ide-and-managed-workspace`（`1/2`，`--domain platform`）
 2. `entry-concierge-polish`（`2/2`，`--domain cockpit`）
 
 ## 方案与取舍
 
-已排查 `openspec/rejected/`（`platform.md` / `cockpit.md`）与 [openspec/triggers.md](../../openspec/triggers.md)：
+已排查 `openspec/rejected/`（`platform.md` / `cockpit.md`）与 [openspec/triggers.md](../../../openspec/triggers.md)：
 
 - **严守 `R-001`**：`vendor/dsh/` 绝对只读；Tier 3 的 4 项能力不触碰宿主源码，留作上游演进诉求。
 - **严守 `R-009`**：老 DSH 用户首次打开恰好落在通用 `default-workspace` 时，采用去黑话轻量一键引导条（「当前为通用空间 · 点击进入 BizSim 专属空间」），绝不篡改全局 `~/.dsh` 默认工作区设置。
@@ -70,4 +74,4 @@ type: Feature
 ## 落地关联
 
 - change: `entry-de-ide-and-managed-workspace` (archived 2026-12-06)
-- change: `entry-concierge-polish` (proposed)
+- change: `entry-concierge-polish` (archived 2026-12-06)
