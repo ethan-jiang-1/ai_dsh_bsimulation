@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-06
 severity: P2
 fix: test-and-probe-determinism
 family: harness-probe-determinism
+review: agent
+reviewed: 2026-12-07
+reviewer: subagent:ebec4b1d-c3ed-418e-bb1a-153317c1d970
+review_note: backlog:prove-red BUG-604-concurrency-e2e-fixed-sleep-lock-flake RED then GREEN; 34/34 concurrency+preflight+prove-red tests PASS; subagent:ebec4b1d PASS on a4ddcb51
 ---
 
 # BUG-604: tests/cli/concurrency.e2e.mjs uses 1000ms lock hold sleep and flakes under parallel coverage load
