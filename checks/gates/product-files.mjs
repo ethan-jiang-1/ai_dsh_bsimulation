@@ -14,10 +14,9 @@ function walk(dir, root, out) {
 }
 
 /**
- * The shipped JavaScript surface the coverage floor measures: the host half and
- * the CLI. The client half is separate (`clientModules`) because it is browser
- * code: the modules are type-checked and recorded in the lcov, but they enter the
- * per-file coverage gate only when `product-file-floor` lands.
+ * The shipped JavaScript surface for the host/CLI coverage gate (`branchFloor`).
+ * The browser client half (`clientModules`) is measured separately under
+ * `clientBranchFloor` and `client.files` in `checks/quality/coverage-baseline.json`.
  */
 export function productFiles(root) {
   const files = [];
@@ -32,8 +31,8 @@ export function productFiles(root) {
 
 /**
  * The client module graph: real ES modules, minus the generated bundle. These are
- * shipped source, so `static-shapes` checks them; the coverage gate follows in
- * the `product-file-floor` change once their branch coverage can meet a floor.
+ * shipped source, so `static-shapes` checks them and `posttest:coverage` enforces
+ * their per-file ledger and branch floor (`clientBranchFloor`).
  */
 export function clientModules(root) {
   const dir = path.join(root, 'packages/bizsim-pack/src/client');

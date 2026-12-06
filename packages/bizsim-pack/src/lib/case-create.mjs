@@ -1,5 +1,15 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import {
+  claimEmptyDir,
+  createStagingDir,
+  ensurePrivateDir,
+  listDirNames,
+  lstatOrNull,
+  readKernelText,
+  removeDirIfEmpty,
+  removePathForce,
+  writeExclusiveFile,
+} from './case-ops.mjs';
 import { RUN_SET_MARKER, packRoot } from './paths.mjs';
 import { RUN_TYPES } from './state.mjs';
 import { runSetDir } from './workspace.mjs';
@@ -31,17 +41,6 @@ export function assertRunType(runType) {
   return runType;
 }
 
-/** The bootstrap leaf's state, or null when it does not exist (a dangling link exists). */
-function leafOf(target) {
-  try {
-    // bizsim-lint-allow no-raw-case-fs: lstatSync leaf check for bootstrap symlink guard
-    return fs.lstatSync(target);
-  } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
-    throw error;
-  }
-}
-
 function refuseBootstrapSymlink(target, leaf) {
   if (leaf?.isSymbolicLink()) {
     throw new Error(`refusing to write through a symlinked ${target}; replace it with a regular file`);
@@ -55,15 +54,13 @@ function refuseBootstrapSymlink(target, leaf) {
  */
 export function ensureRunsDir(workspace) {
   const runs = runSetDir(workspace);
-  // bizsim-lint-allow no-raw-case-fs: creates validated run-set directory
-  fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
+  ensurePrivateDir(runs, 0o700);
   const gitignore = path.join(runs, '.gitignore');
   try {
-    // bizsim-lint-allow no-raw-case-fs: one-shot bootstrap .gitignore with flag:'wx'
-    fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    writeExclusiveFile(gitignore, '*\n', 0o600);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
-    refuseBootstrapSymlink(gitignore, leafOf(gitignore));
+    refuseBootstrapSymlink(gitignore, lstatOrNull(gitignore));
   }
   return runs;
 }
@@ -75,25 +72,23 @@ export function ensureRunsDir(workspace) {
  */
 export function writeRunSetMarker(runs) {
   const marker = path.join(runs, RUN_SET_MARKER);
-  const existing = leafOf(marker);
+  const existing = lstatOrNull(marker);
   if (existing) {
     refuseBootstrapSymlink(marker, existing);
     return marker;
   }
   // `packRoot()` resolves with `fileURLToPath`; deriving it again from
   // `import.meta.url.pathname` percent-encodes a path with a space.
-  // bizsim-lint-allow no-raw-case-fs: reads shipped pack package.json metadata
-  const pack = JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8'));
+  const pack = JSON.parse(readKernelText(path.join(packRoot(), 'package.json')));
   try {
-    // bizsim-lint-allow no-raw-case-fs: one-shot bootstrap .bizsim.json with flag:'wx'
-    fs.writeFileSync(marker, `${JSON.stringify({
+    writeExclusiveFile(marker, `${JSON.stringify({
       schema: 1,
       created_at: new Date().toISOString(),
       pack: { name: pack.name, version: pack.version },
-    }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    }, null, 2)}\n`, 0o600);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
-    refuseBootstrapSymlink(marker, leafOf(marker));
+    refuseBootstrapSymlink(marker, lstatOrNull(marker));
   }
   return marker;
 }
@@ -102,8 +97,7 @@ export function writeRunSetMarker(runs) {
 function markerOwnerAlive(markerPath) {
   let pid = Number.NaN;
   try {
-    // bizsim-lint-allow no-raw-case-fs: reads PID from .new-<slug>.claim marker
-    pid = Number.parseInt(fs.readFileSync(markerPath, 'utf8').trim(), 10);
+    pid = Number.parseInt(readKernelText(markerPath).trim(), 10);
   } catch (error) {
     if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
     throw error;
@@ -130,59 +124,48 @@ export function runWithNewCaseReservation(root, slug, bpText, create) {
   let staging = null;
   try {
     try {
-      // bizsim-lint-allow no-raw-case-fs: atomic wx claim marker for new case creation
-      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+      writeExclusiveFile(claimMarker, `${process.pid}\n`, 0o600);
       ownsMarker = true;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
       if (markerOwnerAlive(claimMarker)) {
         throw new Error(`case already exists: ${runDir}`);
       }
-      // bizsim-lint-allow no-raw-case-fs: reclaims dead creator's claim marker before wx acquire
-      fs.rmSync(claimMarker, { force: true });
-      // bizsim-lint-allow no-raw-case-fs: atomic wx claim marker re-acquire
-      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+      removePathForce(claimMarker);
+      writeExclusiveFile(claimMarker, `${process.pid}\n`, 0o600);
       ownsMarker = true;
     }
     try {
-      // bizsim-lint-allow no-raw-case-fs: non-recursive mkdir claims empty run directory
-      fs.mkdirSync(runDir, { recursive: false });
+      claimEmptyDir(runDir);
       claimed = true;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      // bizsim-lint-allow no-raw-case-fs: checks whether pre-existing dir is empty residue
-      const residue = fs.readdirSync(runDir);
+      const residue = listDirNames(runDir);
       if (residue.length > 0) throw new Error(`case already exists: ${runDir}`);
       claimed = true;
     }
 
-    // bizsim-lint-allow no-raw-case-fs: isolated staging directory for submitted BP
-    staging = fs.mkdtempSync(path.join(root, '.new-'));
+    staging = createStagingDir(root, '.new-');
     const bpPath = path.join(staging, 'BP.md');
-    // bizsim-lint-allow no-raw-case-fs: writes temporary BP.md with wx inside staging
-    fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    writeExclusiveFile(bpPath, bpText, 0o600);
     let created = false;
     try {
       create({ runDir, bpPath });
       created = true;
     } finally {
-      // bizsim-lint-allow no-raw-case-fs: removes temporary BP staging directory
-      fs.rmSync(staging, { recursive: true, force: true });
+      removePathForce(staging, { recursive: true });
       staging = null;
       if (!created && claimed) {
         try {
-          // bizsim-lint-allow no-raw-case-fs: cleans only this request's empty directory reservation
-          if (fs.readdirSync(runDir).length === 0) fs.rmdirSync(runDir);
+          removeDirIfEmpty(runDir);
         } catch {
           /* directory was already removed or never materialized */
         }
       }
     }
   } finally {
-    // bizsim-lint-allow no-raw-case-fs: removes temporary BP staging directory on early error
-    if (staging) fs.rmSync(staging, { recursive: true, force: true });
-    // bizsim-lint-allow no-raw-case-fs: removes own PID claim marker
-    if (ownsMarker) fs.rmSync(claimMarker, { force: true });
+    if (staging) removePathForce(staging, { recursive: true });
+    if (ownsMarker) removePathForce(claimMarker);
   }
   return runDir;
 }

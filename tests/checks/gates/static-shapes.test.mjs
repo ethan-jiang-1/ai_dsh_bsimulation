@@ -145,3 +145,12 @@ test('strictFiles check catches unguarded nullable dereferences and fails on mis
   assert.equal(missing.ok, false, 'missing strictFiles target must fail closed');
   assert.match(missing.errors.join('\n'), /missing/i);
 });
+
+test('the shape gate rejects broad @ts-ignore, @ts-expect-error, @ts-nocheck, and eslint-disable directives', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'suppressed.mjs'), '// @ts-ignore\nexport const a = 1;\n/* eslint-disable */\nexport const b = 2;\n');
+  const res = checkStaticShapes(root, { files: ['suppressed.mjs'], types: [] });
+  assert.equal(res.ok, false);
+  assert.match(res.errors.join('\n'), /forbidden type\/lint suppression at suppressed\.mjs:1/);
+  assert.match(res.errors.join('\n'), /forbidden type\/lint suppression at suppressed\.mjs:3/);
+});

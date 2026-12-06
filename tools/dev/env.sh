@@ -50,6 +50,7 @@ dsh() {
 
 echo "tools/dev/env.sh: DSH_HOME=${DSH_HOME:-}"
 echo "tools/dev/env.sh: dsh -> pinned vendor/dsh submodule (daily global: command dsh)"
+echo "tools/dev/env.sh: boot credential inheritance=${BSIM_INHERIT_CREDENTIALS:-1} (set BSIM_INHERIT_CREDENTIALS=0 for air-gapped no-key tests)"
 
 # Commit plane: local pre-commit gate.
 if git -C "$_repo_root" config core.hooksPath tools/dev/hooks 2>/dev/null; then

@@ -143,7 +143,7 @@
     },
     "tests/checks/gates/static-shapes.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/gates/surface.test.mjs": {
       "lane": "checks",
@@ -279,7 +279,7 @@
     },
     "tests/checks/verify/verify-entry.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/cli/adopt.e2e.mjs": {
       "lane": "e2e",
@@ -453,9 +453,21 @@
       "lane": "spec",
       "tests": 15
     },
+    "tests/contracts/cockpit-client-interactions.spec.mjs": {
+      "lane": "spec",
+      "tests": 11
+    },
+    "tests/contracts/cockpit-client-store.spec.mjs": {
+      "lane": "spec",
+      "tests": 18
+    },
+    "tests/contracts/cockpit-client-surfaces.spec.mjs": {
+      "lane": "spec",
+      "tests": 14
+    },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 78
+      "tests": 35
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -471,7 +483,7 @@
     },
     "tests/contracts/cockpit-intake-concierge.spec.mjs": {
       "lane": "spec",
-      "tests": 31
+      "tests": 33
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
@@ -659,7 +671,7 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 20
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
@@ -927,7 +939,7 @@
     },
     "tests/lib/run/ingest.spec.mjs": {
       "lane": "spec",
-      "tests": 31
+      "tests": 33
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

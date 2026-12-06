@@ -192,6 +192,61 @@ export function copyKernelFile(from, to) {
   fs.copyFileSync(from, to);
 }
 
+/** Stat a path following symlinks; returns null on ENOENT/ENOTDIR. */
+export function statOrNull(target) {
+  try {
+    return fs.statSync(target);
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    throw error;
+  }
+}
+
+/** Read UTF-8 text through the audited case I/O kernel. */
+export function readKernelText(file) {
+  return fs.readFileSync(file, 'utf8');
+}
+
+/** Read raw bytes through the audited case I/O kernel. */
+export function readKernelBytes(file) {
+  return fs.readFileSync(file);
+}
+
+/** Atomically create a new UTF-8 file with `wx` (fails with EEXIST if present). */
+export function writeExclusiveFile(file, data, mode = 0o600) {
+  fs.writeFileSync(file, data, { encoding: 'utf8', mode, flag: 'wx' });
+}
+
+/** Create an isolated staging directory next to its target parent. */
+export function createStagingDir(parent, prefix) {
+  return fs.mkdtempSync(path.join(parent, prefix));
+}
+
+/** Non-recursively claim an empty directory (throws EEXIST if present). */
+export function claimEmptyDir(dir) {
+  fs.mkdirSync(dir, { recursive: false });
+}
+
+/** Recursively copy a read-only template or staged subtree without overwriting. */
+export function copyKernelTree(from, to) {
+  fs.cpSync(from, to, { recursive: true, force: false });
+}
+
+/** Set file permissions inside a staging or case directory. */
+export function chmodKernelFile(file, mode) {
+  fs.chmodSync(file, mode);
+}
+
+/** Atomically rename a staged directory or file into place. */
+export function renameKernelPath(from, to) {
+  fs.renameSync(from, to);
+}
+
+/** Read directory entries with file-type metadata. */
+export function listDirEntries(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true });
+}
+
 /** Remove a file or temporary staging/rollback directory cleanly. */
 export function removePathForce(target, { recursive = false } = {}) {
   fs.rmSync(target, { recursive, force: true });
@@ -212,7 +267,10 @@ export function renameDirWithRollback(from, to, commitFn, { rollbackMessage = un
     try {
       fs.renameSync(to, from);
     } catch (rollbackError) {
-      throw new Error(`${rollbackMessage ?? 'move'} to ${to} hit an audit error (${error.message}); rollback failed: ${rollbackError.message}`);
+      throw Object.assign(
+        new Error(`${rollbackMessage ?? 'move'} to ${to} hit an audit error (${error.message}); rollback failed: ${rollbackError.message}`),
+        { code: 'rollback-failed' },
+      );
     }
     throw error;
   }

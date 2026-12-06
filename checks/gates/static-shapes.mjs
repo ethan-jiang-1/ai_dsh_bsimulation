@@ -67,6 +67,24 @@ function runTsc(root, tsc, files, { types = ['node'], strictNullChecks = false }
   return errors;
 }
 
+const FORBIDDEN_SUPPRESSION = /\/\/\s*@ts-(?:ignore|expect-error|nocheck)\b|\/\*\s*eslint-disable\b|\/\/\s*eslint-disable(?:-next-line|-line)?\b/;
+
+/** Reject broad type/lint suppression directives across checked product files. */
+function findSuppressionErrors(root, files) {
+  const errors = [];
+  for (const rel of files) {
+    const abs = path.resolve(root, rel);
+    if (!fs.existsSync(abs)) continue;
+    const lines = fs.readFileSync(abs, 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (FORBIDDEN_SUPPRESSION.test(lines[i])) {
+        errors.push(`static-shapes: forbidden type/lint suppression at ${rel}:${i + 1}`);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * Run `tsc --allowJs --checkJs` with implicit-any off over the product files,
  * followed by a mandatory `--strictNullChecks` pass over `STRICT_FILES`.
@@ -89,7 +107,10 @@ export function checkStaticShapes(
   const resolved = resolveTsc(tscPath);
   if (!resolved.ok) return { ok: false, errors: resolved.errors };
 
-  const errors = runTsc(root, resolved.tsc, checked, { types, strictNullChecks: false });
+  const errors = [
+    ...findSuppressionErrors(root, checked),
+    ...runTsc(root, resolved.tsc, checked, { types, strictNullChecks: false }),
+  ];
 
   const strictTargets = strictFiles ?? (files === undefined ? checked : []);
   if (strictTargets.length > 0) {

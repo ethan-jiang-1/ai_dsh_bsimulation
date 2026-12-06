@@ -150,7 +150,7 @@
       "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/case-create.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 0
     },
     "packages/bizsim-pack/src/lib/case-export.mjs": {
       "maxUncovered": 2
@@ -231,13 +231,13 @@
       "maxUncovered": 21
     },
     "packages/bizsim-pack/src/lib/ingest-pdf.mjs": {
-      "maxUncovered": 108
+      "maxUncovered": 30
     },
     "packages/bizsim-pack/src/lib/ingest-zip.mjs": {
       "maxUncovered": 13
     },
     "packages/bizsim-pack/src/lib/ingest.mjs": {
-      "maxUncovered": 57
+      "maxUncovered": 14
     },
     "packages/bizsim-pack/src/lib/init.mjs": {
       "maxUncovered": 4

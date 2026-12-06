@@ -1278,6 +1278,47 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
     }));
     const blockedDemoBtn = findAll(blockedDock, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
     assert.doesNotThrow(() => blockedDemoBtn.props.onClick());
+
+    // 4. Async rejection or sync throw from submit() logs an observable warning rather than silently swallowing
+    const warns = [];
+    const errDrafts = [];
+    const origWarn = console.warn;
+    console.warn = (...args) => warns.push(args);
+    try {
+      const rejectDock = renderFull(runtime.render(QuickstartDock, {
+        t,
+        sessionId: 's-v7-reject',
+        session: { ...baseSession, id: 's-v7-reject' },
+        input: { draft: '' },
+        inputActions: {
+          setDraft: (v) => errDrafts.push(v),
+          submit: () => Promise.reject(new Error('submit rejected')),
+        },
+        onImportFolder: () => {},
+      }));
+      const rejectBtn = findAll(rejectDock, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
+      rejectBtn.props.onClick();
+      const throwDock = renderFull(runtime.render(QuickstartDock, {
+        t,
+        sessionId: 's-v7-throw',
+        session: { ...baseSession, id: 's-v7-throw' },
+        input: { draft: '' },
+        inputActions: {
+          setDraft: (v) => errDrafts.push(v),
+          submit: () => { throw new Error('submit threw'); },
+        },
+        onImportFolder: () => {},
+      }));
+      const throwBtn = findAll(throwDock, (n) => n.type === 'button').find((b) => /1 分钟看完整示例/.test(textOf(b)));
+      assert.doesNotThrow(() => throwBtn.props.onClick());
+      await new Promise((r) => setImmediate(r));
+      assert.equal(errDrafts.length, 2);
+      assert.equal(warns.length, 2, 'both sync throw and async rejection must warn');
+      assert.match(String(warns[0][0]), /quickstart sample submit failed/);
+      assert.match(String(warns[1][0]), /quickstart sample submit failed/);
+    } finally {
+      console.warn = origWarn;
+    }
     assert.equal(drafts.length, 2);
 
     // Throwing submit() when composerBlock absent also caught cleanly

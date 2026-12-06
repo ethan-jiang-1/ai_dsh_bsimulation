@@ -86,7 +86,7 @@ export function archiveCase(caseDir, { yes = false, deps = /** @type {{ renameDi
       } catch (error) {
         removePathForce(sidecar);
         if (!archiveExisted) removeDirIfEmpty(archiveDir);
-        if (error.message.includes('rollback failed')) throw error;
+        if (error?.code === 'rollback-failed') throw error;
         throw new Error(`archive rolled back (${error.message}); the case stays at ${source}`);
       } finally {
         // The lock file moved with the bundle. Removing it in finally guarantees
@@ -143,7 +143,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
               { rollbackMessage: 'restore moved the case' },
             );
           } catch (error) {
-            if (error.message.includes('rollback failed')) throw error;
+            if (error?.code === 'rollback-failed') throw error;
             throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
           } finally {
             if (!pathExists(source)) removeCarriedLock(target);

@@ -8,6 +8,9 @@ const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 const FILES = [
   'tests/contracts/cockpit-client.spec.mjs',
+  'tests/contracts/cockpit-client-store.spec.mjs',
+  'tests/contracts/cockpit-client-interactions.spec.mjs',
+  'tests/contracts/cockpit-client-surfaces.spec.mjs',
   'tests/contracts/cockpit-documents.spec.mjs',
   'tests/contracts/cockpit-shell.spec.mjs',
   'tests/contracts/cockpit-surface.spec.mjs',

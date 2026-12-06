@@ -201,6 +201,203 @@ function localDepTarget(spec, baseDir) {
   return path.isAbsolute(raw) ? raw : path.resolve(baseDir, raw);
 }
 
+function checkProfileSurface({ home, profile, add }) {
+  const dir = profileDir(home, profile);
+  let manifest = null;
+  let manifestError = null;
+  try {
+    manifest = profileManifest(home, profile);
+  } catch (error) {
+    manifestError = error.message;
+  }
+  add('profile', Boolean(manifest), manifest ? dir : `${dir} has no readable package.json${manifestError ? `: ${manifestError}` : ''}`);
+  const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [];
+  if (manifest && !Array.isArray(manifest?.dsh?.profile?.bundles)) {
+    add('profile-bundles', false, `${dir}/package.json has no dsh.profile.bundles array`);
+  }
+  const hasPack = bundles.includes('dsh-bizsim-pack');
+  add('pack-selected', hasPack, hasPack ? 'dsh-bizsim-pack is in dsh.profile.bundles' : 'dsh-bizsim-pack is not selected');
+  // A profile with the pack but no Web bundle starts headless: the panel never
+  // mounts, and every other check here still passes.
+  if (manifest) {
+    const web = bundles.includes('@deepseek-ai/dsh-web-app');
+    add('web-surface', web, web
+      ? 'the profile selects @deepseek-ai/dsh-web-app'
+      : 'the profile has no @deepseek-ai/dsh-web-app; bsim start cannot open the Web surface');
+  }
+  const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
+  add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
+  if (dependency) {
+    const depSpec = manifest.dependencies['dsh-bizsim-pack'];
+    const sourceTarget = localDepTarget(depSpec, dir);
+    if (sourceTarget !== null) {
+      const exists = fs.existsSync(sourceTarget);
+      add('pack-source', exists, exists
+        ? depSpec
+        : `profile dependency ${depSpec} is missing on disk; if upgrading, run \`dsh plugin --profile ${profile} remove dsh-bizsim-pack\` before adding the new tarball`,
+        'warning');
+    }
+  }
+  // Every preset points skill-filesystem at
+  // <profile>/node_modules/dsh-bizsim-pack/presets/<role>/skills/. The host
+  // only warns when that directory is empty, so a broken install still mounts
+  // the preset and starts a session with no procedures. Say it here instead.
+  if (manifest && hasPack) {
+    const root = skillRootCheck(dir);
+    add('skill-root', root.ok, root.detail);
+  }
+  const both = hasPack && bundles.includes(AGENT_TEAM_PROFILE_BUNDLE);
+  add('one-of-two', !both, both
+    ? 'dsh-bizsim-pack and @deepseek-ai/dsh-experimental-agent-team-profile are both selected; pick one'
+    : 'no duplicate Agent Teams layer');
+  return { dir };
+}
+
+function checkInstalledPack({ home, profile, dir, setup, add }) {
+  const installed = installedPackDir(home, profile);
+  const installedManifest = path.join(installed, 'package.json');
+  let installedVersion = null;
+  if (fs.existsSync(installedManifest)) {
+    try {
+      installedVersion = readJson(installedManifest).version;
+      const installedIdentity = packIdentity(installed);
+      add('pack-installed', true, `${installedVersion}`);
+      const current = currentPack().identity;
+      if (installedVersion !== current.version) {
+        add('pack-version', false, `profile has ${installedVersion}, this bsim is ${current.version}`, 'warning');
+      } else {
+        add('pack-version', true, `matches this bsim (${current.version})`);
+      }
+      if (setup?.pack) {
+        const recorded = `${setup.pack.name}@${setup.pack.version}`;
+        const sameVersion = setup.pack.name === 'dsh-bizsim-pack' && setup.pack.version === installedVersion;
+        add('setup-pack', sameVersion, sameVersion
+          ? `setup.json records ${recorded}`
+          : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
+        const sameDigest = setup.pack.digest === installedIdentity.digest;
+        // A version-changing upgrade is normal: the record is stale, not broken.
+        // A same-version digest change is a tampered or mixed install.
+        add('setup-pack-digest', sameDigest, sameDigest
+          ? installedIdentity.digest
+          : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`,
+          sameVersion ? 'error' : 'warning');
+      }
+    } catch (error) {
+      add('pack-installed', false, `${installedManifest} is unreadable: ${error.message}`);
+    }
+  } else {
+    add('pack-installed', false, `${installedManifest} missing; reinstall the pack`);
+  }
+  const cli = path.join(dir, 'node_modules', 'dsh-bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
+  add('pack-cli', isFile(cli), cli);
+  return { installed, installedVersion };
+}
+
+function checkDoctorWorkspace({ flags, setup, home, profile, add }) {
+  const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
+  const requestedWorkspace = flags.workspace !== undefined
+    ? flags.workspace
+    : (envWorkspace !== '' ? envWorkspace : (setup?.workspace?.path ?? null));
+  // One resolver decides what a workspace input is: a run set passed here used
+  // to read as `<input>/runs` and pass as a directory that does not exist.
+  const { workspace, runSet, error: workspaceError } = resolveDoctorWorkspace(requestedWorkspace);
+  if ((process.env.BSIM_CASES || '').trim() !== '') {
+    add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
+  }
+  if (workspaceError) {
+    add('workspace', false, workspaceError);
+    return { workspace, runSet };
+  }
+  if (!workspace) {
+    // A no-workspace setup is a valid deployment (deployment spec): the printed
+    // doctor command must not fail on the absence it recorded.
+    if (setup && flags.workspace === undefined && envWorkspace === '') {
+      add('workspace', false, 'no workspace recorded; pass --workspace <dir> to check one', 'warning');
+    } else {
+      add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+    }
+    return { workspace, runSet };
+  }
+  add('workspace', isDirectory(workspace), workspace);
+  checkRunSetWritability(workspace, runSet, add);
+  const forbidden = [
+    ['pack', currentPack().root],
+    ['profile', profileDir(home, profile)],
+    ['profiles tree', path.join(home, 'profiles')],
+    ['session state', path.join(home, 'sessions')],
+    ['workspace documents', path.join(home, 'workspace-documents')],
+    ['deployment metadata', path.join(home, 'bizsim')],
+  ];
+  for (const [label, guarded] of forbidden) {
+    if (inside(guarded, workspace)) {
+      add('workspace-boundary', false, `${workspace} is inside the ${label}; choose a project directory outside it`);
+      break;
+    }
+  }
+  if (inside(workspace, home)) add('workspace-boundary', false, `home ${home} is inside the workspace ${workspace}`);
+  if (inside(home, workspace)) {
+    add('workspace-in-home', false,
+      `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${home}`,
+      'warning');
+  }
+  return { workspace, runSet };
+}
+
+function buildDoctorDataRows({ home, profile, dir, installed, workspace, runSet }) {
+  return [
+    dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
+    dataRow('credentials', path.join(home, '.credentials.yaml'), 'DSH local credential store (0600 owner-only; inherited refs)', 'manage via DSH Settings or rm manually; bsim never deletes credentials'),
+    dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
+    ...(workspace ? [
+      dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
+      dataRow('run-set', runSet, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
+    ] : []),
+    dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
+    dataRow('profile', dir, 'DSH profile', `dsh plugin --profile ${profile} remove dsh-bizsim-pack; the profile stays`),
+    dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; the user owns this file', 'edit the profile patch; the product writes no rows'),
+    dataRow('pack', installed, 'installed package', `dsh plugin --profile ${profile} remove dsh-bizsim-pack`),
+    dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
+  ];
+}
+
+async function checkDoctorPort({ flags, setup, add }) {
+  if (flags['no-port'] === true) {
+    add('port', true, 'skipped by --no-port');
+    return null;
+  }
+  const raw = flags.port === undefined ? (setup?.port ?? DEFAULT_PORT) : flags.port;
+  const port = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    add('port', false, `${String(raw)} is not a TCP port (1-65535)`);
+    return null;
+  }
+  const free = await portFree(port);
+  add('port', free, `${port}${free ? ' is free' : ' is in use'}`);
+  return port;
+}
+
+function renderDoctorOutput({ flags, home, profile, installedVersion, runSet, checkedPort, checks, dataRows, errors, warnings }) {
+  if (flags.json === true) {
+    const payload = { home, profile, pack: installedVersion, runSet, port: checkedPort, checks, ok: errors.length === 0 };
+    if (dataRows) payload.data = dataRows;
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return;
+  }
+  for (const check of checks) {
+    const mark = check.ok ? 'PASS' : check.level === 'warning' ? 'WARN' : 'FAIL';
+    process.stdout.write(`${mark} ${check.id}: ${check.detail}\n`);
+  }
+  if (dataRows) {
+    process.stdout.write('\ndata:\n');
+    for (const row of dataRows) {
+      const state = row.exists ? `exists${row.mode ? ` ${row.mode}` : ''}` : 'missing';
+      process.stdout.write(`  ${row.id}: ${row.path} (${state}) — ${row.owner}\n    delete: ${row.delete}\n`);
+    }
+    process.stdout.write('\n');
+  }
+  process.stdout.write(`doctor: ${errors.length === 0 ? 'PASS' : 'FAIL'}${warnings.length ? ` (${warnings.length} warning(s))` : ''}\n`);
+}
+
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   positionalMax: 0,
@@ -243,194 +440,17 @@ export const doctor = {
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
 
     setupRecordChecks({ setup, setupError, home, profile, allProfiles, add });
-
-    const dir = profileDir(home, profile);
-    let manifest = null;
-    let manifestError = null;
-    try {
-      manifest = profileManifest(home, profile);
-    } catch (error) {
-      manifestError = error.message;
-    }
-    add('profile', Boolean(manifest), manifest ? dir : `${dir} has no readable package.json${manifestError ? `: ${manifestError}` : ''}`);
-    const bundles = Array.isArray(manifest?.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [];
-    if (manifest && !Array.isArray(manifest?.dsh?.profile?.bundles)) {
-      add('profile-bundles', false, `${dir}/package.json has no dsh.profile.bundles array`);
-    }
-    const hasPack = bundles.includes('dsh-bizsim-pack');
-    add('pack-selected', hasPack, hasPack ? 'dsh-bizsim-pack is in dsh.profile.bundles' : 'dsh-bizsim-pack is not selected');
-    // A profile with the pack but no Web bundle starts headless: the panel never
-    // mounts, and every other check here still passes.
-    if (manifest) {
-      const web = bundles.includes('@deepseek-ai/dsh-web-app');
-      add('web-surface', web, web
-        ? 'the profile selects @deepseek-ai/dsh-web-app'
-        : 'the profile has no @deepseek-ai/dsh-web-app; bsim start cannot open the Web surface');
-    }
-    const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
-    add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
-    if (dependency) {
-      const depSpec = manifest.dependencies['dsh-bizsim-pack'];
-      const sourceTarget = localDepTarget(depSpec, dir);
-      if (sourceTarget !== null) {
-        const exists = fs.existsSync(sourceTarget);
-        add('pack-source', exists, exists
-          ? depSpec
-          : `profile dependency ${depSpec} is missing on disk; if upgrading, run \`dsh plugin --profile ${profile} remove dsh-bizsim-pack\` before adding the new tarball`,
-          'warning');
-      }
-    }
-    // Every preset points skill-filesystem at
-    // <profile>/node_modules/dsh-bizsim-pack/presets/<role>/skills/. The host
-    // only warns when that directory is empty, so a broken install still mounts
-    // the preset and starts a session with no procedures. Say it here instead.
-    if (manifest && hasPack) {
-      const root = skillRootCheck(dir);
-      add('skill-root', root.ok, root.detail);
-    }
-    const both = hasPack && bundles.includes(AGENT_TEAM_PROFILE_BUNDLE);
-    add('one-of-two', !both, both
-      ? 'dsh-bizsim-pack and @deepseek-ai/dsh-experimental-agent-team-profile are both selected; pick one'
-      : 'no duplicate Agent Teams layer');
-
-    const installed = installedPackDir(home, profile);
-    const installedManifest = path.join(installed, 'package.json');
-    let installedVersion = null;
-    let installedIdentity = null;
-    if (fs.existsSync(installedManifest)) {
-      try {
-        installedVersion = readJson(installedManifest).version;
-        installedIdentity = packIdentity(installed);
-        add('pack-installed', true, `${installedVersion}`);
-        const current = currentPack().identity;
-        if (installedVersion !== current.version) {
-          add('pack-version', false, `profile has ${installedVersion}, this bsim is ${current.version}`, 'warning');
-        } else {
-          add('pack-version', true, `matches this bsim (${current.version})`);
-        }
-        if (setup?.pack) {
-          const recorded = `${setup.pack.name}@${setup.pack.version}`;
-          const sameVersion = setup.pack.name === 'dsh-bizsim-pack' && setup.pack.version === installedVersion;
-          add('setup-pack', sameVersion, sameVersion
-            ? `setup.json records ${recorded}`
-            : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
-          const sameDigest = setup.pack.digest === installedIdentity.digest;
-          // A version-changing upgrade is normal: the record is stale, not broken.
-          // A same-version digest change is a tampered or mixed install.
-          add('setup-pack-digest', sameDigest, sameDigest
-            ? installedIdentity.digest
-            : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`,
-            sameVersion ? 'error' : 'warning');
-        }
-      } catch (error) {
-        add('pack-installed', false, `${installedManifest} is unreadable: ${error.message}`);
-      }
-    } else {
-      add('pack-installed', false, `${installedManifest} missing; reinstall the pack`);
-    }
-
-    const cli = path.join(dir, 'node_modules', 'dsh-bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
-    add('pack-cli', isFile(cli), cli);
-
-    const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
-    const requestedWorkspace = flags.workspace !== undefined
-      ? flags.workspace
-      : (envWorkspace !== '' ? envWorkspace : (setup?.workspace?.path ?? null));
-    // One resolver decides what a workspace input is: a run set passed here used
-    // to read as `<input>/runs` and pass as a directory that does not exist.
-    const resolvedWorkspace = resolveDoctorWorkspace(requestedWorkspace);
-    const workspace = resolvedWorkspace.workspace;
-    const runSet = resolvedWorkspace.runSet;
-    const workspaceError = resolvedWorkspace.error;
-    if ((process.env.BSIM_CASES || '').trim() !== '') {
-      add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
-    }
-    if (workspaceError) {
-      add('workspace', false, workspaceError);
-    } else if (!workspace) {
-      // A no-workspace setup is a valid deployment (deployment spec): the printed
-      // doctor command must not fail on the absence it recorded.
-      if (setup && flags.workspace === undefined && (process.env.BSIM_WORKSPACE || '').trim() === '') {
-        add('workspace', false, 'no workspace recorded; pass --workspace <dir> to check one', 'warning');
-      } else {
-        add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
-      }
-    } else {
-      add('workspace', isDirectory(workspace), workspace);
-      checkRunSetWritability(workspace, runSet, add);
-      const forbidden = [
-        ['pack', currentPack().root],
-        ['profile', profileDir(home, profile)],
-        ['profiles tree', path.join(home, 'profiles')],
-        ['session state', path.join(home, 'sessions')],
-        ['workspace documents', path.join(home, 'workspace-documents')],
-        ['deployment metadata', path.join(home, 'bizsim')],
-      ];
-      for (const [label, guarded] of forbidden) {
-        if (inside(guarded, workspace)) {
-          add('workspace-boundary', false, `${workspace} is inside the ${label}; choose a project directory outside it`);
-          break;
-        }
-      }
-      if (inside(workspace, home)) add('workspace-boundary', false, `home ${home} is inside the workspace ${workspace}`);
-      if (inside(home, workspace)) {
-        add('workspace-in-home', false,
-          `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${home}`,
-          'warning');
-      }
-    }
-
-    const dataRows = flags.data === true ? [
-      dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
-      dataRow('credentials', path.join(home, '.credentials.yaml'), 'DSH local credential store (0600 owner-only; inherited refs)', 'manage via DSH Settings or rm manually; bsim never deletes credentials'),
-      dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
-      ...(workspace ? [
-        dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
-        dataRow('run-set', runSet, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
-      ] : []),
-      dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
-      dataRow('profile', dir, 'DSH profile', `dsh plugin --profile ${profile} remove dsh-bizsim-pack; the profile stays`),
-      dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; the user owns this file', 'edit the profile patch; the product writes no rows'),
-      dataRow('pack', installed, 'installed package', `dsh plugin --profile ${profile} remove dsh-bizsim-pack`),
-      dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
-    ] : null;
-
-    let checkedPort = null;
-    if (flags['no-port'] === true) {
-      add('port', true, 'skipped by --no-port');
-    } else {
-      const raw = flags.port === undefined ? (setup?.port ?? DEFAULT_PORT) : flags.port;
-      const port = typeof raw === 'number' ? raw : Number(raw);
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        add('port', false, `${String(raw)} is not a TCP port (1-65535)`);
-      } else {
-        const free = await portFree(port);
-        checkedPort = port;
-        add('port', free, `${port}${free ? ' is free' : ' is in use'}`);
-      }
-    }
+    const { dir } = checkProfileSurface({ home, profile, add });
+    const { installed, installedVersion } = checkInstalledPack({ home, profile, dir, setup, add });
+    const { workspace, runSet } = checkDoctorWorkspace({ flags, setup, home, profile, add });
+    const dataRows = flags.data === true
+      ? buildDoctorDataRows({ home, profile, dir, installed, workspace, runSet })
+      : null;
+    const checkedPort = await checkDoctorPort({ flags, setup, add });
 
     const errors = checks.filter((check) => !check.ok && check.level === 'error');
     const warnings = checks.filter((check) => !check.ok && check.level === 'warning');
-    if (flags.json === true) {
-      const payload = { home, profile, pack: installedVersion, runSet, port: checkedPort, checks, ok: errors.length === 0 };
-      if (dataRows) payload.data = dataRows;
-      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-    } else {
-      for (const check of checks) {
-        const mark = check.ok ? 'PASS' : check.level === 'warning' ? 'WARN' : 'FAIL';
-        process.stdout.write(`${mark} ${check.id}: ${check.detail}\n`);
-      }
-      if (dataRows) {
-        process.stdout.write('\ndata:\n');
-        for (const row of dataRows) {
-          const state = row.exists ? `exists${row.mode ? ` ${row.mode}` : ''}` : 'missing';
-          process.stdout.write(`  ${row.id}: ${row.path} (${state}) — ${row.owner}\n    delete: ${row.delete}\n`);
-        }
-        process.stdout.write('\n');
-      }
-      process.stdout.write(`doctor: ${errors.length === 0 ? 'PASS' : 'FAIL'}${warnings.length ? ` (${warnings.length} warning(s))` : ''}\n`);
-    }
+    renderDoctorOutput({ flags, home, profile, installedVersion, runSet, checkedPort, checks, dataRows, errors, warnings });
     return errors.length === 0 ? 0 : 1;
   },
 };

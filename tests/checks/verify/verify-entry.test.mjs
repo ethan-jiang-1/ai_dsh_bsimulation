@@ -64,3 +64,17 @@ test('verify --strict-warnings turns warnings into failure and summary surfaces 
   const strictEnv = evaluateVerifyOutcome(warned, { argv: [], env: { VERIFY_STRICT_WARNINGS: '1' } });
   assert.equal(strictEnv.ok, false);
 });
+
+test('dev-loop gate table aligns with pre-push hook, CI dsh-page checkout depth, and single-command vendor:build', () => {
+  const prePush = fs.readFileSync(path.join(ROOT, 'tools/dev/hooks/pre-push'), 'utf8');
+  const devLoop = fs.readFileSync(path.join(ROOT, 'docs/engineering/dev-loop.md'), 'utf8');
+  for (const cmd of ['pnpm verify --strict-warnings', 'pnpm test:coverage', 'pnpm test:mutants', 'pnpm test:client:whole', 'pnpm test:page']) {
+    assert.ok(prePush.includes(cmd), `pre-push should invoke ${cmd}`);
+    assert.ok(devLoop.includes(cmd), `docs/engineering/dev-loop.md should document ${cmd}`);
+  }
+  const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/release-canary.yml'), 'utf8');
+  const dshPageBlock = workflow.slice(workflow.indexOf('  dsh-page:'));
+  assert.match(dshPageBlock, /fetch-depth:\s*0\b/, 'dsh-page must fetch full history so multi-commit PR diffs against $BASE never fail');
+  const vendorBuild = fs.readFileSync(path.join(ROOT, 'tools/dev/vendor-build.sh'), 'utf8');
+  assert.match(vendorBuild, /CI=true pnpm --dir "\$VENDOR" install --frozen-lockfile --pm-on-fail=ignore/, 'vendor-build.sh should auto-install missing vendor deps for single-command cold start');
+});

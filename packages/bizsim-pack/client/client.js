@@ -3822,11 +3822,16 @@ function QuickstartDock(props) {
 	if (!cueNode && !showEmptyGuide) return null;
 	var isPicking = Boolean(intake && intake.status === "picking");
 	var importBusy = Boolean(intake && (isPicking || intake.status === "importing"));
+	var warnSubmit = function(err) {
+		if (typeof console !== "undefined" && typeof console.warn === "function") console.warn("bizsim: quickstart sample submit failed", err);
+	};
 	var runSampleDemo = function() {
 		props.inputActions.setDraft(tr(t, "intake.draft.sample"));
 		if (!composerBlock && typeof props.inputActions.submit === "function") try {
-			Promise.resolve(props.inputActions.submit()).catch(function() {});
-		} catch (e) {}
+			Promise.resolve(props.inputActions.submit()).catch(warnSubmit);
+		} catch (err) {
+			warnSubmit(err);
+		}
 	};
 	return React.createElement("section", {
 		className: showEmptyGuide ? "bsim-intake-strip" : "bsim-intake-strip bsim-intake-strip--cue-only",

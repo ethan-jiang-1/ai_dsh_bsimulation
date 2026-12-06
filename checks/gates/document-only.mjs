@@ -59,7 +59,7 @@ export const PACK_META_FILES = new Set([
 export const ALLOW = {};
 
 /** Non-increasing ceiling on inline `bizsim-lint-allow` exemptions in shipped pack code. */
-export const MAX_PACK_LINT_ALLOW = 116;
+export const MAX_PACK_LINT_ALLOW = 42;
 
 const FS_METHODS = new Set([
   'access', 'accessSync', 'appendFile', 'appendFileSync', 'chmod', 'chmodSync',

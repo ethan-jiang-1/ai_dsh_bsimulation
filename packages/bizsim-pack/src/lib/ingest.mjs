@@ -1,7 +1,17 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  ensurePrivateDir,
+  listDirEntries,
+  lstatOrNull,
+  readKernelBytes,
+  readKernelText,
+  removeDirIfEmpty,
+  removePathForce,
+  statOrNull,
+  writeKernelFile,
+} from './case-ops.mjs';
 import { canonicalPath, dshHomeRoots, insidePath, packRoot } from './paths.mjs';
 import { assertWorkspace, runSetDir } from './workspace.mjs';
 import { ensureRunsDir } from './case-create.mjs';
@@ -95,14 +105,8 @@ function isAllowedAttachmentSubpath(canonicalTarget, home) {
   if (typeof home === 'string' && home.trim() !== '') dshRoots.push(path.resolve(home));
   return dshRoots.some((dshRoot) => {
     const attRoot = path.join(dshRoot, 'attachments');
-    try {
-      // bizsim-lint-allow no-raw-case-fs: verifies DSH attachments root is a real directory before allowing single-file read
-      const attStat = fs.lstatSync(attRoot);
-      if (attStat.isSymbolicLink() || !attStat.isDirectory()) return false;
-    } catch (error) {
-      if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
-      throw error;
-    }
+    const attStat = lstatOrNull(attRoot);
+    if (!attStat || attStat.isSymbolicLink() || !attStat.isDirectory()) return false;
     return insidePath(attRoot, canonicalTarget);
   });
 }
@@ -113,22 +117,16 @@ function assertSafeSourceRoot(rawSource, { workspace, home }) {
   }
   const resolved = path.resolve(rawSource.trim());
   const label = path.basename(resolved) || 'source';
-  let lstat;
-  try {
-    // bizsim-lint-allow no-raw-case-fs: inspects external user-selected source before read-only copy
-    lstat = fs.lstatSync(resolved);
-  } catch {
+  const lstat = lstatOrNull(resolved);
+  if (!lstat) {
     throw ingestError('source_not_found', `source path not found: ${label}`);
   }
   const canonical = canonicalPath(resolved);
   if (path.dirname(canonical) === canonical) {
     throw ingestError('sensitive_source_path', 'cannot ingest the filesystem root; choose a document or project folder');
   }
-  let stat;
-  try {
-    // bizsim-lint-allow no-raw-case-fs: resolves external user-selected source metadata
-    stat = fs.statSync(canonical);
-  } catch {
+  const stat = statOrNull(canonical);
+  if (!stat) {
     throw ingestError('source_not_found', `source target is unreadable or a dangling symlink: ${label}`);
   }
   if (!stat.isFile() && !stat.isDirectory()) {
@@ -282,8 +280,7 @@ function scanDirectoryEntries(rootDir, limits) {
     if (depth > MAX_DIR_DEPTH) {
       throw ingestError('directory_too_deep', `folder nesting exceeds maximum depth (${MAX_DIR_DEPTH})`);
     }
-    // bizsim-lint-allow no-raw-case-fs: enumerates read-only external directory selected by user
-    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = listDirEntries(dir).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (IGNORED_NAMES.has(entry.name) || entry.name.startsWith('.')) continue;
       visited += 1;
@@ -374,13 +371,11 @@ function processSingleFile(source, inboxDir, limits) {
       `unsupported standalone BP format (${cls.ext || 'none'}); supported formats are .docx, .pdf, .pptx, .md, .txt`,
     );
   }
-  // bizsim-lint-allow no-raw-case-fs: reads external source file size before copying into workspace inbox
-  const stat = fs.statSync(source.canonical);
-  if (stat.size > limits.maxFileBytes) {
+  const stat = statOrNull(source.canonical);
+  if (!stat || stat.size > limits.maxFileBytes) {
     throw ingestError('file_too_large', `${relPath} exceeds maximum file size (${Math.round(limits.maxFileBytes / (1024 * 1024))} MB)`);
   }
-  // bizsim-lint-allow no-raw-case-fs: reads external source file bytes into memory for read-only copy & conversion
-  const buf = fs.readFileSync(source.canonical);
+  const buf = readKernelBytes(source.canonical);
   const converted = convertSupportedBuffer(buf, cls.ext, relPath);
   if (converted.status === 'scanned_pdf') {
     throw ingestError(
@@ -397,12 +392,9 @@ function processSingleFile(source, inboxDir, limits) {
   }
   const rawName = `01-${sanitizeStem(relPath)}${cls.ext}`;
   const extName = `01-${sanitizeStem(relPath)}.md`;
-  // bizsim-lint-allow no-raw-case-fs: writes raw copy inside isolated workspace inbox
-  fs.writeFileSync(path.join(inboxDir, 'raw', rawName), buf);
-  // bizsim-lint-allow no-raw-case-fs: writes converted Markdown inside isolated workspace inbox
-  fs.writeFileSync(path.join(inboxDir, 'extracted', extName), converted.markdown, 'utf8');
-  // bizsim-lint-allow no-raw-case-fs: writes BP.md inside isolated workspace inbox
-  fs.writeFileSync(path.join(inboxDir, 'BP.md'), converted.markdown, 'utf8');
+  writeKernelFile(path.join(inboxDir, 'raw', rawName), buf, 0o644);
+  writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644);
+  writeKernelFile(path.join(inboxDir, 'BP.md'), converted.markdown, 0o644);
 
   const fileRecord = {
     relPath,
@@ -443,17 +435,16 @@ function processDirectory(source, inboxDir, limits) {
       warnings.push(`Skipped ${item.rel} (${reason})`);
       continue;
     }
-    // bizsim-lint-allow no-raw-case-fs: checks external directory file size before read-only copy
-    const stat = fs.statSync(item.abs);
-    if (stat.size > limits.maxFileBytes) {
+    const stat = statOrNull(item.abs);
+    const size = stat?.size ?? 0;
+    if (size > limits.maxFileBytes) {
       throw ingestError('file_too_large', `${item.rel} exceeds maximum file size (${Math.round(limits.maxFileBytes / (1024 * 1024))} MB)`);
     }
-    totalBytes += stat.size;
+    totalBytes += size;
     if (totalBytes > limits.maxTotalBytes) {
       throw ingestError('total_size_exceeded', `folder total size exceeds limit (${Math.round(limits.maxTotalBytes / (1024 * 1024))} MB)`);
     }
-    // bizsim-lint-allow no-raw-case-fs: reads external file bytes for copy & conversion
-    const buf = fs.readFileSync(item.abs);
+    const buf = readKernelBytes(item.abs);
     let converted;
     try {
       converted = cls.kind === 'excel'
@@ -484,10 +475,8 @@ function processDirectory(source, inboxDir, limits) {
     const stem = sanitizeStem(item.rel);
     const rawName = `${prefix}-${stem}${cls.ext}`;
     const extName = `${prefix}-${stem}.md`;
-    // bizsim-lint-allow no-raw-case-fs: writes raw copy into workspace inbox
-    fs.writeFileSync(path.join(inboxDir, 'raw', rawName), buf);
-    // bizsim-lint-allow no-raw-case-fs: writes extracted Markdown into workspace inbox
-    fs.writeFileSync(path.join(inboxDir, 'extracted', extName), converted.markdown, 'utf8');
+    writeKernelFile(path.join(inboxDir, 'raw', rawName), buf, 0o644);
+    writeKernelFile(path.join(inboxDir, 'extracted', extName), converted.markdown, 0o644);
     const record = {
       relPath: item.rel,
       format: converted.format,
@@ -510,8 +499,7 @@ function processDirectory(source, inboxDir, limits) {
   }
 
   const assembledBp = buildDirectoryBpMarkdown(convertedItems, warnings, limits.maxAssembledChars);
-  // bizsim-lint-allow no-raw-case-fs: writes assembled BP.md into workspace inbox
-  fs.writeFileSync(path.join(inboxDir, 'BP.md'), assembledBp, 'utf8');
+  writeKernelFile(path.join(inboxDir, 'BP.md'), assembledBp, 0o644);
 
   return {
     mode: 'directory',
@@ -528,13 +516,7 @@ function processDirectory(source, inboxDir, limits) {
 }
 
 function dirPresent(dir) {
-  try {
-    // bizsim-lint-allow no-raw-case-fs: checks whether workspace runs/ pre-existed before staging
-    return fs.lstatSync(dir).isDirectory();
-  } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
-    throw error;
-  }
+  return Boolean(lstatOrNull(dir)?.isDirectory());
 }
 
 /**
@@ -556,10 +538,8 @@ export function ingestToInbox({ workspace, sourcePath, home = undefined, limits 
   const inboxDir = path.join(runs, inboxId);
 
   try {
-    // bizsim-lint-allow no-raw-case-fs: creates isolated workspace inbox directories
-    fs.mkdirSync(path.join(inboxDir, 'raw'), { recursive: true, mode: 0o700 });
-    // bizsim-lint-allow no-raw-case-fs: creates isolated workspace inbox directories
-    fs.mkdirSync(path.join(inboxDir, 'extracted'), { recursive: true, mode: 0o700 });
+    ensurePrivateDir(path.join(inboxDir, 'raw'), 0o700);
+    ensurePrivateDir(path.join(inboxDir, 'extracted'), 0o700);
 
     const outcome = source.isDir
       ? processDirectory(source, inboxDir, effectiveLimits)
@@ -577,8 +557,7 @@ export function ingestToInbox({ workspace, sourcePath, home = undefined, limits 
       warnings: outcome.warnings,
       files: outcome.files,
     };
-    // bizsim-lint-allow no-raw-case-fs: writes relative-only manifest.json into workspace inbox
-    fs.writeFileSync(path.join(inboxDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    writeKernelFile(path.join(inboxDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 0o644);
 
     return {
       inboxId,
@@ -592,12 +571,10 @@ export function ingestToInbox({ workspace, sourcePath, home = undefined, limits 
       files: outcome.files,
     };
   } catch (error) {
-    // bizsim-lint-allow no-raw-case-fs: removes failed inbox so refusals leave zero residue
-    fs.rmSync(inboxDir, { recursive: true, force: true });
+    removePathForce(inboxDir, { recursive: true });
     if (!runsExistedBefore) {
       try {
-        // bizsim-lint-allow no-raw-case-fs: removes empty newly-created runs/ dir after refused ingest
-        fs.rmdirSync(runs);
+        removeDirIfEmpty(runs);
       } catch {
         // Ignore if runs/ is non-empty or already removed.
       }
@@ -617,11 +594,8 @@ export function assertContainedInbox(workspace, inboxPath) {
   const runs = runSetDir(workspace);
   const resolved = path.isAbsolute(inboxPath) ? path.resolve(inboxPath) : path.resolve(workspace, inboxPath);
   const canonicalRuns = canonicalPath(runs);
-  let lstat;
-  try {
-    // bizsim-lint-allow no-raw-case-fs: checks staged inbox directory inside workspace/runs
-    lstat = fs.lstatSync(resolved);
-  } catch {
+  const lstat = lstatOrNull(resolved);
+  if (!lstat) {
     throw ingestError('inbox_not_found', `staged inbox not found: ${resolved}`);
   }
   if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
@@ -634,8 +608,7 @@ export function assertContainedInbox(workspace, inboxPath) {
     throw ingestError('invalid_inbox', `inbox must be a direct _inbox-* directory inside ${runs}`);
   }
   const verifyTreeNoSymlinks = (dir) => {
-    // bizsim-lint-allow no-raw-case-fs: audits staged inbox tree for symlinks before freeze
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    for (const entry of listDirEntries(dir)) {
       if (entry.isSymbolicLink()) {
         throw ingestError('symlink_in_inbox', `refusing inbox containing symlink: ${entry.name}`);
       }
@@ -645,23 +618,16 @@ export function assertContainedInbox(workspace, inboxPath) {
   verifyTreeNoSymlinks(canonicalInbox);
   const bpFile = path.join(canonicalInbox, 'BP.md');
   const manifestFile = path.join(canonicalInbox, 'manifest.json');
-  let bpStat;
-  let manifestStat;
-  try {
-    // bizsim-lint-allow no-raw-case-fs: verifies required BP.md is a regular file inside staged inbox
-    bpStat = fs.lstatSync(bpFile);
-    // bizsim-lint-allow no-raw-case-fs: verifies required manifest.json is a regular file inside staged inbox
-    manifestStat = fs.lstatSync(manifestFile);
-  } catch {
+  const bpStat = lstatOrNull(bpFile);
+  const manifestStat = lstatOrNull(manifestFile);
+  if (!bpStat || !manifestStat) {
     throw ingestError('invalid_inbox', 'staged inbox is missing BP.md or manifest.json');
   }
   if (!bpStat.isFile() || !manifestStat.isFile()) {
     throw ingestError('invalid_inbox', 'staged inbox BP.md and manifest.json must be regular files');
   }
-  // bizsim-lint-allow no-raw-case-fs: pre-validates staged inbox BP.md text safety before case init writes
-  assertSafeTextBpBuffer(fs.readFileSync(bpFile), 'BP.md');
-  // bizsim-lint-allow no-raw-case-fs: pre-validates staged inbox manifest.json object before case init writes
-  const parsedManifest = parseJsonObject(fs.readFileSync(manifestFile, 'utf8'), 'manifest.json');
+  assertSafeTextBpBuffer(readKernelBytes(bpFile), 'BP.md');
+  const parsedManifest = parseJsonObject(readKernelText(manifestFile), 'manifest.json');
   if (!parsedManifest.ok) {
     throw ingestError('invalid_inbox', `staged inbox manifest.json is invalid: ${parsedManifest.error?.message ?? 'not a JSON object'}`);
   }

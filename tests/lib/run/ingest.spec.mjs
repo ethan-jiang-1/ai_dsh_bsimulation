@@ -1452,3 +1452,104 @@ test('deterministic seeded fuzzing over PDF content-stream operators and OOXML X
     }
   }
 });
+
+test('extractPdfText decodes ASCII85 z-zeroes, octal/continuation/UTF-16BE literals, quote operators, and outside-BT tokens', () => {
+  // 1. ASCII85 stream containing 'z' zero quad followed by FlateDecode or raw ASCII85 text
+  const rawPayload = 'BT /F1 12 Tf (Hello (nested) \\101\\\r\nLine2) \' <424344> \' (\xfe\xff\x00Z\x00Y\x00X Business Plan Revenue 2026) Tj ET';
+  const padded = Buffer.concat([Buffer.alloc(4, 0), Buffer.from(rawPayload, 'latin1')]);
+  const a85Chunks = ['z'];
+  const rest = padded.subarray(4);
+  for (let i = 0; i < rest.length; i += 4) {
+    const slice = rest.subarray(i, Math.min(i + 4, rest.length));
+    const len = slice.length;
+    const b0 = slice[0] ?? 0;
+    const b1 = slice[1] ?? 0;
+    const b2 = slice[2] ?? 0;
+    const b3 = slice[3] ?? 0;
+    let val = (((b0 << 24) >>> 0) + (b1 << 16) + (b2 << 8) + b3) >>> 0;
+    const chars = new Array(5);
+    for (let k = 4; k >= 0; k -= 1) {
+      chars[k] = String.fromCharCode((val % 85) + 33);
+      val = Math.floor(val / 85);
+    }
+    a85Chunks.push(chars.slice(0, len + 1).join(''));
+  }
+  const a85Stream = `${a85Chunks.join('')}~>`;
+  const a85Pdf = Buffer.from([
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
+    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    `5 0 obj << /Filter /ASCII85Decode /Length ${a85Stream.length} >>\nstream\n${a85Stream}\nendstream\nendobj`,
+    'trailer << /Root 1 0 R >>\n%%EOF\n',
+  ].join('\n'), 'latin1');
+  const out = extractPdfText(a85Pdf);
+  assert.equal(out.status, 'ok');
+  assert.ok(out.text.includes('Hello (nested) ALine2'), `expected octal+continuation+nested literal: ${out.text}`);
+  assert.ok(out.text.includes('BCD'), `expected hex quote operator: ${out.text}`);
+  assert.ok(out.text.includes('ZYX Business Plan Revenue 2026'), `expected UTF-16BE literal: ${out.text}`);
+
+  // 2. Outside-BT hex/array tokens and unclosed tokens do not crash or swallow BT content
+  const outsideStream = '<deadbeef> [1 2 (abc)] /Tag << /Other 1 >> BDC EMC BT /F1 12 Tf (Valid Revenue Plan For Enterprise SaaS Customers 2026) Tj ET';
+  const outsidePdf = Buffer.from([
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
+    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    `5 0 obj << /Length ${outsideStream.length} >>\nstream\n${outsideStream}\nendstream\nendobj`,
+    'trailer << /Root 1 0 R >>\n%%EOF\n',
+  ].join('\n'), 'latin1');
+  const out2 = extractPdfText(outsidePdf);
+  assert.equal(out2.status, 'ok');
+  assert.ok(out2.text.includes('Valid Revenue Plan For Enterprise SaaS Customers 2026'));
+});
+
+test('ingestToInbox and assertContainedInbox reject malformed source paths, formats, limits, encrypted/empty files, and invalid inbox layouts', () => {
+  const ws = tempDir('bsim-ingest-edges-ws-');
+  const srcDir = tempDir('bsim-ingest-edges-src-');
+
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: '' }), (e) => e.code === 'invalid_source_path');
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: path.join(srcDir, 'missing.md') }), (e) => e.code === 'source_not_found');
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: path.parse(srcDir).root }), (e) => e.code === 'sensitive_source_path');
+
+  const png = path.join(srcDir, 'slide.png');
+  fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: png }), (e) => e.code === 'unsupported_format');
+
+  const bigMd = path.join(srcDir, 'big.md');
+  fs.writeFileSync(bigMd, 'x'.repeat(2048));
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: bigMd, limits: { maxFileBytes: 512 } }), (e) => e.code === 'file_too_large');
+
+  const emptyMd = path.join(srcDir, 'empty.md');
+  fs.writeFileSync(emptyMd, '   \n\t  \n');
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: emptyMd }), (e) => e.code === 'empty_bp');
+
+  const encPdf = path.join(srcDir, 'locked.pdf');
+  fs.writeFileSync(encPdf, '%PDF-1.4\n1 0 obj << /Encrypt 2 0 R >> endobj\n%%EOF\n');
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: encPdf }), (e) => e.code === 'encrypted_pdf');
+
+  // Directory with one oversized file fails closed with zero residue
+  const bigDir = path.join(srcDir, 'big-folder');
+  fs.mkdirSync(bigDir);
+  fs.writeFileSync(path.join(bigDir, 'plan.md'), 'A'.repeat(2048));
+  assert.throws(() => ingestToInbox({ workspace: ws, sourcePath: bigDir, limits: { maxFileBytes: 512 } }), (e) => e.code === 'file_too_large');
+
+  // assertContainedInbox rejects non-directory inbox and missing BP.md/manifest.json
+  const runsDir = path.join(ws, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const fakeInboxFile = path.join(runsDir, '_inbox-file');
+  fs.writeFileSync(fakeInboxFile, 'not a dir');
+  assert.throws(() => assertContainedInbox(ws, fakeInboxFile), (e) => e.code === 'invalid_inbox');
+
+  const emptyInbox = path.join(runsDir, '_inbox-empty');
+  fs.mkdirSync(emptyInbox);
+  assert.throws(() => assertContainedInbox(ws, emptyInbox), (e) => e.code === 'invalid_inbox');
+
+  const badBpDir = path.join(runsDir, '_inbox-badbp');
+  fs.mkdirSync(path.join(badBpDir, 'BP.md'), { recursive: true });
+  fs.writeFileSync(path.join(badBpDir, 'manifest.json'), '{}');
+  assert.throws(() => assertContainedInbox(ws, badBpDir), (e) => e.code === 'invalid_inbox');
+});
+

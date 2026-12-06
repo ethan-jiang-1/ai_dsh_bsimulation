@@ -8,24 +8,43 @@
 #   ① 预检 vendor/dsh devDependencies 已安装（缺则 fail-loud 指明安装命令）；
 #   ② 构建后按 workspace 各包 manifest 主入口做落地断言，防止任一包空入口漏网。
 #
-# 用法：bash tools/dev/vendor-build.sh [--clean]
-#   --clean 先执行上游 `pnpm run clean` 清理全部陈旧构建产物（换 pin 后必做）。
+# 用法：bash tools/dev/vendor-build.sh [--clean] [--no-install]
+#   --clean      先执行上游 `pnpm run clean` 清理全部陈旧构建产物（换 pin 后必做）。
+#   --no-install 仅检查 vendor/dsh/node_modules，不自动执行冻结依赖安装。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VENDOR="$ROOT/vendor/dsh"
 
+CLEAN=0
+AUTO_INSTALL=1
+for arg in "$@"; do
+  case "$arg" in
+    --clean) CLEAN=1 ;;
+    --no-install) AUTO_INSTALL=0 ;;
+    *)
+      echo "vendor-build.sh: unknown option: $arg (expected --clean | --no-install)" >&2
+      exit 2
+      ;;
+  esac
+done
+
 if [ ! -d "$VENDOR/node_modules" ]; then
-  cat >&2 <<'MSG'
+  if [ "$AUTO_INSTALL" -eq 1 ]; then
+    echo "⓪ 安装 vendor/dsh 冻结依赖（不改动 vendor/dsh 跟踪文件）…"
+    CI=true pnpm --dir "$VENDOR" install --frozen-lockfile --pm-on-fail=ignore
+  else
+    cat >&2 <<'MSG'
 vendor-build.sh: full vendor build needs the vendor tree's devDependencies.
   Source CLI works without it:  pnpm dsh --version
   To build the full host/client artifacts:
     CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
     bash tools/dev/vendor-build.sh
 MSG
-  exit 2
+    exit 2
+  fi
 fi
 
-if [[ "${1:-}" == "--clean" ]]; then
+if [ "$CLEAN" -eq 1 ]; then
   echo "① 清理陈旧构建产物（vendor/dsh run clean，均在 .gitignore 内）…"
   CI=true pnpm --dir "$VENDOR" --pm-on-fail=ignore run clean
 fi

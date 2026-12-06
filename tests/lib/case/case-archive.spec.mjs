@@ -329,17 +329,35 @@ test('a throwing carried-lock removal still leaves no lock in the archive', () =
         renameDirWithRollback(from, to) {
           fs.renameSync(from, to);
           movedTarget = to;
-          throw new Error(`archive moved the case to ${to} hit an audit error (injected); rollback failed: EACCES`);
+          throw Object.assign(
+            new Error(`archive moved the case to ${to} hit an audit error (injected); rollback failed: EACCES`),
+            { code: 'rollback-failed' },
+          );
         },
       },
     }),
-    /rollback failed/,
+    (err) => err?.code === 'rollback-failed' && /rollback failed/.test(err.message),
   );
   assert.ok(movedTarget && fs.existsSync(movedTarget), 'moved archive directory must exist after injected rollback failure');
   assert.equal(
     fs.existsSync(path.join(movedTarget, '.bsim.lock')),
     false,
     'carried .bsim.lock must be removed in finally even when post-rename step throws',
+  );
+});
+
+test('archiveCase branches on structured error.code rather than error.message text', () => {
+  const runDir = caseDir();
+  assert.throws(
+    () => archiveCase(runDir, {
+      yes: true,
+      deps: {
+        renameDirWithRollback() {
+          throw new Error('benign failure mentioning rollback failed without code');
+        },
+      },
+    }),
+    /archive rolled back \(benign failure mentioning rollback failed without code\)/,
   );
 });
 

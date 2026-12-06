@@ -30,8 +30,8 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 ## Commands
 ```sh
 git submodule update --init --recursive && pnpm install
-source tools/dev/env.sh            # bash/zsh: DSH_HOME=runtime/harness-home; bare dsh intercepted
-CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh  # once on fresh clone before pnpm test
+source tools/dev/env.sh            # bash/zsh: DSH_HOME=runtime/harness-home, wires git hooks, intercepts bare dsh
+pnpm vendor:build                  # once on fresh clone (installs vendor deps + builds artifacts) before pnpm test
 pnpm verify / verify:fast / test / test:spec / openspec:check
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr + runtime/logs/<label>.log on fail
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident

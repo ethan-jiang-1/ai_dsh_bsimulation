@@ -1,5 +1,21 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import {
+  chmodKernelFile,
+  copyKernelFile,
+  copyKernelTree,
+  createStagingDir,
+  ensurePrivateDir,
+  listDirNames,
+  lstatOrNull,
+  pathExists,
+  readKernelBytes,
+  readKernelText,
+  removeDirIfEmpty,
+  removePathForce,
+  renameKernelPath,
+  statOrNull,
+  writeKernelFile,
+} from './case-ops.mjs';
 import { appendCheckLog } from './ledger.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
@@ -10,10 +26,8 @@ import { parseJsonObject } from './read.mjs';
 import { assertContainedInbox, assertSafeTextBpBuffer } from './ingest.mjs';
 
 function isDirEmpty(dir) {
-  // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
-  if (!fs.existsSync(dir)) return true;
-  // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
-  return fs.readdirSync(dir).length === 0;
+  if (!pathExists(dir)) return true;
+  return listDirNames(dir).length === 0;
 }
 
 /** Create a run-local `bin/bsim` resolver: the case records its pack, the resolver finds it. */
@@ -70,22 +84,18 @@ let cachedRunCliMjs = null;
 /** Expected content of `bin/bsim.mjs` generated from `scaffold/templates/run/bin/bsim.mjs`. */
 export function expectedRunCliMjs() {
   if (cachedRunCliMjs === null) {
-    // bizsim-lint-allow no-raw-case-fs: reads read-only pack scaffold template
-    cachedRunCliMjs = fs.readFileSync(path.join(templateDir(), 'bin/bsim.mjs'), 'utf8');
+    cachedRunCliMjs = readKernelText(path.join(templateDir(), 'bin/bsim.mjs'));
   }
   return cachedRunCliMjs;
 }
 
 export function writeRunCli(runDir) {
   const binDir = path.join(runDir, 'bin');
-  // bizsim-lint-allow no-raw-case-fs: creates bin/ in isolated init staging dir
-  fs.mkdirSync(binDir, { recursive: true });
+  ensurePrivateDir(binDir, 0o755);
   const wrapper = path.join(binDir, 'bsim');
 
-  // bizsim-lint-allow no-raw-case-fs: writes bin/bsim launcher inside isolated init staging dir
-  fs.writeFileSync(wrapper, RUN_CLI_SCRIPT, 'utf8');
-  // bizsim-lint-allow no-raw-case-fs: sets executable mode on bin/bsim inside isolated init staging dir
-  fs.chmodSync(wrapper, 0o755);
+  writeKernelFile(wrapper, RUN_CLI_SCRIPT, 0o755);
+  chmodKernelFile(wrapper, 0o755);
 }
 
 /** The pack version stamped into a new run's write-once record. */
@@ -105,28 +115,22 @@ function writeBpSource(runDir, state, source) {
     sha256: state.bp_sha256,
     captured_at: state.created_at,
   };
-  // bizsim-lint-allow no-raw-case-fs: writes input/BP.source.json inside isolated init staging dir
-  fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
+  writeKernelFile(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 0o644);
 }
 
 function copyInboxMaterials(inboxDir, staging) {
   const materialsDir = path.join(staging, 'input/materials');
-  // bizsim-lint-allow no-raw-case-fs: creates input/materials inside isolated init staging dir
-  fs.mkdirSync(materialsDir, { recursive: true });
-  // bizsim-lint-allow no-raw-case-fs: freezes manifest.json into isolated init staging dir
-  fs.copyFileSync(path.join(inboxDir, 'manifest.json'), path.join(materialsDir, 'manifest.json'));
+  ensurePrivateDir(materialsDir, 0o755);
+  copyKernelFile(path.join(inboxDir, 'manifest.json'), path.join(materialsDir, 'manifest.json'));
   const extractedSrc = path.join(inboxDir, 'extracted');
-  // bizsim-lint-allow no-raw-case-fs: checks extracted/ directory inside validated staged inbox
-  if (fs.existsSync(extractedSrc) && fs.statSync(extractedSrc).isDirectory()) {
-    // bizsim-lint-allow no-raw-case-fs: freezes converted Markdown copies inside isolated init staging dir
-    fs.cpSync(extractedSrc, path.join(materialsDir, 'extracted'), { recursive: true, force: false });
+  if (statOrNull(extractedSrc)?.isDirectory()) {
+    copyKernelTree(extractedSrc, path.join(materialsDir, 'extracted'));
   }
 }
 
 function readInboxSourceName(inboxDir) {
   try {
-    // bizsim-lint-allow no-raw-case-fs: reads validated inbox manifest.json for sourceName provenance
-    const raw = fs.readFileSync(path.join(inboxDir, 'manifest.json'), 'utf8');
+    const raw = readKernelText(path.join(inboxDir, 'manifest.json'));
     const parsed = parseJsonObject(raw, 'manifest.json');
     if (parsed.ok && typeof parsed.value.sourceName === 'string') {
       const cleaned = path.basename(parsed.value.sourceName.trim().replaceAll('\\', '/'));
@@ -170,20 +174,17 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
   if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
     throw new Error('question must be a non-empty single line');
   }
-  // bizsim-lint-allow no-raw-case-fs: verifies external --bp input file before staging
-  if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
+  if (!statOrNull(bp)?.isFile()) {
     throw new Error(`BP not found: ${bp}`);
   }
   assertCaseRoot(dir);
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }
-  // bizsim-lint-allow no-raw-case-fs: reads external --bp or staged inbox BP.md bytes
-  const bpText = assertSafeTextBpBuffer(fs.readFileSync(bp), path.basename(bp));
+  const bpText = assertSafeTextBpBuffer(readKernelBytes(bp), path.basename(bp));
   const bpSha = sha256(bpText);
   // Pre-validate question syntax against the RUN.md template before creating runs/.
-  // bizsim-lint-allow no-raw-case-fs: reads shipped scaffold template before creating runs/
-  const runMdTemplate = fs.readFileSync(path.join(templateDir(), 'RUN.md'), 'utf8');
+  const runMdTemplate = readKernelText(path.join(templateDir(), 'RUN.md'));
   renderValidatedRunMd(
     runMdTemplate,
     {
@@ -195,18 +196,14 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
     question,
   );
   const parent = path.dirname(dir);
-  // bizsim-lint-allow no-raw-case-fs: creates parent runs/ dir before staging new case
-  fs.mkdirSync(parent, { recursive: true });
+  ensurePrivateDir(parent, 0o755);
   // Stage the whole bundle next to the target, then rename once. A failure in
   // the middle leaves no run-shaped residue.
-  // bizsim-lint-allow no-raw-case-fs: creates isolated init staging dir before atomic rename
-  const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(dir)}.init-`));
+  const staging = createStagingDir(parent, `.${path.basename(dir)}.init-`);
   try {
-    // bizsim-lint-allow no-raw-case-fs: copies run scaffold template into isolated init staging dir
-    fs.cpSync(templateDir(), staging, { recursive: true, force: false });
+    copyKernelTree(templateDir(), staging);
     for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
-      // bizsim-lint-allow no-raw-case-fs: copies shipped manual into isolated init staging dir
-      fs.copyFileSync(path.join(packRoot(), 'scaffold', name), path.join(staging, name));
+      copyKernelFile(path.join(packRoot(), 'scaffold', name), path.join(staging, name));
     }
     // Empty phase dirs are not artifacts, but they keep the skill's write path
     // simple. The real files are created by the agent at the phase.
@@ -215,12 +212,10 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
       'pev/a', 'candidates', 'deliverables', 'decisions', 'human', 'logs',
       'reference', 'frame', 'input',
     ]) {
-      // bizsim-lint-allow no-raw-case-fs: creates phase dirs inside isolated init staging dir
-      fs.mkdirSync(path.join(staging, rel), { recursive: true });
+      ensurePrivateDir(path.join(staging, rel), 0o755);
     }
     writeRunCli(staging);
-    // bizsim-lint-allow no-raw-case-fs: freezes input/BP.md inside isolated init staging dir
-    fs.writeFileSync(path.join(staging, 'input/BP.md'), bpText, 'utf8');
+    writeKernelFile(path.join(staging, 'input/BP.md'), bpText, 0o644);
     if (resolvedInbox) copyInboxMaterials(resolvedInbox, staging);
 
     const state = newState({
@@ -242,29 +237,18 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
       `run_type=${runType} bp_sha256=${bpSha} language=${delivery.language} language_source=${delivery.source}`,
     );
 
-    let dirStat = null;
-    try {
-      // bizsim-lint-allow no-raw-case-fs: checks pre-claimed dir before atomic rename
-      dirStat = fs.lstatSync(dir);
-    } catch {
-      dirStat = null;
-    }
+    const dirStat = lstatOrNull(dir);
     if (dirStat) {
-      // bizsim-lint-allow no-raw-case-fs: verifies pre-claimed dir is empty before rmdir
-      if (fs.readdirSync(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);
-      // bizsim-lint-allow no-raw-case-fs: removes empty pre-claimed dir before atomic rename
-      fs.rmdirSync(dir);
+      if (listDirNames(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);
+      removeDirIfEmpty(dir);
     }
-    // bizsim-lint-allow no-raw-case-fs: atomic commit of initialized bundle
-    fs.renameSync(staging, dir);
+    renameKernelPath(staging, dir);
     if (resolvedInbox) {
-      // bizsim-lint-allow no-raw-case-fs: removes consumed staged inbox after atomic case commit
-      fs.rmSync(resolvedInbox, { recursive: true, force: true });
+      removePathForce(resolvedInbox, { recursive: true });
     }
     return state;
   } catch (error) {
-    // bizsim-lint-allow no-raw-case-fs: cleans up init staging directory on failure
-    fs.rmSync(staging, { recursive: true, force: true });
+    removePathForce(staging, { recursive: true });
     throw error;
   }
 }
@@ -299,18 +283,15 @@ function renderValidatedRunMd(template, state, question = 'TBD in H0.') {
 
 export function writeRunMd(runDir, state, question = 'TBD in H0.') {
   const file = path.join(runDir, 'RUN.md');
-  // bizsim-lint-allow no-raw-case-fs: reads RUN.md template inside staging bundle
-  const template = fs.readFileSync(file, 'utf8');
+  const template = readKernelText(file);
   const text = renderValidatedRunMd(template, state, question);
-  // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
-  fs.writeFileSync(file, text, 'utf8');
+  writeKernelFile(file, text, 0o644);
 }
 
 /** Fill the write-once identity template once; no command rewrites it later. */
 export function writeRunRecord(runDir, state) {
   const file = path.join(runDir, 'RUN_RECORD.md');
-  // bizsim-lint-allow no-raw-case-fs: reads RUN_RECORD.md template inside staging bundle
-  const template = fs.readFileSync(file, 'utf8');
+  const template = readKernelText(file);
   const text = template
     .replaceAll('{{RUN_ID}}', state.run_id)
     .replaceAll('{{RUN_SCHEMA_VERSION}}', Number.isInteger(state.run_schema_version) ? String(state.run_schema_version) : 'legacy')
@@ -323,6 +304,5 @@ export function writeRunRecord(runDir, state) {
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{RUN_TYPE}}', state.run_type)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256);
-  // bizsim-lint-allow no-raw-case-fs: writes rendered RUN_RECORD.md inside staging bundle
-  fs.writeFileSync(file, text, 'utf8');
+  writeKernelFile(file, text, 0o644);
 }

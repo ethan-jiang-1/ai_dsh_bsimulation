@@ -11,6 +11,7 @@ seam can be read independently.
 | `brief.mjs` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
 | `client-bundle.mjs` | the generated client bundle text plus an element-only React stub for client contract suites |
 | `client-hooks.mjs` | the minimal mount/effect/state runtime used by client data-flow tests; not a renderer |
+| `cockpit-client-fixture.mjs` | shared boot, mountTab, tree-query, and case-row fixtures for split `cockpit-client*.spec.mjs` suites |
 | `fake-dsh.mjs` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.mjs` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `legacy.mjs` | `makeLegacy(runDir)` — fill a run, then strip the v8 record fields |
