@@ -56,17 +56,21 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
   assert.equal(hostRow.disabled, undefined);
   assert.equal(hostRow.config?.defaultWorkspace?.directoryName, 'default-bsim-workspace');
 
-  // 2. Chinese locale base and Lead agent-preset base are applied onto upstream rows.
+  // 2. Chinese locale base, Lead agent-preset base, and code-work-view off base are applied onto upstream rows.
   const localeRow = byId.get('locale');
   assert.ok(localeRow, 'upstream locale row must exist');
   assert.equal(localeRow.config?.preference, 'zh');
   const presetRow = byId.get('agent-preset-registry');
   assert.ok(presetRow, 'upstream agent-preset-registry row must exist');
   assert.equal(presetRow.config?.default, 'lead');
+  const uiSettingsRow = byId.get('ui-settings');
+  assert.ok(uiSettingsRow, 'upstream ui-settings row must exist');
+  assert.equal(uiSettingsRow.config?.enabled, false);
 
   // 3. Exact non-BizSim Web UI chrome rows are disabled in the composed bundle.
   const expectedDisabledChrome = [
     'ui-agent-preset',
+    'ui-permission',
     'ui-plugin-manager',
     'ui-schedule',
     'entry-customization',
@@ -79,7 +83,7 @@ test('bizsim cordis.patch.yml composes over real upstream DSH base + web-app bun
   }
 
   // 4. Core BizSim-required host tools and workspace/session surfaces remain enabled.
-  for (const requiredId of ['session', 'llm', 'storage', 'ui-workspace', 'ui-sidebar-right', 'ui-conversation']) {
+  for (const requiredId of ['session', 'llm', 'storage', 'ui-workspace', 'ui-sidebar-right', 'ui-conversation', 'ui-open-in-app']) {
     const row = byId.get(requiredId);
     assert.ok(row, `upstream row "${requiredId}" must exist`);
     assert.notEqual(row.disabled, true, `required DSH row "${requiredId}" must never be disabled`);
@@ -108,6 +112,7 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
   // More/More tools, New Terminal, and the host Trajectory ledger.
   const hiddenChrome = [
     'ui-agent-preset',
+    'ui-permission',
     'ui-plugin-manager',
     'ui-schedule',
     'entry-customization',
@@ -120,8 +125,8 @@ test('the composed BizSim profile hides every non-business chrome row, ui-trajec
     assert.equal(row.disabled, true, `chrome row "${id}" must be disabled by bizsim-pack`);
   }
 
-  // The business surfaces stay on: conversation, both sidebars, the workspace.
-  for (const id of ['ui-conversation', 'ui-sidebar', 'ui-sidebar-right', 'ui-workspace']) {
+  // The business surfaces stay on: conversation, both sidebars, the workspace, and ui-open-in-app.
+  for (const id of ['ui-conversation', 'ui-sidebar', 'ui-sidebar-right', 'ui-workspace', 'ui-open-in-app']) {
     const row = byId.get(id);
     assert.ok(row, `upstream row "${id}" must exist`);
     assert.notEqual(row.disabled, true, `business surface "${id}" must stay enabled`);

@@ -29,6 +29,7 @@
     "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.1-rc.5",
     "@deepseek-ai/dsh-client-locale": ">=0.2.1-rc.5",
     "@deepseek-ai/dsh-client-ui-chat": ">=0.2.1-rc.5",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.1-rc.5",
     "@deepseek-ai/dsh-persona": ">=0.2.1-rc.5",
     "@deepseek-ai/dsh-skill-filesystem": ">=0.2.1-rc.5",
     "@deepseek-ai/dsh-tool-ask-user": ">=0.2.1-rc.5",

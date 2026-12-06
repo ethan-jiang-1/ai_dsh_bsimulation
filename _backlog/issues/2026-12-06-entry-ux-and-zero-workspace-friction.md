@@ -66,3 +66,7 @@ type: Feature
 - why_this_many: 平台组合与托管空间宿主行为（`platform/host-boundary` + `platform/deployment`）与首屏客户端体验打磨（`cockpit/ui`）分属独立能力域边界，拆分后遵守 `R-049`（每变更 <= 2 能力域）且可独立验证与回滚。
 - not_split_because: 变更 1 内去 IDE 组合与托管空间命名为同一层平台/宿主基线；变更 2 内无 UI 语言同步、空白首屏收敛与空态重塑同属 `cockpit/ui` 单一首屏体验闭环，不按文件细拆。
 - landing_order: 1. entry-de-ide-and-managed-workspace → 2. entry-concierge-polish
+
+## 落地关联
+
+- change: `entry-de-ide-and-managed-workspace` (proposed)

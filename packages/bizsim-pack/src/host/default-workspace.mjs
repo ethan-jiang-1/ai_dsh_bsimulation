@@ -19,6 +19,9 @@ import { assertWorkspace, assertWorkspaceBoundary, isDirectoryPath } from '../li
 /** Leaf directory name for BizSim's dedicated default workspace. */
 export const DEFAULT_BSIM_WORKSPACE_DIR = 'default-bsim-workspace';
 
+/** Human-facing display title for BizSim's managed default workspace. */
+export const DEFAULT_BSIM_WORKSPACE_TITLE = 'BizSim';
+
 /** DSH's generic default workspace leaf name (must never be configured as BizSim's target). */
 const RESERVED_DSH_DEFAULT_DIR = 'default-workspace';
 
@@ -267,6 +270,28 @@ async function hasExistingHostHistory(ctx, registry) {
 }
 
 /**
+ * Give the dedicated `default-bsim-workspace` entity a human-friendly `'BizSim'`
+ * title via `entity.setTitle`, guarded against duplicate titles and errors.
+ * Custom `directoryName` overrides preserve their own title.
+ */
+async function applyDefaultWorkspaceTitle(ctx, registry, entity, leaf) {
+  if (leaf !== DEFAULT_BSIM_WORKSPACE_DIR) return;
+  if (!entity || typeof entity.setTitle !== 'function') return;
+  if (entity.title === DEFAULT_BSIM_WORKSPACE_TITLE) return;
+  const listed = typeof registry?.list === 'function' ? registry.list() : [];
+  const conflict = listed.some((item) => item
+    && item.title === DEFAULT_BSIM_WORKSPACE_TITLE
+    && item.id !== entity.id
+    && item.path !== entity.path);
+  if (conflict) return;
+  try {
+    await entity.setTitle(DEFAULT_BSIM_WORKSPACE_TITLE);
+  } catch (error) {
+    log(ctx, 'warn', `bizsim: failed to setTitle('${DEFAULT_BSIM_WORKSPACE_TITLE}'): ${error?.message ?? String(error)}`);
+  }
+}
+
+/**
  * Ensure `<Documents>/deepseek-harness/default-bsim-workspace` exists (validated
  * through `assertWorkspace`) and is registered in `ctx.workspaceRegistry`.
  * @param {any} ctx
@@ -287,6 +312,9 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
     existing = await registry.resolveByPath(target);
   }
   if (existing) {
+    if (!existing.title || existing.title === leaf) {
+      await applyDefaultWorkspaceTitle(ctx, registry, existing, leaf);
+    }
     return {
       workspaceId: existing.id ?? existing.workspaceId,
       path: existing.path,
@@ -295,6 +323,7 @@ export async function ensureDefaultBsimWorkspace(ctx, options = {}) {
     };
   }
   const created = await registry.create(target);
+  await applyDefaultWorkspaceTitle(ctx, registry, created, leaf);
   return {
     workspaceId: created.id ?? created.workspaceId,
     path: created.path,
@@ -370,6 +399,9 @@ export async function bootstrapDefaultWorkspace(ctx, options = {}) {
   }
   if (!entity) {
     return { workspace: null, source: null, reason: 'not-empty' };
+  }
+  if (source === 'default') {
+    await applyDefaultWorkspaceTitle(ctx, registry, entity, resolveDefaultWorkspaceDirName(options));
   }
   const workspace = {
     workspaceId: entity.id ?? entity.workspaceId,

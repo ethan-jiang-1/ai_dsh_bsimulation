@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { at, tempDir } from '../../helpers/paths.mjs';
 import {
   DEFAULT_BSIM_WORKSPACE_DIR,
+  DEFAULT_BSIM_WORKSPACE_TITLE,
   bootstrapDefaultWorkspace,
   defaultBsimWorkspacePath,
   ensureDefaultBsimWorkspace,
@@ -14,8 +15,16 @@ import {
 } from '../../../packages/bizsim-pack/src/host/default-workspace.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 
-function makeRegistry(initial = [], { archivedSessionIds = [], withInitializeDefault = true } = {}) {
-  const items = initial.map((entry, idx) => ({
+function makeRegistry(initial = [], { archivedSessionIds = [], withInitializeDefault = true, withSetTitle = false, setTitleError = null } = {}) {
+  const attachTitleSetter = (entity) => {
+    if (!withSetTitle) return entity;
+    entity.setTitle = async (nextTitle) => {
+      if (setTitleError) throw setTitleError;
+      entity.title = nextTitle;
+    };
+    return entity;
+  };
+  const items = initial.map((entry, idx) => attachTitleSetter({
     id: entry.id ?? `ws-${idx + 1}`,
     path: fs.realpathSync(entry.path),
     title: entry.title ?? path.basename(entry.path),
@@ -35,7 +44,7 @@ function makeRegistry(initial = [], { archivedSessionIds = [], withInitializeDef
       const found = items.find((item) => item.path === canonical);
       if (found) return found;
       seq += 1;
-      const created = { id: `ws-${seq}`, path: canonical, title: path.basename(target), sessionIds: [] };
+      const created = attachTitleSetter({ id: `ws-${seq}`, path: canonical, title: path.basename(target), sessionIds: [] });
       items.unshift(created);
       return created;
     },
@@ -565,4 +574,54 @@ test('GET /bizsim/workspace refuses protected BSIM_WORKSPACE and matches bootstr
     if (prevDsh === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = prevDsh;
     if (prevBsim === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = prevBsim;
   }
+});
+
+test('default workspace receives title BizSim with duplicate-title guard, custom-leaf preservation, and warn fallback', async () => {
+  assert.equal(DEFAULT_BSIM_WORKSPACE_TITLE, 'BizSim');
+
+  // 1. Bootstrap default workspace sets UI title to BizSim while keeping disk leaf default-bsim-workspace
+  const root = tempDir('bsim-title-');
+  const home = path.join(root, 'home');
+  const docs = path.join(root, 'Documents');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(docs, { recursive: true });
+
+  const reg1 = makeRegistry([], { withSetTitle: true });
+  const ctx1 = makeCtx({ registry: reg1.registry });
+  const booted = await bootstrapDefaultWorkspace(ctx1, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs }, home });
+  assert.equal(booted.reason, 'bootstrapped');
+  assert.equal(booted.workspace.title, 'BizSim');
+  assert.equal(path.basename(booted.workspace.path), DEFAULT_BSIM_WORKSPACE_DIR);
+
+  // Re-ensuring an already-titled or raw-leaf default workspace keeps title BizSim
+  reg1.items[0].title = DEFAULT_BSIM_WORKSPACE_DIR;
+  const ensuredExisting = await ensureDefaultBsimWorkspace(ctx1, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs }, home });
+  assert.equal(ensuredExisting.title, 'BizSim');
+  assert.equal(ensuredExisting.created, false);
+
+  // 2. Duplicate-title guard: if another registered workspace already has title 'BizSim', skip setTitle
+  const otherDir = path.join(root, 'existing-bizsim');
+  fs.mkdirSync(otherDir, { recursive: true });
+  const reg2 = makeRegistry([{ id: 'ws-other', path: otherDir, title: 'BizSim' }], { withSetTitle: true });
+  const ctx2 = makeCtx({ registry: reg2.registry });
+  const ensuredDup = await ensureDefaultBsimWorkspace(ctx2, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs }, home });
+  assert.equal(ensuredDup.title, DEFAULT_BSIM_WORKSPACE_DIR);
+
+  // 3. Explicit custom directoryName override preserves custom name instead of forcing 'BizSim'
+  const reg3 = makeRegistry([], { withSetTitle: true });
+  const ctx3 = makeCtx({ registry: reg3.registry });
+  const ensuredCustom = await ensureDefaultBsimWorkspace(ctx3, {
+    directoryName: 'acme-bsim-workspace',
+    documentsDir: docs,
+    home,
+  });
+  assert.equal(ensuredCustom.title, 'acme-bsim-workspace');
+
+  // 4. Fault injection: failing entity.setTitle logs warning without failing ensure
+  const logs = [];
+  const reg4 = makeRegistry([], { withSetTitle: true, setTitleError: new Error('disk busy') });
+  const ctx4 = makeCtx({ registry: reg4.registry, logs });
+  const ensuredFault = await ensureDefaultBsimWorkspace(ctx4, { env: { DSH_HOME: home, BSIM_DOCUMENTS_DIR: docs }, home });
+  assert.equal(ensuredFault.title, DEFAULT_BSIM_WORKSPACE_DIR);
+  assert.ok(logs.some((entry) => entry.level === 'warn' && /setTitle|BizSim/i.test(entry.msg)), 'expected warning log on setTitle failure');
 });

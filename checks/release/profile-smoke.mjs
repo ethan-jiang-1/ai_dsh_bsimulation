@@ -246,6 +246,9 @@ process.exit(result.status ?? 1);
   if (!/transcriptView:\s*'?compact'?\b/.test(config)) {
     throw new Error('standalone profile did not get the compact work-details base');
   }
+  if (!/id:\s*ui-settings[\s\S]{0,120}?enabled:\s*false\b/.test(config)) {
+    throw new Error('standalone profile did not get the ui-settings enabled: false base');
+  }
 
   run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
   const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');
@@ -277,6 +280,7 @@ function sharedSmoke(tarball) {
     "- id: agent-preset-registry\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    default: standard\n",
     "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n",
     "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    transcriptView: detailed\n",
+    "- id: ui-settings\n  name: '@deepseek-ai/dsh-client-ui-settings'\n  config:\n    enabled: true\n",
   ].join(''));
   const rowBlock = (text, id) => {
     const lines = text.split('\n');
@@ -304,6 +308,9 @@ function sharedSmoke(tarball) {
   // R-059 (platform/host-boundary): a user's work-details choice (profile patch) survives the pack's compact base.
   if (rowBlock(config, 'ui-chat') !== rowBlock(before, 'ui-chat') || !rowBlock(config, 'ui-chat').includes('transcriptView: detailed')) {
     throw new Error('shared install overrode the user work-details choice');
+  }
+  if (rowBlock(config, 'ui-settings') !== rowBlock(before, 'ui-settings') || !rowBlock(config, 'ui-settings').includes('enabled: true')) {
+    throw new Error('shared install overrode the user ui-settings enabled choice');
   }
   if (/disabled:\s*true/.test(rowBlock(config, 'tool-subagent'))
     !== /disabled:\s*true/.test(rowBlock(before, 'tool-subagent'))) {

@@ -42,12 +42,22 @@
   config:
     transcriptView: compact
 
+# Default developer/code-work views off (`enabled: false`) while preserving
+# native `ui-open-in-app` so business users open `FINAL.md` deliverables locally;
+# a user preference or profile patch always overrides.
+- id: ui-settings
+  name: '@deepseek-ai/dsh-client-ui-settings'
+  config:
+    enabled: false
+
 # Hide non-BizSim Web UI chrome rows (Plugins, Automations, More/More tools,
-# New Terminal, the host Trajectory ledger, and the preset selector dropdown)
-# on startup without touching any host agent tool or CLI path. A user profile
-# patch (`<profile>/cordis.patch.yml`) can set `disabled: false` on any row to
-# re-enable it.
+# New Terminal, the host Trajectory ledger, the preset selector dropdown, and
+# developer permission presets) on startup without touching any host agent tool
+# or CLI path. A user profile patch (`<profile>/cordis.patch.yml`) can set
+# `disabled: false` on any row to re-enable it.
 - id: ui-agent-preset
+  disabled: true
+- id: ui-permission
   disabled: true
 - id: ui-plugin-manager
   disabled: true

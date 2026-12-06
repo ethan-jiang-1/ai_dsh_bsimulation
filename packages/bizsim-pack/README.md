@@ -13,7 +13,7 @@ the Electron application.
 | Question | Answer |
 |---|---|
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `bizsim-hitl-answerer` host row plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. Full-run roles are fixed subagent tools inside the Lead preset; the pack inserts no Agent Teams rows. |
-| Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. The bundle supplies overridable base defaults (`agent-preset-registry` `default: lead`, `locale` `preference: zh`, `ui-chat` `transcriptView: compact`) and hides non-business chrome (`ui-agent-preset`, etc.) so a profile patch or user Settings always wins; it never writes user profile files or sets a workspace row. |
+| Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. The bundle supplies overridable base defaults (`agent-preset-registry` `default: lead`, `locale` `preference: zh`, `ui-chat` `transcriptView: compact`, `ui-settings` `enabled: false` while keeping `ui-open-in-app`) and hides non-business chrome (`ui-agent-preset`, `ui-permission`, etc.) so a profile patch or user Settings always wins; it never writes user profile files or sets a workspace row. |
 | Prerequisites | DSH `>=0.2.1-rc.5 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the Start page and right sidebar have **BizSim Cockpit** (`Brief` / `Process` / `Run settings` segments), the left sidebar has **Cases**, a session has the **Decision** view, and a run's session shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
@@ -24,9 +24,10 @@ The only publish unit. It contains:
 
 - `cordis.patch.yml` — bundle rows: the BizSim HITL answerer, the Lead default
   preset base (`default: lead`, `ui-agent-preset` hidden; profile/Settings wins),
-  the Chinese locale base (`preference: zh`; a profile/user setting wins), and
-  the compact work-details base (`ui-chat` `transcriptView: compact`; the
-  Settings row wins). It inserts no `tool-present`;
+  the Chinese locale base (`preference: zh`; a profile/user setting wins), the
+  compact work-details base (`ui-chat` `transcriptView: compact`), and developer
+  code-view off (`ui-settings` `enabled: false`, `ui-permission` hidden while
+  keeping `ui-open-in-app`; Settings/profile wins). It inserts no `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);

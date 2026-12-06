@@ -497,6 +497,10 @@
       "lane": "spec",
       "tests": 6
     },
+    "tests/contracts/code-view-default.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/contracts/data-card.spec.mjs": {
       "lane": "spec",
       "tests": 4
@@ -851,7 +855,7 @@
     },
     "tests/lib/host/host-default-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 10
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",
