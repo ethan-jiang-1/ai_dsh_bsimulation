@@ -54,20 +54,31 @@ export function parseToolCallArgs(block) {
   }
 }
 
-export function extractSubagentRef(block) {
+function extractSubagentReceipt(block) {
   if (!block || typeof block !== 'object') return null;
+  if (block.meta && typeof block.meta.subagentId === 'string' && block.meta.subagentId.trim()) {
+    return { ref: block.meta.subagentId.trim(), kind: 'id' };
+  }
   if (block.meta && typeof block.meta.name === 'string' && block.meta.name.trim()) {
-    return block.meta.name.trim();
+    return { ref: block.meta.name.trim(), kind: 'name' };
   }
   if (!Array.isArray(block.content)) return null;
   for (var i = 0; i < block.content.length; i += 1) {
     var item = block.content[i];
     if (item && item.type === 'text' && typeof item.text === 'string') {
-      var m = item.text.trim().match(/^started (?:background subagent job|subagent) (\S+)$/);
-      if (m && m[1]) return m[1];
+      var trimmed = item.text.trim();
+      var legacyMatch = trimmed.match(/^started background subagent job (\S+)$/);
+      if (legacyMatch && legacyMatch[1]) return { ref: legacyMatch[1], kind: 'id' };
+      var namedMatch = trimmed.match(/^started subagent (\S+)$/);
+      if (namedMatch && namedMatch[1]) return { ref: namedMatch[1], kind: 'name' };
     }
   }
   return null;
+}
+
+export function extractSubagentRef(block) {
+  var receipt = extractSubagentReceipt(block);
+  return receipt ? receipt.ref : null;
 }
 
 /** Backwards-compatible alias kept for existing callers and contract tests. */
@@ -196,25 +207,49 @@ export function ExpertToolCard(props) {
   var block = props.block || {};
   var phase = props.phase || ('kind' in block ? 'result' : (block.phase === 'preparing' ? 'preparing' : 'start'));
   var args = parseToolCallArgs(block);
-  var childRef = phase === 'result' ? extractSubagentRef(block) : null;
+  var receipt = phase === 'result' ? extractSubagentReceipt(block) : null;
+  var childRef = receipt ? receipt.ref : null;
+  var hasExplicitShortName = Boolean(block.meta && typeof block.meta.name === 'string' && block.meta.name.trim());
+  var hasRuntimeHooks = typeof props.useSessions === 'function' || typeof props.useProjection === 'function';
+  var liveCatalog = typeof props.useProjection === 'function'
+    ? props.useProjection('subagentCatalog')
+    : undefined;
+  var resolveFromCatalog = function (catalog, byId) {
+    var entry = childRef && Array.isArray(catalog)
+      ? catalog.find(function (item) {
+        return item && (item.id === childRef || (typeof item.name === 'string' && item.name === childRef));
+      }) || null
+      : null;
+    var isExternal = Boolean(entry && entry.mode === 'external');
+    if (isExternal) return { child: null, resolvedId: null, catalogMode: entry.mode };
+    if (entry && typeof entry.id === 'string' && entry.id) {
+      return { child: byId ? (byId[entry.id] || null) : null, resolvedId: entry.id, catalogMode: entry.mode };
+    }
+    var knownById = Boolean(childRef && byId && byId[childRef]);
+    var allowDirectFallback = !hasExplicitShortName && (
+      (receipt && receipt.kind === 'id')
+      || knownById
+      || !hasRuntimeHooks
+    );
+    var resolvedId = allowDirectFallback ? childRef : null;
+    return {
+      child: resolvedId && byId ? (byId[resolvedId] || null) : null,
+      resolvedId: resolvedId,
+      catalogMode: null,
+    };
+  };
   var sessionInfo = typeof props.useSessions === 'function'
     ? props.useSessions(function (state) {
-      var catalog = props.sessionId && state && state.projectionsBySession
+      var sessionsCatalog = props.sessionId && state && state.projectionsBySession
         && state.projectionsBySession[props.sessionId]
         && state.projectionsBySession[props.sessionId].values
         ? state.projectionsBySession[props.sessionId].values.subagentCatalog
         : null;
-      var entry = childRef && Array.isArray(catalog)
-        ? catalog.find(function (item) {
-          return item && (item.id === childRef || (typeof item.name === 'string' && item.name === childRef));
-        }) || null
-        : null;
-      var resolvedId = (entry && typeof entry.id === 'string' && entry.id) ? entry.id : childRef;
-      var child = resolvedId && state && state.byId ? state.byId[resolvedId] : null;
-      return { child: child, resolvedId: resolvedId, catalogMode: entry ? entry.mode : null };
+      var catalog = Array.isArray(liveCatalog) && liveCatalog.length > 0 ? liveCatalog : sessionsCatalog;
+      return resolveFromCatalog(catalog, state && state.byId ? state.byId : null);
     })
-    : null;
-  var childId = (sessionInfo && sessionInfo.resolvedId) || childRef;
+    : resolveFromCatalog(Array.isArray(liveCatalog) ? liveCatalog : null, null);
+  var childId = sessionInfo ? sessionInfo.resolvedId : null;
   var childSession = sessionInfo && sessionInfo.child;
   var childStatus = typeof props.useSessionStatus === 'function'
     ? props.useSessionStatus(function (statuses) {

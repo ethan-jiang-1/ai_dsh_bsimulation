@@ -3616,11 +3616,19 @@ function attachmentName(att) {
 	if (att.file && typeof att.file.name === "string") return att.file.name;
 	return att.name || att.filename || att.fileName || att.path || "";
 }
-function hasExcelAttachment(attachments, draft) {
-	if (Array.isArray(attachments) && attachments.some(function(att) {
-		return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(attachmentName(att)));
-	})) return true;
-	return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ""));
+var EXCEL_FILE_RE = /\.(xlsx|xls|xlsm|xlsb|csv)$/i;
+var NARRATIVE_PLAN_RE = /\.(pdf|pptx|docx|md|markdown|txt)$/i;
+function hasExcelAttachment(attachments, draft, inboxReady) {
+	if (inboxReady) return false;
+	if (Array.isArray(attachments) && attachments.length > 0) {
+		if (!attachments.some(function(att) {
+			return EXCEL_FILE_RE.test(String(attachmentName(att)));
+		})) return false;
+		return !attachments.some(function(att) {
+			return NARRATIVE_PLAN_RE.test(String(attachmentName(att)));
+		});
+	}
+	return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || "")) && !/\b[^\s]+\.(pdf|pptx|docx|md|markdown|txt)\b/i.test(String(draft || ""));
 }
 function hasAnyAttachment(input, resolvedAttachments, hookAttCount) {
 	if (Array.isArray(resolvedAttachments) && resolvedAttachments.length > 0) return true;
@@ -3798,7 +3806,7 @@ function QuickstartDock(props) {
 	var showNonLeadErrCue = Boolean(!isLead && intake && intake.status === "error");
 	if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
 	if (isLead && !canDraft) return null;
-	var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft) : false;
+	var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft, Boolean(intake && intake.status === "ready")) : false;
 	var cueNode = renderCueBanner({
 		t,
 		intake,
@@ -3855,7 +3863,7 @@ function QuickstartDock(props) {
 		type: "button",
 		className: "bsim-v7-card",
 		onClick: runSampleDemo
-	}, React.createElement("span", { className: "bsim-v7-card-title" }, tr(t, "intake.v7.demoTitle")), React.createElement("span", { className: "bsim-v7-card-desc" }, tr(t, "intake.v7.demoDesc")))) : null);
+	}, React.createElement("span", { className: "bsim-v7-card-title" }, tr(t, "intake.v7.demoTitle")), React.createElement("span", { className: "bsim-v7-card-desc" }, tr(t, "intake.v7.demoDesc")))) : null, showEmptyGuide ? React.createElement("div", { className: "bsim-intake-formats" }, tr(t, "intake.singleHint")) : null);
 }
 /** Right-aligned Hero header controls in `conversation.hero.options`. */
 function HeroOptionsEntry(props) {
@@ -8033,15 +8041,31 @@ function parseToolCallArgs(block) {
 		return {};
 	}
 }
-function extractSubagentRef(block) {
+function extractSubagentReceipt(block) {
 	if (!block || typeof block !== "object") return null;
-	if (block.meta && typeof block.meta.name === "string" && block.meta.name.trim()) return block.meta.name.trim();
+	if (block.meta && typeof block.meta.subagentId === "string" && block.meta.subagentId.trim()) return {
+		ref: block.meta.subagentId.trim(),
+		kind: "id"
+	};
+	if (block.meta && typeof block.meta.name === "string" && block.meta.name.trim()) return {
+		ref: block.meta.name.trim(),
+		kind: "name"
+	};
 	if (!Array.isArray(block.content)) return null;
 	for (var i = 0; i < block.content.length; i += 1) {
 		var item = block.content[i];
 		if (item && item.type === "text" && typeof item.text === "string") {
-			var m = item.text.trim().match(/^started (?:background subagent job|subagent) (\S+)$/);
-			if (m && m[1]) return m[1];
+			var trimmed = item.text.trim();
+			var legacyMatch = trimmed.match(/^started background subagent job (\S+)$/);
+			if (legacyMatch && legacyMatch[1]) return {
+				ref: legacyMatch[1],
+				kind: "id"
+			};
+			var namedMatch = trimmed.match(/^started subagent (\S+)$/);
+			if (namedMatch && namedMatch[1]) return {
+				ref: namedMatch[1],
+				kind: "name"
+			};
 		}
 	}
 	return null;
@@ -8144,20 +8168,38 @@ function ExpertToolCard(props) {
 	var block = props.block || {};
 	var phase = props.phase || ("kind" in block ? "result" : block.phase === "preparing" ? "preparing" : "start");
 	var args = parseToolCallArgs(block);
-	var childRef = phase === "result" ? extractSubagentRef(block) : null;
-	var sessionInfo = typeof props.useSessions === "function" ? props.useSessions(function(state) {
-		var catalog = props.sessionId && state && state.projectionsBySession && state.projectionsBySession[props.sessionId] && state.projectionsBySession[props.sessionId].values ? state.projectionsBySession[props.sessionId].values.subagentCatalog : null;
+	var receipt = phase === "result" ? extractSubagentReceipt(block) : null;
+	var childRef = receipt ? receipt.ref : null;
+	var hasExplicitShortName = Boolean(block.meta && typeof block.meta.name === "string" && block.meta.name.trim());
+	var hasRuntimeHooks = typeof props.useSessions === "function" || typeof props.useProjection === "function";
+	var liveCatalog = typeof props.useProjection === "function" ? props.useProjection("subagentCatalog") : void 0;
+	var resolveFromCatalog = function(catalog, byId) {
 		var entry = childRef && Array.isArray(catalog) ? catalog.find(function(item) {
 			return item && (item.id === childRef || typeof item.name === "string" && item.name === childRef);
 		}) || null : null;
-		var resolvedId = entry && typeof entry.id === "string" && entry.id ? entry.id : childRef;
-		return {
-			child: resolvedId && state && state.byId ? state.byId[resolvedId] : null,
-			resolvedId,
-			catalogMode: entry ? entry.mode : null
+		if (Boolean(entry && entry.mode === "external")) return {
+			child: null,
+			resolvedId: null,
+			catalogMode: entry.mode
 		};
-	}) : null;
-	var childId = sessionInfo && sessionInfo.resolvedId || childRef;
+		if (entry && typeof entry.id === "string" && entry.id) return {
+			child: byId ? byId[entry.id] || null : null,
+			resolvedId: entry.id,
+			catalogMode: entry.mode
+		};
+		var knownById = Boolean(childRef && byId && byId[childRef]);
+		var resolvedId = !hasExplicitShortName && (receipt && receipt.kind === "id" || knownById || !hasRuntimeHooks) ? childRef : null;
+		return {
+			child: resolvedId && byId ? byId[resolvedId] || null : null,
+			resolvedId,
+			catalogMode: null
+		};
+	};
+	var sessionInfo = typeof props.useSessions === "function" ? props.useSessions(function(state) {
+		var sessionsCatalog = props.sessionId && state && state.projectionsBySession && state.projectionsBySession[props.sessionId] && state.projectionsBySession[props.sessionId].values ? state.projectionsBySession[props.sessionId].values.subagentCatalog : null;
+		return resolveFromCatalog(Array.isArray(liveCatalog) && liveCatalog.length > 0 ? liveCatalog : sessionsCatalog, state && state.byId ? state.byId : null);
+	}) : resolveFromCatalog(Array.isArray(liveCatalog) ? liveCatalog : null, null);
+	var childId = sessionInfo ? sessionInfo.resolvedId : null;
 	var childSession = sessionInfo && sessionInfo.child;
 	var childStatus = typeof props.useSessionStatus === "function" ? props.useSessionStatus(function(statuses) {
 		if (!childId || !statuses) return null;
@@ -8252,8 +8294,8 @@ var ZH_INTAKE = {
 	"intake.action.noDoc": "还没写文档？",
 	"intake.action.sample": "用示例项目体验",
 	"intake.action.sampleBrief": "看一份成品简报",
-	"intake.v7.uploadTitle": "提交计划书 / 资料包",
-	"intake.v7.uploadDesc": "拖入 Word / PDF / PPT，或点此导入多文件目录",
+	"intake.v7.uploadTitle": "提交计划书资料包（选文件夹）",
+	"intake.v7.uploadDesc": "选择含多份材料的文件夹一键导入；单份 PDF / PPT 请直接拖入或点左下角 +",
 	"intake.v7.ideaTitle": "只有一个商业想法",
 	"intake.v7.ideaDesc": "3 个问题帮您整理成完整商业方案",
 	"intake.v7.demoTitle": "1 分钟看完整示例",
@@ -8771,8 +8813,8 @@ var EN_INTAKE = {
 	"intake.action.noDoc": "No doc yet?",
 	"intake.action.sample": "Try a sample plan",
 	"intake.action.sampleBrief": "View sample brief",
-	"intake.v7.uploadTitle": "Submit plan or folder",
-	"intake.v7.uploadDesc": "Drop Word / PDF / PPT, or pick a materials folder",
+	"intake.v7.uploadTitle": "Import plan folder",
+	"intake.v7.uploadDesc": "Pick a multi-file folder; for one PDF / PPT / Word file, drop below or use +",
 	"intake.v7.ideaTitle": "Just a business idea",
 	"intake.v7.ideaDesc": "3 quick questions to structure your idea",
 	"intake.v7.demoTitle": "1-min live demo",

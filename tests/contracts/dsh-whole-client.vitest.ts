@@ -1921,4 +1921,219 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('ExpertToolCard resolves 0.2.2 short names via useProjection, hides inspect on unresolved short names or external mode, and preserves legacy UUID fallback', async () => {
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+
+    try {
+      const opened: string[] = [];
+      const openResource = (address: string) => { opened.push(address); };
+      const coldSessions = (sel: (s: unknown) => unknown) => sel({ byId: {}, projectionsBySession: {} });
+      const resolvedUuid = '550e8400-e29b-41d4-a716-446655440000';
+      const legacyUuid = '11111111-2222-3333-4444-555555555555';
+
+      // Case A: projectionsBySession is empty (cold session), but live useProjection('subagentCatalog') resolves analyst-1 -> UUID.
+      const useLiveProjection = (key: string) => (
+        key === 'subagentCatalog'
+          ? [{ id: resolvedUuid, name: 'analyst-1', mode: 'continuable' }]
+          : undefined
+      );
+      root.render(
+        React.createElement(ExpertToolCard, {
+          t,
+          toolName: 'analyst',
+          phase: 'result',
+          sessionId: 'session-parent-1',
+          useSessions: coldSessions,
+          useProjection: useLiveProjection,
+          openResource,
+          block: {
+            kind: 'tool-result',
+            meta: { kind: 'activation', name: 'analyst-1' },
+            call: { argsRaw: JSON.stringify({ description: 'Check cash runway' }) },
+            content: [{ type: 'text', text: 'started subagent analyst-1' }],
+          },
+        }),
+      );
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-expert-card')), 2000, 'case A renders');
+      const inspectA = [...mountEl.querySelectorAll('button')].find((b) => b.textContent?.includes(t('tool.openSubagent')));
+      expect(inspectA).toBeTruthy();
+      inspectA!.click();
+      expect(opened).toEqual([`dsh-resource://subagentchat/session/${resolvedUuid}?parent=session-parent-1&mode=continuable`]);
+
+      // Case B: unresolved 0.2.2 short name (catalog absent) must NOT render inspect button or leak analyst-1 URI.
+      opened.length = 0;
+      root.render(
+        React.createElement(ExpertToolCard, {
+          t,
+          toolName: 'analyst',
+          phase: 'result',
+          sessionId: 'session-parent-1',
+          useSessions: coldSessions,
+          useProjection: () => undefined,
+          openResource,
+          block: {
+            kind: 'tool-result',
+            meta: { kind: 'activation', name: 'analyst-1' },
+            call: { argsRaw: JSON.stringify({ description: 'Unresolved short name' }) },
+            content: [{ type: 'text', text: 'started subagent analyst-1' }],
+          },
+        }),
+      );
+      await waitForCondition(() => mountEl.textContent?.includes('Unresolved short name') === true, 2000, 'case B renders');
+      const inspectB = [...mountEl.querySelectorAll('button')].find((b) => b.textContent?.includes(t('tool.openSubagent')));
+      expect(inspectB).toBeUndefined();
+
+      // Case C: external catalog mode must NOT render inspect button (parseSubagentChatAddress refuses mode=external).
+      root.render(
+        React.createElement(ExpertToolCard, {
+          t,
+          toolName: 'critic',
+          phase: 'result',
+          sessionId: 'session-parent-1',
+          useSessions: coldSessions,
+          useProjection: (key: string) => (
+            key === 'subagentCatalog' ? [{ id: resolvedUuid, name: 'critic-1', mode: 'external' }] : undefined
+          ),
+          openResource,
+          block: {
+            kind: 'tool-result',
+            meta: { kind: 'activation', name: 'critic-1' },
+            call: { argsRaw: JSON.stringify({ description: 'External worker' }) },
+            content: [{ type: 'text', text: 'started subagent critic-1' }],
+          },
+        }),
+      );
+      await waitForCondition(() => mountEl.textContent?.includes('External worker') === true, 2000, 'case C renders');
+      const inspectC = [...mountEl.querySelectorAll('button')].find((b) => b.textContent?.includes(t('tool.openSubagent')));
+      expect(inspectC).toBeUndefined();
+
+      // Case D (boundary): legacy 0.2.1 UUID fallback still works even without subagentCatalog.
+      opened.length = 0;
+      root.render(
+        React.createElement(ExpertToolCard, {
+          t,
+          toolName: 'critic',
+          phase: 'result',
+          sessionId: 'session-parent-1',
+          useSessions: coldSessions,
+          useProjection: () => undefined,
+          openResource,
+          block: {
+            kind: 'tool-result',
+            meta: { kind: 'activation', subagentId: legacyUuid },
+            call: { argsRaw: JSON.stringify({ description: 'Legacy UUID child' }) },
+            content: [{ type: 'text', text: `started background subagent job ${legacyUuid}` }],
+          },
+        }),
+      );
+      await waitForCondition(() => mountEl.textContent?.includes('Legacy UUID child') === true, 2000, 'case D renders');
+      const inspectD = [...mountEl.querySelectorAll('button')].find((b) => b.textContent?.includes(t('tool.openSubagent')));
+      expect(inspectD).toBeTruthy();
+      inspectD!.click();
+      expect(opened).toEqual([`dsh-resource://subagentchat/session/${legacyUuid}?parent=session-parent-1&mode=continuable`]);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+    }
+  });
+
+  it('QuickstartDock suppresses standalone Excel warning when a narrative plan document is attached alongside Excel', async () => {
+    resetQuickstartState();
+    resetIntakeState();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+
+    try {
+      const baseProps = {
+        t,
+        sessionId: 'sess-excel-mix',
+        session: { id: 'sess-excel-mix', cwd: '/ws/project-a', blank: true, projectionValues: { agentPreset: 'lead' } },
+        hostDefaultPreset: 'lead',
+        inputActions: { setDraft: () => {} },
+      };
+
+      // Mixed narrative PDF + Excel: must show docReady, NOT standalone excelWarn.
+      root.render(
+        React.createElement(QuickstartDock, {
+          ...baseProps,
+          input: {
+            draft: '',
+            attachments: [
+              { id: 'att-1', name: 'sample-bp.pdf' },
+              { id: 'att-2', name: 'financials.xlsx' },
+            ],
+          },
+        }),
+      );
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-intake-cue')), 2000, 'mixed cue renders');
+      expect(mountEl.textContent ?? '').toContain(t('intake.cue.docReady'));
+      expect(mountEl.textContent ?? '').not.toContain(t('intake.cue.excelWarn'));
+
+      // Boundary: standalone Excel alone must still show excelWarn.
+      root.render(
+        React.createElement(QuickstartDock, {
+          ...baseProps,
+          input: {
+            draft: '',
+            attachments: [{ id: 'att-2', name: 'financials.xlsx' }],
+          },
+        }),
+      );
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(t('intake.cue.excelWarn')), 2000, 'standalone excel warns');
+      expect(mountEl.textContent ?? '').toContain(t('intake.cue.excelWarn'));
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      resetQuickstartState();
+      resetIntakeState();
+    }
+  });
+
+  it('QuickstartDock renders bilingual single-file PDF/PPT guidance alongside the multi-file folder card without jargon', async () => {
+    resetQuickstartState();
+    resetIntakeState();
+    createClient(React, realPrimitives);
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+
+    try {
+      for (const [dict, expectFolderTitle] of [
+        [ZH as Record<string, string>, /目录|文件夹|资料包/],
+        [EN as Record<string, string>, /folder/i],
+      ] as const) {
+        const t = (key: string) => dict[key] ?? key;
+        root.render(
+          React.createElement(QuickstartDock, {
+            t,
+            sessionId: 'sess-single-hint',
+            session: { id: 'sess-single-hint', cwd: '/ws/project-a', blank: true, projectionValues: { agentPreset: 'lead' } },
+            hostDefaultPreset: 'lead',
+            input: { draft: '' },
+            inputActions: { setDraft: () => {} },
+            onImportFolder: () => {},
+          }),
+        );
+        await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-v7-cards')), 2000, 'quickstart cards render');
+        const txt = mountEl.textContent ?? '';
+        expect(txt).toContain(t('intake.singleHint'));
+        const firstCardTitle = mountEl.querySelector('.bsim-v7-card--primary .bsim-v7-card-title')?.textContent ?? '';
+        expect(firstCardTitle).toMatch(expectFolderTitle);
+        expect(txt).not.toMatch(/\b(H0|SRC-1|Lead)\b/);
+      }
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      resetQuickstartState();
+      resetIntakeState();
+    }
+  });
 });

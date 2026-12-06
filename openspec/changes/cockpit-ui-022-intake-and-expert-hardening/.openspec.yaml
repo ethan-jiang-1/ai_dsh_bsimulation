@@ -1,0 +1,7 @@
+schema: bizsim
+created: 2026-12-07
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Live Expert Room renders role-specific subagent tool views"
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+x-schema-rev: 4

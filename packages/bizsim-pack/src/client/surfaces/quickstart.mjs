@@ -43,13 +43,23 @@ function attachmentName(att) {
   return att.name || att.filename || att.fileName || att.path || '';
 }
 
-function hasExcelAttachment(attachments, draft) {
-  if (Array.isArray(attachments) && attachments.some(function (att) {
-    return /\.(xlsx|xls|xlsm|xlsb|csv)$/i.test(String(attachmentName(att)));
-  })) {
-    return true;
+var EXCEL_FILE_RE = /\.(xlsx|xls|xlsm|xlsb|csv)$/i;
+var NARRATIVE_PLAN_RE = /\.(pdf|pptx|docx|md|markdown|txt)$/i;
+
+function hasExcelAttachment(attachments, draft, inboxReady) {
+  if (inboxReady) return false;
+  if (Array.isArray(attachments) && attachments.length > 0) {
+    var hasExcel = attachments.some(function (att) {
+      return EXCEL_FILE_RE.test(String(attachmentName(att)));
+    });
+    if (!hasExcel) return false;
+    var hasNarrative = attachments.some(function (att) {
+      return NARRATIVE_PLAN_RE.test(String(attachmentName(att)));
+    });
+    return !hasNarrative;
   }
-  return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ''));
+  return /\b[^\s]+\.(xlsx|xls)\b/i.test(String(draft || ''))
+    && !/\b[^\s]+\.(pdf|pptx|docx|md|markdown|txt)\b/i.test(String(draft || ''));
 }
 
 function hasAnyAttachment(input, resolvedAttachments, hookAttCount) {
@@ -263,7 +273,7 @@ export function QuickstartDock(props) {
   if (!isLead && !showNonLeadDefaultWsCue && !showNonLeadErrCue) return null;
   if (isLead && !canDraft) return null;
 
-  var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft) : false;
+  var excelWarn = isLead ? hasExcelAttachment(effectiveAttachments, draft, Boolean(intake && intake.status === 'ready')) : false;
   var cueNode = renderCueBanner({
     t: t,
     intake: intake,
@@ -341,6 +351,9 @@ export function QuickstartDock(props) {
       },
       React.createElement('span', { className: 'bsim-v7-card-title' }, tr(t, 'intake.v7.demoTitle')),
       React.createElement('span', { className: 'bsim-v7-card-desc' }, tr(t, 'intake.v7.demoDesc'))))
+    : null,
+  showEmptyGuide
+    ? React.createElement('div', { className: 'bsim-intake-formats' }, tr(t, 'intake.singleHint'))
     : null);
 }
 
