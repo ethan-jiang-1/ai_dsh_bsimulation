@@ -64,4 +64,4 @@ type: Feature
 
 ## 落地关联
 
-- change: `desk-native-purification` (proposed)
+- change: `desk-native-purification` (archived 2026-12-06)
