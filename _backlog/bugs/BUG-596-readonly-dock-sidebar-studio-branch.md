@@ -1,0 +1,58 @@
+---
+status: 调查中
+opened: 2026-12-06
+severity: P1
+fix: none
+family: none
+---
+
+# BUG-596: 只读复盘操作栏仍保留决策工作台按钮并把宽屏决策台挤入窄右栏
+
+## 症状
+
+违反 [openspec/specs/cockpit/ui/spec.md](../../openspec/specs/cockpit/ui/spec.md) 两项已定契约：
+1. `Unified right-sidebar tab is read-only, discoverable, and session-local`：右栏主分段为 `brief | process` 且不应存在把宽屏 `DecisionView` 塞入窄右栏的幽灵 `decision` 分支（并要求商业用语为 `决策台` / `Decision Desk`）。
+2. `Blank historical case viewer shows read-only handoff banner instead of active progress steps`：
+   > "the dock renders a calm read-only handoff banner with at most 2 actions (open brief or resume pending HITL, plus start a new Lead simulation) **rather than active-run step pills or broken sidebar studio buttons**"
+
+在真实 DSH Web 页面中从「案件」打开已完成的历史案件（如 `case-whatif`）：
+- 实际（打开时）：输入卡上方只读操作栏（`CaseProgressDock`）依然渲染「决策工作台」按钮（既保留已淘汰的旧词「决策工作台」，又违背 spec 中不得保留 sidebar studio 按钮的要求）。
+- 实际（点击后）：右栏 `CockpitHub`（`isReadonlyViewer === true`）隐藏 `简报 | 过程` 分段，直接把宽屏 `DecisionView`（含双栏图表、敏感性试算 `WhatIfLab` 与「带参数回对话追问」按钮）塞进宽度仅 `575px`（默认更窄时 `~360px`）的右栏；同时主对话输入框处于只读锁定态且右栏无 `openView`，导致「带参数回对话追问」指向一个已锁定的只读输入框。
+
+## 根因
+
+- **Trigger**：只读历史案件处于非 `legacy` 且无待决 HITL（`canResumeInChat === false`）状态时。
+- **Mechanism**：[packages/bizsim-pack/src/client/surfaces/ambient.mjs](../../packages/bizsim-pack/src/client/surfaces/ambient.mjs) 中 `CaseProgressDock` 的只读分支仍保留 `!vm.legacy && ... openCockpitTab(props.sidebarRight, 'decision', props.sessionId)` 按钮，且 [dictionaries-zh.mjs](../../packages/bizsim-pack/src/client/dictionaries-zh.mjs) 的 `ambient.openStudio` 仍为「决策工作台」；同时 [cockpit-hub.mjs](../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs) 仍保留 `isReadonlyViewer` 下的 `decision` 嵌入分支。
+- **Boundary**：仅收敛只读 `CaseProgressDock`（只保留打开「简报」或「在新建对话中继续回答」，加「开启全新商业推演」共 `<= 2` 按钮）及只读态下的 `DecisionView` 入口/写草稿边界；活跃非空白会话主画布的「决策台」Tab 与 `WhatIfLab` 必须保持完整可用。
+- **Falsifier**：在真实 DSH 只读历史案件打开后，检查 `CaseProgressDock` 按钮列表若出现「决策工作台」或点击按钮将 `DecisionView` 嵌入 `[data-bizsim-shell="cockpit"]`，即证实缺陷仍存在。
+
+## 复现
+
+1. 启动隔离 DSH Web 服务（包含 `case-whatif`），Chrome 打开页面进入「案件」→ 点击 `case-whatif` 的「打开」。
+2. 观察输入卡上方 `.bsim-dock--readonly` 按钮：`["决策工作台", "开启全新商业推演"]`。
+3. 点击「决策工作台」，观察右侧 `[data-bizsim-shell="cockpit"]` 变为 `← 返回简报 / 决策台` 并嵌入 `.bsim-studio`（含带「带参数回对话追问」的 `.bsim-whatif-lab`），而中央输入框仍显示「当前为历史案件只读复盘模式」并锁定。
+
+## 本该红的检查
+
+- **缺失面（断言）**：`tests/contracts/cockpit-client.spec.mjs` 在 UX v8 `2/3` 中虽在描述里声明收敛只读动作、但未对 `CaseProgressDock` 非 legacy 只读态做「不得出现 `ambient.openStudio` / 不得向 `openCockpitTab` 传 `'decision'`」的负向断言；`cockpit-hub` 测试反而保留了 `isReadonlyViewer` 允许 `'decision'` 的兼容测试。
+
+## 修复编组
+
+- 编组: solo
+- 不并组: 与 BUG-595（CSS inline 覆盖）、BUG-597（Quickstart 隔离守卫）、BUG-598（Cases 工作区标签逻辑）分属不同契约家族。
+
+## 修好判据
+
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: CaseProgressDock readonly handoff banner opens brief instead of sidebar studio and avoids stale 决策工作台 copy
+- Boundary：活跃非空白会话主画布 `conversation.view` 中的 `决策台`（含 `WhatIfLab` 与 `带参数回对话追问`）及 `canResumeInChat` 的 HITL 续写路径不受影响。
+
+## 红绿证据
+
+<!-- 已落修时补齐 -->
+
+## 修复关联
+
+- `packages/bizsim-pack/src/client/surfaces/ambient.mjs`
+- `packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs`
+- `packages/bizsim-pack/src/client/dictionaries-zh.mjs`
+- `tests/contracts/cockpit-client.spec.mjs`
