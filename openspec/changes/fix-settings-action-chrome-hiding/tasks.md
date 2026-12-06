@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: 设置弹窗右上角「打开配置文件 / Open configuration file」按钮在真实 DSH `ui-slots` 内联 `display: contents` 外壳下被可靠隐藏，其余通用设置项不受影响。
-- 影响面: `packages/bizsim-pack/src/client/shell.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/dsh-whole-client.vitest.ts`, `tests/contracts/cockpit-surface.spec.mjs`, `_backlog/bugs/BUG-595-settings-action-inline-display-not-hidden.md`
+- 影响面: `packages/bizsim-pack/src/client/shell.mjs`, `packages/bizsim-pack/client/client.js`, `tests/contracts/dsh-whole-client.vitest.ts`, `tests/contracts/cockpit-surface.spec.mjs`, `checks/test/whole-client.vitest.config.ts`, `_backlog/bugs/BUG-595-settings-action-inline-display-not-hidden.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: browser CSS cascade overridden by host inline `style="display: contents;"` on `[data-slot]` outlet wrapper
@@ -27,4 +27,4 @@
 
 ## Deviation Register
 
-- none: landed as planned
+- `checks/test/whole-client.vitest.config.ts`: `pnpm backlog:prove-red` symlinks `vendor/dsh` inside throwaway worktrees; added `fs.realpathSync` + `server.fs.allow` so `.vitest.ts` regressions run reliably in worktrees.
