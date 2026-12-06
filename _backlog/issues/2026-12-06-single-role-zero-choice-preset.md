@@ -52,3 +52,7 @@ type: Feature
 - why_this_many: 默认预设基线与禁用预设选择下拉同属 `platform/host-boundary` + `platform/deployment` 的单一 Bundle 组合契约（`class: protected`，`Supersedes: R-005`），零客户端 UI 改动，原子落地最清晰。
 - not_split_because: 单独设 `default: lead` 不隐下拉仍暴露 9 预设混排；单独隐下拉不设 `default: lead` 会让用户被锁死在 `standard` 编码助手，两者必须成对生效。
 - landing_order: 1. pack-zero-choice-lead-preset
+
+## 落地关联
+
+- change: `pack-zero-choice-lead-preset` (proposed)
