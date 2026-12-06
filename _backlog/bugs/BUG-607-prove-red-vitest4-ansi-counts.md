@@ -43,7 +43,7 @@ family: harness-probe-determinism
 ## 红绿证据
 
 - 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern="vitestCounts parses ANSI-colored Vitest 4 Tests summary lines" tests/checks/backlog/prove-red.test.mjs` -> FAIL (`actual: { passed: 0, failed: 0, skipped: 0 }`)
-- 后绿: 同一命令 -> PASS (`5/5 passed`)
+- 后绿: 同一命令 -> PASS（1/1 matching test passed；整文件 `tests/checks/backlog/prove-red.test.mjs` 5/5 passed）
 - 变异: `pnpm backlog:prove-red BUG-607-prove-red-vitest4-ansi-counts`（反向补丁见下）
 
 ```diff

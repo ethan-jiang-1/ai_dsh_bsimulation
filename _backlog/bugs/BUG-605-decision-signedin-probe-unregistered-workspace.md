@@ -53,7 +53,7 @@ family: harness-probe-determinism
 diff --git a/probes/e2e/decision-signedin.mjs b/probes/e2e/decision-signedin.mjs
 --- a/probes/e2e/decision-signedin.mjs
 +++ b/probes/e2e/decision-signedin.mjs
-@@ -42,20 +42,5 @@ export function resolveSignedInWorkspace(home, explicitWorkspace, root = ROOT) {
+@@ -45,22 +45,5 @@ export function resolveSignedInWorkspace(home, explicitWorkspace, root = ROOT) {
      return path.resolve(explicitWorkspace);
    }
    const fallback = path.join(root, 'runtime/workspaces/page-decision/project');

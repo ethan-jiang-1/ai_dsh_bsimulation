@@ -276,13 +276,16 @@ test('unlocked and post-lock writers never recreate a ghost directory after arch
   const runDir = initViaCli();
 
   // Prove writeTrace itself joins the writer lock on a live run.
-  const traceHolder = hold(runDir, 1000);
+  const traceHolder = holdManual(runDir);
   await traceHolder.held;
-  const blockedTrace = bsim(['trace', runDir, '--write'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(blockedTrace.status, 0, 'bsim trace --write must fail closed while locked');
-  assert.match(blockedTrace.stderr, /locked by another bsim process/);
-  assert.equal(fs.existsSync(path.join(runDir, 'TRACE.md')), false, 'blocked trace --write must not write TRACE.md');
-  await traceHolder.exited;
+  try {
+    const blockedTrace = bsim(['trace', runDir, '--write'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(blockedTrace.status, 0, 'bsim trace --write must fail closed while locked');
+    assert.match(blockedTrace.stderr, /locked by another bsim process/);
+    assert.equal(fs.existsSync(path.join(runDir, 'TRACE.md')), false, 'blocked trace --write must not write TRACE.md');
+  } finally {
+    await traceHolder.release();
+  }
   const okTrace = bsim(['trace', runDir, '--write'], { DSH_HOME: '' });
   assert.equal(okTrace.status, 0, okTrace.stderr);
   assert.equal(fs.existsSync(path.join(runDir, 'TRACE.md')), true);
@@ -340,12 +343,15 @@ test('concurrent research approve, record, and accept serialize under withLock w
   }, null, 2));
 
   // research plan must respect an active writer lock.
-  const planHolder = hold(runDir, 800);
+  const planHolder = holdManual(runDir);
   await planHolder.held;
-  const blockedPlan = bsim(['research', 'plan', runDir, '--file', planFile], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(blockedPlan.status, 0, 'research plan must fail closed while locked');
-  assert.match(blockedPlan.stderr, /locked by another bsim process/);
-  await planHolder.exited;
+  try {
+    const blockedPlan = bsim(['research', 'plan', runDir, '--file', planFile], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(blockedPlan.status, 0, 'research plan must fail closed while locked');
+    assert.match(blockedPlan.stderr, /locked by another bsim process/);
+  } finally {
+    await planHolder.release();
+  }
 
   const okPlan = bsim(['research', 'plan', runDir, '--file', planFile], { DSH_HOME: '' });
   assert.equal(okPlan.status, 0, okPlan.stderr);
@@ -416,17 +422,20 @@ test('advance never overwrites CURRENT.md with a stale unlocked snapshot during 
   // Part 1: advance must not overwrite CURRENT.md while another process holds .bsim.lock.
   const currentFile = path.join(runDir, 'CURRENT.md');
   const sentinel = `${fs.readFileSync(currentFile, 'utf8')}\n<!-- held-by-lock-owner -->\n`;
-  const holder = hold(runDir, HOLD_MS);
+  const holder = holdManual(runDir);
   await holder.held;
-  fs.writeFileSync(currentFile, sentinel, 'utf8');
-  const blockedAdvance = bsim(['advance', runDir, '--to', 'framed'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
-  assert.notEqual(blockedAdvance.status, 0, 'advance must fail closed while locked');
-  assert.match(blockedAdvance.stderr, /locked by another bsim process/);
-  assert.ok(
-    fs.readFileSync(currentFile, 'utf8').includes('<!-- held-by-lock-owner -->'),
-    'advance overwrote CURRENT.md outside the writer lock',
-  );
-  await holder.exited;
+  try {
+    fs.writeFileSync(currentFile, sentinel, 'utf8');
+    const blockedAdvance = bsim(['advance', runDir, '--to', 'framed'], { DSH_HOME: '', BSIM_LOCK_WAIT_MS: '60' });
+    assert.notEqual(blockedAdvance.status, 0, 'advance must fail closed while locked');
+    assert.match(blockedAdvance.stderr, /locked by another bsim process/);
+    assert.ok(
+      fs.readFileSync(currentFile, 'utf8').includes('<!-- held-by-lock-owner -->'),
+      'advance overwrote CURRENT.md outside the writer lock',
+    );
+  } finally {
+    await holder.release();
+  }
 
   // Part 2: concurrent advance + block_disposition block never leaves CURRENT.md stale against state.json.
   const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.mjs');

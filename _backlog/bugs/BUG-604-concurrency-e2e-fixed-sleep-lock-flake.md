@@ -17,8 +17,8 @@ family: harness-probe-determinism
 ## 根因
 
 - **Trigger**：高 CPU 并发负载下（如 `pnpm test:coverage` 或 `pnpm run release:preflight`），派生 `bsim purge` 子进程并完成 Node + ESM 加载耗时超过 1000ms。
-- **Mechanism**：`tests/cli/concurrency.e2e.mjs` 的辅助进程 `hold(archivedDir2, 1000)` 持锁后仅固定 `setTimeout(..., 1000)` 自动退出；当 `bsim purge` 在高负载下启动晚于 1000ms，持锁进程已提前释放 `.bsim.lock`，导致 `blockedPurge` 正常成功（exit 0）并删掉归档目录，触发假红。
-- **Boundary**：`hold()` 改用显式释放信号（如等待 stdin 关闭或父进程发送 release 行后再释放锁）后，无论子进程启动耗时多久，`blockedRestore` / `blockedPurge` 都在真实持锁窗口内执行，且 `okRestore` / `okPurge` 在显式释放后稳定通过。
+- **Mechanism**：`tests/fixtures/lock-holder.mjs` 仅支持固定时长 `Atomics.wait(..., Number(ms))` 持锁；`tests/cli/concurrency.e2e.mjs` 的纯持锁拒绝用例（`restore`/`purge`、`blockedTrace`、`blockedPlan`、`blockedAdvance`）复用该固定时长持锁（800ms–3200ms），当 `bsim purge` 在并发覆盖率重负载下启动慢于 1000ms 时，持锁进程已提前释放 `.bsim.lock`，导致 `blockedPurge` 正常成功（exit 0）并删掉归档目录，触发假红。
+- **Boundary**：仅测试“持锁超过宽等待预算后自动放行”或“多写者并发等待后收敛”的调用方（`tests/lib/run/comparison-set.e2e.mjs` 与 `concurrency.e2e.mjs` 中的 timed wait-and-proceed 用例）需要继续保持 2 参数数值 `ms` 模式不受影响；纯持锁拒绝用例通过显式 `--manual` 释放协议消除固定时长竞态。
 - **Falsifier**：在 `hold()` 后人为延迟 1200ms 再启动 `bsim purge`，固定 sleep 实现必失败，而显式释放协议必稳定返回非零锁定错误。
 
 ## 复现
@@ -33,7 +33,7 @@ family: harness-probe-determinism
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: Repo verification harness and E2E probes synchronize on explicit process/storage state rather than hardcoded sleep timers or unregistered default workspace paths
+- 共同契约: Repo verification harness, probes, and prove-red observe deterministic process, storage, and runner signals without fixed sleep timers, unregistered workspace assumptions, or unstripped ANSI formatting
 - 同组: BUG-604-concurrency-e2e-fixed-sleep-lock-flake, BUG-605-decision-signedin-probe-unregistered-workspace, BUG-607-prove-red-vitest4-ansi-counts
 - 不并组: BUG-602, BUG-603, BUG-606: shipped cockpit/ui client bundle contract
 - 落地顺序: 1/1
@@ -94,4 +94,4 @@ diff --git a/tests/fixtures/lock-holder.mjs b/tests/fixtures/lock-holder.mjs
 
 - change: `test-and-probe-determinism`
 - 落地路径：`tests/fixtures/lock-holder.mjs`、`tests/cli/concurrency.e2e.mjs`
-- 同类扫描：已核查另一处 `lock-holder.mjs` 调用方 `tests/lib/run/comparison-set.e2e.mjs`（测试宽等待预算 `2500ms < 20000ms` 放行语义，继续兼容数值 `ms` 模式且实跑 PASS）。
+- 同类扫描：全量扫描 `tests/` 全部 `hold()` 调用——已将 `tests/cli/concurrency.e2e.mjs` 中全部 3 处同类纯持锁拒绝（`BSIM_LOCK_WAIT_MS: '60'`）固定时长调用（`blockedTrace` 1000ms、`blockedPlan` 800ms、`blockedAdvance` `HOLD_MS`）一并迁至 `holdManual()`；其余调用（`tests/lib/run/comparison-set.e2e.mjs` 与 `concurrency.e2e.mjs` 中的并发等待放行用例）显式测试定时持锁自动释放语义，保留数值 `ms` 模式并实跑 PASS。

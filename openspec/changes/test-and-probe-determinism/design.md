@@ -10,14 +10,15 @@
 
 ## Context
 
-- Plane: non-pack test & probe harness (`tests/`, `probes/`).
+- Plane: non-pack verification harness (`tests/`, `probes/`, `tools/backlog/`).
 - Checked rejected: `R-001`, `R-059` (`openspec/rejected/platform.md`). Confirmed zero edits to `vendor/dsh`, zero writes to `~/.dsh`, and `/bizsim/session/enter` cross-workspace containment kept intact.
 
 ## Goals / Non-Goals
 
 - Goals:
-  - Eliminate fixed-sleep lock timing race in `concurrency.e2e.mjs` via explicit stdin release protocol in `lock-holder.mjs`.
+  - Eliminate fixed-sleep lock-refusal timing races across all pure lock-refusal cases in `concurrency.e2e.mjs` via explicit stdin release protocol in `lock-holder.mjs`.
   - Resolve `decision-signedin.mjs` target workspace from `<home>/storages/workspace.json` when `--workspace` is omitted so `pnpm test:page:decision` passes on standard dev homes without weakening containment.
+  - Strip ANSI SGR escape sequences in `tools/backlog/prove-red.mjs::vitestCounts` so Vitest 4 `*.vitest.ts` regressions parse deterministically without false `0 passed` failures.
 - Non-Goals:
   - Do not touch `packages/bizsim-pack/**` or `openspec/specs/**`.
 
