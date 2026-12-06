@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `dsh --profile bizsim` 新会话默认以 `lead` 启动（`agent-preset-registry` `config.default: lead`）并默认隐藏角色选择入口（`ui-agent-preset: disabled: true`），同时保留个人 `selectedDefault` 与 profile patch 覆写优先级
-- 影响面: `packages/bizsim-pack/cordis.patch.yml`, `packages/bizsim-pack/package.json`, `package.json`, `pnpm-lock.yaml`, `openspec/rejected/platform.md`, `openspec/changes/archive/INDEX.md`, `checks/release/profile-smoke.mjs`, `checks/release/artifact-manifest.json`, `checks/test/suite-census.json`, `docs/reference/spec-trace.md`, `docs/distribution/pack-conformance.md`, `packages/bizsim-pack/README.md`, `tools/release/export-dist.mjs`, `_dist/安装手册.md`, `tests/contracts/agent-preset-default.spec.mjs`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `tests/contracts/README.md`, `tests/checks/gates/framework.test.mjs`
+- 影响面: `packages/bizsim-pack/cordis.patch.yml`, `packages/bizsim-pack/package.json`, `package.json`, `pnpm-lock.yaml`, `openspec/rejected/platform.md`, `openspec/changes/archive/INDEX.md`, `checks/release/profile-smoke.mjs`, `checks/release/artifact-manifest.json`, `checks/test/suite-census.json`, `docs/distribution/pack-conformance.md`, `packages/bizsim-pack/README.md`, `tools/release/export-dist.mjs`, `_dist/安装手册.md`, `tests/contracts/agent-preset-default.spec.mjs`, `tests/contracts/dsh-bundle-composition.spec.mjs`, `tests/contracts/README.md`, `tests/checks/gates/framework.test.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: schema / loader / composition drift
