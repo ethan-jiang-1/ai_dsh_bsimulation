@@ -28,6 +28,7 @@ const EXCLUDED = (rel) => rel.startsWith('_backlog/')
   || rel === 'packages/bizsim-pack/CHANGELOG.md'
   || rel === 'tests/lib/cockpit/retired-entry-carrier.e2e.mjs'
   || rel === 'tests/contracts/cockpit-client.spec.mjs'
+  || rel === 'tests/contracts/cockpit-client-store.spec.mjs'
   || rel === 'probes/e2e/journey.mjs';
 
 test('the retired entry has no live carrier', () => {
