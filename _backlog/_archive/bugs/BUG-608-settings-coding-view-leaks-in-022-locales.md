@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-chrome-and-responsive-purification
 family: cockpit-022-chrome-and-responsive-purification
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-608-settings-coding-view-leaks-in-022-locales RED then GREEN; 8-locale DSH 0.2.2 Settings DeveloperToolsRow hidden in whole-client and live Chrome
 ---
 
 # BUG-608: Show coding view switch leaks in DSH 0.2.2 non-zh/en built-in locales

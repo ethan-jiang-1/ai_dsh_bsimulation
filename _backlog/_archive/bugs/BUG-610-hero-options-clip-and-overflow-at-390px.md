@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-chrome-and-responsive-purification
 family: cockpit-022-chrome-and-responsive-purification
+review: agent
+reviewed: 2026-12-06
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-610-hero-options-clip-and-overflow-at-390px RED then GREEN; Hero workspace row wraps cleanly at 390x820 with zero overflow in whole-client and live Chrome
 ---
 
 # BUG-610: HeroOptionsEntry overflows and clips pace button off-screen at 390px viewport

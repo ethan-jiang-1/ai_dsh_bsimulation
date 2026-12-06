@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: cockpit-ui-022-chrome-and-responsive-purification
 family: cockpit-022-chrome-and-responsive-purification
+review: agent
+reviewed: 2026-12-06
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-609-composer-telemetry-stats-leak-in-022 RED then GREEN; [data-composer-dock] [data-composer-stat] hidden in whole-client and live Chrome
 ---
 
 # BUG-609: DSH 0.2.2 composer telemetry stats (tok/s and cache hit %) leak below composer
