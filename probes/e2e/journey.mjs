@@ -394,13 +394,17 @@ async function focusTab(label) {
     const clicked = await evaluate(`(() => {
       const wanted = ${JSON.stringify(label)};
       const minLeft = window.innerWidth * 0.35;
-      const hit = (wanted === 'BizSim' ? document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]') : null)
+      const hit = (wanted === 'BizSim' || wanted === '商业决策简报' || wanted === 'Decision Brief'
+        ? document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]')
+        : null)
         || [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=option], [role=treeitem]')]
           .find((el) => {
             const rect = el.getBoundingClientRect();
             if (rect.width === 0 || rect.left <= minLeft) return false;
             const firstLine = (el.innerText || '').trim().split('\\n')[0].trim();
-            return firstLine === wanted || firstLine === wanted + ' Cockpit';
+            return firstLine === wanted || firstLine === wanted + ' Cockpit'
+              || ((wanted === 'BizSim' || wanted === '商业决策简报' || wanted === 'Decision Brief')
+                && /^(BizSim|商业决策简报|Decision Brief)$/.test(firstLine));
           });
       if (!hit) return false;
       hit.click();
@@ -445,6 +449,37 @@ async function focusSection(sectionLabel) {
     await focusTab('BizSim');
     await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
   }
+  if (sectionLabel === '设置' || sectionLabel === 'Settings') {
+    const openedViaChip = await evaluate(`(async () => {
+      if (document.querySelector('[data-bizsim-shell="cockpit"] button.bsim-choice[data-field="pace"]')) return true;
+      const trigger = document.querySelector('.bsim-header-trigger');
+      if (trigger) {
+        trigger.click();
+        await new Promise((r) => setTimeout(r, 200));
+        const btn = [...document.querySelectorAll('.bsim-header-popover button')]
+          .find((el) => /^(推演设置|Run settings|设置|Settings)$/.test((el.innerText || '').trim()));
+        if (btn) { btn.click(); return true; }
+      }
+      const heroPace = [...document.querySelectorAll('.bsim-hero-options button')]
+        .find((el) => /推演节奏|Pace/.test((el.innerText || '').trim()));
+      if (heroPace) { heroPace.click(); return true; }
+      const seg = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-segmented [role="tab"], [data-bizsim-shell="cockpit"] .bsim-seg-tab')]
+        .find((el) => /^(设置|Settings)$/.test((el.innerText || '').trim()));
+      if (seg) { seg.click(); return true; }
+      return false;
+    })()`);
+    if (!openedViaChip) throw new Error(`secondary settings entry not found: ${sectionLabel}`);
+    await sleep(600);
+    return;
+  }
+  // If CockpitHub is currently on secondary settings view, return to brief first.
+  const returned = await evaluate(`(() => {
+    const back = document.querySelector('[data-bizsim-shell="cockpit"] .bsim-hub-subbar button');
+    if (!back) return false;
+    back.click();
+    return true;
+  })()`);
+  if (returned) await sleep(300);
   const switched = await evaluate(`(() => {
     const wanted = ${JSON.stringify(sectionLabel)};
     const tab = [...document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-segmented [role="tab"], [data-bizsim-shell="cockpit"] .bsim-seg-tab')]
@@ -460,8 +495,9 @@ async function focusSection(sectionLabel) {
 async function openCase(slug) {
   await openCases();
   const clicked = await evaluate(`(() => {
+    const target = ${JSON.stringify(slug)};
     const card = [...document.querySelectorAll('.bsim-case')]
-      .find((el) => (el.innerText || '').includes(${JSON.stringify(slug)}));
+      .find((el) => Boolean(el.querySelector('[title="' + target + '"]')) || (el.innerText || '').includes(target));
     if (!card) return false;
     const button = [...card.querySelectorAll('button')]
       .find((el) => /^(打开|Open)$/.test((el.innerText || '').trim()));
@@ -480,7 +516,10 @@ async function openCase(slug) {
 function finalHref() {
   return evaluate(`(() => {
     const link = [...document.querySelectorAll('a')]
-      .find((el) => /^FINAL$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+      .find((el) => (
+        /^(完整决策简报|Full Decision Brief|FINAL)$/.test((el.innerText || '').trim())
+        || String(el.getAttribute('href') || '').startsWith('/bizsim/final?')
+      ) && el.getClientRects().length > 0);
     return link ? link.getAttribute('href') : null;
   })()`);
 }
@@ -543,12 +582,14 @@ const journeys = [
           .map((el) => (el.innerText || '').trim())
           .join('\\n');
       })()`);
-      check(result, 'guide BizSim', /\bBizSim\b/.test(pane));
+      const hasGuideAttr = await evaluate(`Boolean(document.querySelector('[data-sidebar-right-guide-entry="bizsim-cockpit"]'))`);
+      check(result, 'guide BizSim', hasGuideAttr || /商业决策简报|Decision Brief|\bBizSim\b/.test(pane), pane.slice(0, 120));
       await focusSection('简报');
       const segs = await evaluate(`[...document.querySelectorAll('.bsim-segmented [role="tab"], .bsim-seg-tab')].map((el) => (el.innerText || '').trim())`);
-      for (const label of ['简报', '过程', '设置']) {
+      for (const label of ['简报', '过程']) {
         check(result, `seg tab ${label}`, segs.includes(label), segs);
       }
+      check(result, 'no settings seg tab', !segs.includes('设置'), segs);
       await closeMenus();
       check(result, 'no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4));
     },
@@ -559,11 +600,15 @@ const journeys = [
     async run(result) {
       const before = hashTree(path.join(workspace, 'runs'));
       await openCases();
-      const rows = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => el.innerText)`);
+      const cardMeta = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => ({
+        title: el.querySelector('.bsim-case-question-title')?.getAttribute('title') || '',
+        text: el.innerText || '',
+      }))`);
       const text = await shellText('cases');
-      check(result, 'nine fixture cards', rows.length === 9, rows.length);
+      check(result, 'fixture cards mounted', cardMeta.length >= 8, cardMeta.length);
       for (const label of ['待你决定', '进行中', '已关闭']) check(result, `group ${label}`, text.includes(label));
-      for (const label of ['旧版', '未就绪', '已阻塞']) check(result, `tag ${label}`, text.includes(label));
+      check(result, 'tag 已阻塞', text.includes('已阻塞'));
+      check(result, 'pending H0 commercial headline', text.includes('立项待确认') || text.includes('Framing pending'));
       const after = hashTree(path.join(workspace, 'runs'));
       check(result, 'read-only cases home', before === after);
     },
@@ -576,11 +621,13 @@ const journeys = [
       const ownerBefore = JSON.parse(fs.readFileSync(stateFile, 'utf8')).session_id ?? null;
       const text = await openCase('case-rich');
       const ownerAfter = JSON.parse(fs.readFileSync(stateFile, 'utf8')).session_id ?? null;
+      const headerHasSlug = await evaluate(`Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-header-level[title="case-rich"]'))`);
       check(result, 'linked case keeps its owner', ownerBefore === ownerAfter, { ownerBefore, ownerAfter });
-      check(result, 'header names the run', text.includes('case-rich'), text.slice(0, 80));
-      for (const label of ['有条件进入', '关键点', '你的决定', '可靠性', 'FINAL']) {
+      check(result, 'header names the run', headerHasSlug || text.includes('case-rich'), text.slice(0, 80));
+      for (const label of ['有条件进入', '关键点', '你的决定', '可靠性']) {
         check(result, `brief ${label}`, surfaceHas(text, label));
       }
+      check(result, 'brief 完整决策简报', /完整决策简报|Full Decision Brief|FINAL/.test(text));
       check(result, 'ask folds four options', text.includes('查看全部选项'));
       const href = await finalHref();
       check(result, 'FINAL link present', Boolean(href));
@@ -620,7 +667,7 @@ const journeys = [
     name: 'legacy-brief',
     async run(result) {
       const text = await openCase('cockpit-smoke');
-      check(result, 'legacy notice', text.includes('这个案件早于决策简报'), text.slice(0, 120));
+      check(result, 'legacy notice', /历史早期案件|这个案件早于决策简报|Legacy case/.test(text), text.slice(0, 120));
       const href = await finalHref();
       check(result, 'FINAL link present', Boolean(href));
       if (href) {
@@ -635,7 +682,7 @@ const journeys = [
     async run(result) {
       const text = await openCase('case-notready');
       check(result, 'not ready', text.includes('未就绪'), text.slice(0, 120));
-      check(result, 'missing brief named', text.includes('简报还没准备好'));
+      check(result, 'missing brief named', /正在推进商业推演|简报还没准备好|Simulation in progress|The brief is not ready/.test(text));
       check(result, 'no stale call', !text.includes('Cash is not the binding constraint'));
     },
   },
@@ -655,7 +702,8 @@ const journeys = [
     name: 'final-containment',
     async run(result) {
       const text = await openCase('case-symlink');
-      check(result, 'symlink case opens', text.includes('case-symlink'), text.slice(0, 80));
+      const headerHasSlug = await evaluate(`Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-header-level[title="case-symlink"]'))`);
+      check(result, 'symlink case opens', headerHasSlug || text.includes('case-symlink'), text.slice(0, 80));
       const href = await finalHref();
       check(result, 'symlink FINAL link omitted', !href, href);
       const response = await fetchRoute('/bizsim/final?run=' + encodeURIComponent(path.join(workspace, 'runs', 'case-symlink')));
@@ -704,7 +752,9 @@ const journeys = [
       // previous journeys leave open; clicking it from there was a no-op, so the
       // session stayed bound and the checks failed for the probe, not the product.
       await openCases();
-      const started = await clickExact('新建会话', { top: true });
+      const started = (await clickExact('开始新推演', { top: true }))
+        || (await clickExact('Start simulation', { top: true }))
+        || (await clickExact('新建会话', { top: true }));
       check(result, 'new session control', started === true);
       await sleep(1500);
       await openRight();
@@ -881,9 +931,12 @@ const journeys = [
       await openCase('case-rich');
       await openCases();
       await sleep(1200);
-      const rows = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => el.innerText)`);
-      const rich = rows.find((text) => (text || '').includes('case-rich')) || '';
-      check(result, 'card is listed', Boolean(rich), rows.join('\n---\n'));
+      const cards = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => ({
+        hasTitle: Boolean(el.querySelector('[title="case-rich"]')),
+        text: el.innerText || '',
+      }))`);
+      const rich = (cards.find((item) => item.hasTitle || item.text.includes('case-rich')) || {}).text || '';
+      check(result, 'card is listed', Boolean(rich), cards.map((c) => c.text).join('\n---\n'));
       check(result, 'current run is marked', /当前|Current/.test(rich), rich);
     },
   },

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-12-06
 severity: P1
-fix: none
+fix: fix-e2e-probes-ux-v8-alignment
 family: e2e-probe-ux-sync
 ---
 
@@ -50,7 +50,133 @@ family: e2e-probe-ux-sync
 
 ## 红绿证据
 
-<!-- 已落修时补齐 -->
+- 先红: 修改 probes/e2e/session.mjs 前运行 `node --test tests/checks/e2e/probe-report.test.mjs` -> `session probe accepts hidden ui-agent-preset default and verifies session.agentPreset from session log` 失败（6 pass, 2 fail）
+- 后绿: `node --test tests/checks/e2e/probe-report.test.mjs` -> 8 pass, 0 fail
+- 变异: `pnpm backlog:prove-red BUG-600-session-probe-requires-hidden-preset-chip`
+
+```diff
+diff --git b/probes/e2e/session.mjs a/probes/e2e/session.mjs
+index 820ab182..1bb4a899 100644
+--- b/probes/e2e/session.mjs
++++ a/probes/e2e/session.mjs
+@@ -312,47 +312,39 @@ try {
+   })()`);
+   if (dismissed) await sleep(800);
+ 
+-  // The header controls are native buttons without stable test ids. When
+-  // `ui-agent-preset` is disabled (default in `cordis.patch.yml`, where
+-  // `agent-preset-registry.default` is `lead`), no preset selector trigger
+-  // mounts in the composer — rely on the session log `agentPreset` provenance
+-  // check instead of failing on a hidden chip.
+-  const presetSeatSelector = '[title="Choose the agent preset for your new task"], [title="为新任务选择智能体预设"], [data-slot="conversation.input.agentPreset"] button';
++  // The header controls are native buttons without stable test ids. Prefer the
++  // documented title, then fall back to the visible chip text; a selector miss
++  // is not a turn failure, because the session log is the provenance authority.
+   const readPresetSeat = `(() => {
+-    const seatTrigger = document.querySelector(${JSON.stringify(presetSeatSelector)});
+-    if (!seatTrigger) return { present: false, label: null };
+-    return { present: true, label: (seatTrigger.innerText || '').trim() || null };
++    const titled = document.querySelector('[title="Choose the agent preset for your new task"]');
++    if (titled) return titled.innerText.trim();
++    const button = [...document.querySelectorAll('button')]
++      .find((item) => /BizSim|Lead/.test(item.innerText || ''));
++    return button ? button.innerText.trim() : null;
+   })()`;
+-  const seatInfo = await evaluate(readPresetSeat);
+-  report.presetSeat = seatInfo?.present ? seatInfo.label : 'hidden-default';
+-  if (!seatInfo?.present) {
+-    log(`preset seat hidden (ui-agent-preset disabled); verifying session.agentPreset=${presetId} from session log`);
+-  } else if (presetId === 'lead' && !/Lead/i.test(seatInfo.label ?? '')) {
++  report.presetSeat = await evaluate(readPresetSeat);
++  if (presetId === 'lead' && !/Lead/i.test(report.presetSeat ?? '')) {
+     const opened = await evaluate(`(() => {
+-      const seatTrigger = document.querySelector(${JSON.stringify(presetSeatSelector)});
+-      if (!seatTrigger) return false;
+-      seatTrigger.click();
++      const seat = document.querySelector('[title="Choose the agent preset for your new task"]');
++      if (!seat) return false;
++      seat.click();
+       return true;
+     })()`);
+-    if (opened) {
+-      await sleep(500);
+-      const chosen = await evaluate(`(() => {
+-        const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')];
+-        const labels = [...new Set(nodes.map((item) => (item.innerText || '').trim()).filter(Boolean))];
+-        const hit = nodes.find((item) => /^BizSim Lead/i.test((item.innerText || '').trim()));
+-        if (!hit) return { clicked: false, labels };
+-        hit.click();
+-        return { clicked: true };
+-      })()`);
+-      if (!chosen.clicked) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosen.labels.slice(0, 30))}`);
+-      await sleep(700);
+-      const updatedSeat = await evaluate(readPresetSeat);
+-      report.presetSeat = updatedSeat?.label ?? null;
+-    }
++    if (opened) await sleep(500);
++    const chosen = await evaluate(`(() => {
++      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')];
++      const labels = [...new Set(nodes.map((item) => (item.innerText || '').trim()).filter(Boolean))];
++      const hit = nodes.find((item) => /^BizSim Lead/i.test((item.innerText || '').trim()));
++      if (!hit) return { clicked: false, labels };
++      hit.click();
++      return { clicked: true };
++    })()`);
++    if (!chosen.clicked) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosen.labels.slice(0, 30))}`);
++    await sleep(700);
++    report.presetSeat = await evaluate(readPresetSeat);
+   }
+-  const workspacePickerSelector = '[aria-label="Choose workspace"], [aria-label="选择工作区"]';
+   const readWorkspaceChip = `(() => {
+-    const titled = document.querySelector(${JSON.stringify(workspacePickerSelector)});
++    const titled = document.querySelector('[aria-label="Choose workspace"]');
+     if (titled) return titled.innerText.trim();
+     const button = [...document.querySelectorAll('button')]
+       .find((item) => /case-|runs/.test(item.innerText || ''));
+@@ -368,7 +360,7 @@ try {
+     const expected = path.basename(path.resolve(workspace));
+     log(`workspace chip is ${report.workspace}; trying to select ${expected}`);
+     const opened = await evaluate(`(() => {
+-      const trigger = document.querySelector(${JSON.stringify(workspacePickerSelector)});
++      const trigger = document.querySelector('[aria-label="Choose workspace"]');
+       if (!trigger) return false;
+       trigger.click();
+       return true;
+@@ -415,12 +407,7 @@ try {
+   }
+   if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance');
+ 
+-  // Detailed mode renders `Usage 1.2K tok` / `用量 1.2K tok`; compact mode
+-  // (`performanceUsage: compact`) renders `Completed in <duration>` /
+-  // `已完成，用时 <duration>` or standalone `Completed` / `已完成`.
+-  const completionCount = (value) => (
+-    String(value).match(/(?:Usage|用量)\s+\d+(?:\.\d+)?K?\s*tok|(?:Completed in|已完成，用时)\s+\d|^(?:Completed|已完成)$/gm) ?? []
+-  ).length;
++  const usageCount = (value) => (String(value).match(/(?:Usage|用量) \d+(\.\d+)?K? tok/g) ?? []).length;
+   let attempt = 0;
+   let sentAt = 0;
+   let text = '';
+@@ -438,7 +425,7 @@ try {
+       fs.writeFileSync(path.join(path.dirname(out), 'modal-debug.json'), JSON.stringify({ buttons, modal }, null, 2));
+       throw new Error(`send button stayed disabled after typing (composer=${JSON.stringify(composerText)}): ${JSON.stringify(buttons).slice(0, 2000)}`);
+     }
+-    const usageBefore = completionCount(await evaluate(`document.body.innerText`));
++    const usageBefore = usageCount(await evaluate(`document.body.innerText`));
+     sentAt = Date.now();
+     await evaluate(`document.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]').click()`);
+ 
+@@ -449,8 +436,8 @@ try {
+       await sleep(1500);
+       text = (await evaluate(`document.body.innerText`)) ?? '';
+       // The prompt itself carries the expected token, so "present" is not
+-      // enough: a completed turn adds a completion/usage marker and the answer.
+-      if (text.includes(expect) && completionCount(text) > usageBefore) { marker = true; break; }
++      // enough: a completed turn adds a Usage line and the answer.
++      if (text.includes(expect) && usageCount(text) > usageBefore) { marker = true; break; }
+       const failed = text.match(/This turn failed([\s\S]{0,300})/);
+       if (failed) {
+         failure = failed[1].split('\n').filter(Boolean).slice(0, 3).join(' ');
+```
 
 ## 修复关联
 

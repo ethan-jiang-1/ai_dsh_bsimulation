@@ -75,7 +75,7 @@
     },
     "tests/checks/e2e/probe-report.test.mjs": {
       "lane": "checks",
-      "tests": 6
+      "tests": 8
     },
     "tests/checks/e2e/probes-ia.test.mjs": {
       "lane": "checks",

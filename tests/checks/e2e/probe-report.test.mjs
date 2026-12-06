@@ -74,3 +74,36 @@ test('page-replay supports the live-session path the gate needs', () => {
   const domReplay = fs.readFileSync(new URL('../../../probes/e2e/dom-replay.mjs', import.meta.url), 'utf8');
   assert.match(domReplay, /chromeSpawns:\s*1/, 'dom-replay must reuse a single Chrome process across all views');
 });
+
+test('session probe accepts hidden ui-agent-preset default and verifies session.agentPreset from session log', () => {
+  const source = fs.readFileSync(new URL('../../../probes/e2e/session.mjs', import.meta.url), 'utf8');
+  // When ui-agent-preset is disabled (default lead in cordis.patch.yml), readPresetSeat/selector returns absent
+  // and session.mjs must NOT throw "Lead preset not found in the new-task seat" when no preset seat trigger exists.
+  assert.match(source, /为新任务选择智能体预设/, 'session probe checks zh and en preset seat titles');
+  assert.match(source, /presetSeatHidden|ui-agent-preset|seatTrigger/, 'session probe explicitly detects hidden preset seat');
+  assert.match(source, /if\s*\(\s*opened\s*\)/, 'session probe only selects preset menu items when a visible preset seat actually opened');
+  assert.match(source, /选择工作区/, 'session probe supports zh workspace picker aria-label alongside en');
+  assert.match(source, /Completed in\|已完成，用时/, 'session probe detects turn completion under compact performanceUsage');
+  assert.match(source, /session\.agentPreset !== presetId/, 'session probe keeps mandatory session-log preset provenance check');
+});
+
+test('journey probe selectors match UX v8 commercial labels and title-anchored case cards', () => {
+  const source = fs.readFileSync(new URL('../../../probes/e2e/journey.mjs', import.meta.url), 'utf8');
+  // J1: guide matches 商业决策简报/Decision Brief/bizsim-cockpit; primary seg tabs are strictly 简报 + 过程 (no 设置).
+  assert.match(source, /商业决策简报|Decision Brief/, 'journey probe accepts UX v8 guide label');
+  assert.doesNotMatch(source, /for\s*\(const label of \['简报',\s*'过程',\s*'设置'\]\)/, 'J1 must not require retired 设置 segmented tab');
+  // J2: 4-cue decluttered cards no longer carry 旧版/未就绪 pills.
+  assert.doesNotMatch(source, /for\s*\(const label of \['旧版',\s*'未就绪',\s*'已阻塞'\]\)/, 'J2 must not require retired 旧版/未就绪 card pills');
+  // openCase & J19: locate cards via [title="<slug>"] (since UX v8 moved slug to tooltip) and accept 完整决策简报/Full Decision Brief.
+  assert.match(source, /\[title=/, 'journey probe locates UX v8 case cards via title tooltip attribute');
+  assert.match(source, /完整决策简报|Full Decision Brief/, 'journey probe matches UX v8 Full Decision Brief link copy');
+  // J6/J7/J12: align legacy notice, live in-progress not-ready card, and 开始新推演 button.
+  assert.match(source, /历史早期案件/, 'J6 matches UX v8 legacy case notice');
+  assert.match(source, /正在推进商业推演/, 'J7 matches UX v8 live in-progress not-ready brief card');
+  assert.match(source, /开始新推演/, 'J12 clicks UX v8 Start simulation button');
+  // Safety & provenance assertions remain intact (R-037, G18, symlink containment, corrupt settings).
+  assert.match(source, /no answer control/, 'R-037 read-only check preserved');
+  assert.match(source, /symlink-final/, 'J9 symlink refusal preserved');
+  assert.match(source, /unreadable:brief/, 'J17 G18 contract preserved');
+  assert.match(source, /corrupt settings survive a reload/, 'J15 corrupt settings preservation intact');
+});
