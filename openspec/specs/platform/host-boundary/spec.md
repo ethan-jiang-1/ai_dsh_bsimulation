@@ -108,7 +108,7 @@ At profile boot on a fresh home, the pack SHALL one-way copy unresolved credenti
 
 ### Requirement: The bundle defaults work details to compact
 
-The BizSim bundle SHALL set `ui-chat` `config.transcriptView: compact` and `config.performanceUsage: compact` as the composition base through DSH's public `ui-chat` config entry, matching `@deepseek-ai/dsh-client-ui-chat`'s volatile `Config` schema. Any profile patch, user Settings choice, or CLI patch SHALL win over that base; the pack SHALL NOT call `setTranscriptView` or write user/profile files, and all work-details and performance-usage modes SHALL remain selectable.
+The BizSim bundle SHALL set `ui-chat` `config.transcriptView: compact` and `config.performanceUsage: compact` as an overridable base matching `@deepseek-ai/dsh-client-ui-chat`'s five-key volatile `Config` schema (`foldedReplies` included). Profile patches, Settings choices, or CLI patches SHALL win; the pack SHALL NOT call `setTranscriptView` or write user/profile files, and all modes SHALL remain selectable.
 
 #### Scenario: Fresh profile defaults to compact while user and profile overrides win
 
@@ -117,7 +117,7 @@ The BizSim bundle SHALL set `ui-chat` `config.transcriptView: compact` and `conf
 
 #### Scenario: Upstream ui-chat Config changes shape
 
-- **WHEN** `@deepseek-ai/dsh-client-ui-chat` `Config` gains or renames a field, or one of `collapseTiming`, `linkOpening` loses its schema default
+- **WHEN** `@deepseek-ai/dsh-client-ui-chat` `Config` gains or renames a field, or one of `collapseTiming`, `foldedReplies`, `linkOpening` loses its schema default
 - **THEN** the bundle-default contract test fails and names the wholesale `- id: ui-chat` override for review
 
 ### Requirement: The bundle defaults the agent preset to lead
@@ -142,3 +142,12 @@ The pack's `cordis.patch.yml` SHALL set `- id: ui-settings` (`@deepseek-ai/dsh-c
 
 - **WHEN** the pack patch composes over the upstream base and web-app bundles with and without a user profile patch `{ id: 'ui-settings', config: { enabled: true } }`
 - **THEN** `ui-settings.config.enabled` defaults to `false` (validating against upstream `@deepseek-ai/dsh-client-ui-settings` `Config` volatile key `enabled`), `ui-open-in-app` stays enabled, and the user profile patch wins cleanly
+
+### Requirement: The bundle purifies host-level Office skills, Team UI, and official home brand canvas as overridable bases
+
+`packages/bizsim-pack/cordis.patch.yml` SHALL disable host-plane `skill-office`, `ui-agent-team`, and `ui-brand-official` as overridable bundle bases (preserving role skill isolation, fixed subagent orchestration, and BizSim's branded blank hero) while following DSH `0.2.2`'s default-off `fs-observation-policy` without counter-overriding it.
+
+#### Scenario: Composed profile isolates skill-office, ui-agent-team, and ui-brand-official while staying profile-overridable
+
+- **WHEN** the BizSim bundle composes over DSH `0.2.2` `dsh-base` and `dsh-web-app` with and without a user profile override setting `disabled: false`
+- **THEN** `skill-office`, `ui-agent-team`, and `ui-brand-official` resolve `disabled: true` by default, `fs-observation-policy` keeps the host default `disabled: true`, and a user profile patch override wins cleanly

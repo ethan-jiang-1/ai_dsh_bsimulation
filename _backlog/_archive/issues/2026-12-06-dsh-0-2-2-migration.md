@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
 type: Task
+review: user
+reviewed: 2026-12-06
+reviewer: human:bowhead
+review_note: Approved on upgrade/dsh-0.2.2; AC1: vendor/MANIFEST.json + tools/dev/vendor-build.sh (8/8 PASS, vendor/dsh clean); AC2: package.json + packages/bizsim-pack/package.json + .github/workflows/release-canary.yml + tools/release/manual-facts.mjs; AC3: tests/contracts/presets.spec.mjs + dsh-bundle-composition.spec.mjs + transcript-detail-default.spec.mjs; AC4: tests/contracts/cockpit-expert-onboarding.spec.mjs + tests/contracts/dsh-whole-client.vitest.ts (11/11 PASS) + trajectory-diagnose.spec.mjs; AC5: tests/evidence/*.e2e.mjs (6/6 PASS) + tests/checks/eval/*.test.mjs (7/7 PASS) + snapshots/surface/assembled.json; AC6: pnpm export-dist + checks/mutants/baseline.json (61/61 killed) + checks/release/profile-smoke.mjs (3/3 PASS); AC7: pnpm typecheck + pnpm verify + pnpm test:coverage + pnpm posttest:coverage; AC8: global dsh@0.2.2-rc.5 isolated tarball smoke + probes/e2e/dom-replay.mjs + probes/e2e/dsh-page.mjs (11/11 PASS)
 ---
 
 # Issue: 彻底迁移 BizSim 插件至 DSH 0.2.2-rc.5
@@ -12,7 +16,7 @@ type: Task
 
 期望在隔离分支 `upgrade/dsh-0.2.2` 上**一次性彻底迁移** `dsh-bizsim-pack` 至 `dsh-v0.2.2-rc.5`（新交付版本 `0.6.0`，`engines.dsh: ">=0.2.2-rc.5 <0.3.0"`，`engines.node: ">=24.9.0"`，对齐 `@deepseek-ai/dsh@0.2.2-rc.5` 真实运行环境要求）：不留 `0.2.1` 历史适配尾巴，不碰 `vendor/dsh/` 任何文件，全套门禁、覆盖率测试、全客户端组装测试、变异基线、Clean-profile 冒烟与全局 `0.2.2` 隔离安装验收全绿，并同步更新 OpenSpec 契约、CI、文档与发布物。
 
-调研材料、阶段一实测证据与 5 项长远架构定案：[2026-12-06-dsh-0-2-2-upgrade-assessment](../research/2026-12-06-dsh-0-2-2-upgrade-assessment/dsh-0-2-2-upgrade-assessment.md)。
+调研材料、阶段一实测证据与 5 项长远架构定案：[2026-12-06-dsh-0-2-2-upgrade-assessment](../../research/2026-12-06-dsh-0-2-2-upgrade-assessment/dsh-0-2-2-upgrade-assessment.md)。
 
 ## 当前情况
 
@@ -85,4 +89,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dsh-0-2-2-host-migration` (proposed)
+- change: `dsh-0-2-2-host-migration` (archived 2026-12-06)

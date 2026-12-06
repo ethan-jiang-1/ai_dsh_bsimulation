@@ -227,7 +227,7 @@ intent: 基于全 101 篇升级指南、65 个关联 DSH 包逐包源码 diff、
 
 ### 7.4 产出与交接
 
-- 本调研结论、复审修正与 5 项长远定案已全部同步至落地 Issue：[2026-12-06-dsh-0-2-2-migration](../../issues/2026-12-06-dsh-0-2-2-migration.md)（`推敲中` → 就绪待转 `待落地` 与 `openspec:new dsh-0-2-2-host-migration`）。
+- 本调研结论、复审修正与 5 项长远定案已全部同步至落地 Issue：[2026-12-06-dsh-0-2-2-migration](../../_archive/issues/2026-12-06-dsh-0-2-2-migration.md)（已完成落地并归档）。
 
 ---
 
