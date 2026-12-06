@@ -43,6 +43,19 @@ import { fill, tr } from '../style.mjs';
       });
     }
 
+    export function heroPaceLabel(t, entry) {
+      var base = tr(t, 'settings.entry');
+      if (entry && entry.unavailable) return base;
+      if (entry && entry.error) return tr(t, 'settings.entryUnread', base);
+      if (entry && entry.localeError) return tr(t, 'settings.entryLocaleLost', base);
+      if (entry && entry.saveError) return base;
+      var persisted = entry && entry.persisted !== undefined ? entry.persisted : (entry && entry.settings);
+      var pace = persisted && persisted.pace;
+      if (pace === 'custom' && String(persisted.pace_text || '').trim() === '') pace = 'auto';
+      if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) pace = 'auto';
+      return fill(tr(t, 'intake.hero.pace'), { pace: tr(t, 'settings.pace.' + pace) });
+    }
+
     export function SettingsGroup(props) {
       var t = props.t;
       var field = props.field;
