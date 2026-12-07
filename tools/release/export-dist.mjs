@@ -402,7 +402,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 
 ## 十二、已知限制与证据
 
-- 当前 pack 是预编译 tarball（含 `lib/index.js`、`lib/bsim-cli.js`、`lib/client.js` 与 `lib/types/`），未发布 npm；Plugins 页可选本地 tarball/路径。
+- 当前 pack 是预编译 tarball（含 \`lib/index.js\`、\`lib/bsim-cli.js\`、\`lib/client.js\` 与 \`lib/types/\`），未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit，Desktop 的 \`desktop\` profile 也不写。
 - 完整 run 的角色是固定 subagent 工具；不要安装官方 Agent Teams profile（它会禁用这些工具），\`bsim doctor\` 会点名冲突。
 - 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/engineering/evaluation.md\` 与
