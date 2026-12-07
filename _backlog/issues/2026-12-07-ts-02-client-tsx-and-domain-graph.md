@@ -78,13 +78,13 @@ type: Task
 
 ## 验收标准
 
-- [ ] **AC1（Client 39 文件全迁严格 TSX/TS 与去胶水）**：`packages/bizsim-pack/src/client/` 全部模块迁为 `.tsx`/`.ts` 并在 `packages/bizsim-pack/tsconfig.client.json` 下 0 错通过编译；删除原 `react.mjs`、清除全部 `var` 与手写 `createElement` 胶水；退役原 `dsh-client-bridge.d.ts`（见 `docs/reference/surface-redirects.md`）。
-- [ ] **AC2（CSS-in-JS 物理分离与 HMR 样式回收）**：`shell.mjs` 与 `studio-styles.mjs` 内 `45.2 KiB` CSS 字符串全部抽入多行格式化 `*.module.css`，经 `tools/build/client.mjs`（`tsdown` + `lightningcss`）编译并带 `<style data-plugin="...">` 注入，在真实 DSH lifecycle `dispose()` 下验证样式自动回收无泄漏。
-- [ ] **AC3（域分层清零与结构反膨胀替代 400L 红线）**：`verify-client-domain-graph` 清零全部 `16` 条跨 `surfaces` 引用、`brief <-> decision-studio` 环与 `4` 条顶层反向引用，实现 0 债务通行；Client 全量通过 `oxlint`（`typeAware: true` + `react-hooks` + `sonarjs` + `@stylistic/max-len: 140`）与 `.jscpd.json` 0 克隆；在此前提下移除 `tests/contracts/client-modules.spec.mjs` 的 400L 死红线。
-- [ ] **AC4（零 Node 依赖共享纯核）**：`<pack>/src/shared/` 承载前后端共享 DTO 与状态枚举，无任何 `node:*` 导入，同时通过 `tsconfig.client.json` 与 `tsconfig.host.json` 校验。
-- [ ] **AC5（原 `dsh-whole-client.vitest.ts` 巨石拆解）**：抽出共享 `TestClient`/`RemoteMock` 深模块到 `tests/helpers/whole-client-harness.ts`，按正交 UI 契约域拆为多份 `tests/contracts/dsh-whole-client-*.vitest.ts` 并同步更新 `vitest.config.ts`、`tests/contracts/README.md` 与 `docs/engineering/testing.md`，全部等价测试在 `pnpm test:client:whole` 全绿。
-- [ ] **AC6（10 Client 变异体与 `@vitest/coverage-v8` 基线延续）**：`checks/mutants/run.mjs` 中 `10` 个 Client 变异体迁至 Vitest 100% 击杀；`checks/quality/coverage-baseline.json` 39 个 Client 模块通过改名等价追踪且 `clientBranchFloor`（>= 66）与总未覆盖预算只减不增。
-- [ ] **AC7（全链 UI/UX 五重验证与两步干净结算）**：`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:client:whole && pnpm test:bilingual && pnpm test:page && pnpm test:mutants` 全绿，完成 `pnpm export-dist && pnpm test:mutants --record-baseline` 干净结算，`vendor/dsh/` 零改动。
+- [x] **AC1（Client 39 文件全迁严格 TSX/TS 与去胶水）**：`packages/bizsim-pack/src/client/` 全部模块迁为 `.tsx`/`.ts` 并在 `packages/bizsim-pack/tsconfig.client.json` 下 0 错通过编译；删除原 `react.mjs`、清除全部 `var` 与手写 `createElement` 胶水；退役原 `dsh-client-bridge.d.ts`（见 `docs/reference/surface-redirects.md`）。
+- [x] **AC2（CSS-in-JS 物理分离与 HMR 样式回收）**：`shell.mjs` 与 `studio-styles.mjs` 内 `45.2 KiB` CSS 字符串全部抽入多行格式化 `*.module.css`，经 `tools/build/client.mjs`（`tsdown` + `lightningcss`）编译并带 `<style data-plugin="...">` 注入，在真实 DSH lifecycle `dispose()` 下验证样式自动回收无泄漏。
+- [x] **AC3（域分层清零与结构反膨胀替代 400L 红线）**：`verify-client-domain-graph` 清零全部 `16` 条跨 `surfaces` 引用、`brief <-> decision-studio` 环与 `4` 条顶层反向引用，实现 0 债务通行；Client 全量通过 `oxlint`（`typeAware: true` + `react-hooks` + `sonarjs` + `@stylistic/max-len: 140`）与 `.jscpd.json` 0 克隆；在此前提下移除 `tests/contracts/client-modules.spec.mjs` 的 400L 死红线。
+- [x] **AC4（零 Node 依赖共享纯核）**：`<pack>/src/shared/` 承载前后端共享 DTO 与状态枚举，无任何 `node:*` 导入，同时通过 `tsconfig.client.json` 与 `tsconfig.host.json` 校验。
+- [x] **AC5（原 `dsh-whole-client.vitest.ts` 巨石拆解）**：抽出共享 `TestClient`/`RemoteMock` 深模块到 `tests/helpers/whole-client-harness.ts`，按正交 UI 契约域拆为多份 `tests/contracts/dsh-whole-client-*.vitest.ts` 并同步更新 `vitest.config.ts`、`tests/contracts/README.md` 与 `docs/engineering/testing.md`，全部等价测试在 `pnpm test:client:whole` 全绿。
+- [x] **AC6（10 Client 变异体与 `@vitest/coverage-v8` 基线延续）**：`checks/mutants/run.mjs` 中 `10` 个 Client 变异体迁至 Vitest 100% 击杀；`checks/quality/coverage-baseline.json` 39 个 Client 模块通过改名等价追踪且 `clientBranchFloor`（>= 66）与总未覆盖预算只减不增。
+- [x] **AC7（全链 UI/UX 五重验证与两步干净结算）**：`pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:client:whole && pnpm test:bilingual && pnpm test:page && pnpm test:mutants` 全绿，完成 `pnpm export-dist && pnpm test:mutants --record-baseline` 干净结算，`vendor/dsh/` 零改动。
 
 ## Change map
 
@@ -98,3 +98,10 @@ type: Task
 ## 落地关联
 
 - change: `ts-02-client-tsx-and-domain-graph` (proposed)
+- AC1: `packages/bizsim-pack/src/client/` + `packages/bizsim-pack/tsconfig.client.json` + `pnpm typecheck`
+- AC2: `tools/build/client.mjs` + `packages/bizsim-pack/src/client/decision/decision-studio.module.css` + `tests/contracts/dsh-plugin-lifecycle.spec.mjs`
+- AC3: `checks/quality/client-domain-graph.baseline.json` + `tests/contracts/client-modules.spec.mjs` + `pnpm lint && pnpm dup`
+- AC4: `packages/bizsim-pack/src/shared/contracts.ts` + `packages/bizsim-pack/src/shared/what-if.ts` + `pnpm typecheck`
+- AC5: `tests/helpers/whole-client-harness.ts` + `tests/contracts/dsh-whole-client-*.vitest.ts` + `pnpm test:client:whole`
+- AC6: `checks/mutants/run.mjs` + `checks/quality/coverage-baseline.json` + `pnpm test:coverage:client && pnpm test:mutants`
+- AC7: `pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:bilingual && pnpm test:page && pnpm export-dist`

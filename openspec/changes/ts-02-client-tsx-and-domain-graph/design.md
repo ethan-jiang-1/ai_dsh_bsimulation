@@ -40,10 +40,10 @@
 |---|---|---|
 | `@deepseek-ai/dsh-client-ui-primitives` / `react/jsx-runtime` | Bundler leaves `PLATFORM_MODULES` external to loader `require` | `TestClient.start` + live loader provide `react`, `react/jsx-runtime`, and host primitives; styles cleanup cleanly on Cordis dispose |
 
-- [ ] Failure & degraded error paths (500 / missing workspace / unavailable) verified without unhandled rejection
-- [ ] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
-- [ ] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
-- [ ] Keyboard Enter / Escape focus retention verified
+- [x] Failure & degraded error paths (500 / missing workspace / unavailable) verified without unhandled rejection
+- [x] Rapid double-click / race concurrency guarded (latest-wins / cancel token / timeout recovery)
+- [x] 390x820 + 1280x800 zero horizontal overflow & pairwise zero button overlap
+- [x] Keyboard Enter / Escape focus retention verified
 
 ## Alternatives
 
