@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateComposerGeometry, evaluateDocActionsGeometry } from '../../../probes/e2e/dom-replay.mjs';
+import { evaluateComposerGeometry, evaluateDocActionsGeometry, evaluateOcclusionChecks } from '../../../probes/e2e/dom-replay.mjs';
 
 test('evaluateComposerGeometry passes clean non-overlapping 390px toolbar and contained pace menu', () => {
   const res = evaluateComposerGeometry({
@@ -111,4 +111,18 @@ test('evaluateDocActionsGeometry passes narrow 390px compact menu + desktop inli
   assert.equal(failClip.ok, false);
   assert.ok(failClip.problems.some((p) => /overflows horizontally/i.test(p)), JSON.stringify(failClip.problems));
   assert.ok(failClip.problems.some((p) => /clips right edge/i.test(p)), JSON.stringify(failClip.problems));
+});
+
+test('evaluateOcclusionChecks passes clear hit-targets and catches elementFromPoint overlay occlusion', () => {
+  const clear = evaluateOcclusionChecks([
+    { label: 'Brief', tag: 'button', cx: 120, cy: 40, sameOrContained: true, hitTag: 'button.bsim-btn' },
+  ]);
+  assert.equal(clear.ok, true);
+  assert.deepEqual(clear.problems, []);
+
+  const blocked = evaluateOcclusionChecks([
+    { label: 'Submit', tag: 'button', cx: 180, cy: 90, sameOrContained: false, hitTag: 'div.sticky-overlay' },
+  ]);
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.problems.some((p) => /occluded at \(180,90\) by div\.sticky-overlay/.test(p)));
 });

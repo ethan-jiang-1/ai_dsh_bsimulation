@@ -32,12 +32,23 @@ import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { markViewSession, resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
 import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/src/client/locales.ts';
+import { SHIPPED_LOCALE_IDS } from '../../vendor/dsh/scripts/shipped-locales.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
 const rootReq = createRequire(path.join(ROOT, 'package.json'));
 const React = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react');
 const ReactDOMClient = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react-dom/client');
+const fc = createRequire(path.join(DSH, 'package.json'))('fast-check') as {
+  assert: (prop: unknown, params?: { seed?: number; numRuns?: number }) => Promise<void>;
+  asyncProperty: <T>(arb: unknown, fn: (v: T) => Promise<void>) => unknown;
+  array: (arb: unknown, opts?: { minLength?: number; maxLength?: number }) => unknown;
+  oneof: (...arbs: unknown[]) => unknown;
+  record: (spec: Record<string, unknown>) => unknown;
+  constant: <T>(v: T) => unknown;
+  constantFrom: <T>(...vs: T[]) => unknown;
+  boolean: () => unknown;
+};
 const packPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/package.json'), 'utf8'));
 
 /**
@@ -2193,7 +2204,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       const localeEntries = Object.entries(settingsGeneralLocales).filter(
         ([, dict]) => dict && typeof dict === 'object' && typeof (dict as Record<string, unknown>)['developerTools.title'] === 'string',
       ) as Array<[string, Record<string, string>]>;
-      expect(localeEntries.length).toBe(8);
+      expect(localeEntries.map(([code]) => code).sort()).toEqual([...SHIPPED_LOCALE_IDS].sort());
 
       for (const [code, dict] of localeEntries) {
         const expectedLabel = dict['developerTools.title'];
@@ -3046,6 +3057,281 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       globalThis.fetch = prevFetch;
       resetSettings();
       resetQuickstartState();
+      resetStore();
+    }
+  });
+
+  it('locks critical DSH 0.2.2 slot occupancy to a closed set so future upstream chrome additions fail loud', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = makeBizSimFetchStub([]);
+    const { mock } = makeWholeClientMock();
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const slots = (client.ctx as Record<string, any>).slots;
+      const entryIds = (slotName: string) =>
+        (slots.entries(slotName) as Array<{ options?: { id?: string; key?: string }; registrant?: string }>)
+          .map((entry) => entry.options?.id ?? entry.options?.key ?? entry.registrant ?? '<unnamed>')
+          .sort();
+
+      // Critical branding & BizSim-owned additive slots: any surprise upstream addition fails loud on DSH bumps.
+      expect(slots.entries('sidebar.brand.mark')).toHaveLength(1);
+      expect(slots.entries('sidebar.brand.name')).toHaveLength(1);
+      expect(slots.entries('conversation.hero.brand.mark')).toHaveLength(1);
+      expect(entryIds('conversation.input.dock')).toEqual([
+        'bizsim-progress',
+        'bizsim-quickstart',
+        'queue',
+        'todo',
+      ]);
+      expect(entryIds('conversation.input.left')).toContain('bizsim-import-folder');
+      expect(entryIds('conversation.input.left')).not.toContain('agent-team');
+      expect(entryIds('conversation.view')).not.toContain('stats');
+      expect(entryIds('sidebar.panellist')).toEqual([CASES_ID]);
+      expect(entryIds('main')).toContain(CASES_ID);
+      const tabKinds = (client.ctx as Record<string, any>).sidebarRightTabs
+        .entries()
+        .map((tab: { kind: string }) => tab.kind);
+      expect(tabKinds).toContain(KIND);
+      expect(tabKinds).not.toContain('session-inspector-log');
+
+      // Closed-world check on the entire webApp + BizSim roster: experimental/dev-only packages never leak in.
+      const mountedNames = roster.rows.map((r) => r.name);
+      for (const forbidden of [
+        '@deepseek-ai/dsh-experimental-inspector',
+        '@deepseek-ai/dsh-experimental-session-inspector',
+        '@deepseek-ai/dsh-experimental-client-ui-stats',
+        '@deepseek-ai/dsh-client-ui-agent-team',
+        '@deepseek-ai/dsh-client-ui-brand-official',
+      ]) {
+        expect(mountedNames).not.toContain(forbidden);
+      }
+    } finally {
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('activates cleanly under DSH 0.2.2 TestClientOptions.access denied-access mode without crashes or unmatched RPCs', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = makeBizSimFetchStub([]);
+    const { mock } = makeWholeClientMock();
+
+    const errors: string[] = [];
+    const origError = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map(String).join(' '));
+      origError(...args);
+    };
+
+    let client: TestClient | undefined;
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        {
+          mount: true,
+          access: () => false,
+        },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      expect(ctx.remoteAccess.source('session', 'sess-1', 'session/prompt').getSnapshot()).toBe(false);
+      expect(ctx.sidebarRightTabs.get(KIND)).toBeTruthy();
+      expect(
+        ctx.slots.entries('main').some((e: { options?: { key?: string; id?: string } }) => (e.options?.key ?? e.options?.id) === CASES_ID),
+      ).toBe(true);
+      expect(errors.filter((msg) => /slot entry crashed|without inject|SlotErrorBoundary/i.test(msg))).toEqual([]);
+      mock.assertNoUnmatched();
+    } finally {
+      console.error = origError;
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('fast-check deterministic state-machine fuzzing preserves Cases filter/detail, Escape, and error-truthfulness invariants', async () => {
+    resetStore();
+    resetSettings();
+    createClient(React, realPrimitives);
+    const prevFetch = globalThis.fetch;
+    const casesPayload = {
+      cases: [
+        {
+          path: '/ws',
+          isWorkspace: true,
+          runs: [
+            {
+              isRun: true,
+              path: '/ws/runs/case-alpha',
+              slug: 'case-alpha',
+              phase: 'reviewed',
+              runType: 'decision_review',
+              question: 'Should we launch enterprise tier?',
+              recommendation: 'go',
+              ready: 'ready',
+              session: 'unlinked',
+              updatedAt: '2026-12-07T01:00:00Z',
+            },
+            {
+              isRun: true,
+              path: '/ws/runs/case-beta',
+              slug: 'case-beta',
+              phase: 'closed',
+              status: 'closed',
+              runType: 'quick_review',
+              question: 'Should we cut legacy tier?',
+              recommendation: 'no_go',
+              ready: 'ready',
+              session: 'unlinked',
+              updatedAt: '2026-12-07T02:00:00Z',
+            },
+          ],
+        },
+      ],
+      currentRun: null,
+    };
+    globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/bizsim/cases')) {
+        return new Response(JSON.stringify(casesPayload), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('/bizsim/projection')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-alpha', question: 'Should we launch enterprise tier?', phase: 'reviewed', status: 'reviewed' },
+          brief: { recommendation: 'go', verdict: 'Conditional go with pilot cap' },
+          readiness: { state: 'ready' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: 'simulated 500' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const workspaces = {
+      list: {
+        getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'Project' }], phase: 'ready', state: 'idle' }),
+        subscribe: () => () => {},
+      },
+    };
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const renderCases = (locale: 'zh' | 'en') => {
+        const dict = locale === 'zh' ? ZH : EN;
+        const t = (key: string) => (dict as Record<string, string>)[key] ?? key;
+        root.render(React.createElement(Cases, { t, workspaces, openCase: async () => {} }));
+      };
+
+      renderCases('zh');
+      await waitForCondition(
+        () => mountEl.querySelectorAll('.bsim-case').length === 2,
+        4000,
+        'Cases list hydrates for fast-check',
+      );
+
+      type Action =
+        | { kind: 'filter'; filter: 'all' | 'closed' }
+        | { kind: 'locale'; locale: 'zh' | 'en' }
+        | { kind: 'escape'; withModal: boolean }
+        | { kind: 'selectFirst' }
+        | { kind: 'saveFail' };
+
+      const actionArb = fc.oneof(
+        fc.record({ kind: fc.constant('filter' as const), filter: fc.constantFrom('all' as const, 'closed' as const) }),
+        fc.record({ kind: fc.constant('locale' as const), locale: fc.constantFrom('zh' as const, 'en' as const) }),
+        fc.record({ kind: fc.constant('escape' as const), withModal: fc.boolean() }),
+        fc.constant({ kind: 'selectFirst' as const }),
+        fc.constant({ kind: 'saveFail' as const }),
+      );
+
+      await fc.assert(
+        fc.asyncProperty(fc.array(actionArb, { minLength: 4, maxLength: 10 }), async (actions: Action[]) => {
+          let activeLocale: 'zh' | 'en' = 'zh';
+          let activeFilter: 'all' | 'closed' = 'all';
+          for (const action of actions) {
+            if (action.kind === 'locale') {
+              activeLocale = action.locale;
+              renderCases(action.locale);
+            } else if (action.kind === 'filter') {
+              activeFilter = action.filter;
+              const dict = activeLocale === 'zh' ? ZH : EN;
+              const want = action.filter === 'closed' ? dict['cases.filterClosed'] : dict['cases.filterAll'];
+              const pill = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('.bsim-filter-pill'))
+                .find((btn) => (btn.textContent ?? '').includes(want));
+              pill?.click();
+            } else if (action.kind === 'selectFirst') {
+              const row = mountEl.querySelector<HTMLElement>('.bsim-case');
+              row?.click();
+            } else if (action.kind === 'escape') {
+              let modal: HTMLDivElement | null = null;
+              if (action.withModal) {
+                modal = document.createElement('div');
+                modal.setAttribute('role', 'dialog');
+                document.body.appendChild(modal);
+              }
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+              modal?.remove();
+            } else if (action.kind === 'saveFail') {
+              const saved = await saveSettingsDraft('/ws', {
+                pace: 'fast',
+                pace_text: '',
+                evidence: 'auto',
+                evidence_text: '',
+                output: 'auto',
+                output_text: '',
+                locale: activeLocale,
+              }).catch(() => ({ ok: false }));
+              // Invariant: HTTP 500 must NEVER claim persisted ok=true (BUG-617 family).
+              expect((saved as { ok?: boolean })?.ok).not.toBe(true);
+            }
+            await new Promise((r) => setTimeout(r, 10));
+
+            // Invariant 1: when Closed filter is active, detail pane must never show the non-closed Alpha case (BUG-615).
+            if (activeFilter === 'closed') {
+              const detailText = mountEl.querySelector('.bsim-cases-detail')?.textContent ?? '';
+              expect(detailText).not.toContain('Should we launch enterprise tier?');
+            }
+            // Invariant 2: commercial headline never leaks raw case-alpha / case-beta slug in visible card text (BUG-599/614).
+            const visibleCards = [...mountEl.querySelectorAll('.bsim-case')].map((el) => el.textContent ?? '');
+            for (const text of visibleCards) {
+              expect(text).not.toMatch(/\bcase-(?:alpha|beta)\b/);
+            }
+          }
+        }),
+        { seed: 20261207, numRuns: 12 },
+      );
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetSettings();
       resetStore();
     }
   });

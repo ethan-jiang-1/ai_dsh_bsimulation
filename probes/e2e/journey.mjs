@@ -25,6 +25,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { formatFailureTimeline, isBootWarning } from './report.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const argv = process.argv.slice(2);
@@ -232,6 +233,7 @@ await new Promise((resolve, reject) => {
 let seq = 0;
 const pending = new Map();
 let consoleErrors = [];
+let bootWarnings = [];
 ws.on('message', (raw) => {
   const message = JSON.parse(raw.toString());
   if (message.id && pending.has(message.id)) {
@@ -244,8 +246,13 @@ ws.on('message', (raw) => {
   if (message.method === 'Runtime.exceptionThrown') {
     consoleErrors.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
   }
-  if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
-    consoleErrors.push(message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
+  if (message.method === 'Runtime.consoleAPICalled' && (message.params.type === 'error' || message.params.type === 'warning')) {
+    const text = (message.params.args ?? []).map((arg) => arg.value ?? arg.description ?? '').join(' ');
+    if (message.params.type === 'error') consoleErrors.push(text);
+    if (isBootWarning(text)) {
+      bootWarnings.push(text);
+      consoleErrors.push(`web-boot-warning: ${text}`);
+    }
   }
 });
 const send = (method, params = {}) => new Promise((resolve, reject) => {
@@ -953,7 +960,8 @@ await send('Page.enable');
 fs.mkdirSync(outDir, { recursive: true });
 for (const journey of wanted) {
   consoleErrors = [];
-  const result = { id: journey.id, name: journey.name, checks: [], known: [], error: null, consoleErrors: [] };
+  bootWarnings = [];
+  const result = { id: journey.id, name: journey.name, checks: [], known: [], error: null, consoleErrors: [], bootWarnings: [], failureTimeline: [] };
   const started = Date.now();
   try {
     await journey.run(result);
@@ -962,10 +970,19 @@ for (const journey of wanted) {
   }
   await sleep(400);
   result.consoleErrors = [...new Set(consoleErrors)];
+  result.bootWarnings = [...new Set(bootWarnings)];
   if (result.id === 'J1' && result.consoleErrors.length > 0) {
     check(result, 'no late console errors', false, result.consoleErrors.slice(0, 4));
   }
   result.ok = !result.error && result.checks.every((entry) => entry.ok);
+  if (!result.ok) {
+    result.failureTimeline = formatFailureTimeline({
+      error: result.error,
+      bootWarnings: result.bootWarnings,
+      consoleErrors: result.consoleErrors,
+      steps: result.checks.filter((entry) => !entry.ok).map((entry) => `failed check: ${entry.label}`),
+    });
+  }
   result.durationMs = Date.now() - started;
   try {
     await screenshot(path.join(outDir, `${result.id}-${result.name}.png`));

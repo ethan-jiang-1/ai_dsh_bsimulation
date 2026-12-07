@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Fifty-three `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Fifty-four `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -70,6 +70,7 @@ policy suites stay under `tests/checks/`.
 | `stale-phrases.spec.mjs` | live carriers do not repeat retired phrases |
 | `surface.spec.mjs` | the recorded surface matches the pack the tarball ships |
 | `template-skill-gate-conformance.spec.mjs` | shipped run templates (`ASSESSMENT`, `panel`, `PEV-A`, `CANDIDATE`, `PEV-C`, `FINAL`) pass real `runGate(...)` and `SKILL.md` required columns/paths/order match live gate contracts |
+| `tool-parity.spec.mjs` | closed-set model-visible tool-plugin parity across all 5 presets (`lead`, `analyst`, `critic`, `panelist`, `validator`) and `cordis.patch.yml`, rejecting leaked upstream 0.2.2 tools |
 | `transcript-detail-default.spec.mjs` | the bundle sets a compact work-details base that a profile or user preference overrides |
 
 ## See also

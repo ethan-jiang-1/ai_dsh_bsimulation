@@ -709,6 +709,21 @@ export function evaluateDocActionsGeometry({ header, buttons = [], minButtons = 
 }
 
 /**
+ * Evaluate `document.elementFromPoint(cx, cy)` top-layer hit-target samples
+ * collected on interactive controls so z-index overlays, sticky wrappers, or
+ * adjacent chrome cannot silently intercept clicks (DSH 0.2.2 occlusion guard).
+ */
+export function evaluateOcclusionChecks(hits = []) {
+  const problems = [];
+  for (const hit of hits) {
+    if (!hit.sameOrContained) {
+      problems.push(`control "${hit.label || hit.tag}" occluded at (${Math.round(hit.cx)},${Math.round(hit.cy)}) by ${hit.hitTag || 'none'}`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
  * Mount the real shipped client bundle's composer slots (`QuickstartDock`,
  * `ImportFolderEntry`, `SettingsEntry`) interactively in a 390x820 DSH-shaped
  * `[data-composer-card]` (with `display:contents` on `[data-slot="conversation.input.left"]`
@@ -1187,6 +1202,26 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
           const ir = input ? input.getBoundingClientRect() : null;
           const ws = wrap ? getComputedStyle(wrap) : null;
           const is = input ? getComputedStyle(input) : null;
+          const occlusionSamples = [];
+          document.querySelectorAll('.bsim-matrix-card button, .bsim-matrix-card input, .bsim-matrix-card [role="radio"]').forEach((el) => {
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') return;
+            const r = el.getBoundingClientRect();
+            if (r.width < 4 || r.height < 4) return;
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            if (cx < 0 || cx > window.innerWidth || cy < 0 || cy > window.innerHeight) return;
+            const hit = document.elementFromPoint(cx, cy);
+            const sameOrContained = Boolean(hit && (hit === el || el.contains(hit) || hit.contains(el)));
+            occlusionSamples.push({
+              label: (el.textContent || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.tagName).trim().slice(0, 40),
+              tag: el.tagName.toLowerCase(),
+              cx,
+              cy,
+              sameOrContained,
+              hitTag: hit ? (hit.tagName.toLowerCase() + (hit.className && typeof hit.className === 'string' ? '.' + hit.className.trim().split(/\s+/)[0] : '')) : 'none',
+            });
+          });
           return {
             matrixReady: document.body.getAttribute('data-matrix-ready'),
             docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
@@ -1194,6 +1229,8 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
             innerWidth: window.innerWidth,
             cardOverflows: cards.filter((c) => c.scrollWidth > c.clientWidth + 2),
             overlapButtons,
+            occlusionSamplesCount: occlusionSamples.length,
+            occludedControls: occlusionSamples.filter((s) => !s.sameOrContained),
             dshInput: {
               present: Boolean(wrap && input),
               wrapBorderTop: ws ? ws.borderTopWidth : '',
@@ -1225,6 +1262,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
       zeroDocOverflow: Boolean(g && !g.docOverflow),
       zeroCardOverflow: Boolean(g && g.cardOverflows.length === 0),
       pairwiseZeroOverlap: Boolean(g && g.overlapButtons.length === 0),
+      zeroControlOcclusion: Boolean(g && g.occlusionSamplesCount > 0 && evaluateOcclusionChecks(g.occludedControls).ok),
       dshInputSingleBorderContained: Boolean(g && g.dshInput.present && parseFloat(g.dshInput.wrapBorderTop) > 0 && parseFloat(g.dshInput.inputBorderTop) === 0 && g.dshInput.contained),
       askOptionsEnterExpandsAndKeepsFocus: Boolean(f && f.initialExpanded === 'false' && f.afterEnterExpanded === 'true' && f.afterEnterHasFocus === true),
       askOptionsEscapeCollapsesAndRestoresFocus: Boolean(f && f.afterEscapeExpanded === 'false' && f.afterEscapeFocusReturned === true),

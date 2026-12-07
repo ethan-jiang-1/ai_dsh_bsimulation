@@ -55,7 +55,7 @@
     },
     "tests/checks/dev/gui-permission-mode.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 12
     },
     "tests/checks/dev/run-silent.test.mjs": {
       "lane": "checks",
@@ -67,7 +67,7 @@
     },
     "tests/checks/e2e/dom-replay-geometry.test.mjs": {
       "lane": "checks",
-      "tests": 15
+      "tests": 17
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
@@ -75,7 +75,7 @@
     },
     "tests/checks/e2e/probe-report.test.mjs": {
       "lane": "checks",
-      "tests": 8
+      "tests": 9
     },
     "tests/checks/e2e/probes-ia.test.mjs": {
       "lane": "checks",
@@ -617,6 +617,10 @@
       "lane": "spec",
       "tests": 2
     },
+    "tests/contracts/tool-parity.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
+    },
     "tests/contracts/transcript-detail-default.spec.mjs": {
       "lane": "spec",
       "tests": 3
@@ -625,6 +629,10 @@
       "lane": "entry",
       "tests": 1
     },
+    "tests/evidence/llm-fault-recovery.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 2
+    },
     "tests/evidence/recorded-turn-replay.e2e.mjs": {
       "lane": "e2e",
       "tests": 2
@@ -632,6 +640,10 @@
     "tests/evidence/recorded-turn.spec.mjs": {
       "lane": "spec",
       "tests": 5
+    },
+    "tests/evidence/replay-hang-interrupt.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 1
     },
     "tests/evidence/snapshot-manifests.spec.mjs": {
       "lane": "spec",
@@ -855,7 +867,7 @@
     },
     "tests/lib/host/dsh-agent-loop-host.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 10
     },
     "tests/lib/host/host-apply.spec.mjs": {
       "lane": "spec",

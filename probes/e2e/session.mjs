@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.mjs';
-import { writeProbeReport } from './report.mjs';
+import { formatFailureTimeline, isBootWarning, writeProbeReport } from './report.mjs';
 
 /**
  * Chrome is an environment fact, not a repo constant: prefer an explicit flag
@@ -196,6 +196,7 @@ async function connect() {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   const pending = new Map();
   const exceptions = [];
+  const bootWarnings = [];
   let nextId = 0;
   ws.on('message', (raw) => {
     const message = JSON.parse(String(raw));
@@ -208,6 +209,12 @@ async function connect() {
     }
     if (message.method === 'Runtime.exceptionThrown') {
       exceptions.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
+    } else if (message.method === 'Runtime.consoleAPICalled' && (message.params?.type === 'warning' || message.params?.type === 'error')) {
+      const text = (message.params.args ?? [])
+        .map((arg) => (typeof arg?.value === 'string' ? arg.value : arg?.description ?? ''))
+        .filter(Boolean)
+        .join(' ');
+      if (isBootWarning(text)) bootWarnings.push(text);
     }
   });
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
@@ -217,10 +224,10 @@ async function connect() {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
-  return { ws, send, evaluate, exceptions };
+  return { ws, send, evaluate, exceptions, bootWarnings };
 }
 
-const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, presetSeat: null, presetId, workspace: null, workspaceSelection: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, sessionTitle, sessionOpened: null, provenance: null, error: null };
+const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, presetSeat: null, presetId, workspace: null, workspaceSelection: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], bootWarnings: [], failureTimeline: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, sessionTitle, sessionOpened: null, provenance: null, error: null };
 
 let server = null;
 let chrome = null;
@@ -517,6 +524,9 @@ try {
     report.provenance = `answer mismatch: page showed ${expect}, session last assistant ${report.answer ?? 'missing'}`;
     throw new Error(report.provenance);
   }
+  if ((conn?.bootWarnings?.length ?? 0) > 0) {
+    throw new Error(`page emitted DSH web boot warning(s): ${conn.bootWarnings.join(' | ')}`);
+  }
   report.ok = true;
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
@@ -528,6 +538,12 @@ try {
   report.ok = false;
   report.error = error.message;
   report.consoleErrors = conn?.exceptions ?? report.consoleErrors;
+  report.bootWarnings = conn?.bootWarnings ?? [];
+  report.failureTimeline = formatFailureTimeline({
+    error: report.error,
+    exceptions: report.consoleErrors,
+    bootWarnings: report.bootWarnings,
+  });
   process.exitCode = 1;
   // A failure is still evidence: keep the page picture when the connection
   // survived long enough to have one (see probes/e2e/README.md).

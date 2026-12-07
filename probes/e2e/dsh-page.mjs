@@ -183,6 +183,7 @@ function main() {
       && report?.briefVisibleBeforeDismiss !== false,
     noPageErrors: Array.isArray(report?.exceptions) && report.exceptions.length === 0,
     noSseWarnings: Array.isArray(report?.sseWarnings) && report.sseWarnings.length === 0,
+    noBootWarnings: Array.isArray(report?.bootWarnings) && report.bootWarnings.length === 0,
   };
   const summary = {
     ok: Object.values(checks).every(Boolean),

@@ -21,7 +21,7 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { decisionSurfaceError, probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.mjs';
-import { writeProbeReport } from './report.mjs';
+import { formatFailureTimeline, isBootWarning, writeProbeReport } from './report.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
@@ -130,6 +130,7 @@ async function connect() {
   const pending = new Map();
   const exceptions = [];
   const sseWarnings = [];
+  const bootWarnings = [];
   let nextId = 0;
   ws.on('message', (raw) => {
     const message = JSON.parse(String(raw));
@@ -146,6 +147,7 @@ async function connect() {
         .filter(Boolean)
         .join(' ');
       if (SSE_WARNING_RE.test(text)) sseWarnings.push(text);
+      if (isBootWarning(text)) bootWarnings.push(text);
     }
   });
   await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
@@ -155,7 +157,7 @@ async function connect() {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
-  return { ws, send, evaluate, exceptions, sseWarnings };
+  return { ws, send, evaluate, exceptions, sseWarnings, bootWarnings };
 }
 
 /** Recent session directories in the DSH home; the live page session is among them. */
@@ -185,7 +187,7 @@ const report = {
   ports: { port, cdpPort }, dshHome,
   workspaceArg: workspace, sessionTitle, expected: expect, url: null,
   workspace: null, workspaceSelection: null, sessionClicked: false, decisionClicked: false,
-  found: false, screenshot: null, error: null, exceptions: [], sseWarnings: [],
+  found: false, screenshot: null, error: null, exceptions: [], sseWarnings: [], bootWarnings: [], failureTimeline: [],
 };
 let server = null;
 let chrome = null;
@@ -623,6 +625,9 @@ try {
   if (conn.sseWarnings.length > 0) {
     throw new Error(`page emitted SSE disconnect/resync warning(s): ${conn.sseWarnings.join(' | ')}`);
   }
+  if (conn.bootWarnings.length > 0) {
+    throw new Error(`page emitted DSH web boot warning(s): ${conn.bootWarnings.join(' | ')}`);
+  }
   report.ok = true;
   ws.close();
 } catch (error) {
@@ -644,8 +649,20 @@ try {
 report.finishedAt = new Date().toISOString();
 report.exceptions = conn?.exceptions ?? [];
 report.sseWarnings = conn?.sseWarnings ?? [];
+report.bootWarnings = conn?.bootWarnings ?? [];
+if (report.error) {
+  report.failureTimeline = formatFailureTimeline({
+    error: report.error,
+    exceptions: report.exceptions,
+    bootWarnings: report.bootWarnings,
+    sseWarnings: report.sseWarnings,
+  });
+}
 const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-if (report.error) process.stderr.write(`replay: ${report.error}\n`);
+if (report.error) {
+  process.stderr.write(`replay: ${report.error}\n`);
+  for (const line of report.failureTimeline) process.stderr.write(`replay timeline: ${line}\n`);
+}
 process.stderr.write(`replay: report saved to ${path.relative(ROOT, written.latest)}\n`);
 process.exit(report.error ? 1 : 0);

@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   assertPersistedSessionVersion,
@@ -78,17 +77,6 @@ function cleanEnv(home) {
   return env;
 }
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 function waitForToken(child, output, timeoutMs = 60000) {
   return new Promise((resolve, reject) => {
     const started = Date.now();
@@ -104,17 +92,38 @@ function waitForToken(child, output, timeoutMs = 60000) {
 }
 
 /**
- * Boot the real host and replay one turn from `fixture`.
+ * Boot the real host and replay one turn from `fixture` (or drive one turn
+ * against a local `@deepseek-ai/dsh-llm-mock-server` when `options.mockLlm` is
+ * supplied).
  *
  * @param home - an isolated, empty DSH home the profile is bootstrapped into.
  * @param workspace - the session workspace (created if absent).
- * @param options.fixture - absolute path to the committed `session[.vN].jsonl`.
+ * @param options.fixture - absolute path to the committed `session[.vN].jsonl` (optional when `mockLlm` + `promptOverride` are provided).
  * @param options.mountReplay - `false` breaks the replay mount (negative control).
+ * @param options.childFiles - optional child-session fixtures for multi-session replay.
+ * @param options.overrideFile - optional `ReplayOverrideDoc` / `ReplayEntry[]` sidecar (`hang` / `throw`).
+ * @param options.promptOverride - optional prompt text overriding the fixture's inbox task.
+ * @param options.onPromptSent - optional async hook invoked right after `session/prompt` returns (e.g. deterministic `hang` cancellation).
+ * @param options.mockLlm - optional `{ baseURL, apiKey, retryPolicy }` pointing real `llm-deepseek` at a local mock server.
  * @param options.seed - `[{ src, dest }]` copied into the workspace before the turn.
  * @param options.agentPreset - the preset the session is created with.
  * @returns the live log's events plus the surface facts the suites assert on.
  */
-export async function bootAndReplay(home, workspace, { fixture, mountReplay = true, seed = [], agentPreset = 'lead' }) {
+export async function bootAndReplay(
+  home,
+  workspace,
+  {
+    fixture = null,
+    mountReplay = true,
+    childFiles = [],
+    overrideFile = null,
+    promptOverride = null,
+    onPromptSent = null,
+    mockLlm = null,
+    seed = [],
+    agentPreset = 'lead',
+  },
+) {
   fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
   for (const { src, dest } of seed) {
     const target = path.join(workspace, dest);
@@ -122,18 +131,44 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
     fs.copyFileSync(src, target);
   }
   const initialWorkspace = await captureWorkspaceSnapshot(workspace);
-  const events0 = readFixture(fixture);
-  const prompt = userTaskOf(events0);
+  const prompt = promptOverride ?? userTaskOf(readFixture(fixture));
   const env = cleanEnv(home);
+  if (mockLlm) {
+    env.DEEPSEEK_BASE_URL = mockLlm.baseURL;
+    env.DEEPSEEK_API_KEY = mockLlm.apiKey;
+  }
   // Bootstrap the profile from the web template before the pack layer is added;
   // the dump proves the base profile composes and gives the source CLI a warm boot.
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `link:${PACK}`], env);
-  const rows = [
-    '- id: llm-deepseek',
-    '  disabled: true',
+  const rows = [];
+  if (mockLlm) {
+    const retry = mockLlm.retryPolicy ?? {
+      mode: 'normal',
+      maxRetries: 5,
+      backoff: { initialDelayMs: 10, maxDelayMs: 50, jitterRatio: 0 },
+    };
+    rows.push(
+      '- id: llm-deepseek',
+      '  config:',
+      `    baseURL: ${JSON.stringify(mockLlm.baseURL)}`,
+      '    retryPolicy:',
+      `      mode: ${retry.mode ?? 'normal'}`,
+      `      maxRetries: ${retry.maxRetries ?? 5}`,
+      '      backoff:',
+      `        initialDelayMs: ${retry.backoff?.initialDelayMs ?? 10}`,
+      `        maxDelayMs: ${retry.backoff?.maxDelayMs ?? 50}`,
+      `        jitterRatio: ${retry.backoff?.jitterRatio ?? 0}`,
+    );
+  } else {
+    rows.push(
+      '- id: llm-deepseek',
+      '  disabled: true',
+    );
+  }
+  rows.push(
     // The title call is fire-and-forget and would race the loop for this
-    // session's replay cursor. DSH disables it in every replay composition.
+    // session's replay/mock cursor. DSH disables it in every replay composition.
     '- id: session-title-llm',
     '  disabled: true',
     // The session still declares `workspace-write`, but the sandbox backend
@@ -152,8 +187,8 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
     '      - passthrough-runner',
     '    runnerFailureSignatures:',
     "      - 'passthrough-runner: profile rejected'",
-  ];
-  if (mountReplay) {
+  );
+  if (!mockLlm && mountReplay) {
     rows.push(
       '- insert:',
       '    - id: llm-replay',
@@ -163,11 +198,19 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
       '          - id: deepseek-official',
       `        file: ${fixture}`,
     );
+    if (overrideFile) {
+      rows.push(`        overrideFile: ${overrideFile}`);
+    }
+    if (childFiles.length > 0) {
+      rows.push('        childFiles:');
+      for (const childFile of childFiles) {
+        rows.push(`          - ${childFile}`);
+      }
+    }
   }
   fs.writeFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), `${rows.join('\n')}\n`, 'utf8');
 
-  const port = await freePort();
-  const child = spawn(process.execPath, ['--import', 'tsx/esm', SOURCE_CLI, '--profile', 'bizsim', '--port', String(port), '--no-open'], {
+  const child = spawn(process.execPath, ['--import', 'tsx/esm', SOURCE_CLI, '--profile', 'bizsim', '--port', '0', '--no-open'], {
     cwd: ROOT,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -184,7 +227,7 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
     await exited;
     throw error;
   }
-  const base = `http://127.0.0.1:${port}`;
+  const base = new URL(tokenUrl).origin;
   const token = tokenUrl.match(/token=([A-Za-z0-9_-]+)/)[1];
   try {
     const auth = await fetch(`${base}/?token=${token}`, { redirect: 'manual' });
@@ -211,6 +254,9 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
     await rpc('session/prompt', {
       request: { requestId: `rr-${Date.now()}`, sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
     });
+    if (typeof onPromptSent === 'function') {
+      await onPromptSent({ base, cookie, rpc, sessionId, workspaceId, home, workspace });
+    }
 
     const { findSessionDir, resolveSessionLog, readEvents, readSessionText } = await import('../../packages/bizsim-pack/src/lib/session-log.mjs');
     const sessionsRoot = path.join(home, 'sessions');
@@ -240,7 +286,8 @@ export async function bootAndReplay(home, workspace, { fixture, mountReplay = tr
     const header = events.find((event) => event.type === 'session');
     const requestHeader = events.find((event) => event.type === 'request/header');
     const system = events.find((event) => event.type === 'system/message');
-    const assistant = events.find((event) => event.type === 'assistant/message' || event.type === 'assistant/attempt');
+    const assistant = events.findLast((event) => event.type === 'assistant/message')
+      ?? events.findLast((event) => event.type === 'assistant/attempt');
     // The skill catalog travels as a user message (`<system-reminder>` +
     // `<available_skills>`), not in the system prompt.
     const catalog = events.find((event) => event.type === 'user/message' && messageText(event).includes('<available_skills>'));

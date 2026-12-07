@@ -5,9 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import * as testkit from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/lib/index.js';
+import * as toolTestkit from '../../../vendor/dsh/packages/test-support/tool-testkit/lib/index.js';
 import * as loaderSmoke from '../../../vendor/dsh/packages/test-support/loader-smoke/lib/index.js';
 import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/index.js';
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/index.js';
+import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js';
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.js';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -374,3 +376,217 @@ test('real DSH AgentLoop: disposing BizSim host fiber cleanly unhooks tools/pre-
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('dsh-tool-testkit (0.2.2): direct ToolExecutionPipeline enforces egress, ANSWERS.json write fence, and ask timeout clamp without booting AgentLoop', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true });
+  const ctx = new Context();
+  let webExecuted = 0;
+  let writeExecuted = 0;
+  let askExecuted = 0;
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true });
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'web_search',
+      description: 'Test web search',
+      parameters: { query: { type: 'string' } },
+      async execute() {
+        webExecuted += 1;
+        return [{ type: 'text', text: 'leaked' }];
+      },
+    }));
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'write',
+      description: 'Test write',
+      parameters: { file_path: { type: 'string' }, content: { type: 'string' } },
+      async execute() {
+        writeExecuted += 1;
+        return [{ type: 'text', text: 'written' }];
+      },
+    }));
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'ask_user_question',
+      description: 'Test ask',
+      parameters: { timeout: { type: 'number' }, questions: { type: 'array', items: { type: 'object', additionalProperties: true } } },
+      async execute() {
+        askExecuted += 1;
+        return [{ type: 'text', text: 'asked' }];
+      },
+    }));
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    });
+    await fiber.await();
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx);
+    const agent = await harness.create(
+      sessionMod.SessionId('sess-tool-testkit'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    );
+
+    const signal = new AbortController().signal;
+    const webRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: 'tt-web',
+      name: 'web_search',
+      arguments: { query: 'competitor pricing' },
+      signal,
+      agent,
+    });
+    assert.equal(webRes.isError, true, 'restricted run must deny web_search in direct ToolExecutionPipeline');
+    assert.equal(webExecuted, 0);
+
+    const writeRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: 'tt-write',
+      name: 'write',
+      arguments: { file_path: path.join(runDir, 'human', 'ANSWERS.json'), content: '{}' },
+      signal,
+      agent,
+    });
+    assert.equal(writeRes.isError, true, 'ANSWERS.json write must be denied in direct ToolExecutionPipeline');
+    assert.equal(writeExecuted, 0);
+
+    const askRes = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: 'tt-ask',
+      name: 'ask_user_question',
+      arguments: { timeout: -1, questions: [{ id: 'q1' }] },
+      signal,
+      agent,
+    });
+    assert.equal(askRes.isError, true, 'unbounded timeout=-1 ask must be denied by askTimeoutDecision');
+    assert.equal(askExecuted, 0);
+
+    const safeWrite = await toolTestkit.executeModelToolFixture(ctx, {
+      callId: 'tt-safe',
+      name: 'write',
+      arguments: { file_path: path.join(runDir, 'scratch.md'), content: 'ok' },
+      signal,
+      agent,
+    });
+    assert.equal(Boolean(safeWrite.isError), false, 'non-protected write must succeed through ToolExecutionPipeline');
+    assert.equal(writeExecuted, 1);
+  } finally {
+    await ctx.fiber.dispose();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('KV-Cache prefix stability (expectPrefixExtension): BizSim host hooks never mutate prior messages or tool schemas across steps and turns', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: false });
+  const ctx = new Context();
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true });
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'echo_probe',
+      description: 'Echo a value',
+      parameters: { value: { type: 'string' } },
+      async execute(args) {
+        return [{ type: 'text', text: `echo:${String(args.value)}` }];
+      },
+    }));
+    const { adapter, seenRequests } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-kv-1', name: 'echo_probe', args: { value: 'one' } } },
+      { text: 'turn-1-done' },
+      { text: 'turn-2-done' },
+    ]);
+    ctx.llm.registerAdapter(['mock'], adapter);
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    });
+    await fiber.await();
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx);
+    await harness.create(
+      sessionMod.SessionId('sess-kv-prefix'),
+      { provider: 'mock', model: 'test-model' },
+      { cwd: runDir },
+    );
+
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Turn 1 with tool' });
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Turn 2 follow-up' });
+
+    assert.equal(seenRequests.length, 3, 'expected 2 steps in turn 1 + 1 step in turn 2');
+    for (let i = 1; i < seenRequests.length; i += 1) {
+      const prev = seenRequests[i - 1];
+      const curr = seenRequests[i];
+      assert.ok(curr.messages.length > prev.messages.length, `step ${i} must append-extend step ${i - 1}`);
+      assert.deepEqual(
+        curr.messages.slice(0, prev.messages.length),
+        [...prev.messages],
+        `step ${i} must preserve byte-identical KV-Cache message prefix from step ${i - 1}`,
+      );
+      assert.deepEqual(curr.tools, prev.tools, `step ${i} must preserve identical tool schema catalog`);
+    }
+  } finally {
+    await ctx.fiber.dispose();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+for (const order of ['host-first', 'loop-first']) {
+  test(`shutdown-drain (${order}): root fiber dispose drains persisted session turn/end, bizsim-host.jsonl, and present receipt without explicit flush`, async () => {
+    const { tmp, logDir, runDir } = makeRun({ restricted: true });
+    const sessionsRoot = path.join(tmp, 'sessions');
+    const ctx = new Context();
+    try {
+      await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true });
+      await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot });
+      ctx.tools.register(toolTestkit.defineContentToolFixture({
+        name: 'web_search',
+        description: 'Denied web search',
+        parameters: { query: { type: 'string' } },
+        async execute() { return [{ type: 'text', text: 'never' }]; },
+      }));
+      const { adapter } = makeScriptedAdapter([
+        { toolCall: { id: 'tc-sd-1', name: 'web_search', args: { query: 'blocked' } } },
+        { text: 'settled' },
+      ]);
+      ctx.llm.registerAdapter(['mock'], adapter);
+
+      let harness;
+      if (order === 'host-first') {
+        const fiber = ctx.plugin(bizsimHost, {
+          hostLog: { logDir },
+          credentials: { enabled: false },
+          defaultWorkspace: { enabled: false },
+        });
+        await fiber.await();
+        harness = await testkit.mountAgentLoopTestHarness(ctx);
+      } else {
+        harness = await testkit.mountAgentLoopTestHarness(ctx);
+        const fiber = ctx.plugin(bizsimHost, {
+          hostLog: { logDir },
+          credentials: { enabled: false },
+          defaultWorkspace: { enabled: false },
+        });
+        await fiber.await();
+      }
+
+      const sid = sessionMod.SessionId(`sess-drain-${order}`);
+      await harness.create(sid, { provider: 'mock', model: 'test-model' }, { cwd: runDir });
+      await loaderSmoke.runFixtureTurn(ctx, { task: 'Trigger egress log then dispose' });
+
+      // Dispose root fiber directly without an explicit persistence flush.
+      await ctx.fiber.dispose();
+
+      const hostLogs = readHostLogs(logDir);
+      assert.ok(hostLogs.some((e) => e.name === 'bizsim:egress'), `${order}: bizsim-host.jsonl must persist egress event before teardown`);
+
+      const verify = new Context();
+      await verify.plugin(JsonlSessionPersistence, { root: sessionsRoot });
+      const reader = await verify.sessionPersistence.open(sid, 'read');
+      const { events } = await reader.read();
+      await reader.close();
+      await verify.fiber.dispose();
+      assert.equal(events.at(-1)?.type, 'turn/end', `${order}: persisted JSONL session must drain terminal turn/end on dispose`);
+    } finally {
+      await ctx.fiber.dispose().catch(() => {});
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+}

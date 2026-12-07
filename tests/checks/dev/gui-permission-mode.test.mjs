@@ -159,3 +159,38 @@ test('a record without the effective field invents no reach', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('--inspector enables the dev-only DSH inspector-profile patch, fails loud when missing, and stays out of the shipped pack', () => {
+  const help = gui(['--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /--inspector/);
+
+  const okCheck = gui(['check', '--inspector']);
+  assert.equal(okCheck.status, 0, okCheck.stderr || okCheck.stdout);
+  assert.match(okCheck.stdout, /inspector: enabled \(.*inspector-profile\/cordis\.patch\.yml\)/);
+
+  const missingCheck = gui(['check', '--inspector'], {
+    BSIM_INSPECTOR_PATCH: path.join(ROOT, 'runtime/nonexistent-inspector.patch.yml'),
+  });
+  assert.notEqual(missingCheck.status, 0);
+  assert.match(missingCheck.stdout, /inspector: missing/);
+
+  const defaultCheck = gui(['check']);
+  assert.doesNotMatch(defaultCheck.stdout, /inspector: enabled/);
+
+  const packPatch = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  assert.doesNotMatch(packPatch, /experimental-inspector|session-inspector|client-ui-stats/,
+    'dev-only inspector plugins must never enter the shipped pack patch');
+});
+
+test('status --json reports inspector=true only when recorded with GUI_INSPECTOR=1', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gui-insp-'));
+  try {
+    const withInsp = writeState(dir, { GUI_INSPECTOR: '1' });
+    const out = gui(['status', '--json'], { BSIM_GUI_STATE: withInsp, BSIM_GUI_PROBE_DIR: dir });
+    const payload = JSON.parse(out.stdout.trim().split('\n').at(-1));
+    assert.equal(payload.inspector, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

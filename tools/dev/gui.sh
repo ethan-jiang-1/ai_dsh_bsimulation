@@ -23,6 +23,7 @@
 #     --port <n>         preferred port (default 3132, then upward to 3162)
 #     --workspace <dir>  BizSim workspace (default: runtime/default-bsim-workspace)
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
+#     --inspector        mount dev-only DSH inspector-profile overlay (DevTools + Session Inspector + Statistics)
 #     --source           force the tsx source CLI even when the built CLI exists
 #     --dsh-bin <path>   use an installed dsh for profile/install/launch (fresh clone without vendor dist)
 #     --permission-mode <m>  host file policy: read-only|workspace-write|danger-full-access|auto-approval
@@ -62,11 +63,13 @@ reap_ghosts=0
 verify=0
 json=0
 overlays=0
+inspector=0
 permission_mode=""
 force_source=0
 cli_mode=""
 dsh_bin=""
 WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
+INSPECTOR_PATCH="${BSIM_INSPECTOR_PATCH:-$ROOT/vendor/dsh/packages/experimental/inspector-profile/cordis.patch.yml}"
 DEV_INSTANCE="$ROOT/tools/dev/lib/dev-instance.mjs"
 
 say() { printf 'tools/dev/gui.sh: %s\n' "$*" >&2; }
@@ -84,6 +87,7 @@ while [ $# -gt 0 ]; do
     --port) [ $# -ge 2 ] || die "--port needs a value"; port="$2"; shift 2 ;;
     --workspace) [ $# -ge 2 ] || die "--workspace needs a value"; workspace="$2"; workspace_set=1; shift 2 ;;
     --overlays) overlays=1; shift ;;
+    --inspector) inspector=1; shift ;;
     --source) force_source=1; shift ;;
     --dsh-bin) [ $# -ge 2 ] || die "--dsh-bin needs a value"; dsh_bin="$2"; shift 2 ;;
     --permission-mode) [ $# -ge 2 ] || die "--permission-mode needs a value"; permission_mode="$2"; shift 2 ;;
@@ -508,6 +512,15 @@ check_ready() {
     printf 'external dsh: %s\n' "$dsh_bin"
     launch=1
   fi
+  if [ "$inspector" = "1" ]; then
+    if [ -f "$INSPECTOR_PATCH" ]; then
+      printf 'inspector: enabled (%s)\n' "$INSPECTOR_PATCH"
+    else
+      printf 'inspector: missing (%s)\n' "$INSPECTOR_PATCH"
+      printf 'launch: blocked; inspector-profile patch is missing (run git submodule update --init --recursive)\n'
+      return 1
+    fi
+  fi
   if [ -z "$dsh_bin" ] && [ ! -f "$vendor" ]; then
     printf 'launch: blocked; vendor/dsh is not initialized (git submodule update --init --recursive) or use --dsh-bin <installed-dsh>\n'
     return 1
@@ -536,7 +549,7 @@ emit() {
   local status="$1" url="$2" p="$3" pid="$4" perm="${5:-${GUI_PERMISSION:-$permission_mode}}"
   perm="${perm:-workspace-write}"
   if [ "$json" = "1" ]; then
-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" node -e '
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" GUI_EFFECTIVE_PRESENT="${permission_effective:+1}" GUI_PERMISSION_EFFECTIVE_VALUE="$permission_effective" GUI_INSPECTOR_VALUE="${GUI_INSPECTOR:-$inspector}" node -e '
       const o = {
         status: process.env.GUI_STATUS,
         url: process.env.GUI_URL_VALUE,
@@ -547,6 +560,7 @@ emit() {
         permission: process.env.GUI_PERMISSION_VALUE,
       };
       if (process.env.GUI_EFFECTIVE_PRESENT) o.permissionEffective = process.env.GUI_PERMISSION_EFFECTIVE_VALUE;
+      if (process.env.GUI_INSPECTOR_VALUE === "1") o.inspector = true;
       process.stdout.write(JSON.stringify(o) + "\n");
     '
     return 0
@@ -604,6 +618,9 @@ start_server() {
         if [ "$force_source" = "1" ] && [ "${GUI_MODE:-source}" != "source" ]; then
           say "recorded GUI uses the built CLI; --source starts a tsx server"
           replaced_reason=1
+        elif [ "$inspector" = "1" ] && [ "${GUI_INSPECTOR:-0}" != "1" ]; then
+          say "recorded GUI lacks --inspector; starting a new server with inspector-profile"
+          replaced_reason=1
         else
           workspace="$recorded_ws"
           if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" "$target_ws" || return 1; fi
@@ -626,6 +643,9 @@ start_server() {
     fi
   fi
 
+  if [ "$inspector" = "1" ] && [ ! -f "$INSPECTOR_PATCH" ]; then
+    die "inspector-profile patch missing: $INSPECTOR_PATCH"
+  fi
   if [ -z "$dsh_bin" ] && [ ! -f "$ROOT/vendor/dsh/apps/cli/src/bin.ts" ]; then
     die "vendor/dsh is not initialized (git submodule update --init --recursive), or pass --dsh-bin <installed-dsh>"
   fi
@@ -658,10 +678,13 @@ start_server() {
     const { spawn } = require("node:child_process");
     const fs = require("node:fs");
     const path = require("node:path");
-    const [root, log, port, workspace, overlays, mode, dshBin] = process.argv.slice(1);
+    const [root, log, port, workspace, overlays, inspector, inspectorPatch, mode, dshBin] = process.argv.slice(1);
     const common = ["--profile", "bizsim"];
     if (overlays === "1") {
       common.push("--patch", "tools/dev/overlays/dev-fullaccess.yml", "--patch", "tools/dev/overlays/dev-openrouter.yml");
+    }
+    if (inspector === "1") {
+      common.push("--patch", inspectorPatch);
     }
     common.push("--port", port, "--no-open");
     const built = path.join(root, "vendor/dsh/apps/cli/lib/bin.js");
@@ -678,7 +701,7 @@ start_server() {
     });
     child.unref();
     process.stdout.write(String(child.pid));
-  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" "$cli_mode" "$dsh_bin" 2>/dev/null)" || die "could not spawn the dev GUI"
+  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" "$inspector" "$INSPECTOR_PATCH" "$cli_mode" "$dsh_bin" 2>/dev/null)" || die "could not spawn the dev GUI"
 
   i=0
   alive_fail=0
@@ -712,6 +735,7 @@ start_server() {
     printf 'GUI_MODE=%s\n' "$cli_mode"
     printf 'GUI_PERMISSION=%s\n' "$permission_mode"
     printf 'GUI_PERMISSION_EFFECTIVE=%s\n' "$permission_effective"
+    printf 'GUI_INSPECTOR=%s\n' "$inspector"
     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'GUI_GROUP=1\n'
   } >"$STATE.tmp"

@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-07-dsh-0-2-2-tooling-and-observability/](2026-12-07-dsh-0-2-2-tooling-and-observability/README.md) | 升级到 vendor/dsh dsh-v0.2.2-rc.5 后，DSH 侧有哪些测试、探针、静态检测、端到端、日志与运行态侦测手段可以借鉴进 ai_dsh_bsimulation，哪些应当引入、哪些应当克制？ | [2026-12-07-dsh-0-2-2-detective-tooling-and-routes](../issues/2026-12-07-dsh-0-2-2-detective-tooling-and-routes.md) | [dsh-0-2-2-tooling-and-observability.md](2026-12-07-dsh-0-2-2-tooling-and-observability/dsh-0-2-2-tooling-and-observability.md)、[2026-12-07-detective-qa-deep-dive.md](2026-12-07-dsh-0-2-2-tooling-and-observability/2026-12-07-detective-qa-deep-dive.md)、[2026-12-07-minimal-smooth-landing-plan.md](2026-12-07-dsh-0-2-2-tooling-and-observability/2026-12-07-minimal-smooth-landing-plan.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 

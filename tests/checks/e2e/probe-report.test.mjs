@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { writeProbeReport } from '../../../probes/e2e/report.mjs';
+import { BOOT_WARNING_RE, formatFailureTimeline, isBootWarning, writeProbeReport } from '../../../probes/e2e/report.mjs';
 
 test('a probe report keeps a dated copy when the latest is overwritten', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-probe-report-'));
@@ -68,11 +68,40 @@ test('page-replay supports the live-session path the gate needs', () => {
   assert.match(source, /New session\|新建会话/, 'it must find the page button in either locale');
   assert.match(source, /needs no tab click/, 'a directly rendered document must not be reported as a missing tab');
   assert.match(source, /sseWarnings/, 'page-replay must capture SSE disconnect/resync console warnings');
+  assert.match(source, /bootWarnings/, 'page-replay must capture DSH web boot: warning tripwires');
   const dshPage = fs.readFileSync(new URL('../../../probes/e2e/dsh-page.mjs', import.meta.url), 'utf8');
   assert.match(dshPage, /noPageErrors:/, 'dsh-page must enforce zero page exceptions');
   assert.match(dshPage, /noSseWarnings:/, 'dsh-page must enforce zero SSE disconnect/resync warnings');
+  assert.match(dshPage, /noBootWarnings:/, 'dsh-page must enforce zero DSH web boot warnings');
   const domReplay = fs.readFileSync(new URL('../../../probes/e2e/dom-replay.mjs', import.meta.url), 'utf8');
   assert.match(domReplay, /chromeSpawns:\s*1/, 'dom-replay must reuse a single Chrome process across all views');
+  assert.match(domReplay, /elementFromPoint/, 'dom-replay must verify interactive controls via elementFromPoint occlusion probing');
+});
+
+test('DSH 0.2.2 web boot warning tripwire and failure timeline helper catch boot warnings and format diagnostics', () => {
+  assert.equal(BOOT_WARNING_RE instanceof RegExp, true);
+  assert.equal(isBootWarning('web boot: warning — plugin failed to activate'), true);
+  assert.equal(isBootWarning('[client] Web Boot: Warning missing inject'), true);
+  assert.equal(isBootWarning('ordinary info log'), false);
+  const timeline = formatFailureTimeline({
+    error: 'panel never appeared',
+    bootWarnings: ['web boot: warning — missing service'],
+    sseWarnings: ['sse disconnect'],
+    exceptions: ['TypeError: x'],
+    steps: ['failed check: open Brief'],
+  });
+  assert.deepEqual(timeline, [
+    'error: panel never appeared',
+    'step: failed check: open Brief',
+    'boot-warning: web boot: warning — missing service',
+    'sse-warning: sse disconnect',
+    'exception: TypeError: x',
+  ]);
+  for (const probePath of ['../../../probes/e2e/journey.mjs', '../../../probes/e2e/session.mjs']) {
+    const src = fs.readFileSync(new URL(probePath, import.meta.url), 'utf8');
+    assert.match(src, /isBootWarning/, `${probePath} must wire isBootWarning tripwire`);
+    assert.match(src, /formatFailureTimeline/, `${probePath} must emit structured failureTimeline on failure`);
+  }
 });
 
 test('session probe accepts hidden ui-agent-preset default and verifies session.agentPreset from session log', () => {
