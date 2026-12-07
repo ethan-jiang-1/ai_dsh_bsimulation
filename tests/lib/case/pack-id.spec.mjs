@@ -40,7 +40,7 @@ test('the identity digest covers only the files the artifact ships', () => {
   }
   assert.ok(removed > 0, 'pack-id test must remove at least one excluded src/client build input');
   fs.rmSync(path.join(root, 'CHANGELOG.md'), { force: true });
-  fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// unshipped source comment\n');
+  fs.appendFileSync(path.join(root, 'src/lib/state.ts'), '\n// unshipped source comment\n');
   const sameArtifact = packIdentity(root);
   assert.equal(sameArtifact.digest, shipped.digest, 'an excluded file must not move the identity');
   assert.equal(sameArtifact.behaviorDigest, shipped.behaviorDigest, 'an excluded file must not move the behavior digest');

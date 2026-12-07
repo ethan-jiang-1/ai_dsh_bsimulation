@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.ts';
-import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
-import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
+import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { validationVerdict } from '../../packages/bizsim-pack/src/lib/md.ts';
 import { caseFiles, readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
 

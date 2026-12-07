@@ -11,7 +11,7 @@ import {
   writeExclusiveFile,
 } from './case-ops.mjs';
 import { RUN_SET_MARKER, packRoot } from './paths.ts';
-import { RUN_TYPES } from './state.mjs';
+import { RUN_TYPES } from './state.ts';
 import { runSetDir } from './workspace.ts';
 
 /**

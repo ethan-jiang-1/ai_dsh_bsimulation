@@ -15,7 +15,7 @@ import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.mjs';
 import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.mjs';
 import { readSetupRegistry } from '../../packages/bizsim-pack/src/lib/setup-record.ts';
-import { mutateState, readState, sha256 } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState, sha256 } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP, bsim, freshRun } from '../helpers/run.mjs';
 import { tempDir, writeFile } from '../helpers/paths.mjs';

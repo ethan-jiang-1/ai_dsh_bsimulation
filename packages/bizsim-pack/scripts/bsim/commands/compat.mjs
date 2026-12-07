@@ -1,8 +1,8 @@
 import { requireDir, statusOf, validateFlags } from '../args.mjs';
-import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
-import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.ts';
+import { appendCheckLog } from '../../../src/lib/ledger.ts';
 import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.ts';
-import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.mjs';
+import { mutateState, nowIso, readState, withLock } from '../../../src/lib/state.ts';
 
 /**
  * Record an explicit acceptance of the running pack for one case. This is the

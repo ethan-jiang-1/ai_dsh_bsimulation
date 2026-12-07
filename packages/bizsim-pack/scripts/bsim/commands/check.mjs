@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
 import { GATES, runGate } from '../../../src/lib/check.mjs';
-import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { appendCheckLog } from '../../../src/lib/ledger.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
-import { withLock } from '../../../src/lib/state.mjs';
+import { withLock } from '../../../src/lib/state.ts';
 
 export const check = {
   usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,

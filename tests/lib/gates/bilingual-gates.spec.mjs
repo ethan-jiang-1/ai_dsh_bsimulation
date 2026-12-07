@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { validateBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import {
   defaultBasisRow,
   defaultDecisionRow,

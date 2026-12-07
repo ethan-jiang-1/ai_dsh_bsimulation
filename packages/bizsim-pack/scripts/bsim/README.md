@@ -39,7 +39,7 @@ Not verbs:
 
 Two traps this table exists to close:
 
-- **`bsim trace` lives in `ledger.mjs`.** `src/lib/trace.mjs` is the library that
+- **`bsim trace` lives in `ledger.mjs`.** `src/lib/trace.ts` is the library that
   derives the projection, not the command. Searching for "trace" reaches the
   library first and stops there.
 - **`bsim status` lives in `lifecycle.mjs`**, not in `runs.mjs` with `list`/`index`.

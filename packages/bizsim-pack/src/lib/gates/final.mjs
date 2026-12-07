@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
+import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.ts';
 import { caseFiles, finalFile, readJsonObject } from '../read.ts';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.ts';
-import { readState } from '../state.mjs';
-import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
+import { readState, stateSchemaVersion } from '../state.ts';
+import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.ts';
 import { GrammarError, isPlaceholderText, parseDocument, registerRows, unfencedText } from '../document.ts';
 
 export const FINAL_SECTIONS = [
@@ -201,7 +201,7 @@ function checkFinalInner(runDir) {
   } catch (error) {
     errors.push(`state: ${error.message}`);
   }
-  const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+  const v9 = stateSchemaVersion(state) >= 9;
   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
   checkFinalSections(text, sections, errors);
   const unfenced = unfencedText(parseDocument(text));
@@ -234,7 +234,7 @@ function checkFinalInner(runDir) {
     }
   }
 
-  const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
+  const v5 = stateSchemaVersion(state) >= 5;
   const statuses = v5 ? didStatuses(runDir) : new Map();
   if (v5) {
     const file = path.join(runDir, 'assessment/DECISIONS.md');

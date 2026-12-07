@@ -10,9 +10,9 @@ import {
   readQuestion,
   readCompassFacts,
   deriveCompass,
-} from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+} from '../../../packages/bizsim-pack/src/lib/navigation.ts';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, confirmFrame, freshRun, workspaceOf } from '../../helpers/run.mjs';
 
 function at(runDir, phase, status = 'draft_by_agent') {

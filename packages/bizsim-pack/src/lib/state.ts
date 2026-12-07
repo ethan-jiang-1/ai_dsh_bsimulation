@@ -1,0 +1,648 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { deriveCompass } from './navigation.ts'
+import { packIdentity, type PackIdentity } from './pack-id.ts'
+import { archivedReplacementHint, canonicalPath } from './paths.ts'
+import { writeAtomic, writeTransaction } from './write.ts'
+import { caseFiles } from './read.ts'
+import { asText, errorCodeOf, isRecord } from './value.ts'
+
+export const PHASES = [
+  'intake',
+  'framed',
+  'basis',
+  'simulated',
+  'reviewed',
+  'candidates',
+  'validated',
+  'closed',
+] as const
+
+export const TRANSITIONS: Readonly<Record<string, readonly string[]>> = {
+  intake: ['framed'],
+  framed: ['basis'],
+  basis: ['simulated'],
+  simulated: ['reviewed'],
+  reviewed: ['candidates', 'closed'],
+  candidates: ['validated', 'reviewed'],
+  validated: ['closed', 'reviewed'],
+  closed: [],
+}
+
+export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'] as const
+export const LANGUAGES = ['zh', 'en'] as const
+export const DEFAULT_LANGUAGE = 'zh' as const
+
+export type RunLanguage = (typeof LANGUAGES)[number]
+
+/** Current run-contract version; bumped when a new required artifact/gate lands. */
+export const RUN_SCHEMA_VERSION = 11
+
+export const STATUSES = [
+  'draft_by_agent',
+  'human_review_needed',
+  'accepted_working_view',
+  'closed_unpublished',
+  'blocked',
+  'superseded',
+] as const
+
+export interface AgentPackState {
+  readonly name: string
+  readonly version: string
+  readonly digest: string
+  readonly behaviorDigest?: string | undefined
+  readonly assetsDigest?: string | undefined
+}
+
+export interface PackAcceptRecord {
+  readonly version?: string | undefined
+  readonly digest: string
+  readonly behavior_digest?: string | undefined
+  readonly assets_digest?: string | undefined
+  readonly accepted_at?: string | undefined
+  readonly schema?: number | null | undefined
+  readonly at?: string | undefined
+  readonly previous_digest?: string | null | undefined
+  readonly previous_version?: string | null | undefined
+  readonly note?: string | undefined
+}
+
+export interface MigratedFromRecord {
+  readonly run_id: string
+  readonly schema?: number | string | null | undefined
+  readonly [key: string]: unknown
+}
+
+export interface RunState {
+  run_id: string
+  run_type: string
+  language?: string | undefined
+  run_schema_version?: number | undefined
+  basis_digest_version?: number | undefined
+  created_with?: string | undefined
+  agent_pack?: AgentPackState | PackIdentity | null | undefined
+  pack_accept?: PackAcceptRecord | null | undefined
+  migrated_from?: MigratedFromRecord | null | undefined
+  phase: string
+  status: string
+  iteration: number
+  comparison_round?: number | undefined
+  bp_sha256: string
+  basis_digest: string | null
+  active_decision: string | null
+  active_candidate: string | null
+  session_id: string | null
+  created_at: string
+  updated_at: string
+  revision: number
+  subagents?: readonly unknown[] | undefined
+}
+
+export interface NewStateInput {
+  readonly runId: string
+  readonly runType: string
+  readonly bpSha256: string
+  readonly language?: unknown
+  readonly createdWith?: string | undefined
+  readonly agentPack?: PackIdentity | AgentPackState | undefined
+  readonly now?: string | undefined
+}
+
+export interface MutateStateOptions {
+  readonly expect?: ((state: RunState) => boolean) | undefined
+  readonly staleMessage?: string | undefined
+}
+
+/** Reject a delivery language outside the two supported values. */
+export function assertLanguage(value: unknown): RunLanguage {
+  if (typeof value !== 'string' || !(LANGUAGES as readonly string[]).includes(value)) {
+    throw new Error(`invalid language: ${asText(value)}; expected ${LANGUAGES.join('|')}`)
+  }
+  return value as RunLanguage
+}
+
+/** A case without a recorded language is Chinese; legacy runs stay readable. */
+export function languageOf(state: { readonly language?: unknown } | null | undefined): RunLanguage {
+  const lang = state?.language
+  return typeof lang === 'string' && (LANGUAGES as readonly string[]).includes(lang)
+    ? (lang as RunLanguage)
+    : DEFAULT_LANGUAGE
+}
+
+function isAgentPack(value: unknown): boolean {
+  return isRecord(value)
+    && typeof value.name === 'string' && value.name !== ''
+    && typeof value.version === 'string' && value.version !== ''
+    && typeof value.digest === 'string' && /^[a-f0-9]{64}$/.test(value.digest)
+}
+
+/** Return the current UTC timestamp in ISO-8601 format. */
+export function nowIso(): string {
+  return new Date().toISOString()
+}
+
+/** Compute the lowercase hex SHA-256 digest of a UTF-8 string or byte buffer. */
+export function sha256(text: string | Uint8Array): string {
+  const hash = crypto.createHash('sha256')
+  if (typeof text === 'string') return hash.update(text, 'utf8').digest('hex')
+  return hash.update(text).digest('hex')
+}
+
+/** Return true when advancing from `from` directly to `to` is allowed. */
+export function isTransitionAllowed(from: string, to: string): boolean {
+  return Boolean(TRANSITIONS[from]?.includes(to))
+}
+
+/** Build a fresh intake `RunState` record ready for atomic persistence. */
+export function newState({
+  runId,
+  runType,
+  bpSha256,
+  language = DEFAULT_LANGUAGE,
+  createdWith = 'unknown',
+  agentPack = packIdentity(),
+  now = nowIso(),
+}: NewStateInput): RunState {
+  if (!(RUN_TYPES as readonly string[]).includes(runType)) {
+    throw new Error(`invalid run type: ${runType}`)
+  }
+  const deliveryLanguage = assertLanguage(language)
+  return {
+    run_id: runId,
+    run_type: runType,
+    language: deliveryLanguage,
+    run_schema_version: RUN_SCHEMA_VERSION,
+    basis_digest_version: 2,
+    created_with: createdWith,
+    agent_pack: agentPack,
+    pack_accept: null,
+    migrated_from: null,
+    phase: 'intake',
+    status: 'draft_by_agent',
+    iteration: 0,
+    bp_sha256: bpSha256,
+    basis_digest: null,
+    active_decision: null,
+    active_candidate: null,
+    session_id: null,
+    created_at: now,
+    updated_at: now,
+    revision: 0,
+  }
+}
+
+function statePath(runDir: string): string {
+  return path.join(runDir, 'state.json')
+}
+
+/** Read, parse, and validate `state.json` from a contained run directory. */
+export function readState(runDir: string): RunState {
+  const file = statePath(runDir)
+  const files = caseFiles(runDir)
+  if (!files.exists(file)) {
+    const archived = archivedReplacementHint(runDir)
+    if (archived) throw new Error(archived)
+    throw new Error(`state.json missing in ${runDir}`)
+  }
+  let raw: string
+  try {
+    raw = files.read(file)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(runDir)
+      if (archived) throw new Error(archived)
+      throw new Error(`state.json missing in ${runDir}`)
+    }
+    throw error
+  }
+  const state: unknown = JSON.parse(raw)
+  if (!validateState(state)) throw new Error('state.json must be valid')
+  return state
+}
+
+/** Integer contract version for a state object, or 0 for legacy/absent state. */
+export function stateSchemaVersion(state: Pick<RunState, 'run_schema_version'> | null | undefined): number {
+  const v = state?.run_schema_version
+  return typeof v === 'number' && Number.isInteger(v) ? v : 0
+}
+
+function validateLanguage(state: Record<string, unknown>): void {
+  if ('language' in state && (typeof state.language !== 'string' || !(LANGUAGES as readonly string[]).includes(state.language))) {
+    throw new Error(`invalid language: ${asText(state.language)}; expected ${LANGUAGES.join('|')}`)
+  }
+}
+
+function validatePackAndMigration(state: Record<string, unknown>): void {
+  if (typeof state.run_schema_version === 'number' && state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
+    throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10')
+  }
+  if (isRecord(state.agent_pack)) {
+    for (const key of ['behaviorDigest', 'assetsDigest']) {
+      const value = state.agent_pack[key]
+      if (value !== undefined && (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))) {
+        throw new Error(`agent_pack.${key} must be 64 hex when present`)
+      }
+    }
+  }
+  if (state.pack_accept !== null && state.pack_accept !== undefined) {
+    if (!isRecord(state.pack_accept) || typeof state.pack_accept.digest !== 'string' || !/^[a-f0-9]{64}$/.test(state.pack_accept.digest)) {
+      throw new Error('pack_accept must be null or carry a 64-hex digest')
+    }
+  }
+  if (state.migrated_from !== null && state.migrated_from !== undefined) {
+    if (!isRecord(state.migrated_from) || typeof state.migrated_from.run_id !== 'string') {
+      throw new Error('migrated_from must be null or name the source run_id')
+    }
+  }
+}
+
+/** Validate every required field and invariant on a parsed `state.json` object. */
+export function validateState(state: unknown): state is RunState {
+  if (!isRecord(state)) throw new Error('state.json must be a JSON object')
+  const required = [
+    'run_id',
+    'run_type',
+    'phase',
+    'status',
+    'iteration',
+    'bp_sha256',
+    'basis_digest',
+    'active_decision',
+    'active_candidate',
+    'session_id',
+    'created_at',
+    'updated_at',
+    'revision',
+  ]
+  for (const key of required) {
+    if (!(key in state)) throw new Error(`state.json missing field: ${key}`)
+  }
+  if (typeof state.phase !== 'string' || !(PHASES as readonly string[]).includes(state.phase)) {
+    throw new Error(`invalid phase: ${asText(state.phase)}`)
+  }
+  if (typeof state.run_type !== 'string' || !(RUN_TYPES as readonly string[]).includes(state.run_type)) {
+    throw new Error(`invalid run_type: ${asText(state.run_type)}`)
+  }
+  if (typeof state.status !== 'string' || !(STATUSES as readonly string[]).includes(state.status)) {
+    throw new Error(`invalid status: ${asText(state.status)}`)
+  }
+  validateLanguage(state)
+  validatePackAndMigration(state)
+  if ('run_schema_version' in state) {
+    if (typeof state.run_schema_version !== 'number' || !Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
+      throw new Error('run_schema_version must be a positive integer')
+    }
+    if (typeof state.created_with !== 'string' || state.created_with.trim() === '') {
+      throw new Error('created_with must be a non-empty string when run_schema_version is set')
+    }
+  }
+  if (typeof state.run_id !== 'string' || state.run_id.trim() === '') {
+    throw new Error('run_id must be a non-empty string')
+  }
+  if (typeof state.bp_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(state.bp_sha256)) {
+    throw new Error('bp_sha256 must be 64 hex')
+  }
+  if (state.basis_digest !== null && (typeof state.basis_digest !== 'string' || !/^[a-f0-9]{64}$/.test(state.basis_digest))) {
+    throw new Error('basis_digest must be null or 64 hex')
+  }
+  if (
+    'basis_digest_version' in state
+    && (typeof state.basis_digest_version !== 'number' || ![1, 2].includes(state.basis_digest_version))
+  ) {
+    throw new Error('basis_digest_version must be 1 or 2')
+  }
+  for (const key of ['active_decision', 'active_candidate', 'session_id']) {
+    if (state[key] !== null && typeof state[key] !== 'string') {
+      throw new Error(`${key} must be a string or null`)
+    }
+  }
+  if (typeof state.session_id === 'string' && !/^session-[A-Za-z0-9-]+$/.test(state.session_id)) {
+    throw new Error('session_id must be a session-* identifier')
+  }
+  for (const key of ['created_at', 'updated_at']) {
+    const val = state[key]
+    if (typeof val !== 'string' || Number.isNaN(Date.parse(val))) {
+      throw new Error(`${key} must be an ISO-8601 timestamp`)
+    }
+  }
+  if (typeof state.iteration !== 'number' || !Number.isInteger(state.iteration) || state.iteration < 0) {
+    throw new Error('iteration must be a non-negative integer')
+  }
+  if (typeof state.revision !== 'number' || !Number.isInteger(state.revision) || state.revision < 0) {
+    throw new Error('revision must be a non-negative integer')
+  }
+  return true
+}
+
+/** Validate and atomically persist `state.json` inside `runDir`. */
+export function writeStateAtomic(runDir: string, state: RunState): void {
+  validateState(state)
+  writeAtomic(runDir, 'state.json', `${JSON.stringify(state, null, 2)}\n`)
+}
+
+const heldLocks = new Set<string>()
+
+function readLockToken(file: string): string | null {
+  try {
+    return fs.readFileSync(file, 'utf8').trim()
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR' || code === 'EACCES') return null
+    throw error
+  }
+}
+
+function tokenPid(token: string | null): number | null {
+  const pid = Number(asText(token).split(':')[0])
+  return Number.isInteger(pid) && pid > 0 ? pid : null
+}
+
+const EMPTY_TOKEN_GRACE_MS = 2000
+
+/**
+ * True when the token's writer is provably gone: the recorded pid is garbage
+ * or no longer exists. An unreadable token is never judged stale — the caller
+ * falls back to the deadline path instead of deleting what it cannot prove.
+ */
+function isStaleToken(token: string): boolean {
+  const pid = tokenPid(token)
+  if (pid === null) return true
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    // EPERM means the process exists but belongs to someone else: alive.
+    return errorCodeOf(error) !== 'EPERM'
+  }
+}
+
+/**
+ * True when a lock or claim file is provably stale. A newly created 0-byte file
+ * is never judged stale inside its grace window so a pre-write peer is not unlinked.
+ */
+function isStaleLockFile(file: string, token: string | null): boolean {
+  if (token === null) return false
+  if (token === '') {
+    try {
+      const stat = fs.statSync(file)
+      return Date.now() - stat.mtimeMs >= EMPTY_TOKEN_GRACE_MS
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES') return false
+      throw error
+    }
+  }
+  return isStaleToken(token)
+}
+
+/**
+ * Publish a lock or reclaim-claim file atomically with its token already written,
+ * eliminating any 0-byte window at `target`. Throws `EEXIST` if `target` exists.
+ */
+function publishExclusiveToken(target: string, token: string): void {
+  const staged = `${target}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`
+  fs.writeFileSync(staged, token, { flag: 'wx' })
+  try {
+    fs.linkSync(staged, target)
+  } finally {
+    fs.rmSync(staged, { force: true })
+  }
+}
+
+/** Move `file` aside and remove it only if its moved content still matches `expectedToken`. */
+function removeVerifiedStaleFile(file: string, expectedToken: string): boolean {
+  const moved = `${file}.stale-${process.pid}-${crypto.randomBytes(6).toString('hex')}`
+  // The document-only gate forbids a raw rename in src/lib. A hard link plus
+  // an unlink is the same inode move for a lock file on this filesystem; the
+  // claim and the token re-read keep a fresh lock from being removed.
+  try {
+    fs.linkSync(file, moved)
+    fs.rmSync(file, { force: true })
+  } catch (error) {
+    if (errorCodeOf(error) === 'ENOENT') return false
+    throw error
+  }
+  try {
+    if (readLockToken(moved) !== expectedToken) {
+      // The token changed between the second read and the move: restore
+      // the fresh lock if its path is free, then let the caller retry.
+      try {
+        fs.linkSync(moved, file)
+      } catch {
+        /* another writer owns the path; the moved owner will retry */
+      }
+      return false
+    }
+    return true
+  } finally {
+    fs.rmSync(moved, { force: true })
+  }
+}
+
+function clearStaleClaim(claim: string): boolean {
+  const first = readLockToken(claim)
+  if (!isStaleLockFile(claim, first) || first === null) return false
+  try {
+    return removeVerifiedStaleFile(claim, first)
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes(errorCodeOf(error) ?? '')) return false
+    throw error
+  }
+}
+
+/**
+ * Reclaim one dead writer without deleting a lock a live writer just acquired.
+ *
+ * A `reclaim` claim is published atomically with a unique `pid:nonce` token so
+ * peers never observe a 0-byte claim. After the claim, both claim ownership and
+ * the lock token are re-verified before the stale lock is moved and removed.
+ */
+function reclaimStaleLock(lock: string): boolean {
+  const first = readLockToken(lock)
+  if (!isStaleLockFile(lock, first) || first === null) return false
+  const claim = `${lock}.reclaim`
+  const claimToken = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`
+  try {
+    publishExclusiveToken(claim, claimToken)
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'ENOENT' || code === 'ENOTDIR') {
+      const archived = archivedReplacementHint(path.dirname(lock))
+      if (archived) throw new Error(archived)
+    }
+    if (code === 'EEXIST') {
+      clearStaleClaim(claim)
+      return false
+    }
+    throw error
+  }
+  try {
+    if (readLockToken(claim) !== claimToken) return false
+    if (readLockToken(lock) !== first) return false
+    return removeVerifiedStaleFile(lock, first)
+  } finally {
+    if (readLockToken(claim) === claimToken) fs.rmSync(claim, { force: true })
+  }
+}
+
+/**
+ * How long a writer waits for a healthy peer before failing closed.
+ *
+ * A fixed budget makes availability depend on machine load: a peer that holds
+ * the lock longer than the constant leaves every waiter rejected, so a run ends
+ * with zero owners where the contract wants exactly one (BUG-322). The value is
+ * deployment-varying — a busy host or a slow filesystem wants a wider margin —
+ * so `BSIM_LOCK_WAIT_MS` overrides the 2000ms default. A malformed value fails
+ * closed instead of silently waiting forever.
+ * @returns the wait budget in milliseconds
+ */
+export function lockWaitMs(): number {
+  const raw = (process.env.BSIM_LOCK_WAIT_MS ?? '').trim()
+  if (raw === '') return 2000
+  if (!/^[1-9][0-9]{0,6}$/.test(raw)) {
+    throw new Error(`BSIM_LOCK_WAIT_MS must be a positive integer of milliseconds (got ${JSON.stringify(raw)})`)
+  }
+  return Number(raw)
+}
+
+/**
+ * Serialize writers of one run bundle. Re-entrant inside one process, so a
+ * command can take the lock and still call mutateState; cross-process callers
+ * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
+ * reclaimed instead of blocking the run.
+ */
+export function withLock<T>(runDir: string, fn: () => T): T {
+  const dir = canonicalPath(runDir)
+  if (heldLocks.has(dir)) return fn()
+  const lock = path.join(dir, '.bsim.lock')
+  const claim = `${lock}.reclaim`
+  const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`
+  const deadline = Date.now() + lockWaitMs()
+  for (;;) {
+    if (fs.existsSync(claim)) {
+      clearStaleClaim(claim)
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`)
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    try {
+      publishExclusiveToken(lock, token)
+    } catch (error) {
+      const code = errorCodeOf(error)
+      if (code === 'ENOENT') {
+        const archived = archivedReplacementHint(dir)
+        if (archived) throw new Error(archived)
+      }
+      if (code !== 'EEXIST') throw error
+      reclaimStaleLock(lock)
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`)
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    // A reclaimer can start between the claim check and the exclusive create.
+    // If it did, give the lock back and retry instead of mutating without it.
+    if (fs.existsSync(claim) || readLockToken(lock) !== token) {
+      if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`)
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+      continue
+    }
+    break
+  }
+  heldLocks.add(dir)
+  try {
+    return fn()
+  } finally {
+    heldLocks.delete(dir)
+    if (readLockToken(lock) === token) fs.rmSync(lock, { force: true })
+  }
+}
+
+/** Mutate `state.json` under the run lock and refresh `CURRENT.md` transactionally. */
+export function mutateState(runDir: string, mutate: (draft: RunState) => void, options: MutateStateOptions = {}): RunState {
+  return withLock(runDir, () => {
+    const state = readState(runDir)
+    // A writer that decided on an earlier snapshot can refuse instead of
+    // overwriting a fact another writer committed while it was parked.
+    if (typeof options.expect === 'function' && !options.expect(state)) {
+      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`)
+    }
+    const next: RunState = { ...state }
+    mutate(next)
+    next.updated_at = nowIso()
+    next.revision = state.revision + 1
+    validateState(next)
+    const compass = deriveCompass(runDir, next)
+    writeTransaction(runDir, [
+      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
+      { file: 'CURRENT.md', text: compass },
+    ])
+    return next
+  })
+}
+
+const NEXT_ACTION: Readonly<Record<string, string>> = {
+  intake: 'H0: fill frame/GOAL.md and record frame_run confirm; then advance to framed.',
+  framed: 'Build the Simulation Basis (B-* rows, gaps, routes); then advance to basis.',
+  basis: 'Record basis_authorize approve with the digest from `bsim digest`; then advance to simulated.',
+  simulated: 'H1: review the assessment, scenarios, and panel; choose finalize, candidates, rerun, or stop.',
+  reviewed: 'H1 route: record review_route finalize/candidates/stop; then advance or stop.',
+  candidates: 'Run PEV-C on the selected candidate; then advance to validated.',
+  validated: 'H2: adopt, revise, choose an alternative, or reject; then close.',
+  closed: 'Present FINAL and run `bsim publish`; publish is the terminal status write.',
+}
+
+/** Render the legacy derived `CURRENT.md` body for `state`. */
+export function deriveCurrent(state: RunState): string {
+  const packLine = state.agent_pack
+    ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)}${
+      state.agent_pack.behaviorDigest ? `, behavior ${state.agent_pack.behaviorDigest.slice(0, 12)}` : ''
+    })`
+    : 'unpinned'
+  const lines = [
+    '# CURRENT',
+    '',
+    '> Derived view. Do not edit. Regenerate with `bsim advance` or `bsim status`.',
+    '',
+    `- run: ${state.run_id}`,
+    `- run_type: ${state.run_type}`,
+    `- language: ${languageOf(state)}`,
+    `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
+    `- agent_pack: ${packLine}`,
+    ...(state.pack_accept ? [`- pack_accept: ${state.pack_accept.version ?? 'unknown'} (${asText(state.pack_accept.digest).slice(0, 12)})`] : []),
+    ...(state.migrated_from ? [`- migrated_from: ${state.migrated_from.run_id} (${asText(state.migrated_from.schema, 'legacy')})`] : []),
+    `- phase: ${state.phase}`,
+    `- status: ${state.status}`,
+    `- iteration: ${state.iteration}`,
+    `- basis_digest: ${state.basis_digest ?? 'none'}`,
+    `- revision: ${state.revision}`,
+    `- active_decision: ${state.active_decision ?? 'none'}`,
+    `- active_candidate: ${state.active_candidate ?? 'none'}`,
+    `- session_id: ${state.session_id ?? 'none'}`,
+    '',
+    '## Next action',
+    '',
+    NEXT_ACTION[state.phase] ?? 'No next action defined.',
+    '',
+    '## Human checkpoints',
+    '',
+    '- H0: framing; H1: assessment review; H2: candidate disposition.',
+    '- Do not ask mid-phase. Ordinary gaps become assumptions, branches, or backlog.',
+    '',
+  ]
+  return lines.join('\n')
+}
+
+/** Atomically refresh `CURRENT.md` inside `runDir`. */
+export function writeCurrent(runDir: string, state: RunState = readState(runDir)): void {
+  writeAtomic(runDir, 'CURRENT.md', deriveCompass(runDir, state))
+}

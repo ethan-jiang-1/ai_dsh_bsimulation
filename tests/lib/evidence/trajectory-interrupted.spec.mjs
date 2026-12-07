@@ -10,7 +10,7 @@ import {
   diagnoseRun,
   formatDiagnosisReport,
 } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
-import { newState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 function crc32(buf) {
   let crc = 0xffffffff;

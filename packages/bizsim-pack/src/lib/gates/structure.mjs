@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { caseFiles, finalFile, readJsonObject } from '../read.ts';
-import { basisDigest } from '../digest.mjs';
+import { basisDigest } from '../digest.ts';
 import { keyLines, normalizeLines, parseDocument } from '../document.ts';
 import { comparisonSet } from '../decisions.ts';
-import { hasDecisionTypeAt } from '../ledger.mjs';
-import { readState, sha256 } from '../state.mjs';
+import { hasDecisionTypeAt } from '../ledger.ts';
+import { readState, sha256, stateSchemaVersion } from '../state.ts';
 import { postureSummary } from '../posture.ts';
-import { readQuestionSafe } from '../run-question.mjs';
+import { readQuestionSafe } from '../run-question.ts';
 import { checkRecord } from './record.mjs';
 
 const LEGACY_REQUIRED = [
@@ -209,7 +209,7 @@ export function checkStructure(runDir) {
   } catch (error) {
     errors.push(`state: ${error.message}`);
   }
-  const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
+  const v8 = Boolean(state && stateSchemaVersion(state) >= 8);
   const required = v8 ? v8Required(state, runDir, errors) : LEGACY_REQUIRED;
   // "Exists" must mean "is a regular file": a directory (or another entry type)
   // at a required path would either crash the next read or silently pass.
@@ -231,7 +231,7 @@ export function checkStructure(runDir) {
     // declares one is evidence against reading the run as legacy.
     const record = checkRecord(runDir);
     if (!record.ok) errors.push(...record.errors);
-    if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 3
+    if (stateSchemaVersion(state) >= 3
       && !files.exists(path.join(runDir, 'frame/GOAL.md'))) {
       errors.push('missing frame/GOAL.md');
     }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { startMockLlmServer } from '../../vendor/dsh/packages/test-support/llm-mock-server/lib/index.js';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.mjs';

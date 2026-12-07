@@ -12,7 +12,7 @@ import {
 } from './case-ops.mjs';
 import { packIdentity } from './pack-id.ts';
 import { parseJsonObject } from './read.ts';
-import { readState, validateState } from './state.mjs';
+import { readState, validateState } from './state.ts';
 import { buildTar, readTar } from './case-tar.ts';
 
 export const MANIFEST_NAME = 'manifest.json';

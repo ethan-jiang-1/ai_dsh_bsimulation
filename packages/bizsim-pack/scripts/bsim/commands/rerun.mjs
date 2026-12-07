@@ -1,8 +1,8 @@
 import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
+import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.ts';
 import { templateDir } from '../../../src/lib/paths.ts';
-import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
+import { mutateState, readState, stateSchemaVersion, withLock } from '../../../src/lib/state.ts';
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts';
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];
@@ -20,7 +20,7 @@ export const rerun = {
     assertAgentPack(runDir);
     return withLock(runDir, () => {
       const state = readState(runDir);
-      if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 4) {
+      if (stateSchemaVersion(state) < 4) {
         throw new Error('rerun requires a v4+ run; start a new run for a legacy bundle');
       }
       if (!['simulated', 'reviewed', 'validated'].includes(state.phase)) {

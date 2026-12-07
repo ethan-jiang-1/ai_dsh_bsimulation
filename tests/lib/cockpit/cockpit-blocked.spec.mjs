@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection, pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
-import { appendDecision, appendFeedback, decisionRejection, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
+import { appendDecision, appendFeedback, decisionRejection, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

@@ -1,0 +1,277 @@
+import { findSection, parseDocument, splitRow, tableOf } from './document.ts'
+import { decisionRows } from './ledger.ts'
+import { caseFiles, readJsonObject } from './read.ts'
+import { writeAtomic } from './write.ts'
+import { asText, isRecord } from './value.ts'
+
+const PLAN_FILE = 'research/plan.json'
+const RESULTS_FILE = 'research/results.json'
+const SOURCES_FILE = 'basis/sources.json'
+
+export interface ResearchPlanUrl {
+  readonly url: string
+  readonly purpose: string
+}
+
+export interface ResearchPlan {
+  readonly schema: number
+  readonly plan_id: string
+  status: string
+  approved_by?: string | null | undefined
+  approved_at?: string | undefined
+  gap_basis_refs: string[]
+  readonly purpose: string
+  urls: ResearchPlanUrl[]
+  readonly limits: Record<string, unknown>
+  readonly output_handling: string
+}
+
+export interface ResearchResultEntry {
+  readonly source_id: string
+  readonly url: string
+  readonly retrieved_at: string
+  readonly sha256: string
+  readonly license: string
+  readonly freshness: string
+  readonly quality: string
+  readonly note?: string | undefined
+}
+
+export interface ResearchResults {
+  readonly schema: number
+  results: ResearchResultEntry[]
+}
+
+export interface SourceEntry {
+  readonly source_id: string
+  readonly kind: string
+  readonly locator: string
+  readonly owner: string
+  readonly sha256: string
+  readiness: string
+  readonly sensitivity: string
+  readonly note?: string | undefined
+  reviewed_by?: string | undefined
+}
+
+export interface SourcesLedger {
+  readonly schema?: number | undefined
+  sources: SourceEntry[]
+}
+
+function readJson(runDir: string, relFile: string): Record<string, unknown> {
+  const result = readJsonObject(runDir, relFile)
+  if (!result.ok) {
+    if (result.status === 'absent') throw new Error(`missing ${relFile}`)
+    throw new Error(`${relFile}: ${result.error.message || result.status}`)
+  }
+  return result.value
+}
+
+function writeJson(runDir: string, relFile: string, data: unknown): void {
+  writeAtomic(runDir, relFile, `${JSON.stringify(data, null, 2)}\n`)
+}
+
+function escapeMdCell(value: unknown): string {
+  return asText(value).replaceAll('\\', '\\\\').replaceAll('|', '\\|').replaceAll(/[\r\n]+/g, ' ')
+}
+
+function tableRow(cells: readonly unknown[]): string {
+  return `| ${cells.map(escapeMdCell).join(' | ')} |`
+}
+
+/** Read and return `research/plan.json` for `runDir`. */
+export function readPlan(runDir: string): ResearchPlan {
+  const data = readJson(runDir, PLAN_FILE)
+  const urls: ResearchPlanUrl[] = Array.isArray(data.urls)
+    ? data.urls.filter(isRecord).map(entry => ({ url: asText(entry.url), purpose: asText(entry.purpose) }))
+    : []
+  const plan: ResearchPlan = {
+    ...data,
+    schema: typeof data.schema === 'number' ? data.schema : 1,
+    plan_id: asText(data.plan_id),
+    status: asText(data.status),
+    gap_basis_refs: Array.isArray(data.gap_basis_refs) ? data.gap_basis_refs.map((id: unknown) => asText(id)) : [],
+    purpose: asText(data.purpose),
+    urls,
+    limits: isRecord(data.limits) ? data.limits : {},
+    output_handling: asText(data.output_handling),
+  }
+  if (typeof data.approved_by === 'string' || data.approved_by === null) plan.approved_by = data.approved_by
+  if (typeof data.approved_at === 'string') plan.approved_at = data.approved_at
+  return plan
+}
+
+/** Persist `research/plan.json` and regenerate `research/RESEARCH_PLAN.md`. */
+export function writePlan(runDir: string, plan: ResearchPlan): void {
+  writeJson(runDir, PLAN_FILE, plan)
+  const lines = [
+    '# Research plan',
+    '',
+    `- plan_id: ${plan.plan_id}`,
+    `- status: ${plan.status}`,
+    `- approved_by: ${plan.approved_by ?? 'none'}`,
+    `- gap_basis_refs: ${(Array.isArray(plan.gap_basis_refs) ? plan.gap_basis_refs : []).join(', ') || 'none'}`,
+    '',
+    plan.purpose,
+    '',
+    '| url | purpose |',
+    '|---|---|',
+    ...(Array.isArray(plan.urls) ? plan.urls : []).map(entry => tableRow([entry.url, entry.purpose])),
+    '',
+    `Limits: ${JSON.stringify(plan.limits)}`,
+    '',
+    `Output handling: ${plan.output_handling}`,
+    '',
+  ]
+  writeAtomic(runDir, 'research/RESEARCH_PLAN.md', lines.join('\n'))
+}
+
+/** Validate a draft `research/plan.json` object against schema rules. */
+export function validatePlan(plan: unknown): plan is ResearchPlan {
+  if (!isRecord(plan)) throw new Error('research plan must be a JSON object')
+  if (plan.schema !== 1) throw new Error('research plan schema must be 1')
+  if (typeof plan.plan_id !== 'string' || !/^[A-Za-z0-9._-]+$/.test(plan.plan_id)) {
+    throw new Error('research plan needs a plan_id')
+  }
+  if (
+    !Array.isArray(plan.gap_basis_refs)
+    || plan.gap_basis_refs.length === 0
+    || plan.gap_basis_refs.some(id => typeof id !== 'string' || !/^B-\d+$/.test(id))
+  ) {
+    throw new Error('research plan needs gap_basis_refs as B-* ids')
+  }
+  if (typeof plan.purpose !== 'string' || plan.purpose.trim() === '') throw new Error('research plan needs a purpose')
+  if (!Array.isArray(plan.urls) || plan.urls.length === 0) throw new Error('research plan needs at least one exact URL')
+  for (const entry of plan.urls) {
+    if (!isRecord(entry) || typeof entry.url !== 'string' || !/^https:\/\//.test(entry.url)) {
+      throw new Error('research plan URLs must be https')
+    }
+    if (typeof entry.purpose !== 'string' || entry.purpose.trim() === '') {
+      throw new Error(`research plan URL ${entry.url} needs a purpose`)
+    }
+  }
+  if (!isRecord(plan.limits)) throw new Error('research plan needs a limits object')
+  if (typeof plan.output_handling !== 'string' || plan.output_handling.trim() === '') {
+    throw new Error('research plan needs output_handling')
+  }
+  if (plan.status !== 'draft') throw new Error('a new research plan must start as draft')
+  return true
+}
+
+/** Read `research/results.json` or return an empty schema-1 container when absent. */
+export function readResults(runDir: string): ResearchResults {
+  const files = caseFiles(runDir)
+  if (!files.exists(RESULTS_FILE)) return { schema: 1, results: [] }
+  const data = readJson(runDir, RESULTS_FILE)
+  return {
+    schema: typeof data.schema === 'number' ? data.schema : 1,
+    results: Array.isArray(data.results) ? (data.results as ResearchResultEntry[]) : [],
+  }
+}
+
+/** Persist `research/results.json` and regenerate `research/RESULTS.md`. */
+export function writeResults(runDir: string, data: ResearchResults): void {
+  writeJson(runDir, RESULTS_FILE, data)
+  const lines = [
+    '# Research results',
+    '',
+    '| source_id | url | retrieved_at | sha256 | license | freshness | quality | note |',
+    '|---|---|---|---|---|---|---|---|',
+    ...data.results.map(row => tableRow([
+      row.source_id, row.url, row.retrieved_at, row.sha256,
+      row.license, row.freshness, row.quality, row.note ?? '',
+    ])),
+    '',
+  ]
+  writeAtomic(runDir, 'research/RESULTS.md', lines.join('\n'))
+}
+
+/** Read `basis/sources.json` for `runDir`. */
+export function readSources(runDir: string): SourcesLedger {
+  const data = readJson(runDir, SOURCES_FILE)
+  return {
+    ...data,
+    schema: typeof data.schema === 'number' ? data.schema : undefined,
+    sources: Array.isArray(data.sources) ? (data.sources as SourceEntry[]) : [],
+  }
+}
+
+/** Persist `basis/sources.json` for `runDir`. */
+export function writeSources(runDir: string, data: SourcesLedger): void {
+  writeJson(runDir, SOURCES_FILE, data)
+}
+
+function sourceRow(source: SourceEntry, headers: readonly string[] | null = null): string {
+  const byHeader: Readonly<Record<string, unknown>> = {
+    source_id: source.source_id,
+    kind: source.kind,
+    locator: source.locator,
+    owner: source.owner,
+    sha256: source.sha256,
+    readiness: source.readiness,
+    sensitivity: source.sensitivity,
+    note: source.note ?? '',
+  }
+  if (headers && headers.length > 0) {
+    return tableRow(headers.map(header => byHeader[header.trim().toLowerCase()] ?? ''))
+  }
+  return tableRow([
+    source.source_id, source.kind, source.locator, source.owner,
+    source.sha256, source.readiness, source.sensitivity, source.note ?? '',
+  ])
+}
+
+/** Append one source row to the `## Sources` human table; the JSON is the machine view. */
+export function appendSourceRow(runDir: string, source: SourceEntry): void {
+  const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'))
+  const section = findSection(doc, 'Sources')
+  if (!section) throw new Error('basis/BASIS.md has no ## Sources table')
+  const table = tableOf(section)
+  if (!table) throw new Error('basis/BASIS.md ## Sources has no table')
+  const lines = [...doc.lines]
+  lines.splice(table.endLine, 0, sourceRow(source, table.headers))
+  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'))
+}
+
+/** Update the human readiness cell for one source (the JSON is updated separately). */
+export function updateSourceReadiness(runDir: string, sourceId: string, readiness: string): void {
+  const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'))
+  const table = tableOf(findSection(doc, 'Sources'))
+  if (!table) throw new Error(`source ${sourceId} is missing from ## Sources`)
+  const headers = table.headers.map(header => header.trim().toLowerCase())
+  const idCol = headers.indexOf('source_id')
+  const readinessCol = headers.indexOf('readiness')
+  if (idCol < 0 || readinessCol < 0) throw new Error('basis/BASIS.md ## Sources table must include source_id and readiness columns')
+  const lines = [...doc.lines]
+  let updated = false
+  for (let i = table.startLine + 2; i < table.endLine; i += 1) {
+    const line = lines[i]
+    if (line === undefined) continue
+    const cells = splitRow(line)
+    if (cells[idCol] === sourceId) {
+      cells[readinessCol] = escapeMdCell(readiness)
+      lines[i] = `| ${cells.join(' | ')} |`
+      updated = true
+      break
+    }
+  }
+  if (!updated) throw new Error(`source ${sourceId} is missing from ## Sources`)
+  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'))
+}
+
+/** Return the next unused `SRC-<n>` identifier across existing `sources`. */
+export function nextSourceId(sources: readonly { readonly source_id?: unknown }[] | null | undefined): string {
+  let highest = 0
+  for (const source of sources ?? []) {
+    const id = typeof source.source_id === 'string' ? source.source_id : ''
+    const match = /^SRC-(\d+)$/.exec(id)
+    if (match?.[1]) highest = Math.max(highest, Number(match[1]))
+  }
+  return `SRC-${highest + 1}`
+}
+
+/** Return true when `decisions/DECISIONS.md` contains a confirmed row with `id`. */
+export function hasDecision(runDir: string, id: string): boolean {
+  return decisionRows(runDir).some(row => row.id === id)
+}

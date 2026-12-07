@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import {
   RECOMMENDATIONS,
   validateBrief,
-} from '../../../packages/bizsim-pack/src/lib/brief-core.mjs';
-import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.mjs';
+} from '../../../packages/bizsim-pack/src/lib/brief-core.ts';
+import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.ts';
 import {
   EVIDENCE_VALUES,
   OUTPUT_VALUES,

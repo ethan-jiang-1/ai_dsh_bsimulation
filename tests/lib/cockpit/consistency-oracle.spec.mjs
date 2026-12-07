@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { expectedPendingHitl, judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
 import { writeBasis } from '../../helpers/run.mjs';
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { BP, ROOT } from '../../helpers/paths.mjs';
 
 function makeRun(name, runType = 'decision_review') {

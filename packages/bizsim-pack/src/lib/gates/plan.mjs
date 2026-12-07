@@ -3,7 +3,7 @@ import { caseFiles } from '../read.ts';
 import { isPlaceholderText } from '../document.ts';
 import { headerValue, sectionBody, sectionTable } from '../md.ts';
 import { comparisonSet } from '../decisions.ts';
-import { readState } from '../state.mjs';
+import { readState } from '../state.ts';
 
 const LEVELS = ['sketch', 'draft', 'candidate'];
 

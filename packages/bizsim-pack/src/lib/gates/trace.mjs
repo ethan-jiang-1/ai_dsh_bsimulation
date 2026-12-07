@@ -2,8 +2,8 @@ import path from 'node:path';
 import { canonicalPath } from '../paths.ts';
 import { caseFiles } from '../read.ts';
 import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.ts';
-import { readState } from '../state.mjs';
-import { childSessionsForRun } from '../trace.mjs';
+import { readState } from '../state.ts';
+import { childSessionsForRun } from '../trace.ts';
 
 /** Require the run-level goal once the run reached a terminal phase. */
 function checkRunGoal(state, summary, errors) {

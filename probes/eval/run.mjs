@@ -19,7 +19,7 @@ import { DeepSeekHarness } from '../../vendor/dsh/packages/sdk/client/lib/index.
 import { assertSessionFixtureVersion, captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.ts';
 import { readEvents } from '../../packages/bizsim-pack/src/lib/session-log.ts';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { applyGoldSimulation, computeEvalSetSha, getEvalCase, loadEvalCases, materializeSlice, REPO_ROOT } from './fixtures.mjs';
 import { gradeTrial, selfCheckOracle } from './oracle.mjs';
 import { compareEvalRuns, summarizeSliceTrials, summarizeTrialUsage, validateEvalManifest } from './stats.mjs';

@@ -6,8 +6,8 @@ import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { appendPresentReceipt, makePresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

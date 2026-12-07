@@ -1,11 +1,12 @@
-import { basisDigest } from '../digest.mjs';
-import { decisionNoteValue, latestDecision } from '../ledger.mjs';
+import { basisDigest } from '../digest.ts';
+import { decisionNoteValue, latestDecision } from '../ledger.ts';
 import { readRunState } from './read-state.mjs';
 
 /** Pre-simulation authorization: an approve row bound to the current Basis digest. */
 export function checkAuthorize(runDir) {
-  const { state, error } = readRunState(runDir);
-  if (error) return { ok: false, errors: [error] };
+  const res = readRunState(runDir);
+  if (res.error !== undefined) return { ok: false, errors: [res.error] };
+  const { state } = res;
   if (!Number.isInteger(state.run_schema_version)) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }

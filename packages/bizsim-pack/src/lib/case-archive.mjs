@@ -10,8 +10,8 @@ import {
   withCaseMove,
   writeKernelFile,
 } from './case-ops.mjs';
-import { appendCheckLog } from './ledger.mjs';
-import { readState } from './state.mjs';
+import { appendCheckLog } from './ledger.ts';
+import { readState } from './state.ts';
 
 const ARCHIVE_DIR = '.archive';
 const SIDECAR_SCHEMA = 1;

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { mutateState, readState, withLock } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { mutateState, readState, withLock } from '../../packages/bizsim-pack/src/lib/state.ts';
+import { appendCheckLog, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { appendContained, writeAtomic } from '../../packages/bizsim-pack/src/lib/write.ts';
 import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.mjs';
 
@@ -438,8 +438,8 @@ test('advance never overwrites CURRENT.md with a stale unlocked snapshot during 
   }
 
   // Part 2: concurrent advance + block_disposition block never leaves CURRENT.md stale against state.json.
-  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.mjs');
-  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.mjs');
+  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.ts');
+  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.ts');
   const blockerScript = path.join(path.dirname(runDir), `blocker-${process.pid}.mjs`);
   fs.writeFileSync(blockerScript, `import { withLock } from ${JSON.stringify(stateModule)};\n`
     + `import { appendDecision } from ${JSON.stringify(ledgerModule)};\n`
@@ -492,8 +492,8 @@ test('concurrent accept-pack commits exactly once and rejects duplicates', async
 
 test('concurrent block and block_disposition never leave a dangling BLOCK REQUEST on a blocked run', async () => {
   const runDir = initViaCli();
-  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.mjs');
-  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.mjs');
+  const stateModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/state.ts');
+  const ledgerModule = path.join(ROOT, 'packages/bizsim-pack/src/lib/ledger.ts');
   const blockerScript = path.join(path.dirname(runDir), `block-race-${process.pid}.mjs`);
   fs.writeFileSync(blockerScript, `import { withLock } from ${JSON.stringify(stateModule)};\n`
     + `import { appendDecision } from ${JSON.stringify(ledgerModule)};\n`

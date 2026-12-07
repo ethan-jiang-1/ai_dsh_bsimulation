@@ -157,7 +157,7 @@ test('run-gates proofs and canonical mutants exercise public gate/CLI seams, nev
 });
 
 test('the specs name the current run schema the pack writes', async () => {
-  const { RUN_SCHEMA_VERSION } = await import('../../packages/bizsim-pack/src/lib/state.mjs');
+  const { RUN_SCHEMA_VERSION } = await import('../../packages/bizsim-pack/src/lib/state.ts');
   const claims = [];
   for (const { capability, file } of discoverSpecFiles(path.join(root, 'openspec/specs'))) {
     const text = fs.readFileSync(file, 'utf8');

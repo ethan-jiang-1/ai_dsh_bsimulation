@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
-import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.ts';
 import { FORMULAS } from '../../packages/bizsim-pack/src/lib/calc.ts';
 import { loadRejectedCorpus, MAX_DOMAIN_BYTES } from '../../checks/gates/rejected.mjs';
 

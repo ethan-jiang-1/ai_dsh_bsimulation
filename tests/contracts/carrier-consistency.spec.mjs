@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PHASES, TRANSITIONS } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { PHASES, TRANSITIONS } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.mjs';
 import { FRAME_SECTIONS, FRAME_TABLES, FRAME_POSTURE_SECTION } from '../../packages/bizsim-pack/src/lib/gates/frame.mjs';

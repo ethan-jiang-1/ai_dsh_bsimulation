@@ -26,10 +26,10 @@ test('a heading or fence scan in any src/lib module is named', () => {
 
 test('a key-line, digest, or verdict regex, or uncontained raw case write in src/lib is named', () => {
   assert.match(violationsIn('const m = /^\\s*-\\s*([^:]+):\\s*(.*)$/.exec(line);\n', 'packages/bizsim-pack/src/lib/gates/panel.mjs').join('; '), /key-line scan/);
-  assert.match(violationsIn('const d = body.match(/^- brief_digest:\\s*([a-f0-9]{64})\\s*$/m);\n', 'packages/bizsim-pack/src/lib/brief-render.mjs').join('; '), /key-line scan/);
+  assert.match(violationsIn('const d = body.match(/^- brief_digest:\\s*([a-f0-9]{64})\\s*$/m);\n', 'packages/bizsim-pack/src/lib/brief-render.ts').join('; '), /key-line scan/);
   assert.match(violationsIn('const v = text.match(/validation_verdict:\\s*(\\S+)/i);\n', 'packages/bizsim-pack/src/lib/decisions.ts').join('; '), /verdict regex/);
-  assert.match(violationsIn("fs.writeFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/trace.mjs').join('; '), /raw file write/);
-  assert.match(violationsIn("fs.appendFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/ledger.mjs').join('; '), /raw file write/);
+  assert.match(violationsIn("fs.writeFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/trace.ts').join('; '), /raw file write/);
+  assert.match(violationsIn("fs.appendFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/ledger.ts').join('; '), /raw file write/);
 });
 
 test('a structural has() needle is named', () => {
@@ -85,7 +85,7 @@ test('a bare case read or write in any case-domain module fails no-raw-case-fs',
     /no-raw-case-fs/,
   );
   assert.match(
-    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/ledger.mjs').join('; '),
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/ledger.ts').join('; '),
     /no-raw-case-fs/,
   );
   assert.match(
@@ -200,7 +200,7 @@ test('line-level reasoned exemptions pass while unreasoned or stale exemptions f
     'const data = caseFiles(runDir).read("basis/BASIS.md");',
   ].join('\n');
   assert.match(
-    violationsIn(stale, 'packages/bizsim-pack/src/lib/research.mjs').join('; '),
+    violationsIn(stale, 'packages/bizsim-pack/src/lib/research.ts').join('; '),
     /stale|unused/i,
   );
 });

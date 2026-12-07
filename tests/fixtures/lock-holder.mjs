@@ -4,7 +4,7 @@
  * to exercise the cross-process lock deterministically.
  */
 import fs from 'node:fs';
-import { withLock } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { withLock } from '../../packages/bizsim-pack/src/lib/state.ts';
 
 const [dir, ms, mode] = process.argv.slice(2);
 withLock(dir, () => {

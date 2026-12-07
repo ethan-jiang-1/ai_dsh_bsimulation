@@ -3,14 +3,14 @@ import path from 'node:path';
 import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { caseFiles } from '../../../src/lib/read.ts';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { basisDigest } from '../../../src/lib/digest.mjs';
+import { basisDigest } from '../../../src/lib/digest.ts';
 import { initRun } from '../../../src/lib/init.mjs';
-import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
+import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.ts';
 import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.ts';
-import { freezeTraceSummary } from '../../../src/lib/trace.mjs';
+import { freezeTraceSummary } from '../../../src/lib/trace.ts';
 import { describeManualDrift } from '../../../src/lib/manual.ts';
 import { publishRun } from '../../../src/lib/publish.mjs';
-import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
+import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.ts';
 import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.mjs';
@@ -179,7 +179,7 @@ export const advance = {
     const state = readState(runDir);
     assertAgentPack(runDir);
     const target = requireText(flags, 'to');
-    if (!PHASES.includes(target)) throw new Error(`unknown phase: ${target}`);
+    if (!(/** @type {readonly string[]} */ (PHASES)).includes(target)) throw new Error(`unknown phase: ${target}`);
     if (state.status === 'blocked') {
       const message = 'run is blocked; a human must record block_disposition resume first';
       appendCheckLog(runDir, `advance:${target}`, false, message);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
 import { bsim, freshRun, initViaCli } from '../../helpers/run.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { ensureBrief } from '../../helpers/brief.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';

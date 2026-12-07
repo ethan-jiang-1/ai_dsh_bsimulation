@@ -7,7 +7,7 @@ import { apply } from '../../../packages/bizsim-pack/src/index.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

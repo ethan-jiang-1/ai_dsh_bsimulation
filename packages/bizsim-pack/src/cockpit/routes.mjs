@@ -14,7 +14,7 @@ import {
 import { emitHostTrace } from '../host/trace-log.mjs';
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.mjs';
 import { lstatOrNull } from '../lib/case-ops.mjs';
-import { readState } from '../lib/state.mjs';
+import { readState } from '../lib/state.ts';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { canonicalPath, packRoot } from '../lib/paths.ts';
 import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts';

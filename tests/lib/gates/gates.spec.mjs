@@ -6,7 +6,7 @@ import path from 'node:path';
 import * as gateModule from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { GATES, phaseGates, runGate, runGates } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { withHome, workspaceOf, writePevLane } from '../../helpers/run.mjs';
 import { at, BP } from '../../helpers/paths.mjs';
 

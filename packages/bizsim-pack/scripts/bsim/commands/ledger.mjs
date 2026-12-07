@@ -1,7 +1,7 @@
 import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
-import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.mjs';
-import { readState, withLock } from '../../../src/lib/state.mjs';
-import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
+import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.ts';
+import { readState, withLock } from '../../../src/lib/state.ts';
+import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts';
 
 export const decide = {
   usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',

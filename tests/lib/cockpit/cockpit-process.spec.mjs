@@ -8,7 +8,7 @@ import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/pr
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { buildStudioDetail } from '../../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';

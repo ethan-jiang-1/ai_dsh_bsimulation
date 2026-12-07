@@ -11,9 +11,9 @@ import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.mj
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.ts';
-import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceFacts, traceRun } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 const events = [
   { type: 'session', agentPreset: 'lead' },

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { at } from '../../helpers/paths.mjs';
 import { advanceViaCli, bsim, confirmFrame, initViaCli, seedReviewed, writeCandidate, writePanel, writePevLane } from '../../helpers/run.mjs';
 

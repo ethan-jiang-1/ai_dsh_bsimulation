@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { bsim, reviewedViaCli, writeFinal } from '../../helpers/run.mjs';
 
 function atReviewed() {

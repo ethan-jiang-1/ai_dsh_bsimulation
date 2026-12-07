@@ -4,7 +4,7 @@ import {
   findCaseRootForFile,
   makePresentReceipt,
 } from '../lib/present-receipt.ts';
-import { readState } from '../lib/state.mjs';
+import { readState } from '../lib/state.ts';
 import { sessionIdOf } from './session-link.mjs';
 import { emitHostTrace } from './trace-log.mjs';
 import { resolveRunForSession } from './workspace.mjs';

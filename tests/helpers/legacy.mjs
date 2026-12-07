@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { writeCurrent } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { writeAssessment, writeBasis, writePanel, writeScenarios } from './run.mjs';
 
 /** Fill a run, then strip the v8 record fields so it reads as a legacy run. */

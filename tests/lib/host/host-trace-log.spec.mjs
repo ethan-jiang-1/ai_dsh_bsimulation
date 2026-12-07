@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../../packages/bizsim-pack/src/index.ts';
-import { newState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import {
   DEFAULT_MAX_LOG_BYTES,
   HOST_LOG_BACKUP_FILE,

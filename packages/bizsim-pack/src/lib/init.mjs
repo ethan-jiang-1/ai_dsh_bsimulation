@@ -16,10 +16,10 @@ import {
   statOrNull,
   writeKernelFile,
 } from './case-ops.mjs';
-import { appendCheckLog } from './ledger.mjs';
+import { appendCheckLog } from './ledger.ts';
 import { packIdentity } from './pack-id.ts';
 import { assertCaseRoot, packRoot, templateDir } from './paths.ts';
-import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.ts';
 import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.ts';
 import { sectionBody } from './md.ts';
 import { parseJsonObject } from './read.ts';
@@ -163,7 +163,7 @@ export function initRun({ runDir, bpPath = null, inboxDir = null, runType, langu
   const bp = resolvedInbox ? path.join(resolvedInbox, 'BP.md') : path.resolve(/** @type {string} */ (bpPath));
   // Validate every input before the first write: a usage typo must not leave a
   // half-initialized directory that refuses a retry.
-  if (!RUN_TYPES.includes(runType)) {
+  if (!(/** @type {readonly string[]} */ (RUN_TYPES)).includes(runType)) {
     throw new Error(`invalid run type: ${runType}; expected ${RUN_TYPES.join('|')}`);
   }
   // The caller normally resolves the language (flag > recorded interface locale

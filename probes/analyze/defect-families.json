@@ -4,7 +4,7 @@
   "families": {
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
-      "owner": "packages/bizsim-pack/src/cockpit/projection.mjs + src/lib/navigation.mjs",
+      "owner": "packages/bizsim-pack/src/cockpit/projection.mjs + src/lib/navigation.ts",
       "asset": "tests/lib/cockpit/consistency-oracle.spec.mjs + probes/e2e/consistency.mjs",
       "status": "seeded"
     },
@@ -22,7 +22,7 @@
     },
     "bounded-session-scan": {
       "label": "F3: Session discovery & bounded head-read tolerance",
-      "owner": "packages/bizsim-pack/src/lib/session-log.mjs + src/lib/trace.mjs",
+      "owner": "packages/bizsim-pack/src/lib/session-log.ts + src/lib/trace.ts",
       "asset": "tests/lib/evidence/session-log-cost.spec.mjs",
       "status": "seeded"
     },
@@ -40,7 +40,7 @@
     },
     "case-writer-lock": {
       "label": "F6: Case writer lock claim, coverage & TOCTOU safety",
-      "owner": "packages/bizsim-pack/src/lib/state.mjs + src/lib/case-ops.mjs + scripts/bsim/commands/*",
+      "owner": "packages/bizsim-pack/src/lib/state.ts + src/lib/case-ops.mjs + scripts/bsim/commands/*",
       "asset": "tests/cli/concurrency.e2e.mjs",
       "status": "covered"
     },

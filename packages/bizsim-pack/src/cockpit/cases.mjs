@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { briefStatus } from '../lib/brief.mjs';
-import { readQuestionSafe } from '../lib/navigation.mjs';
-import { readState } from '../lib/state.mjs';
+import { briefStatus } from '../lib/brief.ts';
+import { readQuestionSafe } from '../lib/navigation.ts';
+import { readState } from '../lib/state.ts';
 import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.ts';
 import { isRunDir, pendingHitl } from './projection.mjs';
 
@@ -67,7 +67,7 @@ function readCase(pathValue) {
     recommendation: briefMeta.recommendation,
     session: state?.session_id ? 'linked' : 'unlinked',
     sessionId: state?.session_id ?? null,
-    pending: pending ? pending.type : (state?.status === 'human_review_needed' && state?.phase !== 'closed' && state?.status !== 'superseded' ? 'human_review' : null),
+    pending: pending ? pending.type : (state?.status === 'human_review_needed' && state?.phase !== 'closed' ? 'human_review' : null),
     error,
   };
 }

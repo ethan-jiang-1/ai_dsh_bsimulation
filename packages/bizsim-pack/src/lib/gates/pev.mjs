@@ -1,13 +1,17 @@
 import path from 'node:path';
 import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.mjs';
-import { planDigest } from '../digest.mjs';
+import { planDigest } from '../digest.ts';
 import { comparisonSet } from '../decisions.ts';
 import { caseFiles } from '../read.ts';
-import { childSessionsForRun } from '../trace.mjs';
+import { childSessionsForRun } from '../trace.ts';
 import { describeSessionLookup, forEachSessionEvent, isSessionId } from '../session-log.ts';
 import { headerValue, sectionBody, sectionTable } from '../md.ts';
-import { readState } from '../state.mjs';
+import { readState, stateSchemaVersion } from '../state.ts';
 import { iterationNumber } from '../decisions.ts';
+
+function comparisonRoundOf(state) {
+  return typeof state.comparison_round === 'number' && Number.isInteger(state.comparison_round) ? state.comparison_round : 0;
+}
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
 
@@ -344,12 +348,12 @@ export function checkPev(runDir) {
   } catch (error) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
-  const v4 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 4;
-  const v7 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 7;
+  const v4 = stateSchemaVersion(state) >= 4;
+  const v7 = stateSchemaVersion(state) >= 7;
   const active = state.active_candidate;
 
   const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a'), kind: 'assessment' }];
-  const setMembers = Number.isInteger(state.comparison_round) && state.comparison_round >= 1
+  const setMembers = comparisonRoundOf(state) >= 1
     ? (comparisonSet(runDir) ?? [])
     : null;
   const memberLanes = new Set(setMembers ?? []);
@@ -439,7 +443,7 @@ export function checkPev(runDir) {
         checkLaneHeaders(files, errors, lane.rel, newest, iterDir, {
           source_iteration: String(state.iteration),
           plan_digest: digest,
-          ...(Number.isInteger(state.comparison_round) && state.comparison_round >= 1
+          ...(comparisonRoundOf(state) >= 1
             ? { comparison_round: String(state.comparison_round) }
             : {}),
         });

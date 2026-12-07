@@ -20,16 +20,16 @@ import {
   retirePriorViewers,
   sessionOwnerOf,
 } from '../../packages/bizsim-pack/src/host/workspace.mjs';
-import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/brief-core.mjs';
-import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.mjs';
+import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/brief-core.ts';
+import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.ts';
 import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
-import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
 import { scanFences } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.mjs';
 import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { checkScenario } from '../../packages/bizsim-pack/src/lib/gates/scenario.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { appendDecision, appendFeedback, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision, appendFeedback, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { caseRelativePath, findCaseRootForFile, findPresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.ts';
 import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
 import { caseFiles } from '../../packages/bizsim-pack/src/lib/read.ts';

@@ -1,6 +1,6 @@
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.mjs';
+import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.ts';
 
 export const brief = {
   usage: 'bsim brief <runDir> [--write] [--json]',

@@ -12,7 +12,7 @@ import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/index
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js';
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

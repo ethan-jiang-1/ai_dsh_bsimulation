@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { BP } from '../../helpers/paths.mjs';
 
 function freshRun() {

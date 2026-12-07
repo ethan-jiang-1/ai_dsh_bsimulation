@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, requireDir, requireText, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { appendDecision, appendJournal } from '../../../src/lib/ledger.mjs';
+import { appendDecision, appendJournal } from '../../../src/lib/ledger.ts';
 import {
   appendSourceRow,
   hasDecision,
@@ -15,8 +15,8 @@ import {
   writePlan,
   writeResults,
   writeSources,
-} from '../../../src/lib/research.mjs';
-import { nowIso, readState, withLock } from '../../../src/lib/state.mjs';
+} from '../../../src/lib/research.ts';
+import { nowIso, readState, withLock } from '../../../src/lib/state.ts';
 
 const plan = {
   usage: 'bsim research plan <runDir> --file <plan.json>',

@@ -93,14 +93,14 @@ const MAX_DELTA_REQUIREMENTS = 4;
 const MAX_DELTA_BLOCKS = 6;
 
 /**
- * Read `SUPPORTED_SCHEMA_MIN` from `packages/bizsim-pack/src/lib/compat.mjs`
+ * Read `SUPPORTED_SCHEMA_MIN` from `packages/bizsim-pack/src/lib/compat.ts`
  * (single source of truth) without a hard static ESM edge into `packages/`, so
  * isolated `checks/`/`tools/` temp-dir harnesses continue to load cleanly.
  */
 export function supportedSchemaMin(root = repoRoot()) {
   const candidates = [
-    root ? path.join(root, 'packages/bizsim-pack/src/lib/compat.mjs') : null,
-    path.join(repoRoot(), 'packages/bizsim-pack/src/lib/compat.mjs'),
+    root ? path.join(root, 'packages/bizsim-pack/src/lib/compat.ts') : null,
+    path.join(repoRoot(), 'packages/bizsim-pack/src/lib/compat.ts'),
   ].filter(Boolean);
   for (const file of candidates) {
     if (!exists(file)) continue;

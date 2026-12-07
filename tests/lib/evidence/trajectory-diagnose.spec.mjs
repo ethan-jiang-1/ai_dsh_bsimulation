@@ -10,7 +10,7 @@ import {
   formatDiagnosisReport,
 } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { runCli } from '../../../probes/analyze/trajectory.mjs';
-import { newState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 function makeTempDir(prefix = 'bizsim-traj-diag-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

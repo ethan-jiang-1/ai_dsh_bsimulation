@@ -5,7 +5,7 @@ import { captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support
 import { runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { parseDocument, tableRows } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import {
   detectShellExitFailure,

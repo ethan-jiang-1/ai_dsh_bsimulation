@@ -33,8 +33,9 @@ export function declaredRecordVersion(runDir) {
 
 export function checkRecord(runDir) {
   const files = caseFiles(runDir);
-  const { state, error } = readRunState(runDir);
-  if (error) return { ok: false, errors: [error] };
+  const res = readRunState(runDir);
+  if (res.error !== undefined) return { ok: false, errors: [res.error] };
+  const { state } = res;
   if (!Number.isInteger(state.run_schema_version)) {
     // A version-less state is legacy only when the run's own record says nothing:
     // deleting the field from a v11 state must not skip the record contract.

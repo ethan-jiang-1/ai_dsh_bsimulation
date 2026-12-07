@@ -2,9 +2,9 @@ import path from 'node:path';
 import { caseFiles } from '../read.ts';
 import { isPlaceholderText } from '../document.ts';
 import { sectionBody, sectionTable } from '../md.ts';
-import { latestDecision } from '../ledger.mjs';
-import { readQuestion } from '../run-question.mjs';
-import { readState } from '../state.mjs';
+import { latestDecision } from '../ledger.ts';
+import { readQuestion } from '../run-question.ts';
+import { readState, stateSchemaVersion } from '../state.ts';
 import { parsePosture } from '../posture.ts';
 
 function placeholder(value) {
@@ -83,13 +83,13 @@ export function checkFrame(runDir) {
     for (const table of FRAME_TABLES) {
       checkTable(text, table.heading, table.idPattern, table.fields, errors, { required: table.required });
     }
-    if (state.run_schema_version >= 11) {
+    if (stateSchemaVersion(state) >= 11) {
       const posture = parsePosture(text);
       if (!posture.present) errors.push('missing ## Run posture table');
       else errors.push(...posture.errors);
     }
   }
-  if (state.run_schema_version >= 8 && readQuestion(runDir) === '(H0 pending)') {
+  if (stateSchemaVersion(state) >= 8 && readQuestion(runDir) === '(H0 pending)') {
     errors.push('RUN.md decision question is missing or pending H0 confirmation');
   }
   const decision = latestDecision(runDir, 'frame_run', ['intake']);

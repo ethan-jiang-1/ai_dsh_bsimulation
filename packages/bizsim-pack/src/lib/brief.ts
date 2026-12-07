@@ -18,8 +18,8 @@ export {
   finalPath,
   readBrief,
   validateBrief,
-} from './brief-core.mjs';
-export { stableStringify } from './value.ts';
-export { briefStatus, judgmentState, readiness } from './brief-readiness.mjs';
-export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.mjs';
-export { decisionRows } from './decisions.ts';
+} from './brief-core.ts'
+export { stableStringify } from './value.ts'
+export { briefStatus, judgmentState, readiness } from './brief-readiness.ts'
+export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.ts'
+export { decisionRows } from './decisions.ts'

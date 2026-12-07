@@ -2,6 +2,7 @@ import path from 'node:path';
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts';
 import { hasSection, hasSectionContent, sectionTable } from '../md.ts';
 import { readRunState } from './read-state.mjs';
+import { stateSchemaVersion } from '../state.ts';
 import { isRecord } from '../value.ts';
 import { parseDocument, registerRows } from '../document.ts';
 
@@ -30,11 +31,11 @@ function exactColumn(headers, name) {
 /** The run's contract version; 0 for a legacy run or an unreadable state. */
 function runVersion(runDir, errors) {
   const result = readRunState(runDir);
-  if (result.error) {
+  if (result.error !== undefined) {
     errors.push(result.error);
     return 0;
   }
-  return Number.isInteger(result.state.run_schema_version) ? result.state.run_schema_version : 0;
+  return stateSchemaVersion(result.state);
 }
 
 /** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */

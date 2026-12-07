@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { lstatOrNull } from './case-ops.mjs';
 import { parseJsonObject } from './read.ts';
-import { DEFAULT_LANGUAGE, assertLanguage } from './state.mjs';
+import { DEFAULT_LANGUAGE, assertLanguage } from './state.ts';
 import { runSetDir } from './workspace.ts';
 
 /** The workspace default settings file; `_*` is run-set meta. */

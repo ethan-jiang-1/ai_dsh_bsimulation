@@ -231,8 +231,9 @@ function checkDecisionRefs(runDir, ids, errors) {
  * never reports PASS.
  */
 export function checkSources(runDir) {
-  const { state, error } = readRunState(runDir);
-  if (error) return { ok: false, errors: [error] };
+  const res = readRunState(runDir);
+  if (res.error !== undefined) return { ok: false, errors: [res.error] };
+  const { state } = res;
   if (!Number.isInteger(state.run_schema_version)) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }

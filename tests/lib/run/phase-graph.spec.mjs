@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { PHASES, TRANSITIONS, deriveCurrent, isTransitionAllowed } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 function state(overrides = {}) {
   return {

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { validateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { validateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { describeSessionLookup, findSessionDir } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { bsim, BP, ROOT } from '../helpers/run.mjs';
 

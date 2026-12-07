@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
-import { readState, mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState, mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, freshRun } from '../../helpers/run.mjs';
 
 const SESSION = 'session-compat-0001';

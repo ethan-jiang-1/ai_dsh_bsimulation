@@ -3,7 +3,7 @@ import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric } fro
 import { isPlaceholderText } from '../document.ts';
 import { caseFiles, readJsonObject } from '../read.ts';
 import { sectionContentLines, sectionTable } from '../md.ts';
-import { readState } from '../state.mjs';
+import { readState, stateSchemaVersion } from '../state.ts';
 import { isRecord } from '../value.ts';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
@@ -289,7 +289,7 @@ export function checkScenario(runDir) {
   } catch (error) {
     errors.push(`state: ${error.message}`);
   }
-  const v6 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 6;
+  const v6 = stateSchemaVersion(state) >= 6;
 
   checkDriverTree(text, errors);
   if (v6) checkDerivedV6(runDir, text, errors);

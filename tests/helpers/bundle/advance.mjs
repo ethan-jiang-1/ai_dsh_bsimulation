@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
-import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
+import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { BP, bsim } from './env.mjs';
 import { writeBasis } from './basis.mjs';
 import { writeAssessment, writeScenarios } from './assessment.mjs';

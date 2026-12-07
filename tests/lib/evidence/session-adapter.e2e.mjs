@@ -8,8 +8,8 @@ import {
   describeSessionLookup,
   readSessionHeader,
 } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
-import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, freshRun, withHome, workspaceOf } from '../../helpers/run.mjs';
 
 const SESSION = 'session-adapter-0001';

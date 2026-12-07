@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import {
   BP,
   CLI,

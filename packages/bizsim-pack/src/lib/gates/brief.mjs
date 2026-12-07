@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { caseFiles, finalFile } from '../read.ts';
 import { sectionBody } from '../md.ts';
-import { readState } from '../state.mjs';
+import { readState, stateSchemaVersion } from '../state.ts';
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,
   readRegion,
   regionDigest,
   briefStatus,
-} from '../brief.mjs';
+} from '../brief.ts';
 import { V9_FINAL_SECTIONS } from './final.mjs';
 import { GrammarError, isPlaceholderText } from '../document.ts';
 import { decisionRows } from '../decisions.ts';
@@ -94,7 +94,7 @@ function checkBriefInner(runDir) {
   } catch (error) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
-  if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) {
+  if (stateSchemaVersion(state) < BRIEF_SCHEMA_VERSION) {
     return { ok: true, legacy: true, note: `legacy: the brief gate requires v${BRIEF_SCHEMA_VERSION}; this run is v${state.run_schema_version ?? 'legacy'}` };
   }
 

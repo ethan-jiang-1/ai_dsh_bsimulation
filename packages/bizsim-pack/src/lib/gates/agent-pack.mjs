@@ -1,7 +1,7 @@
-import { describeSchemaRange, isSupportedSchema } from '../compat.mjs';
+import { describeSchemaRange, isSupportedSchema } from '../compat.ts';
 import { compareAgentPack, describeAgentPack } from '../pack-id.ts';
 import { declaredRecordVersion } from './record.mjs';
-import { readState } from '../state.mjs';
+import { readState } from '../state.ts';
 
 function schemaError(version) {
   return `case schema v${version} is outside this pack's supported range ${describeSchemaRange()}; install a pack that supports it or migrate the case`;

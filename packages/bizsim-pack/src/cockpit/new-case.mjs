@@ -4,7 +4,7 @@ import { resolveDeliveryLanguage } from '../lib/run-settings.mjs';
 import { isDshDefaultWorkspace } from '../host/default-workspace.mjs';
 import { assertWorkspace } from '../lib/workspace.ts';
 import { packRoot } from '../lib/paths.ts';
-import { readState } from '../lib/state.mjs';
+import { readState } from '../lib/state.ts';
 import {
   assertCaseSlug,
   assertRunType,

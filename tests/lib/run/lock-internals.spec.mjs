@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { mutateState, newState, readState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, newState, readState, validateState, withLock } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
 

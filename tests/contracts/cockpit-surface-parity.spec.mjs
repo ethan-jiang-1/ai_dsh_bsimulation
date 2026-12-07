@@ -19,10 +19,10 @@ import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/br
 import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import { decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
 import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx';
-import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief.mjs';
-import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief.ts';
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { advance as advanceCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
 import { decide as decideCmd } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
 import { ensureBrief, sampleBrief, writeBriefFile } from '../helpers/brief.mjs';

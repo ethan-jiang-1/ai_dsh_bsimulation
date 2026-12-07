@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import {
   advanceViaCli,
   bsim,
@@ -17,7 +17,7 @@ import {
   BP,
   confirmFrame,
 } from '../helpers/run.mjs';
-import { readQuestion, readQuestionSafe } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { readQuestion, readQuestionSafe } from '../../packages/bizsim-pack/src/lib/navigation.ts';
 
 test('a compliant quick_review reaches closed', () => {
   const runDir = reviewedViaCli('quick_review');

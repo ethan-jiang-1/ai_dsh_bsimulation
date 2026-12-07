@@ -1,11 +1,11 @@
 import os from 'node:os';
 import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
-import { basisDigest } from '../../../src/lib/digest.mjs';
-import { readQuestion } from '../../../src/lib/navigation.mjs';
+import { basisDigest } from '../../../src/lib/digest.ts';
+import { readQuestion } from '../../../src/lib/navigation.ts';
 import { assertCaseRoot } from '../../../src/lib/paths.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
-import { readState } from '../../../src/lib/state.mjs';
+import { readState } from '../../../src/lib/state.ts';
 import { writeAtomic } from '../../../src/lib/write.ts';
 import { expandHome, readSetup, setupProfiles } from '../env.mjs';
 import { qualifiesAsWorkspace, readRunSetEntries, runSetDir, workspaceOfInput } from '../workspace.mjs';

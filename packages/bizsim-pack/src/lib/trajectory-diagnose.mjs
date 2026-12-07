@@ -26,8 +26,8 @@ import {
   readSessionHeader,
   resolveSessionLog,
 } from './session-log.ts';
-import { readState } from './state.mjs';
-import { readTraceSummary } from './trace.mjs';
+import { readState } from './state.ts';
+import { readTraceSummary } from './trace.ts';
 import { isRecord } from './value.ts';
 
 const EOCD_SIG = 0x06054b50;

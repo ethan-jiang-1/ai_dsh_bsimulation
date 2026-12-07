@@ -11,7 +11,7 @@ import {
   assertRunSetChild,
   insidePath,
 } from './paths.ts';
-import { nowIso, withLock } from './state.mjs';
+import { nowIso, withLock } from './state.ts';
 import { parseJsonObject } from './read.ts';
 import { isDirectoryPath } from './workspace.ts';
 

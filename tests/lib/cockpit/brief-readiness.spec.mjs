@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.mjs';
+import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { fileURLToPath } from 'node:url';
 import { BP } from '../../helpers/paths.mjs';

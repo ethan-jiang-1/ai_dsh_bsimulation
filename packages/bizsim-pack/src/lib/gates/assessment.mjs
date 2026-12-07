@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { decisionRows } from '../ledger.mjs';
+import { decisionRows } from '../ledger.ts';
 import { caseFiles, readJsonObject } from '../read.ts';
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.ts';
-import { readState } from '../state.mjs';
+import { readState, stateSchemaVersion } from '../state.ts';
 import { assertStructuralClean, parseDocument } from '../document.ts';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
@@ -161,7 +161,7 @@ export function checkAssessment(runDir) {
   } catch (error) {
     errors.push(`state: ${error.message}`);
   }
-  const version = Number.isInteger(state?.run_schema_version) ? state.run_schema_version : 0;
+  const version = stateSchemaVersion(state);
   if (state && version >= 4 && state.basis_digest) {
     const iteration = headerValue(text, 'source_iteration');
     const digest = headerValue(text, 'source_basis_digest');

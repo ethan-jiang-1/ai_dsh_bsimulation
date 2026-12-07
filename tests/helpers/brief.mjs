@@ -7,8 +7,8 @@ import {
   readBrief,
   renderBriefText,
   writeBrief,
-} from '../../packages/bizsim-pack/src/lib/brief.mjs';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+} from '../../packages/bizsim-pack/src/lib/brief.ts';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 
 /** A complete v9 brief; every run type accepts this depth. */
 export function sampleBrief(runDir, overrides = {}) {

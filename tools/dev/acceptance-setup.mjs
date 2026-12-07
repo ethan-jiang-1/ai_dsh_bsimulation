@@ -16,9 +16,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createCase } from '../../packages/bizsim-pack/src/cockpit/new-case.mjs';
-import { deriveCompass } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { deriveCompass } from '../../packages/bizsim-pack/src/lib/navigation.ts';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { readState, mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState, mutateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, writeBasis, writeCandidate, writeFrame, writePanel, writePevLane, writeScenarios, writeAssessment } from '../../tests/helpers/run.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));

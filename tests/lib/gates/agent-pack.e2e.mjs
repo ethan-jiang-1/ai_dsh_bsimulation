@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertAgentPack, checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
-import { readState, mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState, mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, freshRun } from '../../helpers/run.mjs';
 import { compareAgentPack, packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.ts';
 

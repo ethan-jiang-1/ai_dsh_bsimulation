@@ -69,7 +69,7 @@ test('an empty file list is a failure, not a vacuous pass', () => {
 
 test('the product file list excludes the client half from the coverage floor', () => {
   const files = productFiles(ROOT);
-  assert.ok(files.includes('packages/bizsim-pack/src/lib/state.mjs'));
+  assert.ok(files.includes('packages/bizsim-pack/src/lib/state.ts'));
   assert.equal(
     files.some((file) => file.startsWith('packages/bizsim-pack/src/client/')),
     false,
@@ -114,18 +114,18 @@ test('strictFiles check covers all checkedFiles and catches unguarded nullable d
 
 test('strictFiles check catches unguarded nullable dereferences and fails on missing strict targets', () => {
   assert.ok(Array.isArray(STRICT_FILES) && STRICT_FILES.length >= 10, 'STRICT_FILES lists the core boundary modules');
-  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.mjs'));
+  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.ts'));
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.mjs'));
   for (const required of [
     'packages/bizsim-pack/src/client/settings/settings.tsx',
     'packages/bizsim-pack/src/client/process/process.tsx',
     'packages/bizsim-pack/src/client/contract/actions.ts',
-    'packages/bizsim-pack/src/lib/digest.mjs',
+    'packages/bizsim-pack/src/lib/digest.ts',
     'packages/bizsim-pack/src/lib/manual.ts',
-    'packages/bizsim-pack/src/lib/ledger.mjs',
+    'packages/bizsim-pack/src/lib/ledger.ts',
     'packages/bizsim-pack/src/lib/session-log.ts',
     'packages/bizsim-pack/src/lib/calc.ts',
-    'packages/bizsim-pack/src/lib/research.mjs',
+    'packages/bizsim-pack/src/lib/research.ts',
     'packages/bizsim-pack/src/hitl/egress.mjs',
     'packages/bizsim-pack/src/cockpit/cases.mjs',
   ]) {

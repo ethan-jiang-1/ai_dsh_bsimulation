@@ -3,13 +3,13 @@ import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.ts';
 import { panelVerdictClass } from '../lib/gates/panel.mjs';
-import { basisDigest } from '../lib/digest.mjs';
+import { basisDigest } from '../lib/digest.ts';
 import { comparisonSet, iterationNumber, retryExhausted } from '../lib/decisions.ts';
-import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
-import { readState } from '../lib/state.mjs';
-import { readQuestionSafe } from '../lib/navigation.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES, decisionNoteValue, decisionRejection, latestDecision, pendingBlockRequest } from '../lib/ledger.ts';
+import { readState } from '../lib/state.ts';
+import { readQuestionSafe } from '../lib/navigation.ts';
 import { phaseGates } from '../lib/check.mjs';
-import { briefStatus } from '../lib/brief.mjs';
+import { briefStatus } from '../lib/brief.ts';
 import { parseDocument, registerRows, tableRows } from '../lib/document.ts';
 import { validationVerdict } from '../lib/md.ts';
 

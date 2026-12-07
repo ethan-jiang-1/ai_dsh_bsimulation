@@ -9,8 +9,8 @@ import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/coc
 import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
+import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';

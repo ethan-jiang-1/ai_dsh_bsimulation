@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import {
   bsim,

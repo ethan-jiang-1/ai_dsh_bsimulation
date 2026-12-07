@@ -411,7 +411,7 @@ export const MUTANTS = [
   {
     id: 'M42',
     name: 'basisDigest ignores corrupt state.json via stateRes check bypass',
-    file: 'packages/bizsim-pack/src/lib/digest.mjs',
+    file: 'packages/bizsim-pack/src/lib/digest.ts',
     from: `  if (stateRes.status !== 'absent') {`,
     to: `  if (false && stateRes.status !== 'absent') {`,
     suite: 'tests/cli/adversarial-matrix.e2e.mjs',

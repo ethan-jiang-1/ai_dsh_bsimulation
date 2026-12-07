@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts';
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts';
-import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 
 function freshRun(type = 'stress_test') {

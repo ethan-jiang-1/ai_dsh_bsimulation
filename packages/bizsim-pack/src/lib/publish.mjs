@@ -1,13 +1,13 @@
 import path from 'node:path';
-import { appendCheckLog } from './ledger.mjs';
+import { appendCheckLog } from './ledger.ts';
 import { finalFile, readJsonObject } from './read.ts';
 import { RULE } from './document.ts';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { canonicalPath, insidePath } from './paths.ts';
 import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.ts';
 import { describeSessionLookup, findSessionEvent } from './session-log.ts';
-import { mutateState, readState } from './state.mjs';
-import { freezeTraceSummary } from './trace.mjs';
+import { mutateState, readState, stateSchemaVersion } from './state.ts';
+import { freezeTraceSummary } from './trace.ts';
 
 /** @returns {never} */
 function fail(runDir, message) {
@@ -101,7 +101,7 @@ export function publishRun(runDir) {
   if (state.phase !== 'closed') {
     fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`);
   }
-  if (state.run_schema_version >= 10 && state.status !== 'closed_unpublished') {
+  if (stateSchemaVersion(state) >= 10 && state.status !== 'closed_unpublished') {
     fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`);
   }
   let final;

@@ -1,8 +1,12 @@
 import { readJsonObject } from '../read.ts';
-import { readState } from '../state.mjs';
+import { readState } from '../state.ts';
 import { declaredRecordVersion } from './record.mjs';
 
-/** One state read for the gates: `{ state }` or a gate-shaped `{ error }`. */
+/**
+ * One state read for the gates: `{ state }` or a gate-shaped `{ error }`.
+ * @param {string} runDir
+ * @returns {{ state: import('../state.ts').RunState, error?: undefined } | { error: string, state?: undefined }}
+ */
 export function readRunState(runDir) {
   try {
     return { state: readState(runDir) };

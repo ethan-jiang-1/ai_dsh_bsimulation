@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { BP, bsim, writeFrame } from '../helpers/run.mjs';
 
 function freshCase(directory, name, question = 'Should we enter DACH?') {

@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { readBrief, validateBrief } from './brief.mjs';
+import { readBrief, validateBrief } from './brief.ts';
 import { caseFiles, finalFile, readJsonObject } from './read.ts';
 import { parseDocument, unfencedText } from './document.ts';
 import { topHeaderValue } from './md.ts';
-import { readQuestionSafe } from './navigation.mjs';
-import { languageOf, readState } from './state.mjs';
+import { readQuestionSafe } from './navigation.ts';
+import { languageOf, readState } from './state.ts';
 
 const COPY = {
   zh: {

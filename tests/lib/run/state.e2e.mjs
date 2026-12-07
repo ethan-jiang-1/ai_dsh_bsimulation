@@ -16,10 +16,10 @@ import {
   readState,
   validateState,
   withLock,
-} from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+} from '../../../packages/bizsim-pack/src/lib/state.ts';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts';
 import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.mjs';
 import { at } from '../../helpers/paths.mjs';
 
@@ -64,6 +64,7 @@ test('validateState rejects an unknown language and reads an absent one as zh', 
 test('validateState rejects an unknown phase', () => {
   const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'b'.repeat(64) });
   assert.throws(() => validateState({ ...state, phase: 'bogus' }), /invalid phase: bogus/);
+  assert.throws(() => validateState({ ...state, run_type: 'bogus' }), /invalid run_type: bogus/);
 });
 
 test('mutateState increments revision by exactly one', () => {
@@ -219,7 +220,7 @@ test('a parked advance refuses a run that moved while it waited', async () => {
   confirmFrame(runDir);
   assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
   assert.equal(readState(runDir).phase, 'framed');
-  const stateModule = at('packages/bizsim-pack/src/lib/state.mjs');
+  const stateModule = at('packages/bizsim-pack/src/lib/state.ts');
   const helper = path.join(runDir, '..', '..', 'mover.mjs');
   fs.writeFileSync(helper, `import { withLock, mutateState } from ${JSON.stringify(stateModule)};\n`
     + `withLock(${JSON.stringify(runDir)}, () => {\n`

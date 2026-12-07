@@ -15,7 +15,7 @@ import { checkScenario } from './gates/scenario.mjs';
 import { checkSources } from './gates/sources.mjs';
 import { checkStructure } from './gates/structure.mjs';
 import { checkTrace } from './gates/trace.mjs';
-import { RUN_SCHEMA_VERSION } from './state.mjs';
+import { RUN_SCHEMA_VERSION } from './state.ts';
 
 const CHECKS = {
   structure: checkStructure,
@@ -104,6 +104,10 @@ export const PHASE_LOG_GATES = {
  * Gates a run must pass to enter `target`, derived from its run type and the
  * run's contract version. A gate above the version is filtered out; it is not
  * silently passed.
+ * @param {string} runType
+ * @param {string} target
+ * @param {number | null} [version]
+ * @returns {string[]}
  */
 export function phaseGates(runType, target, version = RUN_SCHEMA_VERSION) {
   const row = PHASE_GATES[target];

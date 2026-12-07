@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
-import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
+import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { REGION_START, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
+import { REGION_START, writeBrief } from '../../../packages/bizsim-pack/src/lib/brief.ts';
 import { briefBlock, ensureBrief } from '../brief.mjs';
 
 export const FINAL_SECTIONS = [

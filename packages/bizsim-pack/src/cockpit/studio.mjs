@@ -346,7 +346,11 @@ function readCriteria(runDir, errors) {
   return out;
 }
 
-/** Read-only bounded studio projection (`bizsim-studio/1`); never writes state. */
+/**
+ * Read-only bounded studio projection (`bizsim-studio/1`); never writes state.
+ * @param {string} runDir
+ * @param {import('../lib/state.ts').RunState | null} [_state]
+ */
 export function buildStudioDetail(runDir, _state = null) {
   const errors = [];
   const { basis, numericBasis, unitMap } = readBasis(runDir, errors);

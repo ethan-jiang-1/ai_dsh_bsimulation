@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.ts';
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.ts';
 import { caseFiles } from '../read.ts';
-import { readState } from '../state.mjs';
+import { readState } from '../state.ts';
 
 const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
 
@@ -25,6 +25,10 @@ function hasContent(value) {
   return false;
 }
 
+/**
+ * @param {string} text
+ * @param {string | null} [runId]
+ */
 function checkBrief(text, runId = null) {
   const errors = [];
   const doc = parseDocument(text);
