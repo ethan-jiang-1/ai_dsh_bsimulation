@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.mjs'
+import { SHELL_TOOLS as HOST_SHELL_TOOLS, WRITE_TOOLS as HOST_WRITE_TOOLS } from '../../host/trace-log.ts'
 import { planDigest } from '../digest.ts'
 import { comparisonSet, iterationNumber } from '../decisions.ts'
 import { caseFiles, type CaseFilesHandle } from '../read.ts'

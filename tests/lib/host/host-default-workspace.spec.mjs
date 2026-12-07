@@ -12,7 +12,7 @@ import {
   ensureDefaultBsimWorkspace,
   installDefaultWorkspaceBootstrap,
   resolveDefaultWorkspaceDirName,
-} from '../../../packages/bizsim-pack/src/host/default-workspace.mjs';
+} from '../../../packages/bizsim-pack/src/host/default-workspace.ts';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 
 function makeRegistry(initial = [], { archivedSessionIds = [], withInitializeDefault = true, withSetTitle = false, setTitleError = null } = {}) {

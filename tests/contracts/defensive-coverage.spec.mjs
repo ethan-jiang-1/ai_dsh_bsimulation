@@ -11,15 +11,15 @@ import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.
 import { removeSetup, writeSetup } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
-import { installPresentReceipts } from '../../packages/bizsim-pack/src/host/receipts.mjs';
-import { installSessionLink } from '../../packages/bizsim-pack/src/host/session-link.mjs';
+import { installPresentReceipts } from '../../packages/bizsim-pack/src/host/receipts.ts';
+import { installSessionLink } from '../../packages/bizsim-pack/src/host/session-link.ts';
 import {
   enterSession,
   resolveRunForSession,
   resolveStartupWorkspace,
   retirePriorViewers,
   sessionOwnerOf,
-} from '../../packages/bizsim-pack/src/host/workspace.mjs';
+} from '../../packages/bizsim-pack/src/host/workspace.ts';
 import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/brief-core.ts';
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.ts';
 import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.ts';
@@ -377,7 +377,7 @@ test('host receipts and workspace binding degrade cleanly on broken services and
   const root = tempDir('bsim-def-ws-');
   const { ws, runDir } = makeCase(root, 'ws');
 
-  // host/receipts.mjs listener catch
+  // host/receipts.ts listener catch
   let listener = null;
   const warnings = [];
   installPresentReceipts({
@@ -387,7 +387,7 @@ test('host receipts and workspace binding degrade cleanly on broken services and
   listener({}, { get type() { throw new Error('event getter exploded'); } });
   assert.equal(warnings.length, 1);
 
-  // host/workspace.mjs
+  // host/workspace.ts
   const startup = resolveStartupWorkspace({ record: { workspace: { path: ws } } });
   assert.equal(startup.source, 'setup');
 

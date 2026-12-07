@@ -9,7 +9,7 @@ import {
   askTimeoutDecision,
   shellEgressDecision,
   webEgressDecision,
-} from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+} from '../../packages/bizsim-pack/src/hitl/egress.ts';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts';
 import { freshRun, writeBasis } from '../helpers/run.mjs';
 

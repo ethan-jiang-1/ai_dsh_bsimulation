@@ -7,8 +7,8 @@ import zlib from 'node:zlib';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { installSessionLink } from '../../../packages/bizsim-pack/src/host/session-link.mjs';
-import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { installSessionLink } from '../../../packages/bizsim-pack/src/host/session-link.ts';
+import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.ts';
 import { BP } from '../../helpers/paths.mjs';
 
 const EVENTS = [

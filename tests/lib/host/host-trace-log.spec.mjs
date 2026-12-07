@@ -14,7 +14,7 @@ import {
   installHostLogExporter,
   installRuntimeToolObserver,
   redactLogValue,
-} from '../../../packages/bizsim-pack/src/host/trace-log.mjs';
+} from '../../../packages/bizsim-pack/src/host/trace-log.ts';
 
 function makeTempDir(prefix = 'bizsim-trace-log-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

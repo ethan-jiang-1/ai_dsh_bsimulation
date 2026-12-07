@@ -10,9 +10,9 @@ import {
   resolveConfiguredStartupWorkspace,
   resolveDefaultWorkspaceDirName,
   resolveHostHomeAndProfile,
-} from '../host/default-workspace.mjs';
-import { emitHostTrace } from '../host/trace-log.mjs';
-import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.mjs';
+} from '../host/default-workspace.ts';
+import { emitHostTrace } from '../host/trace-log.ts';
+import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts';
 import { lstatOrNull } from '../lib/case-ops.ts';
 import { readState } from '../lib/state.ts';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';

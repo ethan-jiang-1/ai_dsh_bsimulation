@@ -10,7 +10,7 @@ import {
   inheritCredentials,
   installCredentialInheritance,
   refsSectionNames,
-} from '../../../packages/bizsim-pack/src/host/credentials.mjs';
+} from '../../../packages/bizsim-pack/src/host/credentials.ts';
 
 /**
  * A fresh DSH home is a new environment: an isolated `DSH_HOME`, a validation

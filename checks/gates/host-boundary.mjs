@@ -21,7 +21,7 @@ export function checkHostBoundary(root) {
     // *spawning* the CLI through child_process (no such use today). It also does
     // not see the inverse failure — `src/` re-deriving a judgement that `lib/`
     // already owns — which is why containment has one implementation
-    // (`lib/paths.mjs:insidePath`) and `host/workspace.mjs` imports it.
+    // (`lib/paths.mjs:insidePath`) and `host/workspace.ts` imports it.
     if (path.relative(pack, file).startsWith('src/') && /from\s+['"][^'"]*scripts\/bsim/.test(text)) {
       errors.push(`${path.relative(root, file)} imports the CLI tree from the host half (extract shared helpers into packages/bizsim-pack/src/lib/ instead)`);
     }

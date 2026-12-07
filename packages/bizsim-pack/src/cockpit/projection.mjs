@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { isRunDir } from '../host/workspace.mjs';
+import { isRunDir } from '../host/workspace.ts';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.ts';
 import { panelVerdictClass } from '../lib/gates/panel.ts';
 import { basisDigest } from '../lib/digest.ts';
@@ -478,7 +478,7 @@ function refusal(runDir, errors, state = null) {
   return [];
 }
 
-/** The one renderable-run predicate (re-exported from `host/workspace.mjs`). */
+/** The one renderable-run predicate (re-exported from `host/workspace.ts`). */
 export { isRunDir };
 
 /**

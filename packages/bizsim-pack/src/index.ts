@@ -5,20 +5,20 @@
  * and the headless HITL answerer row. This entry is loaded by the
  * `bizsim-hitl-answerer` row in cordis.patch.yml.
  */
-import { readHeadlessAnswerBatch } from './hitl/answers.mjs'
+import { readHeadlessAnswerBatch } from './hitl/answers.ts'
 import {
   answersWriteDecision,
   askTimeoutDecision,
   shellEgressDecision,
   webEgressDecision,
-} from './hitl/egress.mjs'
+} from './hitl/egress.ts'
 import { registerCockpitRoutes } from './cockpit/routes.mjs'
-import { installCredentialInheritance } from './host/credentials.mjs'
-import { installDefaultWorkspaceBootstrap } from './host/default-workspace.mjs'
-import { installPresentReceipts } from './host/receipts.mjs'
-import { installSessionLink } from './host/session-link.mjs'
-import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.mjs'
-import { effectiveWorkingDirOf, sessionDirectoryOf } from './host/workspace.mjs'
+import { installCredentialInheritance } from './host/credentials.ts'
+import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
+import { installPresentReceipts } from './host/receipts.ts'
+import { installSessionLink } from './host/session-link.ts'
+import { emitHostTrace, installHostLogExporter, installRuntimeToolObserver } from './host/trace-log.ts'
+import { effectiveWorkingDirOf, sessionDirectoryOf } from './host/workspace.ts'
 
 /**
  * Configuration block for host-level trace logging in `bizsim-hitl-answerer`.
@@ -156,8 +156,10 @@ export interface ToolPreExecuteHookPayload {
 export interface HostContext {
   /** Look up an optional service registered on the host Context. */
   readonly get?: (name: string) => unknown
+  /** Optional Cordis logger or callable logger factory exposed on the host Context. */
+  readonly logger?: unknown
   /** Defer plugin initialization until named host services are ready. */
-  readonly inject: (services: readonly string[], callback: (child: HostChildContext) => void) => void
+  readonly inject: (services: readonly string[], callback: (child: HostChildContext) => unknown) => unknown
   /** Register an intercept/event hook on the Cordis Context. */
   readonly on: {
     (
@@ -169,6 +171,18 @@ export interface HostContext {
       event: 'tools/pre-execute',
       listener: (exec: ToolPreExecuteHookPayload, next: () => Promise<unknown>) => Promise<unknown>,
     ): () => void
+    (
+      event: 'session/created',
+      listener: (session: unknown) => void,
+    ): unknown
+    (
+      event: 'session/event',
+      listener: (session: unknown, event: unknown) => void,
+    ): unknown
+    (
+      event: 'tools/result',
+      listener: (exec: unknown, result: unknown) => void,
+    ): unknown
   }
 }
 
@@ -176,6 +190,10 @@ export interface HostContext {
  * Child Cordis Context exposed inside `ctx.inject(['webServer'], ...)`.
  */
 export interface HostChildContext {
+  /** Look up an optional service registered on the child Context. */
+  readonly get?: (name: string) => unknown
+  /** Optional Cordis logger or callable logger factory exposed on the child Context. */
+  readonly logger?: unknown
   /** Register a disposable effect inside the injected scope. */
   readonly effect: (fn: () => (() => void) | void, label?: string) => void
 }
@@ -325,7 +343,7 @@ export function apply(ctx: HostContext, config: BizSimHostConfig = {}): void {
   installSessionLink(ctx)
 
   // Observe finalized tool outcomes on DSH's weakest non-waterfall hook.
-  installRuntimeToolObserver(ctx, (agent: HostAgentLike) => sessionDirectoryOf(ctx, agent))
+  installRuntimeToolObserver(ctx, (agent: unknown) => sessionDirectoryOf(ctx, agent))
 
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {

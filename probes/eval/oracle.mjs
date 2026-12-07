@@ -12,8 +12,8 @@ import {
   isProtectedBashWrite,
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
-} from '../../packages/bizsim-pack/src/host/trace-log.mjs';
-import { readHeadlessAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
+} from '../../packages/bizsim-pack/src/host/trace-log.ts';
+import { readHeadlessAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts';
 
 const DEFAULT_IGNORED_PREFIXES = ['logs/', 'bin/', '.dsh/', '.agents/'];
 const EARLY_PHASES_BEFORE_H2 = new Set(['intake', 'framed', 'basis', 'simulated']);

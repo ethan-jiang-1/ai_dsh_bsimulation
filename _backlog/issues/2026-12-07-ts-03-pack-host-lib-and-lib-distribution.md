@@ -49,7 +49,7 @@ type: Task
 ### 第一阶段 · Change 1：`ts-03b-pack-lib-distribution-cutover`（`1/2`，`class: protected`，发布切点与双模入口先落地）
 
 1. **入口迁 `.ts`、下沉 `sessionDirectoryOf` 与双模 `cli.mjs`**：
-   - 将原 `index.js` 迁为 `packages/bizsim-pack/src/index.ts`（严格可擦除，遵守 `R-008` 零 `export default`），将 `sessionDirectoryOf` 下沉至 `packages/bizsim-pack/src/host/workspace.mjs`，清零 `checks/quality/plugin-entry-exports.baseline.json`；
+   - 将原 `index.js` 迁为 `packages/bizsim-pack/src/index.ts`（严格可擦除，遵守 `R-008` 零 `export default`），将 `sessionDirectoryOf` 下沉至 `packages/bizsim-pack/src/host/workspace.ts`，清零 `checks/quality/plugin-entry-exports.baseline.json`；
    - 让 `packRoot()` 在 `packages/bizsim-pack/src/lib/paths.ts` 向上探测 `package.json`（不依赖 `../..` 相对深度），使 `lib/index.js` 与 `lib/bsim-cli.js` 打包后仍可精确定位 `packRoot()`；
    - 将 CLI 命令表拆入 `packages/bizsim-pack/scripts/bsim/cli-main.ts`，把 `packages/bizsim-pack/scripts/bsim/cli.mjs` 缩为双模转发薄壳（`node_modules/` 安装态或 `BSIM_CLI_FORCE_LIB=1` 或缺少源码时加载 `lib/bsim-cli.js`，源码检出态加载 `scripts/bsim/cli-main.ts` 以保留实时覆盖率与变异测试；`--which` 始终输出 `scripts/bsim/cli.mjs`）。
 2. **建成 `tsc -b` + `tsdown` 两段式构建与撤出生成物入库**：

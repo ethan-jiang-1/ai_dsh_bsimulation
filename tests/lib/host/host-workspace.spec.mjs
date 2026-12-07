@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { enterSession, isRunDir, resolveRunForSession, resolveSessionRun, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { enterSession, isRunDir, resolveRunForSession, resolveSessionRun, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.ts';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
@@ -63,7 +63,7 @@ test('an explicit binding wins and a missing binding directory is reported', () 
 });
 
 test('enterSession refuses a run owned by another session', async () => {
-  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.ts');
   const ws = tmp();
   const owned = run(ws, 'case-owned');
   fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
@@ -76,7 +76,7 @@ test('enterSession refuses a run owned by another session', async () => {
 });
 
 test('enterSession view mode points at a foreign-owned run without taking it', async () => {
-  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.ts');
   const ws = tmp();
   const owned = run(ws, 'case-owned');
   fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
@@ -189,7 +189,7 @@ test('enterSession bind never retires candidates', async () => {
 });
 
 test('enterSession refuses an unreadable owner state before it changes the directory', async () => {
-  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.ts');
   const ws = tmp();
   const broken = run(ws, 'case-broken');
   fs.writeFileSync(path.join(broken, 'state.json'), '{not json');
@@ -204,7 +204,7 @@ test('enterSession refuses an unreadable owner state before it changes the direc
 });
 
 test('enterSession binds a contained run and reports every refusal', async () => {
-  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.ts');
   const ws = tmp();
   const a = run(ws, 'case-a');
   const outside = tmp();

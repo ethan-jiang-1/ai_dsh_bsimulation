@@ -38,7 +38,7 @@ export const CASE_IO_KERNEL_FILES = new Set([
 
 /** Domain 2: DSH home, deployment, host credentials, and session-log access. */
 export const DSH_HOME_DEPLOY_FILES = new Set([
-  'packages/bizsim-pack/src/host/credentials.mjs',
+  'packages/bizsim-pack/src/host/credentials.ts',
   'packages/bizsim-pack/src/lib/session-log.ts',
   'packages/bizsim-pack/src/lib/setup-record.ts',
   'packages/bizsim-pack/scripts/bsim/cli.mjs',

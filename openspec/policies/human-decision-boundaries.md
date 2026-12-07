@@ -29,7 +29,7 @@ must record it.
 ## Shell regex guardrails vs OS boundaries
 
 All existing `tools/pre-execute` fences (`answersWriteDecision`, `shellEgressDecision`,
-and protected-path checks under `packages/bizsim-pack/src/hitl/` and `src/host/trace-log.mjs`)
+and protected-path checks under `packages/bizsim-pack/src/hitl/` and `src/host/trace-log.ts`)
 remain mandatory (`R-023`), but their threat model is explicitly split into two classes:
 
 - **Deterministic tool-call boundary**: intercepting structured file-write tools (`write`,

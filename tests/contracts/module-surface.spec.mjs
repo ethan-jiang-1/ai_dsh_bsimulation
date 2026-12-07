@@ -6,7 +6,7 @@ import * as init from '../../packages/bizsim-pack/src/lib/init.ts';
 import * as ledger from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import * as trace from '../../packages/bizsim-pack/src/lib/trace.ts';
 import * as publish from '../../packages/bizsim-pack/src/lib/publish.ts';
-import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
+import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.ts';
 
 // A flat module surface is a navigation cost: every extra export is a name a
 // reader must rule out. These lists are the public API; adding one is a

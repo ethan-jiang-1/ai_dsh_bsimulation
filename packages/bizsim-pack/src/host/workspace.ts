@@ -1,0 +1,666 @@
+import path from 'node:path'
+import { canonicalPath } from '../lib/paths.ts'
+import { caseFiles, isRenderableRun } from '../lib/read.ts'
+import { errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
+import { readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+import { hostService, type HostLoggerContext } from './trace-log.ts'
+
+/** The renderable-run predicate shared with the cockpit (`lib/read.ts`). */
+export const isRunDir = isRenderableRun
+
+export interface StartupWorkspaceResult {
+  readonly workspace: string | null
+  readonly source: 'env' | 'setup' | null
+}
+
+export interface ResolveRunResult {
+  readonly run?: string | undefined
+  readonly source?: 'binding' | 'owner' | 'single' | undefined
+  readonly error?: string | undefined
+  readonly runs?: readonly string[] | undefined
+}
+
+export interface RetirePriorViewersOptions {
+  readonly workspace?: string | undefined
+  readonly keep?: string | null | undefined
+  readonly candidates?: readonly unknown[] | undefined
+  readonly activeSessions?: readonly unknown[] | undefined
+}
+
+export interface EnterSessionOptions {
+  readonly sessionId?: string | undefined
+  readonly run?: string | undefined
+  readonly mode?: string | undefined
+  readonly candidates?: readonly unknown[] | undefined
+  readonly activeSessions?: readonly unknown[] | undefined
+  readonly workspace?: string | undefined
+}
+
+export interface EnterSessionResult {
+  readonly run?: unknown
+  readonly retired?: readonly string[] | undefined
+  readonly reset?: string | undefined
+  readonly error?: string | undefined
+}
+
+export type HostWorkspaceContext = HostLoggerContext
+
+interface WorkingDirectoryService {
+  readonly get?: ((session: unknown) => unknown) | undefined
+  readonly set?: ((agent: unknown, target: string) => unknown) | undefined
+}
+
+interface WorkspaceRegistryService {
+  readonly list?: (() => unknown) | undefined
+  readonly archiveSession?: ((id: string) => unknown) | undefined
+}
+
+interface SessionQueryService {
+  readonly observeSession?: ((id: string, opts: { readonly signal: AbortSignal }) => Promise<unknown>) | undefined
+}
+
+interface AgentsService {
+  readonly get?: ((id: string) => unknown) | undefined
+}
+
+const ENTER_MODES: readonly string[] = ['bind', 'view', 'retire', 'reset']
+
+/** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
+function runsIn(workspace: unknown): string[] {
+  if (typeof workspace !== 'string' || workspace.trim() === '') return []
+  try {
+    const root = runSetDir(workspace)
+    return readRunSetEntries(root)
+      .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
+      .map(entry => path.join(root, entry.name))
+      .filter(dir => isRunDir(dir))
+  } catch (error) {
+    const code = errorCodeOf(error) ?? ''
+    if (code === 'symlink-runs' || code === 'runs-not-directory'
+      || ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG'].includes(code)) {
+      return []
+    }
+    throw error
+  }
+}
+
+/**
+ * The workspace the product should open for a new client: the explicit
+ * environment value, then the selected setup record. It never writes and never
+ * creates a directory; a missing path is returned as-is so the client can ask
+ * the user to re-select instead of silently falling back.
+ */
+export function resolveStartupWorkspace({
+  env = null,
+  record = null,
+}: {
+  readonly env?: string | null | undefined
+  readonly record?: unknown
+} = {}): StartupWorkspaceResult {
+  if (typeof env === 'string' && env.trim() !== '') {
+    return { workspace: path.resolve(env), source: 'env' }
+  }
+  const ws = isRecord(record) && isRecord(record.workspace) ? record.workspace.path : null
+  if (typeof ws === 'string' && ws.trim() !== '') {
+    return { workspace: path.resolve(ws), source: 'setup' }
+  }
+  return { workspace: null, source: null }
+}
+
+/**
+ * Which run a session belongs to. Order: an explicit binding, then the
+ * effective working directory when it is a run, then the single run in the
+ * session's project workspace. A session whose header cwd is a run is a
+ * legacy session and is rejected: the new model always puts the project in the
+ * header and the run in the working directory.
+ */
+export function resolveRunForSession(
+  session: unknown,
+  {
+    workingDirectory = null,
+    bound = null,
+    allowSingle = true,
+  }: {
+    readonly workingDirectory?: unknown
+    readonly bound?: string | null | undefined
+    readonly allowSingle?: boolean | undefined
+  } = {},
+): ResolveRunResult {
+  if (typeof bound === 'string' && bound !== '') {
+    return isRunDir(bound) ? { run: bound, source: 'binding' } : { error: `bound run ${bound} is gone`, runs: [] }
+  }
+  const sessionRec = isRecord(session) ? session : null
+  const header = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+  const workspace = header?.cwd
+  if (typeof workspace !== 'string' || workspace.trim() === '') {
+    return { error: 'session has no project workspace', runs: [] }
+  }
+  if (isRunDir(workspace)) {
+    return {
+      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+      runs: [],
+    }
+  }
+  let effective: unknown = null
+  const wdService = isRecord(workingDirectory) ? (workingDirectory as WorkingDirectoryService) : null
+  try {
+    effective = typeof wdService?.get === 'function' ? wdService.get(session) : null
+  } catch {
+    effective = null
+  }
+  if (typeof effective === 'string' && isRunDir(effective)) {
+    return { run: effective, source: 'binding' }
+  }
+  const runs = runsIn(workspace)
+  const sessionId = header?.id ?? sessionRec?.id ?? null
+  if (typeof sessionId === 'string' && sessionId !== '') {
+    for (const candidate of runs) {
+      try {
+        if (sessionOwnerOf(candidate) === sessionId) return { run: candidate, source: 'owner' }
+      } catch {
+        // An unreadable sibling bundle cannot match ownership; keep scanning.
+      }
+    }
+  }
+  if (!allowSingle) {
+    return { error: 'no run bound to this session', runs }
+  }
+  const singleRun = runs.length === 1 ? runs[0] : undefined
+  if (singleRun !== undefined) {
+    let owner: string | null = null
+    try {
+      owner = sessionOwnerOf(singleRun)
+    } catch {
+      return { error: 'single run state is unreadable; bind explicitly after inspection', runs }
+    }
+    if (owner && owner !== sessionId) {
+      return { error: 'single run is bound to another session; bind one with /bizsim/session/enter', runs }
+    }
+    return { run: singleRun, source: 'single' }
+  }
+  if (runs.length > 1) {
+    return { error: 'multiple runs in this workspace; bind one with /bizsim/session/enter', runs }
+  }
+  return { error: 'no run bundle in this workspace', runs: [] }
+}
+
+/**
+ * True when `run` is strictly below `<workspace>/runs/`.
+ *
+ * This used to resolve both sides without touching the filesystem, which made it
+ * disagree with `lib/paths.ts:insidePath` in two ways that matter: a symlinked
+ * run that actually lived outside the workspace passed the check, and a workspace
+ * reached through a symlink failed it. Containment has one implementation; this
+ * adds only the domain rule that the run set itself is not a run.
+ */
+function runInsideWorkspace(run: string, workspace: string): boolean {
+  let root: string
+  try {
+    root = runSetDir(workspace)
+  } catch (error) {
+    const code = errorCodeOf(error) ?? ''
+    if (code === 'symlink-runs' || code === 'runs-not-directory' || code === 'ENOENT') return false
+    throw error
+  }
+  const canonicalRoot = canonicalOrNull(root)
+  const canonicalRun = canonicalOrNull(run)
+  if (!canonicalRoot || !canonicalRun || canonicalRoot === canonicalRun) return false
+  const rel = path.relative(canonicalRoot, canonicalRun)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false
+  if (rel.includes(path.sep) || rel.includes('/')) return false
+  if (rel.startsWith('.') || rel.startsWith('_')) return false
+  return true
+}
+
+/**
+ * The existing driver recorded in a run bundle, or null when none.
+ * Unreadable/corrupt state throws: a caller must not read a broken bundle as
+ * unowned and hand it to a new session.
+ */
+export function sessionOwnerOf(run: string): string | null {
+  const file = path.join(run, 'state.json')
+  let state: unknown
+  try {
+    state = JSON.parse(caseFiles(run).read('state.json'))
+  } catch (error) {
+    throw new Error(`cannot read ${file}: ${errorMessageOf(error)}`)
+  }
+  if (!isRecord(state)) {
+    throw new Error(`cannot read ${file}: expected a state object`)
+  }
+  return typeof state.session_id === 'string' && state.session_id !== '' ? state.session_id : null
+}
+
+/** Bound the read-only retirement work one enter request can request. */
+const MAX_VIEW_CANDIDATES = 200
+/** One candidate read must not stall the read-only open. */
+const RETIRE_READ_TIMEOUT_MS = 500
+/** Total retirement budget; the view binds even when candidates remain. */
+const RETIRE_BUDGET_MS = 2000
+
+/** Canonical absolute path, or null when the value is not a usable path. */
+function canonicalOrNull(value: unknown): string | null {
+  try {
+    return typeof value === 'string' && value !== '' ? canonicalPath(value) : null
+  } catch (error) {
+    const isGrammar = error instanceof Error && error.name === 'GrammarError'
+    if (isGrammar || ['ENOENT', 'ENOTDIR', 'ELOOP', 'ENAMETOOLONG', 'EACCES', 'EPERM'].includes(errorCodeOf(error) ?? '')) {
+      return null
+    }
+    throw error
+  }
+}
+
+function isUserMessageEvent(event: unknown): boolean {
+  if (!isRecord(event) || event.type !== 'user/message') return false
+  const data = isRecord(event.data) ? event.data : null
+  const src = data && isRecord(data.source) ? data.source : null
+  return src?.kind === 'user'
+}
+
+/**
+ * Retire blank workspace members that only carry a read-only binding to a run.
+ *
+ * DSH's blank reuse selects a workspace member by `blank && header.cwd ===
+ * workspace`; it never turns `blank` off, so a viewer created by the old
+ * Cases flow would be reused forever. The client names the members it believes
+ * are blank; this host side re-reads each candidate's log and archives only one
+ * that is still blank and still carries a view binding under this workspace's
+ * run set. The bound run's owner (a new-case draft), a session with a turn or a
+ * user message, and any session outside the run set stay untouched. The cleanup
+ * covers every run in the workspace, not only the case being opened, because
+ * DSH's reuse predicate ignores the effective directory.
+ */
+export async function retirePriorViewers(
+  ctx: HostWorkspaceContext | null | undefined,
+  { workspace, keep = null, candidates = [], activeSessions = [] }: RetirePriorViewersOptions = {},
+): Promise<string[]> {
+  const activeSet = new Set(activeSessions.filter((id): id is string => typeof id === 'string' && id !== ''))
+  const ids = [...new Set(candidates.filter((id): id is string => typeof id === 'string' && id !== '' && id !== keep && !activeSet.has(id)))]
+    .slice(0, MAX_VIEW_CANDIDATES)
+  if (ids.length === 0) return []
+  const workspacePath = canonicalOrNull(workspace)
+  if (!workspacePath) return []
+  const rawRegistry = hostService(ctx, 'workspaceRegistry')
+  const registry = isRecord(rawRegistry) ? (rawRegistry as WorkspaceRegistryService) : null
+  if (!registry || typeof registry.list !== 'function' || typeof registry.archiveSession !== 'function') return []
+  let entity: Record<string, unknown> | null = null
+  try {
+    const listed = registry.list()
+    const items: unknown[] = Array.isArray(listed) ? listed : []
+    const matched = items.find(item => isRecord(item) && canonicalOrNull(item.path) === workspacePath)
+    entity = isRecord(matched) ? matched : null
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: best-effort viewer retirement degrades cleanly when registry query fails
+    return []
+  }
+  if (!entity || !Array.isArray(entity.sessionIds)) return []
+  const sessionIdSet = new Set(entity.sessionIds as unknown[])
+  const rawQuery = hostService(ctx, 'sessionQuery')
+  const query = isRecord(rawQuery) ? (rawQuery as SessionQueryService) : null
+  if (!query || typeof query.observeSession !== 'function') return []
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const retired: string[] = []
+  const deadline = Date.now() + RETIRE_BUDGET_MS
+  for (const id of ids) {
+    if (Date.now() >= deadline) break
+    if (!sessionIdSet.has(id)) continue
+    const liveAgent = typeof agents?.get === 'function' ? agents.get(id) : null
+    if (isRecord(liveAgent) && liveAgent.status === 'running') continue
+    let observed: unknown
+    try {
+      observed = await query.observeSession(id, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) })
+    } catch {
+      continue
+    }
+    try {
+      const obsRec = isRecord(observed) ? observed : null
+      const header = obsRec && isRecord(obsRec.header) ? obsRec.header : (obsRec && isRecord(obsRec.session) ? obsRec.session : null)
+      if (!header || canonicalOrNull(header.cwd) !== workspacePath) continue
+      const events: unknown[] = obsRec && Array.isArray(obsRec.events) ? obsRec.events : []
+      if (events.some(event => isRecord(event) && event.type === 'turn/start')) continue
+      if (events.some(event => isUserMessageEvent(event))) continue
+      const bound = canonicalOrNull(lastWorkingDirectoryChange(events))
+      if (!bound || !isRunDir(bound) || !runInsideWorkspace(bound, workspacePath)) continue
+      let owner: string | null
+      try {
+        owner = sessionOwnerOf(bound)
+      } catch {
+        continue
+      }
+      if (owner === id) continue
+      try {
+        await registry.archiveSession(id)
+        clearHostViewSession(ctx, id)
+        retired.push(id)
+      } catch {
+        // Best-effort: a failed archive must not make the read-only view fail.
+      }
+    } finally {
+      disposeObserved(observed)
+    }
+  }
+  return retired
+}
+
+const hostViewSessionsByCtx = new WeakMap<object, Set<string>>()
+const fallbackViewSessions = new Set<string>()
+
+function viewSessionSetFor(ctx: unknown): Set<string> {
+  if (ctx && typeof ctx === 'object') {
+    let set = hostViewSessionsByCtx.get(ctx)
+    if (!set) {
+      set = new Set()
+      hostViewSessionsByCtx.set(ctx, set)
+    }
+    return set
+  }
+  return fallbackViewSessions
+}
+
+/** Record a session as a read-only viewer in host memory so session-link never claims ownership. */
+export function markHostViewSession(ctx: unknown, sessionId: unknown): void {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  viewSessionSetFor(ctx).add(sessionId)
+}
+
+/** Clear read-only viewer status once a session binds, resets, or retires. */
+export function clearHostViewSession(ctx: unknown, sessionId: unknown): void {
+  if (typeof sessionId !== 'string' || sessionId === '') return
+  if (ctx && typeof ctx === 'object') {
+    hostViewSessionsByCtx.get(ctx)?.delete(sessionId)
+    return
+  }
+  fallbackViewSessions.delete(sessionId)
+}
+
+/** True when the host opened this session in read-only view mode on the given Context. */
+export function isHostViewSession(ctx: unknown, sessionId: unknown): boolean {
+  if (typeof sessionId !== 'string' || sessionId === '') return false
+  if (ctx && typeof ctx === 'object') return hostViewSessionsByCtx.get(ctx)?.has(sessionId) ?? false
+  return fallbackViewSessions.has(sessionId)
+}
+
+function lastWorkingDirectoryChange(events: readonly unknown[]): unknown {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]
+    if (isRecord(event) && event.type === 'working-directory/change') {
+      return isRecord(event.data) ? event.data.cwd : null
+    }
+  }
+  return null
+}
+
+function findPersistedBinding(observed: unknown, workspace: unknown): string | null {
+  const obsRec = isRecord(observed) ? observed : null
+  const events: unknown[] = obsRec && Array.isArray(obsRec.events) ? obsRec.events : []
+  const changeCwd = lastWorkingDirectoryChange(events)
+  const projections = obsRec && isRecord(obsRec.projections) && isRecord(obsRec.projections.values) ? obsRec.projections.values : null
+  const projValues = obsRec && isRecord(obsRec.projectionValues) ? obsRec.projectionValues : null
+  const raw = changeCwd ?? projections?.workingDirectory ?? projValues?.workingDirectory ?? null
+  const target = canonicalOrNull(raw)
+  if (!target || target === canonicalOrNull(workspace) || typeof raw !== 'string') return null
+  return path.resolve(raw)
+}
+
+function hasDisposeMethod(value: unknown): value is { readonly [Symbol.dispose]: () => void } {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, Symbol.dispose) === 'function'
+}
+
+function disposeObserved(observed: unknown): void {
+  try {
+    if (hasDisposeMethod(observed)) observed[Symbol.dispose]()
+  } catch {
+    // A lease that already closed is still a finished read.
+  }
+}
+
+async function observeSessionSafely(ctx: HostWorkspaceContext | null | undefined, sessionId: string): Promise<unknown> {
+  const rawQuery = hostService(ctx, 'sessionQuery')
+  const query = isRecord(rawQuery) ? (rawQuery as SessionQueryService) : null
+  if (!query || typeof query.observeSession !== 'function') return null
+  try {
+    return (await query.observeSession(sessionId, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) })) ?? null
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: best-effort persisted observation returns null when absent or timed out
+    return null
+  }
+}
+
+function validateEnterTarget(
+  workspace: unknown,
+  run: string,
+  mode: string,
+  sessionId: string,
+): { readonly error: string; readonly owner?: undefined } | { readonly owner: string | null; readonly error?: undefined } {
+  if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' }
+  if (isRunDir(workspace)) {
+    return {
+      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+    }
+  }
+  if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` }
+  if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` }
+  let owner: string | null
+  try {
+    owner = sessionOwnerOf(run)
+  } catch (error) {
+    return { error: errorMessageOf(error) }
+  }
+  if (mode === 'bind' && owner && owner !== sessionId) {
+    return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` }
+  }
+  return { owner }
+}
+
+/**
+ * Resolve the run a session belongs to, supporting dormant persisted sessions
+ * after host restarts (when `agents.get(sessionId)` is empty) via `sessionQuery`.
+ */
+export async function resolveSessionRun(
+  ctx: HostWorkspaceContext | null | undefined,
+  sessionId: unknown,
+  { allowSingle = false }: { readonly allowSingle?: boolean } = {},
+): Promise<ResolveRunResult | null> {
+  if (typeof sessionId !== 'string' || sessionId === '') return null
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+  if (isRecord(agent)) {
+    return resolveRunForSession(agent.session, { workingDirectory: hostService(ctx, 'workingDirectory'), allowSingle })
+  }
+  const observed = await observeSessionSafely(ctx, sessionId)
+  if (!observed) return null
+  try {
+    const obsRec = isRecord(observed) ? observed : null
+    const header = obsRec?.header ?? obsRec?.session ?? null
+    if (!header || !isRecord(header)) return null
+    const bound = findPersistedBinding(observed, header.cwd)
+    return resolveRunForSession({ id: sessionId, header }, { bound, allowSingle })
+  } finally {
+    disposeObserved(observed)
+  }
+}
+
+async function retireWorkspaceMode(
+  ctx: HostWorkspaceContext | null | undefined,
+  requestedWorkspace: unknown,
+  candidates: readonly unknown[],
+  activeSessions: readonly unknown[],
+): Promise<EnterSessionResult> {
+  if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') {
+    return { error: 'workspace is required for mode=retire' }
+  }
+  if (!path.isAbsolute(requestedWorkspace.trim())) {
+    return { error: 'workspace must be an absolute path for mode=retire' }
+  }
+  const retired = await retireViewersBestEffort(ctx, requestedWorkspace.trim(), null, candidates, activeSessions)
+  return { run: null, retired }
+}
+
+async function resetSessionWorkspace(
+  ctx: HostWorkspaceContext | null | undefined,
+  sessionId: string,
+  requestedWorkspace: unknown,
+): Promise<EnterSessionResult> {
+  clearHostViewSession(ctx, sessionId)
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+  const agentRec = isRecord(agent) ? agent : null
+  const sessionRec = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+  const rawWs = headerRec?.cwd ?? (typeof requestedWorkspace === 'string' && requestedWorkspace.trim() !== ''
+    ? requestedWorkspace.trim()
+    : null)
+  const workspace = canonicalOrNull(rawWs)
+  if (!workspace || isRunDir(workspace)) return { error: 'workspace is required for mode=reset and must not be a run directory' }
+  const rawService = hostService(ctx, 'workingDirectory')
+  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  if (agent && service && typeof service.set === 'function') {
+    try {
+      await service.set(agent, workspace)
+    } catch (error) {
+      return { error: `could not reset workingDirectory to ${workspace}: ${errorMessageOf(error)}` }
+    }
+  }
+  return { run: null, reset: workspace }
+}
+
+async function retireViewersBestEffort(
+  ctx: HostWorkspaceContext | null | undefined,
+  workspace: unknown,
+  keep: string | null,
+  candidates: readonly unknown[],
+  activeSessions: readonly unknown[],
+): Promise<string[]> {
+  try {
+    return await retirePriorViewers(ctx, {
+      workspace: typeof workspace === 'string' ? workspace : undefined,
+      keep,
+      candidates,
+      activeSessions,
+    })
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: best-effort viewer retirement returns empty list cleanly
+    return []
+  }
+}
+
+/**
+ * Reset, bind, or view-bind one live session's working directory cleanly, or retire
+ * run-bound viewer candidates in a workspace. Returns `{ run, retired }` or
+ * `{ run: null, reset }` or `{ error }`; it never throws, because a binding
+ * failure must leave the session usable.
+ */
+export async function enterSession(
+  ctx: HostWorkspaceContext | null | undefined,
+  { sessionId, run, mode = 'bind', candidates = [], activeSessions = [], workspace: requestedWorkspace }: EnterSessionOptions = {},
+): Promise<EnterSessionResult> {
+  if (!ENTER_MODES.includes(mode)) return { error: `mode must be bind|view|retire|reset (got ${mode})` }
+  if (mode === 'retire') return retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSessions)
+  if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' }
+  if (mode === 'reset') return resetSessionWorkspace(ctx, sessionId, requestedWorkspace)
+  if (typeof run !== 'string' || run === '') return { error: 'run is required' }
+  const rawAgents = hostService(ctx, 'agents')
+  const agents = isRecord(rawAgents) ? (rawAgents as AgentsService) : null
+  const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+  if (!isRecord(agent)) {
+    const observed = await observeSessionSafely(ctx, sessionId)
+    if (!observed) return { error: `session ${sessionId} has no live agent` }
+    try {
+      const obsRec = isRecord(observed) ? observed : null
+      const obsSession = obsRec && isRecord(obsRec.session) ? obsRec.session : null
+      const header = obsRec && isRecord(obsRec.header)
+        ? obsRec.header
+        : (obsSession && isRecord(obsSession.header) ? obsSession.header : null)
+      const workspace = header?.cwd ?? null
+      const check = validateEnterTarget(workspace, run, mode, sessionId)
+      if (check.error !== undefined) return { error: check.error }
+      const persistedBound = findPersistedBinding(observed, workspace)
+      const persistedCanon = canonicalOrNull(persistedBound)
+      const targetCanon = canonicalOrNull(run)
+      const alreadyBound = persistedCanon === targetCanon
+        || (persistedCanon === null && mode === 'bind' && check.owner === sessionId)
+      if (!alreadyBound) return { error: `session ${sessionId} has no live agent` }
+      const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
+      return { run: persistedBound ?? run, retired }
+    } finally {
+      disposeObserved(observed)
+    }
+  }
+  const sessionRec = isRecord(agent.session) ? agent.session : null
+  const headerRec = sessionRec && isRecord(sessionRec.header) ? sessionRec.header : null
+  const workspace = headerRec?.cwd ?? null
+  const check = validateEnterTarget(workspace, run, mode, sessionId)
+  if (check.error !== undefined) return { error: check.error }
+  const rawService = hostService(ctx, 'workingDirectory')
+  const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+  if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' }
+  const wasView = isHostViewSession(ctx, sessionId)
+  if (mode === 'view') markHostViewSession(ctx, sessionId)
+  else clearHostViewSession(ctx, sessionId)
+  let bound: unknown
+  try {
+    bound = await service.set(agent, run)
+  } catch (error) {
+    if (mode === 'view' && !wasView) clearHostViewSession(ctx, sessionId)
+    return { error: `could not bind ${run}: ${errorMessageOf(error)}` }
+  }
+  const retired = mode === 'view' ? await retireViewersBestEffort(ctx, workspace, sessionId, candidates, activeSessions) : []
+  return { run: bound, retired }
+}
+
+/**
+ * The effective directory for host-side tool lookups.
+ *
+ * DSH owns the current directory in `workingDirectory`; the session header is
+ * only the immutable original project. Falls back to `session.header.cwd` when
+ * the optional `workingDirectory` service is missing or throws.
+ */
+export function effectiveWorkingDirOf(ctx: HostWorkspaceContext | null | undefined, agent: unknown): string | null {
+  const agentRec = isRecord(agent) ? agent : null
+  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  if (!session) return null
+  try {
+    const rawService = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
+    const service = isRecord(rawService) ? (rawService as WorkingDirectoryService) : null
+    const fromService = service && typeof service.get === 'function' ? service.get(session) : null
+    if (typeof fromService === 'string' && fromService.trim() !== '') return fromService
+  } catch {
+    // Fall through to header.cwd when optional workingDirectory service throws.
+  }
+  const header = isRecord(session.header) ? session.header : null
+  return header && typeof header.cwd === 'string' && header.cwd.trim() !== ''
+    ? header.cwd
+    : null
+}
+
+/**
+ * Resolve the active BizSim run directory for a live agent session.
+ * Uses DSH's `workingDirectory` service first when it names a run directory,
+ * then falls back to `resolveRunForSession` (ownership/single-run).
+ */
+export function sessionDirectoryOf(ctx: HostWorkspaceContext | null | undefined, agent: unknown): string | null {
+  const agentRec = isRecord(agent) ? agent : null
+  const session = agentRec && isRecord(agentRec.session) ? agentRec.session : null
+  if (!session) return null
+  let service: WorkingDirectoryService | null = null
+  let fromService: unknown = null
+  try {
+    const rawService = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
+    service = isRecord(rawService) ? rawService : null
+    fromService = service && typeof service.get === 'function' ? service.get(session) : null
+  } catch {
+    // Fall through cleanly if the optional service throws.
+  }
+  if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
+    return fromService
+  }
+  try {
+    const resolved = resolveRunForSession(session, { workingDirectory: service })
+    if (typeof resolved.run === 'string') return resolved.run
+  } catch { /* no run: the host consumer must not treat the project as a run */ }
+  return null
+}

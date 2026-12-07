@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../packages/bizsim-pack/src/index.ts';
-import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
-import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.ts';
+import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 function runDir() {

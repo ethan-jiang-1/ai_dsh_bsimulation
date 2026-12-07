@@ -25,7 +25,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 | `B1` 运行时角色与技能 (`packages/bizsim-pack/presets/`) | B | 16 | 721 | 42.7 | 0 / 0 | `packages/bizsim-pack/presets/lead/preset.patch.yml` (101L / 5,855 B 磁盘) |
 | `B2` 案件脚手架与手册 (`packages/bizsim-pack/scaffold/`) | B | 44 | 1,391 | 51.3 | 0 / 0 | 行数最大 `COMMUNICATION.md` (204L / 7.6 KiB)；字节最大 `OPERATIONS.md` (199L / 10.6 KiB) |
 | `C1` 客户端源码 (`packages/bizsim-pack/src/client/`，时点快照 39 `.mjs` + `README.md`) | A | 40 | 10,280 | 512.0 | 20 / 0 | 原 `helpers.mjs` (**446L** / 19.5 KiB) |
-| `C2` 宿主扩展 (`packages/bizsim-pack/src/host/`) | A | 6 | 1,886 | 78.1 | 3 / 0 | `packages/bizsim-pack/src/host/workspace.mjs` (484L / 19.9 KiB) |
+| `C2` 宿主扩展 (`packages/bizsim-pack/src/host/`) | A | 6 | 1,886 | 78.1 | 3 / 0 | `packages/bizsim-pack/src/host/workspace.ts` (484L / 19.9 KiB) |
 | `C4` 包内核心库/驾驶舱/HITL (`packages/bizsim-pack/src/`) | A | 71 | 18,579 | 725.0 | 22 / 12 | `packages/bizsim-pack/src/lib/ingest-pdf.ts` (972L / 32.9 KiB) |
 | `C5` 包 CLI 与元文件 (`packages/bizsim-pack/scripts/bsim/` 等) | A/B | 32 | 4,129 | 172.4 | 3 / 0 | `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (457L / 19.3 KiB) |
 | `D1` 门禁层 (`checks/`) | A | 66 | 13,064 | 518.7 | 14 / 5 | `checks/gates/openspec.mjs` (1,912L / 83.0 KiB / 51 函数) |

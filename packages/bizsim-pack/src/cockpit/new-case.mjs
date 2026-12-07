@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { initRun } from '../lib/init.ts';
 import { resolveDeliveryLanguage } from '../lib/run-settings.ts';
-import { isDshDefaultWorkspace } from '../host/default-workspace.mjs';
+import { isDshDefaultWorkspace } from '../host/default-workspace.ts';
 import { assertWorkspace } from '../lib/workspace.ts';
 import { packRoot } from '../lib/paths.ts';
 import { readState } from '../lib/state.ts';

@@ -13,7 +13,7 @@ import {
   isSourceTreeFishing,
   PROTECTED_ARTIFACT_RE,
   WRITE_TOOLS,
-} from '../host/trace-log.mjs'
+} from '../host/trace-log.ts'
 import { GrammarError, parseDocument, tableRows } from './document.ts'
 import { packRoot } from './paths.ts'
 import { caseFiles } from './read.ts'

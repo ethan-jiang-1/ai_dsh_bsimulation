@@ -126,7 +126,7 @@ test('strictFiles check catches unguarded nullable dereferences and fails on mis
     'packages/bizsim-pack/src/lib/session-log.ts',
     'packages/bizsim-pack/src/lib/calc.ts',
     'packages/bizsim-pack/src/lib/research.ts',
-    'packages/bizsim-pack/src/hitl/egress.mjs',
+    'packages/bizsim-pack/src/hitl/egress.ts',
     'packages/bizsim-pack/src/cockpit/cases.mjs',
   ]) {
     assert.ok(STRICT_FILES.includes(required), `STRICT_FILES must include ${required}`);

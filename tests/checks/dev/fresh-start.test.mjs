@@ -188,7 +188,7 @@ test('dev env.sh unsets BSIM_HOME and host home resolution avoids cross-home spl
   }
 
   // Host home resolution: when DSH_HOME=homeA and BSIM_HOME=homeB, host must stay on homeA (no cross-home split-brain)
-  const { bootstrapDefaultWorkspace } = await import('../../../packages/bizsim-pack/src/host/default-workspace.mjs');
+  const { bootstrapDefaultWorkspace } = await import('../../../packages/bizsim-pack/src/host/default-workspace.ts');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-splitbrain-'));
   try {
     const homeA = path.join(root, 'home-a');

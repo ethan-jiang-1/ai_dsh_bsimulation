@@ -104,28 +104,28 @@
     "packages/bizsim-pack/src/cockpit/studio.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/hitl/answers.mjs": {
+    "packages/bizsim-pack/src/hitl/answers.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/hitl/egress.mjs": {
+    "packages/bizsim-pack/src/hitl/egress.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/host/credentials.mjs": {
+    "packages/bizsim-pack/src/host/credentials.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/host/default-workspace.mjs": {
+    "packages/bizsim-pack/src/host/default-workspace.ts": {
       "maxUncovered": 15
     },
-    "packages/bizsim-pack/src/host/receipts.mjs": {
+    "packages/bizsim-pack/src/host/receipts.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/host/session-link.mjs": {
+    "packages/bizsim-pack/src/host/session-link.ts": {
       "maxUncovered": 8
     },
-    "packages/bizsim-pack/src/host/trace-log.mjs": {
+    "packages/bizsim-pack/src/host/trace-log.ts": {
       "maxUncovered": 14
     },
-    "packages/bizsim-pack/src/host/workspace.mjs": {
+    "packages/bizsim-pack/src/host/workspace.ts": {
       "maxUncovered": 7
     },
     "packages/bizsim-pack/src/index.ts": {

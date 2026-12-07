@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../../packages/bizsim-pack/src/index.ts';
-import { effectiveWorkingDirOf, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { effectiveWorkingDirOf, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.ts';
 import { resolvePackRoot } from '../../../packages/bizsim-pack/src/lib/paths.ts';
 
 function fixture() {
