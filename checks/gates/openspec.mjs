@@ -616,16 +616,15 @@ function packGlobToRegExp(glob) {
 
 /**
  * Derive the shipped product surface patterns from `packages/bizsim-pack/package.json#files`
- * (the single source of truth). Negative `!src/client/**` is intentionally ignored because
- * `src/client/**` builds the shipped `client/client.js`; non-behavior docs (`LICENSE`,
- * `README.md`, `CHANGELOG.md`) are excluded; `package.json` itself is included.
+ * plus the compiled input roots (`src/**`, `scripts/**`) so edits to source modules
+ * still require a live OpenSpec delta, while excluding non-behavior docs.
  */
 function packSurfaceEntries(root) {
   const localManifest = root ? path.join(root, PACK_PREFIX, 'package.json') : null;
   const manifestFile = localManifest && exists(localManifest)
     ? localManifest
     : path.join(repoRoot(), PACK_PREFIX, 'package.json');
-  const entries = new Set(['package.json']);
+  const entries = new Set(['package.json', 'src/**', 'scripts/**']);
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     for (const raw of Array.isArray(manifest.files) ? manifest.files : []) {
@@ -636,7 +635,7 @@ function packSurfaceEntries(root) {
     }
   } catch {
     // Fallback only if no manifest is readable in an isolated synthetic fixture.
-    for (const fallback of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'client/client.js', 'cordis.patch.yml', 'locale/*.json']) {
+    for (const fallback of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'lib/**', 'cordis.patch.yml', 'locale/*.json']) {
       entries.add(fallback);
     }
   }

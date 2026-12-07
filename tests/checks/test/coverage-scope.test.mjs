@@ -29,7 +29,7 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
   );
   assert.match(
     runner,
-    /--test-coverage-exclude=packages\/bizsim-pack\/client\/\*\*/,
+    /--test-coverage-exclude=packages\/bizsim-pack\/lib\/\*\*/,
     'the generated client bundle must remain excluded from Node instrumentation',
   );
   assert.match(
@@ -49,7 +49,7 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
   );
   assert.match(
     vitestCfg,
-    /exclude:\s*\[[^\]]*'packages\/bizsim-pack\/client\/\*\*'/,
+    /exclude:\s*\[[^\]]*'packages\/bizsim-pack\/lib\/\*\*'/,
     'vitest coverage must exclude the generated client bundle',
   );
   assert.doesNotMatch(

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { apply } from '../../../packages/bizsim-pack/src/index.js';
+import { apply } from '../../../packages/bizsim-pack/src/index.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { readPresentReceipts } from '../../../packages/bizsim-pack/src/lib/present-receipt.mjs';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';

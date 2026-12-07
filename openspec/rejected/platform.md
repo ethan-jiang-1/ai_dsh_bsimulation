@@ -57,9 +57,9 @@ deployment alternatives for the `platform` domain (`platform/host-boundary`,
 - **Reopen when**: never: single-truth host seam invariant.
 - **Origin**: `2026-11-28-pack-peers-and-context-budget`, `openspec/specs/platform/host-boundary/spec.md`
 
-### <a id="r-008"></a>R-008 — Exporting a `default` export on `packages/bizsim-pack/src/index.js`
+### <a id="r-008"></a>R-008 — Exporting a `default` export on `packages/bizsim-pack/src/index.ts`
 - **Seam**: `host-boundary`
-- **Rejected**: Adding `export default` alongside named `name`, `Config`, and `apply` on the Cordis host plugin entry `packages/bizsim-pack/src/index.js`.
+- **Rejected**: Adding `export default` alongside named `name`, `Config`, and `apply` on the Cordis host plugin entry `packages/bizsim-pack/src/index.ts` (compiled to `packages/bizsim-pack/lib/index.js`).
 - **Why**: Cordis `Loader.prototype.unwrapExports` unwraps a default export and strips sibling named `Config`/`inject` exports, silently disabling config validation and service injection under the real Loader.
 - **Instead**: Export only named `{ name, Config, apply }` (with zero default export) and pin the contract under the real Cordis Loader test.
 - **Reopen when**: Upstream Cordis changes `unwrapExports` semantics and the real Loader contract test is updated accordingly.

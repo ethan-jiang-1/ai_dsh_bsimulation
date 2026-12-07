@@ -10,7 +10,7 @@ import * as loaderSmoke from '../../../vendor/dsh/packages/test-support/loader-s
 import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/index.js';
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/index.js';
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js';
-import * as bizsimHost from '../../../packages/bizsim-pack/src/index.js';
+import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
@@ -21,7 +21,7 @@ import { BP } from '../../helpers/paths.mjs';
  *
  * Mounts real DSH `LlmRuntime`, `SessionStore`, `WorkingDirectory`, `ToolRuntime`,
  * and `AgentLoop` via `@deepseek-ai/dsh-agent-loop-testkit`, attaches the real
- * BizSim host entry (`packages/bizsim-pack/src/index.js`), and drives turns via
+ * BizSim host entry (`packages/bizsim-pack/src/index.ts`), and drives turns via
  * `@deepseek-ai/dsh-loader-smoke`'s `runFixtureTurn` over a scripted `LlmAdapter`.
  * Zero TCP server, zero LLM key, ~200ms per real multi-step turn.
  */

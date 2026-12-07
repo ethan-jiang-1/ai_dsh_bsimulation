@@ -196,6 +196,7 @@ const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/', 'li
  * run-bundle path such as `basis/BASIS.md` and is not this tree's business.
  */
 function tokenCandidates(root, file, token) {
+  if (LOCAL_ONLY.some((prefix) => token.startsWith(prefix)) || token.startsWith('packages/bizsim-pack/lib/')) return [];
   const known = /^(?:tests|checks|docs|probes|tools|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\//.test(token);
   const dir = path.dirname(file);
   if (known) {
@@ -208,7 +209,6 @@ function tokenCandidates(root, file, token) {
     ];
   }
   if (token.startsWith('./') || token.startsWith('../')) return [];
-  if (LOCAL_ONLY.some((prefix) => token.startsWith(prefix))) return [];
   const first = token.split('/')[0];
   const candidates = [];
   for (const base of [dir, root, path.join(root, 'packages/bizsim-pack')]) {

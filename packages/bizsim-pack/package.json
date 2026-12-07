@@ -2,24 +2,29 @@
   "name": "dsh-bizsim-pack",
   "version": "0.6.0",
   "type": "module",
-  "main": "./src/index.js",
+  "main": "./lib/index.js",
+  "types": "./lib/types/src/index.d.ts",
   "description": "DSH-native business-plan simulation: a BP in, a governed what-if simulation, expert panel, and decision brief out.",
   "files": [
     "presets/**",
     "scaffold/**",
-    "scripts/**",
-    "src/**",
-    "!src/client/**",
-    "client/client.js",
+    "scripts/bsim/cli.mjs",
+    "lib/index.js",
+    "lib/bsim-cli.js",
+    "lib/client.js",
+    "lib/types/**/*.d.ts",
     "cordis.patch.yml",
     "LICENSE",
     "icon.svg",
     "locale/*.json"
   ],
   "exports": {
-    ".": "./src/index.js",
+    ".": {
+      "types": "./lib/types/src/index.d.ts",
+      "default": "./lib/index.js"
+    },
     "./package.json": "./package.json",
-    "./client": "./client/client.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -69,6 +74,7 @@
     }
   },
   "scripts": {
+    "build": "node ../../tools/build/pack.ts",
     "bsim": "node scripts/bsim/cli.mjs"
   },
   "license": "MIT",

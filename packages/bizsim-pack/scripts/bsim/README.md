@@ -2,7 +2,7 @@
 
 > Read when: you need to find, add, or change one `bsim` verb.
 
-`cli.mjs` is a **command table and nothing else**: `parse` → lookup → `command.run`.
+`cli.mjs` is the permanent bare-Node entry shell; `cli-main.ts` holds the **command table and nothing else**: `parse` → lookup → `command.run`.
 All argument handling is `args.mjs`; all behavior is in `src/lib/`. One module per
 verb group keeps the table readable, but it also means **a verb's file is not
 always named after the verb**. This table is that mapping.
@@ -32,6 +32,7 @@ always named after the verb**. This table is that mapping.
 
 Not verbs:
 
+- `cli-main.ts` — the command table and dispatcher loaded live in checkout or compiled into `lib/bsim-cli.js` when installed under `node_modules/`;
 - `env.mjs` — profile/home/workspace resolution and the shared setup record readers;
 - `profile-patch.mjs` — a small, read-only view of the profile's block-YAML patch;
 - `workspace.mjs` — a stable re-export of `src/lib/workspace.mjs` for CLI imports.
@@ -51,7 +52,7 @@ the imports, so a new verb that skips this page fails the suite.
 
 1. Implement it in `commands/<group>.mjs` (or a new module when it is its own
    safety boundary, as `migrate` and `clean` are).
-2. Add one entry to `COMMANDS` in `cli.mjs`.
+2. Add one entry to `COMMANDS` in `cli-main.ts`.
 3. Add the row here — the guard fails without it.
 4. Add a case to [tests/cli/surface.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/cli/surface.e2e.mjs) so the help and flag surface is
    pinned.

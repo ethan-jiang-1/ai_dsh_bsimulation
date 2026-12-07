@@ -10,7 +10,7 @@ const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), '
 
 function copyPack() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-id-'));
-  for (const rel of ['package.json', 'cordis.patch.yml', 'client', 'presets', 'scaffold', 'src', 'scripts']) {
+  for (const rel of ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scaffold', 'src', 'scripts']) {
     fs.cpSync(path.join(PACK, rel), path.join(root, rel), { recursive: true });
   }
   return root;
@@ -29,36 +29,37 @@ test('pack identity is deterministic over the agent surface', () => {
 test('the identity digest covers only the files the artifact ships', () => {
   const root = copyPack();
   const shipped = packIdentity(root);
-  // A file `files` excludes (the client build inputs) is not part of the artifact,
-  // so it is not part of the installed identity either.
+  // Build inputs (`src/**`, including `src/client/**` and internal `src/lib/**`) are
+  // excluded from `manifest.files`, so removing or editing them leaves installed identity unchanged.
   let removed = 0;
   for (const entry of fs.readdirSync(path.join(root, 'src/client'), { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || entry.name === 'client.js') continue;
+    if (!entry.isFile()) continue;
     if (!/\.(?:ts|tsx|css|mjs)$/.test(entry.name)) continue;
     fs.rmSync(path.join(entry.parentPath ?? path.join(root, 'src/client'), entry.name));
     removed += 1;
   }
   assert.ok(removed > 0, 'pack-id test must remove at least one excluded src/client build input');
   fs.rmSync(path.join(root, 'CHANGELOG.md'), { force: true });
+  fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// unshipped source comment\n');
   const sameArtifact = packIdentity(root);
   assert.equal(sameArtifact.digest, shipped.digest, 'an excluded file must not move the identity');
   assert.equal(sameArtifact.behaviorDigest, shipped.behaviorDigest, 'an excluded file must not move the behavior digest');
-  // A shipped file still moves it, including the generated client bundle.
-  fs.appendFileSync(path.join(root, 'client/client.js'), '\n// identity check\n');
+  // Compiled `lib/` artifacts DO ship and move identity immediately.
+  fs.appendFileSync(path.join(root, 'lib/client.js'), '\n// identity check\n');
   const edited = packIdentity(root);
   assert.notEqual(edited.digest, shipped.digest);
-  fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// identity check\n');
+  fs.appendFileSync(path.join(root, 'lib/index.js'), '\n// identity check\n');
   assert.notEqual(packIdentity(root).digest, edited.digest);
 });
 
 test('the identity covers shipped dotfiles', () => {
   const root = copyPack();
   const before = packIdentity(root);
-  fs.writeFileSync(path.join(root, 'src/.probe.mjs'), 'export {};\n');
+  fs.writeFileSync(path.join(root, 'presets/.probe.md'), '# probe\n');
   const added = packIdentity(root);
   assert.notEqual(added.digest, before.digest, 'a shipped dotfile must move the identity');
   assert.notEqual(added.behaviorDigest, before.behaviorDigest, 'a shipped dotfile is behavior');
-  fs.rmSync(path.join(root, 'src/.probe.mjs'));
+  fs.rmSync(path.join(root, 'presets/.probe.md'));
   assert.equal(packIdentity(root).digest, before.digest, 'removing it must restore the identity');
 });
 
@@ -70,7 +71,7 @@ test('behavior and asset digests move independently', () => {
   assert.notEqual(afterSkill.behaviorDigest, before.behaviorDigest);
   assert.equal(afterSkill.assetsDigest, before.assetsDigest);
   const beforeLib = packIdentity(root).behaviorDigest;
-  fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// identity check\n');
+  fs.appendFileSync(path.join(root, 'scripts/bsim/cli.mjs'), '\n// identity check\n');
   const afterLib = packIdentity(root).behaviorDigest;
   assert.notEqual(afterLib, beforeLib);
   const beforeAsset = packIdentity(root);

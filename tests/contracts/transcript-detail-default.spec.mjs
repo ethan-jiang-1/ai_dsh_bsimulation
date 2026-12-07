@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { at } from '../helpers/paths.mjs';
 
 const PATCH = at('packages/bizsim-pack/cordis.patch.yml');
-const CLIENT = at('packages/bizsim-pack/client/client.js');
+const CLIENT = at('packages/bizsim-pack/lib/client.js');
 
 /** Built Node half of the upstream Chat plugin; the Config the `ui-chat` profile row validates against. */
 const UPSTREAM_UI_CHAT = at('vendor/dsh/packages/client/ui-chat/lib/index.js');

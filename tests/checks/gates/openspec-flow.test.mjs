@@ -1466,7 +1466,7 @@ test('skip_specs and core impact cover full shipped pack surface including prese
     'packages/bizsim-pack/scripts/bsim/cli.mjs',
     'packages/bizsim-pack/cordis.patch.yml',
     'packages/bizsim-pack/src/client/index.ts',
-    'packages/bizsim-pack/client/client.js',
+    'packages/bizsim-pack/lib/client.js',
     'packages/bizsim-pack/locale/zh.json',
     'packages/bizsim-pack/package.json',
   ];
@@ -1486,8 +1486,8 @@ test('skip_specs and core impact cover full shipped pack surface including prese
   assert.equal(isShippedPackPath('package.json', root), false);
   assert.deepEqual(checkChangeShape(root, dir, { changedFiles: ['packages/bizsim-pack/README.md'] }), []);
 
-  // Directory prefixes (`client/`) and pack-relative Owner files shorthand are also caught.
-  for (const shorthand of ['packages/bizsim-pack/client/', 'client/', 'presets/lead/preset.patch.yml', 'scaffold/AGENTS.md', 'cordis.patch.yml']) {
+  // Directory prefixes (`src/`, `lib/`) and pack-relative Owner files shorthand are also caught.
+  for (const shorthand of ['packages/bizsim-pack/lib/', 'lib/', 'packages/bizsim-pack/src/', 'src/', 'presets/lead/preset.patch.yml', 'scaffold/AGENTS.md', 'cordis.patch.yml']) {
     assert.equal(isShippedPackPath(shorthand, root), true, `expected shipped surface match for ${shorthand}`);
   }
 

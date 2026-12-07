@@ -69,7 +69,7 @@ registry row whose path is a run is legacy and is not a project workspace.
 
 ## Client surfaces
 
-`client/client.js` is the pack's prebuilt client bundle. It injects
+`lib/client.js` is the pack's prebuilt client bundle. It injects
 `slots`, `sessions`, `sidebarRightTabs`, `sidebarRight`, `locale`, and `workspaces`.
 
 - **Unified right-sidebar `Decision Brief` (`SegmentedTabs`)**: the single

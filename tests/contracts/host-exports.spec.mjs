@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
-import * as host from '../../packages/bizsim-pack/src/index.js';
+import * as host from '../../packages/bizsim-pack/src/index.ts';
 
 /**
  * The Loader resolves a plugin package through `unwrapExports`, which prefers a
@@ -43,6 +45,10 @@ test('the Config predicate rejects a wrong-typed value and an unknown key', () =
   assert.ok(unknown.issues?.some((issue) => /defaultWorkspac/.test(issue.message)),
     `an unknown key must fail loud, got ${JSON.stringify(unknown)}`);
 
+  const unknownNested = validate({ defaultWorkspace: { unknownLeaf: 'x' } });
+  assert.ok(unknownNested.issues?.some((issue) => /defaultWorkspace\.unknownLeaf/.test(issue.message)),
+    `an unknown nested key must fail loud, got ${JSON.stringify(unknownNested)}`);
+
   const badLeaf = validate({ defaultWorkspace: { directoryName: '../escape' } });
   assert.ok(badLeaf.issues?.length > 0, 'a path-separator leaf name must be refused');
 
@@ -70,4 +76,16 @@ test('Config rejects string defaultWorkspace.env and accepts env dictionary obje
 
   const objEnv = validate({ defaultWorkspace: { env: { DSH_HOME: '/tmp/h' } } });
   assert.equal(objEnv.issues, undefined, `expected valid env object, got ${JSON.stringify(objEnv)}`);
+});
+
+test('the built lib/index.js bundle preserves the strict named Cordis contract with zero default export', async () => {
+  const builtPath = path.resolve(import.meta.dirname, '../../packages/bizsim-pack/lib/index.js');
+  const built = await import(pathToFileURL(builtPath).href);
+  assert.equal('default' in built, false, 'built lib/index.js must have no default export');
+  assert.deepEqual(Object.keys(built).sort(), ['Config', 'apply', 'name']);
+  assert.equal(built.name, 'bizsim-host');
+  assert.equal(typeof built.apply, 'function');
+  assert.equal(typeof built.Config?.['~standard']?.validate, 'function');
+  const loader = Object.create(Loader.prototype);
+  assert.equal(loader.unwrapExports(built), built, 'unwrapExports must preserve built lib/index.js namespace');
 });

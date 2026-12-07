@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import { LocalCredentialProvider } from '@deepseek-ai/dsh-credentials-local';
-import { apply } from '../../../packages/bizsim-pack/src/index.js';
+import { apply } from '../../../packages/bizsim-pack/src/index.ts';
 import {
   inheritCredentials,
   installCredentialInheritance,

@@ -58,7 +58,7 @@ for the `cockpit` domain (`cockpit/projection`, `cockpit/ui`). Enforced by
 
 ### <a id="r-043"></a>R-043 — Hand-rolled `ts.transpileModule` client concatenation instead of a real ESM bundler
 - **Seam**: `ui | distribution`
-- **Rejected**: Building `client/client.js` by concatenating files with `ts.transpileModule` or shipping extra bundle exports beyond `{ apply, inject }`.
+- **Rejected**: Building `lib/client.js` by concatenating files with `ts.transpileModule` or shipping extra bundle exports beyond `{ apply, inject }`.
 - **Why**: `ts.transpileModule` performs single-file syntax stripping without cross-module scope hoisting, causing silent symbol collisions whenever two client modules define the same local helper name.
 - **Instead**: Keep `src/client/` as a clean ES module graph bundled by `rolldown` (`tools/build/client.mjs`), exporting strictly `{ apply, inject }` and resetting module state on Cordis fiber `dispose()`.
 - **Reopen when**: DSH client loader supports native multi-file ESM plugin graphs without a single bundle.

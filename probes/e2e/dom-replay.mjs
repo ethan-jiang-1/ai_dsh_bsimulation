@@ -61,7 +61,7 @@ function resolveReact() {
   return { react: createRequire(path.join(ROOT, 'package.json'))(react), reactDom };
 }
 
-const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/client/client.js'), 'utf8');
+const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/lib/client.js'), 'utf8');
 
 function clientModule(React) {
   const source = CLIENT_SOURCE;

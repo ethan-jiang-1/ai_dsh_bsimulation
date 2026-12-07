@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { Context } from '@deepseek-ai/cordis';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 import { LocalCredentialProvider } from '@deepseek-ai/dsh-credentials-local';
-import * as host from '../../packages/bizsim-pack/src/index.js';
+import * as host from '../../packages/bizsim-pack/src/index.ts';
 
 /**
  * REAL composition, in process: the pack is loaded by the real Cordis Loader
@@ -27,7 +27,8 @@ import * as host from '../../packages/bizsim-pack/src/index.js';
  */
 
 const PACK = path.resolve(import.meta.dirname, '../../packages/bizsim-pack');
-const HOST_ENTRY = path.join(PACK, 'src/index.js');
+const HOST_ENTRY = path.join(PACK, 'src/index.ts');
+const BUILT_HOST_ENTRY = path.join(PACK, 'lib/index.js');
 
 /** Services the host bootstrap needs, provided by a fixture module the row mounts. */
 const SERVICES_FIXTURE = `
@@ -149,7 +150,51 @@ test('the row performance contract names the entry the fixture is loaded from', 
   // the row's `name:` value. A move of the entry file would leave the row
   // pointing at a module the Loader cannot import.
   assert.equal(fs.existsSync(HOST_ENTRY), true);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')).exports['.'], './src/index.js');
+  assert.equal(fs.existsSync(BUILT_HOST_ENTRY), true);
+  const pkg = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8'));
+  assert.equal(pkg.main, './lib/index.js');
+  assert.equal(pkg.types, './lib/types/src/index.d.ts');
+  assert.deepEqual(pkg.exports['.'], {
+    types: './lib/types/src/index.d.ts',
+    default: './lib/index.js',
+  });
+});
+
+test('the real Cordis Loader boots compiled lib/index.js directly and enforces Config validation', async () => {
+  const builtHost = await import(pathToFileURL(BUILT_HOST_ENTRY).href);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-loader-built-'));
+  try {
+    const logDir = path.join(root, 'logs');
+    const { configFile, servicesFile } = writeFixture(root, { directoryName: 'built-bsim-workspace', logDir });
+    const ctx = new Context();
+    ctx.baseUrl = pathToFileURL(root).href + '/';
+    await ctx.plugin(Loader);
+    const { Include } = await import('../../vendor/dsh/vendor/include/lib/index.js');
+    ctx.loader.builtins.include = Include;
+    const modules = new Map([
+      ['dsh-bizsim-pack', builtHost],
+      ['./services.mjs', await import(pathToFileURL(servicesFile).href)],
+    ]);
+    ctx.loader.internal = {
+      version: 'v2',
+      async import(specifier) {
+        if (!modules.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`);
+        return modules.get(specifier);
+      },
+    };
+    await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configFile).href } });
+    await ctx.loader.await();
+    for (const entry of ctx.loader.entries()) await entry.fiber?.await();
+    const created = ctx.get('__created') ?? [];
+    assert.equal(created.length, 1);
+    assert.equal(path.basename(created[0]), 'built-bsim-workspace');
+    ctx.logger('bizsim:built-test').info('compiled host composition probe');
+    const logFile = path.join(logDir, 'bizsim-host.jsonl');
+    assert.equal(fs.existsSync(logFile), true);
+    await ctx.fiber.dispose();
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 async function callRegisteredRoute(routes, routePath, { method = 'GET', query = '', body = null } = {}) {

@@ -4,44 +4,64 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { artifactViolations, trackedPackFiles } from '../../../checks/release/artifact.mjs';
+import { artifactViolations, isAllowedBuiltArtifact, trackedPackFiles } from '../../../checks/release/artifact.mjs';
 
-const valid = [
+const builtArtifacts = [
+  'lib/index.js', 'lib/bsim-cli.js', 'lib/client.js', 'lib/types/src/index.d.ts',
+];
+
+const staticTracked = [
   'package.json', 'README.md', 'cordis.patch.yml', 'LICENSE',
-  'src/index.js', 'client/client.js', 'src/cockpit/routes.mjs', 'src/hitl/answers.mjs',
   'scripts/bsim/cli.mjs', 'presets/lead/preset.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json',
   'presets/lead/skills/intake/SKILL.md', 'scaffold/AGENTS.md',
   'scaffold/templates/run/state.json',
   ...Array.from({ length: 10 }, (_, i) => `presets/lead/skills/s${i}/SKILL.md`),
 ];
 
-test('a clean tracked surface passes, an untracked packed file fails', () => {
-  const tracked = new Set(valid);
+const valid = [...staticTracked, ...builtArtifacts];
+
+test('a clean tracked surface with gitignored built artifacts passes; untracked or tracked-built fails', () => {
+  const tracked = new Set(staticTracked);
   assert.deepEqual(artifactViolations({
     files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   }), []);
-  const errors = artifactViolations({
-    files: [...valid, 'src/.canary-untracked.txt'],
+  const untrackedErrs = artifactViolations({
+    files: [...valid, 'presets/.canary-untracked.txt'],
     filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   });
-  assert.match(errors.join('\n'), /untracked src\/\.canary-untracked\.txt/);
+  assert.match(untrackedErrs.join('\n'), /untracked presets\/\.canary-untracked\.txt/);
+
+  const trackedLibErrs = artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0',
+    tracked: new Set([...staticTracked, 'lib/index.js']),
+  });
+  assert.match(trackedLibErrs.join('\n'), /must not be tracked in git/);
+
+  const unexpectedChunkErrs = artifactViolations({
+    files: [...valid, 'lib/shared-chunk-123.js'],
+    filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+  });
+  assert.match(unexpectedChunkErrs.join('\n'), /unexpected build output lib\/shared-chunk-123\.js/);
+  assert.equal(isAllowedBuiltArtifact('lib/types/src/shared/contracts.d.ts'), true);
+  assert.equal(isAllowedBuiltArtifact('lib/types/src/lib/state.d.mts'), false);
 });
 
-test('the published pack does not ship client source the host never imports', () => {
-  const tracked = new Set(valid);
+test('the published pack rejects unbundled src/ or client/ inputs the host never imports', () => {
+  const tracked = new Set(staticTracked);
   const errors = artifactViolations({
-    files: [...valid, 'src/client/status.mjs'],
+    files: [...valid, 'src/client/status.mjs', 'src/cockpit/routes.mjs'],
     filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   });
   assert.match(errors.join('\n'), /client build input src\/client\/status\.mjs/);
-  // The bundle itself is the one client file the host loads.
+  assert.match(errors.join('\n'), /unbundled source src\/cockpit\/routes\.mjs/);
+  // Compiled lib/ files are the only code loaded by the host.
   assert.deepEqual(artifactViolations({
     files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   }), []);
 });
 
 test('the published pack carries no developer-only README or CHANGELOG path', () => {
-  const tracked = new Set(valid);
+  const tracked = new Set(staticTracked);
   const withChangelog = artifactViolations({
     files: [...valid, 'CHANGELOG.md'],
     filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
@@ -68,7 +88,7 @@ test('the published pack carries no developer-only README or CHANGELOG path', ()
 });
 
 test('a repo path in a command flag is red in a packed document', () => {
-  const tracked = new Set(valid);
+  const tracked = new Set(staticTracked);
   const flag = (text) => artifactViolations({
     files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
     docs: [{ rel: 'README.md', text }],
@@ -85,15 +105,15 @@ test('a repo path in a command flag is red in a packed document', () => {
 });
 
 test('a tracked declared file missing from the tarball fails', () => {
-  const tracked = new Set([...valid, 'src/extra.mjs']);
+  const tracked = new Set([...staticTracked, 'presets/extra.yml']);
   const errors = artifactViolations({
     files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   });
-  assert.match(errors.join('\n'), /missing tracked src\/extra\.mjs/);
+  assert.match(errors.join('\n'), /missing tracked presets\/extra\.yml/);
 });
 
 test('npm unconditional files are allowed without a tracked entry', () => {
-  const tracked = new Set(valid.filter((rel) => rel !== 'README.md'));
+  const tracked = new Set(staticTracked.filter((rel) => rel !== 'README.md'));
   assert.deepEqual(artifactViolations({
     files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
   }), []);
@@ -104,13 +124,13 @@ test('trackedPackFiles reads the pack slice of a git checkout', () => {
   const pack = path.join(root, 'packages/bizsim-pack');
   fs.mkdirSync(path.join(pack, 'src'), { recursive: true });
   fs.writeFileSync(path.join(pack, 'package.json'), '{}\n');
-  fs.writeFileSync(path.join(pack, 'src/index.js'), 'export {};\n');
+  fs.writeFileSync(path.join(pack, 'src/index.ts'), 'export {};\n');
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   git('init', '-q');
-  git('add', 'packages/bizsim-pack/package.json', 'packages/bizsim-pack/src/index.js');
-  fs.writeFileSync(path.join(pack, 'src/untracked.js'), 'export {};\n');
+  git('add', 'packages/bizsim-pack/package.json', 'packages/bizsim-pack/src/index.ts');
+  fs.writeFileSync(path.join(pack, 'src/untracked.ts'), 'export {};\n');
   const tracked = trackedPackFiles(pack);
   assert.equal(tracked.has('package.json'), true);
-  assert.equal(tracked.has('src/index.js'), true);
-  assert.equal(tracked.has('src/untracked.js'), false);
+  assert.equal(tracked.has('src/index.ts'), true);
+  assert.equal(tracked.has('src/untracked.ts'), false);
 });

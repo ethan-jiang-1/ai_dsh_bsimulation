@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, Config, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/index.js';
+import { apply, Config } from '../../../packages/bizsim-pack/src/index.ts';
+import { sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tempDir } from '../../helpers/paths.mjs';

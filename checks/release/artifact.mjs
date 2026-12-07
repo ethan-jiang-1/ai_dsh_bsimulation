@@ -6,10 +6,10 @@ const REQUIRED = [
   'package.json',
   'cordis.patch.yml',
   'LICENSE',
-  'src/index.js',
-  'client/client.js',
-  'src/cockpit/routes.mjs',
-  'src/hitl/answers.mjs',
+  'lib/index.js',
+  'lib/bsim-cli.js',
+  'lib/client.js',
+  'lib/types/src/index.d.ts',
   'scripts/bsim/cli.mjs',
   'presets/lead/preset.patch.yml',
   'icon.svg',
@@ -22,14 +22,20 @@ const REQUIRED = [
 
 const FORBIDDEN_PREFIXES = ['runs/', 'runtime/', 'node_modules/', '_backlog/', 'openspec/'];
 const FORBIDDEN_SUFFIXES = ['.tgz', '.log', '.DS_Store'];
-const DECLARED_PREFIXES = ['client/', 'presets/', 'scaffold/', 'scripts/', 'src/'];
+const DECLARED_PREFIXES = ['presets/', 'scaffold/'];
 const DECLARED_FILES = new Set(['package.json', 'cordis.patch.yml', 'LICENSE', 'icon.svg']);
 const NPM_UNCONDITIONAL = new Set(['package.json', 'README.md', 'LICENSE']);
+const EXPECTED_LIB_JS = new Set(['lib/index.js', 'lib/bsim-cli.js', 'lib/client.js']);
+
+export function isAllowedBuiltArtifact(rel) {
+  return EXPECTED_LIB_JS.has(rel)
+    || (rel.startsWith('lib/types/') && rel.endsWith('.d.ts'));
+}
 
 export function isDeclaredSurface(rel) {
-  // The client sources are the build input for the bundle; only client/client.js ships.
-  if (rel.startsWith('src/client/')) return false;
-  if (rel.startsWith('client/')) return rel === CLIENT_BUNDLE;
+  if (rel === 'scripts/bsim/cli.mjs') return true;
+  if (isAllowedBuiltArtifact(rel)) return true;
+  if (rel.startsWith('src/') || rel.startsWith('client/') || rel.startsWith('scripts/') || rel.startsWith('lib/')) return false;
   return DECLARED_FILES.has(rel)
     || DECLARED_PREFIXES.some((prefix) => rel.startsWith(prefix))
     || /^locale\/[^/]+\.json$/.test(rel);
@@ -38,14 +44,15 @@ export function isDeclaredSurface(rel) {
 /**
  * Pure artifact-shape check over an npm `files` list.
  *
- * When `tracked` is supplied, every packed path must be tracked (or one of
- * npm's unconditional files), and every tracked declared runtime path must be
- * packed. This is the clean-tree gate: `files` alone lets `pnpm pack` include an
- * untracked case or probe file under `src/`.
+ * When `tracked` is supplied, every packed built artifact must stay untracked,
+ * every non-built packed path must be tracked (or one of npm's unconditional
+ * files), and every tracked declared runtime path must be packed. This is the
+ * clean-tree gate: `files` alone lets `pnpm pack` include an untracked case
+ * or probe file under `presets/` or `scaffold/`.
  */
-const CLIENT_BUNDLE = 'client/client.js';
-// The client tree ships only the bundle; `exports['./client']` exposes nothing else,
-// so a future asset there would be a build input, not a runtime file.
+const CLIENT_BUNDLE = 'lib/client.js';
+// The client tree ships only the bundle under lib/client.js; `exports['./client']` exposes nothing else,
+// so raw files under src/client/ or legacy client/ remain build inputs/removed legacy paths, not runtime files.
 /** A shipped document addresses an installed reader: a repository path is a URL, not a checkout path. */
 const REPO_ONLY = /(^|\/)(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
 /** A command or sentence can carry the path mid-token: `node --test tests/x.spec.mjs`, `--out=docs/x.md`. */
@@ -109,10 +116,22 @@ export function artifactViolations({ files = [], filename = '', name = '', versi
     if (rel.startsWith('/') || rel.includes('..')) errors.push(`tarball path is not package-relative: ${rel}`);
   }
   if (paths.length < 20) errors.push(`tarball has only ${paths.length} files; expected the full pack surface`);
-  // The runtime surface: no client build input, no dated record, no repository-only path.
+  // The runtime surface: compiled `lib/` bundles and `.d.ts` declarations plus `scripts/bsim/cli.mjs`;
+  // no raw `src/**`, legacy `client/**`, unbundled `scripts/**`, or dated records.
   for (const rel of paths) {
     if (rel.startsWith('src/client/')) {
       errors.push(`tarball ships client build input ${rel}; only ${CLIENT_BUNDLE} is loaded by the host`);
+    } else if (rel.startsWith('src/')) {
+      errors.push(`tarball ships unbundled source ${rel}; runtime host code ships in lib/index.js`);
+    }
+    if (rel.startsWith('client/')) {
+      errors.push(`tarball ships legacy ${rel}; only ${CLIENT_BUNDLE} ships`);
+    }
+    if (rel.startsWith('scripts/') && rel !== 'scripts/bsim/cli.mjs') {
+      errors.push(`tarball ships unbundled script ${rel}; only scripts/bsim/cli.mjs and lib/bsim-cli.js ship`);
+    }
+    if (rel.startsWith('lib/') && !isAllowedBuiltArtifact(rel)) {
+      errors.push(`tarball ships unexpected build output ${rel}`);
     }
     if (rel === 'CHANGELOG.md') {
       errors.push('tarball ships CHANGELOG.md; it is a dated repository record, not a runtime carrier');
@@ -122,11 +141,21 @@ export function artifactViolations({ files = [], filename = '', name = '', versi
 
   if (tracked instanceof Set) {
     for (const rel of paths) {
+      if (isAllowedBuiltArtifact(rel)) {
+        if (tracked.has(rel)) {
+          errors.push(`tarball built artifact ${rel} must not be tracked in git`);
+        }
+        continue;
+      }
       if (!tracked.has(rel) && !NPM_UNCONDITIONAL.has(rel)) {
         errors.push(`tarball contains untracked ${rel}; clean the working tree before packing`);
       }
     }
     for (const rel of tracked) {
+      if (isAllowedBuiltArtifact(rel)) {
+        errors.push(`tracked built artifact ${rel} must stay gitignored`);
+        continue;
+      }
       if (isDeclaredSurface(rel) && !set.has(rel)) {
         errors.push(`tarball missing tracked ${rel}; the declared surface is incomplete`);
       }

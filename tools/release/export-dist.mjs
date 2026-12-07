@@ -37,6 +37,17 @@ const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encod
 const tarballName = `${manifest.name}-${manifest.version}.tgz`;
 const date = new Date().toISOString().slice(0, 10);
 
+const packBuild = spawnSync(process.execPath, [path.join(root, 'tools/build/pack.ts')], {
+  cwd: root,
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'pipe'],
+  timeout: 300000,
+});
+if (packBuild.status !== 0) {
+  console.error(`export-dist: pnpm build:pack failed:\n${(packBuild.stderr ?? packBuild.stdout ?? '').trim()}`);
+  process.exit(2);
+}
+
 const artifact = checkPackArtifact(root);
 if (!artifact.ok) {
   console.error(`export-dist: artifact shape failed:\n${artifact.errors.join('\n')}`);
@@ -391,7 +402,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 
 ## 十二、已知限制与证据
 
-- 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
+- 当前 pack 是预编译 tarball（含 `lib/index.js`、`lib/bsim-cli.js`、`lib/client.js` 与 `lib/types/`），未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit，Desktop 的 \`desktop\` profile 也不写。
 - 完整 run 的角色是固定 subagent 工具；不要安装官方 Agent Teams profile（它会禁用这些工具），\`bsim doctor\` 会点名冲突。
 - 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/engineering/evaluation.md\` 与

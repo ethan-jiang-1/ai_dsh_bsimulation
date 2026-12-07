@@ -57,7 +57,7 @@ import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx'
 
 test('the pack declares the client bundle and its package edges', () => {
   const pkg = JSON.parse(fs.readFileSync(PACKAGE, 'utf8'));
-  assert.equal(pkg.exports['./client'], './client/client.js');
+  assert.equal(pkg.exports['./client'], './lib/client.js');
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-renderer'));

@@ -6,9 +6,9 @@ import { parseJsonObject } from './read.mjs';
 import { stableStringify } from './value.mjs';
 
 /** Paths whose bytes identify the complete installed surface. */
-const SURFACE = ['package.json', 'cordis.patch.yml', 'client', 'presets', 'scaffold', 'src', 'scripts'];
+const SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scaffold', 'scripts'];
 /** Behavior surfaces a case depends on; docs/templates are snapshotted. */
-const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'client', 'presets', 'src', 'scripts'];
+const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'lib', 'presets', 'scripts'];
 /** Read-only assets copied into a case; their drift is warned, not gated. */
 const ASSETS_SURFACE = ['scaffold'];
 

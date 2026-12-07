@@ -1,4 +1,4 @@
-// Judge-mode dependency: delegates client/client.js freshness verification to
+// Judge-mode dependency: delegates lib/client.js freshness verification to
 // `tools/build/client.mjs --check` (read-only mode; see docs/engineering/surfaces.md).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -133,10 +133,29 @@ export function checkPack(root) {
   if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
   if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');
   if (manifest?.bin !== undefined) errors.push('bin is not allowed: the data CLI is a pack script, not a package bin');
-  for (const rel of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', '!src/client/**', 'client/client.js', 'cordis.patch.yml', 'LICENSE', 'icon.svg', 'locale/*.json']) {
+  const requiredFiles = [
+    'presets/**',
+    'scaffold/**',
+    'scripts/bsim/cli.mjs',
+    'lib/index.js',
+    'lib/bsim-cli.js',
+    'lib/client.js',
+    'lib/types/**/*.d.ts',
+    'cordis.patch.yml',
+    'LICENSE',
+    'icon.svg',
+    'locale/*.json',
+  ];
+  for (const rel of requiredFiles) {
     if (!Array.isArray(manifest?.files) || !manifest.files.includes(rel)) errors.push(`files missing ${rel}`);
   }
-  if (manifest?.exports?.['./client'] !== './client/client.js') errors.push('exports[\'./client\'] must be ./client/client.js');
+  const rootExport = manifest?.exports?.['.'];
+  if (!isPlainObject(rootExport)
+    || rootExport.types !== './lib/types/src/index.d.ts'
+    || rootExport.default !== './lib/index.js') {
+    errors.push('exports[\'.\'] must be { types: "./lib/types/src/index.d.ts", default: "./lib/index.js" }');
+  }
+  if (manifest?.exports?.['./client'] !== './lib/client.js') errors.push('exports[\'./client\'] must be ./lib/client.js');
   if (manifest?.icon !== './icon.svg' || !isRegularFile(path.join(pack, 'icon.svg'))) {
     errors.push('icon.svg missing or manifest.icon is not ./icon.svg');
   }
@@ -210,13 +229,38 @@ export function checkPack(root) {
     }
   }
 
+  const legacyClientBundle = path.join(pack, 'client/client.js');
+  if (fs.existsSync(legacyClientBundle)) {
+    errors.push('legacy client/client.js must not remain; client bundle lives at lib/client.js');
+  }
+
   const clientEntry = path.join(pack, 'src/client/index.ts');
-  const clientBundle = path.join(pack, 'client/client.js');
+  const clientBundle = path.join(pack, 'lib/client.js');
+  const hostBundle = path.join(pack, 'lib/index.js');
+  const cliBundle = path.join(pack, 'lib/bsim-cli.js');
+  const hostTypes = path.join(pack, 'lib/types/src/index.d.ts');
   if (!isRegularFile(clientEntry)) {
     errors.push('src/client/index.ts missing');
   }
-  if (!isRegularFile(clientBundle)) {
-    errors.push('client/client.js missing; run pnpm build:client');
+  for (const [abs, rel] of [
+    [hostBundle, 'lib/index.js'],
+    [cliBundle, 'lib/bsim-cli.js'],
+    [clientBundle, 'lib/client.js'],
+    [hostTypes, 'lib/types/src/index.d.ts'],
+  ]) {
+    if (!isRegularFile(abs)) errors.push(`${rel} missing; run pnpm build:pack`);
+  }
+  const libDir = path.join(pack, 'lib');
+  if (isDirectory(libDir)) {
+    const allowedJs = new Set(['index.js', 'bsim-cli.js', 'client.js']);
+    for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.js') && !allowedJs.has(entry.name)) {
+        errors.push(`unexpected JS chunk in lib/: ${entry.name}`);
+      }
+    }
+  }
+  if (isRegularFile(hostBundle) && /\bexport\s+default\b/.test(fs.readFileSync(hostBundle, 'utf8'))) {
+    errors.push('lib/index.js must not contain a default export');
   }
   if (isRegularFile(clientEntry) && isRegularFile(clientBundle)) {
     try {
@@ -226,7 +270,7 @@ export function checkPack(root) {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
-      const detail = String(error?.stderr ?? '').trim() || error?.message || 'client/client.js freshness check failed';
+      const detail = String(error?.stderr ?? '').trim() || error?.message || 'lib/client.js freshness check failed';
       errors.push(detail);
     }
   }
@@ -259,8 +303,9 @@ export function checkPack(root) {
     }
   }
 
-  // A common installer entry: npm and older resolvers read `main`, the host reads `exports`.
-  if (typeof manifest?.main !== 'string' || manifest.main.trim() === '') errors.push('manifest main missing');
+  // A common installer entry: npm and older resolvers read `main`, TypeScript consumers read `types`.
+  if (manifest?.main !== './lib/index.js') errors.push('manifest main must be ./lib/index.js');
+  if (manifest?.types !== './lib/types/src/index.d.ts') errors.push('manifest types must be ./lib/types/src/index.d.ts');
   const presets = path.join(pack, 'presets');
   if (!isDirectory(presets)) {
     errors.push('presets/ missing');

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { apply, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/index.js';
+import { apply } from '../../../packages/bizsim-pack/src/index.ts';
+import { effectiveWorkingDirOf, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { resolvePackRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-listener-'));
@@ -108,5 +110,38 @@ test('sessionDirectoryOf ignores non-run workingDirectory workspace and resolves
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('effectiveWorkingDirOf resolves service override, falls back to header.cwd on throw, and rejects missing session', () => {
+  const { root, workspace, run } = fixture();
+  try {
+    assert.equal(effectiveWorkingDirOf({}, {}), null);
+    assert.equal(effectiveWorkingDirOf({}, { session: { header: {} } }), null);
+    assert.equal(
+      effectiveWorkingDirOf({ get: () => ({ get: () => run }) }, { session: { header: { cwd: workspace } } }),
+      run,
+    );
+    assert.equal(
+      effectiveWorkingDirOf({ get: () => { throw new Error('service down'); } }, { session: { header: { cwd: workspace } } }),
+      workspace,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('resolvePackRoot locates package root from lib/ or src/lib/ and falls back cleanly when absent', () => {
+  const packDir = path.resolve(import.meta.dirname, '../../../packages/bizsim-pack');
+  assert.equal(resolvePackRoot(path.join(packDir, 'lib')), packDir);
+  assert.equal(resolvePackRoot(path.join(packDir, 'src/lib')), packDir);
+  assert.equal(resolvePackRoot(path.parse(packDir).root), path.parse(packDir).root);
+  const isolated = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-nopack-root-'));
+  const nested = path.join(isolated, 'a/b/c/d/e/f');
+  fs.mkdirSync(nested, { recursive: true });
+  try {
+    assert.equal(resolvePackRoot(nested), path.resolve(nested, '../..'));
+  } finally {
+    fs.rmSync(isolated, { recursive: true, force: true });
   }
 });

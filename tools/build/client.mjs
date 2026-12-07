@@ -3,7 +3,7 @@
  * Build the browser client artifact from the ES module graph using rolldown.
  *
  * `packages/bizsim-pack/src/client/` is a standard ES module graph; DSH's Web
- * client loader expects one classic script at `packages/bizsim-pack/client/client.js`
+ * client loader expects one classic script at `packages/bizsim-pack/lib/client.js`
  * calling `window.__ModuleLoader__.load({ id, factory })`. We compile the graph
  * with the pinned workspace `rolldown` AST bundler (no regex stripping, no
  * manual file ordering, full multiline import/export & scope-collision safety).
@@ -236,7 +236,7 @@ export async function buildClient({ entryFile = ENTRY } = {}) {
     ].join('\n')
     : '';
   return [
-    '// GENERATED FILE — do not edit. Source: src/client/**; run pnpm build:client.',
+    '// GENERATED FILE — do not edit. Source: src/client/**; run pnpm build:pack.',
     'window.__ModuleLoader__.load({',
     "  id: 'dsh-bizsim-pack',",
     '  factory: function (require) {',
@@ -266,7 +266,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     targetRoot = path.resolve(rawRoot);
   }
   const targetEntry = path.join(targetRoot, 'packages/bizsim-pack/src/client/index.ts');
-  const targetOut = path.join(targetRoot, 'packages/bizsim-pack/client/client.js');
+  const targetOut = path.join(targetRoot, 'packages/bizsim-pack/lib/client.js');
   const text = await buildClient({ entryFile: targetEntry });
   if (checkOnly) {
     let isFile = false;

@@ -10,13 +10,13 @@ function goodManifest(overrides = {}) {
       client: { platform: 'web', inject: ['@deepseek-ai/dsh-client-ui-sidebar-right'] },
     },
     exports: {
-      '.': './src/index.js',
-      './client': './src/client/client.js',
+      '.': { types: './lib/types/src/index.d.ts', default: './lib/index.js' },
+      './client': './lib/client.js',
       './locale/*.json': './locale/*.json',
       './icon': './icon.svg',
     },
     files: [
-      'presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml',
+      'presets/**', 'scaffold/**', 'scripts/bsim/cli.mjs', 'lib/index.js', 'lib/bsim-cli.js', 'lib/client.js', 'lib/types/**/*.d.ts', 'cordis.patch.yml',
       'LICENSE', 'icon.svg', 'locale/*.json',
     ],
     engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' },

@@ -344,10 +344,7 @@ record; `bsim clean` removes the record and nothing else.
   The FAQ baseline is `dsh-v0.2.2-rc.5`; a real page/model turn is separate
   evidence and is not claimed by this pack.
 - **Node**: `>=24.9.0`.
-- **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
-  no `lib/` build) and is not published to npm yet; the Plugins page accepts a
-  local tarball/absolute path, and the package name becomes usable after
-  publication.
+- **Artifact**: tarball from `pnpm pack`. The pack ships prebuilt ESM bundles and declarations (`lib/index.js`, `lib/bsim-cli.js`, `lib/client.js`, `lib/types/`) plus static presets/scaffold/locale assets (not published to npm yet; the Plugins page accepts a local tarball/absolute path, and the package name becomes usable after publication).
 - **Surface**: presets mount in Web; headless bypasses preset composition.
   Full-run roles are fixed subagent tools; the pack has no Agent Teams
   dependency. The official Agent Teams profile is still refused because it
@@ -376,6 +373,7 @@ into the run bundle.
 - The run manual: [scaffold/AGENTS](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/scaffold/AGENTS.md)
 - Standalone: [standalone](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/distribution/standalone.md)
 
-The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
-directly. A `lib/` build and npm publication remain later decisions; the release
-artifact is the tarball.
+The pack ships compiled runtime artifacts under `lib/` (`exports["."]` points
+at `./lib/index.js` with TypeScript declarations at `./lib/types/src/index.d.ts`,
+and `exports["./client"]` points at `./lib/client.js`). DSH loads it directly;
+the release artifact is the tarball.

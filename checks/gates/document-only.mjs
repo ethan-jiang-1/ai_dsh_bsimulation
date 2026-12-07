@@ -101,7 +101,7 @@ function stripScriptExt(rel) {
 
 function isProductFile(rel) {
   return (rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/scripts/'))
-    && rel !== 'packages/bizsim-pack/client/client.js'
+    && !rel.startsWith('packages/bizsim-pack/lib/')
     && !rel.endsWith('.d.ts');
 }
 
@@ -139,7 +139,7 @@ export function scannedFiles(root) {
     out.push(...collectJsFiles(path.join(root, dir), root));
   }
   return out
-    .filter((rel) => rel !== 'packages/bizsim-pack/client/client.js' && !STEM_CHANNEL_FILES.has(stripScriptExt(rel)))
+    .filter((rel) => !rel.startsWith('packages/bizsim-pack/lib/') && !STEM_CHANNEL_FILES.has(stripScriptExt(rel)))
     .sort();
 }
 
@@ -843,7 +843,7 @@ export function checkDocumentOnly(root, { maxPackLintAllow = MAX_PACK_LINT_ALLOW
     prodFiles.push(...collectJsFiles(path.join(root, dir), root));
   }
   for (const rel of prodFiles) {
-    if (rel === 'packages/bizsim-pack/client/client.js') continue;
+    if (rel.startsWith('packages/bizsim-pack/lib/')) continue;
     const source = fs.readFileSync(path.join(root, rel), 'utf8');
     const sourceFile = parseSource(source, rel);
     packLintAllowCount += parseLineAllows(sourceFile, source, rel).allows.length;

@@ -11,7 +11,7 @@ import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projecti
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP, at } from '../helpers/paths.mjs';
 
-const BUNDLE = at('packages', 'bizsim-pack', 'client', 'client.js');
+const BUNDLE = at('packages', 'bizsim-pack', 'lib', 'client.js');
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
 
 // The documents suite joins with a space and reads label/value/title props; the

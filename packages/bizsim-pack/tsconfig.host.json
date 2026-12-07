@@ -3,13 +3,21 @@
   "compilerOptions": {
     "allowJs": true,
     "checkJs": false,
+    "declarationMap": false,
     "emitDeclarationOnly": true,
     "rootDir": ".",
     "outDir": "lib/types",
-    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo",
+    "tsBuildInfoFile": "../../runtime/cache/tsconfig.host.tsbuildinfo",
+    "typeRoots": ["../../node_modules/@types"],
     "paths": {},
     "types": ["node"]
   },
-  "include": ["host-env.d.ts", "src/**/*.ts", "scripts/**/*.ts"],
-  "exclude": ["src/client/**"]
+  "include": [
+    "host-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.mjs",
+    "scripts/**/*.ts",
+    "scripts/**/*.mjs"
+  ],
+  "exclude": ["src/client/**", "lib/**"]
 }

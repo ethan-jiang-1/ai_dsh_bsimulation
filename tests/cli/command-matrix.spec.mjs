@@ -169,3 +169,17 @@ test('destructive commands declare destructive:true and never fall back to ambie
   assert.equal(fs.readFileSync(setupFile, 'utf8'), '{"schema":2,"profiles":{"bizsim":{}}}\n');
   assert.ok(fs.existsSync(path.join(runDir, 'state.json')));
 });
+
+test('compiled lib/bsim-cli.js exports the same COMMANDS registry as cli-main.ts', async () => {
+  const built = await import('../../packages/bizsim-pack/lib/bsim-cli.js');
+  assert.deepEqual(Object.keys(built.COMMANDS).sort(), Object.keys(COMMANDS).sort());
+  assert.equal(typeof built.main, 'function');
+
+  const helpRes = await runCliInProcess(['--help']);
+  assert.equal(helpRes.status, 0);
+  assert.match(helpRes.stdout, /bsim — BizSim run CLI/);
+
+  const whichRes = await runCliInProcess(['--which']);
+  assert.equal(whichRes.status, 0);
+  assert.match(whichRes.stdout, /^bsim: branch=DIRECT cli=.*cli\.mjs\n$/);
+});

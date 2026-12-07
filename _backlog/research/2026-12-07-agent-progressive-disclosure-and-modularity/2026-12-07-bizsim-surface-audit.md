@@ -12,7 +12,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 
 ## 1. 维 1：全仓分面体量总览
 
-盘点口径：排除 `vendor/`、`runtime/`、`node_modules/`、`packages/bizsim-pack/client/client.js`、二进制图片、锁文件及归档区（`openspec/changes/archive/`、`_backlog/_archive/`）。
+盘点口径：排除 `vendor/`、`runtime/`、`node_modules/`、`packages/bizsim-pack/lib/`、二进制图片、锁文件及归档区（`openspec/changes/archive/`、`_backlog/_archive/`）。
 
 | 分面 | 消费者 | 文件数 | 总行数 | 总大小 (KiB) | ≥300L / ≥500L | 最大文件（实测） |
 |---|---|---|---|---|---|---|

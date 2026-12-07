@@ -37,6 +37,7 @@ jobs:
       - name: Build vendored DSH artifacts
         if: steps.vendor-build-cache.outputs.cache-hit != 'true'
         run: CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore && bash tools/dev/vendor-build.sh
+      - run: pnpm build:pack
       - run: pnpm verify --strict-warnings
       # Single-pass coverage collects both host + client source modules into lcov.info,
       # and posttest:coverage enforces both host (85.5%) and client (66%) gates.
@@ -61,6 +62,7 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      - run: pnpm build:pack
       - run: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
       - uses: actions/upload-artifact@v4
         if: always()
@@ -122,9 +124,11 @@ jobs:
           fi
           if git diff --name-only "$BASE" HEAD -- \
             packages/bizsim-pack/src/client \
-            packages/bizsim-pack/client \
             packages/bizsim-pack/src/cockpit \
-            packages/bizsim-pack/src/index.js \
+            packages/bizsim-pack/src/index.ts \
+            packages/bizsim-pack/tsconfig.host.json \
+            packages/bizsim-pack/tsdown.config.ts \
+            tools/build \
             packages/bizsim-pack/cordis.patch.yml \
             packages/bizsim-pack/package.json \
             probes/e2e/dsh-page.mjs \
@@ -141,6 +145,8 @@ jobs:
         run: corepack enable
       - if: steps.filter.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
+      - if: steps.filter.outputs.run == 'true'
+        run: pnpm build:pack
       # Test the declared floor of engines.dsh, not an arbitrary middle version:
       # a pack that mounts on a newer rc but not on its own floor has a lying
       # range. Developers exercise the current release (rc.5) in their own home;

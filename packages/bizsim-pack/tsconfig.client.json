@@ -5,8 +5,8 @@
     "checkJs": false,
     "emitDeclarationOnly": true,
     "rootDir": ".",
-    "outDir": "lib/types-client",
-    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo",
+    "outDir": "../../runtime/cache/types-client",
+    "tsBuildInfoFile": "../../runtime/cache/tsconfig.client.tsbuildinfo",
     "paths": {},
     "typeRoots": ["../../vendor/dsh/scripts/types", "../../node_modules/@types"],
     "types": ["client-build-environment", "client-assets"]

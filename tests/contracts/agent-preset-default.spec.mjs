@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { at } from '../helpers/paths.mjs';
 
 const PATCH = at('packages/bizsim-pack/cordis.patch.yml');
-const CLIENT = at('packages/bizsim-pack/client/client.js');
+const CLIENT = at('packages/bizsim-pack/lib/client.js');
 
 /** Built Node half of upstream agent-preset-registry; the Config the bundle row validates against. */
 const UPSTREAM_PRESET_REGISTRY = at('vendor/dsh/packages/preset/agent-preset-registry/lib/index.js');

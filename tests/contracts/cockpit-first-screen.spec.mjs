@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { at } from '../helpers/paths.mjs';
 import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts';
 
-const BUNDLE = at('packages/bizsim-pack/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
 /** Onboarding picker contract (unified intake entry, R-039). */
 test('onboarding reuses the DSH picker and cancels without writing', () => {

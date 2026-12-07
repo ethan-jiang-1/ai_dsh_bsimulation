@@ -177,6 +177,14 @@
       "lane": "checks",
       "tests": 5
     },
+    "tests/checks/gates/verify-export-jsdoc.test.ts": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/gates/verify-node-next-types.test.ts": {
+      "lane": "checks",
+      "tests": 5
+    },
     "tests/checks/openspec/archive-change.test.mjs": {
       "lane": "checks",
       "tests": 13
@@ -335,7 +343,7 @@
     },
     "tests/cli/command-matrix.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 5
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
@@ -395,7 +403,7 @@
     },
     "tests/cli/resolver.e2e.mjs": {
       "lane": "e2e",
-      "tests": 9
+      "tests": 10
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",
@@ -575,11 +583,11 @@
     },
     "tests/contracts/dsh-host-contracts.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/contracts/dsh-plugin-lifecycle.spec.mjs": {
       "lane": "spec",
@@ -595,7 +603,7 @@
     },
     "tests/contracts/host-exports.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 12
     },
     "tests/contracts/install-surface.spec.mjs": {
       "lane": "spec",
@@ -923,7 +931,7 @@
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 9
     },
     "tests/lib/host/host-publish.spec.mjs": {
       "lane": "spec",

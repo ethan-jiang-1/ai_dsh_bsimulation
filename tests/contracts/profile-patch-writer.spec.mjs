@@ -21,10 +21,10 @@ test('exactly one module writes the user profile patch', () => {
   const callers = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'node_modules') continue;
+      if (entry.name === 'node_modules' || entry.name === 'lib') continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) { walk(full); continue; }
-      if (!/\.(mjs|js)$/.test(entry.name)) continue;
+      if (!/\.(mjs|js|ts|tsx)$/.test(entry.name)) continue;
       if (path.basename(full) === 'env.mjs') continue; // the definition itself
       const text = fs.readFileSync(full, 'utf8');
       if (/\bwriteProfilePatch\s*\(/.test(text)) callers.push(path.relative(ROOT, full));

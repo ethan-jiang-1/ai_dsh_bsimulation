@@ -20,6 +20,7 @@ const LOCAL_DIRS = [
 const BUILD_OUTPUT = [
   /\.(log|tgz|tsbuildinfo)$/,
   /^packages\/[^/]+\/lib\//,
+  /^packages\/bizsim-pack\/client\/client\.js$/,
 ];
 
 const SECRETS = [

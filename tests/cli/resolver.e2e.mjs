@@ -154,6 +154,23 @@ test('the CLI answers DIRECT when nothing resolved it', () => {
   assert.match(result.stdout.trim(), /^bsim: branch=DIRECT cli=.+cli\.mjs$/);
 });
 
+test('BSIM_CLI_FORCE_LIB=1 executes cli.mjs via compiled lib/bsim-cli.js in bare Node', () => {
+  const env = { ...process.env, BSIM_CLI_FORCE_LIB: '1' };
+  const whichRes = spawnSync(process.execPath, [path.join(PACK, 'scripts/bsim/cli.mjs'), '--which'], {
+    encoding: 'utf8',
+    env,
+  });
+  assert.equal(whichRes.status, 0, whichRes.stderr);
+  assert.match(whichRes.stdout.trim(), /^bsim: branch=DIRECT cli=.+scripts[\\/]bsim[\\/]cli\.mjs$/);
+
+  const helpRes = spawnSync(process.execPath, [path.join(PACK, 'scripts/bsim/cli.mjs'), '--help'], {
+    encoding: 'utf8',
+    env,
+  });
+  assert.equal(helpRes.status, 0, helpRes.stderr);
+  assert.match(helpRes.stdout, /bsim — BizSim run CLI/);
+});
+
 test('--which reads no run and creates no file', { skip: !posix }, () => {
   const { run } = repoShapedRun();
   const before = fs.readdirSync(run).sort();

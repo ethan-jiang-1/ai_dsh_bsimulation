@@ -78,12 +78,18 @@ try {
       filter: (source) => !/[\\/]node_modules([\\/]|$)/.test(source) && !source.endsWith('.tgz'),
     });
     setPackVersion(oldPack, '0.0.9');
-    oldManifest = { name: 'dsh-bizsim-pack', version: '0.0.9' };
+    oldManifest = { name: 'dsh-bizsim-pack', version: '0.0.9', main: JSON.parse(fs.readFileSync(path.join(oldPack, 'package.json'), 'utf8')).main };
+  }
+  const currentManifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'));
+  if (String(oldManifest.main ?? '').startsWith('./lib/') && !fs.existsSync(path.join(oldPack, 'lib/index.js'))) {
+    run(process.execPath, [path.join(root, 'tools/build/pack.ts'), '--pack-dir', oldPack], {}, root);
+  }
+  if (String(currentManifest.main ?? '').startsWith('./lib/') && !fs.existsSync(path.join(pack, 'lib/index.js'))) {
+    run(process.execPath, [path.join(root, 'tools/build/pack.ts'), '--pack-dir', pack], {}, root);
   }
   run('pnpm', ['pack', '--pack-destination', tmp], {}, oldPack);
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
   const oldTarball = path.join(tmp, `${oldManifest.name}-${oldManifest.version}.tgz`);
-  const currentManifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'));
   const currentTarball = path.join(tmp, `${currentManifest.name}-${currentManifest.version}.tgz`);
   for (const tarball of [oldTarball, currentTarball]) {
     if (!fs.existsSync(tarball)) throw new Error(`missing tarball ${tarball}`);

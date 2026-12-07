@@ -2,18 +2,19 @@
 
 > Read when: you need to place a change in the pack's host half or libraries.
 
-The pack is source-mode: no build step. Start at the smallest entry that owns the
-behavior, then follow its imports; do not read all of `src/`.
+Runtime distribution compiles into gitignored `lib/` (`pnpm build:pack`). During
+source work, start at the smallest entry that owns the behavior, then follow its imports;
+do not read all of `src/`.
 
 | Start here | When |
 |---|---|
-| `index.js` | host half: present receipts, HITL answerer, web egress, cockpit route mount |
+| `index.ts` | host half: present receipts, HITL answerer, web egress, cockpit route mount |
 | `lib/state.mjs` + `lib/check.mjs` | run state, transitions, gate registry |
 | `lib/posture.mjs` | the `## Run posture` table: enums, parse, compass summary |
 | `lib/run-settings.mjs` | workspace default settings (`runs/_run-settings.json`): defaults, validate, atomic write |
 | `scripts/bsim/cli.mjs` | product CLI; commands orchestrate, `lib/` owns logic |
 | [scripts/bsim/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/scripts/bsim/README.md) | which file owns a given `bsim` verb (the verb is not always the file name) |
-| [`client/README`](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) (`client/**/*.{ts,tsx}`) | the client module graph (3-layer contract/domains/registration + CSS modules); `../client/client.js` is compiled by `pnpm build:client` via `rolldown` |
+| [`client/README`](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) (`client/**/*.{ts,tsx}`) | the client module graph (3-layer contract/domains/registration + CSS modules); `../lib/client.js` is compiled by `pnpm build:pack` (or `pnpm build:client`) via `rolldown` |
 | `cockpit/projection.mjs` | read-only case projection for the two UI surfaces |
 | `cockpit/new-case.mjs` | host entry that creates a case under the configured root and runs `initRun` |
 
@@ -41,7 +42,7 @@ one file uses twice.
 | `hitl/` | `answers.mjs` (run-scoped H0 answers), `egress.mjs` (restricted/secret source guard) |
 | `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer), `workspace.mjs` (resolves and binds the session's run bundle), `default-workspace.mjs` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.mjs` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.mjs` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |
 
-`../client/client.js` is the single prebuilt loader wrapper; its source map and UI
+`../lib/client.js` is the single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) and
 [cockpit](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/architecture/cockpit.md). The module exports are pinned by
 [tests/contracts/module-surface.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/module-surface.spec.mjs); the map is checked for completeness by

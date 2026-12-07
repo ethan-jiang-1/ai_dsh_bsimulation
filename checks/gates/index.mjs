@@ -32,6 +32,8 @@ import { checkLanguageDiscipline } from './language-discipline.mjs';
 import { checkNoUnknownCasts } from './verify-no-unknown-casts.mjs';
 import { checkPluginEntryExports } from './verify-plugin-entry-exports.mjs';
 import { checkClientDomainGraph } from './verify-client-domain-graph.mjs';
+import { checkNodeNextTypes } from './verify-node-next-types.ts';
+import { checkExportJsdoc } from './verify-export-jsdoc.ts';
 
 export {
   repoRoot,
@@ -62,6 +64,8 @@ export {
   checkNoUnknownCasts,
   checkPluginEntryExports,
   checkClientDomainGraph,
+  checkNodeNextTypes,
+  checkExportJsdoc,
   hygieneViolations,
   localMarkdownLinks,
   parseRuntimeSlots,
@@ -84,6 +88,8 @@ export const GATE_LIST = [
     ['hygiene', checkHygiene],
     ['host-boundary', checkHostBoundary],
     ['static-shapes', checkStaticShapes],
+    ['node-next-types', checkNodeNextTypes],
+    ['export-jsdoc', checkExportJsdoc],
     ['complexity', checkComplexity],
     ['baseline-guard', checkBaselineGuard],
     ['language-discipline', checkLanguageDiscipline],

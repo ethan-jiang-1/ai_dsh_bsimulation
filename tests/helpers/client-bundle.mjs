@@ -24,7 +24,7 @@ import { processDocument } from '../../packages/bizsim-pack/src/client/process/p
 const React = ReactModule.default ?? ReactModule;
 
 /** The generated browser bundle every client contract suite reads as text. */
-export const BUNDLE = at('packages/bizsim-pack/client/client.js');
+export const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
 /** Real React reference (kept for bundle IIFE callers that pass `{ react }` stubs). */
 export const elementReact = React;

@@ -337,6 +337,16 @@ function sharedSmoke(tarball) {
   process.stdout.write(`shared smoke: PASS (locale/default/host tools preserved, home=${sharedHome})\n`);
 }
 
+const requiredLib = [
+  'lib/index.js',
+  'lib/bsim-cli.js',
+  'lib/client.js',
+  'lib/types/src/index.d.ts',
+].filter((rel) => !fs.existsSync(path.join(pack, rel)));
+if (requiredLib.length > 0) {
+  throw new Error(`missing pack build output (${requiredLib.join(', ')}); run pnpm build:pack before release:profile`);
+}
+
 const packBefore = packHash();
 let failed = false;
 try {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import * as cordisMod from '@deepseek-ai/cordis';
 import { at } from '../helpers/paths.mjs';
-import { apply as applyHost } from '../../packages/bizsim-pack/src/index.js';
+import { apply as applyHost } from '../../packages/bizsim-pack/src/index.ts';
 import { apply as applyClient, inject as injectClient } from '../../packages/bizsim-pack/src/client/index.ts';
 
 const { Context } = cordisMod;
@@ -98,7 +98,7 @@ async function createRealDshClientBench({ loadBundle = true } = {}) {
   };
   new Function('window', fs.readFileSync(at('vendor/dsh/packages/client/ui-renderer/lib/client.js'), 'utf8'))(dom.window);
 
-  // Load our shipped client bundle (`packages/bizsim-pack/client/client.js`).
+  // Load our shipped client bundle (`packages/bizsim-pack/lib/client.js`).
   let bizsimClient = null;
   if (loadBundle) {
     dom.window.__ModuleLoader__ = {
@@ -111,7 +111,7 @@ async function createRealDshClientBench({ loadBundle = true } = {}) {
         });
       },
     };
-    new Function('window', fs.readFileSync(at('packages/bizsim-pack/client/client.js'), 'utf8'))(dom.window);
+    new Function('window', fs.readFileSync(at('packages/bizsim-pack/lib/client.js'), 'utf8'))(dom.window);
   }
 
   const ctx = new Context();

@@ -43,6 +43,9 @@ try {
   const pack = path.join(source, 'packages/bizsim-pack');
   const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'));
   if (manifest.version !== tag.replace(/^v/, '')) throw new Error(`tag ${tag} has pack version ${manifest.version}`);
+  if (String(manifest.main ?? '').startsWith('./lib/')) {
+    run(process.execPath, [path.join(root, 'tools/build/pack.ts'), '--pack-dir', pack], {}, root);
+  }
 
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
   const tarball = path.join(tmp, `${manifest.name}-${manifest.version}.tgz`);

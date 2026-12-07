@@ -124,7 +124,7 @@ test('doctor fails a copied home, a tampered pack, an unselected pack, a file ro
   assert.equal(copied.status, 1);
   assert.match(copied.stdout, /FAIL setup-home/);
 
-  const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/src/index.js');
+  const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/lib/index.js');
   fs.appendFileSync(installed, '\n// tampered\n');
   const tampered = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', ws, '--dsh', dsh, '--no-port']);
   assert.equal(tampered.status, 1);

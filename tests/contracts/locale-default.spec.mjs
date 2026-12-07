@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const PATCH = path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml');
-const CLIENT = path.join(ROOT, 'packages/bizsim-pack/client/client.js');
+const CLIENT = path.join(ROOT, 'packages/bizsim-pack/lib/client.js');
 
 test('the bundle sets a Chinese locale base that a profile or user preference overrides', () => {
   const patch = fs.readFileSync(PATCH, 'utf8');

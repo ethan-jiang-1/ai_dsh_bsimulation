@@ -11,8 +11,29 @@ export const RUN_SET_MARKER = '.bizsim.json';
 /** @typedef {string & { readonly __brand: 'WorkspaceRootPath' }} WorkspaceRootPath */
 /** @typedef {string & { readonly __brand: 'ContainedPath' }} ContainedPath */
 
+let cachedPackRoot = null;
+
+/** Resolve the nearest ancestor carrying `cordis.patch.yml` and `package.json`.
+ * @param {string} [startDir]
+ * @returns {string}
+ */
+export function resolvePackRoot(startDir = path.dirname(fileURLToPath(import.meta.url))) {
+  let dir = path.resolve(startDir);
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (fs.existsSync(path.join(dir, 'cordis.patch.yml')) && fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(startDir, '../..');
+}
+
+/** Return the cached resolved root directory of the BizSim pack.
+ * @returns {string}
+ */
 export function packRoot() {
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  cachedPackRoot ??= resolvePackRoot();
+  return cachedPackRoot;
 }
 
 export function templateDir() {

@@ -11,7 +11,7 @@ export async function flushMicro() {
 }
 
 export const PACKAGE = at('packages/bizsim-pack/package.json');
-export const BUNDLE = at('packages/bizsim-pack/client/client.js');
+export const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
 export function findNode(node, predicate) {
   if (node === null || node === undefined || typeof node !== 'object') return null;

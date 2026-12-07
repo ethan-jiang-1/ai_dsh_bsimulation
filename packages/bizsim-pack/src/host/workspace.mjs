@@ -481,3 +481,59 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
   }
   return { run: bound, retired };
 }
+
+/**
+ * The effective directory for host-side tool lookups.
+ *
+ * DSH owns the current directory in `workingDirectory`; the session header is
+ * only the immutable original project. Falls back to `session.header.cwd` when
+ * the optional `workingDirectory` service is missing or throws.
+ * @param {any} ctx
+ * @param {any} agent
+ * @returns {string | null}
+ */
+export function effectiveWorkingDirOf(ctx, agent) {
+  const session = agent?.session;
+  if (!session) return null;
+  try {
+    const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+    const fromService = service && typeof service.get === 'function' ? service.get(session) : null;
+    if (typeof fromService === 'string' && fromService.trim() !== '') return fromService;
+  } catch {
+    // Fall through to header.cwd when optional workingDirectory service throws.
+  }
+  return typeof session?.header?.cwd === 'string' && session.header.cwd.trim() !== ''
+    ? session.header.cwd
+    : null;
+}
+
+/**
+ * Resolve the active BizSim run directory for a live agent session.
+ * Uses DSH's `workingDirectory` service first when it names a run directory,
+ * then falls back to `resolveRunForSession` (ownership/single-run).
+ * @param {any} ctx
+ * @param {any} agent
+ * @returns {string | null}
+ */
+export function sessionDirectoryOf(ctx, agent) {
+  const session = agent?.session;
+  if (!session) return null;
+  let service = null;
+  let fromService = null;
+  try {
+    service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+    fromService = service && typeof service.get === 'function' ? service.get(session) : null;
+  } catch {
+    // Fall through cleanly if the optional service throws.
+  }
+  if (typeof fromService === 'string' && fromService.length > 0 && isRunDir(fromService)) {
+    return fromService;
+  }
+  try {
+    const resolved = resolveRunForSession(session, { workingDirectory: service });
+    if (typeof resolved.run === 'string') return resolved.run;
+  } catch {
+    /* no run: the host consumer must not treat the project as a run */
+  }
+  return null;
+}

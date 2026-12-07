@@ -95,31 +95,31 @@ test('checkPack rejects missing/stale client bundle and baseline, malformed, or 
 
     assert.equal(checkPack(tmp).ok, true);
 
-    // 1. Mutate an active constant in src/client/contract/constants.ts without rebuilding client/client.js -> RED
+    // 1. Mutate an active constant in src/client/contract/constants.ts without rebuilding lib/client.js -> RED
     const constantsPath = path.join(tmp, 'packages/bizsim-pack/src/client/contract/constants.ts');
     const origConstants = fs.readFileSync(constantsPath, 'utf8');
     fs.writeFileSync(constantsPath, origConstants.replace('bizsim-decision', 'bizsim-decision-stale'));
     const stale = checkPack(tmp);
-    assert.equal(stale.ok, false, 'stale client/client.js must fail checkPack');
-    assert.match(stale.errors.join('; '), /client\/client\.js is stale.*pnpm build:client/);
+    assert.equal(stale.ok, false, 'stale lib/client.js must fail checkPack');
+    assert.match(stale.errors.join('; '), /lib\/client\.js is stale.*pnpm build:/);
     fs.writeFileSync(constantsPath, origConstants);
 
-    // 2. Missing client/client.js -> RED
-    const bundlePath = path.join(tmp, 'packages/bizsim-pack/client/client.js');
+    // 2. Missing lib/client.js -> RED
+    const bundlePath = path.join(tmp, 'packages/bizsim-pack/lib/client.js');
     const origBundle = fs.readFileSync(bundlePath, 'utf8');
     fs.unlinkSync(bundlePath);
     const missingBundle = checkPack(tmp);
-    assert.equal(missingBundle.ok, false, 'missing client/client.js must fail checkPack');
-    assert.match(missingBundle.errors.join('; '), /client\/client\.js missing/);
+    assert.equal(missingBundle.ok, false, 'missing lib/client.js must fail checkPack');
+    assert.match(missingBundle.errors.join('; '), /lib\/client\.js missing/);
 
-    // 3. Missing both src/client/index.ts and client/client.js -> fail closed (RED)
+    // 3. Missing both src/client/index.ts and lib/client.js -> fail closed (RED)
     const entryPath = path.join(tmp, 'packages/bizsim-pack/src/client/index.ts');
     const origEntry = fs.readFileSync(entryPath, 'utf8');
     fs.unlinkSync(entryPath);
     const missingBoth = checkPack(tmp);
     assert.equal(missingBoth.ok, false, 'missing src/client/index.ts must fail closed');
     assert.match(missingBoth.errors.join('; '), /src\/client\/index\.ts missing/);
-    assert.match(missingBoth.errors.join('; '), /client\/client\.js missing/);
+    assert.match(missingBoth.errors.join('; '), /lib\/client\.js missing/);
     fs.writeFileSync(entryPath, origEntry);
     fs.writeFileSync(bundlePath, origBundle);
 

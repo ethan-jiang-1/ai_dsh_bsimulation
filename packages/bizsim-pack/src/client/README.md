@@ -1,6 +1,6 @@
 # src/client — cockpit
 
-`../../client/client.js` is the pack's generated browser bundle compiled from the 3-layer TSX / TypeScript / CSS module graph in this directory (`pnpm build:client`). The bundle registers one unified right-sidebar tab (`bizsim-cockpit` / **Decision Brief**) with native `SegmentedTabs` switching primary **Brief** and **Process** views (plus **Run settings** as an explicit secondary view), one left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) + full-width `main` **Cases** Master-Detail hub, and one conversation view, **Decision Desk**. The one entry is a new session plus a pasted BP.
+`../../lib/client.js` is the pack's generated browser bundle compiled from the 3-layer TSX / TypeScript / CSS module graph in this directory (`pnpm build:pack` / `pnpm build:client`). The bundle registers one unified right-sidebar tab (`bizsim-cockpit` / **Decision Brief**) with native `SegmentedTabs` switching primary **Brief** and **Process** views (plus **Run settings** as an explicit secondary view), one left-sidebar `sidebar.panellist` (`dsh-bizsim-cases`) + full-width `main` **Cases** Master-Detail hub, and one conversation view, **Decision Desk**. The one entry is a new session plus a pasted BP.
 
 ## 3-Layer Topology (`contract/` ← `<domain>/` ← Assembly)
 

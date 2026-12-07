@@ -532,9 +532,19 @@ check_ready() {
   printf 'launch: ready\n'
 }
 
+ensure_pack_lib() {
+  [ -f "$ROOT/tools/build/pack.ts" ] && [ -f "$PACK/src/index.ts" ] || return 0
+  if [ -f "$PACK/lib/index.js" ] && [ -f "$PACK/lib/bsim-cli.js" ] && [ -f "$PACK/lib/client.js" ]; then
+    return 0
+  fi
+  say "building packages/bizsim-pack/lib/ (pnpm build:pack)"
+  ( cd "$ROOT" && pnpm -s build:pack ) >>"$LOG" 2>&1 || die "pnpm build:pack failed; see $LOG"
+}
+
 ensure_install() {
   local profile="$DSH_HOME/profiles/bizsim"
   mkdir -p "$ROOT/runtime" "$(dirname "$LOG")"
+  ensure_pack_lib
   if [ ! -f "$profile/package.json" ]; then
     say "profile bizsim missing; creating it from the web template"
     run_dsh --profile bizsim --from-default-profile web --dump-config || die "profile creation failed; see $LOG"

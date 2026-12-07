@@ -80,7 +80,8 @@ test('the product file list excludes the client half from the coverage floor', (
 test('the shape gate checks the client modules but not the generated bundle', () => {
   const files = checkedFiles(ROOT);
   assert.ok(files.includes('packages/bizsim-pack/src/client/index.ts'), 'the module graph is shipped source');
-  assert.equal(files.includes('packages/bizsim-pack/client/client.js'), false, 'the bundle is an artifact');
+  assert.equal(files.includes('packages/bizsim-pack/lib/client.js'), false, 'the bundle is an artifact');
+  assert.equal(files.includes('packages/bizsim-pack/client/client.js'), false, 'no legacy client bundle');
   assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'no bundle under src/client');
 });
 

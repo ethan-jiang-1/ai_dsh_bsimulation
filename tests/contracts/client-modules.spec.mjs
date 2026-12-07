@@ -11,7 +11,7 @@ import { hasDshPrimitives, setDshPrimitives } from '../../packages/bizsim-pack/s
 import { buildClient } from '../../tools/build/client.mjs';
 
 const DIR = at('packages/bizsim-pack/src/client');
-const BUNDLE = at('packages/bizsim-pack/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/lib/client.js');
 
 function clientFiles(dir = DIR, prefix = '', out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -27,8 +27,8 @@ function clientFiles(dir = DIR, prefix = '', out = []) {
 
 test('client.js is the fresh rolldown AST build of the module graph and compiles multiline ESM syntax', async () => {
   assert.equal(fs.existsSync(path.join(DIR, 'client.js')), false, 'generated client.js must not sit inside src/client/');
-  assert.equal(fs.existsSync(BUNDLE), true, 'packages/bizsim-pack/client/client.js must exist');
-  assert.equal(fs.readFileSync(BUNDLE, 'utf8'), await buildClient(), 'client/client.js is stale; run pnpm build:client');
+  assert.equal(fs.existsSync(BUNDLE), true, 'packages/bizsim-pack/lib/client.js must exist');
+  assert.equal(fs.readFileSync(BUNDLE, 'utf8'), await buildClient(), 'lib/client.js is stale; run pnpm build:pack');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-rolldown-ast-'));
   try {

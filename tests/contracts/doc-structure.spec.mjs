@@ -320,14 +320,14 @@ test('the CLI verb map equals the command table', () => {
   // A verb's file is not always named after the verb (`bsim trace` lives in
   // ledger.mjs), so the only way to find one is the table. A hand-kept table
   // without a guard is the drift this repository keeps re-learning.
-  const cli = read('packages/bizsim-pack/scripts/bsim/cli.mjs');
+  const cli = read('packages/bizsim-pack/scripts/bsim/cli-main.ts');
   const moduleOf = new Map();
-  for (const match of cli.matchAll(/import \{([^}]+)\} from '\.\/commands\/([A-Za-z0-9_-]+)\.mjs';/g)) {
+  for (const match of cli.matchAll(/import \{([^}]+)\} from '\.\/commands\/([A-Za-z0-9_-]+)\.(?:mjs|ts)'/g)) {
     for (const name of match[1].split(',').map((item) => item.trim()).filter(Boolean)) {
       moduleOf.set(name, match[2]);
     }
   }
-  const table = cli.match(/const COMMANDS = \{([^}]*)\};/)[1];
+  const table = cli.match(/export const COMMANDS(?:\s*:\s*[^=]+)?\s*=\s*\{([^}]*)\}/)[1];
   const pairs = table.split(',').map((part) => part.trim()).filter(Boolean).map((part) => {
     const [rawKey, rawValue] = part.split(':').map((item) => item.trim());
     const verb = rawKey.replace(/^'|'$/g, '');

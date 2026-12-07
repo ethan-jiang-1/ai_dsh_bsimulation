@@ -27,7 +27,7 @@ function denyPolicy(code, reason) {
  * - `web_fetch` is denied after H1 (`reviewed` onward);
  * - `web_fetch` requires an approved `research/plan.json` and an exact URL.
  * A missing/malformed plan fails closed on a v2+ run. A legacy run or a session
- * without a run delegates. The event wiring stays thin in `src/index.js`.
+ * without a run delegates. The event wiring stays thin in `src/index.ts`.
  */
 const SHELL_ALLOW = [
   /^(?:\.\/)?bin\/bsim(?:[ \t]+[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*)?$/,

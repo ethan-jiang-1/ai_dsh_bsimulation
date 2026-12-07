@@ -288,7 +288,7 @@ test('negative controls: AST boundary checker catches nonexistent icon, layout.o
 });
 
 test('host Config schema accepts real DSH credentials and defaultWorkspace config shapes and rejects invalid types', async () => {
-  const hostMod = await import('../../packages/bizsim-pack/src/index.js');
+  const hostMod = await import('../../packages/bizsim-pack/src/index.ts');
   const validate = hostMod.Config?.['~standard']?.validate;
   assert.equal(typeof validate, 'function', 'host plugin must export Standard-Schema Config["~standard"].validate');
 

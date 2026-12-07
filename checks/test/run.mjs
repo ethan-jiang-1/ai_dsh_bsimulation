@@ -40,7 +40,7 @@ const ROOT = process.env.BSIM_TEST_ROOT
 const REPORTS = path.join(ROOT, 'runtime/reports/test');
 
 // Single-pass instrumentation of all shipped source modules (host + client
-// sources; excludes the generated `client/client.js` bundle and runtime data).
+// sources; excludes the generated `lib/` artifacts and runtime data).
 // `checks/verify/coverage.mjs` enforces the exact host (85.5%) and client (66%)
 // branch floors and per-file ledgers independently from this one `lcov.info`.
 const COVERAGE_THRESHOLDS = { lines: 90, branches: 80, functions: 90 };
@@ -48,7 +48,7 @@ const NODE_COVERAGE_SCOPE = [
   '--experimental-test-coverage',
   '--test-coverage-include=packages/bizsim-pack/**',
   '--test-coverage-exclude=**/bsim-data-*/**',
-  '--test-coverage-exclude=packages/bizsim-pack/client/**',
+  '--test-coverage-exclude=packages/bizsim-pack/lib/**',
 ];
 const COVERAGE = [
   ...NODE_COVERAGE_SCOPE,

@@ -34,7 +34,7 @@ Our pack therefore ships:
   `shortcuts`, `ui-deliverables`, `ui-open-in-app`, and
   `ui-sidebar-documentpreview` enabled and letting a profile patch or user
   preference override any row.
-- Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
+- Host half → `src/index.ts` / `lib/index.js` (HITL answerer, egress guard, cockpit routes);
 - presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;
 - client → `exports["./client"]` + `dsh.client`;
@@ -50,11 +50,11 @@ generated run-local resolver; it is not an install or launch entry
 
 | Check | Hard failure? | Our proof |
 |---|---|---|
-| Entry form (`apply`, no mixed default) | load-time break | `src/index.js` exports `apply`; host row loads it |
+| Entry form (`apply`, no mixed default) | load-time break | `src/index.ts` (built to `lib/index.js`) exports `apply`; host row loads it |
 | Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
 | Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
 | `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.mjs` requires the bound, the pinned host, exact patch-to-`peerDependencies` parity, and root `devDependencies` workspace mirroring |
-| Declared `Config` validates | row skipped | Host half exports standard-schema `Config` (`src/index.js`: `hostLog`, `credentials`, `defaultWorkspace`, validated by `dsh-loader-composition.spec.mjs`); presets are static rows |
+| Declared `Config` validates | row skipped | Host half exports standard-schema `Config` (`src/index.ts` / `lib/index.js`: `hostLog`, `credentials`, `defaultWorkspace`, validated by `dsh-loader-composition.spec.mjs`); presets are static rows |
 | Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
 
 Do not re-derive: `dsh.compatibility` is not read; `agent.cordis.yml` as a

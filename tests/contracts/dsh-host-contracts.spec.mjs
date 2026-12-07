@@ -133,23 +133,26 @@ test('real vendor/dsh host TS bridge compiles cleanly and pins PreToolDecision, 
 test('host plugin entry and host modules import zero vendor/dsh internals and never require optional inspector in inject', () => {
   const hostDir = path.join(ROOT, 'packages/bizsim-pack/src/host');
   const hostFiles = [
-    path.join(ROOT, 'packages/bizsim-pack/src/index.js'),
+    path.join(ROOT, 'packages/bizsim-pack/src/index.ts'),
     ...fs.readdirSync(hostDir)
-      .filter((name) => name.endsWith('.mjs'))
+      .filter((name) => /\.(?:mjs|ts)$/.test(name))
       .sort()
       .map((name) => path.join(hostDir, name)),
   ];
 
   for (const file of hostFiles) {
     const src = fs.readFileSync(file, 'utf8');
-    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const kind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+    const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
     for (const stmt of sf.statements) {
       if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
         const spec = stmt.moduleSpecifier.text;
         assert.equal(spec.includes('vendor/dsh'), false, `${path.relative(ROOT, file)} must never import vendor/dsh: ${spec}`);
-        assert.equal(spec.startsWith('@deepseek-ai/'), false, `${path.relative(ROOT, file)} must stay decoupled from direct @deepseek-ai runtime imports: ${spec}`);
+        if (!stmt.importClause?.isTypeOnly) {
+          assert.equal(spec.startsWith('@deepseek-ai/'), false, `${path.relative(ROOT, file)} must stay decoupled from direct @deepseek-ai runtime imports: ${spec}`);
+        }
       }
-      if (file.endsWith('src/index.js') && ts.isVariableStatement(stmt)) {
+      if (file.endsWith('src/index.ts') && ts.isVariableStatement(stmt)) {
         const isExported = Boolean(stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
         if (!isExported) continue;
         for (const decl of stmt.declarationList.declarations) {

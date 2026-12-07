@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+import fs from 'node:fs'
+import { createRequire, isBuiltin } from 'node:module'
+import { execFileSync } from 'node:child_process'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { build, type InlineConfig } from 'tsdown'
+import { buildClient } from './client.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const DEFAULT_PACK = path.join(ROOT, 'packages/bizsim-pack')
+const require = createRequire(path.join(ROOT, 'package.json'))
+const DSH_EXTERNAL = /^@deepseek-ai\//
+const EXPECTED_LIB_JS = new Set(['index.js', 'bsim-cli.js', 'client.js'])
+
+interface PackBuildOptions {
+  readonly packDir: string
+  readonly check: boolean
+}
+
+function parseArgs(argv: readonly string[]): PackBuildOptions {
+  let packDir = DEFAULT_PACK
+  let check = false
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === '--') continue
+    if (arg === '--check') {
+      check = true
+      continue
+    }
+    if (arg === '--pack-dir') {
+      const next = argv[i + 1]
+      if (!next || next.startsWith('--')) {
+        throw new Error('pack: --pack-dir requires a directory path')
+      }
+      packDir = path.resolve(next)
+      i += 1
+      continue
+    }
+    throw new Error(`pack: unknown argument ${arg}`)
+  }
+  return { packDir, check }
+}
+
+function cleanOutputs(libDir: string): void {
+  fs.rmSync(libDir, { recursive: true, force: true })
+  fs.mkdirSync(libDir, { recursive: true })
+}
+
+function emitDeclarations(packDir: string): void {
+  const tsc = require.resolve('typescript/bin/tsc')
+  const vendorBase = path.resolve(packDir, '../../vendor/dsh/tsconfig.base.json')
+  const tsconfigHost = path.join(packDir, 'tsconfig.host.json')
+  if (fs.existsSync(vendorBase) && fs.existsSync(tsconfigHost)) {
+    execFileSync(process.execPath, [tsc, '-b', tsconfigHost, '--force'], {
+      cwd: packDir,
+      stdio: 'pipe',
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    return
+  }
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-pack-dts-'))
+  try {
+    const tmpConfig = path.join(tmpDir, 'tsconfig.host.json')
+    fs.writeFileSync(tmpConfig, `${JSON.stringify({
+      extends: path.join(ROOT, 'vendor/dsh/tsconfig.base.json'),
+      compilerOptions: {
+        allowJs: true,
+        checkJs: false,
+        composite: false,
+        incremental: false,
+        declarationMap: false,
+        emitDeclarationOnly: true,
+        rootDir: packDir,
+        outDir: path.join(packDir, 'lib/types'),
+        typeRoots: [path.join(ROOT, 'node_modules/@types')],
+        paths: {},
+        types: ['node'],
+      },
+      include: [
+        path.join(packDir, 'host-env.d.ts'),
+        path.join(packDir, 'src/**/*.ts'),
+        path.join(packDir, 'src/**/*.mjs'),
+        path.join(packDir, 'scripts/**/*.ts'),
+        path.join(packDir, 'scripts/**/*.mjs'),
+      ],
+      exclude: [path.join(packDir, 'src/client/**'), path.join(packDir, 'lib/**')],
+    }, null, 2)}\n`, 'utf8')
+    execFileSync(process.execPath, [tsc, '-p', tmpConfig], {
+      cwd: packDir,
+      stdio: 'pipe',
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+    })
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
+function nodeBundleConfig(packDir: string, name: string, entryRel: string): InlineConfig {
+  return {
+    name,
+    cwd: packDir,
+    config: false,
+    tsconfig: false,
+    entry: { [name]: path.join(packDir, entryRel) },
+    outDir: path.join(packDir, 'lib'),
+    format: ['esm'],
+    platform: 'node',
+    target: 'es2024',
+    fixedExtension: false,
+    dts: false,
+    clean: false,
+    logLevel: 'warn',
+    deps: {
+      neverBundle: [DSH_EXTERNAL],
+      alwaysBundle: (specifier: string) => !isBuiltin(specifier) && !DSH_EXTERNAL.test(specifier),
+    },
+  }
+}
+
+async function verifyPackOutputs(packDir: string): Promise<void> {
+  const libDir = path.join(packDir, 'lib')
+  const required = [
+    path.join(libDir, 'index.js'),
+    path.join(libDir, 'bsim-cli.js'),
+    path.join(libDir, 'client.js'),
+    path.join(libDir, 'types/src/index.d.ts'),
+  ]
+  for (const file of required) {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      throw new Error(`pack: missing built artifact ${path.relative(packDir, file)}`)
+    }
+  }
+  for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.js') && !EXPECTED_LIB_JS.has(entry.name)) {
+      throw new Error(`pack: unexpected JS chunk in lib/: ${entry.name}`)
+    }
+  }
+  const indexText = fs.readFileSync(path.join(libDir, 'index.js'), 'utf8')
+  if (/\bexport\s+default\b/.test(indexText)) {
+    throw new Error('pack: lib/index.js must not contain a default export (R-008)')
+  }
+  const expectedClient = await buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') })
+  const actualClient = fs.readFileSync(path.join(libDir, 'client.js'), 'utf8')
+  if (actualClient !== expectedClient) {
+    throw new Error('pack: lib/client.js is stale against src/client/**; run pnpm build:pack')
+  }
+}
+
+/**
+ * Cleanly compile declaration types (`tsc -p tsconfig.host.json`), single-entry
+ * Node ESM bundles (`lib/index.js`, `lib/bsim-cli.js`), and the browser client
+ * bundle (`lib/client.js`) for a pack directory.
+ * @param options - Optional target pack directory and `--check` verification mode.
+ */
+export async function buildPack(options: { packDir?: string; check?: boolean } = {}): Promise<void> {
+  const packDir = path.resolve(options.packDir ?? DEFAULT_PACK)
+  const libDir = path.join(packDir, 'lib')
+  if (options.check) {
+    await verifyPackOutputs(packDir)
+    return
+  }
+  cleanOutputs(libDir)
+  emitDeclarations(packDir)
+  await build(nodeBundleConfig(packDir, 'index', 'src/index.ts'))
+  await build(nodeBundleConfig(packDir, 'bsim-cli', 'scripts/bsim/cli-main.ts'))
+  const clientCode = await buildClient({ entryFile: path.join(packDir, 'src/client/index.ts') })
+  fs.writeFileSync(path.join(libDir, 'client.js'), clientCode, 'utf8')
+  await verifyPackOutputs(packDir)
+}
+
+const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url
+if (isMain) {
+  try {
+    const opts = parseArgs(process.argv.slice(2))
+    await buildPack(opts)
+    process.stdout.write(
+      opts.check
+        ? `pack: fresh (${path.relative(ROOT, opts.packDir) || '.'}/lib)\n`
+        : `pack: built lib/{index.js,bsim-cli.js,client.js,types/**} in ${path.relative(ROOT, opts.packDir) || '.'}\n`,
+    )
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error)
+    process.stderr.write(`${detail}\n`)
+    process.exitCode = 1
+  }
+}

@@ -156,11 +156,11 @@ test('all client source modules and shipped client.js use document-relative bizs
     `client source modules must use document-relative bizsim/* routes:\n${JSON.stringify(allViolations, null, 2)}`,
   );
 
-  const built = fs.readFileSync(at('packages/bizsim-pack/client/client.js'), 'utf8');
+  const built = fs.readFileSync(at('packages/bizsim-pack/lib/client.js'), 'utf8');
   assert.doesNotMatch(
     built,
     /['"`]\/bizsim\//,
-    'built packages/bizsim-pack/client/client.js must contain zero root-absolute /bizsim/ route literals',
+    'built packages/bizsim-pack/lib/client.js must contain zero root-absolute /bizsim/ route literals',
   );
 });
 

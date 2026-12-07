@@ -69,7 +69,7 @@ export default defineConfig({
       reporter: ['lcovonly'],
       reportsDirectory: 'runtime/reports/test/vitest-coverage',
       include: ['packages/bizsim-pack/src/{client,shared}/**/*.{mjs,js,ts,tsx}'],
-      exclude: ['packages/bizsim-pack/client/**', '**/bsim-data-*/**', '**/*.d.ts', '**/*.css'],
+      exclude: ['packages/bizsim-pack/lib/**', '**/bsim-data-*/**', '**/*.d.ts', '**/*.css'],
     },
     projects: [
       {

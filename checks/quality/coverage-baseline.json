@@ -8,6 +8,9 @@
     "packages/bizsim-pack/scripts/bsim/args.mjs": {
       "maxUncovered": 4
     },
+    "packages/bizsim-pack/scripts/bsim/cli-main.ts": {
+      "maxUncovered": 4
+    },
     "packages/bizsim-pack/scripts/bsim/cli.mjs": {
       "maxUncovered": 4
     },
@@ -125,7 +128,7 @@
     "packages/bizsim-pack/src/host/workspace.mjs": {
       "maxUncovered": 7
     },
-    "packages/bizsim-pack/src/index.js": {
+    "packages/bizsim-pack/src/index.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/brief-core.mjs": {

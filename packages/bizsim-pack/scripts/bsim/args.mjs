@@ -19,9 +19,14 @@ function missingValueError(key, spec) {
  * Parse command argv (after the command/subcommand name) against its declared
  * flag schema. Every registered command owns its boolean, valued, and removed
  * flags here — no global boolean list can drift from a command definition.
+ * @param {readonly string[]} argv
+ * @param {Readonly<Record<string, any>>} [schema]
+ * @returns {{ positional: string[], flags: Record<string, string | boolean | undefined> }}
  */
 export function parseCommand(argv, schema = {}) {
+  /** @type {string[]} */
   const positional = [];
+  /** @type {Record<string, string | boolean | undefined>} */
   const flags = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];

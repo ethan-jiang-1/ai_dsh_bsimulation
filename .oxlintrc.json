@@ -13,7 +13,6 @@
   },
   "ignorePatterns": [
     "packages/bizsim-pack/lib/**",
-    "packages/bizsim-pack/client/client.js",
     "**/node_modules/**",
     "vendor/**",
     "runtime/**",
