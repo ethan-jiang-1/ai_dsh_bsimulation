@@ -56,12 +56,17 @@ type: Task
 
 ## 验收标准
 
-- [ ] AC1: 在 `probes/e2e/` 落地共享 `cdp-harness` 模块，封装隔离 DSH 启动（`--port 0`）、自动关闭首启 Preview Notice、Cookie 鉴权请求、视口切换与四合一 Oracle 快照（DOM 几何 + `bizsim-host.jsonl` + `workspace.json` + `_run-settings.json` + 可选 inspector），并由 `tests/checks/e2e/` 单测锁定。
-- [ ] AC2: `tests/fixtures/page/session.v4.jsonl.zstd` 与 `tests/fixtures/page/session-cache.json` 由真实 DSH 0.2.2 无密钥进程重新生成，通过 DSH 0.2.2 `assertReleasedV4Relationships`（`tests/checks/e2e/`），重启后冷观察 `GET /bizsim/projection?session=session-p3a` 返回完整 projection（非 `no-run`），且 `pnpm test:page:dsh` 全绿。
-- [ ] AC3: `probes/e2e/dom-replay.mjs` 增补 `evaluateDockAlignment` 与 `evaluatePopoverBounds`，在真实 0.2.2 `--dsh-composer-side-clearance` 容器下验证 `.bsim-intake-strip` / `.bsim-dock` 与 `[data-composer-card]` 对齐及弹窗视口边界，回退 `BUG-628` 样式先红后绿，并由 `tests/checks/e2e/dom-replay-geometry.test.mjs` 锁定。
-- [ ] AC4: 在 `probes/e2e/` 新增 `inspector-dump`（`pnpm probe:inspector`）通过 DSH 0.2.2 原生 Inspector CDP（`DSHInspector.getSources` / `DSHInspector.getCordisTree`）输出脱敏结构化 JSON 快照，并由 `tests/checks/e2e/` 与真机 `--inspector` 实跑验证。
-- [ ] AC5: `tests/contracts/dsh-whole-client.vitest.ts` 补齐 DSH 0.2.2 全 8 语 `syncLocale` 与零 key 泄漏矩阵、冷缓存 `/pace` 与 `SettingsEntry` 单字段写入/500 拒绝矩阵，以及 `access: () => false` 下 Cases/BizSim 交互回归，`pnpm test:client:whole` 全绿。
+- [x] AC1: 在 `probes/e2e/cdp-harness.mjs` 落地共享 CDP 驱动模块，封装隔离 DSH 启动（`--port 0`）、自动关闭首启 Preview Notice、Cookie 鉴权请求、视口切换与四合一 Oracle 快照（DOM 几何 + `bizsim-host.jsonl` + `workspace.json` + `_run-settings.json` + 可选 inspector），并由 `tests/checks/e2e/cdp-harness.test.mjs` 锁定。
+- [x] AC2: `tests/fixtures/page/session.v4.jsonl.zstd` 与 `tests/fixtures/page/session-cache.json` 由真实 DSH `0.2.2-rc.5` 无密钥进程重新生成，通过 DSH 0.2.2 `assertReleasedV4Relationships`（`tests/checks/e2e/page-fixture.test.mjs`），重启后冷观察 `GET /bizsim/projection?session=session-p3a` 返回完整 projection（非 `no-run`），且 `pnpm test:page:dsh` 全绿。
+- [x] AC3: `probes/e2e/dom-replay.mjs` 增补 `evaluateDockAlignment` 与 `evaluatePopoverBounds`，在真实 0.2.2 `--dsh-composer-side-clearance` 容器下验证 `.bsim-intake-strip` / `.bsim-dock` 与 `[data-composer-card]` 对齐及弹窗视口边界，回退 `BUG-628` 样式先红后绿，并由 `tests/checks/e2e/dom-replay-geometry.test.mjs` 锁定。
+- [x] AC4: 在 `probes/e2e/inspector-dump.mjs` 新增 `inspector-dump`（`pnpm probe:inspector`）通过 DSH 0.2.2 原生 Inspector CDP（`DSHInspector.getSources` / `DSHInspector.getCordisTree`）输出脱敏结构化 JSON 快照，并由 `tests/checks/e2e/inspector-dump.test.mjs` 与真机 `--inspector` 实跑验证。
+- [x] AC5: `tests/contracts/dsh-whole-client.vitest.ts` 补齐 DSH 0.2.2 全 8 语 `syncLocale` 与零 key 泄漏矩阵、冷缓存 `/pace` 与 `SettingsEntry` 单字段写入/500 拒绝矩阵，以及 `access: () => false` 下 Cases/BizSim 交互回归，`pnpm test:client:whole` 全绿。
 
 ## 落地关联
 
-- change: `exploratory-qa-harness-and-022-oracles` (proposed)
+- change: `exploratory-qa-harness-and-022-oracles`
+- AC1: `probes/e2e/cdp-harness.mjs` + `tests/checks/e2e/cdp-harness.test.mjs`
+- AC2: `tests/fixtures/page/session.v4.jsonl.zstd` + `tests/fixtures/page/session-cache.json` + `probes/e2e/dsh-page.mjs` + `tests/checks/e2e/page-fixture.test.mjs`
+- AC3: `probes/e2e/dom-replay.mjs` + `tests/checks/e2e/dom-replay-geometry.test.mjs`
+- AC4: `probes/e2e/inspector-dump.mjs` + `package.json` (`probe:inspector`) + `tests/checks/e2e/inspector-dump.test.mjs`
+- AC5: `tests/contracts/dsh-whole-client.vitest.ts`

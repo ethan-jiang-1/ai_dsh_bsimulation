@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateComposerGeometry, evaluateDocActionsGeometry, evaluateOcclusionChecks } from '../../../probes/e2e/dom-replay.mjs';
+import {
+  evaluateComposerGeometry,
+  evaluateDockAlignment,
+  evaluateDocActionsGeometry,
+  evaluateOcclusionChecks,
+  evaluatePopoverBounds,
+} from '../../../probes/e2e/dom-replay.mjs';
 
 test('evaluateComposerGeometry passes clean non-overlapping 390px toolbar and contained pace menu', () => {
   const res = evaluateComposerGeometry({
@@ -125,4 +131,62 @@ test('evaluateOcclusionChecks passes clear hit-targets and catches elementFromPo
   ]);
   assert.equal(blocked.ok, false);
   assert.ok(blocked.problems.some((p) => /occluded at \(180,90\) by div\.sticky-overlay/.test(p)));
+});
+
+test('evaluateDockAlignment passes pixel-aligned DSH 0.2.2 docks and catches BUG-628 16px flush-edge misalignment', () => {
+  const aligned = evaluateDockAlignment({
+    composer: { left: 16, right: 367, width: 351 },
+    docks: [
+      { name: 'quickstart', left: 16, right: 367, width: 351 },
+      { name: 'case-progress', left: 17, right: 366, width: 349 },
+    ],
+  });
+  assert.equal(aligned.ok, true, JSON.stringify(aligned.problems));
+  assert.deepEqual(aligned.problems, []);
+
+  const misaligned = evaluateDockAlignment({
+    composer: { left: 16, right: 367, width: 351 },
+    docks: [
+      { name: 'quickstart', left: 0, right: 383, width: 383 },
+      { name: 'case-progress', left: 8, right: 375, width: 367 },
+    ],
+  });
+  assert.equal(misaligned.ok, false);
+  assert.ok(misaligned.problems.some((p) => /quickstart.*left.*delta/i.test(p)), JSON.stringify(misaligned.problems));
+  assert.ok(misaligned.problems.some((p) => /case-progress.*right.*delta/i.test(p)), JSON.stringify(misaligned.problems));
+
+  const missingComposer = evaluateDockAlignment({
+    composer: { left: 0, right: 0, width: 0 },
+    docks: [{ name: 'quickstart', left: 16, right: 367, width: 351 }],
+  });
+  assert.equal(missingComposer.ok, false);
+  assert.ok(missingComposer.problems.some((p) => /composer/i.test(p)));
+
+  const noDocks = evaluateDockAlignment({ composer: { left: 16, right: 367, width: 351 }, docks: [] });
+  assert.equal(noDocks.ok, false);
+});
+
+test('evaluatePopoverBounds enforces safe viewport margins and catches left/right clipping (BUG-629)', () => {
+  const clean = evaluatePopoverBounds({
+    viewportWidth: 390,
+    popovers: [
+      { name: 'pace-menu', left: 180, right: 360, width: 180 },
+      { name: 'header-popover', left: 12, right: 272, width: 260 },
+    ],
+  });
+  assert.equal(clean.ok, true, JSON.stringify(clean.problems));
+
+  const clippedLeft = evaluatePopoverBounds({
+    viewportWidth: 390,
+    popovers: [{ name: 'header-popover', left: -24, right: 236, width: 260 }],
+  });
+  assert.equal(clippedLeft.ok, false);
+  assert.ok(clippedLeft.problems.some((p) => /header-popover.*clips left/i.test(p)), JSON.stringify(clippedLeft.problems));
+
+  const clippedRight = evaluatePopoverBounds({
+    viewportWidth: 390,
+    popovers: [{ name: 'doc-actions-menu', left: 220, right: 398, width: 178 }],
+  });
+  assert.equal(clippedRight.ok, false);
+  assert.ok(clippedRight.problems.some((p) => /doc-actions-menu.*clips right/i.test(p)), JSON.stringify(clippedRight.problems));
 });

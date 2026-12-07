@@ -23,6 +23,7 @@
     "backlog:status": "node probes/analyze/backlog.mjs",
     "probe:escape-rate": "node probes/analyze/escape-rate.mjs",
     "probe:dev-incident": "node probes/analyze/dev-incident.mjs",
+    "probe:inspector": "node probes/e2e/inspector-dump.mjs",
     "probe:eval": "node probes/eval/run.mjs",
     "probe:surface-audit": "node probes/analyze/surface-audit.mjs",
     "probe:consistency": "node probes/e2e/consistency.mjs",

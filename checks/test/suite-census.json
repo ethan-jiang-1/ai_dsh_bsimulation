@@ -65,13 +65,25 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/e2e/cdp-harness.test.mjs": {
+      "lane": "checks",
+      "tests": 10
+    },
     "tests/checks/e2e/dom-replay-geometry.test.mjs": {
       "lane": "checks",
-      "tests": 17
+      "tests": 24
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
       "tests": 5
+    },
+    "tests/checks/e2e/inspector-dump.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/e2e/page-fixture.test.mjs": {
+      "lane": "checks",
+      "tests": 2
     },
     "tests/checks/e2e/probe-report.test.mjs": {
       "lane": "checks",

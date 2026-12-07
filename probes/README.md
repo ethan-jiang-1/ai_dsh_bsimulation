@@ -5,16 +5,20 @@
 Probes are not gates, with the one CI exception named above. They observe two
 data sources: a live composition or session, and the repository's own artifacts.
 
-- [e2e/](e2e/README.md) — nine scripts: seven drive or replay a page, two are
-  helpers. **Drivers:** `journey.mjs` walks named browser journeys over the
+- [e2e/](e2e/README.md) — browser and isolated-host probes plus shared helpers:
+  **Drivers:** `journey.mjs` walks named browser journeys over the
   Cases/Brief/Process/Settings pages; `session.mjs` starts the dev GUI and Chrome, drives one
   turn through the composer, waits for a completed answer, and screenshots it;
   `page-replay.mjs` opens an existing session and its Decision view with no
   prompt/model; `dsh-page.mjs` mounts the pack in a real npm `dsh` and replays
   the Decision tab; `decision-signedin.mjs` does the signed-in variant;
   `dom-replay.mjs` renders the client documents in headless Chrome (this one runs
-  in CI); `cockpit-shot.mjs` captures one surface. **Helpers:**
-  `preflight.mjs`, `report.mjs`. Read the directory
+  in CI); `cockpit-shot.mjs` captures one surface; `consistency.mjs` audits disk `state.json`
+  vs host projection readers; `inspector-dump.mjs` (`pnpm probe:inspector`) exports
+  a sanitized Cordis fiber/slot/service snapshot from a running `--inspector` DSH host.
+  **Helpers:** `cdp-harness.mjs` (reusable isolated-DSH + headless Chrome exploratory
+  driver with Preview Notice dismissal, Cookie auth, viewport switching, and 4-in-1
+  oracle snapshots), `preflight.mjs`, `report.mjs`. Read the directory
   README before picking one: they disagree about what they prove;
 
 Two evidence rules apply to every probe. A run leaves **one** screenshot per

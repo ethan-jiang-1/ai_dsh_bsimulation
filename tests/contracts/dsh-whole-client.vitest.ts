@@ -3133,7 +3133,18 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const errors: string[] = [];
     const origError = console.error;
     console.error = (...args: unknown[]) => {
-      errors.push(args.map(String).join(' '));
+      const rendered = args
+        .map((item) => (item instanceof Error ? `${item.message}\n${item.stack ?? ''}` : String(item)))
+        .join(' ');
+      const isBenignUpstreamRenderWarn =
+        /Cannot update a component \(`(?:%s|WorkspaceBrowser)`\) while rendering a different component \(`(?:%s|SessionMaybeEntryBody)`\)/.test(
+          rendered,
+        ) &&
+        rendered.includes('WorkspaceBrowser') &&
+        rendered.includes('SessionMaybeEntryBody');
+      if (!isBenignUpstreamRenderWarn) {
+        errors.push(rendered);
+      }
       origError(...args);
     };
 
@@ -3159,10 +3170,389 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(
         ctx.slots.entries('main').some((e: { options?: { key?: string; id?: string } }) => (e.options?.key ?? e.options?.id) === CASES_ID),
       ).toBe(true);
+
+      // Even under denied remoteAccess, right-sidebar Brief/Settings tabs and left-sidebar Cases main panel
+      // activate cleanly with zero SlotErrorBoundary crashes or unmatched RPCs.
+      await waitForCondition(
+        () => Boolean(ctx.sidebarRight?.mounted?.getSnapshot()),
+        4000,
+        'conversation surface mounts sidebarRight under access: () => false',
+      );
+      openCockpitTab(ctx.sidebarRight, 'brief');
+      await waitForCondition(
+        () => Boolean(document.querySelector('[data-bizsim-shell="cockpit"]')),
+        4000,
+        'BizSim Brief tab mounts under access: () => false',
+      );
+      openCockpitTab(ctx.sidebarRight, 'settings');
+      await waitForCondition(
+        () => Boolean(document.querySelector('[data-bizsim-shell="cockpit"] .bsim-hub-subbar')),
+        4000,
+        'BizSim Settings tab activates under access: () => false',
+      );
+      ctx.layout.selectPanel(CASES_ID);
+      await waitForCondition(
+        () => Boolean(document.querySelector('.bsim-cases-master')),
+        4000,
+        'Cases main panel mounts under access: () => false',
+      );
+
       expect(errors.filter((msg) => /slot entry crashed|without inject|SlotErrorBoundary/i.test(msg))).toEqual([]);
       mock.assertNoUnmatched();
     } finally {
       console.error = origError;
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('syncs locale across all 8 SHIPPED_LOCALE_IDS without corrupting non-zh codes or leaking BizSim i18n keys', async () => {
+    expect([...SHIPPED_LOCALE_IDS].sort()).toEqual(['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']);
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const settingsByWorkspace = new Map<string, Record<string, unknown>>();
+    const postedLocaleWrites: Array<{ workspace: string; locale: unknown }> = [];
+
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('bizsim/run-settings')) {
+        if (init?.method === 'POST' && typeof init.body === 'string') {
+          const body = JSON.parse(init.body) as { workspace: string; settings: Record<string, unknown> };
+          postedLocaleWrites.push({ workspace: body.workspace, locale: body.settings?.locale });
+          const next = { pace: 'auto', evidence: 'auto', output: 'auto', ...(settingsByWorkspace.get(body.workspace) ?? {}), ...body.settings };
+          settingsByWorkspace.set(body.workspace, next);
+          return new Response(JSON.stringify({ settings: next }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        const parsed = new URL(url, 'http://localhost');
+        const ws = parsed.searchParams.get('workspace') || '/ws';
+        const current = settingsByWorkspace.get(ws) ?? { pace: 'auto', evidence: 'auto', output: 'auto', locale: null };
+        return new Response(JSON.stringify({ settings: current }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+      await waitForCondition(
+        () => Boolean(ctx.sidebarRight?.mounted?.getSnapshot()),
+        4000,
+        'conversation surface mounts sidebarRight before locale loop',
+      );
+      openCockpitTab(ctx.sidebarRight, 'brief');
+      await waitForCondition(() => Boolean(document.querySelector('[data-bizsim-shell="cockpit"]')), 4000, 'CockpitHub mounts before locale loop');
+
+      root = ReactDOMClient.createRoot(mountEl);
+      const localeLeakPattern = /\b(?:cases|brief|settings|intake|ambient|hitl|process|tab|hub|decision)\.[a-z][a-zA-Z0-9_.]*/;
+
+      for (const code of SHIPPED_LOCALE_IDS) {
+        const expectedSyncLocale = /^zh(?:-|$)/i.test(code) ? 'zh' : 'en';
+        const ws = `/ws-locale-${code}`;
+        ctx.locale.setLocale(code);
+        await waitForCondition(
+          () => ctx.locale.getLocale()?.active === code,
+          4000,
+          `active locale transitions to ${code}`,
+        );
+
+        const localeGetter = () => ctx.locale.getLocale()?.active ?? 'zh';
+        const localeSub = (listener: () => void) => ctx.locale.subscribe(listener);
+        const useSessionsLocale = (sel: (s: unknown) => unknown) =>
+          sel({ byId: { [`sess-loc-${code}`]: { id: `sess-loc-${code}`, cwd: ws, blank: false } } });
+
+        root.render(
+          React.createElement(
+            'div',
+            { key: code },
+            React.createElement(SettingsEntry, {
+              t,
+              cwd: ws,
+              sessionId: `sess-loc-${code}`,
+              useSessions: useSessionsLocale,
+              locale: localeGetter,
+              localeSubscribe: localeSub,
+              open: () => {},
+            }),
+            React.createElement(SettingsTab, {
+              t,
+              cwd: ws,
+              sessionId: `sess-loc-${code}`,
+              useSessions: useSessionsLocale,
+              locale: localeGetter,
+            }),
+          ),
+        );
+
+        await waitForCondition(
+          () => postedLocaleWrites.some((entry) => entry.workspace === ws && entry.locale === expectedSyncLocale),
+          4000,
+          `syncSettingsLocale writes ${expectedSyncLocale} for DSH locale ${code}`,
+        );
+
+        const writesForWs = postedLocaleWrites.filter((entry) => entry.workspace === ws);
+        expect(writesForWs.map((entry) => entry.locale)).toContain(expectedSyncLocale);
+        expect(writesForWs.every((entry) => entry.locale === 'zh' || entry.locale === 'en')).toBe(true);
+
+        const cockpitAndSettingsText = [
+          document.querySelector('[data-bizsim-shell="cockpit"]')?.textContent ?? '',
+          mountEl.textContent ?? '',
+        ].join('\n');
+        expect(cockpitAndSettingsText.trim().length).toBeGreaterThan(20);
+        expect(cockpitAndSettingsText, `leaked i18n key in Cockpit/Settings for locale ${code}`).not.toMatch(localeLeakPattern);
+        expect(cockpitAndSettingsText, `undefined text in locale ${code}`).not.toContain('undefined');
+        expect(cockpitAndSettingsText, `[object Object] in locale ${code}`).not.toContain('[object Object]');
+      }
+
+      // Also verify Cases main panel across all 8 locales renders zero leaked i18n keys.
+      ctx.layout.selectPanel(CASES_ID);
+      await waitForCondition(() => Boolean(document.querySelector('.bsim-cases-master')), 4000, 'Cases mounts for 8-locale sweep');
+      for (const code of SHIPPED_LOCALE_IDS) {
+        ctx.locale.setLocale(code);
+        await waitForCondition(
+          () => ctx.locale.getLocale()?.active === code,
+          4000,
+          `Cases active locale transitions to ${code}`,
+        );
+        const casesText = document.querySelector('.bsim-cases-master')?.textContent ?? '';
+        expect(casesText.trim().length).toBeGreaterThan(10);
+        expect(casesText, `leaked i18n key in Cases for locale ${code}`).not.toMatch(localeLeakPattern);
+        expect(casesText, `undefined text in Cases for locale ${code}`).not.toContain('undefined');
+        expect(casesText, `[object Object] in Cases for locale ${code}`).not.toContain('[object Object]');
+      }
+
+      mock.assertNoUnmatched();
+    } finally {
+      root?.unmount();
+      mountEl.remove();
+      resetSettings();
+      resetStore();
+      await client?.dispose();
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  it('keeps cold-cache SettingsEntry and /pace single-field writes non-clobbering and truthful on HTTP 500 refusal', async () => {
+    const { roster } = await composeBizSimWebRoster();
+    const prevFetch = globalThis.fetch;
+    const postedBodies: Array<{ workspace: string; settings: Record<string, unknown> }> = [];
+    const pendingGetResolvers: Array<() => void> = [];
+
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('bizsim/run-settings')) {
+        if (init?.method === 'POST' && typeof init.body === 'string') {
+          const body = JSON.parse(init.body) as { workspace: string; settings: Record<string, unknown> };
+          postedBodies.push(body);
+          if (body.workspace === '/ws-cold-500') {
+            return Promise.resolve(
+              new Response(JSON.stringify({ error: 'disk readonly' }), {
+                status: 500,
+                headers: { 'content-type': 'application/json' },
+              }),
+            );
+          }
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                settings: {
+                  pace: body.settings?.pace ?? 'auto',
+                  pace_text: '',
+                  evidence: 'strict',
+                  output: 'memo',
+                  locale: null,
+                },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        const parsed = new URL(url, 'http://localhost');
+        const ws = parsed.searchParams.get('workspace') || '';
+        if (ws === '/ws-cold-ok' || ws === '/ws-cold-500') {
+          return new Promise<Response>((resolve) => {
+            pendingGetResolvers.push(() => {
+              resolve(
+                new Response(
+                  JSON.stringify({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: null } }),
+                  { status: 200, headers: { 'content-type': 'application/json' } },
+                ),
+              );
+            });
+          });
+        }
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const { mock } = makeWholeClientMock();
+    let client: TestClient | undefined;
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    let root: ReturnType<typeof ReactDOMClient.createRoot> | null = null;
+
+    try {
+      client = await TestClient.start(
+        {
+          roster: roster as typeof webApp,
+          provide: {
+            'dsh-bizsim-pack': createClient(React, realPrimitives) as unknown as Record<string, unknown>,
+          },
+        },
+        mock,
+        { mount: true },
+      );
+
+      const ctx = client.ctx as Record<string, any>;
+      const t = ctx.locale.bind('bizsim');
+      resetSettings();
+
+      const useSessionsCold = (sel: (s: unknown) => unknown) =>
+        sel({
+          byId: {
+            'sess-cold-ok': { id: 'sess-cold-ok', cwd: '/ws-cold-ok', blank: false },
+            'sess-cold-500': { id: 'sess-cold-500', cwd: '/ws-cold-500', blank: false },
+          },
+        });
+
+      // 1. Cold-cache SettingsEntry click before initial GET resolves: POSTs `{ pace: 'fast', pace_text: '' }` without clobbering evidence/output.
+      root = ReactDOMClient.createRoot(mountEl);
+      root.render(
+        React.createElement(
+          'div',
+          { 'data-cold-case': 'ok' },
+          React.createElement(SettingsEntry, {
+            t,
+            cwd: '/ws-cold-ok',
+            sessionId: 'sess-cold-ok',
+            useSessions: useSessionsCold,
+            locale: () => 'en',
+            open: () => {},
+          }),
+        ),
+      );
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-pace-toggle')),
+        4000,
+        'cold-cache SettingsEntry mounts for /ws-cold-ok',
+      );
+      expect(pendingGetResolvers.length).toBeGreaterThanOrEqual(1);
+
+      (mountEl.querySelector('.bsim-pace-toggle') as HTMLButtonElement).click();
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-pace-menu')),
+        4000,
+        'SettingsEntry pace menu opens while GET is still pending',
+      );
+      const fastMenuBtn = [...mountEl.querySelectorAll('.bsim-pace-menu button')].find((btn) =>
+        (btn.textContent ?? '').includes(t('settings.pace.fast')),
+      ) as HTMLButtonElement | undefined;
+      expect(fastMenuBtn).toBeTruthy();
+      fastMenuBtn!.click();
+
+      await waitForCondition(
+        () => postedBodies.some((p) => p.workspace === '/ws-cold-ok'),
+        4000,
+        'cold-cache SettingsEntry emits single-field POST without waiting on GET',
+      );
+      const okPost = postedBodies.find((p) => p.workspace === '/ws-cold-ok')!;
+      expect(okPost.settings.pace).toBe('fast');
+      expect(okPost.settings.pace_text).toBe('');
+      expect(okPost.settings.evidence).toBeUndefined();
+      expect(okPost.settings.output).toBeUndefined();
+      await waitForCondition(
+        () => (mountEl.querySelector('.bsim-entry-split button')?.textContent ?? '').includes(t('settings.pace.fast')),
+        4000,
+        'SettingsEntry label updates to persisted fast pace after POST 200',
+      );
+
+      // 2. Cold-cache SettingsEntry HTTP 500 refusal keeps label honest (bare `settings.entry`, never `slow`).
+      root.render(
+        React.createElement(
+          'div',
+          { 'data-cold-case': 'err' },
+          React.createElement(SettingsEntry, {
+            t,
+            cwd: '/ws-cold-500',
+            sessionId: 'sess-cold-500',
+            useSessions: useSessionsCold,
+            locale: () => 'en',
+            open: () => {},
+          }),
+        ),
+      );
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('[data-cold-case="err"] .bsim-pace-toggle')),
+        4000,
+        'cold-cache SettingsEntry mounts for /ws-cold-500',
+      );
+      (mountEl.querySelector('[data-cold-case="err"] .bsim-pace-toggle') as HTMLButtonElement).click();
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-pace-menu')),
+        4000,
+        'SettingsEntry pace menu opens for /ws-cold-500',
+      );
+      const slowMenuBtn = [...mountEl.querySelectorAll('.bsim-pace-menu button')].find((btn) =>
+        (btn.textContent ?? '').includes(t('settings.pace.slow')),
+      ) as HTMLButtonElement | undefined;
+      expect(slowMenuBtn).toBeTruthy();
+      slowMenuBtn!.click();
+
+      await waitForCondition(
+        () => postedBodies.some((p) => p.workspace === '/ws-cold-500' && p.settings.pace === 'slow'),
+        4000,
+        'cold-cache SettingsEntry attempts single-field POST on /ws-cold-500',
+      );
+      await waitForCondition(
+        () => {
+          const entryBtn = mountEl.querySelector('[data-cold-case="err"] .bsim-entry-split button');
+          return Boolean(entryBtn) && (entryBtn!.textContent ?? '') === t('settings.entry');
+        },
+        4000,
+        'HTTP 500 keeps SettingsEntry label on bare settings.entry instead of falsely showing slow',
+      );
+      const errPost = postedBodies.find((p) => p.workspace === '/ws-cold-500' && p.settings.pace === 'slow')!;
+      expect(errPost.settings.evidence).toBeUndefined();
+      expect(errPost.settings.output).toBeUndefined();
+
+      // 3. Cold-cache `/pace medium` rejects loudly on HTTP 500 and keeps single-field payload.
+      const commandUi = ctx.get?.('commandUi') ?? ctx.commandUi;
+      const paceCmd = commandUi.live?.contributions?.get('pace');
+      expect(paceCmd).toBeTruthy();
+      await expect(
+        paceCmd.ui.onSelect({ id: 'medium', label: 'Medium' }, { sessionId: 'sess-cold-500', cwd: '/ws-cold-500' }),
+      ).rejects.toThrow(/disk readonly|500|save failed/i);
+      const cmdErrPost = postedBodies.find((p) => p.workspace === '/ws-cold-500' && p.settings.pace === 'medium')!;
+      expect(cmdErrPost).toBeTruthy();
+      expect(cmdErrPost.settings.pace_text).toBe('');
+      expect(cmdErrPost.settings.evidence).toBeUndefined();
+      expect(cmdErrPost.settings.output).toBeUndefined();
+
+      mock.assertNoUnmatched();
+    } finally {
+      while (pendingGetResolvers.length > 0) {
+        pendingGetResolvers.pop()?.();
+      }
+      root?.unmount();
+      mountEl.remove();
+      resetSettings();
+      resetStore();
       await client?.dispose();
       globalThis.fetch = prevFetch;
     }

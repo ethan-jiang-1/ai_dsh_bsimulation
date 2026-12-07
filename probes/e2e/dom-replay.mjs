@@ -724,34 +724,105 @@ export function evaluateOcclusionChecks(hits = []) {
 }
 
 /**
+ * Verify that `conversation.input.dock` surfaces (QuickstartDock `.bsim-v7-cards`
+ * and CaseProgressDock `.bsim-dock`) consume DSH 0.2.2 `--dsh-composer-side-clearance`
+ * so their left/right box edges stay aligned with `[data-composer-card]`.
+ */
+export function evaluateDockAlignment({ composer, docks = [], maxDeltaPx = 2 } = {}) {
+  const problems = [];
+  const composerWidth = composer ? (composer.width ?? (composer.right - composer.left)) : 0;
+  if (!composer || typeof composer.left !== 'number' || typeof composer.right !== 'number' || composerWidth <= 10) {
+    problems.push('missing or collapsed [data-composer-card] rect for dock alignment');
+    return { ok: false, problems };
+  }
+  if (!Array.isArray(docks) || docks.length === 0) {
+    problems.push('expected >= 1 mounted dock surface for alignment check, got 0');
+    return { ok: false, problems };
+  }
+  for (const dock of docks) {
+    const name = dock?.name || 'dock';
+    const dockWidth = dock ? (dock.width ?? (dock.right - dock.left)) : 0;
+    if (!dock || typeof dock.left !== 'number' || typeof dock.right !== 'number' || dockWidth <= 10) {
+      problems.push(`dock "${name}" missing or collapsed for alignment check`);
+      continue;
+    }
+    const leftDelta = Math.abs(dock.left - composer.left);
+    const rightDelta = Math.abs(dock.right - composer.right);
+    if (leftDelta > maxDeltaPx) {
+      problems.push(`dock "${name}" left edge misaligned with composer (delta=${leftDelta.toFixed(1)}px: ${dock.left.toFixed(1)} vs ${composer.left.toFixed(1)})`);
+    }
+    if (rightDelta > maxDeltaPx) {
+      problems.push(`dock "${name}" right edge misaligned with composer (delta=${rightDelta.toFixed(1)}px: ${dock.right.toFixed(1)} vs ${composer.right.toFixed(1)})`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * Verify that every mounted floating popover/menu stays completely inside the
+ * visible viewport with safe horizontal clearance (`[marginPx, viewportWidth - marginPx]`).
+ */
+export function evaluatePopoverBounds({ popovers = [], viewportWidth = 390, marginPx = 4 } = {}) {
+  const problems = [];
+  if (!Array.isArray(popovers) || popovers.length === 0) {
+    problems.push('expected >= 1 open popover for bounds check, got 0');
+    return { ok: false, problems };
+  }
+  for (const popover of popovers) {
+    const name = popover?.name || 'popover';
+    const width = popover ? (popover.width ?? (popover.right - popover.left)) : 0;
+    if (!popover || typeof popover.left !== 'number' || typeof popover.right !== 'number' || width <= 10) {
+      problems.push(`popover "${name}" missing or collapsed`);
+      continue;
+    }
+    if (popover.left < marginPx - 1) {
+      problems.push(`popover "${name}" clips left viewport margin: left=${popover.left} < ${marginPx}`);
+    }
+    if (popover.right > viewportWidth - marginPx + 1) {
+      problems.push(`popover "${name}" clips right viewport margin: right=${popover.right} > ${viewportWidth - marginPx}`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
  * Mount the real shipped client bundle's composer slots (`QuickstartDock`,
- * `ImportFolderEntry`, `SettingsEntry`) interactively in a 390x820 DSH-shaped
- * `[data-composer-card]` (with `display:contents` on `[data-slot="conversation.input.left"]`
- * matching real `vendor/dsh` `scoped-slots.tsx`), click `.bsim-pace-toggle` so
- * `SettingsEntry.shouldFlipMenuEnd()` executes live, and assert zero overflow,
- * pairwise zero button overlap (BUG-433), and popover containment (BUG-434).
+ * `CaseProgressDock`, `SessionHeaderChip`, `ImportFolderEntry`, `SettingsEntry`,
+ * `CaseDocActions`) interactively in DSH-0.2.2-shaped `390x820` and `1280x800`
+ * containers (`--dsh-composer-side-clearance: 16px`, `display:contents` on
+ * `[data-slot="conversation.input.left"]`), open all popovers, and assert zero
+ * overflow, pairwise zero button overlap (BUG-433), dock edge alignment (BUG-628),
+ * and popover viewport bounds including left-edge header flip (BUG-434 / BUG-629).
  */
 async function composerNarrow390Replay({ css, renderView }) {
   const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
-.dsh-shell-390 { width: 390px; padding: 16px 12px; box-sizing: border-box; }
+.dsh-header-bar-edge { padding: 6px 8px 0; box-sizing: border-box; }
+.dsh-shell-col { width: 100%; max-width: 744px; margin: 0 auto; --dsh-composer-side-clearance: 16px; --dsh-composer-dock-inset: 8px; padding: 12px 0; box-sizing: border-box; }
+.dsh-composer-wrap { width: 100%; padding: 0 var(--dsh-composer-side-clearance); box-sizing: border-box; }
 [data-composer-card] { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px; background: var(--dsw-alias-bg-layer-1); }
 .dsh-tools-row { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; }
 .dsh-native-btn { white-space: nowrap; flex-shrink: 0; padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; font-size: 12px; }
-.dsh-split-doc-header { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 38px; width: 195px; max-width: 100%; box-sizing: border-box; margin-top: 12px; border: 1px solid var(--dsw-alias-border-l2); padding: 0 6px 0 16px; }
+.dsh-split-doc-header { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 38px; width: 195px; max-width: 100%; box-sizing: border-box; margin: 12px 16px 0; border: 1px solid var(--dsw-alias-border-l2); padding: 0 6px 0 16px; }
 .dsh-doc-title { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; overflow: hidden; white-space: nowrap; margin-right: 12px; font-size: 12px; }
 </style></head><body>
-<div class="dsh-shell-390">
+<div class="dsh-header-bar-edge">
+  <div data-slot="conversation.session.header.utilities" id="slot-header-utilities"></div>
+</div>
+<div class="dsh-shell-col">
   <div data-blank-composer style="width:100%;box-sizing:border-box;margin-bottom:10px;">
-    <div data-slot="conversation.hero.options" id="slot-hero-options"></div>
+    <div style="padding:0 var(--dsh-composer-side-clearance);margin-bottom:6px;" data-slot="conversation.hero.options" id="slot-hero-options"></div>
     <div data-slot="conversation.input.dock" id="slot-dock"></div>
-    <div id="slot-blank-left" style="display:flex;gap:6px;"></div>
+    <div data-slot="conversation.input.dock" id="slot-progress-dock"></div>
+    <div id="slot-blank-left" style="display:flex;gap:6px;padding:0 var(--dsh-composer-side-clearance);"></div>
   </div>
-  <div data-composer-card>
-    <div class="dsh-tools-row">
-      <button type="button" class="dsh-native-btn">+</button>
-      <button type="button" class="dsh-native-btn">${active === 'zh' ? '完全权限' : 'Full access'}</button>
-      <div data-slot="conversation.input.left" id="slot-left" style="display:contents"></div>
+  <div class="dsh-composer-wrap">
+    <div data-composer-card>
+      <div class="dsh-tools-row">
+        <button type="button" class="dsh-native-btn">+</button>
+        <button type="button" class="dsh-native-btn">${active === 'zh' ? '完全权限' : 'Full access'}</button>
+        <div data-slot="conversation.input.left" id="slot-left" style="display:contents"></div>
+      </div>
     </div>
   </div>
   <div class="dsh-split-doc-header">
@@ -772,12 +843,15 @@ async function composerNarrow390Replay({ css, renderView }) {
   window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
   var dictionaries = null;
   var dockComp = null;
+  var progressDockComp = null;
+  var headerChipComp = null;
   var heroOptionsComp = null;
   var importComp = null;
   var settingsComp = null;
   var docActionsComp = null;
   var blankSessionObj = { sessionId: 's-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } };
-  var activeSessionObj = { sessionId: 's-active-390', cwd: '/fixture/ws', blank: false, projectionValues: { agentPreset: 'lead' } };
+  var chatSessionObj = { sessionId: 's-chat-390', cwd: '/fixture/ws', blank: false, projectionValues: { agentPreset: 'lead' } };
+  var activeSessionObj = { sessionId: 's-active-390', cwd: '/fixture/ws/runs/case-390', blank: false, projectionValues: { agentPreset: 'lead', workingDirectory: '/fixture/ws/runs/case-390' } };
   var ctx = {
     effect: function (fn) { return fn(); },
     locale: {
@@ -796,6 +870,8 @@ async function composerNarrow390Replay({ css, renderView }) {
       inject: function (_name, callback) { return callback(); },
       register: function (definition, component) {
         if (definition && definition.id === 'bizsim-quickstart') dockComp = component;
+        if (definition && definition.id === 'bizsim-progress') progressDockComp = component;
+        if (definition && definition.id === 'bizsim-status') headerChipComp = component;
         if (definition && definition.id === 'bizsim-hero-options') heroOptionsComp = component;
         if (definition && definition.id === 'bizsim-import-folder') importComp = component;
         if (definition && definition.id === 'bizsim-settings-entry') settingsComp = component;
@@ -803,13 +879,29 @@ async function composerNarrow390Replay({ css, renderView }) {
         return function () {};
       },
     },
-    sessions: { list: { getSnapshot: function () { return { byId: { 's-390': blankSessionObj, 's-active-390': activeSessionObj } }; } } },
+    sessions: { list: { getSnapshot: function () { return { byId: { 's-390': blankSessionObj, 's-chat-390': chatSessionObj, 's-active-390': activeSessionObj } }; } } },
     sidebarRight: { openTab: function () {} },
     workspaces: {},
   };
   window.fetch = function (url) {
-    if (String(url).indexOf('bizsim/run-settings') >= 0) {
+    var u = String(url);
+    if (u.indexOf('bizsim/run-settings') >= 0) {
       return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
+    }
+    if (u.indexOf('bizsim/projection') >= 0 && (u.indexOf('s-active-390') >= 0 || u.indexOf('case-390') >= 0)) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: function () {
+          return Promise.resolve({
+            run: { id: 'case-390', path: '/fixture/ws/runs/case-390', type: 'decision_review', phase: 'reviewed', question: 'Active enterprise dock case', schema: 11, iteration: 0 },
+            readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+            process: { steps: [{ id: 'basis', state: 'ran' }, { id: 'panel', state: 'running' }] },
+            errors: [],
+            missing: [],
+          });
+        },
+      });
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
   };
@@ -818,9 +910,11 @@ async function composerNarrow390Replay({ css, renderView }) {
     throw new Error('unexpected require: ' + id);
   });
   client.apply(ctx);
-  var useSessions = function (select) { return select({ byId: { 's-390': blankSessionObj, 's-active-390': activeSessionObj } }); };
+  var useSessions = function (select) { return select({ byId: { 's-390': blankSessionObj, 's-chat-390': chatSessionObj, 's-active-390': activeSessionObj } }); };
   var missingSlots = [];
   if (!dockComp) missingSlots.push('bizsim-quickstart');
+  if (!progressDockComp) missingSlots.push('bizsim-progress');
+  if (!headerChipComp) missingSlots.push('bizsim-status');
   if (!heroOptionsComp) missingSlots.push('bizsim-hero-options');
   if (!importComp) missingSlots.push('bizsim-import-folder');
   if (!settingsComp) missingSlots.push('bizsim-settings-entry');
@@ -829,6 +923,12 @@ async function composerNarrow390Replay({ css, renderView }) {
     document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'missing slot components: ' + missingSlots.join(', '), pageErrors: pageErrors }));
     return;
   }
+  ReactDOM.createRoot(document.getElementById('slot-header-utilities')).render(React.createElement(headerChipComp, {
+    sessionId: 's-active-390',
+    session: activeSessionObj,
+    cwd: '/fixture/ws/runs/case-390',
+    useSessions: useSessions,
+  }));
   ReactDOM.createRoot(document.getElementById('slot-hero-options')).render(React.createElement(heroOptionsComp, {
     sessionId: 's-390',
     session: blankSessionObj,
@@ -846,13 +946,19 @@ async function composerNarrow390Replay({ css, renderView }) {
     inputActions: { setDraft: function () {} },
     onImportFolder: function () {},
   }));
+  ReactDOM.createRoot(document.getElementById('slot-progress-dock')).render(React.createElement(progressDockComp, {
+    sessionId: 's-active-390',
+    session: activeSessionObj,
+    cwd: '/fixture/ws/runs/case-390',
+    useSessions: useSessions,
+  }));
   ReactDOM.createRoot(document.getElementById('slot-blank-left')).render(React.createElement(React.Fragment, null,
     React.createElement(importComp, { sessionId: 's-390', session: blankSessionObj, cwd: '/fixture/ws', useSessions: useSessions }),
     React.createElement(settingsComp, { sessionId: 's-390', session: blankSessionObj, cwd: '/fixture/ws', useSessions: useSessions })
   ));
   ReactDOM.createRoot(document.getElementById('slot-left')).render(React.createElement(React.Fragment, null,
     React.createElement(importComp, { sessionId: 's-import-390', session: { sessionId: 's-import-390', cwd: '/fixture/ws', blank: true, projectionValues: { agentPreset: 'lead' } }, cwd: '/fixture/ws', useSessions: useSessions, onImportFolder: function () {} }),
-    React.createElement(settingsComp, { sessionId: 's-active-390', session: activeSessionObj, cwd: '/fixture/ws', useSessions: useSessions })
+    React.createElement(settingsComp, { sessionId: 's-chat-390', session: chatSessionObj, cwd: '/fixture/ws', useSessions: useSessions })
   ));
   ReactDOM.createRoot(document.getElementById('slot-doc-actions')).render(React.createElement(docActionsComp, {
     absolutePath: '/fixture/ws/runs/case-390/deliverables/FINAL.md',
@@ -862,9 +968,11 @@ async function composerNarrow390Replay({ css, renderView }) {
   function clickAndMeasure() {
     tries += 1;
     var toggle = document.querySelector('.bsim-pace-toggle');
-    if (!toggle) {
+    var headerTrigger = document.querySelector('.bsim-header-trigger');
+    var progressDock = document.querySelector('.bsim-dock');
+    if (!toggle || !headerTrigger || !progressDock) {
       if (tries < 60) { setTimeout(clickAndMeasure, 25); return; }
-      document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'pace toggle missing', pageErrors: pageErrors }));
+      document.body.setAttribute('data-composer-390', JSON.stringify({ error: 'composer dock/trigger missing (toggle=' + Boolean(toggle) + ', header=' + Boolean(headerTrigger) + ', dock=' + Boolean(progressDock) + ')', pageErrors: pageErrors }));
       return;
     }
     var docHeader = document.querySelector('.dsh-split-doc-header');
@@ -877,9 +985,15 @@ async function composerNarrow390Replay({ css, renderView }) {
     toggle.click();
     var docTrigger = document.querySelector('.bsim-doc-actions-trigger');
     if (docTrigger) docTrigger.click();
+    headerTrigger.click();
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         var card = document.querySelector('[data-composer-card]');
+        var cr = card ? card.getBoundingClientRect() : null;
+        var quickstartEl = document.querySelector('.bsim-v7-cards');
+        var qr = quickstartEl ? quickstartEl.getBoundingClientRect() : null;
+        var dockEl = document.querySelector('.bsim-dock');
+        var dr = dockEl ? dockEl.getBoundingClientRect() : null;
         var tools = document.querySelector('.dsh-tools-row');
         var buttons = Array.from(tools.querySelectorAll('button')).filter(function (el) { return !el.closest('.bsim-pace-menu'); }).map(function (el) {
           var r = el.getBoundingClientRect();
@@ -890,17 +1004,31 @@ async function composerNarrow390Replay({ css, renderView }) {
         var docMenuEl = document.querySelector('.bsim-doc-actions-menu');
         var dmr = docMenuEl ? docMenuEl.getBoundingClientRect() : null;
         var docMenuItems = docMenuEl ? docMenuEl.querySelectorAll('button').length : 0;
+        var headerPopEl = document.querySelector('.bsim-header-popover');
+        var hpr = headerPopEl ? headerPopEl.getBoundingClientRect() : null;
+        var popovers = [];
+        if (mr) popovers.push({ name: 'pace-menu', left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom, width: mr.width });
+        if (dmr) popovers.push({ name: 'doc-actions-menu', left: dmr.left, right: dmr.right, top: dmr.top, bottom: dmr.bottom, width: dmr.width });
+        if (hpr) popovers.push({ name: 'header-popover', left: hpr.left, right: hpr.right, top: hpr.top, bottom: hpr.bottom, width: hpr.width });
         var blankRoot = document.querySelector('[data-blank-composer]');
         var v7Cards = Array.from(document.querySelectorAll('.bsim-v7-card')).map(function (el) { return el.getBoundingClientRect().height; });
         var payload = {
           viewportWidth: window.innerWidth,
           card: { clientWidth: card.clientWidth, scrollWidth: card.scrollWidth },
+          composerRect: cr ? { left: cr.left, right: cr.right, width: cr.width } : null,
+          dockRects: [
+            qr ? { name: 'quickstart', left: qr.left, right: qr.right, width: qr.width } : null,
+            dr ? { name: 'case-progress', left: dr.left, right: dr.right, width: dr.width } : null,
+          ].filter(Boolean),
+          popovers: popovers,
+          headerPopoverFlippedStart: Boolean(headerPopEl && headerPopEl.classList.contains('bsim-header-popover--start')),
           buttons: buttons,
           menu: mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom } : null,
           docHeader: closedDocHeader,
           docButtons: docButtons,
           docMenu: dmr ? { left: dmr.left, right: dmr.right, top: dmr.top, bottom: dmr.bottom, items: docMenuItems } : null,
           dockMounted: Boolean(document.querySelector('.bsim-intake-strip')),
+          progressDockMounted: Boolean(dockEl),
           v7CardCount: v7Cards.length,
           v7MinHeight: v7Cards.length > 0 ? Math.min.apply(null, v7Cards) : 0,
           blankCardFit: blankRoot ? blankRoot.scrollWidth <= blankRoot.clientWidth : false,
@@ -919,56 +1047,96 @@ async function composerNarrow390Replay({ css, renderView }) {
 
   const dir = path.dirname(out);
   const htmlFile = path.join(dir, `replay-composer-390-${active}.html`);
-  const png = out.replace(/\.png$/, `-composer-390-${active}.png`);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(htmlFile, html);
-  const view = await renderView({
-    htmlFile,
-    pngFile: png,
-    width: 390,
-    height: 820,
-    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-composer-390'))",
-    waitTimeoutMs: 3500,
-  });
-  const attrMatch = /data-composer-390="([^"]*)"/.exec(view.dom);
-  const raw = attrMatch
-    ? attrMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    : null;
-  const measured = raw ? JSON.parse(raw) : null;
-  const geom = measured && !measured.error
-    ? evaluateComposerGeometry(measured)
-    : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
-  const docGeom = measured && !measured.error
-    ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, minButtons: 1, menu: measured.docMenu, viewportWidth: measured.viewportWidth })
-    : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
-  const allProblems = [...geom.problems, ...docGeom.problems];
-  const checks = {
-    exit: view.ok,
-    screenshot: fs.existsSync(png),
-    dockMounted: Boolean(measured && measured.dockMounted),
-    v7CardTouchSafe: Boolean(measured && measured.v7CardCount === 3 && measured.v7MinHeight >= 44 && measured.blankCardFit),
-    heroOptionsMounted: Boolean(measured && measured.heroOptionsMounted),
-    blankToolbarClean: Boolean(measured && measured.blankToolbarClean),
-    importMounted: Boolean(measured && measured.importMounted),
-    toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
-    menuMeasured: Boolean(measured && measured.menu),
-    docMenuMeasured: Boolean(measured && measured.docMenu && measured.docMenu.items >= 2),
-    geometryClean: geom.ok,
-    docActionsClean: docGeom.ok,
-    noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
+
+  const measureViewport = async ({ width, height, tag }) => {
+    const png = tag ? out.replace(/\.png$/, `-composer-${tag}-${active}.png`) : out.replace(/\.png$/, `-composer-390-${active}.png`);
+    const view = await renderView({
+      htmlFile,
+      pngFile: png,
+      width,
+      height,
+      waitUntil: "Boolean(document.body && document.body.hasAttribute('data-composer-390'))",
+      waitTimeoutMs: 3500,
+    });
+    const attrMatch = /data-composer-390="([^"]*)"/.exec(view.dom);
+    const raw = attrMatch
+      ? attrMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      : null;
+    const measured = raw ? JSON.parse(raw) : null;
+    const geom = measured && !measured.error
+      ? evaluateComposerGeometry(measured)
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+    const docGeom = measured && !measured.error
+      ? evaluateDocActionsGeometry({ header: measured.docHeader, buttons: measured.docButtons, minButtons: 1, menu: measured.docMenu, viewportWidth: measured.viewportWidth })
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+    const dockGeom = measured && !measured.error
+      ? evaluateDockAlignment({ composer: measured.composerRect, docks: measured.dockRects })
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+    const popoverGeom = measured && !measured.error
+      ? evaluatePopoverBounds({ popovers: measured.popovers, viewportWidth: measured.viewportWidth })
+      : { ok: false, problems: [measured?.error ?? 'missing data-composer-390 telemetry'] };
+    const allProblems = [...geom.problems, ...docGeom.problems, ...dockGeom.problems, ...popoverGeom.problems];
+    const checks = {
+      exit: view.ok,
+      screenshot: fs.existsSync(png),
+      dockMounted: Boolean(measured && measured.dockMounted),
+      progressDockMounted: Boolean(measured && measured.progressDockMounted),
+      v7CardTouchSafe: Boolean(measured && measured.v7CardCount === 3 && measured.v7MinHeight >= 44 && measured.blankCardFit),
+      heroOptionsMounted: Boolean(measured && measured.heroOptionsMounted),
+      blankToolbarClean: Boolean(measured && measured.blankToolbarClean),
+      importMounted: Boolean(measured && measured.importMounted),
+      toolbarMeasured: Boolean(measured && measured.buttons && measured.buttons.length >= 4),
+      menuMeasured: Boolean(measured && measured.menu),
+      docMenuMeasured: Boolean(measured && measured.docMenu && measured.docMenu.items >= 2),
+      headerPopoverFlippedStart: Boolean(measured && measured.headerPopoverFlippedStart),
+      geometryClean: geom.ok,
+      docActionsClean: docGeom.ok,
+      dockAligned: dockGeom.ok,
+      popoversWithinViewport: popoverGeom.ok,
+      noPageErrors: (!measured || measured.pageErrors.length === 0) && view.exceptions.length === 0,
+    };
+    return {
+      png,
+      problems: allProblems,
+      report: {
+        ok: Object.values(checks).every(Boolean),
+        viewport: `${width}x${height}`,
+        composerRect: measured?.composerRect ?? null,
+        dockRects: measured?.dockRects ?? [],
+        popovers: measured?.popovers ?? [],
+        screenshot: path.relative(ROOT, png),
+        problems: allProblems,
+        checks,
+        exceptions: view.exceptions,
+        stderr: view.stderr,
+      },
+    };
   };
+
+  const narrow = await measureViewport({ width: 390, height: 820, tag: '' });
+  const wide = await measureViewport({ width: 1280, height: 800, tag: '1280' });
+  const ok = narrow.report.ok && wide.report.ok;
   return {
     report: {
-      ok: Object.values(checks).every(Boolean),
+      ok,
       locale: active,
       html: path.relative(ROOT, htmlFile),
-      screenshot: path.relative(ROOT, png),
-      problems: allProblems,
-      checks,
-      exceptions: view.exceptions,
-      stderr: view.stderr,
+      screenshot: narrow.report.screenshot,
+      problems: [...narrow.problems, ...wide.problems],
+      checks: {
+        ...narrow.report.checks,
+        wide1280: wide.report.ok,
+      },
+      viewports: {
+        narrow390: narrow.report,
+        wide1280: wide.report,
+      },
+      exceptions: [...narrow.report.exceptions, ...wide.report.exceptions],
+      stderr: narrow.report.stderr || wide.report.stderr,
     },
-    png,
+    png: narrow.png,
   };
 }
 

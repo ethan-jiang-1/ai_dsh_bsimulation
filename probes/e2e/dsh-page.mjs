@@ -55,12 +55,34 @@ function run(command, args, options = {}) {
   return result;
 }
 
+function dshProjectKey(cwd) {
+  let readable = '';
+  let separatorRun = false;
+  for (let i = 0; i < cwd.length; i += 1) {
+    const code = cwd.charCodeAt(i);
+    const ch = String.fromCharCode(code);
+    if (ch === '/' || ch === '\\' || ch === ':') {
+      if (!separatorRun) readable += '-';
+      separatorRun = true;
+    } else if (ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch)) {
+      readable += ch;
+      separatorRun = false;
+    } else {
+      readable += `~${code.toString(16).toUpperCase().padStart(4, '0')}`;
+      separatorRun = false;
+    }
+  }
+  const slug = readable.replace(/^-+/, '') || 'root';
+  return `--${slug.slice(0, 251)}--`;
+}
+
 function writeSession(home, project, caseDir) {
   const cache = JSON.parse(fs.readFileSync(CACHE_TEMPLATE, 'utf8').replaceAll(PLACEHOLDER, caseDir));
   cache.record.identity.cwd = project;
   cache.record.rows.workingDirectory.val = caseDir;
   cache.record.rows.title.val = SESSION_TITLE;
   if (cache.record.rows.titleInput?.val?.first) cache.record.rows.titleInput.val.first.text = SESSION_TITLE;
+  if (cache.record.rows.agentPreset) cache.record.rows.agentPreset.val = 'lead';
   const cacheDir = path.join(home, 'storages/session_projcache/sessions');
   fs.mkdirSync(cacheDir, { recursive: true });
   fs.writeFileSync(path.join(cacheDir, `${SESSION_ID}.json`), `${JSON.stringify(cache, null, 2)}\n`);
@@ -76,7 +98,7 @@ function writeSession(home, project, caseDir) {
     time: Date.now(),
     data: { cwd: caseDir },
   }));
-  const group = path.join(home, 'sessions', `--${project.replace(/^\//, '').replace(/[\/\\]/g, '-')}--`, SESSION_ID);
+  const group = path.join(home, 'sessions', dshProjectKey(project), SESSION_ID);
   fs.mkdirSync(group, { recursive: true });
   const frames = [zlib.zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n`))];
   frames.push(zlib.zstdCompressSync(Buffer.from(`${body.join('\n')}\n`)));

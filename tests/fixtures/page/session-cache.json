@@ -3,183 +3,236 @@
   "record": {
     "identity": {
       "formatVersion": 4,
-      "createdAt": 1792806250381,
+      "createdAt": 1796616297326,
       "cwd": "/fixture/case-fixture",
       "isSeeded": false,
       "inheritedEventCount": 0
     },
     "rows": {
-      "title": {
-        "ver": 1,
-        "seq": 24,
-        "val": "P3A-FIXTURE session"
-      },
-      "titleInput": {
-        "ver": 3,
-        "seq": 24,
-        "val": {
-          "first": {
-            "seq": 11,
-            "text": "P3A-FIXTURE session"
-          },
-          "count": 1,
-          "lastSeq": 11
-        }
-      },
-      "llmRetry": {
-        "ver": 1,
-        "seq": 24,
-        "val": {}
-      },
       "sandboxMode": {
         "ver": 1,
-        "seq": 24,
-        "val": "danger-full-access"
+        "seq": 18,
+        "val": "workspace-write"
       },
-      "goal": {
-        "ver": 6,
-        "seq": 24,
-        "val": {
-          "current": null,
-          "seenGoalIds": [],
-          "failure": null
-        }
-      },
-      "tokenUsage": {
-        "ver": 2,
-        "seq": 24,
-        "val": {
-          "totals": {
-            "uncachedInputTokens": 5913,
-            "outputTokens": 46,
-            "cacheReadTokens": 9344,
-            "cacheWriteTokens": 0
-          },
-          "last": {
-            "turn": 1,
-            "step": 1,
-            "buckets": {
-              "uncachedInputTokens": 5913,
-              "outputTokens": 46,
-              "cacheReadTokens": 9344,
-              "cacheWriteTokens": 0
-            }
-          }
-        }
-      },
-      "contextPressure": {
-        "ver": 5,
-        "seq": 24,
-        "val": {
-          "surfaceTokens": 7430,
-          "contextWindow": 1000000,
-          "pressureTokens": 15257,
-          "sampledSurfaceTokens": 7377
-        }
-      },
-      "contextBreakdown": {
-        "ver": 6,
-        "seq": 24,
-        "val": {
-          "systems": [
-            {
-              "seq": 10,
-              "tokens": 1870
-            }
-          ],
-          "surfaceTokens": 7430,
-          "breakdown": {
-            "systemTokens": 1870,
-            "toolsTokens": 7677,
-            "messageTokens": 5560
-          }
-        }
-      },
-      "agentPreset": {
+      "approvalState": {
         "ver": 1,
-        "seq": 24,
-        "val": "standard"
+        "seq": 18,
+        "val": {
+          "policy": "ask",
+          "turnOpen": false
+        }
+      },
+      "turnBoundary": {
+        "ver": 2,
+        "seq": 18,
+        "val": {
+          "openTurnStartSeq": null,
+          "lastStepStartSeq": 6,
+          "lastStepBoundary": {
+            "kind": "end",
+            "seq": 17
+          },
+          "lastTurn": 1
+        }
+      },
+      "tokenMeasurement": {
+        "ver": 2,
+        "seq": 18,
+        "val": {
+          "headerSeq": 12,
+          "stepStart": null,
+          "anchor": {
+            "headerSeq": 12,
+            "assistantTokens": 18,
+            "usage": {
+              "inputTokens": 3464,
+              "outputTokens": 12,
+              "cacheReadTokens": 6400,
+              "cacheWriteTokens": 0,
+              "totalTokens": 9876
+            }
+          },
+          "invalidSeq": null
+        }
+      },
+      "subagentModelSelectionPolicy": {
+        "ver": 1,
+        "seq": 18,
+        "val": null
       },
       "userQuestions": {
         "ver": 2,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "inheritedEventCount": 0,
-          "timed": false,
+          "timed": true,
           "questions": {
             "active": [],
             "settled": []
           }
         }
       },
-      "sessionStats": {
-        "ver": 1,
-        "seq": 24,
-        "val": {
-          "turns": 1,
-          "steps": 1,
-          "llmMs": 2332,
-          "toolMs": 0,
-          "ttftMs": 2140,
-          "ttftSteps": 1,
-          "decodeMs": 192,
-          "decodeTokens": 46,
-          "lastTurn": 1,
-          "openStep": null,
-          "pendingCalls": {}
-        }
-      },
       "turnOutline": {
         "ver": 2,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "turns": [
             {
               "turn": 1,
-              "seq": 7,
-              "prompt": "Reply with exactly BIZSIM-AUDIT-OK and stop. Do n…",
-              "response": "BIZSIM-AUDIT-OK"
+              "seq": 4,
+              "prompt": "P3A-FIXTURE sessionK. Do not…",
+              "response": "fixture answer"
             }
           ],
           "draft": ""
         }
       },
+      "tokenUsage": {
+        "ver": 2,
+        "seq": 18,
+        "val": {
+          "totals": {
+            "uncachedInputTokens": 3464,
+            "outputTokens": 12,
+            "cacheReadTokens": 6400,
+            "cacheWriteTokens": 0
+          },
+          "last": {
+            "turn": 1,
+            "step": 1,
+            "buckets": {
+              "uncachedInputTokens": 3464,
+              "outputTokens": 12,
+              "cacheReadTokens": 6400,
+              "cacheWriteTokens": 0
+            }
+          }
+        }
+      },
+      "sessionStats": {
+        "ver": 1,
+        "seq": 18,
+        "val": {
+          "turns": 1,
+          "steps": 1,
+          "llmMs": 26,
+          "toolMs": 0,
+          "ttftMs": 25,
+          "ttftSteps": 1,
+          "decodeMs": 1,
+          "decodeTokens": 12,
+          "lastTurn": 1,
+          "openStep": null,
+          "pendingCalls": {}
+        }
+      },
+      "contextPressure": {
+        "ver": 5,
+        "seq": 18,
+        "val": {
+          "surfaceTokens": 4176,
+          "pressureTokens": 9864,
+          "sampledSurfaceTokens": 4158
+        }
+      },
+      "title": {
+        "ver": 1,
+        "seq": 18,
+        "val": "P3A-FIXTURE session"
+      },
+      "llmRetry": {
+        "ver": 1,
+        "seq": 18,
+        "val": {}
+      },
+      "goal": {
+        "ver": 6,
+        "seq": 18,
+        "val": {
+          "current": null,
+          "seenGoalIds": [],
+          "failure": null
+        }
+      },
+      "modelSelection": {
+        "ver": 3,
+        "seq": 18,
+        "val": {
+          "lastUsed": {
+            "provider": "deepseek-official",
+            "model": "deepseek-flash"
+          },
+          "pending": null
+        }
+      },
+      "agentPreset": {
+        "ver": 1,
+        "seq": 18,
+        "val": "lead"
+      },
       "workingDirectory": {
         "ver": 1,
-        "seq": 24,
+        "seq": 18,
         "val": "/fixture/case-fixture"
       },
-      "turnBoundary": {
-        "ver": 2,
-        "seq": 24,
+      "contextBreakdown": {
+        "ver": 6,
+        "seq": 18,
         "val": {
-          "openTurnStartSeq": null,
-          "lastStepStartSeq": 9,
-          "lastStepBoundary": {
-            "kind": "end",
-            "seq": 23
+          "systems": [
+            {
+              "seq": 7,
+              "tokens": 1593
+            }
+          ],
+          "surfaceTokens": 4176,
+          "breakdown": {
+            "systemTokens": 1593,
+            "toolsTokens": 5281,
+            "messageTokens": 2583
+          }
+        }
+      },
+      "titleInput": {
+        "ver": 3,
+        "seq": 18,
+        "val": {
+          "first": {
+            "seq": 8,
+            "text": "P3A-FIXTURE session"
           },
-          "lastTurn": 1
+          "count": 1,
+          "lastSeq": 8
         }
       },
       "inbox": {
         "ver": 1,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "next-turn": [],
           "next-step": []
         }
       },
+      "permissions": {
+        "ver": 2,
+        "seq": 18,
+        "val": {
+          "preset": "workspace-write",
+          "sandbox": "workspace-write",
+          "approval": "ask",
+          "seeded": false
+        }
+      },
       "subagentCatalog": {
         "ver": 6,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "inheritedEventCount": 0
         }
       },
       "subagentTiming": {
         "ver": 3,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "descriptorSeen": false,
           "settledMs": 0
@@ -187,91 +240,74 @@
       },
       "subagent": {
         "ver": 2,
-        "seq": 24,
+        "seq": 18,
         "val": {}
       },
-      "permissions": {
-        "ver": 2,
-        "seq": 24,
-        "val": {
-          "preset": "danger-full-access",
-          "sandbox": "danger-full-access",
-          "approval": "never",
-          "seeded": true
-        }
-      },
       "agentTeam": {
-        "ver": 4,
-        "seq": 24,
+        "ver": 7,
+        "seq": 18,
         "val": {
+          "inheritedEventCount": 0,
           "id": "session-p3a",
-          "members": [],
           "tasks": [],
-          "messages": [],
-          "delivered": [],
           "nextTaskNumber": 1
-        }
-      },
-      "timeContext": {
-        "ver": 2,
-        "seq": 24,
-        "val": {
-          "lastMessageTime": 1793121046554,
-          "lastInjectionTime": 1793121044225,
-          "lastTurnInjectionTime": null
         }
       },
       "todos": {
         "ver": 2,
-        "seq": 24,
+        "seq": 18,
         "val": null
       },
-      "subagentModelSelectionPolicy": {
-        "ver": 1,
-        "seq": 24,
-        "val": null
+      "timeContext": {
+        "ver": 3,
+        "seq": 18,
+        "val": {
+          "lastMessageTime": 1796616297413,
+          "lastInjectionTime": null,
+          "lastTurnInjectionTime": null,
+          "browserTurn": 1,
+          "browserTimeZones": []
+        }
       },
       "plan": {
-        "ver": 3,
-        "seq": 24,
+        "ver": 4,
+        "seq": 18,
         "val": {
           "active": false,
           "wanted": null,
           "running": null,
-          "activeAtLastHeader": false
+          "activeAtLastHeader": false,
+          "entered": false
         }
       },
       "harnessDevLegacyPrompt": {
         "ver": 1,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "source": null,
           "web": null
         }
       },
-      "modelSelection": {
-        "ver": 2,
-        "seq": 24,
+      "conversationContinuation": {
+        "ver": 4,
+        "seq": 18,
         "val": {
-          "lastUsed": {
-            "provider": "deepseek-official",
-            "model": "deepseek-flash",
-            "reasoningEffort": "high"
-          },
-          "pending": null
+          "admitted": false,
+          "failedAttempt": false,
+          "ending": null
         }
       },
       "sessionListMetadata": {
         "ver": 1,
-        "seq": 24,
+        "seq": 18,
         "val": {
           "blank": false,
-          "lastPromptAt": 1793121044224
+          "lastPromptAt": 1796616297391
         }
       },
       "imageLimits": {
         "ver": 1,
-        "seq": 24,
+        "seq": 18,
         "val": null
       }
     }

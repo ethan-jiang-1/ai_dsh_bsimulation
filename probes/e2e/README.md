@@ -6,15 +6,16 @@ Not every script in `probes/e2e/` is a gate. Only `dom-replay.mjs` blocks CI; ev
 
 | Script | Tier | Command | Needs | Role |
 |---|---|---|---|---|
-| `dom-replay.mjs` | **CI blocking gate** (`judge` exception) | `pnpm test:page` | Chrome only (no DSH, no model) | Single headless Chrome CDP session verifying Decision DOM/copy, Settings composer React mount, and 505px narrow-pane Studio layout geometry |
-| `dsh-page.mjs` | **Manual real-page gate** | `pnpm test:page:dsh` | npm `dsh` + Chrome (no model) | Isolated profile + synthetic case over real DSH Web page, with `noPageErrors` and `noSseWarnings` tripwires |
+| `dom-replay.mjs` | **CI blocking gate** (`judge` exception) | `pnpm test:page` | Chrome only (no DSH, no model) | Single headless Chrome CDP session verifying Decision DOM/copy, Settings composer React mount, 390px/1280px `--dsh-composer-side-clearance` dock alignment (`evaluateDockAlignment`), and popover viewport bounds (`evaluatePopoverBounds`) |
+| `dsh-page.mjs` | **Manual real-page gate** | `pnpm test:page:dsh` | npm `dsh` + Chrome (no model) | Isolated profile + DSH 0.2.2 synthetic case (`session-p3a`) verifying cold `bizsim/projection`, `SessionHeaderChip`, `CaseProgressDock`, and `noPageErrors`/`noSseWarnings` tripwires |
 | `page-replay.mjs` | **On-demand exploration probe** | `node probes/e2e/page-replay.mjs …` | Built Web client + Chrome (no model) | Replays an existing session's Decision/Cases view and captures `exceptions` + `sseWarnings` |
+| `inspector-dump.mjs` | **On-demand diagnostic probe** (`show`) | `pnpm probe:inspector` | Running dev GUI with `--inspector` (no model) | Fetches DSH 0.2.2 `DSHInspector.getSources` / `DSHInspector.getCordisTree` snapshot over Inspector HTTP/CDP, redacts tokens, and prints Cordis fiber/slot/service JSON |
 | `consistency.mjs` | **On-demand exploration probe** | `pnpm probe:consistency -- --workspace <dir>` | Nothing (no browser, no host, no model) | Reads every case's `state.json` against the host's own projection reader and reports where they disagree (blocked run shown answerable, closed run asking, legacy brief with a confident ask) |
 | `journey.mjs` | **On-demand exploration probe** | `node probes/e2e/journey.mjs …` | Running dev GUI + Chrome CDP | Walks named multi-case UI journeys for discovery radar |
 | `decision-signedin.mjs` | **Controlled observation** | `pnpm test:page:decision` | Signed-in dev home + Chrome | Opens the real Decision view against a signed-in provider home |
 | `cockpit-shot.mjs` | **On-demand screenshot probe** | `node probes/e2e/cockpit-shot.mjs …` | Built Web client + Chrome | Captures guide screenshots per cockpit view |
 | `session.mjs` | **On-demand live-turn probe** | `node probes/e2e/session.mjs …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
-| `preflight.mjs`, `report.mjs` | Shared helpers | imported by probes | — | Prerequisite checks and dated JSON report writer |
+| `cdp-harness.mjs`, `preflight.mjs`, `report.mjs` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
 
 > For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client.vitest.ts`) instead of launching Chrome.
 
@@ -225,25 +226,7 @@ failure, never both, so a stale failure picture cannot sit next to a green run.
 CI runs it only on manual `workflow_dispatch` because npm dsh and Chrome are not
 keyless dependencies.
 
-**State (2026-11-03, green on `dsh` 0.2.1-rc.5).** The sanitized fixture session
-opens in the sidebar but has no live agent, so `?session=` resolves to no-run and
-the Decision view reports "this session has no case open". The probe therefore does
-not click that session: it creates a live one through the page's own
-**New session** button (`--new-session`), binds it to the run through
-`POST /bizsim/session/enter` (200), and opens the BizSim panel. The panel then
-renders the case document; the probe asserts `surface: document` and finds the
-brief's `FINAL` action inside `.bsim-doc`. After the photograph it opens the
-Start entry the way a user does — the left sidebar Cases panellist opens the
-workspace Cases view, while the right-pane guide opens the unified BizSim tab —
-and requires the tab chip plus a rendered case card (or the bilingual new-run
-entry hint). All nine checks pass and `replay.png`
-shows the rendered brief behind the keyless **Get started / Add API Key** modal
-(the modal is expected in a home with no credentials and does not block the
-render). The probe installs via `dsh plugin add link:` and uses the project/run
-identity. CI still runs it only on manual `workflow_dispatch`, and it installs
-`@deepseek-ai/dsh@0.2.2-rc.5` — the declared floor of `engines.dsh`, because a
-pack that mounts on a newer rc but not on its own floor has a lying range.
-This is a pinned-host observation, now green, not a keyless `pnpm test` gate.
+**State (2026-12-07, green on `dsh` 0.2.2-rc.5).** `tests/fixtures/page/session.v4.jsonl.zstd` and `session-cache.json` are generated by a real keyless DSH `0.2.2-rc.5` replay (`agentPreset: lead`, valid v4 delivery markers passing `assertReleasedV4Relationships`). Clicking `?session=session-p3a` resolves cold `GET /bizsim/projection` directly to the fixture case (not `no-run`) while also testing **New session** binding via `POST /bizsim/session/enter` (200). After the photograph it opens the Start entry the way a user does — the left sidebar Cases panellist opens the workspace Cases view, while the right-pane guide opens the unified BizSim tab — and requires the tab chip plus a rendered case card (or the bilingual new-run entry hint). All twelve checks pass on `dsh` `0.2.2-rc.5`; `replay.png` shows the rendered brief behind the keyless **Get started / Add API Key** modal (expected in a keyless home). The probe installs via `dsh plugin add link:` and resolves the `dsh` binary against `engines.dsh`. This is a pinned-host observation, not a keyless `pnpm test` gate.
 
 The session fixture is multi-frame: the header must be its own zstd frame, or
 DSH treats the log as corrupt and drops the session. The probe also rewrites the

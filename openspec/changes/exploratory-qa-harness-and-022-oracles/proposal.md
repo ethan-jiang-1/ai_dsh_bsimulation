@@ -31,7 +31,7 @@ During Round 2 RE-03 exploratory UI/UX testing on DSH `0.2.2-rc.5` (which uncove
 
 ## Impact
 
-- Owner files: `probes/e2e/`, `probes/e2e/dom-replay.mjs`, `probes/e2e/dsh-page.mjs`, `tests/fixtures/page/session.v4.jsonl.zstd`, `tests/fixtures/page/session-cache.json`, `tests/fixtures/page/README.md`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `tests/checks/e2e/`, `tests/contracts/dsh-whole-client.vitest.ts`, `package.json`, `checks/test/suite-census.json`, `probes/README.md`, `probes/e2e/README.md`, `tests/checks/README.md`, `docs/engineering/dev-environment.md`, `docs/engineering/testing.md`
+- Owner files: `probes/e2e/cdp-harness.mjs`, `probes/e2e/inspector-dump.mjs`, `probes/e2e/dom-replay.mjs`, `probes/e2e/dsh-page.mjs`, `tests/fixtures/page/session.v4.jsonl.zstd`, `tests/fixtures/page/session-cache.json`, `tests/fixtures/page/README.md`, `tests/checks/e2e/cdp-harness.test.mjs`, `tests/checks/e2e/inspector-dump.test.mjs`, `tests/checks/e2e/page-fixture.test.mjs`, `tests/checks/e2e/dom-replay-geometry.test.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `package.json`, `checks/test/suite-census.json`, `probes/README.md`, `probes/e2e/README.md`, `tests/checks/README.md`, `docs/engineering/dev-environment.md`, `docs/engineering/testing.md`
 - Compatibility: Zero runtime/tarball surface change (`packages/bizsim-pack/**` untouched).
 - Acceptance: `pnpm test:checks`, `pnpm test:client:whole`, `pnpm test:page`, `pnpm test:page:dsh`, `pnpm test`, `pnpm openspec:check`, `pnpm verify --strict-warnings`.
 
