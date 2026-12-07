@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:owner
+review_note: AC1: tools/dev/gui.sh --inspector + tests/checks/dev/gui-permission-mode.test.mjs (12/12 PASS); AC2: tests/contracts/dsh-whole-client.vitest.ts (27/27 PASS, 8-locale/slots/access/fast-check); AC3: tests/lib/host/dsh-agent-loop-host.spec.mjs (10/10) + tests/evidence/llm-fault-recovery.e2e.mjs + tests/evidence/replay-hang-interrupt.e2e.mjs + tests/helpers/snapshot-replay.mjs; AC4: probes/e2e/dom-replay.mjs (pnpm test:page PASS) + probes/e2e/report.mjs + tests/checks/e2e/probe-report.test.mjs + tests/contracts/tool-parity.spec.mjs; AC5: packages/bizsim-pack/src/client/** + client/client.js + tests/contracts/client-route-resolution.spec.mjs + pnpm verify --strict-warnings (23/23) + pnpm test:coverage host+client (2439/2439) + pnpm test:mutants (61/61)
 ---
 
 # Issue: 落地 DSH 0.2.2 侦探式 QA/开发观测工具链与客户端相对路由反代修复
@@ -59,5 +63,5 @@ type: Task
 
 ## 落地关联
 
-- change: `dsh-022-dev-tooling-and-detective-tests` (proposed)
-- change: `cockpit-relative-routes-and-proxy-guard` (proposed)
+- change: `dsh-022-dev-tooling-and-detective-tests` (archived 2026-12-07)
+- change: `cockpit-relative-routes-and-proxy-guard` (archived 2026-12-07)
