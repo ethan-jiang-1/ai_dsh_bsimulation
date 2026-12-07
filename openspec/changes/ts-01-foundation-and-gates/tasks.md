@@ -30,7 +30,7 @@
 ## Delivery Record
 
 - 外部行为: 无变更（仅仓级 TS/Vitest/Oxlint/jscpd 基座、7 处门禁兼容、4 项停血守卫与工程纪律文档，零产品运行时改动）
-- 影响面: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `tsconfig.scripts.json`, `vitest.config.ts`, `.oxlintrc.json`, `.oxlintrc.staged.json`, `.jscpd.json`, `packages/bizsim-pack/tsconfig.json`, `packages/bizsim-pack/tsconfig.host.json`, `packages/bizsim-pack/tsconfig.client.json`, `packages/bizsim-pack/host-env.d.ts`, `packages/bizsim-pack/css-modules.d.ts`, `checks/gates/`, `checks/quality/`, `checks/test/`, `checks/verify/`, `checks/README.md`, `tools/backlog/prove-red.mjs`, `tools/build/client.mjs`, `tools/dev/hooks/pre-commit`, `docs/engineering/`, `docs/README.md`, `AGENTS.md`, `CHARTER.md`, `tests/checks/`, `tests/contracts/`
+- 影响面: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `tsconfig.scripts.json`, `vitest.config.ts`, `.oxlintrc.json`, `.oxlintrc.staged.json`, `.jscpd.json`, `packages/bizsim-pack/tsconfig.json`, `packages/bizsim-pack/tsconfig.host.json`, `packages/bizsim-pack/tsconfig.client.json`, `packages/bizsim-pack/host-env.d.ts`, `packages/bizsim-pack/css-modules.d.ts`, `checks/gates/`, `checks/quality/`, `checks/release/artifact-manifest.json`, `checks/test/`, `checks/verify/`, `checks/README.md`, `tools/backlog/prove-red.mjs`, `tools/build/client.mjs`, `tools/dev/hooks/pre-commit`, `docs/engineering/`, `docs/README.md`, `AGENTS.md`, `CHARTER.md`, `tests/checks/`, `tests/contracts/`
 - 验收面: L0
 - 证据等级: deterministic test
 - 失败类: rule drift / compiler config mismatch / dual-React runtime / baseline relaxation false pass
