@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-12-07
 type: Task
 ---
@@ -24,31 +24,44 @@ type: Task
   - `packages/bizsim-pack/src/host/trace-log.mjs`（`<home>/logs/bizsim-host.jsonl`）：本轮实战中直接通过 `session.link.pending` 实锤 `BUG-621`，并快速区分 DSH 自身关闭日志与 BizSim 缺陷。
   - `tests/contracts/dsh-whole-client.vitest.ts`（`pnpm test:client:whole`）：秒级挂载真实 DSH 0.2.2 客户端插件树，适合沉淀永久回归。
   - `tools/dev/gui.sh --check --inspector`：启动链与 overlay 预检干净稳定。
-- 5 项待改进点均在本轮（2026-12-07）真实 DSH `0.2.2-rc.5` + Chrome 探索测试中实测暴露，目前尚未排入实施变更。
+- 历史盘点核对（基于 `5cb56551` = `2026-12-07-dsh-022-dev-tooling-and-detective-tests` 与 `2026-10-28-p3a-page-fixture`）：
+  - `5cb56551` 已落地 `gui.sh --inspector` 开关、`dom-replay.mjs` 的 `elementFromPoint` 遮挡检测与 `surfaceMatrixReplay`、以及 `dsh-whole-client.vitest.ts` 的 `access: () => false` 启动冒烟和 Settings `DeveloperToolsRow` 8 语隐藏矩阵；
+  - 仍存在 5 项具体缺口待本次关闭：1) `probes/e2e/` 共享 `cdp-harness` 探索驱动尚未抽取；2) `tests/fixtures/page/session.v4.jsonl.zstd` 为 0.2.1 遗留夹具（`scanLog` 实测因未脱敏 `session-9f840692-...` delivery marker 触发 `SessionFormatError: current-generation delivery marker names the wrong Session`，且中间切换了 `standard` preset）；3) 缺少 `--inspector` 程序化 JSON 快照导出 CLI；4) `dom-replay.mjs` 缺少真实 0.2.2 `--dsh-composer-side-clearance` 下的 `evaluateDockAlignment` 与 `evaluatePopoverBounds`；5) `dsh-whole-client.vitest.ts` 缺少 BizSim 8 语 `syncLocale` + 零 key 泄漏矩阵、冷缓存 `/pace` 与 `SettingsEntry` 单字段/500 拒绝矩阵及 `access: () => false` 下 Cases/BizSim 交互回归。
 
 ## 未决问题
 
-1. 共享 CDP Driver（`probes/lib/ 共享 CDP harness`）应否同时重构 `probes/e2e/dom-replay.mjs` / `page-replay.mjs` 复用同一套起服与 Preview Notice 处理逻辑，还是先作为独立 helper 供探索脚本与新探针使用？
-2. `probe:inspector` 应走 HTTP 端点拉取还是通过 CDP evaluate 读取 inspector 暴露的状态，才能在不碰 `vendor/dsh/`（`R-001`）的前提下最稳？
-3. 刷新 `tests/fixtures/page/session.v4.jsonl.zstd` 时是否需要同步更新 `tests/fixtures/page/session-cache.json` 并验证 `pnpm test:page:dsh` 全绿？
+1. **已定**：共享 CDP 驱动放在 `probes/e2e/`（新增共享库 `cdp-harness`，无 `#!` shebang，遵循 `docs/engineering/surfaces.md`“流水线 helper 与消费者共处、不新增顶层 `probes/lib/` 组”规则），保持 `dom-replay.mjs` / `page-replay.mjs` 稳定并共享纯几何评估与四合一 Oracle 能力。
+2. **已定**：在 `probes/e2e/` 新增 `inspector-dump` 探针（`pnpm probe:inspector`），只消费 DSH `0.2.2` 原生 Inspector HTTP/CDP 端点（`/api/experimental-inspector/bootstrap`、`/inspector/devtools/cdp`、`/json/list`、`DSHInspector.getSources`、`DSHInspector.getCordisTree`），零修改 `vendor/dsh/`（`R-001`）。
+3. **已定**：用真实无密钥 DSH `0.2.2-rc.5` 进程重新生成 `tests/fixtures/page/session.v4.jsonl.zstd` 与 `tests/fixtures/page/session-cache.json`，以 DSH 0.2.2 原生 `assertReleasedV4Relationships` 在 `tests/checks/e2e/` 锁定，并实测重启后冷观察 `GET /bizsim/projection?session=session-p3a` 与 `pnpm test:page:dsh`。
 
 ## 下一步
 
-1. 先定性各改进项的切片边界与是否分 1–2 个 OpenSpec change 落地（例如：切片 1 刷新 0.2.2 黄金夹具 + 加强 `dom-replay` 几何对齐断言；切片 2 抽 `probes/lib/ 共享 CDP harness` + `probe:inspector` 快照）。
-2. 补齐 `## Change map` 后推进至 `待落地` 并按 `openspec:new` 实施。
+1. 通过单一 `skip_specs: true` OpenSpec 变更 `exploratory-qa-harness-and-022-oracles` 按先红后绿一次交付 AC1–AC5 并验证归档。
 
 ## 方案与取舍
 
-- 排查禁区：`R-001`（严禁改动 `vendor/dsh/`）、`R-042`（测试/客户端不靠模拟点击内部按钮绕过公共服务）、`R-046`（`pnpm test` 离线主套件不得依赖实时 Chrome，CDP 探针必须留在 `probes/` 且为显式命令）。
+- 排查禁区：`R-001`（严禁改动 `vendor/dsh/`）、`R-042`（测试/客户端不靠模拟点击内部按钮绕过公共服务）、`R-046`（`pnpm test` 离线主套件不得依赖实时 Chrome，CDP 探针必须留在 `probes/` 且为显式命令）、`R-051`（保持 `probes/` 唯一面与组表分类，不擅建未分类目录）。
 - 取舍：
-  - **CDP Driver 留在 `probes/lib/` 而非 `tests/`**：严格遵守 `R-046`，离线回归仍由 `TestClient`（`dsh-whole-client.vitest.ts`）与无头单测承担，实时浏览器只放探针与页面回放层。
-  - **黄金夹具由真实 DSH 0.2.2 进程生成**：绝不手改 JSONL 事件序列，从源头保证 `sessionQuery.observeSession` 100% 兼容。
+  - **CDP Driver 留在 `probes/e2e/` 而非 `tests/` 或新建 `probes/lib/`**：严格遵守 `R-046` 与 `docs/engineering/surfaces.md`（pipeline helper 与消费者共处），离线回归仍由 `TestClient`（`dsh-whole-client.vitest.ts`）与无头单测承担，实时浏览器只放探针与页面回放层。
+  - **黄金夹具由真实 DSH 0.2.2 进程生成**：绝不手改 JSONL 事件序列，从源头保证 `sessionQuery.observeSession` 与 `assertReleasedV4Relationships` 100% 兼容。
   - **几何 Oracle 断言相对关系而非像素硬编码**：断言 `Math.abs(dockRect.left - composerRect.left) <= 2` 与 `popoverRect.left >= 4 && popoverRect.right <= innerWidth - 4`，不绑死具体像素值，防止 DSH 主题微调造成脆断。
+
+## Change map
+
+- change_count: 1
+- changes: exploratory-qa-harness-and-022-oracles
+- why_this_many: 5 项均属于仓级探索测试工具、探针、页面夹具与整客户端测试矩阵强化（零 `packages/bizsim-pack/**` 发包代码改动，单一 `skip_specs: true` OpenSpec 变更即可原子验证与收口）。
+- not_split_because: 遵循 R-049 与单变更承载原则，不按文件/子模块拆分变更工厂。
+- landing_order: 1) exploratory-qa-harness-and-022-oracles
 
 ## 验收标准
 
-- [ ] `probes/lib/ 共享 CDP harness` 封装隔离 DSH 启动、自动处理首启 Preview Notice、鉴权请求、视口切换与四合一 Oracle 快照（DOM 几何 + `bizsim-host.jsonl` + `workspace.json` + `_run-settings.json`），探索脚本无需重复 300+ 行样板。
-- [ ] `tests/fixtures/page/session.v4.jsonl.zstd` 刷新为 DSH 0.2.2 现生非空会话，经重启后 `GET /bizsim/projection?session=<id>` 与 `sessionQuery.observeSession` 实测返回完整 projection（非 `no-run`），`pnpm test:page:dsh` 通过。
-- [ ] `probes/e2e/dom-replay.mjs` 增补同列对齐与 popover 视口边界不变量，并在回退 `BUG-628` 样式时可先红后绿。
-- [ ] 提供一键抓取 `--inspector` 运行时状态快照的探针能力（或集成进 `probe:dev-incident`），输出结构化 JSON 报告。
-- [ ] `tests/contracts/dsh-whole-client.vitest.ts` 覆盖 DSH 0.2.2 8 语言矩阵、冷缓存写入与 `access: () => false` 拒绝态。
+- [ ] AC1: 在 `probes/e2e/` 落地共享 `cdp-harness` 模块，封装隔离 DSH 启动（`--port 0`）、自动关闭首启 Preview Notice、Cookie 鉴权请求、视口切换与四合一 Oracle 快照（DOM 几何 + `bizsim-host.jsonl` + `workspace.json` + `_run-settings.json` + 可选 inspector），并由 `tests/checks/e2e/` 单测锁定。
+- [ ] AC2: `tests/fixtures/page/session.v4.jsonl.zstd` 与 `tests/fixtures/page/session-cache.json` 由真实 DSH 0.2.2 无密钥进程重新生成，通过 DSH 0.2.2 `assertReleasedV4Relationships`（`tests/checks/e2e/`），重启后冷观察 `GET /bizsim/projection?session=session-p3a` 返回完整 projection（非 `no-run`），且 `pnpm test:page:dsh` 全绿。
+- [ ] AC3: `probes/e2e/dom-replay.mjs` 增补 `evaluateDockAlignment` 与 `evaluatePopoverBounds`，在真实 0.2.2 `--dsh-composer-side-clearance` 容器下验证 `.bsim-intake-strip` / `.bsim-dock` 与 `[data-composer-card]` 对齐及弹窗视口边界，回退 `BUG-628` 样式先红后绿，并由 `tests/checks/e2e/dom-replay-geometry.test.mjs` 锁定。
+- [ ] AC4: 在 `probes/e2e/` 新增 `inspector-dump`（`pnpm probe:inspector`）通过 DSH 0.2.2 原生 Inspector CDP（`DSHInspector.getSources` / `DSHInspector.getCordisTree`）输出脱敏结构化 JSON 快照，并由 `tests/checks/e2e/` 与真机 `--inspector` 实跑验证。
+- [ ] AC5: `tests/contracts/dsh-whole-client.vitest.ts` 补齐 DSH 0.2.2 全 8 语 `syncLocale` 与零 key 泄漏矩阵、冷缓存 `/pace` 与 `SettingsEntry` 单字段写入/500 拒绝矩阵，以及 `access: () => false` 下 Cases/BizSim 交互回归，`pnpm test:client:whole` 全绿。
+
+## 落地关联
+
+- change: `exploratory-qa-harness-and-022-oracles` (proposed)
