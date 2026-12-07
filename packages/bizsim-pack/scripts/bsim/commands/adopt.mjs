@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { optionalText, validateFlags } from '../args.mjs';
 import { assertWorkspace, runSetDir } from '../workspace.mjs';
-import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.mjs';
-import { copyCaseInto } from '../../../src/lib/case-adopt.mjs';
-import { listDirNames, pathExists, removePathForce, withCaseMove } from '../../../src/lib/case-ops.mjs';
+import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.ts';
+import { copyCaseInto } from '../../../src/lib/case-adopt.ts';
+import { listDirNames, pathExists, removePathForce, withCaseMove } from '../../../src/lib/case-ops.ts';
 import { packRoot } from '../../../src/lib/paths.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
 
@@ -51,13 +51,13 @@ export const adopt = {
         checkRunSetChild: true,
         allowExistingEmptyDir: false,
       },
-      ({ source }) => {
+      () => {
         const target = path.join(runs, name);
-        if (!isRun(source)) throw new Error(`${source} is not a run bundle (no state.json)`);
+        if (!isRun(resolvedSource)) throw new Error(`${resolvedSource} is not a run bundle (no state.json)`);
         const runsExisted = pathExists(runs);
         ensureRunsDir(workspace);
         try {
-          copyCaseInto(source, target);
+          copyCaseInto(resolvedSource, target);
         } catch (error) {
           if (!runsExisted) {
             let entries = null;
@@ -72,8 +72,8 @@ export const adopt = {
           }
           throw error;
         }
-        if (flags.move === true) removePathForce(source, { recursive: true });
-        process.stdout.write(`${JSON.stringify({ source, target, moved: flags.move === true }, null, 2)}\n`);
+        if (flags.move === true) removePathForce(resolvedSource, { recursive: true });
+        process.stdout.write(`${JSON.stringify({ source: resolvedSource, target, moved: flags.move === true }, null, 2)}\n`);
         return 0;
       },
     );

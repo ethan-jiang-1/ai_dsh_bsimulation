@@ -9,7 +9,7 @@ import {
   diagnoseExportZip,
   diagnoseRun,
   formatDiagnosisReport,
-} from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+} from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 
 function crc32(buf) {

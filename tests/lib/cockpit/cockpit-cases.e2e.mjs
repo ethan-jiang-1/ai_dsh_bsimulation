@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { MAX_CASE_PATHS, readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { BP } from '../../helpers/paths.mjs';
 import { bsim } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';

@@ -6,7 +6,7 @@ import { runGates } from '../../packages/bizsim-pack/src/lib/check.ts';
 import { parseDocument, tableRows } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';
-import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import {
   detectShellExitFailure,
   isProtectedBashWrite,

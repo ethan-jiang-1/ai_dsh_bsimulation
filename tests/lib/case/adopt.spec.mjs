@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.mjs';
+import { exportCase } from '../../../packages/bizsim-pack/src/lib/case-export.ts';
 import { readTar } from '../../../packages/bizsim-pack/src/lib/case-tar.ts';
 import { freshRun } from '../../helpers/run.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
-const LIB = new URL('../../../packages/bizsim-pack/src/lib/case-adopt.mjs', import.meta.url);
+const LIB = new URL('../../../packages/bizsim-pack/src/lib/case-adopt.ts', import.meta.url);
 
 function tmp() {
   return tempDir('bsim-case-adopt-');

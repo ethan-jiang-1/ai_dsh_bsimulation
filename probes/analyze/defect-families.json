@@ -40,7 +40,7 @@
     },
     "case-writer-lock": {
       "label": "F6: Case writer lock claim, coverage & TOCTOU safety",
-      "owner": "packages/bizsim-pack/src/lib/state.ts + src/lib/case-ops.mjs + scripts/bsim/commands/*",
+      "owner": "packages/bizsim-pack/src/lib/state.ts + src/lib/case-ops.ts + scripts/bsim/commands/*",
       "asset": "tests/cli/concurrency.e2e.mjs",
       "status": "covered"
     },

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.ts';
 import { BP, tempDir } from '../helpers/paths.mjs';
 import { bsim as runBsim, CLI } from '../helpers/run.mjs';

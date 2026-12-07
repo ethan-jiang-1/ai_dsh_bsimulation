@@ -11,9 +11,9 @@ import * as llmMod from '../../../vendor/dsh/packages/llm/llm/lib/index.js';
 import * as sessionMod from '../../../vendor/dsh/packages/core/session/lib/index.js';
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/lib/index.js';
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.ts';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { BP } from '../../helpers/paths.mjs';
 
 /**

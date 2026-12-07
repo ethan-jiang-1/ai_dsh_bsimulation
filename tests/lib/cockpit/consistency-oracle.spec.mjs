@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { expectedPendingHitl, judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.mjs';
+import { assertContainedInbox, ingestToInbox, assertSafeTextBpBuffer, INGEST_LIMITS } from '../../../packages/bizsim-pack/src/lib/ingest.ts';
 import { readZipEntries } from '../../../packages/bizsim-pack/src/lib/ingest-zip.ts';
 import { extractDocxMarkdown, extractPptxMarkdown, extractXlsxMarkdown } from '../../../packages/bizsim-pack/src/lib/ingest-ooxml.ts';
 import { extractPdfText } from '../../../packages/bizsim-pack/src/lib/ingest-pdf.ts';

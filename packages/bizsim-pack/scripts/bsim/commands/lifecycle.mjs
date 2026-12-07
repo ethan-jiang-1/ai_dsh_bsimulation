@@ -4,14 +4,14 @@ import { optionalText, requireDir, requireText, statusOf, validateFlags } from '
 import { caseFiles } from '../../../src/lib/read.ts';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { basisDigest } from '../../../src/lib/digest.ts';
-import { initRun } from '../../../src/lib/init.mjs';
+import { initRun } from '../../../src/lib/init.ts';
 import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.ts';
 import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.ts';
 import { freezeTraceSummary } from '../../../src/lib/trace.ts';
 import { describeManualDrift } from '../../../src/lib/manual.ts';
-import { publishRun } from '../../../src/lib/publish.mjs';
+import { publishRun } from '../../../src/lib/publish.ts';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.ts';
-import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
+import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.ts';
 import { phaseGates, runGates } from '../../../src/lib/check.ts';
 import { runSchemaVersion } from '../../../src/lib/gates/read-state.ts';
 import { packRoot } from '../../../src/lib/paths.ts';
@@ -21,9 +21,9 @@ import {
   defaultCaseSlug,
   ensureRunsDir,
   writeRunSetMarker,
-} from '../../../src/lib/case-create.mjs';
+} from '../../../src/lib/case-create.ts';
 import { assertWorkspace, runSetDir } from '../workspace.mjs';
-import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.mjs';
+import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.ts';
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] [--bp <path>] [--inbox <dir>] --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',

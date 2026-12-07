@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.ts';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { fileURLToPath } from 'node:url';
 import { BP } from '../../helpers/paths.mjs';
 

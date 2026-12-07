@@ -146,19 +146,19 @@
     "packages/bizsim-pack/src/lib/calc.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/case-adopt.mjs": {
+    "packages/bizsim-pack/src/lib/case-adopt.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/case-archive.mjs": {
+    "packages/bizsim-pack/src/lib/case-archive.ts": {
       "maxUncovered": 5
     },
-    "packages/bizsim-pack/src/lib/case-create.mjs": {
+    "packages/bizsim-pack/src/lib/case-create.ts": {
       "maxUncovered": 0
     },
-    "packages/bizsim-pack/src/lib/case-export.mjs": {
+    "packages/bizsim-pack/src/lib/case-export.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/case-ops.mjs": {
+    "packages/bizsim-pack/src/lib/case-ops.ts": {
       "maxUncovered": 18
     },
     "packages/bizsim-pack/src/lib/case-tar.ts": {
@@ -239,10 +239,10 @@
     "packages/bizsim-pack/src/lib/ingest-zip.ts": {
       "maxUncovered": 13
     },
-    "packages/bizsim-pack/src/lib/ingest.mjs": {
+    "packages/bizsim-pack/src/lib/ingest.ts": {
       "maxUncovered": 14
     },
-    "packages/bizsim-pack/src/lib/init.mjs": {
+    "packages/bizsim-pack/src/lib/init.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/ledger.ts": {
@@ -260,7 +260,7 @@
     "packages/bizsim-pack/src/lib/pack-id.ts": {
       "maxUncovered": 8
     },
-    "packages/bizsim-pack/src/lib/pack.mjs": {
+    "packages/bizsim-pack/src/lib/pack.ts": {
       "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/paths.ts": {
@@ -272,7 +272,7 @@
     "packages/bizsim-pack/src/lib/present-receipt.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/src/lib/publish.mjs": {
+    "packages/bizsim-pack/src/lib/publish.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/read.ts": {
@@ -284,7 +284,7 @@
     "packages/bizsim-pack/src/lib/run-question.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/lib/run-settings.mjs": {
+    "packages/bizsim-pack/src/lib/run-settings.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/session-log.ts": {
@@ -299,7 +299,7 @@
     "packages/bizsim-pack/src/lib/trace.ts": {
       "maxUncovered": 9
     },
-    "packages/bizsim-pack/src/lib/trajectory-diagnose.mjs": {
+    "packages/bizsim-pack/src/lib/trajectory-diagnose.ts": {
       "maxUncovered": 29
     },
     "packages/bizsim-pack/src/lib/value.ts": {

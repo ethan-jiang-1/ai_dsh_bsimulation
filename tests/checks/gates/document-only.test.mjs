@@ -218,13 +218,13 @@ test('no-duplicate-exported-predicate flags duplicate is*/has* exports across mo
 test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs', () => {
   const silentCatch = 'function f() { try { return x(); } catch { return null; } }\n';
   assert.match(
-    violationsIn(silentCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(silentCatch, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-silent-error-collapse/,
   );
 
   const codeCheckedCatch = 'function f() { try { return x(); } catch (e) { if (e?.code === "ENOENT") return null; throw e; } }\n';
   assert.deepEqual(
-    violationsIn(codeCheckedCatch, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    violationsIn(codeCheckedCatch, 'packages/bizsim-pack/src/lib/pack.ts'),
     [],
     'inspecting error.code before returning null passes no-silent-error-collapse',
   );
@@ -238,44 +238,44 @@ test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse
     '}',
   ].join('\n');
   assert.deepEqual(
-    violationsIn(reasonedAllowCatch, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    violationsIn(reasonedAllowCatch, 'packages/bizsim-pack/src/lib/pack.ts'),
     [],
     'reasoned line exemption passes no-silent-error-collapse',
   );
 
   const rawJsonDeref = 'function itemsOf(raw) { return JSON.parse(raw).items; }\n';
   assert.match(
-    violationsIn(rawJsonDeref, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(rawJsonDeref, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-unchecked-json-deref/,
   );
 
   const checkedJson = 'function parseOnly(raw) { const v = JSON.parse(raw); return v; }\n';
   assert.deepEqual(
-    violationsIn(checkedJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    violationsIn(checkedJson, 'packages/bizsim-pack/src/lib/pack.ts'),
     [],
   );
 
   const mapCatch = 'function f() { try { return x(); } catch { return new Map(); } }\n';
   assert.match(
-    violationsIn(mapCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(mapCatch, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-silent-error-collapse/,
   );
 
   const partialTailCatch = 'function f() { try { return x(); } catch (e) { if (e instanceof GrammarError) return { unreadable: true }; return null; } }\n';
   assert.match(
-    violationsIn(partialTailCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(partialTailCatch, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-silent-error-collapse/,
   );
 
   const assignFallbackCatch = 'function f() { let version = 1; try { version = x(); } catch { version = 1; } return version; }\n';
   assert.match(
-    violationsIn(assignFallbackCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(assignFallbackCatch, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-silent-error-collapse/,
   );
 
   const multiStmtJsonDeref = 'function itemsOf(raw) { const data = JSON.parse(raw); return data.items; }\n';
   assert.match(
-    violationsIn(multiStmtJsonDeref, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    violationsIn(multiStmtJsonDeref, 'packages/bizsim-pack/src/lib/pack.ts').join('; '),
     /no-unchecked-json-deref/,
   );
 
@@ -287,7 +287,7 @@ test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse
     '}',
   ].join('\n');
   assert.deepEqual(
-    violationsIn(guardedMultiStmtJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    violationsIn(guardedMultiStmtJson, 'packages/bizsim-pack/src/lib/pack.ts'),
     [],
   );
 });

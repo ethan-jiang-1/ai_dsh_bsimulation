@@ -52,7 +52,7 @@ designs for the `run` domain (`run/protocol`, `run/lifecycle`, `run/evidence`,
 - **Seam**: `gate | state`
 - **Rejected**: Parsing run Markdown artifacts with ad-hoc `.split('|')`, `/^## /m`, or `has(text, 'section')` checks; silently yielding partial rows on malformed tables; or issuing raw `fs` reads/writes/re-implemented `assertRealPath` across `src/lib/` commands instead of shared contained primitives.
 - **Why**: Produced recurring grammar bypasses (`not_<column>` passing as `<column>`), symlink-escape write bugs (`BUG-215..225`), and silent corruption when malformed artifacts passed gates.
-- **Instead**: Route all run-artifact Markdown parsing through `src/lib/document.ts` + `src/lib/md.ts` (fail-closed `G1`–`G16`, `G21`) and all case I/O through `src/lib/paths.ts` + `src/lib/write.ts` + `src/lib/case-ops.mjs` (`G17`–`G20`), enforced by `document-only` AST gate and mutants.
+- **Instead**: Route all run-artifact Markdown parsing through `src/lib/document.ts` + `src/lib/md.ts` (fail-closed `G1`–`G16`, `G21`) and all case I/O through `src/lib/paths.ts` + `src/lib/write.ts` + `src/lib/case-ops.ts` (`G17`–`G20`), enforced by `document-only` AST gate and mutants.
 - **Reopen when**: never: single artifact channel invariant (`CHARTER.md` §12).
 - **Origin**: `2026-11-15-artifact-channel-strict`, `2026-11-23-case-operation-skeletons`, `docs/architecture/artifact-grammar.md` (Legacy: D138, D139)
 

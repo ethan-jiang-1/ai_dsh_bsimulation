@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { initRun } from '../lib/init.mjs';
-import { resolveDeliveryLanguage } from '../lib/run-settings.mjs';
+import { initRun } from '../lib/init.ts';
+import { resolveDeliveryLanguage } from '../lib/run-settings.ts';
 import { isDshDefaultWorkspace } from '../host/default-workspace.mjs';
 import { assertWorkspace } from '../lib/workspace.ts';
 import { packRoot } from '../lib/paths.ts';
@@ -11,7 +11,7 @@ import {
   defaultCaseSlug,
   ensureRunsDir,
   runWithNewCaseReservation,
-} from '../lib/case-create.mjs';
+} from '../lib/case-create.ts';
 
 /** A manager-supplied BP stays small enough to read and quote. */
 export const MAX_BP_BYTES = 1024 * 1024;

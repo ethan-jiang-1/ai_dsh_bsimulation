@@ -1,6 +1,6 @@
 import { optionalText, requireDir, validateFlags } from '../args.mjs';
-import { withExternalCaseOutput } from '../../../src/lib/case-ops.mjs';
-import { renderDecisionPack } from '../../../src/lib/pack.mjs';
+import { withExternalCaseOutput } from '../../../src/lib/case-ops.ts';
+import { renderDecisionPack } from '../../../src/lib/pack.ts';
 
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',

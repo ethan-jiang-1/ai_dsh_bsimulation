@@ -11,7 +11,7 @@ import { TOKENS } from '../../packages/bizsim-pack/src/client/contract/style.ts'
 import { getCachedProjection, resetStore, subscribe, useCases, usePassiveProjection } from '../../packages/bizsim-pack/src/client/contract/store.ts';
 import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { BP } from '../helpers/paths.mjs';
 
 const loadBundle = () => loadClientBundle();

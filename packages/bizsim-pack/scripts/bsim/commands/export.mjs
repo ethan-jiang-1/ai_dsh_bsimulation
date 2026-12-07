@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { optionalText, requireDir, validateFlags } from '../args.mjs';
-import { exportCase, importCase } from '../../../src/lib/case-export.mjs';
+import { exportCase, importCase } from '../../../src/lib/case-export.ts';
 
 export const exportCaseCommand = {
   usage: 'bsim export <runDir> [--out <file>] [--no-history] [--force] [--json]',

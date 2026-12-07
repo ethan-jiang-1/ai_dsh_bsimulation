@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as state from '../../packages/bizsim-pack/src/lib/state.ts';
 import * as sessionLog from '../../packages/bizsim-pack/src/lib/session-log.ts';
-import * as init from '../../packages/bizsim-pack/src/lib/init.mjs';
+import * as init from '../../packages/bizsim-pack/src/lib/init.ts';
 import * as ledger from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import * as trace from '../../packages/bizsim-pack/src/lib/trace.ts';
-import * as publish from '../../packages/bizsim-pack/src/lib/publish.mjs';
+import * as publish from '../../packages/bizsim-pack/src/lib/publish.ts';
 import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 
 // A flat module surface is a navigation cost: every extra export is a name a

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { caseFiles, describeReadFailure, readJsonObject } from '../read.ts'
 import { hasSection, hasSectionContent, sectionTable } from '../md.ts'
-import { stateSchemaVersion } from '../state.ts'
+import { stateSchemaVersion } from '../compat.ts'
 import { parseDocument, registerRows, type DocumentTable } from '../document.ts'
 import { asText, isRecord } from '../value.ts'
 import { readRunState, type GateCheckResult } from './read-state.ts'

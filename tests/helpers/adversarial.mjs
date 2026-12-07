@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { fileHashes } from './hash.mjs';
 import { BP, tempDir } from './paths.mjs';
 

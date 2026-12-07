@@ -2,7 +2,8 @@ import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.ts';
 import { templateDir } from '../../../src/lib/paths.ts';
-import { mutateState, readState, stateSchemaVersion, withLock } from '../../../src/lib/state.ts';
+import { stateSchemaVersion } from '../../../src/lib/compat.ts';
+import { mutateState, readState, withLock } from '../../../src/lib/state.ts';
 import { rotateRunIterationDirs } from '../../../src/lib/write.ts';
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];

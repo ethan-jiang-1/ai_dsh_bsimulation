@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState } from '../../packages/bizsim-pack/src/lib/state.ts';
-import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
 

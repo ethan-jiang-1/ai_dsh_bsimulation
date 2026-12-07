@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { requireText, validateFlags } from '../args.mjs';
-import { ingestToInbox } from '../../../src/lib/ingest.mjs';
+import { ingestToInbox } from '../../../src/lib/ingest.ts';
 
 export const ingest = {
   usage: 'bsim ingest <source> --workspace <dir> [--json]',

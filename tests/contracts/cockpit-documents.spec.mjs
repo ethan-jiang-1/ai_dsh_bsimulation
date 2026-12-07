@@ -8,7 +8,7 @@ import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/cli
 import { AskOptions } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { BP, at } from '../helpers/paths.mjs';
 
 const BUNDLE = at('packages', 'bizsim-pack', 'lib', 'client.js');

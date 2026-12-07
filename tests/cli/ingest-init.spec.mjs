@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { runCliInProcess } from '../helpers/run.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 function tempDir(prefix = 'bsim-ingest-cli-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

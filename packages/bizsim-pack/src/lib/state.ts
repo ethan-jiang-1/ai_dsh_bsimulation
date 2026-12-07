@@ -223,12 +223,6 @@ export function readState(runDir: string): RunState {
   return state
 }
 
-/** Integer contract version for a state object, or 0 for legacy/absent state. */
-export function stateSchemaVersion(state: Pick<RunState, 'run_schema_version'> | null | undefined): number {
-  const v = state?.run_schema_version
-  return typeof v === 'number' && Number.isInteger(v) ? v : 0
-}
-
 function validateLanguage(state: Record<string, unknown>): void {
   if ('language' in state && (typeof state.language !== 'string' || !(LANGUAGES as readonly string[]).includes(state.language))) {
     throw new Error(`invalid language: ${asText(state.language)}; expected ${LANGUAGES.join('|')}`)

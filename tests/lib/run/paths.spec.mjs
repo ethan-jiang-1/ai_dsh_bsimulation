@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { insidePath, assertCaseTarget, assertContainedPath, archivedReplacementHint } from '../../../packages/bizsim-pack/src/lib/paths.ts';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { readTextResult } from '../../../packages/bizsim-pack/src/lib/read.ts';

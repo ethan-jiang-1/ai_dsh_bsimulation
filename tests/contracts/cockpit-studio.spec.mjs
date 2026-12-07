@@ -18,8 +18,8 @@ import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs';
 import { expand } from '../helpers/cockpit-client-fixture.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
-import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.ts';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 const t = (key) => key;
 const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });

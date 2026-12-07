@@ -16,7 +16,7 @@ import {
   postureFromSettings,
   readRunSettingsResult,
   validateRunSettingsInput,
-} from '../../../packages/bizsim-pack/src/lib/run-settings.mjs';
+} from '../../../packages/bizsim-pack/src/lib/run-settings.ts';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
@@ -31,7 +31,7 @@ import { loadClientBundle, textOf } from '../../helpers/client-bundle.mjs';
 import { childrenOf, hooksRuntime, withHookDispatcher, withInertHooks } from '../../helpers/client-hooks.mjs';
 import { BP } from '../../helpers/run.mjs';
 import { at, tempDir, writeFile } from '../../helpers/paths.mjs';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 
 const VALID_BRIEF = at('tests/fixtures/brief/valid.json');

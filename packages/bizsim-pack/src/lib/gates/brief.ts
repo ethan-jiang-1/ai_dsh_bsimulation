@@ -1,7 +1,8 @@
 import path from 'node:path'
 import { caseFiles, finalFile } from '../read.ts'
 import { sectionBody } from '../md.ts'
-import { readState, stateSchemaVersion, type RunState } from '../state.ts'
+import { stateSchemaVersion } from '../compat.ts'
+import { readState, type RunState } from '../state.ts'
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,

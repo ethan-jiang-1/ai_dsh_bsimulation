@@ -177,7 +177,7 @@ registry row whose path is a run is legacy and is not a project workspace.
   failed save, so it never claims a pace the file does not have. Selecting
   `custom` opens a text field and never saves empty text (the route answers 400
   `custom-requires-text` otherwise); every value resolves through `POSTURE_MAP`
-  in `lib/run-settings.mjs` (`auto` is derived at H0, `custom` becomes the
+  in `lib/run-settings.ts` (`auto` is derived at H0, `custom` becomes the
   closest enum with its text in `note`), and `named_human` is a first-class
   evidence option.
 - **Locale and tokens**: a `bizsim` namespace with `zh`/`en`; the surfaces use

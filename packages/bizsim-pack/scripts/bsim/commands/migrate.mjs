@@ -9,14 +9,14 @@ import {
   withCaseMove,
   withStagedCaseDir,
   writeKernelFile,
-} from '../../../src/lib/case-ops.mjs';
+} from '../../../src/lib/case-ops.ts';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.ts';
 import { appendCheckLog } from '../../../src/lib/ledger.ts';
 import { MANUAL_FILES, referenceFiles } from '../../../src/lib/manual.ts';
 import { readQuestion } from '../../../src/lib/navigation.ts';
 import { packIdentity } from '../../../src/lib/pack-id.ts';
 import { packRoot, templateDir } from '../../../src/lib/paths.ts';
-import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
+import { writeRunCli, writeRunMd, writeRunRecord } from '../../../src/lib/init.ts';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.ts';
 
 const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock']);
@@ -51,26 +51,26 @@ export const migrateCase = {
         checkRunSetChild: true,
         allowExistingEmptyDir: true,
       },
-      ({ source, target, targetExists }) => {
-        const state = readState(source);
+      ({ targetExists }) => {
+        const state = readState(rawSource);
         if (!isSupportedSchema(state.run_schema_version)) {
           refuse(`source schema v${state.run_schema_version} is outside this pack's supported range ${describeSchemaRange()}`);
         }
         const current = packIdentity();
         const at = nowIso();
         const next = transferCaseIdentity(state, {
-          runId: path.basename(target),
+          runId: path.basename(rawTarget),
           currentPack: current,
           at,
           bumpMeta: true,
         });
         return withStagedCaseDir(
-          { target, prefix: `.${path.basename(target)}.migrate-`, replaceEmptyTarget: targetExists },
+          { target: rawTarget, prefix: `.${path.basename(rawTarget)}.migrate-`, replaceEmptyTarget: targetExists },
           (staging) => {
-            copyCaseTree(source, staging, { skipNames: SKIP, skipTmp: true, skipNamesMatch: isTransientLockName });
+            copyCaseTree(rawSource, staging, { skipNames: SKIP, skipTmp: true, skipNamesMatch: isTransientLockName });
             writeKernelFile(
               path.join(staging, 'logs/migration.json'),
-              `${JSON.stringify({ schema: 1, migrated_from: source, migrated_at: new Date().toISOString() }, null, 2)}\n`,
+              `${JSON.stringify({ schema: 1, migrated_from: rawSource, migrated_at: new Date().toISOString() }, null, 2)}\n`,
               0o600,
             );
             for (const name of ['RUN.md', 'RUN_RECORD.md']) {
@@ -91,7 +91,7 @@ export const migrateCase = {
               if (pathExists(from)) copyKernelFile(from, path.join(staging, 'bin', name));
             }
             writeStateAtomic(staging, next);
-            writeRunMd(staging, next, readQuestion(source));
+            writeRunMd(staging, next, readQuestion(rawSource));
             writeRunRecord(staging, next);
             writeCurrent(staging, next);
             appendCheckLog(staging, 'migrate', true, `source=${state.run_id} schema=${state.run_schema_version ?? 'legacy'} pack=${current.version}`);

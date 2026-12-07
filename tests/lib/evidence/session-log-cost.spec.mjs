@@ -7,10 +7,10 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { childSessionCandidates, listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { findWorkspaceSessions, traceFacts } from '../../../packages/bizsim-pack/src/lib/trace.ts';
-import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';
 import { BP, writeFile } from '../../helpers/paths.mjs';
 

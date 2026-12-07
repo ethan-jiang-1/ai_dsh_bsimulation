@@ -1,5 +1,5 @@
 import { optionalText, requireDir, requireText, validateFlags } from '../args.mjs';
-import { archiveCase, purgeCase, restoreCase } from '../../../src/lib/case-archive.mjs';
+import { archiveCase, purgeCase, restoreCase } from '../../../src/lib/case-archive.ts';
 
 export const archive = {
   usage: 'bsim archive <runDir> --yes [--json]',

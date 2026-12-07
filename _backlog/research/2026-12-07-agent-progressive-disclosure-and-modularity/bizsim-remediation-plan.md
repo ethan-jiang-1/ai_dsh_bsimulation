@@ -54,7 +54,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
      - **Consumer B 宿主边界校正**：① **不对 Lead 启用 `ctx.tools.restrict()` 按阶段切工具**（Lead 仅 ~14 工具，中途改目录会破坏 KV-cache）；② `dsh-agent-instructions` 仅在第一方 `read`/`write`/`edit` 触达且文件名命中 `instructionFileCandidates`（`AGENTS.md`/`CLAUDE.md`/`CURRENT.md`）时按触达注入，shell 命令与 `reference/*.md` 不触发，仅当确实需要按子目录（如 `candidates/`）触达注入指令时才考虑。
      - **Consumer A**：按 **Relocate → Condense** 给 `AGENTS.md`（7,054/7,200 B）与 `CHARTER.md`（134/135L）腾出 ≥5% 余量；对 `openspec/methods/bug-fix.md`（479L）、`docs/engineering/dev-environment.md`（351L）和 `.agents/skills/openspec-explore/SKILL.md`（356L）做主干+分支指针下沉。
 5. **低频/冻结结构债与 Consumer A 观测缺口（P2，遵循 YAGNI）**
-   - **治理波次突发/低频巨石**（下次改动到该域时优先顺手拆，避免无谓搅动）：`checks/gates/openspec.mjs`（1,912L / 11 调用方，**保留 `checks/gates/openspec.mjs` 作单一公共导出门面**，仅拆私有子模块）、`checks/gates/document-only.mjs`（849L）、`probes/e2e/journey.mjs`（1,019L）、`tools/dev/gui.sh`（844L）、`packages/bizsim-pack/src/cockpit/routes.mjs`（720L）、`packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`（813L）。
+   - **治理波次突发/低频巨石**（下次改动到该域时优先顺手拆，避免无谓搅动）：`checks/gates/openspec.mjs`（1,912L / 11 调用方，**保留 `checks/gates/openspec.mjs` 作单一公共导出门面**，仅拆私有子模块）、`checks/gates/document-only.mjs`（849L）、`probes/e2e/journey.mjs`（1,019L）、`tools/dev/gui.sh`（844L）、`packages/bizsim-pack/src/cockpit/routes.mjs`（720L）、`packages/bizsim-pack/src/lib/trajectory-diagnose.ts`（813L）。
    - **冻结遗留测试**（`cockpit-cases-client.spec.mjs`、`cockpit-settings-client.spec.mjs`）：仅在不得不大量修改旧断言时才拆，且须同步 `checks/test/suite-census.json`、`docs/reference/spec-trace.md` 与 `tests/contracts/README.md`。
 
 ### 2.2 别乱拆（保持现状）

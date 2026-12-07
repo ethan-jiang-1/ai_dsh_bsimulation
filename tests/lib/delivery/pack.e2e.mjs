@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts';
 import { bsim, freshRun, initViaCli } from '../../helpers/run.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { ensureBrief } from '../../helpers/brief.mjs';

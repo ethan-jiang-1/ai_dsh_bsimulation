@@ -84,7 +84,7 @@ test('BSIM_WORKSPACE resolves the list root and BSIM_CASES is rejected', async (
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
   const first = path.join(workspace, 'runs', 'case-a');
   const second = path.join(workspace, 'runs', 'case-b');
-  const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.mjs');
+  const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.ts');
   initRun({ runDir: first, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
   initRun({ runDir: second, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
   const listed = bsim(['list'], { BSIM_WORKSPACE: workspace, BSIM_CASES: '' });
@@ -101,7 +101,7 @@ test('a repository-shaped pack above the workspace is not a resolver branch', { 
   const runDir = path.join(root, 'runs', 'case');
   fs.mkdirSync(path.join(root, 'packages'), { recursive: true });
   fs.symlinkSync(PACK, path.join(root, 'packages', 'bizsim-pack'), 'dir');
-  const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.mjs');
+  const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.ts');
   initRun({ runDir, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
   const cleanPath = `${path.dirname(process.execPath)}:/usr/bin:/bin`;
   const env = { ...process.env, BSIM_PACK: '', DSH_HOME: '', PATH: cleanPath };

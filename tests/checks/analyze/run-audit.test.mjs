@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { auditRuns } from '../../../probes/analyze/runs.mjs';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { BP, ROOT, at } from '../../helpers/paths.mjs';
 
 const bp = BP;

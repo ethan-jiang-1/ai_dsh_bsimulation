@@ -6,7 +6,7 @@ import path from 'node:path';
 import { apply } from '../../packages/bizsim-pack/src/index.ts';
 import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 import { answersWriteDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 function runDir() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-'));

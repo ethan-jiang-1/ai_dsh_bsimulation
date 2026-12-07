@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { installSessionLink } from '../../../packages/bizsim-pack/src/host/session-link.mjs';

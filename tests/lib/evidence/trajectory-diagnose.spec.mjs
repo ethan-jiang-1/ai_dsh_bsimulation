@@ -8,7 +8,7 @@ import {
   diagnoseExportZip,
   diagnoseRun,
   formatDiagnosisReport,
-} from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+} from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 import { runCli } from '../../../probes/analyze/trajectory.mjs';
 import { newState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 

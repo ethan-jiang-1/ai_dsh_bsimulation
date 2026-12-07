@@ -22,18 +22,18 @@ import {
 } from '../../packages/bizsim-pack/src/host/workspace.mjs';
 import { REGION_END, REGION_START } from '../../packages/bizsim-pack/src/lib/brief-core.ts';
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief-render.ts';
-import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
+import { runWithNewCaseReservation, writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.ts';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
 import { scanFences } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.ts';
 import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.ts';
 import { checkScenario } from '../../packages/bizsim-pack/src/lib/gates/scenario.ts';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision, appendFeedback, pendingBlockRequest } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { caseRelativePath, findCaseRootForFile, findPresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.ts';
-import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
+import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.ts';
 import { caseFiles } from '../../packages/bizsim-pack/src/lib/read.ts';
-import { readRunSettingsResult, validateRunSettingsInput } from '../../packages/bizsim-pack/src/lib/run-settings.mjs';
+import { readRunSettingsResult, validateRunSettingsInput } from '../../packages/bizsim-pack/src/lib/run-settings.ts';
 import { listChildSubagents, readSessionHeader } from '../../packages/bizsim-pack/src/lib/session-log.ts';
 import { appendContained, rotateRunIterationDirs } from '../../packages/bizsim-pack/src/lib/write.ts';
 
@@ -201,7 +201,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   }
   assert.ok(out.includes('"run-set"'));
 
-  // case-create.mjs
+  // case-create.ts
   const runsRoot = path.join(root, 'create-runs');
   fs.mkdirSync(runsRoot, { recursive: true });
   fs.symlinkSync(path.join(root, 'nowhere'), path.join(runsRoot, '.new-dangling.claim'));
@@ -256,7 +256,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   );
   assert.equal(findPresentReceipt(escReceiptDir, 'session-esc-1', 'deliverables/FINAL.md'), null);
 
-  // publish.mjs
+  // publish.ts
   const { runDir: pubSymDir } = makeCase(root, 'pubsym');
   const pubState = JSON.parse(fs.readFileSync(path.join(pubSymDir, 'state.json'), 'utf8'));
   pubState.phase = 'closed';
@@ -288,7 +288,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
     else process.env.DSH_HOME = prevDshHome;
   }
 
-  // run-settings.mjs
+  // run-settings.ts
   assert.throws(() => validateRunSettingsInput({ v: 2 }), /unsupported settings version/);
   const wsDirSettings = path.join(root, 'ws-dir-settings');
   fs.mkdirSync(path.join(wsDirSettings, 'runs/_run-settings.json'), { recursive: true });

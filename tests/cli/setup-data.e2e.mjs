@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeFakeDsh } from '../helpers/fake-dsh.mjs';
 import { bsim, ROOT, BP } from '../helpers/run.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 

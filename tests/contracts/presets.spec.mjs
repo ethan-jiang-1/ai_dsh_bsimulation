@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { surfaceOf } from '../../tools/evidence/surface.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { checkAssessment } from '../../packages/bizsim-pack/src/lib/gates/assessment.ts';
 import { checkBasis } from '../../packages/bizsim-pack/src/lib/gates/basis.ts';
 import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.ts';

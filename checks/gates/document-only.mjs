@@ -32,7 +32,7 @@ export const CASE_IO_KERNEL_FILES = new Set([
   'packages/bizsim-pack/src/lib/write.ts',
   'packages/bizsim-pack/src/lib/state.ts',
   'packages/bizsim-pack/src/lib/case-tar.ts',
-  'packages/bizsim-pack/src/lib/case-ops.mjs',
+  'packages/bizsim-pack/src/lib/case-ops.ts',
   'packages/bizsim-pack/src/lib/workspace.ts',
 ]);
 

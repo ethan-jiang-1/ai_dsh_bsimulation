@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AUDIT_FILE, archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.mjs';
+import { AUDIT_FILE, archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.ts';
 import { freshRun } from '../../helpers/run.mjs';
 
 function caseDir() {

@@ -14,7 +14,7 @@ import {
   diagnoseExportZip,
   diagnoseRun,
   formatDiagnosisReport,
-} from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
+} from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.ts';
 
 const USAGE = 'usage: node probes/analyze/trajectory.mjs (--run <runDir> | --zip <export.zip>) [--home <dshHome>] [--json] [--strict]\n';
 const VALUE_FLAGS = new Set(['--run', '--zip', '--home']);

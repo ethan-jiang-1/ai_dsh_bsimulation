@@ -5,7 +5,7 @@ import path from 'node:path';
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
 import { sha256 } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.ts';
-import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.mjs';
+import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.ts';
 import { CORRUPT_JSON, createAdversarialWorld } from '../helpers/adversarial.mjs';
 import { bsim, runCliInProcess } from '../helpers/run.mjs';
 

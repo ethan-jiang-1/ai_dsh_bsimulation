@@ -1642,7 +1642,7 @@ test('empty custom pace rolls the checked radio back to the persisted value', as
 });
 
 test("BUG-584: a stale tab save cannot revert another tab's persisted field", async () => {
-  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.mjs');
+  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.ts');
   resetSettings();
   const runtime = hooksRuntime();
   const origFetch = globalThis.fetch;
@@ -1697,7 +1697,7 @@ test("BUG-584: a stale tab save cannot revert another tab's persisted field", as
 });
 
 test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch cross-tab retry, overlapping writeChain rollback, hydrated choosePace, and cross-tab listeners', async () => {
-  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.mjs');
+  const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.ts');
   const { updateSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts');
   resetSettings();
   const origFetch = globalThis.fetch;

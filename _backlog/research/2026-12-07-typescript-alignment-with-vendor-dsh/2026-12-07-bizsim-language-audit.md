@@ -87,7 +87,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 ## 4. BizSim 独有 5 大迁移约束与门禁爆炸半径
 
 1. **`packages/bizsim-pack/scripts/bsim/cli.mjs` 与 `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs` 的双 CLI 契约不能破**
-   - [packages/bizsim-pack/scripts/bsim/cli.mjs](../../../packages/bizsim-pack/scripts/bsim/cli.mjs) 被 [packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs](../../../packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs)、[src/lib/init.mjs](../../../packages/bizsim-pack/src/lib/init.mjs)、[src/hitl/egress.mjs](../../../packages/bizsim-pack/src/hitl/egress.mjs)、[presets/lead/skills/start/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、`checks/release/*` 以及历史 case 内的 `./bin/bsim` 固定寻址。
+   - [packages/bizsim-pack/scripts/bsim/cli.mjs](../../../packages/bizsim-pack/scripts/bsim/cli.mjs) 被 [packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs](../../../packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs)、[src/lib/init.ts](../../../packages/bizsim-pack/src/lib/init.ts)、[src/hitl/egress.mjs](../../../packages/bizsim-pack/src/hitl/egress.mjs)、[presets/lead/skills/start/SKILL.md](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、`checks/release/*` 以及历史 case 内的 `./bin/bsim` 固定寻址。
    - **约束**：内部命令树可全面迁 `.ts` 并打包至 `<pack>/lib/bsim-cli.js`，但 `packages/bizsim-pack/scripts/bsim/cli.mjs` 必须永久保留为薄转发 `.mjs` 壳（`export { COMMANDS, main }` + CLI 自执行转发）；随 case 模板拷走的 `scaffold/templates/run/bin/bsim.mjs` 必须永远保持零构建纯 `.mjs`。
 2. **`checks/mutants/run.mjs` 的 61 个变异体直改源码跑 `node --test`**
    - [checks/mutants/run.mjs](../../../checks/mutants/run.mjs) 共定义 **61 个**规范变异体（51 个 Host/Lib/CLI/Gate + **10 个 Client 变异体**：`M20`、`M35`、`M43`、`M44`、`M45`、`M56`、`M57`、`M58`、`M60`、`M61`），通过直接改写目标源码后跑 `node --test <suite>` 杀变。

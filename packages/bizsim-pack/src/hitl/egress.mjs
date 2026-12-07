@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { SHELL_TOOLS, WRITE_TOOLS, argCommandOf, argPathOf } from '../host/trace-log.mjs';
-import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.mjs';
+import { RUN_CLI_SCRIPT, expectedRunCliMjs } from '../lib/init.ts';
 import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.ts';
 import { caseFiles, readJsonObject } from '../lib/read.ts';
 import { expandHome } from '../lib/setup-record.ts';

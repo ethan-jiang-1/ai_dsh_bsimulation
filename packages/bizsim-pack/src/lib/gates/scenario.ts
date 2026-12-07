@@ -3,7 +3,8 @@ import { basisUnits, computeMetric, numericBasisValues, parseStrictNumeric, type
 import { isPlaceholderText } from '../document.ts'
 import { caseFiles } from '../read.ts'
 import { sectionContentLines, sectionTable } from '../md.ts'
-import { readState, stateSchemaVersion, type RunState } from '../state.ts'
+import { stateSchemaVersion } from '../compat.ts'
+import { readState, type RunState } from '../state.ts'
 import { asText, errorMessageOf, isRecord } from '../value.ts'
 import type { GateCheckResult } from './read-state.ts'
 

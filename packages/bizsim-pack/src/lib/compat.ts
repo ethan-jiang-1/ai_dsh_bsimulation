@@ -1,4 +1,4 @@
-import { RUN_SCHEMA_VERSION } from './state.ts'
+import { RUN_SCHEMA_VERSION, type RunState } from './state.ts'
 
 /**
  * The oldest case contract this pack still evaluates. Legacy gates already
@@ -16,4 +16,10 @@ export function isSupportedSchema(version: unknown): boolean {
 /** Return the human-readable supported run schema range string. */
 export function describeSchemaRange(): string {
   return `v${SUPPORTED_SCHEMA_MIN}..v${RUN_SCHEMA_VERSION}`
+}
+
+/** Integer contract version for a state object, or 0 for legacy/absent state. */
+export function stateSchemaVersion(state: Pick<RunState, 'run_schema_version'> | null | undefined): number {
+  const v = state?.run_schema_version
+  return typeof v === 'number' && Number.isInteger(v) ? v : 0
 }

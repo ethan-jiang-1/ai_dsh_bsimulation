@@ -13,7 +13,7 @@ import {
 } from '../host/default-workspace.mjs';
 import { emitHostTrace } from '../host/trace-log.mjs';
 import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.mjs';
-import { lstatOrNull } from '../lib/case-ops.mjs';
+import { lstatOrNull } from '../lib/case-ops.ts';
 import { readState } from '../lib/state.ts';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { canonicalPath, packRoot } from '../lib/paths.ts';
@@ -26,8 +26,8 @@ import {
   qualifiesAsRunSet,
   qualifiesAsWorkspace,
 } from '../lib/workspace.ts';
-import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
-import { ingestToInbox } from '../lib/ingest.mjs';
+import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.ts';
+import { ingestToInbox } from '../lib/ingest.ts';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;

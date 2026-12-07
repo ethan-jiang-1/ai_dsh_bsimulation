@@ -5,14 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { readRegion } from '../../../packages/bizsim-pack/src/lib/brief-render.ts';
-import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision, appendFeedback, decisionRows, pendingBlockRequest } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.ts';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.ts';
-import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.ts';
 import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeCandidate, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { BP, at } from '../../helpers/paths.mjs';
 

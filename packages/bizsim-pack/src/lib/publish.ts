@@ -1,0 +1,192 @@
+import path from 'node:path'
+import { appendCheckLog } from './ledger.ts'
+import { finalFile, readJsonObject } from './read.ts'
+import { RULE } from './document.ts'
+import { assertAgentPack } from './gates/agent-pack.ts'
+import { canonicalPath, insidePath } from './paths.ts'
+import { findPresentReceipt, findReceiptContainmentError, receiptPath, type PresentReceiptRow } from './present-receipt.ts'
+import { describeSessionLookup, findSessionEvent, type SessionEventRecord } from './session-log.ts'
+import { stateSchemaVersion } from './compat.ts'
+import { mutateState, readState, type RunState } from './state.ts'
+import { freezeTraceSummary } from './trace.ts'
+import { asText, errorMessageOf, isRecord } from './value.ts'
+
+function fail(runDir: string, message: string): never {
+  appendCheckLog(runDir, 'publish', false, message)
+  throw new Error(message)
+}
+
+function eventData(event: SessionEventRecord | null | undefined): Record<string, unknown> | null {
+  return isRecord(event?.data) ? event.data : null
+}
+
+function eventFiles(event: SessionEventRecord | null | undefined): unknown[] {
+  const data = eventData(event)
+  return data && Array.isArray(data.files) ? data.files : []
+}
+
+function accept(runDir: string, source: string, expected: RunState | null = null): RunState {
+  const next = mutateState(runDir, (draft) => {
+    draft.status = 'accepted_working_view'
+  }, expected ? {
+    // The evidence scan ran against `expected`; a run that moved since must not
+    // be accepted on that stale read.
+    expect: fresh => fresh.phase === expected.phase && fresh.status === expected.status && fresh.revision === expected.revision,
+    staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
+  } : {})
+  appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`)
+  freezeTraceSummary(runDir)
+  return next
+}
+
+/** A move this case records: adopt writes logs/migration.json. */
+function migrationSource(runDir: string): string | null {
+  const res = readJsonObject(runDir, 'logs/migration.json')
+  if (!res.ok) return null
+  return typeof res.value.migrated_from === 'string' ? path.resolve(res.value.migrated_from) : null
+}
+
+function presentedFinal(event: SessionEventRecord, finalPath: string, runDir: string): boolean {
+  const files = eventFiles(event)
+  const resolvedTarget = path.resolve(finalPath)
+  const canonicalTarget = canonicalPath(resolvedTarget)
+  const rel = path.relative(path.dirname(path.dirname(resolvedTarget)), resolvedTarget).replaceAll('\\', '/')
+  const source = migrationSource(runDir)
+  const migratedTarget = source ? canonicalPath(path.join(source, rel)) : null
+  return files.some((file) => {
+    const value = typeof file === 'string' ? file : isRecord(file) ? file.path : undefined
+    if (typeof value !== 'string' || value.trim() === '') return false
+    const candidate = canonicalPath(path.isAbsolute(value) ? path.resolve(value) : path.resolve(runDir, value))
+    if (candidate === canonicalTarget) return true
+    return migratedTarget !== null && candidate === migratedTarget
+  })
+}
+
+function isPresentedFinal(event: SessionEventRecord, finalPath: string, runDir: string): boolean {
+  return asText(event.type) === 'deliverables/presented' && presentedFinal(event, finalPath, runDir)
+}
+
+function eventNamesOutsidePath(event: SessionEventRecord | null, runDir: string): boolean {
+  const files = eventFiles(event)
+  const source = migrationSource(runDir)
+  return files.some((file) => {
+    const value = typeof file === 'string' ? file : isRecord(file) ? file.path : undefined
+    if (typeof value !== 'string' || value.trim() === '' || !path.isAbsolute(value)) return false
+    if (insidePath(runDir, value)) return false
+    if (source && insidePath(source, value)) return false
+    return true
+  })
+}
+
+function reconciles(receipt: PresentReceiptRow, event: SessionEventRecord | null, finalPath: string, runDir: string): boolean {
+  if (!Number.isInteger(receipt.seq) || !event) return false
+  if (asText(event.type) !== 'deliverables/presented') return false
+  if (!presentedFinal(event, finalPath, runDir)) return false
+  const data = eventData(event)
+  const callId = data?.callId ?? data?.callID ?? null
+  return !(receipt.call_id && callId && receipt.call_id !== callId)
+}
+
+type ScanResult =
+  | { readonly ok: true; readonly event: SessionEventRecord | null; readonly error?: undefined }
+  | { readonly ok: false; readonly error: unknown; readonly event?: undefined }
+
+/** Run one streaming scan; a read error is a result, not a thrown control path. */
+function scan(logPath: string, predicate: (event: SessionEventRecord) => boolean): ScanResult {
+  try {
+    return { ok: true, event: findSessionEvent(logPath, predicate) }
+  } catch (error) {
+    return { ok: false, error }
+  }
+}
+
+/** Verify presentation evidence (session log or portable receipt) and mark a closed run published. */
+export function publishRun(runDir: string): RunState {
+  assertAgentPack(runDir)
+  const state = readState(runDir)
+  if (state.status === 'accepted_working_view') fail(runDir, 'cannot publish: run is already accepted_working_view (published)')
+  if (state.phase !== 'closed') fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`)
+  if (stateSchemaVersion(state) >= 10 && state.status !== 'closed_unpublished') {
+    fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`)
+  }
+  let final: ReturnType<typeof finalFile>
+  try {
+    final = finalFile(runDir)
+  } catch (error) {
+    fail(runDir, `cannot publish: ${errorMessageOf(error)}`)
+  }
+  if (!final.isFile) fail(runDir, 'cannot publish: deliverables/FINAL.md missing')
+  if (!state.session_id) fail(runDir, 'cannot publish: session_id not linked; run bsim session <run> --id <sessionId>')
+
+  const receiptFile = receiptPath(runDir)
+  const receiptContainment = findReceiptContainmentError(runDir, state.session_id)
+  if (receiptContainment) fail(runDir, `${receiptContainment.message} (cannot publish from receipt at ${receiptFile})`)
+  let receipt: PresentReceiptRow | null
+  try {
+    receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md')
+  } catch (error) {
+    fail(runDir, `receipt file at ${receiptFile} is unreadable: ${errorMessageOf(error)}`)
+  }
+  const lookup = describeSessionLookup(state.session_id)
+
+  // A readable log is the evidence; a receipt only has to corroborate it.
+  if (lookup.log) {
+    if (receipt) {
+      const targetSeq = receipt.seq
+      const found = scan(lookup.log, event => typeof event.seq === 'number' && Number.isInteger(event.seq) && event.seq === targetSeq)
+      if (!found.ok) return accept(runDir, 'receipt-only; session log unreadable', state)
+      if (!reconciles(receipt, found.event, final.path, runDir)) {
+        const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : ''
+        fail(
+          runDir,
+          `${prefix}cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
+            + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
+        )
+      }
+      return accept(runDir, 'session log', state)
+    }
+    const found = scan(lookup.log, event => isPresentedFinal(event, final.path, runDir))
+    if (!found.ok) {
+      fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${errorMessageOf(found.error)}`)
+    }
+    if (!found.event) {
+      const outside = scan(
+        lookup.log,
+        event => asText(event.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
+      )
+      const prefix = outside.event ? `${RULE.CONTAINMENT}: ` : ''
+      fail(
+        runDir,
+        `${prefix}cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record `
+          + `for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
+      )
+    }
+    return accept(runDir, 'session log', state)
+  }
+
+  // No readable log: the receipt is the evidence that travelled with the case.
+  if (receipt) {
+    const generation = lookup.unsupported.length ? `; unsupported session generation ${lookup.unsupported.join(', ')}` : ''
+    return accept(runDir, `receipt-only${generation}`, state)
+  }
+
+  if (!lookup.home) {
+    fail(
+      runDir,
+      `cannot publish: no matching receipt at ${receiptFile} and DSH_HOME is unset; `
+        + 'link the case to a session that presented FINAL, or run with the home that ran it',
+    )
+  }
+  if (lookup.unsupported.length) {
+    fail(
+      runDir,
+      `cannot publish: no matching receipt at ${receiptFile}; session ${state.session_id} `
+        + `uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports v4/v3`,
+    )
+  }
+  fail(
+    runDir,
+    `cannot publish: no matching receipt at ${receiptFile}; session log not found under $DSH_HOME/sessions `
+      + `for ${state.session_id}; execution evidence is local to the home that ran the session`,
+  )
+}

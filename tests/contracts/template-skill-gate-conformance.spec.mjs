@@ -9,7 +9,7 @@ import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/dige
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { BASIS_SECTIONS, REQUIRED_COLUMNS as BASIS_REQUIRED_COLUMNS } from '../../packages/bizsim-pack/src/lib/gates/basis.ts';
 import { TABLES as PLAN_TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.ts';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.ts';
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { sampleBrief } from '../helpers/brief.mjs';

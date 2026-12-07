@@ -251,23 +251,23 @@ export const MUTANTS = [
   {
     id: 'M24',
     name: 'withCaseMove target real-path check dropped',
-    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
-    from: `    assertRealPath(targetAnchor, resolvedTarget, { label: targetLabel });`,
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
+    from: `    assertRealPath(targetAnchor ?? path.dirname(resolvedTarget), resolvedTarget, { label: targetLabel })`,
     to: `    /* mutant: skip assertRealPath */`,
     suite: 'tests/cli/adopt.e2e.mjs',
   },
   {
     id: 'M25',
     name: 'withExternalCaseOutput parent symlink check dropped',
-    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
-    from: `  assertNoOutputParentSymlinks(target, label);`,
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
+    from: `  assertNoOutputParentSymlinks(target, label)`,
     to: `  /* mutant: skip parent symlink guard */`,
     suite: 'tests/cli/export.e2e.mjs',
   },
   {
     id: 'M26',
     name: 'transferCaseIdentity preserves foreign session pointer',
-    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
+    file: 'packages/bizsim-pack/src/lib/case-ops.ts',
     from: `    session_id: null,`,
     to: `    session_id: state.session_id ?? null,`,
     suite: 'tests/lib/case/case-export.spec.mjs',
@@ -283,7 +283,7 @@ export const MUTANTS = [
   {
     id: 'M28',
     name: 'importCase workspace anchor dropped',
-    file: 'packages/bizsim-pack/src/lib/case-export.mjs',
+    file: 'packages/bizsim-pack/src/lib/case-export.ts',
     from: `      targetAnchor: path.basename(path.dirname(candidate)) === 'runs'
         ? path.dirname(path.dirname(path.dirname(candidate)))
         : path.dirname(path.dirname(candidate)),`,
@@ -511,9 +511,9 @@ export const MUTANTS = [
   {
     id: 'M53',
     name: 'trajectory-diagnose findZipEocd accepts non-ZIP buffer instead of throwing',
-    file: 'packages/bizsim-pack/src/lib/trajectory-diagnose.mjs',
-    from: `  throw new Error(\`not a valid ZIP archive: \${zipPath}\`);`,
-    to: `  return 0;`,
+    file: 'packages/bizsim-pack/src/lib/trajectory-diagnose.ts',
+    from: `  throw new Error(\`not a valid ZIP archive: \${zipPath}\`)`,
+    to: `  return 0`,
     suite: 'tests/lib/evidence/trajectory-diagnose.spec.mjs',
   },
   {

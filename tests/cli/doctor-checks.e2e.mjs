@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tempDir } from '../helpers/paths.mjs';
 import { CLI, BP, bsim } from '../helpers/run.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 
 function tmp() {
   return tempDir('bsim-doctor-');
