@@ -5,13 +5,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
-import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
+import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.ts';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts';
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { ROOT, freshRun, initViaCli, reviewedViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
@@ -301,7 +301,7 @@ test('a retry-exhausted case is projected as blocked, not as a pending H2', () =
 });
 
 test('a workspace path resolves to its single run on the read routes', async () => {
-  const { registerCockpitRoutes } = await import('../../../packages/bizsim-pack/src/cockpit/routes.mjs');
+  const { registerCockpitRoutes } = await import('../../../packages/bizsim-pack/src/cockpit/routes.ts');
   const fs = await import('node:fs');
   const os = await import('node:os');
   const path = await import('node:path');

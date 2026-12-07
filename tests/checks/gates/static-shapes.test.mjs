@@ -115,7 +115,7 @@ test('strictFiles check covers all checkedFiles and catches unguarded nullable d
 test('strictFiles check catches unguarded nullable dereferences and fails on missing strict targets', () => {
   assert.ok(Array.isArray(STRICT_FILES) && STRICT_FILES.length >= 10, 'STRICT_FILES lists the core boundary modules');
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.ts'));
-  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.mjs'));
+  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.ts'));
   for (const required of [
     'packages/bizsim-pack/src/client/settings/settings.tsx',
     'packages/bizsim-pack/src/client/process/process.tsx',
@@ -127,7 +127,7 @@ test('strictFiles check catches unguarded nullable dereferences and fails on mis
     'packages/bizsim-pack/src/lib/calc.ts',
     'packages/bizsim-pack/src/lib/research.ts',
     'packages/bizsim-pack/src/hitl/egress.ts',
-    'packages/bizsim-pack/src/cockpit/cases.mjs',
+    'packages/bizsim-pack/src/cockpit/cases.ts',
   ]) {
     assert.ok(STRICT_FILES.includes(required), `STRICT_FILES must include ${required}`);
   }

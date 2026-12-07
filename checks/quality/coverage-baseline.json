@@ -83,25 +83,25 @@
     "packages/bizsim-pack/scripts/bsim/workspace.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/cockpit/basis-counts.mjs": {
+    "packages/bizsim-pack/src/cockpit/basis-counts.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/cockpit/cases.mjs": {
+    "packages/bizsim-pack/src/cockpit/cases.ts": {
       "maxUncovered": 10
     },
-    "packages/bizsim-pack/src/cockpit/new-case.mjs": {
+    "packages/bizsim-pack/src/cockpit/new-case.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/src/cockpit/process.mjs": {
+    "packages/bizsim-pack/src/cockpit/process.ts": {
       "maxUncovered": 10
     },
-    "packages/bizsim-pack/src/cockpit/projection.mjs": {
+    "packages/bizsim-pack/src/cockpit/projection.ts": {
       "maxUncovered": 11
     },
-    "packages/bizsim-pack/src/cockpit/routes.mjs": {
+    "packages/bizsim-pack/src/cockpit/routes.ts": {
       "maxUncovered": 12
     },
-    "packages/bizsim-pack/src/cockpit/studio.mjs": {
+    "packages/bizsim-pack/src/cockpit/studio.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/hitl/answers.ts": {

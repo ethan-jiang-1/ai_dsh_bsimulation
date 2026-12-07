@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MAX_BP_BYTES, createCase } from '../../../packages/bizsim-pack/src/cockpit/new-case.mjs';
-import { registerCockpitRoutes } from "../../../packages/bizsim-pack/src/cockpit/routes.mjs";
+import { MAX_BP_BYTES, createCase } from '../../../packages/bizsim-pack/src/cockpit/new-case.ts';
+import { registerCockpitRoutes } from "../../../packages/bizsim-pack/src/cockpit/routes.ts";
 import { Readable } from "node:stream";
 import { readQuestion } from '../../../packages/bizsim-pack/src/lib/navigation.ts';
 import { fileURLToPath } from 'node:url';
@@ -202,7 +202,7 @@ test('two concurrent same-slug creates produce exactly one committed case', asyn
   delete process.env.DSH_HOME;
   try {
     const { spawn } = await import('node:child_process');
-    const cliPath = fileURLToPath(new URL('../../../packages/bizsim-pack/src/cockpit/new-case.mjs', import.meta.url));
+    const cliPath = fileURLToPath(new URL('../../../packages/bizsim-pack/src/cockpit/new-case.ts', import.meta.url));
     const childScript = `(async () => {
       const { createCase } = await import(${JSON.stringify(cliPath)});
       await new Promise((resolve) => setTimeout(resolve, 150));

@@ -12,7 +12,7 @@ duplicates the Team task board.
 
 ## Host projection
 
-`src/cockpit/projection.mjs` reads only known bundle files and returns:
+`src/cockpit/projection.ts` reads only known bundle files and returns:
 
 ```text
 run { id, path, type, phase, question, iteration, schema, updated_at, as_of },
@@ -51,9 +51,9 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.mjs` registers nine routes: four read-only —
+`src/cockpit/routes.ts` registers nine routes: four read-only —
 `/bizsim/projection?run=<path>` (plus `&detail=process` and `&detail=studio` for
-bounded `bizsim-studio/1` visual data via `src/cockpit/studio.mjs`), `/bizsim/final?run=<path>` (markdown),
+bounded `bizsim-studio/1` visual data via `src/cockpit/studio.ts`), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
 setup record → null) — plus four write routes, `POST /bizsim/cases/new`,

@@ -17,9 +17,9 @@ import {
   readRunSettingsResult,
   validateRunSettingsInput,
 } from '../../../packages/bizsim-pack/src/lib/run-settings.ts';
-import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts';
+import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
+import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.ts';
 import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
 import { ZH } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
 import { Brief } from '../../../packages/bizsim-pack/src/client/decision/brief.tsx';

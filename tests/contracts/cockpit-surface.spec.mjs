@@ -10,7 +10,7 @@ import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract
 import { TOKENS } from '../../packages/bizsim-pack/src/client/contract/style.ts';
 import { getCachedProjection, resetStore, subscribe, useCases, usePassiveProjection } from '../../packages/bizsim-pack/src/client/contract/store.ts';
 import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx';
-import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { BP } from '../helpers/paths.mjs';
 

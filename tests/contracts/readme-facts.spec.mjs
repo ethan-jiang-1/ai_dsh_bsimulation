@@ -10,7 +10,7 @@ const readme = read('README.md');
 const packReadme = read('packages/bizsim-pack/README.md');
 const srcReadme = read('packages/bizsim-pack/src/README.md');
 const clientReadme = read('packages/bizsim-pack/src/client/README.md');
-const routes = read('packages/bizsim-pack/src/cockpit/routes.mjs');
+const routes = read('packages/bizsim-pack/src/cockpit/routes.ts');
 const exportDist = read('tools/release/export-dist.mjs');
 const manual = read('_dist/安装手册.md');
 

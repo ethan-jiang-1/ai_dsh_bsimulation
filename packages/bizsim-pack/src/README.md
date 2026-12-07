@@ -15,8 +15,8 @@ do not read all of `src/`.
 | `scripts/bsim/cli.mjs` | product CLI; commands orchestrate, `lib/` owns logic |
 | [scripts/bsim/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/scripts/bsim/README.md) | which file owns a given `bsim` verb (the verb is not always the file name) |
 | [`client/README`](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/client/README.md) (`client/**/*.{ts,tsx}`) | the client module graph (3-layer contract/domains/registration + CSS modules); `../lib/client.js` is compiled by `pnpm build:pack` (or `pnpm build:client`) via `rolldown` |
-| `cockpit/projection.mjs` | read-only case projection for the two UI surfaces |
-| `cockpit/new-case.mjs` | host entry that creates a case under the configured root and runs `initRun` |
+| `cockpit/projection.ts` | read-only case projection for the two UI surfaces |
+| `cockpit/new-case.ts` | host entry that creates a case under the configured root and runs `initRun` |
 
 ## lib — pure Node modules
 
@@ -38,7 +38,7 @@ one file uses twice.
 | Dir | Role |
 |---|---|
 | `shared/` | `contracts.ts` (enums, error codes, DTOs), `what-if.ts` (isomorphic calculator formulas & unit validators); zero `node:*` imports |
-| `cockpit/` | `projection.mjs` (read model), `routes.mjs` (nine routes: four read-only + four write + settings), `cases.mjs`, `process.mjs`, `studio.mjs`, `basis-counts.mjs` |
+| `cockpit/` | `projection.ts` (read model), `routes.ts` (nine routes: four read-only + four write + settings), `cases.ts`, `process.ts`, `studio.ts`, `basis-counts.ts` |
 | `hitl/` | `answers.ts` (run-scoped H0 answers), `egress.ts` (restricted/secret source guard) |
 | `host/` | `receipts.ts` (host half writes `logs/present.jsonl`), `session-link.ts` (auto-links a `session/created` event through the bsim writer), `workspace.ts` (resolves and binds the session's run bundle), `default-workspace.ts` (fresh-home `default-bsim-workspace` bootstrap and idempotent registration via `workspaceRegistry`), `credentials.ts` (boot-time credential inheritance from the user's default home; missing-only, never boot-blocking), `trace-log.ts` (DSH-native `ctx.logger('bizsim:...')` trace emitter, redacted rotating `ctx.logger.exporter()` sink to `$DSH_HOME/logs/bizsim-host.jsonl`, and read-only finalized tool-result runtime smell observer) |
 

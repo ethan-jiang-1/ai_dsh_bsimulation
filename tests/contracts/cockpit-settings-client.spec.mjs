@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { childrenOf, hooksRuntime, loadBundle, settle, settleAll, stubFetch, withInertHooks } from '../helpers/client-hooks.mjs';
 import { textOf } from '../helpers/client-bundle.mjs';
-import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
 import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';

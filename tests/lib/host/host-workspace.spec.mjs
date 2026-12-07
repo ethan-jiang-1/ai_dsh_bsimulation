@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { enterSession, isRunDir, resolveRunForSession, resolveSessionRun, resolveStartupWorkspace, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.ts';
-import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { freshRun } from '../../helpers/run.mjs';
-import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {

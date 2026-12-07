@@ -6,8 +6,8 @@ import path from 'node:path';
 import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs';
 import { AskOptions } from '../../packages/bizsim-pack/src/client/contract/primitives.tsx';
-import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.ts';
 import { BP, at } from '../helpers/paths.mjs';
 
@@ -856,7 +856,7 @@ test('human_review_needed without a protocol HITL is grouped as needing the huma
   const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts');
   const { groupCases } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts');
   const { CaseCard } = await import('../../packages/bizsim-pack/src/client/cases/case-card.tsx');
-  const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.mjs');
+  const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.ts');
   const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bsim-585-'));
   try {
     const ws = path.join(dir, 'ws');

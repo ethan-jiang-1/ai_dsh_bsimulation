@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { writeRunSetMarker } from '../../../packages/bizsim-pack/src/lib/case-create.ts';
 import { BP, tempDir } from '../../helpers/paths.mjs';

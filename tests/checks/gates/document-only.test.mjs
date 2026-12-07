@@ -81,7 +81,7 @@ test('a bare case read or write in any case-domain module fails no-raw-case-fs',
     /no-raw-case-fs/,
   );
   assert.match(
-    violationsIn('fs.readdirSync(dir);\n', 'packages/bizsim-pack/src/cockpit/process.mjs').join('; '),
+    violationsIn('fs.readdirSync(dir);\n', 'packages/bizsim-pack/src/cockpit/process.ts').join('; '),
     /no-raw-case-fs/,
   );
   assert.match(

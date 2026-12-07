@@ -109,7 +109,7 @@ test('the src map names every source module', () => {
   const missing = files
     .map((file) => file.slice(source.length + 1))
     .filter((inner) => {
-      if (inner.startsWith('lib/gates/') && map.includes('gates/*.mjs')) return false;
+      if (inner.startsWith('lib/gates/') && (map.includes('gates/*.mjs') || map.includes('gates/*.ts'))) return false;
       if (inner.startsWith('client/') && /client\/\*\*\/\*\.(?:mjs|ts|tsx|\{ts,tsx\})/.test(map)) return false;
       return !map.includes(inner) && !map.includes(path.basename(inner));
     });
@@ -151,17 +151,18 @@ test('the lib map names every flat module in exactly one group', () => {
   assert.deepEqual([...rows.keys()].sort(), [...LIB_GROUPS].sort(), 'the lib table declares the six groups');
   const lib = path.join(root, 'packages/bizsim-pack/src/lib');
   const failures = [];
-  for (const module of fs.readdirSync(lib).filter((name) => name.endsWith('.mjs'))) {
+  const isModuleFile = (name) => (name.endsWith('.mjs') || name.endsWith('.ts')) && !name.endsWith('.d.ts');
+  for (const module of fs.readdirSync(lib).filter(isModuleFile)) {
     const owners = [...rows].filter(([, modules]) => modules.includes(`\`${module}\``)).map(([label]) => label);
     if (owners.length !== 1) failures.push(`${module} sits in ${owners.length} groups (${owners.join(', ') || 'none'})`);
   }
   for (const [label, modules] of rows) {
-    if (modules.includes('gates/*.mjs')) {
-      const gates = fs.readdirSync(path.join(lib, 'gates')).filter((name) => name.endsWith('.mjs'));
-      if (gates.length === 0) failures.push(`${label} declares gates/*.mjs but the directory is empty`);
+    if (modules.includes('gates/*.mjs') || modules.includes('gates/*.ts')) {
+      const gates = fs.readdirSync(path.join(lib, 'gates')).filter(isModuleFile);
+      if (gates.length === 0) failures.push(`${label} declares gates but the directory is empty`);
       continue;
     }
-    const named = [...modules.matchAll(/`([a-z0-9-]+\.mjs)`/g)].map((match) => match[1]);
+    const named = [...modules.matchAll(/`([a-z0-9-]+\.(?:mjs|ts))`/g)].map((match) => match[1]);
     if (named.length === 0) failures.push(`${label} names no module`);
     for (const name of named) {
       if (!fs.existsSync(path.join(lib, name))) failures.push(`${label} names a missing module: ${name}`);

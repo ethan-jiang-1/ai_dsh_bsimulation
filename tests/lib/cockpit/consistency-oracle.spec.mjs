@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { expectedPendingHitl, judge, oracleProblems } from '../../../probes/e2e/consistency.mjs';
 import { writeBasis } from '../../helpers/run.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';

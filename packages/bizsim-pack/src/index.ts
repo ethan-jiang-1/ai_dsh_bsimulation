@@ -12,7 +12,7 @@ import {
   shellEgressDecision,
   webEgressDecision,
 } from './hitl/egress.ts'
-import { registerCockpitRoutes } from './cockpit/routes.mjs'
+import { registerCockpitRoutes, type CockpitWebServerLike } from './cockpit/routes.ts'
 import { installCredentialInheritance } from './host/credentials.ts'
 import { installDefaultWorkspaceBootstrap } from './host/default-workspace.ts'
 import { installPresentReceipts } from './host/receipts.ts'
@@ -194,6 +194,8 @@ export interface HostChildContext {
   readonly get?: (name: string) => unknown
   /** Optional Cordis logger or callable logger factory exposed on the child Context. */
   readonly logger?: unknown
+  /** Optional webServer service registered on the child Context. */
+  readonly webServer?: CockpitWebServerLike | undefined
   /** Register a disposable effect inside the injected scope. */
   readonly effect: (fn: () => (() => void) | void, label?: string) => void
 }

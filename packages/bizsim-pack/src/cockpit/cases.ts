@@ -1,0 +1,147 @@
+import path from 'node:path'
+import { briefStatus } from '../lib/brief.ts'
+import { readQuestionSafe } from '../lib/navigation.ts'
+import { readState, type RunState } from '../lib/state.ts'
+import { errorCodeOf, errorMessageOf } from '../lib/value.ts'
+import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.ts'
+import { isRunDir, pendingHitl } from './projection.ts'
+
+/** The client-side workspace bound the cases route accepts. */
+export const MAX_CASE_PATHS = 50
+
+/** Optional configuration accepted by `readCases`. */
+export interface ReadCasesOptions {
+  readonly defaultWorkspacePath?: string | null | undefined
+}
+
+/** Summary row describing one BizSim run bundle inside a project workspace. */
+export interface CaseRunRow {
+  readonly path: string
+  readonly isRun: true
+  readonly slug: string
+  readonly question: string | null
+  readonly phase: string | null
+  readonly status: string | null
+  readonly updatedAt: string | null
+  readonly ready: string | null
+  readonly recommendation: unknown
+  readonly session: 'linked' | 'unlinked'
+  readonly sessionId: string | null
+  readonly pending: string | null
+  readonly error: string | null
+}
+
+/** Per-workspace summary row returned by `readCases`. */
+export interface WorkspaceCasesRow {
+  readonly path: string | null
+  readonly isWorkspace: boolean
+  readonly runs: CaseRunRow[]
+  readonly error?: string | undefined
+  readonly legacyRun?: boolean | undefined
+  readonly isDefaultWorkspace?: boolean | undefined
+}
+
+/** The derived readiness state & optional call recommendation, or nulls when unreadable. */
+function briefMetaOf(runDir: string): { readonly ready: string | null; readonly recommendation: unknown } {
+  try {
+    const status = briefStatus(runDir)
+    const readyState = status.readiness.state
+    const canRecommend = readyState === 'ready' || readyState === 'ready_with_gaps'
+    return {
+      ready: readyState,
+      recommendation: canRecommend ? (status.brief?.call?.recommendation ?? null) : null,
+    }
+  } catch (error) {
+    const name = error instanceof Error ? error.name : undefined
+    const code = errorCodeOf(error)
+    if (name === 'GrammarError' || name === 'SyntaxError'
+      || code === 'ENOENT' || code === 'ENOTDIR' || code === 'EISDIR' || code === 'EACCES') {
+      return { ready: null, recommendation: null }
+    }
+    throw error
+  }
+}
+
+/**
+ * Read one workspace run directory as a case row. `readWorkspace` pre-filters
+ * entries with `isRunDir` and handles workspace-level `isRunDir`; an unreadable
+ * ledger degrades this row (with `error`) instead of rejecting the whole cases request.
+ */
+function readCase(pathValue: string): CaseRunRow {
+  const runDir = path.resolve(pathValue)
+  let state: RunState | null = null
+  let error: string | null = null
+  try {
+    state = readState(runDir)
+  } catch (failure) {
+    error = errorMessageOf(failure)
+  }
+  let pending = null
+  if (state) {
+    const ledgerErrors: string[] = []
+    try {
+      pending = pendingHitl(runDir, state, ledgerErrors)
+    } catch (failure) {
+      error = error ?? errorMessageOf(failure)
+    }
+    // The pending prompt swallows an unreadable ledger to stay renderable; the
+    // row still has to name what it could not read.
+    const unreadableLedger = ledgerErrors.find(line => /^decisions\/DECISIONS\.md:/.test(line))
+    error = error ?? unreadableLedger ?? null
+  }
+  const briefMeta = briefMetaOf(runDir)
+  return {
+    path: runDir,
+    isRun: true,
+    slug: state?.run_id ?? path.basename(runDir),
+    question: readQuestionSafe(runDir),
+    phase: state?.phase ?? null,
+    status: state?.status ?? null,
+    updatedAt: state?.updated_at ?? null,
+    ready: briefMeta.ready,
+    recommendation: briefMeta.recommendation,
+    session: state?.session_id ? 'linked' : 'unlinked',
+    sessionId: state?.session_id ?? null,
+    pending: pending ? pending.type : (state?.status === 'human_review_needed' && state.phase !== 'closed' ? 'human_review' : null),
+    error,
+  }
+}
+
+/**
+ * Read one client-posted project workspace and its runs.
+ */
+function readWorkspace(pathValue: unknown, defaultWorkspaceDir: string | null = null): WorkspaceCasesRow {
+  if (typeof pathValue !== 'string') {
+    return { path: null, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' }
+  }
+  if (!path.isAbsolute(pathValue)) {
+    return { path: pathValue, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' }
+  }
+  const dir = path.resolve(pathValue)
+  if (isRunDir(dir)) {
+    return { path: dir, isWorkspace: false, runs: [], legacyRun: true }
+  }
+  // The run set is a real directory inside the workspace; `runSetDir` refuses a
+  // symlink or non-directory, and `readCases` lets that refusal reach the route.
+  const runsDir = runSetDir(dir)
+  const entries = readRunSetEntries(runsDir)
+  const runs = entries
+    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
+    .map(entry => path.join(runsDir, entry.name))
+    .filter(isRunDir)
+    .map(readCase)
+  const marked = hasRunSetMarker(runsDir)
+  const isWorkspace = marked || runs.length > 0
+  const isDefaultWorkspace = !isWorkspace && Boolean(defaultWorkspaceDir) && dir === defaultWorkspaceDir
+  return isDefaultWorkspace
+    ? { path: dir, isWorkspace: false, runs, isDefaultWorkspace: true }
+    : { path: dir, isWorkspace, runs }
+}
+
+/** Read the client-posted project paths, in order; no browser root walk. */
+export function readCases(paths: readonly unknown[], options: ReadCasesOptions = {}): WorkspaceCasesRow[] {
+  const defaultWorkspaceDir = typeof options.defaultWorkspacePath === 'string' && path.isAbsolute(options.defaultWorkspacePath)
+    ? path.resolve(options.defaultWorkspacePath)
+    : null
+  return paths.map(value => readWorkspace(value, defaultWorkspaceDir))
+}

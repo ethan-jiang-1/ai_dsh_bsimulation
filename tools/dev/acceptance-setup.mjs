@@ -15,9 +15,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createCase } from '../../packages/bizsim-pack/src/cockpit/new-case.mjs';
+import { createCase } from '../../packages/bizsim-pack/src/cockpit/new-case.ts';
 import { deriveCompass } from '../../packages/bizsim-pack/src/lib/navigation.ts';
-import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { readState, mutateState } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, writeBasis, writeCandidate, writeFrame, writePanel, writePevLane, writeScenarios, writeAssessment } from '../../tests/helpers/run.mjs';
 

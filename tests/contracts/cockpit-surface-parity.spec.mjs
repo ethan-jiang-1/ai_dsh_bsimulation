@@ -7,10 +7,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { test } from 'vitest';
 import { ROOT } from '../helpers/paths.mjs';
 
-import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
-import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts';
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts';
 import { rowNeedsHuman, sessionLivenessOf } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
 import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
 import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';

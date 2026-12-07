@@ -16,7 +16,7 @@ import {
 } from '../../packages/bizsim-pack/src/shared/contracts.ts';
 import { SHARED_DOMAIN_CHECKS, SHARED_FORMULAS, formulaUnitError, parseUnitSpec } from '../../packages/bizsim-pack/src/shared/what-if.ts';
 import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts';
-import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts';
 import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
 import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/decision/charts.tsx';
 import { childrenOf } from '../helpers/client-hooks.mjs';

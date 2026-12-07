@@ -67,7 +67,7 @@ intent: 按泛化手册四维盘点协议对 BizSim 本仓在提交 4beb17f6 进
 2. **横向压行畸变集中在 JS 字符串承载的 CSS**：原 `shell.mjs` 仅 309 行却达 **34.3 KiB**（~114 B/行，63 行 >160ch，最长单行 L290 达 **1,160 字符**），前 5 条超长行（1,160 / 430 / 414 / 393 / 363 字符）全部是单引号 JS 字符串包裹的 CSS 规则。**这也意味着照搬 `vendor/dsh/.oxlintrc.json` 带 `ignoreStrings: true` 的 `@stylistic/max-len` 无法捕获 `shell.mjs` 压行，必须把样式本身从压缩字符串中解放出来**。
 3. **浅切片与高热度叠加**：中英字典被迫机械拆成主文件（`dictionaries-en.mjs` 383L / `dictionaries-zh.mjs` 383L）与 `-intake` 碎片；且 `src/client/` 恰是生产源码最热区（近 80 提交：`quickstart.mjs` 8x、`ambient.mjs` 7x、`shell.mjs` 6x、`cases.mjs` 6x、`store.mjs` 5x、`brief.mjs` 5x）。
 
-**对照其他源码内聚度**：`packages/bizsim-pack/src/lib/ingest-pdf.ts`（972L，近 80 提交 0x）与 `ingest-ooxml.mjs`（589L，0x）为高内聚纯解析深模块；`document.mjs`（654L，0x）是 `CHARTER.md` §12 单一文物文法内核；`src/cockpit/routes.mjs`（720L，1x）与 `src/lib/trajectory-diagnose.ts`（813L，0x）属多职责平铺但当前低频模块。
+**对照其他源码内聚度**：`packages/bizsim-pack/src/lib/ingest-pdf.ts`（972L，近 80 提交 0x）与 `ingest-ooxml.mjs`（589L，0x）为高内聚纯解析深模块；`document.mjs`（654L，0x）是 `CHARTER.md` §12 单一文物文法内核；`src/cockpit/routes.ts`（720L，1x）与 `src/lib/trajectory-diagnose.ts`（813L，0x）属多职责平铺但当前低频模块。
 
 ---
 

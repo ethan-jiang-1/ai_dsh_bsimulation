@@ -1854,7 +1854,7 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
     assert.equal(joinedWithDefault.notRun, 0, 'empty default BizSim workspaces must not inflate notRun');
     assert.equal(joinedWithDefault.workspaceCount, 1);
 
-    const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.mjs');
+    const { readCases } = await import('../../packages/bizsim-pack/src/cockpit/cases.ts');
     const fs = await import('node:fs');
     const os = await import('node:os');
     const path = await import('node:path');

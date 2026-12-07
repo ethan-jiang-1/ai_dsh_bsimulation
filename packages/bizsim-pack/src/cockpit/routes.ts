@@ -1,0 +1,848 @@
+import path from 'node:path'
+import { buildProjection, isRunDir } from './projection.ts'
+import { buildProcessDetail } from './process.ts'
+import { buildStudioDetail } from './studio.ts'
+import { MAX_BP_BYTES, createCase } from './new-case.ts'
+import {
+  defaultBsimWorkspacePath,
+  ensureDefaultBsimWorkspace,
+  isDshDefaultWorkspace,
+  resolveConfiguredStartupWorkspace,
+  resolveDefaultWorkspaceDirName,
+  resolveHostHomeAndProfile,
+} from '../host/default-workspace.ts'
+import { emitHostTrace, hostService, type HostLoggerContext } from '../host/trace-log.ts'
+import { enterSession, resolveRunForSession, resolveSessionRun } from '../host/workspace.ts'
+import { lstatOrNull } from '../lib/case-ops.ts'
+import { readState } from '../lib/state.ts'
+import { MAX_CASE_PATHS, readCases } from './cases.ts'
+import { canonicalPath, packRoot } from '../lib/paths.ts'
+import { caseFiles, finalFile, isArtifactReadError } from '../lib/read.ts'
+import { GrammarError, RULE } from '../lib/document.ts'
+import {
+  assertWorkspace,
+  hasDirectStateFile,
+  isDirectoryPath,
+  qualifiesAsRunSet,
+  qualifiesAsWorkspace,
+} from '../lib/workspace.ts'
+import { LOCALE_VALUES, readRunSettingsResult, writeRunSettings } from '../lib/run-settings.ts'
+import { ingestToInbox } from '../lib/ingest.ts'
+import { asText, errorCodeOf, errorMessageOf, isRecord } from '../lib/value.ts'
+
+/** Raw-body ceiling for the bounded cases request. */
+const MAX_CASE_BODY_BYTES = 256 * 1024
+/** Create request carries the BP text; leave JSON overhead headroom. */
+const MAX_CREATE_BODY_BYTES = MAX_BP_BYTES + 64 * 1024
+
+/** Minimal incoming HTTP request contract accepted by cockpit route handlers. */
+export interface CockpitRouteRequest {
+  readonly method?: string | undefined
+  url?: string | undefined
+  readonly headers?: Readonly<Record<string, unknown>> | undefined
+  readonly [Symbol.asyncIterator]?: (() => AsyncIterator<unknown>) | undefined
+}
+
+/** Minimal HTTP response contract written by cockpit route handlers. */
+export interface CockpitRouteResponse {
+  writeHead: (statusCode: number, headers?: Readonly<Record<string, string>>) => unknown
+  end: (body?: unknown) => unknown
+}
+
+/** DSH `webServer` service registration contract consumed by `registerCockpitRoutes`. */
+export interface CockpitWebServerLike {
+  readonly register: (spec: {
+    readonly kind: string
+    readonly path: string
+    readonly handler: (req: CockpitRouteRequest, res: CockpitRouteResponse) => unknown
+  }) => () => void
+}
+
+/** Default-workspace configuration threaded from plugin host config to cockpit routes. */
+export interface CockpitDefaultWorkspaceConfig {
+  readonly directoryName?: string | null | undefined
+  readonly documentsDir?: string | null | undefined
+  readonly home?: string | undefined
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined
+}
+
+/** Optional options passed to `registerCockpitRoutes`. */
+export interface RegisterCockpitRoutesOptions {
+  readonly defaultWorkspace?: CockpitDefaultWorkspaceConfig | undefined
+}
+
+/** Cordis child context consumed by `registerCockpitRoutes`. */
+export interface CockpitRouteContext extends HostLoggerContext {
+  readonly webServer?: CockpitWebServerLike | undefined
+  readonly connection?: { readonly requestRejection?: ((req: CockpitRouteRequest) => unknown) | undefined } | undefined
+}
+
+type RouteHandler = (req: CockpitRouteRequest, res: CockpitRouteResponse) => unknown
+
+interface AgentsServiceLike {
+  readonly get?: ((id: string) => unknown) | undefined
+}
+
+interface WorkingDirectoryServiceLike {
+  readonly get?: ((session: unknown) => unknown) | undefined
+}
+
+interface ConnectionServiceLike {
+  readonly requestRejection?: ((req: CockpitRouteRequest) => unknown) | undefined
+}
+
+function send(res: CockpitRouteResponse, status: number, body: unknown, type = 'application/json'): void {
+  const payload = typeof body === 'string' ? body : JSON.stringify(body)
+  res.writeHead(status, {
+    'Content-Type': type,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  res.end(payload)
+}
+
+function runFrom(req: CockpitRouteRequest): string | null {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const value = url.searchParams.get('run')
+  // The client sends the session cwd (the workspace). A workspace path is not a
+  // run bundle, so resolve the session's run from it: the single-run rule keeps
+  // today's client working without it ever learning a run path.
+  if (value && isDirectoryPath(value) && !hasDirectStateFile(value)) {
+    const resolved = resolveRunForSession({ header: { cwd: value } }, {})
+    if (resolved.run) return resolved.run
+  }
+  return value
+}
+
+/**
+ * A session opened ON the run set is the one input the read model used to
+ * misread: it resolved `<runSet>/runs`, found nothing, and answered `no-run`,
+ * so the panel said "no case open" while twenty cases sat one directory up.
+ * Name it instead. DSH will happily register a run set as a workspace; only
+ * this route can tell the user what they actually opened.
+ */
+function runSetRefusal(req: CockpitRouteRequest): { readonly code: string; readonly workspace: string } | null {
+  const value = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run')
+  if (!value || !isDirectoryPath(value)) return null
+  try {
+    const canonical = canonicalPath(value)
+    if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+      return { code: 'run-set-as-workspace', workspace: path.dirname(value) }
+    }
+  } catch (error) {
+    if (isArtifactReadError(error)) return null
+    throw error
+  }
+  return null
+}
+
+function symlinkedRunRefusal(run: string): { readonly error: string; readonly code: string } | null {
+  const resolved = path.resolve(run)
+  if (lstatOrNull(resolved)?.isSymbolicLink()) {
+    return { error: 'symlinked run directory is refused', code: 'symlink-run' }
+  }
+  if (lstatOrNull(path.dirname(resolved))?.isSymbolicLink()) {
+    return { error: 'symlinked runs directory is refused', code: 'symlink-runs' }
+  }
+  return null
+}
+
+function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const onRunSet = runSetRefusal(req)
+  if (onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
+    return
+  }
+  const run = runFrom(req)
+  const detail = url.searchParams.get('detail')
+  if (!run) {
+    // The session has no case yet. That is an empty read, not a failure: a
+    // steady state answers 200 empty (BUG-329) so the poll logs no warn.
+    // `no-run` stays the shared token; an old host still says it as a 404.
+    send(res, 200, { code: 'no-run', run: null })
+    return
+  }
+  if (!isRunDir(run)) {
+    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
+    return
+  }
+  const symRefusal = symlinkedRunRefusal(run)
+  if (symRefusal) {
+    send(res, 400, symRefusal)
+    return
+  }
+  try {
+    if (detail === 'process') {
+      send(res, 200, buildProcessDetail(run, readState(run)))
+      return
+    }
+    if (detail === 'studio') {
+      send(res, 200, buildStudioDetail(run, readState(run)))
+      return
+    }
+    send(res, 200, buildProjection(run))
+  } catch (error) {
+    send(res, 400, { error: errorMessageOf(error) })
+  }
+}
+
+function finalRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const method = asText(req.method ?? 'GET', 'GET').toUpperCase()
+  if (method !== 'GET') {
+    send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' })
+    return
+  }
+  const onRunSet = runSetRefusal(req)
+  if (onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet })
+    return
+  }
+  const run = runFrom(req)
+  if (!run) {
+    send(res, 404, { error: 'no run bound to this session', code: 'no-run' })
+    return
+  }
+  if (!isRunDir(run)) {
+    send(res, 404, { error: 'run bundle not found', code: 'not-a-run' })
+    return
+  }
+  const symRefusal = symlinkedRunRefusal(run)
+  if (symRefusal) {
+    send(res, 400, symRefusal)
+    return
+  }
+  // The one FINAL predicate: a symlinked FINAL or a symlinked `deliverables/`
+  // parent can name any file on the host, so it is refused before any read.
+  let file
+  try {
+    file = finalFile(run)
+  } catch (error) {
+    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {
+      send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' })
+      return
+    }
+    throw error
+  }
+  if (!file.exists) {
+    send(res, 404, { error: 'FINAL.md not found', code: 'no-final' })
+    return
+  }
+  if (!file.isFile) {
+    send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' })
+    return
+  }
+  let final = ''
+  try {
+    final = caseFiles(run).read('deliverables/FINAL.md')
+  } catch (error) {
+    // An unreadable FINAL (a directory, a permission error) is a row-level
+    // read failure, not a rejected handler the host turns into an empty 400.
+    send(res, 400, { error: `FINAL.md is unreadable: ${errorMessageOf(error)}`, code: 'unreadable-final' })
+    return
+  }
+  send(res, 200, final, 'text/markdown; charset=utf-8')
+}
+
+/** Read the JSON body of one request under a fixed ceiling. */
+async function readJsonBody(req: CockpitRouteRequest, limit = MAX_CASE_BODY_BYTES): Promise<unknown> {
+  const iterFactory = req[Symbol.asyncIterator]
+  if (typeof iterFactory !== 'function') throw new Error('request body stream unavailable')
+  const iterable: AsyncIterable<unknown> = { [Symbol.asyncIterator]: () => iterFactory.call(req) }
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of iterable) {
+    const buffer = Buffer.isBuffer(chunk)
+      ? chunk
+      : chunk instanceof Uint8Array
+        ? Buffer.from(chunk)
+        : Buffer.from(asText(chunk))
+    size += buffer.length
+    if (size > limit) throw new Error('request body too large')
+    chunks.push(buffer)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+/**
+ * Read-only cases projection: the client posts the workspace paths it already
+ * has, and the host validates and reads only those run bundles. A path that is
+ * not a run becomes an `isRun: false` row; a malformed request is a 400, never
+ * a 500. Nothing is written and no runs root is scanned.
+ */
+async function casesRoute(
+  ctx: CockpitRouteContext,
+  req: CockpitRouteRequest,
+  res: CockpitRouteResponse,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): Promise<void> {
+  if (req.method !== undefined && req.method !== 'POST') {
+    send(res, 405, { error: 'POST required' })
+    return
+  }
+  let payload: unknown
+  try {
+    payload = await readJsonBody(req)
+  } catch (error) {
+    send(res, 400, { error: errorMessageOf(error) })
+    return
+  }
+  if (!payload || typeof payload !== 'object' || !('paths' in payload) || !Array.isArray(payload.paths)) {
+    send(res, 400, { error: 'paths must be an array' })
+    return
+  }
+  const body: Record<string, unknown> = isRecord(payload) ? payload : {}
+  const paths: unknown[] = payload.paths
+  if (paths.length > MAX_CASE_PATHS) {
+    send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` })
+    return
+  }
+  // `readCase` degrades one bad bundle as a row and never throws. A workspace
+  // whose `runs` is a symlink or a non-directory is a payload refusal: answer
+  // 400 rather than listing runs from outside the workspace.
+  let cases
+  try {
+    const defaultWorkspacePath = defaultBsimWorkspacePath(defaultWorkspaceConfig)
+    cases = readCases(paths, { defaultWorkspacePath })
+  } catch (error) {
+    send(res, 400, { error: errorMessageOf(error), code: errorCodeOf(error) ?? 'cases-unreadable' })
+    return
+  }
+  // The caller asks which run its session is bound to: only the host can resolve
+  // the effective working directory (a viewer's header cwd is the project). No
+  // session, a dead one, or an unresolvable one simply answers no current run.
+  let currentRun: string | null = null
+  const sessionId = body.session
+  if (typeof sessionId === 'string' && sessionId !== '') {
+    try {
+      const rawAgents = hostService(ctx, 'agents')
+      const agents = isRecord(rawAgents) ? (rawAgents as AgentsServiceLike) : null
+      const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+      if (isRecord(agent)) {
+        const service = safeService(ctx)
+        const resolved = resolveRunForSession(agent.session, { workingDirectory: service })
+        // Only an explicit binding counts: the resolver's single-run fallback is a
+        // projection convenience, and the project path alone must not mark a run.
+        if ((resolved.source === 'binding' || resolved.source === 'owner') && typeof resolved.run === 'string' && resolved.run !== '') {
+          currentRun = resolved.run
+        }
+      } else {
+        const resolved = await resolveSessionRun(ctx, sessionId, { allowSingle: false })
+        if ((resolved?.source === 'binding' || resolved?.source === 'owner') && typeof resolved.run === 'string' && resolved.run !== '') {
+          currentRun = resolved.run
+        }
+      }
+    } catch {
+      currentRun = null
+    }
+  }
+  // Always answer the key: `null` means "the host resolved no binding", which a
+  // viewer surface must distinguish from a legacy payload that has no key at all.
+  send(res, 200, { cases, currentRun: currentRun ?? null })
+}
+
+async function readPostJsonObject(
+  req: CockpitRouteRequest,
+  res: CockpitRouteResponse,
+  limit: number,
+): Promise<Record<string, unknown> | null> {
+  if (req.method !== undefined && req.method !== 'POST') {
+    send(res, 405, { error: 'POST required' })
+    return null
+  }
+  let payload: unknown
+  try {
+    payload = await readJsonBody(req, limit)
+  } catch (error) {
+    send(res, 400, { error: errorMessageOf(error) })
+    return null
+  }
+  if (!payload || typeof payload !== 'object') {
+    send(res, 400, { error: 'expected a JSON object' })
+    return null
+  }
+  return isRecord(payload) ? payload : {}
+}
+
+/**
+ * Host write path for one new simulation. The project folder, slug, BP size, and
+ * init are validated in `createCase`; the client never writes the case.
+ */
+function newCaseRoute(
+  ctx: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
+  return async function newCaseHandler(req, res) {
+    const body = await readPostJsonObject(req, res, MAX_CREATE_BODY_BYTES)
+    if (!body) return
+    try {
+      const { home } = resolveHostHomeAndProfile(ctx, {
+        home: defaultWorkspaceConfig?.home,
+        env: defaultWorkspaceConfig?.env ?? process.env,
+      })
+      const created = createCase({
+        question: body.question,
+        slug: body.slug,
+        bpText: body.bpText,
+        runType: body.runType,
+        language: body.language,
+        workspace: body.workspace,
+        home,
+      })
+      // The case exists; session linking happens asynchronously through the
+      // public session/created event, so the client must not claim a live link.
+      send(res, 201, { ...created, session: 'pending' })
+    } catch (error) {
+      const code = errorCodeOf(error)
+      send(res, 400, code !== undefined ? { error: errorMessageOf(error), code } : { error: errorMessageOf(error) })
+    }
+  }
+}
+
+/**
+ * Read-only startup workspace lookup. The client cannot read the host process
+ * env or `setup.json`; this route is the bridge. It never creates a directory.
+ */
+function workspaceRoute(
+  ctx: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
+  return function workspaceHandler(req, res) {
+    if (req.method !== undefined && req.method !== 'GET') {
+      send(res, 405, { error: 'GET required' })
+      return
+    }
+    const { workspace, source, exists } = resolveConfiguredStartupWorkspace(ctx, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    })
+    const resolved = { workspace, source }
+    try {
+      const defaultWorkspaceName = resolveDefaultWorkspaceDirName({
+        directoryName: defaultWorkspaceConfig?.directoryName,
+        env: defaultWorkspaceConfig?.env,
+      })
+      send(res, 200, { ...resolved, exists, defaultWorkspaceName })
+    } catch (error) {
+      const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+      send(res, 200, {
+        ...resolved,
+        exists,
+        defaultWorkspaceName: null,
+        defaultWorkspaceError: msg,
+      })
+    }
+  }
+}
+
+function workspaceOfRequest(
+  ctx: CockpitRouteContext,
+  url: URL,
+  payload: Record<string, unknown> | null,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): string {
+  const raw = payload?.workspace ?? url.searchParams.get('workspace')
+  if (typeof raw !== 'string' || raw.trim() === '') throw new Error('workspace is required')
+  const trimmed = raw.trim()
+  if (!path.isAbsolute(trimmed)) throw new Error('workspace must be an absolute path')
+  const { home } = resolveHostHomeAndProfile(ctx, {
+    home: defaultWorkspaceConfig?.home,
+    env: defaultWorkspaceConfig?.env ?? process.env,
+  })
+  return assertWorkspace(path.resolve(trimmed), {
+    packRoot: packRoot(),
+    home,
+  })
+}
+
+/**
+ * Workspace-level run settings: one bounded read/write route, no run file.
+ */
+function runSettingsRoute(
+  ctx: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
+  return async function runSettingsHandler(req, res) {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const { home } = resolveHostHomeAndProfile(ctx, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    })
+    if (req.method === undefined || req.method === 'GET') {
+      try {
+        if (isDshDefaultWorkspace(url.searchParams.get('workspace'), home)) {
+          send(res, 200, { settings: null, code: 'dsh-default-workspace' })
+          return
+        }
+        const workspace = workspaceOfRequest(ctx, url, null, defaultWorkspaceConfig)
+        const result = readRunSettingsResult(workspace)
+        if (!result.ok) {
+          send(res, 500, { error: result.error, code: result.code })
+          return
+        }
+        send(res, 200, { settings: result.settings })
+      } catch (error) {
+        send(res, 400, { error: errorMessageOf(error) })
+      }
+      return
+    }
+    if (req.method !== 'POST') {
+      send(res, 405, { error: 'GET or POST required' })
+      return
+    }
+    let payload: unknown
+    try {
+      payload = await readJsonBody(req, 64 * 1024)
+    } catch (error) {
+      send(res, 400, { error: errorMessageOf(error) })
+      return
+    }
+    if (!isRecord(payload) || !isRecord(payload.settings)) {
+      send(res, 400, { error: 'settings must be an object', code: 'invalid-settings-payload' })
+      return
+    }
+    try {
+      const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace')
+      if (isDshDefaultWorkspace(rawWorkspace, home)) {
+        send(res, 400, {
+          error: 'DSH default workspace does not store BizSim run settings; switch to a BizSim workspace first',
+          code: 'dsh-default-workspace',
+        })
+        return
+      }
+      if ('locale' in payload.settings) {
+        const loc = payload.settings.locale
+        if (loc !== null && loc !== undefined && loc !== ''
+          && (typeof loc !== 'string' || !LOCALE_VALUES.includes(loc.trim()))) {
+          send(res, 400, {
+            error: `unknown locale: ${asText(loc)}`,
+            code: 'invalid-settings-value',
+            field: 'locale',
+          })
+          return
+        }
+      }
+      const workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
+      send(res, 200, { settings: writeRunSettings(workspace, payload.settings) })
+    } catch (error) {
+      // A refused settings write keeps its machine code and field so the client
+      // can point at the group instead of showing a generic failure.
+      const body: { error: string; code?: string; field?: string } = { error: errorMessageOf(error) }
+      const code = errorCodeOf(error)
+      if (code !== undefined) body.code = code
+      if (isRecord(error) && typeof error.field === 'string') body.field = error.field
+      send(res, code === 'settings-unreadable' ? 500 : 400, body)
+    }
+  }
+}
+
+function defaultWorkspaceRoute(
+  ctx: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
+  return async function defaultWorkspace(req, res) {
+    if (req.method !== undefined && req.method !== 'POST') {
+      send(res, 405, { error: 'POST required', code: 'method-not-allowed' })
+      return
+    }
+    try {
+      const result = await ensureDefaultBsimWorkspace(ctx, defaultWorkspaceConfig ?? {})
+      send(res, 200, result)
+    } catch (error) {
+      const status = isRecord(error) && typeof error.status === 'number' ? error.status : 400
+      const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+      const body: { error: string; code?: string } = { error: msg }
+      const code = errorCodeOf(error)
+      if (code !== undefined) body.code = code
+      send(res, status, body)
+    }
+  }
+}
+
+function parseRouteErrorPayload(payload: unknown): { readonly code: string | null; readonly error: string | null } {
+  if (typeof payload !== 'string' || !payload.startsWith('{')) return { code: null, error: null }
+  try {
+    const parsed: unknown = JSON.parse(payload)
+    if (!isRecord(parsed)) return { code: null, error: null }
+    return {
+      code: typeof parsed.code === 'string' ? parsed.code : null,
+      error: typeof parsed.error === 'string' ? parsed.error : null,
+    }
+  } catch {
+    return { code: null, error: null }
+  }
+}
+
+/**
+ * The host's own caller decision: its trust fence and cookie/Peer check in one
+ * call (`ctx.connection.requestRejection`). A context without the service cannot
+ * authenticate anybody, which is not a licence to serve a write.
+ * @returns the status to refuse with, or undefined to proceed
+ */
+function callerRefusal(ctx: CockpitRouteContext, req: CockpitRouteRequest): number | undefined {
+  // Real Cordis contexts are strict proxies: `ctx.get('connection')` reads the
+  // active service without requiring `inject: ['connection']`, so routes stay
+  // mountable in webServer-only compositions while still honoring live auth.
+  const rawConnection = hostService(ctx, 'connection')
+  let connection: ConnectionServiceLike | undefined = isRecord(rawConnection) ? rawConnection : undefined
+  if (connection === undefined) {
+    try {
+      connection = ctx.connection
+    } catch {
+      // Strict Cordis proxy throws on uninjected property access; fail closed as 401 below.
+      connection = undefined
+    }
+  }
+  // No service, or a service that cannot answer, authenticates nobody: a write is
+  // refused rather than served. The host's contract is `401 | 403 | undefined`.
+  if (!connection || typeof connection.requestRejection !== 'function') return 401
+  const rejection = connection.requestRejection(req)
+  if (rejection === undefined) return undefined
+  return typeof rejection === 'number' ? rejection : 401
+}
+
+/**
+ * Observe 4xx/5xx Cockpit responses via `ctx.logger('bizsim:cockpit')` without touching request bodies.
+ * `isWrite` marks a route that changes product or host state: those pass the
+ * host's caller decision before any read or effect.
+ */
+function observeRouteErrors(
+  ctx: CockpitRouteContext,
+  routePath: string,
+  handler: RouteHandler,
+  isWrite: ((req: CockpitRouteRequest) => boolean) | null = null,
+): RouteHandler {
+  return function observedRoute(req, res) {
+    if (isWrite && isWrite(req)) {
+      const refusal = callerRefusal(ctx, req)
+      if (refusal !== undefined) {
+        send(res, refusal, { error: 'unauthorized', code: 'unauthorized' })
+        return
+      }
+    }
+    let status = 200
+    const wrappedRes: CockpitRouteResponse = {
+      writeHead: (code, ...rest) => {
+        if (typeof code === 'number') status = code
+        return res.writeHead(code, ...rest)
+      },
+      end: (payload) => {
+        if (status >= 400) {
+          const parsed = parseRouteErrorPayload(payload)
+          emitHostTrace(ctx, 'bizsim:cockpit', status >= 500 ? 'error' : 'warn', {
+            kind: 'cockpit.error',
+            method: asText(req.method ?? 'GET', 'GET').toUpperCase(),
+            path: routePath,
+            status,
+            code: parsed.code,
+            error: parsed.error,
+          })
+        }
+        return res.end(payload)
+      },
+    }
+    return handler(req, wrappedRes)
+  }
+}
+
+/** Register the pack's nine routes (four read-only, four write, one settings pair) on the host webserver. */
+export function registerCockpitRoutes(
+  ctx: CockpitRouteContext,
+  options: RegisterCockpitRoutesOptions = {},
+): () => void {
+  if (!ctx.webServer) {
+    throw new Error('webServer service is unavailable')
+  }
+  const defaultWorkspaceConfig = options.defaultWorkspace
+  const disposers = [
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/projection',
+      handler: observeRouteErrors(ctx, '/bizsim/projection', bindRoute(ctx, projectionRoute)),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/final',
+      handler: observeRouteErrors(ctx, '/bizsim/final', bindRoute(ctx, finalRoute)),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/cases',
+      handler: observeRouteErrors(ctx, '/bizsim/cases', (req, res) => casesRoute(ctx, req, res, defaultWorkspaceConfig)),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/cases/new',
+      handler: observeRouteErrors(ctx, '/bizsim/cases/new', newCaseRoute(ctx, defaultWorkspaceConfig), () => true),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/run-settings',
+      handler: observeRouteErrors(
+        ctx,
+        '/bizsim/run-settings',
+        runSettingsRoute(ctx, defaultWorkspaceConfig),
+        req => asText(req.method ?? '', '').toUpperCase() === 'POST',
+      ),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/workspace',
+      handler: observeRouteErrors(ctx, '/bizsim/workspace', workspaceRoute(ctx, defaultWorkspaceConfig)),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/workspace/default',
+      handler: observeRouteErrors(ctx, '/bizsim/workspace/default', defaultWorkspaceRoute(ctx, defaultWorkspaceConfig), () => true),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/session/enter',
+      handler: observeRouteErrors(ctx, '/bizsim/session/enter', sessionEnterRoute(ctx), () => true),
+    }),
+    ctx.webServer.register({
+      kind: 'exact',
+      path: '/bizsim/intake/import',
+      handler: observeRouteErrors(ctx, '/bizsim/intake/import', intakeImportRoute(ctx, defaultWorkspaceConfig), () => true),
+    }),
+  ]
+  return () => {
+    for (const dispose of disposers) dispose()
+  }
+}
+
+function intakeImportRoute(
+  ctx: CockpitRouteContext,
+  defaultWorkspaceConfig?: CockpitDefaultWorkspaceConfig,
+): RouteHandler {
+  return async function intakeImport(req, res) {
+    if (req.method !== undefined && req.method !== 'POST') {
+      send(res, 405, { error: 'POST required', code: 'method-not-allowed' })
+      return
+    }
+    let payload: unknown
+    try {
+      payload = await readJsonBody(req, 64 * 1024)
+    } catch (error) {
+      send(res, 400, { error: errorMessageOf(error), code: 'invalid-json' })
+      return
+    }
+    if (!isRecord(payload)) {
+      send(res, 400, { error: 'expected a JSON object', code: 'invalid-payload' })
+      return
+    }
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const rawWorkspace = payload.workspace ?? url.searchParams.get('workspace')
+    const { home } = resolveHostHomeAndProfile(ctx, {
+      home: defaultWorkspaceConfig?.home,
+      env: defaultWorkspaceConfig?.env ?? process.env,
+    })
+    if (isDshDefaultWorkspace(rawWorkspace, home)) {
+      send(res, 400, {
+        error: 'DSH default workspace cannot store BizSim intake materials; switch to a BizSim workspace first',
+        code: 'dsh-default-workspace',
+      })
+      return
+    }
+    let workspace: string
+    try {
+      workspace = workspaceOfRequest(ctx, url, payload, defaultWorkspaceConfig)
+    } catch (error) {
+      send(res, 400, { error: errorMessageOf(error), code: 'invalid-workspace' })
+      return
+    }
+    if (typeof payload.sourcePath !== 'string' || payload.sourcePath.trim() === '' || !path.isAbsolute(payload.sourcePath.trim())) {
+      send(res, 400, { error: 'sourcePath must be an absolute path', code: 'invalid_source_path' })
+      return
+    }
+    try {
+      const result = ingestToInbox({
+        workspace,
+        sourcePath: payload.sourcePath.trim(),
+        home,
+      })
+      send(res, 201, result)
+    } catch (error) {
+      const msg = isRecord(error) && typeof error.message === 'string' ? error.message : errorMessageOf(error)
+      const body: { error: string; code: string; details?: unknown } = {
+        error: msg,
+        code: errorCodeOf(error) ?? 'ingest-failed',
+      }
+      if (isRecord(error) && error.details !== undefined) body.details = error.details
+      send(res, 400, body)
+    }
+  }
+}
+
+/**
+ * Host write path for one session binding. The session id travels in the body so
+ * the route stays an exact path; every refusal is a 4xx with a readable error.
+ */
+function sessionEnterRoute(ctx: CockpitRouteContext): RouteHandler {
+  return async function sessionEnter(req, res) {
+    const body = await readPostJsonObject(req, res, 64 * 1024)
+    if (!body) return
+    const result = await enterSession(ctx, {
+      sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+      run: typeof body.run === 'string' ? body.run : undefined,
+      mode: typeof body.mode === 'string' ? body.mode : undefined,
+      candidates: Array.isArray(body.candidates) ? body.candidates : undefined,
+      activeSessions: Array.isArray(body.activeSessions) ? body.activeSessions : undefined,
+      workspace: typeof body.workspace === 'string' ? body.workspace : undefined,
+    })
+    send(res, result.error ? 400 : 200, result)
+  }
+}
+
+function applyResolvedRunToUrl(
+  req: CockpitRouteRequest,
+  url: URL,
+  resolved: { readonly run?: string | undefined } | null | undefined,
+): void {
+  if (resolved?.run) {
+    url.searchParams.set('run', resolved.run)
+    url.searchParams.delete('session')
+    req.url = `${url.pathname}?${url.searchParams.toString()}`
+  }
+}
+
+function bindRoute(ctx: CockpitRouteContext, handler: RouteHandler): RouteHandler {
+  return function bound(req, res) {
+    if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {
+      const url = new URL(req.url, 'http://localhost')
+      const sessionId = url.searchParams.get('session') ?? ''
+      if (sessionId) {
+        let agent: unknown = null
+        try {
+          const rawAgents = hostService(ctx, 'agents')
+          const agents = isRecord(rawAgents) ? (rawAgents as AgentsServiceLike) : null
+          agent = typeof agents?.get === 'function' ? agents.get(sessionId) : null
+        } catch {
+          agent = null
+        }
+        if (isRecord(agent)) {
+          const resolved = resolveRunForSession(agent.session, { workingDirectory: safeService(ctx), allowSingle: false })
+          applyResolvedRunToUrl(req, url, resolved)
+          return handler(req, res)
+        }
+        return (async () => {
+          const resolved = await resolveSessionRun(ctx, sessionId, { allowSingle: false })
+          applyResolvedRunToUrl(req, url, resolved)
+          return handler(req, res)
+        })()
+      }
+    }
+    return handler(req, res)
+  }
+}
+
+function safeService(ctx: CockpitRouteContext): WorkingDirectoryServiceLike | null {
+  try {
+    const raw = hostService(ctx, 'workingDirectory')
+    const service = isRecord(raw) ? (raw as WorkingDirectoryServiceLike) : null
+    return service && typeof service.get === 'function' ? service : null
+  } catch {
+    // bizsim-lint-allow no-silent-error-collapse: optional DSH workingDirectory service returns null when unregistered
+    return null
+  }
+}

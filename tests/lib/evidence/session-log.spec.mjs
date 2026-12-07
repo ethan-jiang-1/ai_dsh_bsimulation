@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { childSessionCandidates, describeSessionLookup, findSessionDir, findSessionEvent, forEachSessionEvent, hasSessionLog, listChildSubagents, readEvents, readSessionHeader, readSessionText, resolveSessionLog, sessionTimeline, sessionsRoot, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
-import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.ts';
 import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.ts';
 import { checkTrace } from '../../../packages/bizsim-pack/src/lib/gates/trace.ts';
 import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts';

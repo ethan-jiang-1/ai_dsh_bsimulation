@@ -20,8 +20,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
-import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.ts';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.ts';
 import { comparisonSet, DECISION_PHASES, decisionNoteValue, iterationNumber, latestDecision, retryExhausted } from '../../packages/bizsim-pack/src/lib/decisions.ts';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.ts';
 import { DECISION_OPTIONS, decisionRejection } from '../../packages/bizsim-pack/src/lib/ledger.ts';

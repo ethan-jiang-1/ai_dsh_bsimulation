@@ -203,17 +203,17 @@ export const MUTANTS = [
   {
     id: 'M18',
     name: 'finalRoute containment removed',
-    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
-    from: `    file = finalFile(run);`,
-    to: `    file = { path: path.join(run, 'deliverables/FINAL.md'), exists: true, isFile: true };`,
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+    from: `    file = finalFile(run)`,
+    to: `    file = { path: path.join(run, 'deliverables/FINAL.md'), exists: true, isFile: true }`,
     suite: 'tests/lib/cockpit/cockpit.e2e.mjs',
   },
   {
     id: 'M19',
     name: 'cockpit verdict truncated to human',
-    file: 'packages/bizsim-pack/src/cockpit/process.mjs',
-    from: `      verdict = validationVerdict(text);`,
-    to: `      verdict = (String(text).match(/validation_verdict:\\s*([a-z]+)/i) || [])[1] || null;`,
+    file: 'packages/bizsim-pack/src/cockpit/process.ts',
+    from: `      verdict = validationVerdict(text)`,
+    to: `      verdict = (String(text).match(/validation_verdict:\\s*([a-z]+)/i) || [])[1] || null`,
     suite: 'tests/lib/cockpit/cockpit-process.spec.mjs',
   },
   {
@@ -293,7 +293,7 @@ export const MUTANTS = [
   {
     id: 'M29',
     name: 'cockpit finalRoute symlink containment catch removed',
-    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
     from: `    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {`,
     to: `    if (false) {`,
     suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
@@ -449,14 +449,14 @@ export const MUTANTS = [
   {
     id: 'M46',
     name: 'cockpit projection route skips run-set-as-workspace refusal',
-    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
-    from: `function projectionRoute(req, res) {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const onRunSet = runSetRefusal(req);
+    file: 'packages/bizsim-pack/src/cockpit/routes.ts',
+    from: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const onRunSet = runSetRefusal(req)
   if (onRunSet) {`,
-    to: `function projectionRoute(req, res) {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const onRunSet = runSetRefusal(req);
+    to: `function projectionRoute(req: CockpitRouteRequest, res: CockpitRouteResponse): void {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const onRunSet = runSetRefusal(req)
   if (false && onRunSet) {`,
     suite: 'tests/lib/cockpit/routes-adversarial.spec.mjs',
   },
@@ -503,9 +503,9 @@ export const MUTANTS = [
   {
     id: 'M52',
     name: 'cockpit studio stripInlineMarkdown leaves raw Markdown emphasis unstripped',
-    file: 'packages/bizsim-pack/src/cockpit/studio.mjs',
-    from: `function stripInlineMarkdown(value) {\n  return String(value ?? '')`,
-    to: `function stripInlineMarkdown(value) {\n  if (true) return String(value ?? '').trim();\n  return String(value ?? '')`,
+    file: 'packages/bizsim-pack/src/cockpit/studio.ts',
+    from: `function stripInlineMarkdown(value: unknown): string {\n  return asText(value)`,
+    to: `function stripInlineMarkdown(value: unknown): string {\n  if (true) return asText(value).trim()\n  return asText(value)`,
     suite: 'tests/contracts/cockpit-studio.spec.mjs',
   },
   {
@@ -527,9 +527,9 @@ export const MUTANTS = [
   {
     id: 'M55',
     name: 'projection pendingHitl hides candidate_selection after build_alternatives',
-    file: 'packages/bizsim-pack/src/cockpit/projection.mjs',
-    from: `    if (type === 'candidate_selection') return latest.option === 'revise' || latest.option === 'build_alternatives';`,
-    to: `    if (type === 'candidate_selection') return latest.option === 'revise';`,
+    file: 'packages/bizsim-pack/src/cockpit/projection.ts',
+    from: `    if (type === 'candidate_selection') return latest.option === 'revise' || latest.option === 'build_alternatives'`,
+    to: `    if (type === 'candidate_selection') return latest.option === 'revise'`,
     suite: 'tests/lib/cockpit/consistency-oracle.spec.mjs',
   },
   {

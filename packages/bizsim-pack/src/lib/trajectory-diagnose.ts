@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as zlib from 'node:zlib'
-import { buildProcessDetail } from '../cockpit/process.mjs'
-import { buildStudioDetail } from '../cockpit/studio.mjs'
+import { buildProcessDetail } from '../cockpit/process.ts'
+import { buildStudioDetail } from '../cockpit/studio.ts'
 import {
   BSIM_CLI_INVOCATION_RE,
   HOST_LOG_BACKUP_FILE,

@@ -9,8 +9,8 @@ import { BP, tempDir, write } from '../helpers/paths.mjs';
 import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.mjs';
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
 import { removeSetup, writeSetup } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
-import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
-import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.ts';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.ts';
 import { installPresentReceipts } from '../../packages/bizsim-pack/src/host/receipts.ts';
 import { installSessionLink } from '../../packages/bizsim-pack/src/host/session-link.ts';
 import {
@@ -225,7 +225,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
     }
   }
 
-  // cockpit/cases.mjs degrades escaping assessment/DECISIONS.md cleanly via brief-readiness (BUG-382)
+  // cockpit/cases.ts degrades escaping assessment/DECISIONS.md cleanly via brief-readiness (BUG-382)
   const { ws: badCasesWs, runDir: badCaseDir } = makeCase(root, 'badready');
   write(badCaseDir, 'assessment/DECISION.json', '{}');
   fs.rmSync(path.join(badCaseDir, 'assessment/DECISIONS.md'), { force: true });
@@ -233,7 +233,7 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   const casesRows = readCases([badCasesWs]);
   assert.equal(casesRows[0].runs[0].ready, 'not_ready');
 
-  // cockpit/studio.mjs degrades corrupt scenarios/model.json cleanly
+  // cockpit/studio.ts degrades corrupt scenarios/model.json cleanly
   const { runDir: badStudioDir } = makeCase(root, 'badstudio');
   write(badStudioDir, 'scenarios/model.json', '{bad-json');
   const badStudio = buildStudioDetail(badStudioDir);

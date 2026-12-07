@@ -4,7 +4,7 @@
   "families": {
     "projection-writer-sync": {
       "label": "F1: Reader duplicates writer acceptance/state rules",
-      "owner": "packages/bizsim-pack/src/cockpit/projection.mjs + src/lib/navigation.ts",
+      "owner": "packages/bizsim-pack/src/cockpit/projection.ts + src/lib/navigation.ts",
       "asset": "tests/lib/cockpit/consistency-oracle.spec.mjs + probes/e2e/consistency.mjs",
       "status": "seeded"
     },
@@ -16,7 +16,7 @@
     },
     "route-auth-and-binding": {
       "label": "F2b: Cockpit route auth & write-boundary enforcement",
-      "owner": "packages/bizsim-pack/src/cockpit/routes.mjs",
+      "owner": "packages/bizsim-pack/src/cockpit/routes.ts",
       "asset": "tests/lib/cockpit/routes-adversarial.spec.mjs + tests/lib/cockpit/cockpit.e2e.mjs",
       "status": "covered"
     },
@@ -28,13 +28,13 @@
     },
     "bilingual-numeric-strictness": {
       "label": "F4: Bilingual gate vocabulary, placeholders & numeric/unit strictness",
-      "owner": "packages/bizsim-pack/src/lib/gates/* + src/lib/calc.mjs + src/client/i18n/*",
+      "owner": "packages/bizsim-pack/src/lib/gates/* + src/lib/calc.ts + src/client/i18n/*",
       "asset": "tests/lib/gates/bilingual-gates.spec.mjs + tests/contracts/cockpit-client.spec.mjs + tests/lib/gates/scenario.spec.mjs",
       "status": "seeded"
     },
     "per-segment-degradation": {
       "label": "F5: Per-segment symlink containment & read-route isolation",
-      "owner": "packages/bizsim-pack/src/cockpit/{process,routes}.mjs",
+      "owner": "packages/bizsim-pack/src/cockpit/{process,routes}.ts",
       "asset": "tests/lib/cockpit/cockpit-process.spec.mjs",
       "status": "covered"
     },

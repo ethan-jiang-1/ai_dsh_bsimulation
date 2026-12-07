@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream';
-import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.ts';
 
 function normalizeHeaders(input) {
   const out = {};
