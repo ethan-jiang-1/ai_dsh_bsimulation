@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-07
+reviewer: subagent:b5083f54-b844-4bd7-acce-00f3238750f9
+review_note: AC1: checks/types/dsh-host-bridge.d.ts + tests/contracts/dsh-host-contracts.spec.mjs + tests/contracts/dsh-client-contracts.spec.mjs + tests/entry/pack-install.entry.mjs; AC2: tests/helpers/in-memory-host-fetch.mjs + tests/contracts/dsh-slot-runtime.vitest.ts (pnpm test:client:whole 41/41); AC3: probes/e2e/cdp-harness.mjs + probes/e2e/inspector-dump.mjs + probes/analyze/dev-incident.mjs + tests/contracts/cockpit-surface-parity.spec.mjs + probes/e2e/dom-replay.mjs (pnpm test:page 8/8); AC4: tests/helpers/snapshot-replay.mjs + tests/evidence/subagent-replay.e2e.mjs + tests/evidence/llm-fault-recovery.e2e.mjs + tests/lib/evidence/trajectory-diagnose.spec.mjs + tests/contracts/cockpit-client.spec.mjs; AC5: packages/bizsim-pack/src/hitl/egress.mjs + packages/bizsim-pack/src/index.js + packages/bizsim-pack/src/host/trace-log.mjs + packages/bizsim-pack/src/lib/trajectory-diagnose.mjs + tests/lib/host/dsh-agent-loop-host.spec.mjs + pnpm coverage:gate + pnpm export-dist + pnpm test:mutants --record-baseline
 ---
 
 # Issue: 落地 DSH 0.2.2 第二轮契约桥、跨端内存联调、探针排雷、多角色回放与结构化拒绝码
@@ -49,11 +53,11 @@ type: Task
 
 ## 验收标准
 
-- [ ] **AC1（Host/Client/Config 契约闭环）**：在 `checks/types/` 与 `tests/contracts/` 新增 Host TS 契约桥及测试并确认通过；`tests/contracts/dsh-client-contracts.spec.mjs` 递归检查 DSH `SlotMap` 全槽位；`tests/entry/pack-install.entry.mjs` 验证 `dsh --profile bizsim --dump-config-schema` 产出无 BizSim patch 错误。
-- [ ] **AC2（Client–Host 内存真路由与性质测试）**：在 `tests/helpers/` 新增内存 `registerCockpitRoutes` 适配器，在 `tests/contracts/` 新增基于 `SlotTestRuntime` + `fast-check` 的 Vitest 套件，并通过 `pnpm test:client:whole` 验证真实 HTTP 400 fail-closed 与多属性不变量。
-- [ ] **AC3（探针排雷与 DOM/a11y 预言机）**：`probes/e2e/cdp-harness.mjs` 改用原子 `--remote-debugging-port=0` 并将 `>= 400` 记入网络失败；`probes/e2e/inspector-dump.mjs` 与 `probes/analyze/dev-incident.mjs` 支持 `--with-network` / `--with-inspector`；`cockpit-surface-parity.spec.mjs` 含无障碍 ARIA 断言；`probes/e2e/dom-replay.mjs` 增加错误提示可见性、交互嵌套、`anchoredPanels` 压力与 dark/coarse-pointer 回放并通过 `pnpm test:page` 及 `tests/checks/e2e/*.test.mjs`。
-- [ ] **AC4（多角色回放、故障自诊断与 i18n AST 守卫）**：`tests/helpers/snapshot-replay.mjs` 支持 `paceMs` 并接入 `tests/evidence/` 新增的多角色 `childFiles` 回放 `.e2e.mjs` 且通过；`tests/evidence/llm-fault-recovery.e2e.mjs` 与 `tests/lib/evidence/trajectory-diagnose.spec.mjs` 校验工具/子代理故障提取；`tests/contracts/cockpit-client.spec.mjs` 检查双语字典与全状态枚举及英文硬编码 UI 字面量 AST 守卫。
-- [ ] **AC5（Host 结构化拒绝码、Inspector 镜像与干净结算）**：`egress.mjs` 与 `index.js` 全 23 处拒绝返回稳定 `ToolErrorInfo`（`BizSimPolicyError`, `BIZSIM_*`）；`trace-log.mjs` 向可选 `ctx.get('inspector')?.publish` 镜像发布脱敏事件并记录 `errorCode`；`trajectory-diagnose.mjs` 提取 `errorCode`；新增 `dsh-tool-testkit` 集成测试且 `pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:client:whole && pnpm test:page` 全绿，并完成 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 干净结算。
+- [x] **AC1（Host/Client/Config 契约闭环）**：在 `checks/types/` 与 `tests/contracts/` 新增 Host TS 契约桥及测试并确认通过；`tests/contracts/dsh-client-contracts.spec.mjs` 递归检查 DSH `SlotMap` 全槽位；`tests/entry/pack-install.entry.mjs` 验证 `dsh --profile bizsim --dump-config-schema` 产出无 BizSim patch 错误。
+- [x] **AC2（Client–Host 内存真路由与性质测试）**：在 `tests/helpers/` 新增内存 `registerCockpitRoutes` 适配器，在 `tests/contracts/` 新增基于 `SlotTestRuntime` + `fast-check` 的 Vitest 套件，并通过 `pnpm test:client:whole` 验证真实 HTTP 400 fail-closed 与多属性不变量。
+- [x] **AC3（探针排雷与 DOM/a11y 预言机）**：`probes/e2e/cdp-harness.mjs` 改用原子 `--remote-debugging-port=0` 并将 `>= 400` 记入网络失败；`probes/e2e/inspector-dump.mjs` 与 `probes/analyze/dev-incident.mjs` 支持 `--with-network` / `--with-inspector`；`cockpit-surface-parity.spec.mjs` 含无障碍 ARIA 断言；`probes/e2e/dom-replay.mjs` 增加错误提示可见性、交互嵌套、`anchoredPanels` 压力与 dark/coarse-pointer 回放并通过 `pnpm test:page` 及 `tests/checks/e2e/*.test.mjs`。
+- [x] **AC4（多角色回放、故障自诊断与 i18n AST 守卫）**：`tests/helpers/snapshot-replay.mjs` 支持 `paceMs` 并接入 `tests/evidence/` 新增的多角色 `childFiles` 回放 `.e2e.mjs` 且通过；`tests/evidence/llm-fault-recovery.e2e.mjs` 与 `tests/lib/evidence/trajectory-diagnose.spec.mjs` 校验工具/子代理故障提取；`tests/contracts/cockpit-client.spec.mjs` 检查双语字典与全状态枚举及英文硬编码 UI 字面量 AST 守卫。
+- [x] **AC5（Host 结构化拒绝码、Inspector 镜像与干净结算）**：`egress.mjs` 与 `index.js` 全 23 处拒绝返回稳定 `ToolErrorInfo`（`BizSimPolicyError`, `BIZSIM_*`）；`trace-log.mjs` 向可选 `ctx.get('inspector')?.publish` 镜像发布脱敏事件并记录 `errorCode`；`trajectory-diagnose.mjs` 提取 `errorCode`；新增 `dsh-tool-testkit` 集成测试且 `pnpm verify --strict-warnings && pnpm test:coverage && pnpm test:client:whole && pnpm test:page` 全绿，并完成 `pnpm export-dist` 与 `pnpm test:mutants --record-baseline` 干净结算。
 
 ## Change map
 
@@ -67,4 +71,4 @@ type: Task
 ## 落地关联
 
 - change: `dsh-022-round2-contracts-oracles-and-replay` (archived 2026-12-07)
-- change: `host-structured-deny-codes-and-inspector-mirror` (proposed)
+- change: `host-structured-deny-codes-and-inspector-mirror` (archived 2026-12-07)
