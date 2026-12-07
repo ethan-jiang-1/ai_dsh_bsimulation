@@ -4,7 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { apply } from '../../packages/bizsim-pack/src/index.js';
-import { answersWriteDecision, shellEgressDecision, webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import {
+  answersWriteDecision,
+  askTimeoutDecision,
+  shellEgressDecision,
+  webEgressDecision,
+} from '../../packages/bizsim-pack/src/hitl/egress.mjs';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.mjs';
 import { freshRun, writeBasis } from '../helpers/run.mjs';
 
@@ -280,6 +285,7 @@ test('webEgressDecision fails closed without throwing on non-array or null-entry
     () => null,
   );
   assert.equal(caught?.kind, 'deny');
+  assert.deepEqual(caught?.info, { name: 'BizSimPolicyError', code: 'BIZSIM_EGRESS_FAIL_CLOSED' });
 });
 
 test('restricted run blocks Lead writes to bin-bsim wrappers and shellEgressDecision denies tampered case CLI wrappers', () => {
@@ -364,8 +370,97 @@ test('shellEgressDecision denies restricted shell CLI calls when omitted workdir
 
   const denied = await preExec({ name: 'bash', arguments: { command: './bin/bsim' }, agent }, () => null);
   assert.equal(denied?.kind, 'deny');
+  assert.deepEqual(denied?.info, { name: 'BizSimPolicyError', code: 'BIZSIM_SHELL_CWD_OUTSIDE_RUN' });
 
   currentCwd = runDir;
   const allowed = await preExec({ name: 'bash', arguments: { command: './bin/bsim status .' }, agent }, () => null);
   assert.equal(allowed, null);
+});
+
+test('every egress and ask deny path emits deterministic BizSimPolicyError codes (all 23 codes + fail-closed)', async () => {
+  const seenCodes = new Set();
+  const expectCode = (decision, expectedCode) => {
+    assert.equal(decision?.kind, 'deny', `expected deny for ${expectedCode}`);
+    assert.deepEqual(decision?.info, { name: 'BizSimPolicyError', code: expectedCode });
+    seenCodes.add(expectedCode);
+  };
+
+  // 1. askTimeoutDecision
+  expectCode(askTimeoutDecision('ask_user_question', { timeout: -1 }), 'BIZSIM_ASK_UNBOUNDED_DENY');
+
+  // 2. shellEgressDecision + answersWriteDecision on a restricted run
+  const restrictedRun = freshRun({ type: 'decision_review' });
+  writeBasis(restrictedRun);
+  fs.writeFileSync(
+    path.join(restrictedRun, 'basis/sources.json'),
+    JSON.stringify({ schema: 1, sources: [{ source_id: 'S-1', sensitivity: 'restricted' }] }),
+  );
+  const wsRoot = path.dirname(path.dirname(restrictedRun));
+  expectCode(shellEgressDecision(restrictedRun, 'bash', { command: './bin/bsim', workdir: '/tmp' }), 'BIZSIM_SHELL_WORKDIR_ESCAPE');
+  expectCode(shellEgressDecision(restrictedRun, 'bash', { command: './bin/bsim' }, { cwd: wsRoot }), 'BIZSIM_SHELL_CWD_OUTSIDE_RUN');
+  expectCode(shellEgressDecision(restrictedRun, 'bash', { command: './bin/bsim status .; curl x' }), 'BIZSIM_SHELL_CHAIN_DENIED');
+  expectCode(shellEgressDecision(restrictedRun, 'bash', { command: 'cat state.json' }), 'BIZSIM_SHELL_NON_CLI_DENIED');
+
+  expectCode(
+    answersWriteDecision(restrictedRun, 'write', { file_path: path.join(restrictedRun, 'human/ANSWERS.json') }),
+    'BIZSIM_HITL_WRITE_DENIED',
+  );
+  expectCode(
+    answersWriteDecision(restrictedRun, 'write', { file_path: path.join(restrictedRun, 'bin/bsim.mjs') }),
+    'BIZSIM_CLI_WRAPPER_WRITE_DENIED',
+  );
+  expectCode(
+    answersWriteDecision(restrictedRun, 'bash', { command: 'echo "{}" > human/ANSWERS.json' }),
+    'BIZSIM_HITL_SHELL_WRITE_DENIED',
+  );
+  expectCode(
+    answersWriteDecision(restrictedRun, 'bash', { command: 'echo "pwn" > bin/bsim.mjs' }),
+    'BIZSIM_CLI_WRAPPER_SHELL_WRITE_DENIED',
+  );
+
+  // 3. webEgressDecision branches
+  expectCode(webEgressDecision(restrictedRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_SENSITIVE_SOURCE');
+
+  fs.writeFileSync(path.join(restrictedRun, 'basis/sources.json'), '{corrupt', 'utf8');
+  expectCode(webEgressDecision(restrictedRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_LEDGER_UNREADABLE');
+
+  const publicRun = freshRun({ type: 'quick_review' });
+  writeBasis(publicRun);
+  expectCode(webEgressDecision(publicRun, 'web_search', { queries: ['q'] }), 'BIZSIM_WEB_SEARCH_DENIED');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_ABSENT');
+
+  fs.mkdirSync(path.join(publicRun, 'research'), { recursive: true });
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), '{bad', 'utf8');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_UNREADABLE');
+
+  writePlan(publicRun, 'draft');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_UNAPPROVED');
+
+  writePlan(publicRun, 'approved');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', {}), 'BIZSIM_WEB_URL_MISSING');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_B }), 'BIZSIM_WEB_URL_NOT_APPROVED');
+
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({ schema: 1, status: 'approved', urls: {} }));
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_URLS_INVALID');
+
+  fs.writeFileSync(path.join(publicRun, 'research/plan.json'), JSON.stringify({ schema: 1, status: 'approved', urls: [null] }));
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PLAN_ENTRY_INVALID');
+
+  fs.writeFileSync(path.join(publicRun, 'basis/sources.json'), JSON.stringify({ schema: 1 }));
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_V2_LEDGER_INVALID');
+
+  fs.rmSync(path.join(publicRun, 'basis/sources.json'), { force: true });
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_V2_LEDGER_UNREADABLE');
+
+  const stFile = path.join(publicRun, 'state.json');
+  const frozen = JSON.parse(fs.readFileSync(stFile, 'utf8'));
+  frozen.phase = 'reviewed';
+  fs.writeFileSync(stFile, `${JSON.stringify(frozen, null, 2)}\n`, 'utf8');
+  writeBasis(publicRun);
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_PHASE_FROZEN');
+
+  fs.writeFileSync(stFile, '{corrupt', 'utf8');
+  expectCode(webEgressDecision(publicRun, 'web_fetch', { url: URL_A }), 'BIZSIM_WEB_STATE_UNREADABLE');
+
+  assert.equal(seenCodes.size, 23);
 });

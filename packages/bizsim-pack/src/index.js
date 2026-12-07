@@ -223,6 +223,7 @@ export function apply(ctx, config = {}) {
         kind: 'ask.unbounded.deny',
         sessionId: askSessionId,
         tool: 'ask_user_question',
+        code: askDecision.info?.code ?? null,
         reason: askDecision.reason,
       });
       return askDecision;
@@ -239,6 +240,10 @@ export function apply(ctx, config = {}) {
       decision = {
         kind: 'deny',
         reason: `tool execution denied: egress guard failed closed (${error?.message ?? String(error)})`,
+        info: {
+          name: 'BizSimPolicyError',
+          code: 'BIZSIM_EGRESS_FAIL_CLOSED',
+        },
       };
     }
     if (decision) {
@@ -250,6 +255,7 @@ export function apply(ctx, config = {}) {
         sessionId,
         run: runDir,
         tool: typeof exec?.name === 'string' ? exec.name : null,
+        code: decision.info?.code ?? null,
         reason: typeof decision.reason === 'string' ? decision.reason : null,
       });
     }

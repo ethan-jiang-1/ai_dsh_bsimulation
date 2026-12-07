@@ -123,23 +123,36 @@ export function redactLogValue(value, depth = 0, seen = new WeakSet()) {
   return out;
 }
 
-/** Emit one structured record through Cordis `ctx.logger` (fail-soft). */
+function publishInspectorMirror(ctx, topic, level, safe) {
+  try {
+    const inspector = typeof ctx?.get === 'function' ? ctx.get('inspector') : null;
+    if (typeof inspector?.publish !== 'function') return;
+    const body = safe && typeof safe === 'object' && !Array.isArray(safe) ? safe : { payload: safe ?? null };
+    inspector.publish(topic, JSON.parse(JSON.stringify({ level, ...body })));
+  } catch {
+    /* optional inspector mirroring is best-effort and must never break host boot or turns */
+  }
+}
+
+/** Emit one structured record through Cordis `ctx.logger` (fail-soft) and optional inspector. */
 export function emitHostTrace(ctx, topic, level, payload) {
   const safe = redactLogValue(payload);
   try {
+    let logged = false;
     if (typeof ctx?.logger === 'function') {
       const scoped = ctx.logger(topic);
       if (typeof scoped?.[level] === 'function') {
         scoped[level](safe);
-        return;
+        logged = true;
       }
     }
-    if (typeof ctx?.logger?.[level] === 'function') {
+    if (!logged && typeof ctx?.logger?.[level] === 'function') {
       ctx.logger[level](`${topic} ${JSON.stringify(safe)}`);
     }
   } catch {
     /* logging is best-effort and must never break host boot or turns */
   }
+  publishInspectorMirror(ctx, topic, level, safe);
 }
 
 /** Resolve the isolated log directory without ever falling back to `~/.dsh`. */
@@ -320,6 +333,11 @@ function touchesTmp(targetPath, command) {
   return false;
 }
 
+function errorCodeOf(result) {
+  const code = result?.error?.info?.code ?? result?.error?.code;
+  return typeof code === 'string' && code.trim() !== '' ? code.trim() : null;
+}
+
 /**
  * Pure detector of runtime BizSim smells from one finalized `tools/result` observation.
  * @param {any} exec
@@ -331,6 +349,7 @@ export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPres
   const args = exec?.arguments;
   const targetPath = argPathOf(args);
   const command = argCommandOf(args);
+  /** @type {Array<{ smell: string, level: string, detail: any, runDir?: string | null, errorCode?: string }>} */
   const smells = [];
   const isLeadOrUnknown = !agentPreset || agentPreset === 'lead';
 
@@ -352,7 +371,14 @@ export function detectRuntimeToolSmells(exec, result, { runDir = null, agentPres
     smells.push({ smell: 'tmp-out-of-workspace', level: 'warn', detail: targetPath || command });
   }
   if (result?.isError === true) {
-    smells.push({ smell: 'tool-error', level: 'warn', detail: errorMessageOf(result), runDir });
+    const errorCode = errorCodeOf(result);
+    smells.push({
+      smell: 'tool-error',
+      level: 'warn',
+      detail: errorMessageOf(result),
+      runDir,
+      ...(errorCode ? { errorCode } : {}),
+    });
   } else if (SHELL_TOOLS.has(tool)) {
     const shellFailure = detectShellExitFailure(result);
     if (shellFailure) {
@@ -399,6 +425,7 @@ export function installRuntimeToolObserver(ctx, resolveRun) {
         sessionId,
         preset: agentPreset,
         run,
+        ...(item.errorCode ? { errorCode: item.errorCode } : {}),
         detail: item.detail,
       });
     }

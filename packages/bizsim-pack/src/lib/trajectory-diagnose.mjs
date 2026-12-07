@@ -220,6 +220,11 @@ function applySessionMetaEvent(meta, catalogChildren, type, event, data) {
   }
 }
 
+function extractToolErrorCode(data) {
+  const code = data?.error?.code ?? data?.error?.info?.code;
+  return typeof code === 'string' && code.trim() !== '' ? code.trim() : null;
+}
+
 function applyToolEvent(acc, type, event, data, time) {
   if (type === 'tool/call') {
     acc.toolCalls += 1;
@@ -227,7 +232,7 @@ function applyToolEvent(acc, type, event, data, time) {
     const name = String(data.name ?? data.message?.name ?? '');
     const args = parseToolArgs(data.arguments ?? data.input ?? data.message?.arguments ?? data.message?.input);
     acc.toolCounts[name] = (acc.toolCounts[name] ?? 0) + 1;
-    const callRecord = { callId, name, args, time, isError: false, resultText: '' };
+    const callRecord = { callId, name, args, time, isError: false, resultText: '', errorCode: null };
     acc.pendingCalls.set(callId, callRecord);
     acc.calls.push(callRecord);
     return;
@@ -237,12 +242,15 @@ function applyToolEvent(acc, type, event, data, time) {
   const callId = typeof src.callId === 'string' ? src.callId : (typeof data.callId === 'string' ? data.callId : null);
   const isErr = msg.isError === true || data.isError === true;
   const resultText = extractText(msg.content ?? data.content);
+  const errorCode = extractToolErrorCode(data);
   if (isErr) acc.toolErrors += 1;
+  if (errorCode) acc.errorCodes[errorCode] = (acc.errorCodes[errorCode] ?? 0) + 1;
   if (callId && acc.pendingCalls.has(callId)) {
     const rec = acc.pendingCalls.get(callId);
     acc.pendingCalls.delete(callId);
     rec.isError = isErr;
     rec.resultText = resultText;
+    rec.errorCode = errorCode;
     if (rec.time !== null && time !== null) acc.toolMs += Math.max(0, time - rec.time);
   }
 }
@@ -288,6 +296,7 @@ function analyzeSession(events, fallbackId = 'unknown') {
   const acc = {
     usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
     toolCounts: {},
+    errorCodes: {},
     pendingCalls: new Map(),
     calls: [],
     firstTime: null,
@@ -340,6 +349,7 @@ function analyzeSession(events, fallbackId = 'unknown') {
     usage: acc.usage,
     toolsExposed: [...toolsExposed].sort(),
     toolCounts: acc.toolCounts,
+    errorCodes: acc.errorCodes,
     catalogChildren,
     calls: acc.calls,
   };
@@ -370,6 +380,25 @@ function sumTotals(sessions) {
     addUsage(totals.usage, s.usage);
   }
   return totals;
+}
+
+function recordErrorCodeSmells(session, call, targetPath, fsNotObservedPaths, smells) {
+  if (call.isError && (call.errorCode === 'FS_NOT_OBSERVED' || /FS_NOT_OBSERVED/.test(call.resultText)) && targetPath) {
+    fsNotObservedPaths.add(targetPath);
+  } else if (!call.isError && WRITE_TOOLS.has(call.name) && targetPath && fsNotObservedPaths.has(targetPath)) {
+    fsNotObservedPaths.delete(targetPath);
+    smells.push({ kind: 'fs-not-observed-rewrite', sessionId: session.sessionId, role: session.role, detail: targetPath });
+  }
+  if (call.isError && typeof call.errorCode === 'string' && call.errorCode.startsWith('BIZSIM_')) {
+    smells.push({
+      kind: 'policy-deny',
+      sessionId: session.sessionId,
+      role: session.role,
+      tool: call.name,
+      errorCode: call.errorCode,
+      detail: call.resultText.slice(0, 220),
+    });
+  }
 }
 
 function detectSessionSmells(session, smells, fishing = {}) {
@@ -405,12 +434,7 @@ function detectSessionSmells(session, smells, fishing = {}) {
     if (touchesTmp(targetPath, command) && (WRITE_TOOLS.has(call.name) || call.name === 'bash')) {
       smells.push({ kind: 'tmp-out-of-workspace', sessionId: session.sessionId, role: session.role, detail: targetPath || command });
     }
-    if (call.isError && /FS_NOT_OBSERVED/.test(call.resultText) && targetPath) {
-      fsNotObservedPaths.add(targetPath);
-    } else if (!call.isError && WRITE_TOOLS.has(call.name) && targetPath && fsNotObservedPaths.has(targetPath)) {
-      fsNotObservedPaths.delete(targetPath);
-      smells.push({ kind: 'fs-not-observed-rewrite', sessionId: session.sessionId, role: session.role, detail: targetPath });
-    }
+    recordErrorCodeSmells(session, call, targetPath, fsNotObservedPaths, smells);
   }
   if (sleepCount > 0) {
     smells.push({
@@ -640,6 +664,7 @@ function summarizeSession(session) {
     usage: session.usage,
     toolsExposed: session.toolsExposed,
     toolCounts: session.toolCounts,
+    errorCodes: session.errorCodes ?? {},
   };
 }
 

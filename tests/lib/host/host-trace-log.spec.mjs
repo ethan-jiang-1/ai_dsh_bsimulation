@@ -489,3 +489,96 @@ test('detectRuntimeToolSmells flags host-home searches and spares the pack\'s ow
   );
   assert.ok(packImplRead.some((item) => item.smell === 'source-tree-fishing'), 'reading the pack implementation source stays fishing');
 });
+
+test('emitHostTrace fail-soft mirrors redacted payloads to optional inspector.publish and installRuntimeToolObserver attaches errorCode', () => {
+  const published = [];
+  const flatLogs = [];
+  const ctxWithInspector = {
+    logger: Object.assign(() => ({}), {
+      warn: (msg) => flatLogs.push(['warn', msg]),
+      info: (msg) => flatLogs.push(['info', msg]),
+    }),
+    get(name) {
+      if (name === 'inspector') {
+        return { publish: (topic, payload) => published.push({ topic, payload }) };
+      }
+      return null;
+    },
+  };
+
+  emitHostTrace(ctxWithInspector, 'bizsim:egress', 'warn', {
+    kind: 'egress.deny',
+    token: 'sk-1234567890abcdef',
+    extraUndefined: undefined,
+    code: 'BIZSIM_WEB_SEARCH_DENIED',
+  });
+  emitHostTrace(ctxWithInspector, 'bizsim:raw', 'info', 'plain-message');
+
+  assert.equal(flatLogs.length, 2, 'flat logger path must run when scoped logger omits level');
+  assert.equal(published.length, 2);
+  assert.equal(published[0].topic, 'bizsim:egress');
+  assert.equal(published[0].payload.level, 'warn');
+  assert.equal(published[0].payload.token, '[REDACTED]');
+  assert.equal(published[0].payload.code, 'BIZSIM_WEB_SEARCH_DENIED');
+  assert.equal('extraUndefined' in published[0].payload, false, 'inspector payload must be strict JSON');
+  assert.deepEqual(published[1], { topic: 'bizsim:raw', payload: { level: 'info', payload: 'plain-message' } });
+
+  // Throwing logger + throwing inspector must stay fail-soft, while inspector still receives events when logger throws.
+  let throwMirrorCalled = 0;
+  const ctxThrowingLogger = {
+    logger: {
+      warn() { throw new Error('logger boom'); },
+    },
+    get(name) {
+      if (name === 'inspector') {
+        return {
+          publish() {
+            throwMirrorCalled += 1;
+            throw new Error('inspector boom');
+          },
+        };
+      }
+      return null;
+    },
+  };
+  assert.doesNotThrow(() => emitHostTrace(ctxThrowingLogger, 'bizsim:hitl', 'warn', { ok: true }));
+  assert.equal(throwMirrorCalled, 1);
+
+  // Absent inspector is silent
+  assert.doesNotThrow(() => emitHostTrace({ logger: makeCordisLogger(), get: () => null }, 'bizsim:host', 'info', { ok: true }));
+
+  // errorCode propagation in detectRuntimeToolSmells + installRuntimeToolObserver
+  const directCode = detectRuntimeToolSmells(
+    { name: 'read', arguments: { file_path: 'state.json' } },
+    { isError: true, error: { code: 'FS_NOT_OBSERVED', message: 'must read first' }, content: [] },
+    { runDir: '/work/proj/runs/case-demo', agentPreset: 'lead' },
+  );
+  assert.equal(directCode.find((s) => s.smell === 'tool-error')?.errorCode, 'FS_NOT_OBSERVED');
+
+  const noCode = detectRuntimeToolSmells(
+    { name: 'read', arguments: { file_path: 'state.json' } },
+    { isError: true, content: [{ type: 'text', text: 'generic fail' }] },
+    { runDir: '/work/proj/runs/case-demo', agentPreset: 'lead' },
+  );
+  assert.equal('errorCode' in noCode.find((s) => s.smell === 'tool-error'), false);
+
+  const handlers = {};
+  const observerPublished = [];
+  installRuntimeToolObserver({
+    logger: makeCordisLogger(),
+    get: (name) => (name === 'inspector'
+      ? { publish: (topic, payload) => observerPublished.push({ topic, payload }) }
+      : null),
+    on(event, fn) {
+      handlers[event] = fn;
+      return () => {};
+    },
+  }, () => '/work/proj/runs/case-demo');
+
+  handlers['tools/result'](
+    { name: 'web_fetch', arguments: { url: 'https://example.test/x' }, agent: { session: { header: { id: 's-1', agentPreset: 'lead' } } } },
+    { isError: true, error: { message: 'denied', info: { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_URL_NOT_APPROVED' } } },
+  );
+  assert.equal(observerPublished.at(-1)?.topic, 'bizsim:runtime');
+  assert.equal(observerPublished.at(-1)?.payload?.errorCode, 'BIZSIM_WEB_URL_NOT_APPROVED');
+});

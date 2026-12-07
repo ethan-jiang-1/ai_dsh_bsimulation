@@ -8,6 +8,17 @@ import { expandHome } from '../lib/setup-record.mjs';
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
 
+function denyPolicy(code, reason) {
+  return {
+    kind: 'deny',
+    reason,
+    info: {
+      name: 'BizSimPolicyError',
+      code,
+    },
+  };
+}
+
 /**
  * The v2+ public-research guard.
  *
@@ -84,17 +95,17 @@ export function shellEgressDecision(runDir, toolName, args = {}, options = {}) {
       ? canonicalPath(path.resolve(baseCwd, expandHome(args.workdir)))
       : null;
     if (!resolvedWorkdir || resolvedWorkdir !== canonicalPath(runDir)) {
-      return { kind: 'deny', reason: `shell access denied: ${label}; shell workdir escapes run directory` };
+      return denyPolicy('BIZSIM_SHELL_WORKDIR_ESCAPE', `shell access denied: ${label}; shell workdir escapes run directory`);
     }
   } else if (hasCwd && canonicalPath(options.cwd) !== canonicalPath(runDir)) {
-    return { kind: 'deny', reason: `shell access denied: ${label}; session working directory is outside run directory` };
+    return denyPolicy('BIZSIM_SHELL_CWD_OUTSIDE_RUN', `shell access denied: ${label}; session working directory is outside run directory`);
   }
   const command = typeof args?.command === 'string' ? args.command.trim() : '';
   if (SHELL_CHAIN.test(command)) {
-    return { kind: 'deny', reason: `shell access denied: ${label}; shell chaining or substitution is not allowed` };
+    return denyPolicy('BIZSIM_SHELL_CHAIN_DENIED', `shell access denied: ${label}; shell chaining or substitution is not allowed`);
   }
   if (command !== '' && isAllowedShellCli(runDir, command)) return null;
-  return { kind: 'deny', reason: `shell access denied: ${label}; only the case CLI (./bin/bsim) may run` };
+  return denyPolicy('BIZSIM_SHELL_NON_CLI_DENIED', `shell access denied: ${label}; only the case CLI (./bin/bsim) may run`);
 }
 
 /**
@@ -109,17 +120,17 @@ export function askTimeoutDecision(toolName, args = {}) {
   if (toolName !== 'ask_user_question') return null;
   const timeout = args?.timeout;
   if (timeout !== -1 && timeout !== '-1') return null;
-  return {
-    kind: 'deny',
-    reason: "ask_user_question timeout -1 is refused: an unbounded ask parks the turn and strands the queued answer; call it without timeout so the preset's 600s timed budget returns pending",
-  };
+  return denyPolicy(
+    'BIZSIM_ASK_UNBOUNDED_DENY',
+    "ask_user_question timeout -1 is refused: an unbounded ask parks the turn and strands the queued answer; call it without timeout so the preset's 600s timed budget returns pending",
+  );
 }
 
 const PROTECTED_WRITE_FILES = [
-  { rel: 'human/ANSWERS.json', reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents' },
-  { rel: 'bin/bsim', reason: 'CLI wrapper write denied: bin/bsim is pack-owned and cannot be written by agents' },
-  { rel: 'bin/bsim.mjs', reason: 'CLI wrapper write denied: bin/bsim.mjs is pack-owned and cannot be written by agents' },
-  { rel: 'bin/bsim.cmd', reason: 'CLI wrapper write denied: bin/bsim.cmd is pack-owned and cannot be written by agents' },
+  { rel: 'human/ANSWERS.json', code: 'BIZSIM_HITL_WRITE_DENIED', reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be written by agents' },
+  { rel: 'bin/bsim', code: 'BIZSIM_CLI_WRAPPER_WRITE_DENIED', reason: 'CLI wrapper write denied: bin/bsim is pack-owned and cannot be written by agents' },
+  { rel: 'bin/bsim.mjs', code: 'BIZSIM_CLI_WRAPPER_WRITE_DENIED', reason: 'CLI wrapper write denied: bin/bsim.mjs is pack-owned and cannot be written by agents' },
+  { rel: 'bin/bsim.cmd', code: 'BIZSIM_CLI_WRAPPER_WRITE_DENIED', reason: 'CLI wrapper write denied: bin/bsim.cmd is pack-owned and cannot be written by agents' },
 ];
 const READ_ONLY_SHELL_RE = /^\s*(?:cat|head|tail|less|more|grep|rg|wc|ls|stat|file)\b[^\u0000-\u0008\u000a-\u001f\u007f;&|`$<>]*$/;
 const BIN_BSIM_MUTATION_RE = /(?:(?:>>?|<<)\s*["']?[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:tee|cp|mv|rm|ln|install|dd|truncate|chmod|chown|Set-Content|Add-Content|Out-File|New-Item|Move-Item|Copy-Item|Remove-Item|Clear-Content)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bsed\s+(?:-[a-zA-Z]*i|--in-place)\b[^\n;&|`]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\b(?:python\d*|perl|ruby|php)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b|\bnode\s+(?:[^\n]*\s)?(?:-e|--eval|-p|--print|--input-type)\b[^\n]*?\bbin\/bsim(?:\.mjs|\.cmd)?\b)/i;
@@ -144,7 +155,7 @@ export function answersWriteDecision(runDir, toolName, args = {}, options = {}) 
       const resolvedTarget = canonicalPath(path.resolve(baseDir, expandHome(target))).toLowerCase();
       for (const item of PROTECTED_WRITE_FILES) {
         if (resolvedTarget === canonicalPath(path.join(runDir, item.rel)).toLowerCase()) {
-          return { kind: 'deny', reason: item.reason };
+          return denyPolicy(item.code, item.reason);
         }
       }
     }
@@ -153,16 +164,16 @@ export function answersWriteDecision(runDir, toolName, args = {}, options = {}) 
     const rawCommand = argCommandOf(args);
     const normalized = normalizeShellCommand(rawCommand);
     if (/\banswers\.json\b/i.test(normalized) && !READ_ONLY_SHELL_RE.test(rawCommand)) {
-      return {
-        kind: 'deny',
-        reason: 'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
-      };
+      return denyPolicy(
+        'BIZSIM_HITL_SHELL_WRITE_DENIED',
+        'HITL write denied: human/ANSWERS.json is human-owned and cannot be modified by shell tools',
+      );
     }
     if (BIN_BSIM_MUTATION_RE.test(normalized)) {
-      return {
-        kind: 'deny',
-        reason: 'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
-      };
+      return denyPolicy(
+        'BIZSIM_CLI_WRAPPER_SHELL_WRITE_DENIED',
+        'CLI wrapper write denied: bin/bsim* is pack-owned and cannot be modified by shell tools',
+      );
     }
   }
   return null;
@@ -174,60 +185,81 @@ export function webEgressDecision(runDir, toolName, args = {}) {
 
   const ledgerRes = readJsonObject(runDir, 'basis/sources.json');
   if (ledgerRes.status === 'escaped' || ledgerRes.status === 'corrupt') {
-    return { kind: 'deny', reason: `web access denied: the source ledger is unreadable (${ledgerRes.error?.message ?? ledgerRes.status})` };
+    return denyPolicy(
+      'BIZSIM_WEB_LEDGER_UNREADABLE',
+      `web access denied: the source ledger is unreadable (${ledgerRes.error?.message ?? ledgerRes.status})`,
+    );
   }
   const ledgerSources = ledgerRes.ok && Array.isArray(ledgerRes.value?.sources) ? ledgerRes.value.sources : null;
   const blocked = ledgerSources?.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret');
   if (blocked) {
-    return {
-      kind: 'deny',
-      reason: `web access denied: ${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}; remove/exclude it or start a new run`,
-    };
+    return denyPolicy(
+      'BIZSIM_WEB_SENSITIVE_SOURCE',
+      `web access denied: ${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}; remove/exclude it or start a new run`,
+    );
   }
 
   const stateRes = readJsonObject(runDir, 'state.json');
   if (stateRes.status === 'escaped' || stateRes.status === 'corrupt') {
-    return { kind: 'deny', reason: `web access denied: state.json is ${stateRes.status}` };
+    return denyPolicy('BIZSIM_WEB_STATE_UNREADABLE', `web access denied: state.json is ${stateRes.status}`);
   }
   if (!stateRes.ok) return null;
   const state = stateRes.value;
   if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) return null;
 
   if (!ledgerRes.ok) {
-    return { kind: 'deny', reason: `web access denied: the v2+ source ledger is unreadable (${ledgerRes.error.message})` };
+    return denyPolicy(
+      'BIZSIM_WEB_V2_LEDGER_UNREADABLE',
+      `web access denied: the v2+ source ledger is unreadable (${ledgerRes.error.message})`,
+    );
   }
   if (!ledgerSources) {
-    return { kind: 'deny', reason: 'web access denied: the v2+ source ledger has no sources array' };
+    return denyPolicy('BIZSIM_WEB_V2_LEDGER_INVALID', 'web access denied: the v2+ source ledger has no sources array');
   }
   if (toolName === 'web_search') {
-    return { kind: 'deny', reason: 'web access denied: governed research v1 is fetch-only; add exact URLs to research/plan.json' };
+    return denyPolicy(
+      'BIZSIM_WEB_SEARCH_DENIED',
+      'web access denied: governed research v1 is fetch-only; add exact URLs to research/plan.json',
+    );
   }
   if (FROZEN_PHASES.includes(state.phase)) {
-    return { kind: 'deny', reason: `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1` };
+    return denyPolicy(
+      'BIZSIM_WEB_PHASE_FROZEN',
+      `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1`,
+    );
   }
 
   const planRes = readJsonObject(runDir, 'research/plan.json');
   if (!planRes.ok) {
     if (planRes.status === 'absent') {
-      return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
+      return denyPolicy(
+        'BIZSIM_WEB_PLAN_ABSENT',
+        'web access denied: no approved research plan; run bsim research plan|approve first',
+      );
     }
-    return { kind: 'deny', reason: `web access denied: research plan is unreadable (${planRes.error.message})` };
+    return denyPolicy(
+      'BIZSIM_WEB_PLAN_UNREADABLE',
+      `web access denied: research plan is unreadable (${planRes.error.message})`,
+    );
   }
   const plan = planRes.value;
   if (plan.status !== 'approved') {
-    return { kind: 'deny', reason: `web access denied: research plan is ${plan.status ?? 'unapproved'}, not approved` };
+    return denyPolicy(
+      'BIZSIM_WEB_PLAN_UNAPPROVED',
+      `web access denied: research plan is ${plan.status ?? 'unapproved'}, not approved`,
+    );
   }
   const url = typeof args?.url === 'string' ? args.url : null;
-  if (!url) return { kind: 'deny', reason: 'web access denied: web_fetch has no URL' };
+  if (!url) return denyPolicy('BIZSIM_WEB_URL_MISSING', 'web access denied: web_fetch has no URL');
   if (!Array.isArray(plan.urls)) {
-    return { kind: 'deny', reason: 'web access denied: research plan urls must be an array' };
+    return denyPolicy('BIZSIM_WEB_PLAN_URLS_INVALID', 'web access denied: research plan urls must be an array');
   }
   if (plan.urls.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
-    return { kind: 'deny', reason: 'web access denied: research plan urls must contain objects' };
+    return denyPolicy('BIZSIM_WEB_PLAN_ENTRY_INVALID', 'web access denied: research plan urls must contain objects');
   }
   const allowed = plan.urls.some((entry) => entry.url === url);
   if (!allowed) {
-    return { kind: 'deny', reason: `web access denied: ${url} is not in the approved research plan` };
+    return denyPolicy('BIZSIM_WEB_URL_NOT_APPROVED', `web access denied: ${url} is not in the approved research plan`);
   }
   return null;
 }

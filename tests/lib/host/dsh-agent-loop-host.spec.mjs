@@ -13,6 +13,7 @@ import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/s
 import * as bizsimHost from '../../../packages/bizsim-pack/src/index.js';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 /**
@@ -590,3 +591,139 @@ for (const order of ['host-first', 'loop-first']) {
     }
   });
 }
+
+test('dsh-tool-testkit executeToolFixture: PreToolDecision.info flows into result.error.info, host trace code, runtime smell, and v4 tool/result error.code', async () => {
+  const { tmp, logDir, runDir } = makeRun({ restricted: true });
+  const sessionsRoot = path.join(tmp, 'sessions');
+  const ctx = new Context();
+  try {
+    await testkit.mountAgentLoopTestDependencies(ctx, { workingDirectory: true });
+    await ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot });
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'web_search',
+      description: 'Denied web search',
+      parameters: { queries: { type: 'array', items: { type: 'string' } } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }]; },
+    }));
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'ask_user_question',
+      description: 'Ask user fixture',
+      parameters: { timeout: { type: 'number' } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }]; },
+    }));
+    ctx.tools.register(toolTestkit.defineContentToolFixture({
+      name: 'bash',
+      description: 'Bash fixture',
+      parameters: { command: { type: 'string' } },
+      async execute() { return [{ type: 'text', text: 'unreachable' }]; },
+    }));
+
+    const { adapter } = makeScriptedAdapter([
+      { toolCall: { id: 'tc-loop-code', name: 'web_search', args: { queries: ['blocked'] } } },
+      { text: 'ok' },
+    ]);
+    ctx.llm.registerAdapter(['mock'], adapter);
+
+    const fiber = ctx.plugin(bizsimHost, {
+      hostLog: { logDir },
+      credentials: { enabled: false },
+      defaultWorkspace: { enabled: false },
+    });
+    await fiber.await();
+
+    const harness = await testkit.mountAgentLoopTestHarness(ctx);
+    const sid = sessionMod.SessionId('session-loop-errcode');
+    const agent = await harness.create(sid, { provider: 'mock', model: 'test-model' }, { cwd: runDir });
+    const signal = new AbortController().signal;
+
+    const webDenied = await toolTestkit.executeToolFixture(ctx, {
+      callId: 'tc-web-1',
+      name: 'web_search',
+      arguments: { queries: ['market'] },
+      agent,
+      signal,
+    });
+    assert.equal(webDenied.isError, true);
+    assert.deepEqual(webDenied.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_WEB_SENSITIVE_SOURCE',
+    });
+
+    const askDenied = await toolTestkit.executeToolFixture(ctx, {
+      callId: 'tc-ask-1',
+      name: 'ask_user_question',
+      arguments: { timeout: -1 },
+      agent,
+      signal,
+    });
+    assert.equal(askDenied.isError, true);
+    assert.deepEqual(askDenied.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_ASK_UNBOUNDED_DENY',
+    });
+
+    const origRead = fs.readFileSync;
+    fs.readFileSync = (target, ...rest) => {
+      if (String(target).endsWith('bin/bsim.mjs')) throw Object.assign(new Error('EIO-boom'), { code: 'EIO' });
+      return origRead(target, ...rest);
+    };
+    let failClosed;
+    try {
+      failClosed = await toolTestkit.executeToolFixture(ctx, {
+        callId: 'tc-fail-1',
+        name: 'bash',
+        arguments: { command: 'node ./bin/bsim.mjs status .' },
+        agent,
+        signal,
+      });
+    } finally {
+      fs.readFileSync = origRead;
+    }
+    assert.equal(failClosed.isError, true);
+    assert.deepEqual(failClosed.error?.info, {
+      name: 'BizSimPolicyError',
+      code: 'BIZSIM_EGRESS_FAIL_CLOSED',
+    });
+
+    const hostLogs = readHostLogs(logDir);
+    assert.ok(
+      hostLogs.some((e) => e.name === 'bizsim:egress' && e.data?.code === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'bizsim:egress trace must carry structured code',
+    );
+    assert.ok(
+      hostLogs.some((e) => e.name === 'bizsim:hitl' && e.data?.kind === 'ask.unbounded.deny' && e.data?.code === 'BIZSIM_ASK_UNBOUNDED_DENY'),
+      'bizsim:hitl trace must carry structured code',
+    );
+    assert.ok(
+      hostLogs.some((e) => e.name === 'bizsim:runtime' && e.data?.smell === 'tool-error' && e.data?.errorCode === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'bizsim:runtime tool-error smell must preserve errorCode',
+    );
+
+    // Full AgentLoop round-trip persisting Session v4 tool/result data.error.code
+    await loaderSmoke.runFixtureTurn(ctx, { task: 'Trigger structured deny inside AgentLoop' });
+    await ctx.fiber.dispose();
+
+    const verify = new Context();
+    await verify.plugin(JsonlSessionPersistence, { root: sessionsRoot });
+    const reader = await verify.sessionPersistence.open(sid, 'read');
+    const { events } = await reader.read();
+    await reader.close();
+    await verify.fiber.dispose();
+
+    const toolResult = events.find((e) => e.type === 'tool/result');
+    assert.equal(toolResult?.data?.error?.code, 'BIZSIM_WEB_SENSITIVE_SOURCE');
+    assert.equal(toolResult?.data?.error?.name, 'BizSimPolicyError');
+    mutateState(runDir, (draft) => {
+      draft.session_id = sid;
+    });
+    const report = diagnoseRun(runDir, { home: tmp });
+    assert.equal(report.sessions[0]?.errorCodes?.BIZSIM_WEB_SENSITIVE_SOURCE, 1);
+    assert.ok(
+      report.smells.some((s) => s.kind === 'policy-deny' && s.errorCode === 'BIZSIM_WEB_SENSITIVE_SOURCE'),
+      'diagnoseRun must attribute persisted BIZSIM_* tool/result error.code as policy-deny',
+    );
+  } finally {
+    await ctx.fiber.dispose().catch(() => {});
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -679,7 +679,7 @@
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",
-      "tests": 17
+      "tests": 18
     },
     "tests/hitl/hitl.spec.mjs": {
       "lane": "spec",
@@ -819,7 +819,7 @@
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/evidence/trajectory-interrupted.spec.mjs": {
       "lane": "spec",
@@ -891,7 +891,7 @@
     },
     "tests/lib/host/dsh-agent-loop-host.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/host/host-apply.spec.mjs": {
       "lane": "spec",
@@ -923,7 +923,7 @@
     },
     "tests/lib/host/host-trace-log.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",

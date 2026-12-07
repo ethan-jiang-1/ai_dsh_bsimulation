@@ -490,3 +490,62 @@ test('cold descriptorless subagent sessions (both v4 catalog without descriptor 
     fs.rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('diagnoseRun extracts DSH v4 error.code & error.info.code, triggers FS_NOT_OBSERVED via code, and emits policy-deny smells', () => {
+  const t = (sec) => Date.parse('2026-12-07T09:00:00.000Z') + sec * 1000;
+  const sessionEvents = [
+    { type: 'session', id: 'session-err-code', formatVersion: 4, createdAt: t(0), cwd: '/tmp/ws', agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+    { type: 'turn/start', seq: 1, time: t(1), data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: t(2), data: { turn: 1, step: 1, callId: 'c1', name: 'edit', arguments: JSON.stringify({ path: 'work/notes.md' }) } },
+    {
+      type: 'tool/result',
+      seq: 3,
+      time: t(3),
+      data: {
+        turn: 1,
+        step: 1,
+        error: { name: 'FsNotObservedError', code: 'FS_NOT_OBSERVED' },
+        message: { source: { callId: 'c1' }, isError: true, content: [{ type: 'text', text: 'file changed before read' }] },
+      },
+    },
+    { type: 'tool/call', seq: 4, time: t(4), data: { turn: 1, step: 2, callId: 'c2', name: 'write', arguments: JSON.stringify({ path: 'work/notes.md' }) } },
+    { type: 'tool/result', seq: 5, time: t(5), data: { turn: 1, step: 2, message: { source: { callId: 'c2' }, isError: false, content: [{ type: 'text', text: 'ok' }] } } },
+    { type: 'tool/call', seq: 6, time: t(6), data: { turn: 1, step: 3, callId: 'c3', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://example.test/c' }) } },
+    {
+      type: 'tool/result',
+      seq: 7,
+      time: t(7),
+      data: {
+        turn: 1,
+        step: 3,
+        error: { info: { name: 'BizSimPolicyError', code: 'BIZSIM_WEB_URL_NOT_APPROVED' } },
+        message: { source: { callId: 'c3' }, isError: true, content: [{ type: 'text', text: 'Error: web access denied' }] },
+      },
+    },
+    { type: 'turn/end', seq: 8, time: t(8), data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+
+  const home = makeTempDir('bizsim-errcode-home-');
+  const workspace = makeTempDir('bizsim-errcode-ws-');
+  const runDir = path.join(workspace, 'runs', 'case-errcode');
+  try {
+    fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'state.json'), JSON.stringify({
+      ...newState({ runId: 'case-errcode', runType: 'quick_review', bpSha256: 'd'.repeat(64) }),
+      phase: 'basis',
+      session_id: 'session-err-code',
+    }));
+    writeJsonl(path.join(home, 'sessions', '--err-ws--', 'session-err-code', 'session.v4.jsonl'), sessionEvents);
+
+    const report = diagnoseRun(runDir, { home });
+    assert.deepEqual(report.sessions[0].errorCodes, {
+      FS_NOT_OBSERVED: 1,
+      BIZSIM_WEB_URL_NOT_APPROVED: 1,
+    });
+    assert.ok(report.smells.some((s) => s.kind === 'fs-not-observed-rewrite' && s.detail === 'work/notes.md'));
+    assert.ok(report.smells.some((s) => s.kind === 'policy-deny' && s.errorCode === 'BIZSIM_WEB_URL_NOT_APPROVED'));
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});
