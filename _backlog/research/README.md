@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) | 作为 DSH 插件与智能体仓库，长代码与长文档究竟卡在哪个智能体/哪一层，应该如何组合使用 Matt skills 与本仓既有门禁进行治理？ | — | 泛化：[dsh-plugin-general-playbook.md](2026-12-07-agent-progressive-disclosure-and-modularity/dsh-plugin-general-playbook.md)、[skill-graduation-blueprint.md](2026-12-07-agent-progressive-disclosure-and-modularity/skill-graduation-blueprint.md)；本仓：[2026-12-07-bizsim-surface-audit.md](2026-12-07-agent-progressive-disclosure-and-modularity/2026-12-07-bizsim-surface-audit.md)、[bizsim-remediation-plan.md](2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) |
+| [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) | DSH 插件仓的长代码与长文档卡在哪个智能体/哪一层，如何合流 Matt skills、`vendor/dsh` 原生方法与本地门禁治理，并沉淀跨仓手册与 Skill？ | — | 泛化：[dsh-plugin-general-playbook.md](2026-12-07-agent-progressive-disclosure-and-modularity/dsh-plugin-general-playbook.md)、[skill-graduation-blueprint.md](2026-12-07-agent-progressive-disclosure-and-modularity/skill-graduation-blueprint.md)；本仓：[2026-12-07-bizsim-surface-audit.md](2026-12-07-agent-progressive-disclosure-and-modularity/2026-12-07-bizsim-surface-audit.md)、[bizsim-remediation-plan.md](2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
 
