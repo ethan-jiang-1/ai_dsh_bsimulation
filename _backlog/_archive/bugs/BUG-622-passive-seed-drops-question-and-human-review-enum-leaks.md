@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-cases-viewer-lifecycle-and-honesty
 fix: fix-cases-viewer-lifecycle-and-honesty
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-622-passive-seed-drops-question-and-human-review-enum-leaks RED then GREEN; archived with fix-cases-viewer-lifecycle-and-honesty
 ---
 
 # BUG-622: useCases passive seed omits run.question and raw human_review enum leaks into localized UI

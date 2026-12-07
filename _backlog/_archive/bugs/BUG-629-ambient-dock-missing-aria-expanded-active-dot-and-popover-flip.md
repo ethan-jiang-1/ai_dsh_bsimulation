@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-dock-geometry-and-a11y
 fix: fix-cockpit-022-dock-geometry-and-a11y
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-629-ambient-dock-missing-aria-expanded-active-dot-and-popover-flip RED then GREEN; archived with fix-cockpit-022-dock-geometry-and-a11y
 ---
 
 # BUG-629: CaseProgressDock omits aria-expanded and active step dot, SessionHeaderChip popover lacks left-edge flip, and usePopoverDismiss ignores host modals

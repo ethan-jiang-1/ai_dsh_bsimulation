@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: fix-cockpit-locale-and-settings-sync
 family: cockpit-022-locale-and-settings-sync
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-619-pace-quick-switch-clobbers-run-settings-on-cold-cache RED then GREEN; archived with fix-cockpit-locale-and-settings-sync
 ---
 
 # BUG-619: /pace command and SettingsEntry clobber saved evidence/output/locale when settings cache is cold

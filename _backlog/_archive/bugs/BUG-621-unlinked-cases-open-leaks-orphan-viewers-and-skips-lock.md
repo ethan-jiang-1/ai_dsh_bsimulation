@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-cases-viewer-lifecycle-and-honesty
 fix: fix-cases-viewer-lifecycle-and-honesty
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-621-unlinked-cases-open-leaks-orphan-viewers-and-skips-lock RED then GREEN; archived with fix-cases-viewer-lifecycle-and-honesty
 ---
 
 # BUG-621: Opening unlinked cases from Cases uses bind mode, leaking orphan blank viewers and skipping instant lock

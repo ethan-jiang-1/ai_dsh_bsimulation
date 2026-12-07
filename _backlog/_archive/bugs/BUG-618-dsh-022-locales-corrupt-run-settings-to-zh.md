@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 fix: fix-cockpit-locale-and-settings-sync
 family: cockpit-022-locale-and-settings-sync
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-618-dsh-022-locales-corrupt-run-settings-to-zh RED then GREEN; archived with fix-cockpit-locale-and-settings-sync
 ---
 
 # BUG-618: DSH 0.2.2 non-Chinese locales (ja/es/fr/de/ru/pt) overwrite _run-settings.json locale to zh

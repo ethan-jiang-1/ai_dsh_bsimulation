@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-dock-geometry-and-a11y
 fix: fix-cockpit-022-dock-geometry-and-a11y
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-628-dsh-022-input-dock-misaligned-at-390-and-1280 RED then GREEN; archived with fix-cockpit-022-dock-geometry-and-a11y
 ---
 
 # BUG-628: DSH 0.2.2 conversation.input.dock QuickstartDock and CaseProgressDock ignore composer dock inset and slam viewport edge

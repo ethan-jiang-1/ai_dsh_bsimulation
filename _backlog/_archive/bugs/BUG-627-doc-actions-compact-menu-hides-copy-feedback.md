@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-live-reactivity-and-feedback
 fix: fix-cockpit-live-reactivity-and-feedback
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-627-doc-actions-compact-menu-hides-copy-feedback RED then GREEN; archived with fix-cockpit-live-reactivity-and-feedback
 ---
 
 # BUG-627: CaseDocActions compact menu closes immediately on Copy One-Pager with zero success or failure feedback

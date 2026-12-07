@@ -1,9 +1,13 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-12-07
 severity: P1
 family: cockpit-022-live-reactivity-and-feedback
 fix: fix-cockpit-live-reactivity-and-feedback
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: backlog:prove-red BUG-625-process-and-studio-hooks-frozen-on-live-updates-and-null-crash RED then GREEN; archived with fix-cockpit-live-reactivity-and-feedback
 ---
 
 # BUG-625: useProcess and useStudio stay frozen during live run updates and ProcessTab crashes on missing checks or pev.findings
