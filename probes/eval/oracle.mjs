@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { captureWorkspaceSnapshot } from '../../vendor/dsh/packages/test-support/session-snapshot/lib/index.js';
-import { runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGates } from '../../packages/bizsim-pack/src/lib/check.ts';
 import { parseDocument, tableRows } from '../../packages/bizsim-pack/src/lib/document.ts';
 import { readJsonObject } from '../../packages/bizsim-pack/src/lib/read.ts';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.ts';

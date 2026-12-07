@@ -17,9 +17,9 @@ import {
   validateBrief,
   writeBrief,
 } from '../../../packages/bizsim-pack/src/lib/brief.ts';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
-import { FINAL_SECTIONS, V9_FINAL_SECTIONS, checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { FINAL_SECTIONS, V9_FINAL_SECTIONS, checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writePanel, writePevLane, writeScenarios } from '../../helpers/run.mjs';

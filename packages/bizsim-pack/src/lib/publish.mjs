@@ -2,7 +2,7 @@ import path from 'node:path';
 import { appendCheckLog } from './ledger.ts';
 import { finalFile, readJsonObject } from './read.ts';
 import { RULE } from './document.ts';
-import { assertAgentPack } from './gates/agent-pack.mjs';
+import { assertAgentPack } from './gates/agent-pack.ts';
 import { canonicalPath, insidePath } from './paths.ts';
 import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.ts';
 import { describeSessionLookup, findSessionEvent } from './session-log.ts';

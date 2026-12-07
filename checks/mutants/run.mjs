@@ -145,9 +145,9 @@ export const MUTANTS = [
   {
     id: 'M11',
     name: 'panel fence-blind report',
-    file: 'packages/bizsim-pack/src/lib/gates/panel.mjs',
-    from: `  const body = sectionBody(text, label);`,
-    to: `  const body = text.split('\\n').find((line) => line.trim().startsWith('##') && line.includes(label)) ?? null;`,
+    file: 'packages/bizsim-pack/src/lib/gates/panel.ts',
+    from: `  const body = sectionBody(text, label)`,
+    to: `  const body = text.split('\\n').find(line => line.trim().startsWith('##') && line.includes(label)) ?? null`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
@@ -387,7 +387,7 @@ export const MUTANTS = [
   {
     id: 'M39',
     name: 'assessment gate sourceLedger swallows corrupt or non-object sources.json',
-    file: 'packages/bizsim-pack/src/lib/gates/assessment.mjs',
+    file: 'packages/bizsim-pack/src/lib/gates/assessment.ts',
     from: `    if (result.status !== 'absent') {`,
     to: `    if (false) {`,
     suite: 'tests/lib/gates/sources.spec.mjs',

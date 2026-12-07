@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { freshRun, writeAssessment, writeBasis } from '../../helpers/run.mjs';

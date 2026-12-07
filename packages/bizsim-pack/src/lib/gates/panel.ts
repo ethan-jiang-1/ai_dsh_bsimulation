@@ -1,0 +1,267 @@
+import path from 'node:path'
+import { isPlaceholderText, labeledLines, parseDocument, unfencedText } from '../document.ts'
+import { sectionBody, sectionContentLines, topHeaderValue } from '../md.ts'
+import { caseFiles } from '../read.ts'
+import { readState } from '../state.ts'
+import { asText, errorMessageOf, isRecord } from '../value.ts'
+import type { GateCheckResult } from './read-state.ts'
+
+const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'] as const
+
+/**
+ * The one panel vocabulary: a seat's verdict is one of these five. The gate
+ * enforces it and the cockpit surfaces bucket on it; neither keeps its own copy.
+ */
+export const PANEL_VERDICTS = ['support', 'strong_support', 'conditional', 'oppose', 'strong_oppose'] as const
+
+/** Fields where content is the point; `kill_criteria` may honestly be empty. */
+const NON_EMPTY_ARRAYS = ['top_strengths', 'top_risks', 'must_answer', 'basis_refs'] as const
+const ARRAY_KEYS = [...NON_EMPTY_ARRAYS, 'kill_criteria'] as const
+
+/** A string with words, a finite number, or a container with content. */
+function hasContent(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim() !== ''
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.some(hasContent)
+  if (isRecord(value)) return Object.values(value).some(hasContent)
+  return false
+}
+
+function checkBrief(text: string, runId: string | null = null): string[] {
+  const errors: string[] = []
+  const doc = parseDocument(text)
+  const rows = labeledLines(doc)
+  const run = rows.find(row => row.label.toLowerCase() === 'run')
+  if (runId && run && run.value !== '' && run.value !== runId) {
+    errors.push(`brief.md: - Run is ${run.value}, not this run (${runId})`)
+  }
+  for (const row of rows) {
+    if (row.value === '') errors.push(`brief.md: unfilled field "${row.label}"`)
+  }
+  if (rows.length === 0) errors.push('brief.md: no labeled fields; copy the template and fill it')
+  const unfenced = unfencedText(doc)
+  if (!/B-\d+/.test(unfenced)) errors.push('brief.md: does not name a B-* Basis input')
+  if (!/S-\d+|\bbase\b|\bupside\b|\bdownside\b/i.test(unfenced)) {
+    errors.push('brief.md: does not name a scenario input')
+  }
+  return errors
+}
+
+/** The four chair sections required in `panel/PANEL.md`. */
+export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'] as const
+
+/** The content of one report: all real grammar section lines or a document-header key. */
+function reportContent(text: string, label: string): string | null {
+  const body = sectionBody(text, label)
+  if (body !== null) return sectionContentLines(text, label).join('\n')
+  return topHeaderValue(text, label)
+}
+
+const SPLIT_CONSENSUS = new RegExp([
+  '\\b(mixed|split|divided)\\b|分歧|分化|未达成一致|意见不一|保留意见|混合',
+  '|(?<!有条件|附条件)(?:支持|同意|通过|赞成)[\\s\\S]*(?:反对|否决|有条件|附条件)',
+  '|(?:反对|否决)[\\s\\S]*(?:支持|同意|通过|赞成|有条件|附条件)',
+  '|(?:有条件|附条件)[\\s\\S]*(?:反对|否决|(?<!有条件|附条件)(?:支持|同意|通过|赞成))',
+].join(''))
+const FALSE_UNANIMITY = new RegExp([
+  '(?<!\\b(?:not|no|never)\\s+)(?<!\\bnon-)\\b(?:unanimous(?:ly)?|full\\s+consensus|complete\\s+agreement|all\\s+(?:seats|panelists)\\s+agree)\\b',
+  '|\\b(?:no|without)\\s+(?:split|dissent|disagreement|division|objection)\\b',
+  '|无分歧|无异议|没有分歧|全票一致|一致通过|完全一致|共识一致',
+].join(''), 'i')
+const NO_DISSENT = /^(?:none|no dissent|n\/a|—|-|无|无分歧|无异议|暂无|没有分歧)$/i
+
+interface UnanimousRule {
+  readonly match: RegExp
+  readonly contradict: RegExp
+  readonly checkZhContradict?: boolean
+}
+
+const UNANIMOUS_AGREEMENT: Readonly<Record<string, UnanimousRule>> = {
+  support: {
+    match: /\bsupport\b|支持|赞成|通过|同意/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+  },
+  strong_support: {
+    match: /\b(?:strong[_\s-]?support|support)\b|强烈支持|强力支持|全力支持|支持|赞成|通过/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose|conditional)\b|(?<!不|无|无人|没有|非)(?:有条件|附条件|反对|否决|拒绝)|不支持/i,
+  },
+  conditional: {
+    match: /\bconditional\b|有条件|附条件|附加条件|条件性/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:oppose|strong_oppose)\b|一致反对|全票反对|一致否决|强烈反对/i,
+  },
+  oppose: {
+    match: /\boppose\b|反对|否决|拒绝|不通过|不支持|不建议进入/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+    checkZhContradict: true,
+  },
+  strong_oppose: {
+    match: /\b(?:strong[_\s-]?oppose|oppose)\b|强烈反对|坚决反对|反对|否决|拒绝|不通过/i,
+    contradict: /(?<!\b(?:not|no|never|without)\s+)\b(?:support|strong_support)\b/i,
+    checkZhContradict: true,
+  },
+}
+
+const ZH_CLAUSE_SPLIT = /[，,。；;：:（）()、.!！\n—]+|(?=(?:但|不过|然而|只是|唯独|却|而))/
+const ZH_CLAUSE_NEGATION = /(?:没有|无一|无人|绝无|并无|均无|均不|并不|并未|不再|不予|不作|不会|不能|不应|不可(?!否认)|无法|难以|未能|未见|未予|并非|绝非|不建议)/
+const ZH_IMMEDIATE_NEGATION = /(?:(?<!得)不|无|未|没|非)$/
+
+function hasUnnegatedChineseSupport(consensus: string): boolean {
+  const clauses = consensus.split(ZH_CLAUSE_SPLIT)
+  for (const clause of clauses) {
+    for (const match of clause.matchAll(/支持|赞成|通过|同意/g)) {
+      const prefix = clause.slice(0, match.index)
+      if (!ZH_CLAUSE_NEGATION.test(prefix) && !ZH_IMMEDIATE_NEGATION.test(prefix)) return true
+    }
+  }
+  return false
+}
+
+function matchesUnanimousVerdict(consensus: string, verdict: string): boolean {
+  const rule = UNANIMOUS_AGREEMENT[verdict]
+  if (rule) {
+    if (!rule.match.test(consensus) || rule.contradict.test(consensus)) return false
+    return rule.checkZhContradict ? !hasUnnegatedChineseSupport(consensus) : true
+  }
+  return new RegExp(`\\b${verdict.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)
+}
+
+function isSplitConsensus(consensus: string): boolean {
+  return !FALSE_UNANIMITY.test(consensus) && SPLIT_CONSENSUS.test(consensus)
+}
+
+function isNoDissent(dissent: string): boolean {
+  const lines = dissent.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+  if (lines.length === 0) return true
+  return lines.every((line) => {
+    const cleaned = line.replace(/^[-*•]\s+/, '').replace(/[.!。！]+$/g, '').trim()
+    return NO_DISSENT.test(cleaned)
+  })
+}
+
+/** The chair's consensus and dissent must agree with the verdict values (BUG-156, BUG-320, BUG-341, BUG-419, BUG-463, BUG-464). */
+function checkChairConsistency(text: string, verdicts: readonly unknown[], errors: string[]): void {
+  const values = [...new Set(verdicts.map(verdict => asText(verdict).trim().toLowerCase()).filter(Boolean))]
+  if (values.length === 0) return
+  const consensus = (reportContent(text, 'consensus') ?? '').toLowerCase()
+  const dissent = (reportContent(text, 'dissent') ?? '').trim().toLowerCase()
+  const buckets = [...new Set(values.map(v => panelVerdictClass(v)))]
+  if (buckets.length === 1 && buckets[0] !== 'other') {
+    const target = (values.length === 1 ? values[0] : buckets[0]) ?? ''
+    if (!matchesUnanimousVerdict(consensus, target)) {
+      errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${target})`)
+    }
+    return
+  }
+  if (!isSplitConsensus(consensus)) {
+    errors.push('PANEL consensus must indicate mixed/split (or Chinese 分歧) when the verdicts differ')
+  }
+  if (isNoDissent(dissent)) errors.push('PANEL dissent is none while the verdicts differ')
+}
+
+/**
+ * The bucket a surface renders for a panel verdict: the one place the five
+ * vocabulary values map onto three bars.
+ */
+export function panelVerdictClass(verdict: unknown): 'support' | 'conditional' | 'oppose' | 'other' {
+  const value = asText(verdict).trim()
+  if (value === 'support' || value === 'strong_support') return 'support'
+  if (value === 'conditional') return 'conditional'
+  if (value === 'oppose' || value === 'strong_oppose') return 'oppose'
+  return 'other'
+}
+
+/** The chair must report the four things the spec names, not just create the file. */
+function checkPanelReport(text: string): string[] {
+  const errors: string[] = []
+  for (const label of PANEL_REPORTS) {
+    const content = reportContent(text, label)
+    if (content === null) errors.push(`PANEL.md does not report ${label}`)
+    else if (content === '' || content.split('\n').every(isPlaceholderText)) {
+      errors.push(`PANEL.md ${label} is empty or a placeholder`)
+    }
+  }
+  return errors
+}
+
+function checkVerdict(file: string, verdict: Record<string, unknown>): string[] {
+  const errors: string[] = []
+  for (const key of VERDICT_KEYS) {
+    if (!(key in verdict)) errors.push(`${file} missing ${key}`)
+  }
+  if ('lens' in verdict && (typeof verdict.lens !== 'string' || verdict.lens.trim() === '')) {
+    errors.push(`${file}: lens is empty`)
+  }
+  if (typeof verdict.verdict !== 'string' || verdict.verdict.trim() === '') {
+    errors.push(`${file}: verdict is empty`)
+  } else if (!(PANEL_VERDICTS as readonly string[]).includes(verdict.verdict.trim())) {
+    errors.push(`${file}: verdict "${verdict.verdict}" is not ${PANEL_VERDICTS.join('|')}`)
+  }
+  if (typeof verdict.confidence !== 'number' || !Number.isFinite(verdict.confidence)) {
+    errors.push(`${file}: confidence is not a finite number`)
+  } else if (verdict.confidence < 1 || verdict.confidence > 5) {
+    errors.push(`${file}: confidence "${verdict.confidence}" must be between 1 and 5`)
+  }
+  for (const key of ARRAY_KEYS) {
+    if (key in verdict && !Array.isArray(verdict[key])) {
+      errors.push(`${file}: ${key} must be an array`)
+    }
+  }
+  for (const key of NON_EMPTY_ARRAYS) {
+    const field = verdict[key]
+    if (Array.isArray(field) && !field.some(hasContent)) {
+      errors.push(`${file}: ${key} has no content`)
+    }
+  }
+  if (Array.isArray(verdict.kill_criteria) && verdict.kill_criteria.length > 0 && !verdict.kill_criteria.some(hasContent)) {
+    errors.push(`${file}: kill_criteria has empty items`)
+  }
+  return errors
+}
+
+/** Validate `panel/RUBRIC.md`, `panel/brief.md`, `panel/PANEL.md`, and `panel/verdicts/*.json`. */
+export function checkPanel(runDir: string): GateCheckResult {
+  const files = caseFiles(runDir)
+  const errors: string[] = []
+  for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
+    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`)
+  }
+  let runId: string | null = null
+  try {
+    runId = readState(runDir).run_id
+  } catch {
+    runId = null
+  }
+  const briefPath = path.join(runDir, 'panel/brief.md')
+  if (files.exists(briefPath)) errors.push(...checkBrief(files.read(briefPath), runId))
+  const panelPath = path.join(runDir, 'panel/PANEL.md')
+  if (files.exists(panelPath)) errors.push(...checkPanelReport(files.read(panelPath)))
+  const dir = path.join(runDir, 'panel/verdicts')
+  if (!files.exists(dir)) {
+    errors.push('missing panel/verdicts/')
+  } else {
+    const names = files.list(dir).filter(file => file.endsWith('.json'))
+    if (names.length < 3) errors.push(`panel needs >=3 verdicts, found ${names.length}`)
+    const verdicts: unknown[] = []
+    const lenses: string[] = []
+    for (const file of names) {
+      try {
+        const parsed: unknown = JSON.parse(files.read(path.join(dir, file)))
+        if (!isRecord(parsed)) {
+          errors.push(`${file}: verdict must be a JSON object`)
+          continue
+        }
+        verdicts.push(parsed.verdict)
+        if (typeof parsed.lens === 'string' && parsed.lens.trim() !== '') lenses.push(parsed.lens.trim().toLowerCase())
+        errors.push(...checkVerdict(file, parsed))
+      } catch (error) {
+        errors.push(`${file}: ${errorMessageOf(error)}`)
+      }
+    }
+    // A seat is its lens, not its filename: three copies of one lens are one seat.
+    if (new Set(lenses).size < 3) {
+      errors.push(`panel needs >=3 distinct lenses; found ${lenses.join(', ') || 'none'}`)
+    }
+    if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors)
+  }
+  return { ok: errors.length === 0, errors }
+}

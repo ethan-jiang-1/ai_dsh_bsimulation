@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.ts';

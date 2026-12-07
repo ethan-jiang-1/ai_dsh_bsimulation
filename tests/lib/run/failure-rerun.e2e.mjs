@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.ts';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { bsim, initViaCli, reviewedViaCli, runCliInProcess, writeCandidate } from '../../helpers/run.mjs';
 import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.ts';
 

@@ -2,12 +2,12 @@ import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { selectLatestPevLane } from './projection.mjs';
 import { caseFiles, finalFile, isArtifactReadError, parseJsonObject, readJsonObject } from '../lib/read.ts';
-import { panelVerdictClass } from '../lib/gates/panel.mjs';
+import { panelVerdictClass } from '../lib/gates/panel.ts';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.ts';
 import { GrammarError, parseDocument } from '../lib/document.ts';
 import { validationVerdict } from '../lib/md.ts';
 import { PHASES } from '../lib/state.ts';
-import { PHASE_LOG_GATES, phaseGates } from '../lib/check.mjs';
+import { PHASE_LOG_GATES, phaseGates } from '../lib/check.ts';
 import { hasSessionLog, listChildSubagents } from '../lib/session-log.ts';
 
 /**

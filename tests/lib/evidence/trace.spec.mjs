@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { attachSession, findWorkspaceSessions, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.ts';

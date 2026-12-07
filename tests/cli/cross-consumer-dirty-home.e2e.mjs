@@ -10,10 +10,10 @@ import { resolveRunForSession } from '../../packages/bizsim-pack/src/host/worksp
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
-import { checkAgentPack } from '../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
-import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.mjs';
-import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.mjs';
+import { checkAgentPack } from '../../packages/bizsim-pack/src/lib/gates/agent-pack.ts';
+import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.ts';
+import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.ts';
+import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.ts';
 import { readSetupRegistry } from '../../packages/bizsim-pack/src/lib/setup-record.ts';
 import { mutateState, readState, sha256 } from '../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';

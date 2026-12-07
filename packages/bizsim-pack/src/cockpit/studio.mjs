@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { FORMULAS, parseStrictNumeric, validateMetricUnits } from '../lib/calc.ts';
-import { panelVerdictClass } from '../lib/gates/panel.mjs';
+import { panelVerdictClass } from '../lib/gates/panel.ts';
 import { columnIndex, sectionTable } from '../lib/md.ts';
 import { caseFiles, isArtifactReadError, readJsonObject } from '../lib/read.ts';
 import { basisCounts } from './basis-counts.mjs';

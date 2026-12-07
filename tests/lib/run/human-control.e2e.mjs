@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
+import { checkReview } from '../../../packages/bizsim-pack/src/lib/gates/review.ts';
 import { bsim, cachedCliTemplate, initViaCli, reviewedViaCli, runCliInProcess, writeBasis, writeFrame } from '../../helpers/run.mjs';
 
 function decisions(runDir) {

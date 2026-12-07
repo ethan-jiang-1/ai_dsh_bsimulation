@@ -18,7 +18,7 @@ import {
   withLock,
 } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';
-import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.ts';
 import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.mjs';
 import { at } from '../../helpers/paths.mjs';

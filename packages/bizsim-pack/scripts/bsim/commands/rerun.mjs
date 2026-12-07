@@ -1,5 +1,5 @@
 import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.ts';
 import { templateDir } from '../../../src/lib/paths.ts';
 import { mutateState, readState, stateSchemaVersion, withLock } from '../../../src/lib/state.ts';

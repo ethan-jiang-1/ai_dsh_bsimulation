@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { childSessionCandidates, listChildSubagents } from '../../../packages/bizsim-pack/src/lib/session-log.ts';
 import { findWorkspaceSessions, traceFacts } from '../../../packages/bizsim-pack/src/lib/trace.ts';
 import { diagnoseRun } from '../../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
-import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { checkPev } from '../../../packages/bizsim-pack/src/lib/gates/pev.ts';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { freshRun, withHome, writePevLane } from '../../helpers/run.mjs';

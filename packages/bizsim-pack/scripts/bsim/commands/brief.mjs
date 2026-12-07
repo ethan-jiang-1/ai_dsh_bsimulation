@@ -1,5 +1,5 @@
 import { requireDir, validateFlags } from '../args.mjs';
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.ts';
 
 export const brief = {

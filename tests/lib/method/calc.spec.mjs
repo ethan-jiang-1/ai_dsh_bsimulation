@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { computeMetric, FORMULAS, numericBasisValues } from '../../../packages/bizsim-pack/src/lib/calc.ts';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { freshRun, writeBasis, writeScenarios } from '../../helpers/run.mjs';
 
 test('the registered formulas compute their declared values', () => {

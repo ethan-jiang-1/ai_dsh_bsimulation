@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
+import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.ts';
 import { postureSummary } from '../../../packages/bizsim-pack/src/lib/posture.ts';
 import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
 

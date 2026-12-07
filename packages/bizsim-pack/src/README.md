@@ -9,7 +9,7 @@ do not read all of `src/`.
 | Start here | When |
 |---|---|
 | `index.ts` | host half: present receipts, HITL answerer, web egress, cockpit route mount |
-| `lib/state.ts` + `lib/check.mjs` | run state, transitions, gate registry |
+| `lib/state.ts` + `lib/check.ts` | run state, transitions, gate registry |
 | `lib/posture.ts` | the `## Run posture` table: enums, parse, compass summary |
 | `lib/run-settings.mjs` | workspace default settings (`runs/_run-settings.json`): defaults, validate, atomic write |
 | `scripts/bsim/cli.mjs` | product CLI; commands orchestrate, `lib/` owns logic |
@@ -22,8 +22,8 @@ do not read all of `src/`.
 
 | Group | Modules | Owns |
 |---|---|---|
-| `run` | `state.ts`, `check.mjs`, `init.mjs`, `ingest.mjs`, `ingest-zip.ts`, `ingest-ooxml.ts`, `ingest-pdf.ts`, `ledger.ts`, `decisions.ts`, `digest.ts`, `posture.ts`, `run-settings.mjs`, `paths.ts`, `workspace.ts`, `setup-record.ts`, `navigation.ts`, `run-question.ts` | phases, one writer, decisions, init, intake ingest & OOXML/PDF extraction, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
-| `gates` | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
+| `run` | `state.ts`, `check.ts`, `init.mjs`, `ingest.mjs`, `ingest-zip.ts`, `ingest-ooxml.ts`, `ingest-pdf.ts`, `ledger.ts`, `decisions.ts`, `digest.ts`, `posture.ts`, `run-settings.mjs`, `paths.ts`, `workspace.ts`, `setup-record.ts`, `navigation.ts`, `run-question.ts` | phases, one writer, decisions, init, intake ingest & OOXML/PDF extraction, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
+| `gates` | `gates/*.ts` (one file per gate) | the run-gate checks; registry is `check.ts` |
 | `case` | `pack-id.ts`, `compat.ts`, `case-create.mjs`, `case-ops.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.ts`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, shared case operation skeletons, staged adopt, export/import, archive |
 | `delivery` | `publish.mjs`, `brief.ts` (public facade), `brief-core.ts`, `brief-readiness.ts`, `brief-render.ts`, `pack.mjs`, `manual.ts` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
 | `evidence` | `session-log.ts`, `trace.ts`, `present-receipt.ts`, `trajectory-diagnose.mjs` | log adapter, derived TRACE, portable receipt, read-only multi-role trajectory & `/export` ZIP diagnosis |

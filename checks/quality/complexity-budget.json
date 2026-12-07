@@ -1,6 +1,6 @@
 {
   "max": 40,
   "allow": {
-    "packages/bizsim-pack/src/lib/gates/pev.mjs::checkPev": 57
+    "packages/bizsim-pack/src/lib/gates/pev.ts::checkPev": 57
   }
 }

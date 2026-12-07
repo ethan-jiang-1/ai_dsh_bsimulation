@@ -7,10 +7,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { surfaceOf } from '../../tools/evidence/surface.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { checkAssessment } from '../../packages/bizsim-pack/src/lib/gates/assessment.mjs';
-import { checkBasis } from '../../packages/bizsim-pack/src/lib/gates/basis.mjs';
-import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.mjs';
-import { checkPev } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { checkAssessment } from '../../packages/bizsim-pack/src/lib/gates/assessment.ts';
+import { checkBasis } from '../../packages/bizsim-pack/src/lib/gates/basis.ts';
+import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.ts';
+import { checkPev } from '../../packages/bizsim-pack/src/lib/gates/pev.ts';
 
 const sha256File = (filePath) => crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
-import { GATES, runGate } from '../../../src/lib/check.mjs';
+import { GATES, runGate } from '../../../src/lib/check.ts';
 import { appendCheckLog } from '../../../src/lib/ledger.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
 import { withLock } from '../../../src/lib/state.ts';
@@ -24,7 +24,7 @@ export const check = {
       return 0;
     }
     if (result.ok) {
-      const skipped = result.legacy?.length ? ` (legacy: ${result.legacy.join(',')})` : '';
+      const skipped = Array.isArray(result.legacy) && result.legacy.length ? ` (legacy: ${result.legacy.join(',')})` : '';
       process.stdout.write(result.note ? `PASS ${gate} (${result.note})\n` : `PASS ${gate}${skipped}\n`);
       return 0;
     }

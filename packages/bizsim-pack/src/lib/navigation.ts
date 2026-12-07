@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { phaseGates } from './check.mjs'
+import { phaseGates } from './check.ts'
 import { DECISION_OPTIONS, comparisonSet, decisionRejection, latestDecision, retryExhausted } from './decisions.ts'
 import { postureSummary } from './posture.ts'
 import { caseFiles, finalFile } from './read.ts'

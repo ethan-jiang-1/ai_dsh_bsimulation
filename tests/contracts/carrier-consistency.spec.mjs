@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PHASES, TRANSITIONS } from '../../packages/bizsim-pack/src/lib/state.ts';
-import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.mjs';
-import { FRAME_SECTIONS, FRAME_TABLES, FRAME_POSTURE_SECTION } from '../../packages/bizsim-pack/src/lib/gates/frame.mjs';
-import { PANEL_REPORTS } from '../../packages/bizsim-pack/src/lib/gates/panel.mjs';
-import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/basis.mjs';
-import { GATES } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.ts';
+import { TABLES } from '../../packages/bizsim-pack/src/lib/gates/plan.ts';
+import { FRAME_SECTIONS, FRAME_TABLES, FRAME_POSTURE_SECTION } from '../../packages/bizsim-pack/src/lib/gates/frame.ts';
+import { PANEL_REPORTS } from '../../packages/bizsim-pack/src/lib/gates/panel.ts';
+import { REQUIRED_COLUMNS, BASIS_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/basis.ts';
+import { GATES } from '../../packages/bizsim-pack/src/lib/check.ts';
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
 import { parseDocument, findSection } from '../../packages/bizsim-pack/src/lib/document.ts';
 

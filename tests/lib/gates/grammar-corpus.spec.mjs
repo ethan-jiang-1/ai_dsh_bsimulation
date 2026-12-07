@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { parseDocument, tableRows } from '../../../packages/bizsim-pack/src/lib/document.ts';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.ts';

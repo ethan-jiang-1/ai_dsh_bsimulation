@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runGate, runGates, phaseGates } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate, runGates, phaseGates } from '../../../packages/bizsim-pack/src/lib/check.ts';
 import { freshRun, writeAssessment, writeBasis, writePanel, writeScenarios } from '../../helpers/run.mjs';
 import { makeLegacy } from '../../helpers/legacy.mjs';
 
