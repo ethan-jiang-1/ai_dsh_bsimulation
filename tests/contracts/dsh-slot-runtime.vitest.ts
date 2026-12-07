@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as React from 'react';
 import * as realPrimitives from '../../vendor/dsh/packages/client/ui-primitives/src/index.ts';
 import { SlotTestRuntime } from '../../vendor/dsh/packages/test-support/client-runtime/src/index.ts';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
@@ -14,7 +15,6 @@ import { createInMemoryHostFetch } from '../helpers/in-memory-host-fetch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
-const React = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react');
 const fc = createRequire(path.join(DSH, 'package.json'))('fast-check') as {
   assert: (prop: unknown, params?: { seed?: number; numRuns?: number }) => Promise<void>;
   asyncProperty: <A>(arbA: unknown, fn: (a: A) => Promise<void>) => unknown;

@@ -1,0 +1,31 @@
+{
+  "extends": "./vendor/dsh/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "rewriteRelativeImportExtensions": false,
+    "allowJs": true,
+    "checkJs": false,
+    "paths": {},
+    "types": ["node"]
+  },
+  "include": [
+    "checks/**/*.ts",
+    "tools/**/*.ts",
+    "probes/**/*.ts",
+    "snapshots/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx"
+  ],
+  "exclude": [
+    "checks/types/**",
+    "checks/test/whole-client.vitest.config.ts",
+    "tests/contracts/dsh-whole-client.vitest.ts",
+    "tests/contracts/dsh-slot-runtime.vitest.ts",
+    "vitest.config.ts",
+    "vendor/**"
+  ]
+}

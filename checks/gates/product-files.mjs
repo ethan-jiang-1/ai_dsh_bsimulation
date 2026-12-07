@@ -4,17 +4,21 @@ import path from 'node:path';
 /** The shipped roots, in POSIX form: they appear in gate errors and tests. */
 export const SOURCE_ROOTS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts'];
 
+function isCodeFile(name) {
+  return /\.(mjs|js|ts|tsx)$/.test(name) && !name.endsWith('.d.ts');
+}
+
 function walk(dir, root, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, root, out);
-    else if (/\.(mjs|js)$/.test(entry.name)) out.push(path.relative(root, full).split(path.sep).join('/'));
+    else if (isCodeFile(entry.name)) out.push(path.relative(root, full).split(path.sep).join('/'));
   }
 }
 
 /**
- * The shipped JavaScript surface for the host/CLI coverage gate (`branchFloor`).
+ * The shipped JavaScript/TypeScript surface for the host/CLI coverage gate (`branchFloor`).
  * The browser client half (`clientModules`) is measured separately under
  * `clientBranchFloor` and `client.files` in `checks/quality/coverage-baseline.json`.
  */
@@ -30,7 +34,7 @@ export function productFiles(root) {
 }
 
 /**
- * The client module graph: real ES modules, minus the generated bundle. These are
+ * The client module graph: real ES/TS modules, minus the generated bundle. These are
  * shipped source, so `static-shapes` checks them and `posttest:coverage` enforces
  * their per-file ledger and branch floor (`clientBranchFloor`).
  */
@@ -38,20 +42,20 @@ export function clientModules(root) {
   const dir = path.join(root, 'packages/bizsim-pack/src/client');
   if (!fs.existsSync(dir)) return [];
   const out = [];
-  const walk = (current) => {
+  const walkClient = (current) => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.mjs')) {
+      if (entry.isDirectory()) walkClient(full);
+      else if (/\.(mjs|ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
         out.push(path.relative(root, full).split(path.sep).join('/'));
       }
     }
   };
-  walk(dir);
+  walkClient(dir);
   return out.sort();
 }
 
-/** Everything `tsc --checkJs` must see: the measured product plus the client modules. */
+/** Everything `static-shapes` must inspect: the measured product plus the client modules. */
 export function checkedFiles(root) {
   return [...productFiles(root), ...clientModules(root)].sort();
 }

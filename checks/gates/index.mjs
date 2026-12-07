@@ -28,6 +28,10 @@ import { checkSurface } from './surface.mjs';
 import { checkTerms } from './terms.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
+import { checkLanguageDiscipline } from './language-discipline.mjs';
+import { checkNoUnknownCasts } from './verify-no-unknown-casts.mjs';
+import { checkPluginEntryExports } from './verify-plugin-entry-exports.mjs';
+import { checkClientDomainGraph } from './verify-client-domain-graph.mjs';
 
 export {
   repoRoot,
@@ -54,6 +58,10 @@ export {
   checkOpenSpec,
   checkReadmeLimitations,
   checkRelease,
+  checkLanguageDiscipline,
+  checkNoUnknownCasts,
+  checkPluginEntryExports,
+  checkClientDomainGraph,
   hygieneViolations,
   localMarkdownLinks,
   parseRuntimeSlots,
@@ -78,6 +86,10 @@ export const GATE_LIST = [
     ['static-shapes', checkStaticShapes],
     ['complexity', checkComplexity],
     ['baseline-guard', checkBaselineGuard],
+    ['language-discipline', checkLanguageDiscipline],
+    ['verify-no-unknown-casts', checkNoUnknownCasts],
+    ['verify-plugin-entry-exports', checkPluginEntryExports],
+    ['verify-client-domain-graph', checkClientDomainGraph],
     ['docs-links', checkDocsLinks],
     ['readme-limitations', checkReadmeLimitations],
     ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],

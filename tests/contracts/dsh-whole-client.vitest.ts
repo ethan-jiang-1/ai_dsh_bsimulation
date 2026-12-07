@@ -3,6 +3,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as React from 'react';
+import * as ReactDOMClient from 'react-dom/client';
 import * as realPrimitives from '../../vendor/dsh/packages/client/ui-primitives/src/index.ts';
 import {
   ClientRoster,
@@ -41,8 +43,6 @@ import { SHIPPED_LOCALE_IDS } from '../../vendor/dsh/scripts/shipped-locales.ts'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DSH = path.join(ROOT, 'vendor/dsh');
 const rootReq = createRequire(path.join(ROOT, 'package.json'));
-const React = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react');
-const ReactDOMClient = createRequire(path.join(DSH, 'packages/client/ui-renderer/package.json'))('react-dom/client');
 const fc = createRequire(path.join(DSH, 'package.json'))('fast-check') as {
   assert: (prop: unknown, params?: { seed?: number; numRuns?: number }) => Promise<void>;
   asyncProperty: <T>(arb: unknown, fn: (v: T) => Promise<void>) => unknown;

@@ -111,6 +111,10 @@ function printList(byLane) {
 }
 
 function runNode(files, { coverage, junitFile, clean = false, testNamePattern = null }) {
+  const tsxFiles = files.filter((file) => file.endsWith('.tsx'));
+  if (tsxFiles.length > 0) {
+    throw new Error(`node --test cannot run .tsx suites directly before Vitest convergence: ${tsxFiles.join(', ')}`);
+  }
   const args = [
     '--import', './checks/test/preload.mjs',
     '--test',

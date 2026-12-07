@@ -13,7 +13,7 @@ DSH-native BizSim plugin: a BP goes in; a governed what-if simulation, expert pa
 | publishing or changing delivery / package form | [distribution/contract.md](docs/distribution/contract.md) + [pack-conformance.md](docs/distribution/pack-conformance.md) |
 | ambiguous product term or locating a fact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/glossary.md](docs/glossary.md) + [docs/README.md](docs/README.md) |
 | backlog / OpenSpec / change set / bug-fix | [_backlog/AGENTS.md](_backlog/AGENTS.md) · [openspec/AGENTS.md](openspec/AGENTS.md) · [CAPABILITIES](openspec/CAPABILITIES.md) · [issues-to-openspec](openspec/methods/issues-to-openspec.md) · [bug-fix](openspec/methods/bug-fix.md) |
-| editing code, choosing tests, or dev GUI | [dev-loop](docs/engineering/dev-loop.md) · [testing](docs/engineering/testing.md) · [dev-environment](docs/engineering/dev-environment.md#start-the-isolated-dev-gui) |
+| editing code, choosing tests, or dev GUI | [dev-loop](docs/engineering/dev-loop.md) · [code-discipline](docs/engineering/code-discipline.md) · [testing](docs/engineering/testing.md) · [dev-environment](docs/engineering/dev-environment.md#start-the-isolated-dev-gui) |
 | running or installing the product | [run-playbook](docs/distribution/run-playbook.md) · [README#install](README.md#install-in-five-minutes) · [standalone](docs/distribution/standalone.md) (inside one case: `scaffold/AGENTS.md`) |
 
 ## Layout & workflow
@@ -32,7 +32,7 @@ Tracks: `issue` (`推敲中 → 待落地 → 已结`), `bug` (`调查中 → �
 git submodule update --init --recursive && pnpm install
 source tools/dev/env.sh            # bash/zsh: DSH_HOME=runtime/harness-home, wires git hooks, intercepts bare dsh
 pnpm vendor:build                  # once on fresh clone (installs vendor deps + builds artifacts) before pnpm test
-pnpm verify / verify:fast / test / test:spec / openspec:check
+pnpm verify / verify:fast / test / test:spec / openspec:check / lint / dup / typecheck
 bash tools/dev/run-silent.sh <label> <cmd...>   # 1-line pass; tail<=40 stderr + runtime/logs/<label>.log on fail
 pnpm probe:eval -- --self-check / probe:escape-rate / probe:surface-audit / probe:trajectory / probe:dev-incident
 pnpm backlog:status / backlog:new / backlog:move / openspec:rejected / openspec:new / openspec:archive

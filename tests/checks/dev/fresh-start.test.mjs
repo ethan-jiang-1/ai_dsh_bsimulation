@@ -684,7 +684,7 @@ test('test runners fail fast with exact vendor-build recovery when vendored DSH 
   try {
     // 1. run-whole-client.mjs fails fast even when vitest binary exists but vendor/include/lib/index.js is absent
     const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest';
-    const binDir = path.join(root, 'vendor/dsh/node_modules/.bin');
+    const binDir = path.join(root, 'node_modules/.bin');
     fs.mkdirSync(binDir, { recursive: true });
     fs.writeFileSync(path.join(binDir, binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     const whole = spawnSync(process.execPath, [path.join(ROOT, 'checks/test/run-whole-client.mjs')], {

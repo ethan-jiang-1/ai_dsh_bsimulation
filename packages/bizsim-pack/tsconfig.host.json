@@ -1,0 +1,15 @@
+{
+  "extends": "../../vendor/dsh/tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo",
+    "paths": {},
+    "types": ["node"]
+  },
+  "include": ["host-env.d.ts", "src/**/*.ts", "scripts/**/*.ts"],
+  "exclude": ["src/client/**"]
+}

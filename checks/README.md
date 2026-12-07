@@ -4,9 +4,9 @@
 
 | Dir / file | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
-| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, baseline-guard, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`, `archive-status.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
-| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`), the per-file coverage checker (`coverage-gate.mjs`), and the baseline anti-relaxation predicate/CLI (`baseline-guard.mjs`); the coverage entry is `verify/coverage.mjs` |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, the Oxlint runner (`run-oxlint.ts` invoked by `pnpm lint` / `pnpm lint:staged`), and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
+| `gates/` | registered gates (`GATE_LIST`): root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, baseline-guard, language-discipline, verify-no-unknown-casts, verify-plugin-entry-exports, verify-client-domain-graph, docs-links, readme-limitations, doc-maps, surface, rejected, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`, `archive-status.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
+| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`, `mjs-legacy-baseline.json`, `no-unknown-casts.baseline.json`, `plugin-entry-exports.baseline.json`, `client-domain-graph.baseline.json`), the per-file coverage checker (`coverage-gate.mjs`), and the baseline anti-relaxation predicate/CLI (`baseline-guard.mjs`); the coverage entry is `verify/coverage.mjs` |
 | `types/` | read-only `vendor/dsh` client TypeScript contract bridge (`dsh-client-bridge.d.ts`, `tsconfig.client-bridge.json`) consumed by `tests/contracts/dsh-client-contracts.spec.mjs` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), `profile-smoke.mjs`, `preflight.mjs`, `single-writer.mjs`, `home-canary-smoke.mjs`, `tag-smoke.mjs`, `upgrade-smoke.mjs`, `windows-canary.mjs`, the tag-verdict modules, `tag-archive.mjs` (the git-ref reader the tag smoke uses), `handoff.mjs` (the handoff four-tuple verdict the `tools/release/handoff.mjs` printer composes), `boot-page.mjs` (the served-document assertion the clean-profile smoke makes), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
 | `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`); a pipeline piece, not a surface |
@@ -28,12 +28,17 @@ green, an empty input is a failure whose message names what it looked for, and a
 changed predicate ships a fixture that proves it can go red. `static-shapes`
 fails an empty product file list for this reason.
 
-`static-shapes` runs `tsc --checkJs` over the shipped `.mjs`/`.js` (excluding the
-generated `client.js` bundle and vendor) in two passes: a baseline pass
-(`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`) over
-every product file, plus a mandatory `--strictNullChecks` pass over the core host,
-CLI, lib, and client floor (`STRICT_FILES` in `checks/gates/static-shapes.mjs`).
-Runtime validators stay the authority; `pnpm typecheck` runs both passes without the other gates.
+`static-shapes` checks shipped `.mjs`/`.js`/`.ts`/`.tsx` modules (excluding the
+generated `client.js` bundle and vendor): a single `--strictNullChecks` pass over
+legacy `.mjs`/`.js` files plus `tsc -b packages/bizsim-pack` and `tsc --noEmit -p tsconfig.scripts.json`.
+Runtime validators stay the authority; `pnpm typecheck` runs this check without the other gates.
+
+`language-discipline` locks the closed-set `.mjs`/`.js` exception and legacy list
+(`checks/quality/mjs-legacy-baseline.json`), rejecting any new `.mjs` file or stale migrated legacy entry.
+`verify-no-unknown-casts` freezes existing `as unknown` assertions by AST fingerprint
+(`checks/quality/no-unknown-casts.baseline.json`, `--prune` to shrink).
+`verify-plugin-entry-exports` enforces Loader-only exports (`name`/`inject`/`Config`/`apply`, zero `export default`, temporary debt in `checks/quality/plugin-entry-exports.baseline.json`).
+`verify-client-domain-graph` blocks new cross-domain client imports and cycles (`checks/quality/client-domain-graph.baseline.json`).
 
 `complexity` counts each function's own-body decisions (nested functions are
 separate) against `max` in `checks/quality/complexity-budget.json`. The

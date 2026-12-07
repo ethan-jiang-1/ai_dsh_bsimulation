@@ -15,7 +15,7 @@ import { isSuiteFile } from '../../checks/test/lanes.mjs';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DIR = 'tests/checks';
 const MAP = 'tests/checks/README.md';
-const SUFFIX = '.test.mjs';
+const SUFFIXES = ['.test.mjs', '.test.ts', '.test.tsx'];
 const FAMILIES = [
   'analyze',
   'backlog',
@@ -77,11 +77,14 @@ function layoutProblems(root, families, mapText) {
         errors.push(`${DIR}/${family}/${entry.name}/ is nested; suites live one level deep`);
         continue;
       }
-      if (!entry.name.endsWith(SUFFIX)) {
-        errors.push(`${DIR}/${family}/${entry.name} is not a ${SUFFIX} suite`);
+      const suffix = SUFFIXES.find((candidate) => entry.name.endsWith(candidate));
+      if (!suffix) {
+        errors.push(`${DIR}/${family}/${entry.name} is not a ${SUFFIXES.join(' / ')} suite`);
         continue;
       }
-      onDisk.set(`${family}/${entry.name.slice(0, -SUFFIX.length)}`, true);
+      const key = `${family}/${entry.name.slice(0, -suffix.length)}`;
+      if (onDisk.has(key)) errors.push(`${DIR}/${key} has duplicate test suite extensions`);
+      onDisk.set(key, `${family}/${entry.name}`);
     }
   }
 
@@ -97,8 +100,8 @@ function layoutProblems(root, families, mapText) {
       if (!onDisk.has(key)) errors.push(`${MAP}: ${key} does not exist`);
     }
   }
-  for (const key of onDisk.keys()) {
-    if (!seen.has(key)) errors.push(`${DIR}/${key}.test.mjs is not in ${MAP}`);
+  for (const [key, rel] of onDisk) {
+    if (!seen.has(key)) errors.push(`${DIR}/${rel} is not in ${MAP}`);
   }
   for (const family of families) {
     if (!mapped.has(family)) errors.push(`${MAP}: no row for family ${family}/`);

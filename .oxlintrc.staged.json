@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./.oxlintrc.json"],
+  "options": {
+    "typeAware": false
+  },
+  "ignorePatterns": [
+    "packages/bizsim-pack/lib/**",
+    "packages/bizsim-pack/client/client.js",
+    "**/node_modules/**",
+    "vendor/**",
+    "runtime/**",
+    "_dist/**",
+    "openspec/**",
+    "_backlog/**",
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.config.ts",
+    "checks/types/**",
+    "tests/contracts/dsh-whole-client.vitest.ts",
+    "tests/contracts/dsh-slot-runtime.vitest.ts"
+  ]
+}

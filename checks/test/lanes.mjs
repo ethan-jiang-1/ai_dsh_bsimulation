@@ -20,23 +20,27 @@ export const LANES = [
     describe: 'the repository policy tests (gates, tools, probes)',
     owner: 'tests/checks/',
     suffix: '.test.mjs',
+    suffixes: ['.test.mjs', '.test.ts', '.test.tsx'],
     required: true,
   },
   {
     id: 'spec',
     suffix: '.spec.mjs',
+    suffixes: ['.spec.mjs', '.spec.ts', '.spec.tsx'],
     describe: 'in-process; no child process',
     required: true,
   },
   {
     id: 'e2e',
     suffix: '.e2e.mjs',
+    suffixes: ['.e2e.mjs', '.e2e.ts', '.e2e.tsx'],
     describe: 'spawns the product',
     required: true,
   },
   {
     id: 'entry',
     suffix: '.entry.mjs',
+    suffixes: ['.entry.mjs', '.entry.ts', '.entry.tsx'],
     describe: 'real browser, host, or tarball',
     required: true,
     // One real tarball entry is the stable keyless proof; the client browser
@@ -50,7 +54,8 @@ export const PRELOAD = 'checks/test/preload.mjs';
 export const JUNIT = 'checks/report/junit.mjs';
 
 /** Every suffix the walker collects; the grammar above is the authority. */
-export const SUFFIXES = LANES.map((lane) => lane.suffix).filter(Boolean)
+export const SUFFIXES = LANES.flatMap((lane) => lane.suffixes ?? (lane.suffix ? [lane.suffix] : []))
+  .filter(Boolean)
   .sort((a, b) => b.length - a.length);
 
 /**
@@ -86,7 +91,7 @@ function laneById(id) {
  * Path-owned lanes win inside their path; outside it their suffix does not
  * exist, so a `.test.mjs` outside `tests/checks/` is an orphan. The remaining
  * suffixes do not overlap, so the runner's result and a shell glob agree.
- * @returns {{ lane: object } | { lane: null, orphan: true } | { lane: null, ambiguous: string[] }}
+ * @returns {{ lane: { id: string } } | { lane: null, orphan: true } | { lane: null, ambiguous: string[] }}
  */
 export function assignLane(rel) {
   const file = String(rel).split(path.sep).join('/');
@@ -98,11 +103,17 @@ export function assignLane(rel) {
   // under its owner. Otherwise `tests/contracts/x.test.mjs` would silently
   // become a policy suite and the census would bless it.
   const matching = LANES
-    .filter((lane) => lane.suffix && !lane.owner && file.endsWith(lane.suffix))
+    .flatMap((lane) => {
+      if (lane.owner) return [];
+      const suffixes = lane.suffixes ?? (lane.suffix ? [lane.suffix] : []);
+      return suffixes
+        .filter((suffix) => file.endsWith(suffix))
+        .map((suffix) => ({ lane, suffix }));
+    })
     .sort((a, b) => b.suffix.length - a.suffix.length);
   if (matching.length === 0) return { lane: null, orphan: true };
   const longest = matching[0].suffix.length;
-  const winners = matching.filter((lane) => lane.suffix.length === longest);
+  const winners = matching.filter((item) => item.suffix.length === longest).map((item) => item.lane);
   if (winners.length > 1) return { lane: null, ambiguous: winners.map((lane) => lane.id) };
   return { lane: winners[0] };
 }
@@ -155,8 +166,11 @@ export function discover(root) {
 export function misdeclaration(rel, text) {
   const lane = assignLane(rel).lane;
   if (!lane) return null;
-  if (lane.id === 'checks' && !String(rel).endsWith('.test.mjs')) {
-    return 'a checks suite must end .test.mjs';
+  if (lane.id === 'checks') {
+    const allowed = lane.suffixes ?? [lane.suffix];
+    if (!allowed.some((suffix) => String(rel).endsWith(suffix))) {
+      return String(rel).endsWith('.mjs') ? 'a checks suite must end .test.mjs' : 'a checks suite must end .test.ts or .test.tsx';
+    }
   }
   const body = stripComments(text);
   if (lane.id === 'spec') {
@@ -232,7 +246,7 @@ export function laneOf(rel) {
 
 /** The suite name without its lane suffix: `a/b.e2e.mjs` → `a/b`. */
 export function suiteName(rel) {
-  return String(rel).replace(/(\.spec|\.e2e|\.entry|\.test)\.mjs$/, '');
+  return String(rel).replace(/(\.spec|\.e2e|\.entry|\.test)\.(?:mjs|ts|tsx)$/, '');
 }
 
 /** The number of `test(` cases in a suite source; comments are stripped. */

@@ -185,8 +185,8 @@ function withoutSupersededRequirements(text, superseded) {
   return out.join('\n');
 }
 
-/** Generated or local-only trees: a doc may name them even when a clone is empty. */
-const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
+/** Generated or local-only trees: a doc may name them even when a clone is empty (including pack build output `lib/`). */
+const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/', 'lib/'];
 
 /**
  * The places a backticked path may be written relative to: the repo root, the

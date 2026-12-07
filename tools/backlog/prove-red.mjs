@@ -56,15 +56,26 @@ export function escapeRegex(text) {
 export function selectRunner(root, file, title) {
   const normalized = normalizeRel(file);
   const pattern = escapeRegex(title);
-  if (/\.vitest\.ts$/i.test(normalized)) {
-    const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest';
-    const vitestBin = path.join(root, 'vendor/dsh/node_modules/.bin', binName);
-    const configPath = path.join(root, 'checks/test/whole-client.vitest.config.ts');
+  if (/\.(?:vitest|spec|e2e|entry|test)\.(?:ts|tsx)$/i.test(normalized)) {
+    const absFile = path.join(root, normalized);
+    const importsVitest = fs.existsSync(absFile)
+      && /from\s+['"]vitest['"]/.test(fs.readFileSync(absFile, 'utf8'));
+    if (/\.vitest\.(?:ts|tsx)$/i.test(normalized) || normalized.endsWith('.tsx') || importsVitest) {
+      const binName = process.platform === 'win32' ? 'vitest.cmd' : 'vitest';
+      const vitestBin = path.join(root, 'node_modules/.bin', binName);
+      const configPath = path.join(root, 'vitest.config.ts');
+      return {
+        kind: 'vitest',
+        command: vitestBin,
+        args: ['run', '--config', configPath, '-t', pattern, absFile],
+        needsVendorSymlink: true,
+      };
+    }
     return {
-      kind: 'vitest',
-      command: vitestBin,
-      args: ['run', '--config', configPath, '-t', pattern, path.join(root, normalized)],
-      needsVendorSymlink: true,
+      kind: 'node-test',
+      command: process.execPath,
+      args: ['--import', './checks/test/preload.mjs', '--test', '--test-name-pattern', pattern, normalized],
+      needsVendorSymlink: false,
     };
   }
   if (normalized === 'probes/e2e/dom-replay.mjs') {

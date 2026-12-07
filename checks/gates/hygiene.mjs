@@ -51,8 +51,8 @@ const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|e
 const INGEST_FIXTURE_ALLOWED = /^tests\/fixtures\/ingest\/[^/]+\.(pdf|docx|pptx)$/;
 const MAX_INGEST_FIXTURE_TOTAL_BYTES = 150 * 1024;
 
-const TEXT = /\.(md|mjs|js|ts|json|jsonl|ya?ml|sh|txt)$/;
-const CODE_FILE = /\.(mjs|js|ts|sh)$/;
+const TEXT = /\.(md|mjs|js|ts|tsx|css|json|jsonl|ya?ml|sh|txt)$/;
+const CODE_FILE = /\.(mjs|js|ts|tsx|sh)$/;
 const HOME_PATH = /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\/;
 const SESSION_ID = /session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/;
 const MAX_TRACKED_BYTES = 1024 * 1024;

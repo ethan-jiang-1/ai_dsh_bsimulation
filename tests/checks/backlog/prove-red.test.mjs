@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { matchesFailure, proveRed, selectRunner, vitestCounts } from '../../../tools/backlog/prove-red.mjs';
 import { redGreenEvidence } from '../../../tools/backlog/card.mjs';
-import { write } from '../../helpers/paths.mjs';
+import { ROOT, write } from '../../helpers/paths.mjs';
 
 const FENCED_PATCH = [
   '--- a/README.md',
@@ -158,8 +158,13 @@ test('selectRunner routes spec/vitest/dom-replay regressions and rejects unsuppo
   const vitestRunner = selectRunner('/repo', 'tests/contracts/dsh-whole-client.vitest.ts', 'real journey');
   assert.equal(vitestRunner.kind, 'vitest');
   assert.equal(vitestRunner.needsVendorSymlink, true);
-  assert.match(vitestRunner.command, /vendor\/dsh\/node_modules\/\.bin\/vitest/);
+  assert.match(vitestRunner.command, /node_modules\/\.bin\/vitest/);
   assert.ok(vitestRunner.args.includes('-t') && vitestRunner.args.includes('real journey'));
+
+  const nodeTsRunner = selectRunner(ROOT, 'tests/checks/gates/language-discipline.test.ts', 'live repository passes');
+  assert.equal(nodeTsRunner.kind, 'node-test');
+  assert.equal(nodeTsRunner.needsVendorSymlink, false);
+  assert.ok(nodeTsRunner.args.includes('tests/checks/gates/language-discipline.test.ts'));
 
   const domRunner = selectRunner('/repo', 'probes/e2e/dom-replay.mjs', 'surfaceMatrix');
   assert.equal(domRunner.kind, 'dom-replay');

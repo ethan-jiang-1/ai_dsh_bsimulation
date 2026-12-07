@@ -1,11 +1,16 @@
 {
-  // Resolve @deepseek-ai/* workspace imports into vendor/dsh/src for tsx/tsc.
-  // The base file is in the vendored source, so its paths stay relative to vendor/dsh.
+  // Solution root for tsserver & oxlint-tsgolint project discovery.
+  // Composite project references keep Host, Client, and Scripts isolated.
   "extends": "./vendor/dsh/tsconfig.base.json",
   "compilerOptions": {
     "composite": false,
     "incremental": false,
     "noEmit": true
   },
-  "files": []
+  "files": [],
+  "references": [
+    { "path": "./packages/bizsim-pack/tsconfig.host.json" },
+    { "path": "./packages/bizsim-pack/tsconfig.client.json" },
+    { "path": "./tsconfig.scripts.json" }
+  ]
 }

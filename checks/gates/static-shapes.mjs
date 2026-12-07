@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 
 export { checkedFiles, productFiles };
 
-/** Every shipped host, CLI, and client module is checked under `--strictNullChecks --noImplicitAny false`. */
+/** Every shipped host, CLI, and client module is checked under `--strictNullChecks`. */
 export const STRICT_FILES = checkedFiles(repoRoot());
 
 function resolveTsc(tscPath) {
@@ -26,6 +26,22 @@ function resolveTsc(tscPath) {
     return { ok: false, errors: [`static-shapes: cannot run tsc: ${tsc} does not exist`], tsc: null };
   }
   return { ok: true, errors: [], tsc };
+}
+
+function collectTscErrors(result, prefix = '') {
+  if (result.error) {
+    return [`static-shapes: cannot run tsc: ${result.error.message}`];
+  }
+  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+  const errors = output
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /error TS\d+/.test(line))
+    .map((line) => (prefix ? `${prefix} ${line}` : line));
+  if (result.status !== 0 && errors.length === 0) {
+    errors.push(`static-shapes: tsc exited ${result.status}: ${output.trim() || '(no output)'}`);
+  }
+  return errors;
 }
 
 function runTsc(root, tsc, files, { types = ['node'], strictNullChecks = false } = {}) {
@@ -53,18 +69,16 @@ function runTsc(root, tsc, files, { types = ['node'], strictNullChecks = false }
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
-  if (result.error) {
-    return [`static-shapes: cannot run tsc: ${result.error.message}`];
-  }
-  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-  const errors = output
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => /error TS\d+/.test(line));
-  if (result.status !== 0 && errors.length === 0) {
-    errors.push(`static-shapes: tsc exited ${result.status}: ${output.trim() || '(no output)'}`);
-  }
-  return errors;
+  return collectTscErrors(result);
+}
+
+function runTscProject(root, tsc, projectArgs, prefix) {
+  const result = spawnSync(process.execPath, [tsc, ...projectArgs], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return collectTscErrors(result, prefix);
 }
 
 const FORBIDDEN_SUPPRESSION = /\/\/\s*@ts-(?:ignore|expect-error|nocheck)\b|\/\*\s*eslint-disable\b|\/\/\s*eslint-disable(?:-next-line|-line)?\b/;
@@ -85,12 +99,26 @@ function findSuppressionErrors(root, files) {
   return errors;
 }
 
+function isJsScript(rel) {
+  return /\.(?:mjs|js)$/.test(String(rel));
+}
+
+function sameFileSet(a, b) {
+  if (a.length !== b.length) return false;
+  const setA = new Set(a);
+  return b.every((item) => setA.has(item));
+}
+
 /**
- * Run `tsc --allowJs --checkJs` with implicit-any off over the product files,
- * followed by a mandatory `--strictNullChecks` pass over `STRICT_FILES`.
+ * Run single-pass `tsc --allowJs --checkJs --strictNullChecks` over legacy `.mjs`/`.js`
+ * files plus `tsc -b packages/bizsim-pack` and `tsc --noEmit -p tsconfig.scripts.json`
+ * when configured (eliminating duplicate double-pass tsc runs over identical JS targets).
  *
  * Returns `{ ok, errors }`; a missing compiler, missing strict file, or failed
  * spawn is a gate error, never a thrown exception.
+ *
+ * @param {string} root
+ * @param {{ files?: string[], strictFiles?: string[], types?: string[], tscPath?: string | null }} [options]
  */
 export function checkStaticShapes(
   root,
@@ -107,20 +135,59 @@ export function checkStaticShapes(
   const resolved = resolveTsc(tscPath);
   if (!resolved.ok) return { ok: false, errors: resolved.errors };
 
-  const errors = [
-    ...findSuppressionErrors(root, checked),
-    ...runTsc(root, resolved.tsc, checked, { types, strictNullChecks: false }),
-  ];
+  const errors = [...findSuppressionErrors(root, checked)];
+  const explicitMode = files !== undefined || strictFiles !== undefined;
 
-  const strictTargets = strictFiles ?? (files === undefined ? checked : []);
-  if (strictTargets.length > 0) {
-    const missing = strictTargets.filter((rel) => !fs.existsSync(path.resolve(root, rel)));
-    if (missing.length > 0) {
-      for (const rel of missing) errors.push(`static-shapes: missing strict file ${rel}`);
-    } else {
-      for (const err of runTsc(root, resolved.tsc, strictTargets, { types, strictNullChecks: true })) {
+  if (!explicitMode) {
+    const jsChecked = checked.filter(isJsScript);
+    if (jsChecked.length > 0) {
+      for (const err of runTsc(root, resolved.tsc, jsChecked, { types, strictNullChecks: true })) {
         errors.push(`[strictNullChecks] ${err}`);
       }
+    }
+    if (fs.existsSync(path.join(root, 'packages/bizsim-pack/tsconfig.json'))) {
+      errors.push(...runTscProject(root, resolved.tsc, ['-b', 'packages/bizsim-pack'], '[tsc -b]'));
+    }
+    if (fs.existsSync(path.join(root, 'tsconfig.scripts.json'))) {
+      errors.push(...runTscProject(root, resolved.tsc, ['--noEmit', '-p', 'tsconfig.scripts.json'], '[tsconfig.scripts]'));
+    }
+    return { ok: errors.length === 0, errors };
+  }
+
+  const strictTargets = strictFiles ?? checked;
+  const jsStrict = strictTargets.filter(isJsScript);
+  const jsChecked = checked.filter(isJsScript);
+
+  const missing = strictTargets.filter((rel) => !fs.existsSync(path.resolve(root, rel)));
+  if (missing.length > 0) {
+    for (const rel of missing) errors.push(`static-shapes: missing strict file ${rel}`);
+    if (jsChecked.length > 0) {
+      errors.push(...runTsc(root, resolved.tsc, jsChecked, { types, strictNullChecks: false }));
+    }
+    return { ok: false, errors };
+  }
+
+  if (jsStrict.length > 0 && sameFileSet(jsChecked, jsStrict)) {
+    for (const err of runTsc(root, resolved.tsc, jsStrict, { types, strictNullChecks: true })) {
+      errors.push(`[strictNullChecks] ${err}`);
+    }
+  } else {
+    const strictSet = new Set(jsStrict);
+    const nonStrict = jsChecked.filter((rel) => !strictSet.has(rel));
+    if (nonStrict.length > 0) {
+      errors.push(...runTsc(root, resolved.tsc, nonStrict, { types, strictNullChecks: false }));
+    }
+    if (jsStrict.length > 0) {
+      for (const err of runTsc(root, resolved.tsc, jsStrict, { types, strictNullChecks: true })) {
+        errors.push(`[strictNullChecks] ${err}`);
+      }
+    }
+  }
+
+  const tsTargets = [...new Set([...checked, ...strictTargets])].filter((rel) => !isJsScript(rel));
+  if (tsTargets.length > 0) {
+    for (const err of runTsc(root, resolved.tsc, tsTargets, { types, strictNullChecks: true })) {
+      errors.push(`[strict] ${err}`);
     }
   }
 

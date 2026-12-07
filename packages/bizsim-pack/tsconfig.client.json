@@ -1,0 +1,15 @@
+{
+  "extends": "../../vendor/dsh/tsconfig.base.client.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": "lib/types-client",
+    "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo",
+    "paths": {},
+    "typeRoots": ["../../vendor/dsh/scripts/types", "../../node_modules/@types"],
+    "types": ["client-build-environment", "client-assets"]
+  },
+  "include": ["css-modules.d.ts", "src/client/**/*.ts", "src/client/**/*.tsx", "src/shared/**/*.ts"]
+}

@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "legacyEdges": [
+    "enhancements.mjs -> surfaces/intake-actions.mjs",
+    "enhancements.mjs -> surfaces/quickstart.mjs",
+    "helpers.mjs -> surfaces/intake-actions.mjs",
+    "helpers.mjs -> surfaces/viewer-lock.mjs",
+    "surfaces/actions.mjs -> surfaces/viewer-lock.mjs",
+    "surfaces/brief.mjs -> surfaces/charts.mjs",
+    "surfaces/brief.mjs -> surfaces/decision-studio.mjs",
+    "surfaces/cases.mjs -> surfaces/brief.mjs",
+    "surfaces/cases.mjs -> surfaces/case-card.mjs",
+    "surfaces/cases.mjs -> surfaces/intake-actions.mjs",
+    "surfaces/cockpit-hub.mjs -> surfaces/brief.mjs",
+    "surfaces/cockpit-hub.mjs -> surfaces/process.mjs",
+    "surfaces/cockpit-hub.mjs -> surfaces/settings.mjs",
+    "surfaces/decision-studio.mjs -> surfaces/brief.mjs",
+    "surfaces/decision-studio.mjs -> surfaces/charts.mjs",
+    "surfaces/intake-actions.mjs -> surfaces/viewer-lock.mjs",
+    "surfaces/quickstart.mjs -> surfaces/intake-actions.mjs",
+    "surfaces/quickstart.mjs -> surfaces/settings.mjs",
+    "surfaces/quickstart.mjs -> surfaces/viewer-lock.mjs",
+    "surfaces/tool-views.mjs -> surfaces/process.mjs"
+  ],
+  "legacyCycles": [
+    "helpers.mjs -> primitives.mjs -> helpers.mjs",
+    "helpers.mjs -> surfaces/intake-actions.mjs -> helpers.mjs",
+    "helpers.mjs -> surfaces/intake-actions.mjs -> view-model.mjs -> helpers.mjs",
+    "surfaces/brief.mjs -> surfaces/decision-studio.mjs -> surfaces/brief.mjs"
+  ]
+}

@@ -129,6 +129,14 @@
       "lane": "checks",
       "tests": 13
     },
+    "tests/checks/gates/language-discipline.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/gates/lint-and-dup.test.ts": {
+      "lane": "checks",
+      "tests": 3
+    },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
       "tests": 74
@@ -164,6 +172,10 @@
     "tests/checks/gates/terms.test.mjs": {
       "lane": "checks",
       "tests": 12
+    },
+    "tests/checks/gates/ts-structural-guards.test.ts": {
+      "lane": "checks",
+      "tests": 5
     },
     "tests/checks/openspec/archive-change.test.mjs": {
       "lane": "checks",

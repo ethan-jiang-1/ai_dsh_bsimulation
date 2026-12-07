@@ -30,6 +30,46 @@ export const NEW_FILE_MAX_UNCOVERED = {
 
 const RELAX_HINT = 'protected baseline relaxation: revert the loosening or obtain independent review and set BSIM_ALLOW_BASELINE_RELAX="<reason>"';
 
+function stripScriptExt(rel) {
+  return String(rel).replace(/\.(?:mjs|js|ts|tsx)$/, '');
+}
+
+function isLegacyScript(rel) {
+  return /\.(?:mjs|js)$/.test(String(rel));
+}
+
+function isTypeScriptFile(rel) {
+  return /\.(?:ts|tsx)$/.test(String(rel));
+}
+
+/** Build 1:1 unique suffix-rename map (`newTsPath -> oldJsPath`) across removed JS and added TS entries. */
+function buildRenameMap(baseKeys, currKeys) {
+  const removedByStem = new Map();
+  for (const oldKey of baseKeys) {
+    if (currKeys.has(oldKey) || !isLegacyScript(oldKey)) continue;
+    const stem = stripScriptExt(oldKey);
+    const list = removedByStem.get(stem) ?? [];
+    list.push(oldKey);
+    removedByStem.set(stem, list);
+  }
+  const addedByStem = new Map();
+  for (const newKey of currKeys) {
+    if (baseKeys.has(newKey) || !isTypeScriptFile(newKey)) continue;
+    const stem = stripScriptExt(newKey);
+    const list = addedByStem.get(stem) ?? [];
+    list.push(newKey);
+    addedByStem.set(stem, list);
+  }
+  const renamedToOld = new Map();
+  for (const [stem, newList] of addedByStem) {
+    const oldList = removedByStem.get(stem);
+    if (newList.length === 1 && oldList?.length === 1) {
+      renamedToOld.set(newList[0], oldList[0]);
+    }
+  }
+  return renamedToOld;
+}
+
 function readJsonFile(filePath, label) {
   if (!fs.existsSync(filePath)) return { error: `${label}: missing baseline file` };
   try {
@@ -169,22 +209,32 @@ function checkCoverageRelaxation(base, current, errors) {
     ['host', base.files ?? {}, current.files ?? {}],
     ['client', base.client?.files ?? {}, current.client?.files ?? {}],
   ]) {
-    for (const [file, baseEntry] of Object.entries(baseFiles)) {
-      const currEntry = currFiles[file];
-      if (!currEntry) continue;
+    const renamedToOld = buildRenameMap(new Set(Object.keys(baseFiles)), new Set(Object.keys(currFiles)));
+    const checkEntryContinuity = (baseKey, currKey, baseEntry, currEntry) => {
+      const label = baseKey === currKey ? currKey : `${baseKey} -> ${currKey}`;
       if (Number.isInteger(baseEntry?.maxUncovered) && Number.isInteger(currEntry?.maxUncovered) && currEntry.maxUncovered > baseEntry.maxUncovered) {
-        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): maxUncovered raised ${baseEntry.maxUncovered} -> ${currEntry.maxUncovered} (${RELAX_HINT})`);
+        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${label}): maxUncovered raised ${baseEntry.maxUncovered} -> ${currEntry.maxUncovered} (${RELAX_HINT})`);
       }
       const baseIgnoreLines = new Set(Array.isArray(baseEntry?.ignore?.lines) ? baseEntry.ignore.lines : []);
       const currIgnoreLines = Array.isArray(currEntry?.ignore?.lines) ? currEntry.ignore.lines : [];
       const addedIgnoreLines = currIgnoreLines.filter((line) => !baseIgnoreLines.has(line));
       if (addedIgnoreLines.length > 0) {
-        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`);
+        errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${label}): ignore.lines expanded with [${addedIgnoreLines.join(', ')}] (${RELAX_HINT})`);
       }
+    };
+    for (const [file, baseEntry] of Object.entries(baseFiles)) {
+      const currEntry = currFiles[file];
+      if (!currEntry) continue;
+      checkEntryContinuity(file, file, baseEntry, currEntry);
     }
     const newFileCap = NEW_FILE_MAX_UNCOVERED[scopeLabel];
     for (const [file, currEntry] of Object.entries(currFiles)) {
       if (Object.hasOwn(baseFiles, file)) continue;
+      const oldFile = renamedToOld.get(file);
+      if (oldFile !== undefined) {
+        checkEntryContinuity(oldFile, file, baseFiles[oldFile], currEntry);
+        continue;
+      }
       if (currEntry?.ignore) {
         errors.push(`${BASELINE_PATHS.coverage} (${scopeLabel} ${file}): new ignore entry added (${RELAX_HINT})`);
       }
@@ -266,12 +316,49 @@ function checkComplexityRelaxation(base, current, errors) {
   }
   const baseAllow = base.allow ?? {};
   const currAllow = current.allow ?? {};
+  const splitFnKey = (key) => {
+    const idx = key.indexOf('::');
+    return idx < 0 ? null : { file: key.slice(0, idx), fn: key.slice(idx + 2) };
+  };
+  const removedByStem = new Map();
+  for (const key of Object.keys(baseAllow)) {
+    if (currAllow[key] !== undefined) continue;
+    const parts = splitFnKey(key);
+    if (!parts || !isLegacyScript(parts.file)) continue;
+    const stemKey = `${stripScriptExt(parts.file)}::${parts.fn}`;
+    const list = removedByStem.get(stemKey) ?? [];
+    list.push(key);
+    removedByStem.set(stemKey, list);
+  }
+  const addedByStem = new Map();
+  for (const key of Object.keys(currAllow)) {
+    if (baseAllow[key] !== undefined) continue;
+    const parts = splitFnKey(key);
+    if (!parts || !isTypeScriptFile(parts.file)) continue;
+    const stemKey = `${stripScriptExt(parts.file)}::${parts.fn}`;
+    const list = addedByStem.get(stemKey) ?? [];
+    list.push(key);
+    addedByStem.set(stemKey, list);
+  }
   for (const [fn, limit] of Object.entries(currAllow)) {
-    if (baseAllow[fn] === undefined) {
-      errors.push(`${BASELINE_PATHS.complexity}: new complexity debt allowlist added for ${fn}=${limit} (${RELAX_HINT})`);
-    } else if (limit > baseAllow[fn]) {
-      errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} raised ${baseAllow[fn]} -> ${limit} (${RELAX_HINT})`);
+    if (baseAllow[fn] !== undefined) {
+      if (limit > baseAllow[fn]) {
+        errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${fn} raised ${baseAllow[fn]} -> ${limit} (${RELAX_HINT})`);
+      }
+      continue;
     }
+    const parts = splitFnKey(fn);
+    const stemKey = parts && isTypeScriptFile(parts.file) ? `${stripScriptExt(parts.file)}::${parts.fn}` : null;
+    const oldMatches = stemKey ? removedByStem.get(stemKey) : null;
+    const newMatches = stemKey ? addedByStem.get(stemKey) : null;
+    if (oldMatches?.length === 1 && newMatches?.length === 1) {
+      const oldKey = oldMatches[0];
+      if (limit > baseAllow[oldKey]) {
+        errors.push(`${BASELINE_PATHS.complexity}: allowlist for ${oldKey} -> ${fn} raised ${baseAllow[oldKey]} -> ${limit} (${RELAX_HINT})`);
+      }
+      continue;
+    }
+    errors.push(`${BASELINE_PATHS.complexity}: new complexity debt allowlist added for ${fn}=${limit} (${RELAX_HINT})`);
   }
 }
 

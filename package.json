@@ -66,7 +66,11 @@
     "test:spec": "node checks/test/run.mjs --lane spec",
     "test:e2e": "node checks/test/run.mjs --lane e2e",
     "backlog:prove-red": "node tools/backlog/prove-red.mjs",
-    "test:mutants": "node checks/mutants/run.mjs"
+    "test:mutants": "node checks/mutants/run.mjs",
+    "lint": "tsx checks/verify/run-oxlint.ts packages/bizsim-pack/src packages/bizsim-pack/scripts checks tools probes snapshots tests",
+    "lint:fix": "tsx checks/verify/run-oxlint.ts packages/bizsim-pack/src packages/bizsim-pack/scripts checks tools probes snapshots tests --fix",
+    "lint:staged": "tsx checks/verify/run-oxlint.ts --config .oxlintrc.staged.json",
+    "dup": "jscpd --config .jscpd.json packages/bizsim-pack/src packages/bizsim-pack/scripts checks tools probes"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",
@@ -99,11 +103,25 @@
     "@deepseek-ai/dsh-tool-todo": "workspace:*",
     "@deepseek-ai/dsh-tool-web": "workspace:*",
     "@fission-ai/openspec": "2.1.1",
+    "@stylistic/eslint-plugin": "^5.10.0",
     "@types/node": "^22.0.0",
+    "@types/react": "~18.3.1",
+    "@types/react-dom": "~18.3.0",
+    "@vitest/coverage-v8": "^4.1.11",
     "dsh-bizsim-pack": "workspace:*",
+    "eslint-plugin-sonarjs": "^4.2.0",
+    "jscpd": "^5.1.2",
+    "jsdom": "29.1.1",
+    "lightningcss": "^1.33.0",
+    "oxlint": "1.81.0",
+    "oxlint-tsgolint": "7.0.2001",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
     "tsdown": "^0.22.2",
     "tsx": "^4",
     "typescript": "^6.0.3",
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^4.1.11",
     "ws": "^8.21.3"
   }
 }

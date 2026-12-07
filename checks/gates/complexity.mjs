@@ -62,7 +62,7 @@ function enclosingName(node) {
 function complexityOf(node) {
   let complexity = 1;
   const visit = (current) => {
-    if (current !== node && isFunctionLike(current)) return; // nested functions are counted on their own
+    if (current !== node && isFunctionLike(current) && current.body) return; // nested functions are counted on their own
     if (isDecision(current)) complexity += 1;
     ts.forEachChild(current, visit);
   };
@@ -71,16 +71,25 @@ function complexityOf(node) {
 }
 
 function collectFunctions(node, out) {
-  if (isFunctionLike(node)) out.push(node);
+  if (isFunctionLike(node) && node.body) out.push(node);
   ts.forEachChild(node, (child) => collectFunctions(child, out));
+}
+
+function scriptKindFor(rel) {
+  const lower = String(rel).toLowerCase();
+  if (lower.endsWith('.tsx')) return ts.ScriptKind.TSX;
+  if (lower.endsWith('.ts') || lower.endsWith('.mts') || lower.endsWith('.cts')) return ts.ScriptKind.TS;
+  if (lower.endsWith('.jsx')) return ts.ScriptKind.JSX;
+  return ts.ScriptKind.JS;
 }
 
 /** Every function in the product files with its own-body cyclomatic complexity. */
 export function analyzeComplexity(root, { files = productFiles(root) } = {}) {
   const rows = [];
   for (const rel of files) {
+    if (String(rel).endsWith('.d.ts')) continue;
     const text = fs.readFileSync(path.join(root, rel), 'utf8');
-    const source = ts.createSourceFile(rel, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+    const source = ts.createSourceFile(rel, text, ts.ScriptTarget.ES2024, true, scriptKindFor(rel));
     const nodes = [];
     collectFunctions(source, nodes);
     const seen = new Map();

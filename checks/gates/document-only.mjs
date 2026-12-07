@@ -90,16 +90,27 @@ const RE_VERDICT = /validation_verdict:\\s\*/i;
 
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const STEM_CASE_IO_KERNEL_FILES = new Set([...CASE_IO_KERNEL_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
+const STEM_DSH_HOME_DEPLOY_FILES = new Set([...DSH_HOME_DEPLOY_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
+const STEM_PACK_META_FILES = new Set([...PACK_META_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
+const STEM_CHANNEL_FILES = new Set([...CHANNEL_FILES].map((rel) => rel.replace(/\.mjs$/, '')));
+
+function stripScriptExt(rel) {
+  return String(rel).replace(/\.(?:mjs|js|ts|tsx)$/, '');
+}
+
 function isProductFile(rel) {
   return (rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/scripts/'))
-    && rel !== 'packages/bizsim-pack/client/client.js';
+    && rel !== 'packages/bizsim-pack/client/client.js'
+    && !rel.endsWith('.d.ts');
 }
 
 function isCaseDomainFile(rel) {
+  const stem = stripScriptExt(rel);
   return isProductFile(rel)
-    && !CASE_IO_KERNEL_FILES.has(rel)
-    && !DSH_HOME_DEPLOY_FILES.has(rel)
-    && !PACK_META_FILES.has(rel);
+    && !STEM_CASE_IO_KERNEL_FILES.has(stem)
+    && !STEM_DSH_HOME_DEPLOY_FILES.has(stem)
+    && !STEM_PACK_META_FILES.has(stem);
 }
 
 function isTestPortTarget(rel) {
@@ -115,7 +126,7 @@ function collectJsFiles(dir, root) {
     if (entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...collectJsFiles(full, root));
-    else if (entry.isFile() && /\.(mjs|js)$/.test(entry.name)) {
+    else if (entry.isFile() && /\.(mjs|js|ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
       out.push(path.relative(root, full).split(path.sep).join('/'));
     }
   }
@@ -128,7 +139,7 @@ export function scannedFiles(root) {
     out.push(...collectJsFiles(path.join(root, dir), root));
   }
   return out
-    .filter((rel) => rel !== 'packages/bizsim-pack/client/client.js' && !CHANNEL_FILES.has(rel))
+    .filter((rel) => rel !== 'packages/bizsim-pack/client/client.js' && !STEM_CHANNEL_FILES.has(stripScriptExt(rel)))
     .sort();
 }
 
@@ -137,7 +148,13 @@ function scannedTestFiles(root) {
 }
 
 function parseSource(source, rel) {
-  return ts.createSourceFile(rel, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const lower = String(rel).toLowerCase();
+  const kind = lower.endsWith('.tsx')
+    ? ts.ScriptKind.TSX
+    : lower.endsWith('.ts')
+      ? ts.ScriptKind.TS
+      : ts.ScriptKind.JS;
+  return ts.createSourceFile(rel, source, ts.ScriptTarget.ES2024, true, kind);
 }
 
 function lineOf(sourceFile, node) {
@@ -507,7 +524,13 @@ function collectExportedPredicates(sourceFile, rel, map) {
 }
 
 function applyAllows(rawViolations, allows, malformErrors, rel, allowMap) {
-  const LegacyAllowed = new Set((allowMap[rel] ?? []).map((entry) => entry.id));
+  const stem = stripScriptExt(rel);
+  const legacyEntries = allowMap[rel]
+    ?? allowMap[`${stem}.mjs`]
+    ?? allowMap[`${stem}.ts`]
+    ?? allowMap[`${stem}.tsx`]
+    ?? [];
+  const LegacyAllowed = new Set(legacyEntries.map((entry) => entry.id));
   const kept = [...malformErrors];
   for (const v of rawViolations) {
     if (LegacyAllowed.has(v.ruleId)) continue;
@@ -778,7 +801,7 @@ export function violationsIn(source, rel, allow = ALLOW, options = {}) {
 
   if (isProductFile(rel)) {
     const bindings = collectFsBindings(sourceFile);
-    if (!CHANNEL_FILES.has(rel)) checkMdStructureRederive(sourceFile, rel, raw);
+    if (!STEM_CHANNEL_FILES.has(stripScriptExt(rel))) checkMdStructureRederive(sourceFile, rel, raw);
     if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings);
     checkExistsBeforeWriteToctou(sourceFile, rel, raw, bindings);
     checkAmbientDefaultInDestructiveCli(sourceFile, rel, raw);

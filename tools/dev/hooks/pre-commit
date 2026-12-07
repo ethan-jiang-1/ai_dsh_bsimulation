@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local pre-commit is the fast gate: every structure gate except the pack gates.
+# Local pre-commit is the fast gate: staged Oxlint + every structure gate except the pack gates.
 # The full verify + test runs at pre-push and in CI.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -17,6 +17,20 @@ if [ -e "$ROOT/vendor/dsh/.git" ]; then
     echo "pre-commit: vendor/dsh worktree is dirty; vendor/dsh is strictly read-only — revert all changes inside vendor/dsh (only explicit human-ordered upstream sync may move the pin)" >&2
     exit 1
   fi
+fi
+
+STAGED_TS=()
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  case "$file" in
+    vendor/*|runtime/*|_dist/*|openspec/*|_backlog/*|packages/bizsim-pack/lib/*|checks/types/*|*.config.ts) continue ;;
+    tests/contracts/dsh-whole-client.vitest.ts|tests/contracts/dsh-slot-runtime.vitest.ts) continue ;;
+    *.ts|*.tsx) STAGED_TS+=("$file") ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ "${#STAGED_TS[@]}" -gt 0 ]; then
+  pnpm run lint:staged -- "${STAGED_TS[@]}"
 fi
 
 pnpm verify:fast

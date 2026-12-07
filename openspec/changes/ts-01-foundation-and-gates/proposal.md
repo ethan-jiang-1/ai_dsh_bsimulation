@@ -34,7 +34,7 @@ The repository currently relies on loose `tsc --checkJs --noImplicitAny false`, 
 
 ## Impact
 
-- Owner files: `package.json`, `pnpm-lock.yaml`, `checks/gates/`, `checks/quality/`, `checks/test/`, `checks/verify/`, `checks/README.md`, `tools/dev/hooks/pre-commit`, `tools/backlog/prove-red.mjs`, `docs/engineering/`, `docs/README.md`, `AGENTS.md`, `CHARTER.md`, `tests/checks/`, `tests/contracts/dsh-whole-client.vitest.ts`, `tests/contracts/dsh-slot-runtime.vitest.ts`
+- Owner files: `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `tsconfig.scripts.json`, `vitest.config.ts`, `.oxlintrc.json`, `.oxlintrc.staged.json`, `.jscpd.json`, `packages/bizsim-pack/tsconfig.json`, `packages/bizsim-pack/tsconfig.host.json`, `packages/bizsim-pack/tsconfig.client.json`, `packages/bizsim-pack/host-env.d.ts`, `packages/bizsim-pack/css-modules.d.ts`, `checks/gates/`, `checks/quality/`, `checks/test/`, `checks/verify/`, `checks/README.md`, `tools/backlog/prove-red.mjs`, `tools/build/client.mjs`, `tools/dev/hooks/pre-commit`, `docs/engineering/`, `docs/README.md`, `AGENTS.md`, `CHARTER.md`, `tests/checks/`, `tests/contracts/`
 - Compatibility: Backward-compatible with all existing `.mjs` tests, `checks/`, `tools/`, `probes/`, and shipped `packages/bizsim-pack/` runtime files.
 - Acceptance: `pnpm verify --strict-warnings && pnpm test && pnpm test:mutants && pnpm test:client:whole && pnpm lint && pnpm dup && pnpm typecheck` green with `vendor/dsh/` clean.
 
