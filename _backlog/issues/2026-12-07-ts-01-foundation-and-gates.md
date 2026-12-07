@@ -117,3 +117,7 @@ type: Task
 - why_this_many: All Phase 0 deliverables are repo-side tooling, compiler/linter configs, standing discipline docs, and non-breaking gate readiness (`skip_specs: true`, zero shipped `packages/bizsim-pack/**` runtime edits); landing them as one cohesive change establishes the toolchain, zero-new-`.mjs` freeze, and anti-bloat detectors atomically before Issue 2/3/4 begin product and script migrations.
 - not_split_because: Compiler configs (`tsconfig*`/`vitest.config.ts`/`.oxlintrc*`/`.jscpd.json`), the 7 `.ts`/`.tsx`-ready gate upgrades, the 4 bleeding-stop guards, and the standing `code-discipline.md` / `CHARTER.md` / `AGENTS.md` entries cross-reference each other and must pass `pnpm verify --strict-warnings` and `doc-contract.spec.mjs` together.
 - landing_order: `ts-01-foundation-and-gates` (1/1; guarded seam — touches `CHARTER.md` and `checks/gates/`, requires `review: user` or independent `reviewer: subagent:<id>`)
+
+## 落地关联
+
+- change: `ts-01-foundation-and-gates` (proposed)
