@@ -94,3 +94,7 @@ type: Task
 - why_this_many: All Client TSX conversion, CSS Modules extraction, domain-layer cycle removal, `<pack>/src/shared/` introduction, 400L-rule replacement, `dsh-whole-client.vitest.ts` decomposition, and 10 Client mutant re-wiring share one cohesive UI/tooling slice (`x-conforms-to: cockpit/ui` + `cockpit/projection`) without modifying the external tarball distribution surface.
 - not_split_because: Removing the 400L cliff requires `verify-client-domain-graph` debt clearance and CSS Modules extraction to land together ("build the new guard before retiring the old cliff"), and splitting TSX migration from whole-client suite decomposition would force reviewing and settling coverage/mutant baselines twice on the same 39 files.
 - landing_order: `ts-02-client-tsx-and-domain-graph` (1/1)
+
+## 落地关联
+
+- change: `ts-02-client-tsx-and-domain-graph` (proposed)

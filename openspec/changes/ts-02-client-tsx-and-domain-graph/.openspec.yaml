@@ -1,0 +1,17 @@
+schema: bizsim
+created: 2026-12-07
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/ui::Decision view and brief surface present evidence, countercase, and HITL cues"
+  - "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+  - "cockpit/ui::Every cockpit string is bilingual and key-complete"
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+  - "cockpit/ui::Case session binding, viewer retirement, and new-case entry stay isolated"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+  - "cockpit/ui::Client plugin activates safely on strict Cordis contexts and cleans up on dispose"
+  - "cockpit/ui::Decision Studio renders evidence visuals, provenance hover, and read-only What-If"
+  - "cockpit/ui::Live Expert Room renders role-specific subagent tool views"
+  - "cockpit/ui::Blank Lead Quickstart dock and case document actions stay scoped and draft-only"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+x-schema-rev: 4
