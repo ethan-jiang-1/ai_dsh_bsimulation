@@ -22,7 +22,7 @@
 ## Delivery Record
 
 - 外部行为: Attached zero-dep `BizSimPolicyError` structured `ToolErrorInfo` codes (`BIZSIM_*`, 23 egress/ask codes + `BIZSIM_EGRESS_FAIL_CLOSED`) across all host deny sites, added fail-soft `inspector.publish` trace mirroring + `runtime.smell` `errorCode`, and extracted v4 `tool/result` `errorCode` / `errorCodes` / `policy-deny` smells in trajectory diagnosis.
-- 影响面: `packages/bizsim-pack/src/hitl/egress.mjs`, `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/src/host/trace-log.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `tests/hitl/egress.spec.mjs`, `tests/lib/host/dsh-agent-loop-host.spec.mjs`, `tests/lib/host/host-trace-log.spec.mjs`, `tests/lib/evidence/trajectory-diagnose.spec.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/hitl/egress.mjs`, `packages/bizsim-pack/src/index.js`, `packages/bizsim-pack/src/host/trace-log.mjs`, `packages/bizsim-pack/src/lib/trajectory-diagnose.mjs`, `tests/hitl/egress.spec.mjs`, `tests/lib/host/dsh-agent-loop-host.spec.mjs`, `tests/lib/host/host-trace-log.spec.mjs`, `tests/lib/evidence/trajectory-diagnose.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0, L1, L2
 - 证据等级: deterministic test, accepted-contract consistency, controlled observation
 - 失败类: opaque prose-only tool denials, silent logger/inspector divergence, missing session error-code trajectory attribution, uncovered branch / complexity / type-check regression
