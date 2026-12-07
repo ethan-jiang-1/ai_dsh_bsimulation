@@ -1339,3 +1339,123 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
     else globalThis.window = prevWin;
   }
 });
+
+test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears status after 3500ms', async () => {
+  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  resetStore();
+  const runtime = hooksRuntime();
+  const prevWin = globalThis.window;
+  const prevGetComputedStyle = globalThis.getComputedStyle;
+  const prevFetch = globalThis.fetch;
+  const prevSetTimeout = globalThis.setTimeout;
+  const prevClearTimeout = globalThis.clearTimeout;
+  const scheduled3500 = [];
+  let clearCount = 0;
+  let unrefCount = 0;
+  const openTabCalls = [];
+  let barRect = { left: 320, right: 396, width: 76 };
+
+  const clipAncestor = {
+    overflowX: 'hidden',
+    parentElement: null,
+    getBoundingClientRect: () => ({ left: 10, right: 380, width: 370 }),
+  };
+  const contentsWrapper = { display: 'contents', parentElement: clipAncestor };
+  const fakeBar = {
+    parentElement: contentsWrapper,
+    getBoundingClientRect: () => barRect,
+    querySelector: (sel) => {
+      if (sel === '.bsim-doc-actions-menu') return { getBoundingClientRect: () => ({ width: 160 }) };
+      if (sel === '.bsim-doc-actions-status') return { getBoundingClientRect: () => ({ width: 84 }) };
+      return null;
+    },
+  };
+
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+
+  globalThis.window = { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.getComputedStyle = (el) => ({ display: el?.display || 'block', overflowX: el?.overflowX || 'visible' });
+  globalThis.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
+  globalThis.setTimeout = (fn, delay, ...args) => {
+    if (delay === 3500) {
+      const token = { id: scheduled3500.length + 1, unref: () => { unrefCount += 1; } };
+      scheduled3500.push(fn);
+      return token;
+    }
+    return prevSetTimeout(fn, delay, ...args);
+  };
+  globalThis.clearTimeout = (id) => {
+    if (id && typeof id === 'object' && 'unref' in id) {
+      clearCount += 1;
+      return;
+    }
+    return prevClearTimeout(id);
+  };
+
+  setReact(runtime.React);
+  const props = {
+    t: (k) => k,
+    absolutePath: '/ws/runs/case-clamp/deliverables/FINAL.md',
+    sidebarRight: { openTab: (kind, opts) => { openTabCalls.push({ kind, opts }); } },
+  };
+  try {
+    let tree = await settle(runtime, CaseDocActions, props);
+    assert.ok(tree?.props?.ref, 'compact bar exposes ref');
+    tree.props.ref.current = fakeBar;
+
+    // 1. Right-clip clamp (rect.right 396 > maxRight 372 -> positive right offset) + menu-brief navigation
+    const trigger1 = findAll(tree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
+    trigger1.props.onClick();
+    tree = await settle(runtime, CaseDocActions, props);
+    const menu1 = findAll(tree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-menu'))[0];
+    assert.equal(menu1.props.style?.right, '24px', 'right-clipped compact menu shifts inward by 24px');
+    const briefItem = findAll(tree, (n) => n.props && n.props.role === 'menuitem')[0];
+    briefItem.props.onClick();
+    tree = await settle(runtime, CaseDocActions, props);
+    assert.equal(openTabCalls.length, 1, 'compact brief menu item calls sidebarRight.openTab');
+
+    // 2. Left-clip clamp (leftEdge < minLeft 18) + timed status clamp & 3500ms reset
+    barRect = { left: 20, right: 68, width: 48 };
+    const trigger2 = findAll(tree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
+    trigger2.props.onClick();
+    tree = await settle(runtime, CaseDocActions, props);
+    const copyItem1 = findAll(tree, (n) => n.props && n.props.role === 'menuitem')[1];
+    copyItem1.props.onClick();
+    for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
+    tree = await settle(runtime, CaseDocActions, props);
+
+    const trigger3 = findAll(tree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
+    trigger3.props.onClick();
+    tree = await settle(runtime, CaseDocActions, props);
+    const copyItem2 = findAll(tree, (n) => n.props && n.props.role === 'menuitem')[1];
+    copyItem2.props.onClick();
+    for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
+    tree = await settle(runtime, CaseDocActions, props);
+
+    const statusBadge = findAll(tree, (n) => n.props && n.props.role === 'status')[0];
+    assert.ok(statusBadge, 'compact status pill renders after menu copy action');
+    assert.match(String(statusBadge.props.style?.right || ''), /^-\d+px$/, 'left-clipped status pill receives negative right shift');
+    assert.ok(clearCount >= 1 && unrefCount >= 2 && scheduled3500.length >= 2, 'consecutive status updates clear prior 3500ms timer and unref the new timer');
+
+    scheduled3500[scheduled3500.length - 1]();
+    tree = await settle(runtime, CaseDocActions, props);
+    assert.equal(findAll(tree, (n) => n.props && n.props.role === 'status').length, 0, '3500ms status timeout clears status pill');
+  } finally {
+    runtime.dispose();
+    resetStore();
+    setReact(hookedReact);
+    globalThis.setTimeout = prevSetTimeout;
+    globalThis.clearTimeout = prevClearTimeout;
+    globalThis.fetch = prevFetch;
+    if (prevGetComputedStyle === undefined) delete globalThis.getComputedStyle;
+    else globalThis.getComputedStyle = prevGetComputedStyle;
+    if (prevWin === undefined) delete globalThis.window;
+    else globalThis.window = prevWin;
+  }
+});

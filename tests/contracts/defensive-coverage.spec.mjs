@@ -839,3 +839,66 @@ test('viewer-tabs storage and blankWorkspaceMembers degrade safely under restric
     { candidates: [], activeSessions: [] },
   );
 });
+
+test('viewer-tabs readonly hero detection and per-session decision view refcounting cover summary and decrement paths', async () => {
+  const {
+    isActiveReadonlyHeroViewer,
+    isDecisionViewActive,
+    retainDecisionView,
+    subscribeDecisionView,
+    resetDecisionViews,
+  } = await import('../../packages/bizsim-pack/src/client/viewer-tabs.mjs');
+  resetDecisionViews();
+
+  assert.equal(isActiveReadonlyHeroViewer({ sessionId: 's-view' }, (id) => id === 's-view'), true);
+  assert.equal(
+    isActiveReadonlyHeroViewer({
+      sessionId: 's-ro',
+      sessions: {
+        list: {
+          getSnapshot: () => ({
+            ids: ['s-ro'],
+            byId: {
+              's-ro': { blank: true, cwd: '/ws', projections: { values: { workingDirectory: '/ws/runs/case-1' } } },
+            },
+          }),
+        },
+      },
+    }, () => false),
+    true,
+  );
+  assert.equal(
+    isActiveReadonlyHeroViewer({
+      sessions: {
+        list: {
+          getSnapshot: () => ({
+            ids: ['s-main'],
+            byId: {
+              's-main': {
+                id: 's-main',
+                blank: true,
+                retainedBy: { mainView: 1 },
+                cwd: '/ws',
+                projectionValues: { workingDirectory: '/ws/runs/case-2' },
+              },
+            },
+          }),
+        },
+      },
+    }, () => false),
+    true,
+  );
+
+  const transitions = [];
+  const unsub = subscribeDecisionView('s-a', (active) => transitions.push(active));
+  const release1 = retainDecisionView('s-a');
+  const release2 = retainDecisionView('s-a');
+  assert.equal(isDecisionViewActive('s-a'), true);
+  release1();
+  assert.equal(isDecisionViewActive('s-a'), true);
+  release2();
+  assert.equal(isDecisionViewActive('s-a'), false);
+  assert.deepEqual(transitions, [true, false]);
+  unsub();
+  resetDecisionViews();
+});
