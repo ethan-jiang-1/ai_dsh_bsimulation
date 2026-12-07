@@ -12,7 +12,7 @@ type: Task
 
 本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[跨仓对接与例外指南](../research/2026-12-07-typescript-alignment-with-vendor-dsh/cross-repo-adoption-and-exception-guide.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），是 Tier A 全仓彻底对齐 `vendor/dsh` 工程纪律的**第 4 张终局收口卡**：
 
-- **硬前置依赖**：必须等待前 3 张卡全部已结归档——**Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md)、**Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](2026-12-07-ts-02-client-tsx-and-domain-graph.md)、**Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（届时整个 `packages/bizsim-pack/` 已 100% 迁为 TS/TSX 并以 `<pack>/lib/**` 干净发布）。
+- **硬前置依赖**：必须等待前 3 张卡全部已结归档——**Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md)、**Issue 2（2/4）** [2026-12-07-ts-02-client-tsx-and-domain-graph](2026-12-07-ts-02-client-tsx-and-domain-graph.md)、**Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md)（届时整个 `packages/bizsim-pack/` 已 100% 迁为 TS/TSX 并以 `<pack>/lib/**` 干净发布）。
 
 ### 核心问题（两项遗留临时例外 + 脚本/测试双轨与脚本层代码膨胀债）
 

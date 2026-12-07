@@ -12,7 +12,7 @@ type: Task
 
 本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），并与模块化调研 P0 清单（[bizsim-remediation-plan.md](../research/2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md)）的 Client 项合流一次交付：
 
-- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md) 已结归档（根 Vitest 4、单实例 React alias、双编译面 `tsconfig.client.json`、`oxlint` + `react-hooks` + `sonarjs` + `max-len: 140`、`.jscpd.json`、`verify-client-domain-graph` 与 `baseline-guard` 改名追踪均已就位）。
+- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md) 已结归档（根 Vitest 4、单实例 React alias、双编译面 `tsconfig.client.json`、`oxlint` + `react-hooks` + `sonarjs` + `max-len: 140`、`.jscpd.json`、`verify-client-domain-graph` 与 `baseline-guard` 改名追踪均已就位）。
 - **下游依赖**：本卡结束后方解锁 **Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md) 与 **Issue 4（4/4）** [2026-12-07-ts-04-scripts-and-vitest-convergence](2026-12-07-ts-04-scripts-and-vitest-convergence.md)。
 
 ### 核心问题（语言 + 代码长度与结构膨胀三重缠绕）

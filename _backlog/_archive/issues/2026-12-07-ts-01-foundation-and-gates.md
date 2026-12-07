@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-07
+reviewer: subagent:d58750b5-80f3-4ad9-b381-797af4d62c28
+review_note: AC1: package.json + packages/bizsim-pack/tsconfig.json + tsconfig.scripts.json + pnpm typecheck PASS; AC2: vitest.config.ts + checks/test/run-whole-client.mjs + pnpm test:client:whole 41/41 PASS; AC3: .oxlintrc.json + .oxlintrc.staged.json + .jscpd.json + tests/checks/gates/lint-and-dup.test.ts + pnpm lint/dup PASS; AC4: checks/gates/{product-files,complexity,document-only,hygiene,static-shapes}.mjs + checks/quality/baseline-guard.mjs + checks/test/lanes.mjs + tests/checks/gates/ts-structural-guards.test.ts PASS; AC5: checks/gates/index.mjs + checks/gates/{language-discipline,verify-no-unknown-casts,verify-plugin-entry-exports,verify-client-domain-graph}.mjs + tests/checks/gates/language-discipline.test.ts + tests/checks/gates/ts-structural-guards.test.ts PASS; AC6: docs/engineering/code-discipline.md + AGENTS.md + CHARTER.md + tests/contracts/doc-contract.spec.mjs PASS; AC7: pnpm verify --strict-warnings + pnpm test (260/2497) + pnpm test:mutants (61/61) + pnpm lint + pnpm dup + pnpm typecheck + git -C vendor/dsh status clean.
 ---
 
 # Issue: [1/4 · Phase 0] 搭建对齐 vendor/dsh 的 TS/Vitest/Oxlint 工程基座、语言与代码反膨胀纪律及门禁解耦
@@ -10,7 +14,7 @@ type: Task
 
 ### 总图定位与前置依赖（4 卡序列化推进 · 第 1/4 张）
 
-本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[跨仓对接与例外指南](../research/2026-12-07-typescript-alignment-with-vendor-dsh/cross-repo-adoption-and-exception-guide.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），是 Tier A 全仓对齐 `vendor/dsh` 工程纪律的**第 1 张首发地基卡**，前置阻塞下游 3 张按序落地的卡：
+本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[跨仓对接与例外指南](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/cross-repo-adoption-and-exception-guide.md)、[BizSim 现状审计](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），是 Tier A 全仓对齐 `vendor/dsh` 工程纪律的**第 1 张首发地基卡**，前置阻塞下游 3 张按序落地的卡：
 
 1. **本卡（1/4 · Phase 0，预计 1.5–2 人日）**：[2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md) —— 工程基座 + 语言/代码反膨胀纪律建制 + 7 处门禁兼容 + 4 项停血守卫（零产品运行时改动）。
 2. **下游第 2 张（2/4 · Phase 1，预计 4–6 人日）**：[2026-12-07-ts-02-client-tsx-and-domain-graph](2026-12-07-ts-02-client-tsx-and-domain-graph.md) —— Web Client 39 文件迁 TSX + `*.module.css` + 域分层 0 债务 + 废 400L 悬崖 + 拆 `dsh-whole-client.vitest.ts` + 10 Client 变异体切 Vitest。
@@ -120,4 +124,4 @@ type: Task
 
 ## 落地关联
 
-- change: `ts-01-foundation-and-gates` (proposed)
+- change: `ts-01-foundation-and-gates` (archived 2026-12-07)
