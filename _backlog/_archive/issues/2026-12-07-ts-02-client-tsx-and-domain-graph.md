@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-08
+reviewer: subagent:e4c79914-c1ff-4ff6-b2bb-f576e1a27663
+review_note: Independent TS Client Refactor Reviewer (e4c79914) audited full diff; critical unbound openTabFromTarget, shared contracts DTO alignment, doc-structure/surface/docs-links gaps all resolved and verified green. AC1: packages/bizsim-pack/src/client/ + tsconfig.client.json; AC2: tools/build/client.mjs + *.module.css + M45; AC3: checks/quality/client-domain-graph.baseline.json + tests/contracts/client-modules.spec.mjs; AC4: packages/bizsim-pack/src/shared/{contracts,what-if}.ts; AC5: tests/helpers/whole-client-harness.ts + tests/contracts/dsh-whole-client-*.vitest.ts; AC6: checks/mutants/run.mjs + checks/quality/coverage-baseline.json; AC7: pnpm verify --strict-warnings + test:coverage + test:client:whole + test:bilingual + test:page + test:mutants + export-dist clean settlement.
 ---
 
 # Issue: [2/4 · Phase 1] Web Client 39 文件迁 TSX + CSS Modules、域分层清零（取代 400L 悬崖）与 whole-client 巨石拆分
@@ -10,10 +14,10 @@ type: Task
 
 ### 总图定位与前置依赖（4 卡序列化推进 · 第 2/4 张）
 
-本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[BizSim 现状审计](../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），并与模块化调研 P0 清单（[bizsim-remediation-plan.md](../research/2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md)）的 Client 项合流一次交付：
+本卡源自已定性调研 [2026-12-07-typescript-alignment-with-vendor-dsh](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/README.md)（[通用语言宪法](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/dsh-plugin-language-and-ts-architecture.md)、[BizSim 现状审计](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/2026-12-07-bizsim-language-audit.md)、[BizSim 迁移方案](../../research/2026-12-07-typescript-alignment-with-vendor-dsh/bizsim-typescript-migration-plan.md)），并与模块化调研 P0 清单（[bizsim-remediation-plan.md](../../research/2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md)）的 Client 项合流一次交付：
 
-- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](../_archive/issues/2026-12-07-ts-01-foundation-and-gates.md) 已结归档（根 Vitest 4、单实例 React alias、双编译面 `tsconfig.client.json`、`oxlint` + `react-hooks` + `sonarjs` + `max-len: 140`、`.jscpd.json`、`verify-client-domain-graph` 与 `baseline-guard` 改名追踪均已就位）。
-- **下游依赖**：本卡结束后方解锁 **Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md) 与 **Issue 4（4/4）** [2026-12-07-ts-04-scripts-and-vitest-convergence](2026-12-07-ts-04-scripts-and-vitest-convergence.md)。
+- **硬前置依赖**：必须等待 **Issue 1（1/4）** [2026-12-07-ts-01-foundation-and-gates](2026-12-07-ts-01-foundation-and-gates.md) 已结归档（根 Vitest 4、单实例 React alias、双编译面 `tsconfig.client.json`、`oxlint` + `react-hooks` + `sonarjs` + `max-len: 140`、`.jscpd.json`、`verify-client-domain-graph` 与 `baseline-guard` 改名追踪均已就位）。
+- **下游依赖**：本卡结束后方解锁 **Issue 3（3/4）** [2026-12-07-ts-03-pack-host-lib-and-lib-distribution](../../issues/2026-12-07-ts-03-pack-host-lib-and-lib-distribution.md) 与 **Issue 4（4/4）** [2026-12-07-ts-04-scripts-and-vitest-convergence](../../issues/2026-12-07-ts-04-scripts-and-vitest-convergence.md)。
 
 ### 核心问题（语言 + 代码长度与结构膨胀三重缠绕）
 
@@ -58,7 +62,7 @@ type: Task
    - 删除全局 `setReact` hack（原 `react.mjs`），39 个模块全部改写为严格 `.tsx`/`.ts`（`jsx: "react-jsx"` 直连 `PLATFORM_MODULES` `react/jsx-runtime`，守 `R-041` 不把可选服务塞入顶层 `inject`，守 `R-040` 不用 `createPortal`/`MutationObserver`）；同步更新 `packages/bizsim-pack/src/client/README.md` 模块地图。
 4. **先立后废代码长度规则与清理债务清单**：
    - 在 `verify-client-domain-graph` 实测清零全部 `16+4` 存量债务、`oxlint`（含 `typeAware: true` + `react-hooks` + `sonarjs` + `@stylistic/max-len: 140`）全绿、`.jscpd.json` Client 克隆归零且所有 `*.module.css` 落地后，从 `tests/contracts/client-modules.spec.mjs` 与 `packages/bizsim-pack/src/client/README.md` 正式移除旧 400L 死红线，保留模块导出口径、双语字典完整性与 `dispose()` 生命周期契约；
-   - 退役原 `dsh-client-bridge.d.ts`（登记于 [surface-redirects](../../docs/reference/surface-redirects.md)，由真 `packages/bizsim-pack/tsconfig.client.json` 直接对 `node_modules/@deepseek-ai/*` 真实 `.d.ts` 做编译验证），同步更新 `tests/contracts/dsh-client-contracts.spec.mjs`。
+   - 退役原 `dsh-client-bridge.d.ts`（登记于 [surface-redirects](../../../docs/reference/surface-redirects.md)，由真 `packages/bizsim-pack/tsconfig.client.json` 直接对 `node_modules/@deepseek-ai/*` 真实 `.d.ts` 做编译验证），同步更新 `tests/contracts/dsh-client-contracts.spec.mjs`。
 5. **拆分原 `dsh-whole-client.vitest.ts`（`4,491L`）并迁移 `10` Client 变异体**：
    - 抽出共享 `TestClient`/`RemoteMock`/内存 `registerCockpitRoutes` 装配深模块至 `tests/helpers/whole-client-harness.ts`（登记进 `tests/helpers/README.md`），将原巨石按正交 UI 契约域拆分为多份 `tests/contracts/dsh-whole-client-*.vitest.ts`；
    - 更新根 `vitest.config.ts`、`tests/contracts/README.md`、`docs/engineering/testing.md`，将 `checks/mutants/run.mjs` 中 `10` 个 Client 变异体切换为执行对应 Vitest 套件（100% 击杀，零逃逸），通过 `@vitest/coverage-v8` 确认 `checks/quality/coverage-baseline.json` 中 39 个 Client 模块随改名追踪全部守住且 `clientBranchFloor` 只升不降。
@@ -69,10 +73,10 @@ type: Task
 ## 方案与取舍
 
 已核查 `pnpm openspec:rejected` 与 `openspec/triggers.md`：
-- **遵守 [`R-001`](../../openspec/rejected/platform.md#r-001) / [`R-003`](../../openspec/rejected/platform.md#r-003)**：零改动 `vendor/dsh/`，不向 `packages/bizsim-pack` 增加任何运行时依赖（`lightningcss`/`tsdown`/`react/jsx-runtime` 全由构建期或 `PLATFORM_MODULES` 解决）。
-- **遵守 [`R-037`](../../openspec/rejected/cockpit.md#r-037) / [`R-038`](../../openspec/rejected/cockpit.md#r-038) / [`R-040`](../../openspec/rejected/cockpit.md#r-040) / [`R-041`](../../openspec/rejected/cockpit.md#r-041) / [`R-042`](../../openspec/rejected/cockpit.md#r-042)**：只读投影契约、不接管原生 composer、禁用 `createPortal`/`MutationObserver`、可选服务用 `ctx.get(...)` 不写顶层 `inject`、全部 CSS tokens 用 `--dsw-*` 且零硬编码英文/中文 UI 字面量。
-- **遵守 [`R-043`](../../openspec/rejected/cockpit.md#r-043)**：用 `tsdown`（底层 `rolldown` 作用域提升）产单 bundle，仅导出 `{ apply, inject }` 且确保 `dispose()` + `removeOwnedStyles` 完整回收。
-- **遵守 [`R-046`](../../openspec/rejected/cockpit.md#r-046) / [`R-049`](../../openspec/rejected/repo.md#r-049) / [`R-053`](../../openspec/rejected/repo.md#r-053)**：浏览器全量测试仍留 `probes/e2e/`（`pnpm test:page`）；剥离 `probes/e2e/dom-replay.mjs`（`1,947L`）守住变更信封；严守覆盖率与变异基线只严不松。
+- **遵守 [`R-001`](../../../openspec/rejected/platform.md#r-001) / [`R-003`](../../../openspec/rejected/platform.md#r-003)**：零改动 `vendor/dsh/`，不向 `packages/bizsim-pack` 增加任何运行时依赖（`lightningcss`/`tsdown`/`react/jsx-runtime` 全由构建期或 `PLATFORM_MODULES` 解决）。
+- **遵守 [`R-037`](../../../openspec/rejected/cockpit.md#r-037) / [`R-038`](../../../openspec/rejected/cockpit.md#r-038) / [`R-040`](../../../openspec/rejected/cockpit.md#r-040) / [`R-041`](../../../openspec/rejected/cockpit.md#r-041) / [`R-042`](../../../openspec/rejected/cockpit.md#r-042)**：只读投影契约、不接管原生 composer、禁用 `createPortal`/`MutationObserver`、可选服务用 `ctx.get(...)` 不写顶层 `inject`、全部 CSS tokens 用 `--dsw-*` 且零硬编码英文/中文 UI 字面量。
+- **遵守 [`R-043`](../../../openspec/rejected/cockpit.md#r-043)**：用 `tsdown`（底层 `rolldown` 作用域提升）产单 bundle，仅导出 `{ apply, inject }` 且确保 `dispose()` + `removeOwnedStyles` 完整回收。
+- **遵守 [`R-046`](../../../openspec/rejected/cockpit.md#r-046) / [`R-049`](../../../openspec/rejected/repo.md#r-049) / [`R-053`](../../../openspec/rejected/repo.md#r-053)**：浏览器全量测试仍留 `probes/e2e/`（`pnpm test:page`）；剥离 `probes/e2e/dom-replay.mjs`（`1,947L`）守住变更信封；严守覆盖率与变异基线只严不松。
 - **取舍**：为何把 Client 迁 TSX 与模块化调研 Client P0 合并，却把 `client.js` 撤出 Git 推迟到 Issue 3？因为 Client 39 个文件正卡在 400L 悬崖与 16 条跨域引用上，合在一起一次迁清可避免 39 个文件切两遍；而 `client.js → lib/client.js` 撤出 Git 牵涉 `behaviorDigest` 与 `class: protected` 发布契约，留在 Issue 3 与 `lib/index.js` 一起切只需调整一次发布基线。
 - **`openspec/triggers.md` 核查**：`T-029` / `T-031` 均等待上游 `vendor/dsh` 后续发布特性，本卡不触发，无冲突。
 
@@ -97,7 +101,7 @@ type: Task
 
 ## 落地关联
 
-- change: `ts-02-client-tsx-and-domain-graph` (proposed)
+- change: `ts-02-client-tsx-and-domain-graph` (archived 2026-12-08)
 - AC1: `packages/bizsim-pack/src/client/` + `packages/bizsim-pack/tsconfig.client.json` + `pnpm typecheck`
 - AC2: `tools/build/client.mjs` + `packages/bizsim-pack/src/client/decision/decision-studio.module.css` + `tests/contracts/dsh-plugin-lifecycle.spec.mjs`
 - AC3: `checks/quality/client-domain-graph.baseline.json` + `tests/contracts/client-modules.spec.mjs` + `pnpm lint && pnpm dup`
