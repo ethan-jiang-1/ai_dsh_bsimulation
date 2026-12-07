@@ -105,9 +105,7 @@ function resolveHeaderElement(node) {
 }
 
 function isCompactHeaderViewport(headerEl) {
-  if (headerEl && typeof headerEl.clientWidth === 'number' && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) {
-    return true;
-  }
+  if (headerEl && typeof headerEl.clientWidth === 'number' && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) return true;
   return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth <= 480;
 }
 
@@ -115,42 +113,32 @@ function horizontalClipBounds(barEl) {
   var vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
   var minLeft = vw > 0 ? 8 : -Infinity;
   var maxRight = vw > 0 ? vw - 8 : Infinity;
-  var cur = barEl && barEl.parentElement ? barEl.parentElement : null;
-  while (cur) {
+  for (var cur = barEl && barEl.parentElement ? barEl.parentElement : null; cur; cur = cur.parentElement || null) {
     var style = typeof getComputedStyle === 'function' ? getComputedStyle(cur) : (cur.style || null);
-    var disp = style && style.display;
     var ox = style && (style.overflowX || style.overflow);
-    if (disp !== 'contents' && (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') && typeof cur.getBoundingClientRect === 'function') {
+    if (style && style.display !== 'contents' && (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') && typeof cur.getBoundingClientRect === 'function') {
       var cr = cur.getBoundingClientRect();
       if (cr && cr.width >= 180) {
         if (cr.left + 8 > minLeft) minLeft = cr.left + 8;
         if (cr.right - 8 < maxRight) maxRight = cr.right - 8;
       }
     }
-    cur = cur.parentElement || null;
   }
-  return minLeft <= maxRight
-    ? { minLeft: minLeft, maxRight: maxRight }
-    : { minLeft: vw > 0 ? 8 : 0, maxRight: vw > 0 ? vw - 8 : 390 };
+  return minLeft <= maxRight ? { minLeft: minLeft, maxRight: maxRight } : { minLeft: vw > 0 ? 8 : 0, maxRight: vw > 0 ? vw - 8 : 390 };
 }
 
 function computeCompactRightOffset(barEl, floatingEl, fallbackWidth) {
   if (!barEl || typeof barEl.getBoundingClientRect !== 'function') return 0;
   var rect = barEl.getBoundingClientRect();
   if (!rect) return 0;
-  var measuredWidth = floatingEl && typeof floatingEl.getBoundingClientRect === 'function'
-    ? floatingEl.getBoundingClientRect().width
-    : 0;
+  var measuredWidth = floatingEl && typeof floatingEl.getBoundingClientRect === 'function' ? floatingEl.getBoundingClientRect().width : 0;
   var width = measuredWidth > 0 ? measuredWidth : fallbackWidth;
   var bounds = horizontalClipBounds(barEl);
   if (!Number.isFinite(bounds.maxRight) || !Number.isFinite(bounds.minLeft)) return 0;
   var offset = 0;
   var leftEdge = rect.right - width;
-  if (rect.right > bounds.maxRight) {
-    offset = rect.right - bounds.maxRight;
-  } else if (leftEdge < bounds.minLeft) {
-    offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right));
-  }
+  if (rect.right > bounds.maxRight) offset = rect.right - bounds.maxRight;
+  else if (leftEdge < bounds.minLeft) offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right));
   return Math.round(offset);
 }
 

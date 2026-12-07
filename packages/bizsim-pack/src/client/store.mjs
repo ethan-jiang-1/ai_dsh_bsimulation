@@ -3,55 +3,26 @@
 import { React } from './react.mjs';
 import { KIND, MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+import { isDecisionViewActive, resetDecisionViews, retainDecisionView, subscribeDecisionView } from './viewer-tabs.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
+    export { retainDecisionView };
     export var store = {};
     var storeGeneration = createGeneration();
     var passiveBySession = {};
     var passiveSeeded = {};
     var passiveListeners = {};
     var autoOpenedSessions = {};
-    var decisionViewCounts = {};
-    var decisionViewListeners = {};
     var resetHooks = [];
     var subscribeHooks = [];
     var dataHooks = [];
 
-    function decisionViewKey(sessionId) {
-      return sessionId ? String(sessionId) : '*';
-    }
-    export function retainDecisionView(sessionId) {
-      var key = decisionViewKey(sessionId);
-      var prev = decisionViewCounts[key] || 0;
-      decisionViewCounts[key] = prev + 1;
-      if (prev === 0 && decisionViewListeners[key]) {
-        decisionViewListeners[key].slice().forEach(function (fn) { fn(true); });
-      }
-      return function () {
-        var cur = decisionViewCounts[key] || 0;
-        if (cur > 1) {
-          decisionViewCounts[key] = cur - 1;
-        } else if (cur === 1) {
-          delete decisionViewCounts[key];
-          if (decisionViewListeners[key]) {
-            decisionViewListeners[key].slice().forEach(function (fn) { fn(false); });
-          }
-        }
-      };
-    }
     export function useDecisionViewActive(sessionId) {
-      var key = decisionViewKey(sessionId);
-      var s = React.useState(Boolean(decisionViewCounts[key] > 0));
+      var s = React.useState(function () { return isDecisionViewActive(sessionId); });
       React.useEffect(function () {
-        var list = (decisionViewListeners[key] = decisionViewListeners[key] || []);
-        list.push(s[1]);
-        s[1](Boolean(decisionViewCounts[key] > 0));
-        return function () {
-          if (!decisionViewListeners[key]) return;
-          decisionViewListeners[key] = decisionViewListeners[key].filter(function (fn) { return fn !== s[1]; });
-          if (decisionViewListeners[key].length === 0) delete decisionViewListeners[key];
-        };
-      }, [key]);
+        s[1](isDecisionViewActive(sessionId));
+        return subscribeDecisionView(sessionId, s[1]);
+      }, [sessionId]);
       return s[0];
     }
     export function hasAutoOpenedSession(sessionId) { return Boolean(sessionId && autoOpenedSessions[sessionId]); }
@@ -407,6 +378,6 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {}; passiveBySession = {}; passiveSeeded = {}; passiveListeners = {}; autoOpenedSessions = {};
-      decisionViewCounts = {}; decisionViewListeners = {}; subscribeHooks = []; dataHooks = [];
+      resetDecisionViews(); subscribeHooks = []; dataHooks = [];
       resetHooks.forEach(function (fn) { fn(); });
     }

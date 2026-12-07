@@ -151,3 +151,103 @@ export function blankWorkspaceMembers(sessions, listed, workspace, workspacePath
     return { candidates: [], activeSessions: [] };
   }
 }
+
+function isSummaryReadonlyViewer(id, summary, isViewFn) {
+  if (id && typeof isViewFn === 'function' && isViewFn(id)) return true;
+  if (!summary || summary.blank !== true) return false;
+  var wd = (summary.projections && summary.projections.values && summary.projections.values.workingDirectory)
+    || (summary.projectionValues && summary.projectionValues.workingDirectory)
+    || '';
+  return Boolean(typeof wd === 'string' && wd !== '' && summary.cwd && wd !== summary.cwd);
+}
+
+/** True when the active blank Hero slot is displaying a read-only case viewer. */
+export function isActiveReadonlyHeroViewer(props, isViewFn) {
+  if (!props) return false;
+  var list = props.sessions && props.sessions.list;
+  var snap = list && typeof list.getSnapshot === 'function' ? list.getSnapshot() : null;
+  var byId = snap && snap.byId ? snap.byId : null;
+  if (props.sessionId) {
+    return isSummaryReadonlyViewer(props.sessionId, byId ? byId[props.sessionId] : null, isViewFn);
+  }
+  var tabViewer = currentTabViewer();
+  if (tabViewer && typeof isViewFn === 'function' && isViewFn(tabViewer)) return true;
+  if (!byId) return false;
+  var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+  for (var i = 0; i < ids.length; i += 1) {
+    var id = ids[i];
+    var s = byId[id];
+    if (!s || s.blank !== true) continue;
+    var isMain = Boolean(s.retainedBy && s.retainedBy.mainView > 0);
+    var isCurrent = Boolean(tabViewer && (s.id || id) === tabViewer);
+    if (isMain || isCurrent || ids.length === 1) {
+      return isSummaryReadonlyViewer(s.id || id, s, isViewFn);
+    }
+  }
+  return false;
+}
+
+/** Re-render the blank Hero slot whenever viewer lock state or session projections change. */
+export function useViewHeroSync(React, sessions, subscribeViewSessions) {
+  var setTick = React.useState(0)[1];
+  React.useEffect(function () {
+    var bumpView = function () { setTick(function (v) { return v + 1; }); };
+    var unsubView = typeof subscribeViewSessions === 'function' ? subscribeViewSessions(bumpView) : null;
+    var list = sessions && sessions.list;
+    var unsubSessions = list && typeof list.subscribe === 'function' ? list.subscribe(bumpView) : null;
+    return function () {
+      if (typeof unsubView === 'function') unsubView();
+      if (typeof unsubSessions === 'function') unsubSessions();
+    };
+  }, [sessions, subscribeViewSessions]);
+}
+
+var decisionViewCounts = {};
+var decisionViewListeners = {};
+
+function decisionViewKey(sessionId) {
+  return sessionId ? String(sessionId) : '*';
+}
+
+export function isDecisionViewActive(sessionId) {
+  return Boolean(decisionViewCounts[decisionViewKey(sessionId)] > 0);
+}
+
+/** Track open Decision View tabs per session so one session never hides another session's dock. */
+export function retainDecisionView(sessionId) {
+  var key = decisionViewKey(sessionId);
+  var prev = decisionViewCounts[key] || 0;
+  decisionViewCounts[key] = prev + 1;
+  if (prev === 0 && decisionViewListeners[key]) {
+    decisionViewListeners[key].slice().forEach(function (fn) { fn(true); });
+  }
+  return function () {
+    var cur = decisionViewCounts[key] || 0;
+    if (cur > 1) {
+      decisionViewCounts[key] = cur - 1;
+    } else if (cur === 1) {
+      delete decisionViewCounts[key];
+      if (decisionViewListeners[key]) {
+        decisionViewListeners[key].slice().forEach(function (fn) { fn(false); });
+      }
+    }
+  };
+}
+
+/** Subscribe to per-session Decision View active state transitions. */
+export function subscribeDecisionView(sessionId, listener) {
+  var key = decisionViewKey(sessionId);
+  var list = (decisionViewListeners[key] = decisionViewListeners[key] || []);
+  list.push(listener);
+  return function () {
+    if (!decisionViewListeners[key]) return;
+    decisionViewListeners[key] = decisionViewListeners[key].filter(function (fn) { return fn !== listener; });
+    if (decisionViewListeners[key].length === 0) delete decisionViewListeners[key];
+  };
+}
+
+/** Clear all per-session Decision View counts and listeners on client store reset. */
+export function resetDecisionViews() {
+  decisionViewCounts = {};
+  decisionViewListeners = {};
+}
