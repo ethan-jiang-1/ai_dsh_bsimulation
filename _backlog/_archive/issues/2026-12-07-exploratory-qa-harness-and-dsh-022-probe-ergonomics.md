@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-07
 type: Task
+review: agent
+reviewed: 2026-12-07
+reviewer: agent:antigravity
+review_note: AC1: probes/e2e/cdp-harness.mjs + tests/checks/e2e/cdp-harness.test.mjs; AC2: tests/fixtures/page/session.v4.jsonl.zstd + tests/checks/e2e/page-fixture.test.mjs + pnpm test:page:dsh; AC3: probes/e2e/dom-replay.mjs + tests/checks/e2e/dom-replay-geometry.test.mjs + pnpm test:page; AC4: probes/e2e/inspector-dump.mjs + tests/checks/e2e/inspector-dump.test.mjs + live --inspector dump; AC5: tests/contracts/dsh-whole-client.vitest.ts + pnpm test:client:whole
 ---
 
 # Issue: Exploratory QA harness ergonomics: reusable CDP driver, DSH 0.2.2 live fixture, inspector dump, and geometric alignment oracles
@@ -64,7 +68,7 @@ type: Task
 
 ## 落地关联
 
-- change: `exploratory-qa-harness-and-022-oracles`
+- change: `exploratory-qa-harness-and-022-oracles` (archived 2026-12-07)
 - AC1: `probes/e2e/cdp-harness.mjs` + `tests/checks/e2e/cdp-harness.test.mjs`
 - AC2: `tests/fixtures/page/session.v4.jsonl.zstd` + `tests/fixtures/page/session-cache.json` + `probes/e2e/dsh-page.mjs` + `tests/checks/e2e/page-fixture.test.mjs`
 - AC3: `probes/e2e/dom-replay.mjs` + `tests/checks/e2e/dom-replay-geometry.test.mjs`
