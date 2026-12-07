@@ -85,6 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-12-07-dsh-0-2-2-tooling-round2/](2026-12-07-dsh-0-2-2-tooling-round2/README.md) | 第一轮 DSH 0.2.2 侦测工具与探索式 QA 落地后，为何仍有 24 例 0.2.2 缺陷（BUG-618..BUG-641）逃逸？结合全史 632 例（0.2.1 & 0.2.2）端到端逃逸样本与 vendor/dsh dsh-v0.2.2-rc.5 原生能力，还有哪些特别好用、特别通畅的手段值得在第二轮落进 tools/probes/tests/checks？ | — | [2026-12-07-round2-gap-audit.md](2026-12-07-dsh-0-2-2-tooling-round2/2026-12-07-round2-gap-audit.md) |
 | [2026-12-07-agent-progressive-disclosure-and-modularity/](2026-12-07-agent-progressive-disclosure-and-modularity/README.md) | DSH 插件仓的长代码与长文档卡在哪个智能体/哪一层，如何合流 Matt skills、`vendor/dsh` 原生方法与本地门禁治理，并沉淀跨仓手册与 Skill？ | — | 泛化：[dsh-plugin-general-playbook.md](2026-12-07-agent-progressive-disclosure-and-modularity/dsh-plugin-general-playbook.md)、[skill-graduation-blueprint.md](2026-12-07-agent-progressive-disclosure-and-modularity/skill-graduation-blueprint.md)；本仓：[2026-12-07-bizsim-surface-audit.md](2026-12-07-agent-progressive-disclosure-and-modularity/2026-12-07-bizsim-surface-audit.md)、[bizsim-remediation-plan.md](2026-12-07-agent-progressive-disclosure-and-modularity/bizsim-remediation-plan.md) |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)。
