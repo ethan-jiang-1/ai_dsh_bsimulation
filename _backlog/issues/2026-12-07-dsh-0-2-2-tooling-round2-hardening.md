@@ -67,3 +67,4 @@ type: Task
 ## 落地关联
 
 - change: `dsh-022-round2-contracts-oracles-and-replay` (archived 2026-12-07)
+- change: `host-structured-deny-codes-and-inspector-mirror` (proposed)

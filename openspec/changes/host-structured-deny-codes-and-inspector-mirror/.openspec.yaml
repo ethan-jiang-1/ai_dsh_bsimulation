@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-07
+skip_specs: true
+x-conforms-to: "platform/host-boundary::The host half emits and persists redacted bounded traces via ctx.logger"
+x-schema-rev: 4
