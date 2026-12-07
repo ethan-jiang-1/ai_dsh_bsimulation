@@ -361,7 +361,7 @@ export function localeOf(props) {
         var alive = true;
         var gen = defaultWorkspaceNameGen;
         if (!defaultWorkspaceNameRequest) {
-          defaultWorkspaceNameRequest = fetch('/bizsim/workspace', { cache: 'no-store' })
+          defaultWorkspaceNameRequest = fetch('bizsim/workspace', { cache: 'no-store' })
             .then(function (response) {
               if (!response || !response.ok) return null;
               return response.json();

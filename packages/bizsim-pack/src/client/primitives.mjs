@@ -50,8 +50,8 @@ export function Tag(props) {
         className: 'bsim-link',
         title: props.docPath || 'deliverables/FINAL.md',
         href: props.sessionId && !props.preferRunHref
-          ? '/bizsim/final?session=' + encodeURIComponent(props.sessionId)
-          : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
+          ? 'bizsim/final?session=' + encodeURIComponent(props.sessionId)
+          : 'bizsim/final?run=' + encodeURIComponent(props.cwd),
         target: '_blank',
         rel: 'noreferrer',
         onClick: handleClick,

@@ -370,7 +370,7 @@ test('the cases page offers prior blank workspace members for retirement', async
       get: (name) => name === 'uiWorkspace' ? { openSession: () => {} } : undefined,
     };
     await exported.openCase(ctx, 'workspace-1', '/ws/runs/case-a', { view: true });
-    const enter = requests.find((request) => request.url === '/bizsim/session/enter');
+    const enter = requests.find((request) => request.url === 'bizsim/session/enter');
     assert.deepEqual(enter.body.candidates, ['session-stale', 'session-other-run'], 'the run-matched member comes first; another workspace and the new viewer are never offered');
     assert.deepEqual(archivedCalls, ['session-stale'], 'the client syncs the host retirement into its own archive set');
   } finally {
@@ -382,10 +382,10 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/);
   const fetches = [...source.matchAll(/fetch\(['"]([^'"]+)['"]/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/final?run=', '/bizsim/intake/import', '/bizsim/run-settings', '/bizsim/run-settings?workspace=', '/bizsim/session/enter', '/bizsim/workspace', '/bizsim/workspace/default']);
-  assert.doesNotMatch(source, /\/bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose /bizsim/cases/new, dead onCreate, or createNewCase');
-  assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
-  assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
+  assert.deepEqual([...new Set(fetches)].sort(), ['bizsim/cases', 'bizsim/final?run=', 'bizsim/intake/import', 'bizsim/run-settings', 'bizsim/run-settings?workspace=', 'bizsim/session/enter', 'bizsim/workspace', 'bizsim/workspace/default']);
+  assert.doesNotMatch(source, /\/?bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose bizsim/cases/new, dead onCreate, or createNewCase');
+  assert.match(source, /['"]bizsim\/projection\?run=/, 'the projection helper still builds the document-relative run form');
+  assert.match(source, /['"]bizsim\/projection\?session=/, 'and the document-relative session form');
   assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 7);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   // The cases request carries the bounded paths plus, when the page knows it, the

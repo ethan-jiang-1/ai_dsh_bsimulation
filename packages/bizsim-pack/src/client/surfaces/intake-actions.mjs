@@ -259,7 +259,7 @@ export function importFolderForSession(opts) {
     setSessionState(sessionId, { status: 'importing' });
     if (typeof fetch !== 'function') return failIntake(sessionId, 'no-fetch', 'fetch is unavailable');
     return action.run(function (ctrl) {
-      return fetch('/bizsim/intake/import', {
+      return fetch('bizsim/intake/import', {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },

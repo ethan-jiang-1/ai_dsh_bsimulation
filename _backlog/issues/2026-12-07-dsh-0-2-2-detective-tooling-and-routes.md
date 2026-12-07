@@ -47,7 +47,7 @@ type: Task
 - **AC2（整端客户端 0.2.2 满血守卫）**：`tests/contracts/dsh-whole-client.vitest.ts` 覆盖 DSH 0.2.2 全 8 语 `LOCALE_IDS` 净面扫查、关键槽位闭集占位快照、`TestClientOptions.access` 拒绝态、以及基于 `fast-check` 的确定性 Cockpit 状态机乱序属性测试，`pnpm test:client:whole` 全绿。
 - **AC3（无 Key 宿主管道 / 故障对抗 / 多角色与半空中断回放）**：`tests/lib/host/dsh-agent-loop-host.spec.mjs` 接入 `@deepseek-ai/dsh-tool-testkit`、`expectPrefixExtension` KV-Cache 前缀守卫与双序挂载 `shutdown-drain`；新增 `tests/evidence/llm-fault-recovery.e2e.mjs` 接入 `@deepseek-ai/dsh-llm-mock-server` 验证真实 HTTP/SSE 断流恢复与 `bsim trace`/`probe:trajectory` 归因；`tests/helpers/snapshot-replay.mjs` 消除 `freePort()` 竞态改用 `--port 0` 并支持 `childFiles` + `overrideFile` (`hang` + `readyFile`)，由 `tests/evidence/replay-hang-interrupt.e2e.mjs` 确定性验证零 `sleep` 半空中断。
 - **AC4（浏览器探针增强与模型工具面闭集）**：`probes/e2e/dom-replay.mjs` 新增 `elementFromPoint` 顶层遮挡探针与 390px 极限内容压测并保持 `pnpm test:page` 全绿；`probes/e2e/{dsh-page,page-replay,journey,session}.mjs` 控制台绊线补入 `web boot: warning` 与失败现场摘要；新增 `tests/contracts/tool-parity.spec.mjs` 锁定 5 角色真实 `toolSet` 闭集。
-- **AC5（客户端文档相对路由与反代守卫）**：`packages/bizsim-pack/src/client/**` 全部 17 处根绝对 `/bizsim/...` 改为文档相对 `bizsim/...` 并重编 `client/client.js`，新增客户端路由解析守卫与前缀剥离反代实测（变更 2 落地），并通过 `pnpm verify --strict-warnings`、`pnpm test:coverage`、`pnpm test:client:whole`、`pnpm test:page`、`pnpm test:mutants` 与干净 `export-dist` / `test:mutants --record-baseline` 收口。
+- **AC5（客户端文档相对路由与反代守卫）**：`packages/bizsim-pack/src/client/**` 全部 17 处根绝对 `/bizsim/...` 改为文档相对 `bizsim/...` 并重编 `client/client.js`，新增 `tests/contracts/client-route-resolution.spec.mjs`（AST 静态守卫 + 前缀剥离反代实测），并通过 `pnpm verify --strict-warnings`、`pnpm test:coverage`、`pnpm test:client:whole`、`pnpm test:page`、`pnpm test:mutants` 与干净 `export-dist` / `test:mutants --record-baseline` 收口。
 
 ## Change map
 
@@ -60,3 +60,4 @@ type: Task
 ## 落地关联
 
 - change: `dsh-022-dev-tooling-and-detective-tests` (proposed)
+- change: `cockpit-relative-routes-and-proxy-guard` (proposed)

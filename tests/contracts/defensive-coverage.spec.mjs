@@ -529,7 +529,7 @@ test('client chooseProject, createNewCase, CaseProgressDock retry, and Deliverab
     globalThis.fetch = async (url) => ({
       ok: true,
       status: 200,
-      json: async () => String(url).includes('/bizsim/cases/new')
+      json: async () => String(url).includes('bizsim/cases/new')
         ? { run: '/ws/runs/case-a', slug: 'a' }
         : {
           run: { id: 'case-a', path: '/ws/runs/case-a', phase: 'closed' },

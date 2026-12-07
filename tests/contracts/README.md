@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Fifty-four `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Fifty-five `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -24,6 +24,7 @@ policy suites stay under `tests/checks/`.
 | `carrier-consistency.spec.mjs` | every phase is advance-reachable from a shipped skill and every gate template heading matches its gate constant |
 | `client-harness.spec.mjs` | every client contract suite imports the shared harness |
 | `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
+| `client-route-resolution.spec.mjs` | all `src/client/**/*.mjs` and built `client.js` use document-relative `bizsim/*` routes (TS AST guard + negative control + prefix-stripping reverse proxy test) |
 | `code-view-default.spec.mjs` | the bundle defaults `ui-settings.enabled` to `false` and disables `ui-permission` while keeping `ui-open-in-app` and overrides |
 | `cockpit-client.spec.mjs` | the pack declares its client bundle, package edges, bilingual dictionaries, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.mjs` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |

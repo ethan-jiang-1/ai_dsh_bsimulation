@@ -201,7 +201,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
     /** Ensure and switch to `default-bsim-workspace` via the host route. */
     export function useDefaultBsimWorkspace(ctx) {
       if (typeof fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'));
-      return fetch('/bizsim/workspace/default', { method: 'POST', cache: 'no-store' })
+      return fetch('bizsim/workspace/default', { method: 'POST', cache: 'no-store' })
         .then(function (response) { return response.ok ? response.json() : readHttpError(response); })
         .then(function (result) {
           var workspaceId = result && (result.workspaceId || result.id);
@@ -225,7 +225,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
       if (!input || typeof input.workspace !== 'string' || input.workspace.trim() === '') {
         return Promise.reject(new Error('a project workspace is required before creating a run'));
       }
-      return fetch('/bizsim/cases/new', {
+      return fetch('bizsim/cases/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -248,7 +248,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
           var workspaceId = workspace && (workspace.workspaceId || workspace.id);
           if (!workspaceId) throw new Error('workspace id is unavailable');
           return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' }).then(function (sessionId) {
-            return fetch('/bizsim/session/enter', {
+            return fetch('bizsim/session/enter', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sessionId: sessionId, run: created.casePath }),

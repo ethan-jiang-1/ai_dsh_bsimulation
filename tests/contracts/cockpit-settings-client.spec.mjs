@@ -543,7 +543,7 @@ test('the settings page follows a session workspace switch', async () => {
   const gets = [];
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? 'GET';
-    if (method === 'GET' && String(url).includes('/bizsim/run-settings')) {
+    if (method === 'GET' && String(url).includes('bizsim/run-settings')) {
       gets.push(String(url));
       const pace = decodeURIComponent(String(url)).includes('/tmp/bsim-explore-ws-b') ? 'slow' : 'fast';
       return { ok: true, status: 200, json: async () => ({ settings: settings({ pace, locale: 'zh' }) }) };
@@ -567,8 +567,8 @@ test('clearing the session cwd clears the settings workspace', async () => {
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? 'GET';
-    calls.push({ method, url: String(url) });
-    if (method === 'GET' && String(url).includes('/bizsim/workspace')) {
+    calls.push({ method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
+    if (method === 'GET' && String(url).includes('bizsim/workspace')) {
       return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false }) };
     }
     if (method === 'GET') {
@@ -579,12 +579,12 @@ test('clearing the session cwd clears the settings workspace', async () => {
   try {
     const first = b.tab.component(propsWithCwd(WORKSPACE));
     await settle(b.runtime, first.type, first.props);
-    const settingsReadsBefore = calls.filter((call) => call.url.includes('/bizsim/run-settings')).length;
+    const settingsReadsBefore = calls.filter((call) => call.url.includes('bizsim/run-settings')).length;
     assert.equal(settingsReadsBefore, 1);
     const second = b.tab.component(propsWithCwd(undefined));
     const tree = await settle(b.runtime, second.type, second.props);
-    const workspaceReads = calls.filter((call) => call.url.includes('/bizsim/workspace')).length;
-    const settingsReadsAfter = calls.filter((call) => call.url.includes('/bizsim/run-settings')).length;
+    const workspaceReads = calls.filter((call) => call.url.includes('bizsim/workspace')).length;
+    const settingsReadsAfter = calls.filter((call) => call.url.includes('bizsim/run-settings')).length;
     assert.equal(workspaceReads, 1, 'the empty cwd falls back to the startup workspace lookup');
     assert.equal(settingsReadsAfter, settingsReadsBefore, 'the old workspace is not read again');
     assert.match(textOf(expand(tree)), /没有工作区/, 'the page shows the no-workspace state');
@@ -651,13 +651,13 @@ test('the real DSH locale snapshot shape records en', async () => {
     const body = options.body ? JSON.parse(options.body) : null;
     calls.push({ url: String(url), method, body });
     const ok = (payload) => ({ ok: true, status: 200, json: async () => payload });
-    if (method === 'GET' && String(url).startsWith('/bizsim/run-settings?workspace=')) {
+    if (method === 'GET' && String(url).startsWith('bizsim/run-settings?workspace=')) {
       return ok({ settings: settings({ locale: 'zh' }) });
     }
-    if (method === 'POST' && String(url) === '/bizsim/run-settings') {
+    if (method === 'POST' && String(url) === 'bizsim/run-settings') {
       return ok({ settings: body.settings });
     }
-    if (String(url).startsWith('/bizsim/projection?')) {
+    if (String(url).startsWith('bizsim/projection?')) {
       return ok({
         run: { id: 'case-a', path: `${WORKSPACE}/runs/case-a`, type: 'decision_review', iteration: 1, schema: 11, as_of: twoDaysAgo },
         brief: {
@@ -679,7 +679,7 @@ test('the real DSH locale snapshot shape records en', async () => {
   try {
     const tab = b.tab.component(sessionProps());
     await settle(b.runtime, tab.type, tab.props);
-    const posted = calls.find((call) => call.method === 'POST' && call.url === '/bizsim/run-settings');
+    const posted = calls.find((call) => call.method === 'POST' && call.url === 'bizsim/run-settings');
     assert.ok(posted, 'the interface locale was never recorded');
     assert.equal(posted.body.settings.locale, 'en');
 
@@ -699,7 +699,7 @@ test('a failed save still hands the pending locale off', async (t) => {
   const requests = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
-    requests.push({ url: String(url), method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null, resolve, reject });
+    requests.push({ url: String(url).startsWith('/') ? String(url) : '/' + String(url), method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null, resolve, reject });
   });
   const seen = [];
   const off = subscribeSettings(WORKSPACE, (snapshot) => seen.push(snapshot));
@@ -758,7 +758,7 @@ test('a corrupt settings read falls back and never writes', async () => {
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? 'GET';
     calls.push({ url: String(url), method });
-    if (method === 'GET' && String(url).startsWith('/bizsim/run-settings?')) {
+    if (method === 'GET' && String(url).startsWith('bizsim/run-settings?')) {
       return { ok: false, status: 500, json: async () => ({ error: 'settings file is unreadable', code: 'settings-unreadable' }) };
     }
     if (method === 'POST') return { ok: true, status: 200, json: async () => ({ settings: settings() }) };
@@ -803,8 +803,8 @@ test('default DSH internal workspace does not trigger unreadable run-settings er
     const bodyText = options.body ? String(options.body) : '';
     calls.push({ url: String(url), method });
     const req = bodyText
-      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
-      : Object.assign(Readable.from([]), { method, url: String(url) });
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
     const out = { status: 0, body: '' };
     await handler(req, {
       writeHead: (status) => { out.status = status; },
@@ -865,8 +865,8 @@ test('DSH Documents default-workspace and directories containing .desk/state.jso
     const method = options.method ?? 'GET';
     const bodyText = options.body ? String(options.body) : '';
     const req = bodyText
-      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
-      : Object.assign(Readable.from([]), { method, url: String(url) });
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
     const out = { status: 0, body: '' };
     await handler(req, {
       writeHead: (status) => { out.status = status; },
@@ -932,7 +932,7 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
   });
   const settingsHandler = routes.get('/bizsim/run-settings');
   const defaultWsHandler = routes.get('/bizsim/workspace/default');
-  assert.ok(defaultWsHandler, '/bizsim/workspace/default route must exist');
+  assert.ok(defaultWsHandler, 'bizsim/workspace/default route must exist');
 
   const prevDocs = process.env.BSIM_DOCUMENTS_DIR;
   process.env.BSIM_DOCUMENTS_DIR = path.join(tmpDocs, 'Documents');
@@ -950,10 +950,10 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
     const method = options.method ?? 'GET';
     const bodyText = options.body ? String(options.body) : '';
     calls.push({ url: String(url), method });
-    const handler = String(url).startsWith('/bizsim/workspace/default') ? defaultWsHandler : settingsHandler;
+    const handler = String(url).startsWith('bizsim/workspace/default') ? defaultWsHandler : settingsHandler;
     const req = bodyText
-      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
-      : Object.assign(Readable.from([]), { method, url: String(url) });
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
     const out = { status: 0, body: '' };
     await handler(req, {
       writeHead: (status) => { out.status = status; },
@@ -999,7 +999,7 @@ test('default-bsim-workspace supports run-settings + locale sync and default-wor
     assert.ok(switchBtn, 'SettingsTab on generic default-workspace must offer one-click switch to default-bsim-workspace');
     await switchBtn.props.onClick();
     await flushSettings();
-    assert.ok(calls.some((call) => call.url === '/bizsim/workspace/default' && call.method === 'POST'));
+    assert.ok(calls.some((call) => call.url === 'bizsim/workspace/default' && call.method === 'POST'));
     assert.deepEqual(openedWorkspaces, [{ workspaceId: 'ws-bsim-1', options: { agentPreset: 'lead' } }]);
   } finally {
     globalThis.fetch = previousFetch;
@@ -1039,12 +1039,12 @@ test('SettingsTab renders profile-configured defaultWorkspaceName from GET /bizs
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? 'GET';
     const bodyText = options.body ? String(options.body) : '';
-    const pathname = String(url).split('?')[0];
+    const pathname = (String(url).startsWith('/') ? String(url) : '/' + String(url)).split('?')[0];
     const handler = routes.get(pathname);
     assert.ok(handler, `unhandled route: ${pathname}`);
     const req = bodyText
-      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
-      : Object.assign(Readable.from([]), { method, url: String(url) });
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
     const out = { status: 0, body: '' };
     await handler(req, {
       writeHead: (status) => { out.status = status; },
@@ -1087,7 +1087,7 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
   const noSwitchUrls = [];
   globalThis.fetch = async (url) => {
     noSwitchUrls.push(String(url));
-    if (String(url).startsWith('/bizsim/run-settings')) {
+    if (String(url).startsWith('bizsim/run-settings')) {
       return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
     }
     return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' }) };
@@ -1096,7 +1096,7 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
     const tabEl = bNoSwitch.tab.component({ ...propsWithCwd(docsGenericWs), locale: () => 'en' });
     await settleAll(bNoSwitch.runtime, [{ Component: tabEl.type, props: tabEl.props }]);
     await flushSettings();
-    assert.equal(noSwitchUrls.filter((u) => u === '/bizsim/workspace').length, 0, 'SettingsTab without switch handler must not fetch /bizsim/workspace');
+    assert.equal(noSwitchUrls.filter((u) => u === 'bizsim/workspace').length, 0, 'SettingsTab without switch handler must not fetch /bizsim/workspace');
   } finally {
     bNoSwitch.runtime.dispose();
   }
@@ -1106,10 +1106,10 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
   const makeSwitchBoot = () => boot({ locale: 'en', uiWorkspace: { openWorkspace: async () => {} } });
   const bRetry1 = makeSwitchBoot();
   globalThis.fetch = async (url) => {
-    if (String(url).startsWith('/bizsim/run-settings')) {
+    if (String(url).startsWith('bizsim/run-settings')) {
       return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
     }
-    if (String(url) === '/bizsim/workspace') {
+    if (String(url) === 'bizsim/workspace') {
       wsAttempts += 1;
       return wsAttempts === 1
         ? { ok: false, status: 503, json: async () => ({ error: 'unavailable' }) }
@@ -1141,10 +1141,10 @@ test('useDefaultWorkspaceName does not poison cache on HTTP error, drops stale r
   let phase = 'stale';
   const bGen1 = makeSwitchBoot();
   globalThis.fetch = async (url) => {
-    if (String(url).startsWith('/bizsim/run-settings')) {
+    if (String(url).startsWith('bizsim/run-settings')) {
       return { ok: true, status: 200, json: async () => ({ settings: null, code: 'dsh-default-workspace' }) };
     }
-    if (String(url) === '/bizsim/workspace') {
+    if (String(url) === 'bizsim/workspace') {
       if (phase === 'stale') return stalePromise;
       return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'fresh-bsim-workspace' }) };
     }
@@ -1283,7 +1283,7 @@ test('slash /pace command honors session.cwd fallback and rejects dsh-default-wo
     let paceCmd = null;
     const fetchUrls = [];
     globalThis.fetch = async (url, init) => {
-      fetchUrls.push({ url: String(url), method: init?.method || 'GET', body: init?.body || null });
+      fetchUrls.push({ url: String(url).startsWith('/') ? String(url) : '/' + String(url), method: init?.method || 'GET', body: init?.body || null });
       return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast' }) }) };
     };
     const fakeCtx = {
@@ -1445,7 +1445,7 @@ test('BUG-550: settingsEntryLabel keeps persisted pace until POST succeeds and E
   const origFetch = globalThis.fetch;
   const posted = [];
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+    if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
       const body = JSON.parse(init.body);
       posted.push(body);
       return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
@@ -1533,7 +1533,7 @@ test('BUG-571: SettingsTab rolls back failed POST selection and renders error ba
   let postCount = 0;
   let getCount = 0;
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+    if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
       postCount += 1;
       if (failPost) return { ok: false, status: 500, json: async () => ({ error: 'disk readonly' }) };
       const body = JSON.parse(init.body);
@@ -1663,11 +1663,11 @@ test("BUG-584: a stale tab save cannot revert another tab's persisted field", as
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-584-'));
   writeRunSettings(ws, { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'en' });
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+    if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
       const body = JSON.parse(init.body);
       return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
     }
-    if (String(url).includes('/bizsim/run-settings')) {
+    if (String(url).includes('bizsim/run-settings')) {
       return { ok: true, status: 200, json: async () => ({ settings: readRunSettingsResult(ws).settings }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
@@ -1745,7 +1745,7 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   try {
     let posts = 0;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
         posts += 1;
         const body = JSON.parse(init.body);
         return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
@@ -1793,7 +1793,7 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
     let releaseFirst = null;
     let holdFirst = false;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
         const body = JSON.parse(init.body);
         if (holdFirst && body.settings.output === 'brief') {
           holdFirst = false;
@@ -1874,7 +1874,7 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   try {
     let gets = 0;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (String(url).includes('bizsim/run-settings') && init?.method === 'POST') {
         const body = JSON.parse(init.body);
         return { ok: true, status: 200, json: async () => ({ settings: writeRunSettings(body.workspace, body.settings) }) };
       }
@@ -1951,8 +1951,8 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
     const method = options.method ?? 'GET';
     const bodyText = options.body ? String(options.body) : '';
     const req = bodyText
-      ? Object.assign(Readable.from([bodyText]), { method, url: String(url) })
-      : Object.assign(Readable.from([]), { method, url: String(url) });
+      ? Object.assign(Readable.from([bodyText]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) })
+      : Object.assign(Readable.from([]), { method, url: String(url).startsWith('/') ? String(url) : '/' + String(url) });
     const out = { status: 0, body: '' };
     await settingsHandler(req, {
       writeHead: (status) => { out.status = status; },

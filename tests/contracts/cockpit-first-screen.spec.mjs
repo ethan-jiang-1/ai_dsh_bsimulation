@@ -20,7 +20,7 @@ test('onboarding reuses the DSH picker and cancels without writing', () => {
 
 test('opening a run points its session at the run before opening it', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const enterMatch = /fetch\(['"]\/bizsim\/session\/enter['"]/.exec(source);
+  const enterMatch = /fetch\(['"]bizsim\/session\/enter['"]/.exec(source);
   const enter = enterMatch ? enterMatch.index : -1;
   const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
   assert.ok(enter > 0, 'the client must call the enter route');
@@ -31,7 +31,7 @@ test('opening a run points its session at the run before opening it', () => {
 
 test('a refused bind resets and remains retryable', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const enterMatches = [...source.matchAll(/fetch\(['"]\/bizsim\/session\/enter['"]/g)];
+  const enterMatches = [...source.matchAll(/fetch\(['"]bizsim\/session\/enter['"]/g)];
   assert.ok(enterMatches.length > 0, 'the client must call the enter route');
   const retryable = enterMatches.some((match) => {
     const tail = source.slice(match.index, match.index + 900);

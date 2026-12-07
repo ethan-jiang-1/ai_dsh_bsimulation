@@ -85,7 +85,7 @@ test('openCase and createNewCase fall back to HTTP status when error response bo
     );
 
     globalThis.fetch = async (url) => {
-      if (String(url) === '/bizsim/cases/new') {
+      if (String(url) === 'bizsim/cases/new') {
         return { ok: true, status: 200, json: async () => ({ casePath: '/tmp/ws/runs/c2' }) };
       }
       return { ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token < in JSON'); } };
@@ -307,7 +307,7 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -482,10 +482,10 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts = {}) => {
     const u = String(url);
-    if (u.startsWith('/bizsim/run-settings') && (!opts.method || opts.method === 'GET')) {
+    if (u.startsWith('bizsim/run-settings') && (!opts.method || opts.method === 'GET')) {
       return { ok: true, status: 200, json: async () => ({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: 'zh' } }) };
     }
-    if (u === '/bizsim/run-settings' && opts.method === 'POST') {
+    if (u === 'bizsim/run-settings' && opts.method === 'POST') {
       const b = JSON.parse(opts.body);
       return { ok: true, status: 200, json: async () => ({ settings: b.settings }) };
     }
@@ -687,7 +687,7 @@ test('openCase reuses live non-blank linked session and CaseProgressDock trigger
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -982,7 +982,7 @@ test('openCase does not burn one-shot auto-open token before sidebarRight mounts
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/session/enter') {
+    if (target === 'bizsim/session/enter') {
       return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-unlinked', retired: [] }) };
     }
     return {
@@ -1086,7 +1086,7 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
   };
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target.startsWith('/bizsim/run-settings?')) {
+    if (target.startsWith('bizsim/run-settings?')) {
       return { ok: true, status: 200, json: async () => ({ settings: { v: 1, pace: 'auto', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'en' } }) };
     }
     return {

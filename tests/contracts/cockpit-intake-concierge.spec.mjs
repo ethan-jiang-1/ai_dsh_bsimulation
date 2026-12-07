@@ -109,7 +109,7 @@ test('ImportFolderEntry calls pickDirectory -> POST /bizsim/intake/import -> ins
     });
     assert.equal(pickedCalled, 1);
     assert.equal(fetchCalls.length, 1);
-    assert.equal(fetchCalls[0].url, '/bizsim/intake/import');
+    assert.equal(fetchCalls[0].url, 'bizsim/intake/import');
     assert.deepEqual(JSON.parse(fetchCalls[0].opts.body), {
       workspace: '/ws/bizsim',
       sourcePath: '/ext/project-docs',
@@ -1130,7 +1130,7 @@ test('BUG-594: default folder pick waits for a human decision instead of timing 
     assert.equal(res.ok, true, 'selection returned after 30s must not be dropped as stale');
     assert.equal(getIntakeState('s594-wait')?.status, 'ready');
     assert.equal(fetchCalls.length, 1);
-    assert.equal(fetchCalls[0].url, '/bizsim/intake/import');
+    assert.equal(fetchCalls[0].url, 'bizsim/intake/import');
     assert.equal(fetchCalls[0].body.sourcePath, '/tmp/slow-bp');
     assert.ok(drafts.some((line) => line.includes('runs/_inbox-01/manifest.json')));
   } finally {
@@ -1360,7 +1360,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
     let settingsClicked = 0;
     const makeWorkspaces = () => ({ list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws/v7', title: 'BizSim' }], phase: 'ready', state: 'idle' }), subscribe: () => () => {} } });
     globalThis.fetch = async (url) => {
-      if (String(url).includes('/bizsim/cases')) {
+      if (String(url).includes('bizsim/cases')) {
         return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws/v7', isWorkspace: true, runs: [{ isRun: true, slug: 'case-1' }] }] }) };
       }
       return { ok: true, status: 200, json: async () => ({ settings: { pace: 'fast' } }) };

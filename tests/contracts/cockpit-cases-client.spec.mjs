@@ -107,7 +107,7 @@ test('CaseDetailPane previews selected case by run path even when recorded sessi
   globalThis.fetch = async (url) => {
     const target = String(url);
     calls.push(target);
-    if (target.startsWith('/bizsim/cases')) {
+    if (target.startsWith('bizsim/cases')) {
       return {
         ok: true,
         status: 200,
@@ -132,10 +132,10 @@ test('CaseDetailPane previews selected case by run path even when recorded sessi
         }),
       };
     }
-    if (target.includes('/bizsim/projection?session=')) {
+    if (target.includes('bizsim/projection?session=')) {
       return { ok: false, status: 404, json: async () => ({ code: 'no-case', error: 'session missing' }) };
     }
-    if (target.includes('/bizsim/projection?run=')) {
+    if (target.includes('bizsim/projection?run=')) {
       if (projectionFails) {
         return { ok: false, status: 500, json: async () => ({ error: 'disk read failure' }) };
       }
@@ -196,10 +196,10 @@ test('CaseDetailPane previews selected case by run path even when recorded sessi
     const detail = expand(await settle(client.runtime, detailEl.type, detailEl.props));
     const detailJson = JSON.stringify(detail);
     assert.match(detailJson, /Run-path preview works/, 'detail preview loads brief by run path even if recorded sessionId is stale');
-    assert.equal(calls.some((u) => u.includes('/bizsim/projection?session=')), false, 'CaseDetailPane must not query projection by stale sessionId');
-    assert.equal(calls.some((u) => u.includes('/bizsim/projection?run=%2Fws%2Fruns%2Fcase-stale')), true, 'CaseDetailPane must query projection by selected.row.path');
+    assert.equal(calls.some((u) => u.includes('bizsim/projection?session=')), false, 'CaseDetailPane must not query projection by stale sessionId');
+    assert.equal(calls.some((u) => u.includes('bizsim/projection?run=%2Fws%2Fruns%2Fcase-stale')), true, 'CaseDetailPane must query projection by selected.row.path');
     const links = findAll(detail, (n) => n.type === 'a' && typeof n.props?.href === 'string');
-    assert.ok(links.some((a) => a.props.href === '/bizsim/final?run=%2Fws%2Fruns%2Fcase-stale'), 'FINAL link uses ?run= instead of stale ?session=');
+    assert.ok(links.some((a) => a.props.href === 'bizsim/final?run=%2Fws%2Fruns%2Fcase-stale'), 'FINAL link uses ?run= instead of stale ?session=');
 
     projectionFails = true;
     const clientErr = casesClient(items);
@@ -238,7 +238,7 @@ test('Cases card supports keyboard activation and Escape dismisses preview witho
     },
   };
   globalThis.fetch = async (url) => {
-    if (String(url).startsWith('/bizsim/cases')) {
+    if (String(url).startsWith('bizsim/cases')) {
       return { ok: true, status: 200, json: async () => ({ cases: [caseRow('reviewed')] }) };
     }
     return {
@@ -482,7 +482,7 @@ test('Cases open waits until sidebarRight session surface is adopted before cons
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/session/enter') {
+    if (target === 'bizsim/session/enter') {
       return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-a', retired: [] }) };
     }
     return {
@@ -591,7 +591,7 @@ test('clicking New session after Cases view open does not reuse run-bound blank 
 
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
-    if (target === '/bizsim/session/enter') {
+    if (target === 'bizsim/session/enter') {
       const body = JSON.parse(String(options.body || '{}'));
       enterRequests.push(body);
       if (body.mode === 'retire') {
@@ -844,7 +844,7 @@ test('Cases empty state offers one-click switch to default-bsim-workspace via PO
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     calls.push({ url: String(url), method: options.method || 'GET' });
-    if (String(url) === '/bizsim/workspace/default' && options.method === 'POST') {
+    if (String(url) === 'bizsim/workspace/default' && options.method === 'POST') {
       return { ok: true, status: 200, json: async () => ({ workspaceId: 'ws-default-bsim', path: '/docs/deepseek-harness/default-bsim-workspace', title: 'default-bsim-workspace', created: true }) };
     }
     return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
@@ -876,7 +876,7 @@ test('Cases empty state offers one-click switch to default-bsim-workspace via PO
     assert.doesNotMatch(JSON.stringify(tree), /No case workspaces yet/);
     await defBtn.props.onClick();
     await new Promise((resolve) => setImmediate(resolve));
-    assert.ok(calls.some((call) => call.url === '/bizsim/workspace/default' && call.method === 'POST'));
+    assert.ok(calls.some((call) => call.url === 'bizsim/workspace/default' && call.method === 'POST'));
     assert.deepEqual(opened, [{ workspaceId: 'ws-default-bsim', options: { agentPreset: 'lead' } }]);
   } finally {
     globalThis.fetch = previousFetch;
@@ -907,10 +907,10 @@ test('Cases empty state renders profile-configured defaultWorkspaceName from GET
   exported.apply(ctx);
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
-    if (String(url) === '/bizsim/workspace') {
+    if (String(url) === 'bizsim/workspace') {
       return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false, defaultWorkspaceName: 'acme-bsim-workspace' }) };
     }
-    if (String(url) === '/bizsim/workspace/default' && options.method === 'POST') {
+    if (String(url) === 'bizsim/workspace/default' && options.method === 'POST') {
       return { ok: true, status: 200, json: async () => ({ workspaceId: 'ws-acme-1', path: '/docs/deepseek-harness/acme-bsim-workspace', title: 'acme-bsim-workspace', created: true }) };
     }
     return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
@@ -959,7 +959,7 @@ test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -976,7 +976,7 @@ test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead
         }),
       };
     }
-    if (target.startsWith('/bizsim/projection?run=')) {
+    if (target.startsWith('bizsim/projection?run=')) {
       return {
         ok: true,
         status: 200,
@@ -1019,7 +1019,7 @@ test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead
     const detail = expand(await settle(runtime, detailEl.type, detailEl.props));
     const dumped = JSON.stringify(detail);
     assert.match(dumped, /brief\.legacy/, 'legacy run in CaseDetailPane must render brief.legacy state');
-    assert.match(dumped, /\/bizsim\/final\?run=/, 'legacy run in CaseDetailPane must offer FINAL link');
+    assert.match(dumped, /bizsim\/final\?run=/, 'legacy run in CaseDetailPane must offer FINAL link');
     assert.doesNotMatch(dumped, /bsim-doc|brief\.noAgainst|brief\.noGaps/, 'legacy run must not fall through into empty briefDocument');
   } finally {
     runtime.dispose();
@@ -1051,7 +1051,7 @@ test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, an
     const runPath = `/ws/runs/${slug}`;
     globalThis.fetch = async (url) => {
       const target = String(url);
-      if (target === '/bizsim/cases') {
+      if (target === 'bizsim/cases') {
         return {
           ok: true,
           status: 200,
@@ -1068,7 +1068,7 @@ test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, an
           }),
         };
       }
-      if (target.startsWith('/bizsim/projection?run=')) return projectionResponse();
+      if (target.startsWith('bizsim/projection?run=')) return projectionResponse();
       return { ok: true, status: 200, json: async () => ({}) };
     };
     const runtime = hooksRuntime();
@@ -1136,7 +1136,7 @@ test('CaseDetailPane forwards non-null sessionId to FINAL and document links', a
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -1153,7 +1153,7 @@ test('CaseDetailPane forwards non-null sessionId to FINAL and document links', a
         }),
       };
     }
-    if (target.startsWith('/bizsim/projection?run=')) {
+    if (target.startsWith('bizsim/projection?run=')) {
       return {
         ok: true,
         status: 200,
@@ -1221,7 +1221,7 @@ test('Cases filterTabs classify status=superseded under closed rather than activ
   };
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (String(url) === '/bizsim/cases') {
+    if (String(url) === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -1276,7 +1276,7 @@ test('BUG-557: installViewerReuseGuard disposes cleanly across Cordis-style shad
   const prevFetch = globalThis.fetch;
   const retireCalls = [];
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/session/enter')) {
+    if (String(url).includes('bizsim/session/enter')) {
       retireCalls.push(JSON.parse(String(init?.body || '{}')));
       return { ok: true, status: 200, json: async () => ({ run: null, retired: [] }) };
     }
@@ -1360,7 +1360,7 @@ test('BUG-563: blankWorkspaceMembers excludes external retainedBy.mainView and o
   const enterCalls = [];
   let seq = 0;
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/session/enter')) {
+    if (String(url).includes('bizsim/session/enter')) {
       const body = JSON.parse(String(init?.body || '{}'));
       enterCalls.push(body);
       return { ok: true, status: 200, json: async () => ({ run: body.run ?? null, retired: [] }) };
@@ -1434,7 +1434,7 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
   const openedSessions = [];
   globalThis.fetch = async (url, init) => {
     const target = String(url);
-    if (target.includes('/bizsim/cases')) {
+    if (target.includes('bizsim/cases')) {
       return {
         ok: true,
         status: 200,
@@ -1460,7 +1460,7 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
         }),
       };
     }
-    if (target.includes('/bizsim/projection')) {
+    if (target.includes('bizsim/projection')) {
       return {
         ok: true,
         status: 200,
@@ -1475,7 +1475,7 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
         }),
       };
     }
-    if (target.includes('/bizsim/session/enter') && init?.method === 'POST') {
+    if (target.includes('bizsim/session/enter') && init?.method === 'POST') {
       return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-doc-548', retired: [] }) };
     }
     return { ok: true, status: 200, json: async () => ({}) };
@@ -1639,7 +1639,7 @@ test('BUG-574: new session from a case viewer starts on the project workspace, n
   };
   globalThis.fetch = async (url, init) => {
     const target = String(url);
-    if (target.includes('/bizsim/session/enter')) {
+    if (target.includes('bizsim/session/enter')) {
       const body = JSON.parse(String(init?.body || '{}'));
       enterCalls.push(body);
       if (body.mode === 'retire' && Array.isArray(body.candidates)) {
@@ -1693,7 +1693,7 @@ test('BUG-583: a stale case open cannot activate over the latest one', async () 
   const opened = [];
   const resolvers = {};
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes('/bizsim/session/enter')) {
+    if (String(url).includes('bizsim/session/enter')) {
       const body = JSON.parse(String(init?.body || '{}'));
       return new Promise((resolve) => {
         resolvers[body.run] = () => resolve({ ok: true, status: 200, json: async () => ({ run: body.run, retired: [] }) });
@@ -1794,7 +1794,7 @@ test('BUG-592: a pending HITL with a dead linked session offers a way to open an
   setReact(runtime.React);
   resetStore();
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/bizsim/projection')) {
+    if (String(url).includes('bizsim/projection')) {
       return {
         ok: true,
         status: 200,

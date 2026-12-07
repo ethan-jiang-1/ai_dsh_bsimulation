@@ -142,25 +142,25 @@ function makeBizSimFetchStub(fetchedUrls: string[]) {
   return (async (input: string | URL | Request) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     fetchedUrls.push(url);
-    if (url.includes('/bizsim/workspace')) {
+    if (url.includes('bizsim/workspace')) {
       return new Response(
         JSON.stringify({ workspace: '/ws', defaultWorkspaceName: 'default-bsim-workspace' }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }
-    if (url.includes('/bizsim/cases')) {
+    if (url.includes('bizsim/cases')) {
       return new Response(
         JSON.stringify({ cases: fixtureWorkspaces, currentRun: null }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }
-    if (url.includes('/bizsim/run-settings')) {
+    if (url.includes('bizsim/run-settings')) {
       return new Response(
         JSON.stringify({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: null } }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }
-    if (url.includes('/bizsim/projection')) {
+    if (url.includes('bizsim/projection')) {
       return new Response(
         JSON.stringify({
           run: { id: 'case-alpha', path: '/ws/runs/case-alpha', type: 'decision_review', schema: 11, iteration: 0 },
@@ -370,7 +370,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       // Wait for the restored session + right-sidebar BizSim hub to settle so
       // clicking Cases does not race initial workspace session restoration.
       await waitForCondition(
-        () => fetchedUrls.some((u) => u.includes('/bizsim/projection')) && (document.body.textContent ?? '').includes('Brief'),
+        () => fetchedUrls.some((u) => u.includes('bizsim/projection')) && (document.body.textContent ?? '').includes('Brief'),
         4000,
         'initial session + BizSim right-sidebar hub mount',
       );
@@ -382,7 +382,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
 
       await waitForCondition(
         () =>
-          fetchedUrls.some((u) => u.includes('/bizsim/cases'))
+          fetchedUrls.some((u) => u.includes('bizsim/cases'))
           && Boolean(document.querySelector('.bsim-case'))
           && (document.body.textContent ?? '').includes('Should Alpha enter DACH in Q4?'),
         4000,
@@ -424,7 +424,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       expect(ctx2.locale.bind('bizsim')('brief.title')).toBe('Decision brief');
 
       await waitForCondition(
-        () => remountFetchedUrls.some((u) => u.includes('/bizsim/projection')) && (document.body.textContent ?? '').includes('Brief'),
+        () => remountFetchedUrls.some((u) => u.includes('bizsim/projection')) && (document.body.textContent ?? '').includes('Brief'),
         4000,
         'remount initial session + BizSim right-sidebar hub settle',
       );
@@ -451,7 +451,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       if (init?.method === 'POST' && typeof init.body === 'string') {
         postedBodies.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
       }
-      if (url.includes('/bizsim/intake/import')) {
+      if (url.includes('bizsim/intake/import')) {
         return new Response(
           JSON.stringify({
             ok: true,
@@ -463,14 +463,14 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           { status: 201, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (url.includes('bizsim/run-settings') && init?.method === 'POST') {
         const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
         return new Response(
           JSON.stringify({ settings: { pace: body.pace ?? 'auto', evidence: body.evidence ?? 'strict', output: body.output ?? 'memo', locale: null } }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (url.includes('/bizsim/projection') && url.includes('sess-intake-1')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-intake-1')) {
         return new Response(
           JSON.stringify({ run: null, errors: [], missing: [] }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -521,7 +521,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       const paceCmd = commandUi.live?.contributions?.get('pace');
       expect(paceCmd).toBeTruthy();
       await paceCmd.ui.onSelect({ id: 'fast', label: 'Fast' }, { sessionId: 'sess-unhydrated', cwd: '/ws-unhydrated' });
-      const pacePost = postedBodies.find((entry) => entry.url.includes('/bizsim/run-settings') && entry.body.workspace === '/ws-unhydrated');
+      const pacePost = postedBodies.find((entry) => entry.url.includes('bizsim/run-settings') && entry.body.workspace === '/ws-unhydrated');
       expect(pacePost).toBeTruthy();
       const paceSettings = (pacePost!.body.settings ?? {}) as Record<string, unknown>;
       expect(paceSettings.pace).toBe('fast');
@@ -782,7 +782,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       fetchedUrls.push(url);
-      if (url.includes('/bizsim/session/enter') && init?.method === 'POST') {
+      if (url.includes('bizsim/session/enter') && init?.method === 'POST') {
         retirePosts.push(String(init.body || ''));
         return new Response(JSON.stringify({ run: null, retired: [] }), {
           status: 200,
@@ -901,7 +901,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       fetchedUrls.push(url);
-      if (url.includes('/bizsim/session/enter') && init?.method === 'POST') {
+      if (url.includes('bizsim/session/enter') && init?.method === 'POST') {
         const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
         enterPosts.push(body as Record<string, unknown>);
         return new Response(JSON.stringify({ run: body.run ?? null, retired: [] }), {
@@ -909,7 +909,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/bizsim/cases')) {
+      if (url.includes('bizsim/cases')) {
         return new Response(
           JSON.stringify({
             cases: [
@@ -1213,7 +1213,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
 
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (url.includes('bizsim/run-settings') && init?.method === 'POST') {
         postAttempt += 1;
         const body = JSON.parse(String(init.body || '{}')) as { settings?: Record<string, unknown> };
         postedBodies.push(body.settings ?? {});
@@ -1229,7 +1229,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (url.includes('/bizsim/run-settings')) {
+      if (url.includes('bizsim/run-settings')) {
         return new Response(
           JSON.stringify({ settings: diskSettings }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -1405,7 +1405,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       fetchedUrls.push(url);
-      if (url.includes('/bizsim/projection') && !url.includes('detail=studio')) {
+      if (url.includes('bizsim/projection') && !url.includes('detail=studio')) {
         return new Response(
           JSON.stringify({
             run: { id: 'case-whatif', path: '/ws/runs/case-whatif', type: 'decision_review', schema: 11, iteration: 0, question: '是否开设 10 家精品咖啡直营店？' },
@@ -1516,16 +1516,16 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     let resolvePendingProj: ((r: Response) => void) | null = null;
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/projection') && url.includes('sess-loading-malformed')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-loading-malformed')) {
         return new Promise<Response>((resolve) => { resolvePendingProj = resolve; });
       }
-      if (url.includes('/bizsim/projection') && url.includes('sess-errored-malformed')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-errored-malformed')) {
         return new Response(
           JSON.stringify({ run: { id: 'case-malformed', path: '/ws/runs/case-malformed' }, error: 'corrupt brief' }),
           { status: 500, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (url.includes('/bizsim/projection') && url.includes('sess-blank-clean')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-blank-clean')) {
         return new Response(
           JSON.stringify({ run: null, code: 'no-run', errors: [], missing: [] }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -1661,7 +1661,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
 
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/cases')) {
+      if (url.includes('bizsim/cases')) {
         const cases = mode === 'single-plus-default'
           ? [
             { path: defaultWsPath, isWorkspace: false, runs: [] },
@@ -1820,7 +1820,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/projection') && !url.includes('detail=studio')) {
+      if (url.includes('bizsim/projection') && !url.includes('detail=studio')) {
         return new Response(
           JSON.stringify({
             run: { id: 'case-notready', path: '/ws/runs/case-notready', type: 'stress_test', phase: 'intake', schema: 11, iteration: 0, question: null },
@@ -2303,7 +2303,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const baseStub = makeBizSimFetchStub(fetchedUrls);
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         fetchedUrls.push(url);
         return new Response(
           JSON.stringify({ code: 'no-case', error: 'no case' }),
@@ -2575,7 +2575,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       if (url.includes('detail=studio')) {
         return new Response(JSON.stringify(studioPayload), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         return new Response(JSON.stringify(projectionPayload), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -2653,7 +2653,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     };
     globalThis.fetch = (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/bizsim/cases')) {
+      if (url.includes('bizsim/cases')) {
         return new Response(JSON.stringify({
           cases: [{
             path: '/ws',
@@ -2675,7 +2675,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           currentRun: null,
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         return new Response(JSON.stringify(pendingProjection), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify({}), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -2791,14 +2791,14 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL) => {
       const url = String(input);
-      if (url.includes('/bizsim/projection') && url.includes('sess-hover-q')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-hover-q')) {
         return new Response(JSON.stringify({
           run: { id: 'case-whatif', question: 'Should the plan hold?', phase: 'reviewed', status: 'reviewed' },
           brief: { recommendation: 'conditional_go' },
           readiness: { state: 'ready' },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (url.includes('/bizsim/projection') && url.includes('sess-hover-empty')) {
+      if (url.includes('bizsim/projection') && url.includes('sess-hover-empty')) {
         return new Response(JSON.stringify({
           run: { id: 'case-unframed', question: null, phase: 'init', status: 'running' },
           readiness: { state: 'not_ready' },
@@ -2850,7 +2850,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL) => {
       const url = String(input);
-      if (url.includes('/bizsim/cases')) {
+      if (url.includes('bizsim/cases')) {
         return new Response(JSON.stringify({
           cases: [{
             path: '/ws',
@@ -2886,7 +2886,7 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
           currentRun: null,
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         return new Response(JSON.stringify({
           run: { id: 'case-alpha', question: 'Should Alpha expand into Europe?', phase: 'reviewed', status: 'reviewed' },
           brief: { recommendation: 'go', verdict: 'Go with staged milestones' },
@@ -2966,25 +2966,25 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     const prevFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL) => {
       const url = String(input);
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         return new Response(JSON.stringify({ code: 'no-run', error: 'no run' }), {
           status: 404,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/default'))) {
+      if (url.includes('bizsim/run-settings') && url.includes(encodeURIComponent('/ws/default'))) {
         return new Response(JSON.stringify({ settings: null, code: 'dsh-default-workspace' }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/err500'))) {
+      if (url.includes('bizsim/run-settings') && url.includes(encodeURIComponent('/ws/err500'))) {
         return new Response(JSON.stringify({ error: 'internal failure' }), {
           status: 500,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/bizsim/run-settings') && url.includes(encodeURIComponent('/ws/custom-draft'))) {
+      if (url.includes('bizsim/run-settings') && url.includes(encodeURIComponent('/ws/custom-draft'))) {
         return new Response(JSON.stringify({
           settings: { pace: 'fast', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'zh' },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -3211,20 +3211,20 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
     };
     globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.includes('/bizsim/cases')) {
+      if (url.includes('bizsim/cases')) {
         return new Response(JSON.stringify(casesPayload), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('/bizsim/projection')) {
+      if (url.includes('bizsim/projection')) {
         return new Response(JSON.stringify({
           run: { id: 'case-alpha', question: 'Should we launch enterprise tier?', phase: 'reviewed', status: 'reviewed' },
           brief: { recommendation: 'go', verdict: 'Conditional go with pilot cap' },
           readiness: { state: 'ready' },
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      if (url.includes('/bizsim/run-settings') && init?.method === 'POST') {
+      if (url.includes('bizsim/run-settings') && init?.method === 'POST') {
         return new Response(JSON.stringify({ error: 'simulated 500' }), {
           status: 500,
           headers: { 'content-type': 'application/json' },

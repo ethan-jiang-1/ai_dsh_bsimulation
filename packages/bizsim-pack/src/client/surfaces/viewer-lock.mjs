@@ -45,7 +45,7 @@ onStoreReset(function () {
 });
 
 export function postSessionEnter(body) {
-  return fetch('/bizsim/session/enter', {
+  return fetch('bizsim/session/enter', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

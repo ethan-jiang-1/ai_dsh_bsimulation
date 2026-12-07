@@ -523,7 +523,7 @@ test('CaseDocActions scopes strictly to case paths, opens Brief tab, and copies 
 
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    assert.match(String(url), /^\/bizsim\/final\?run=/);
+    assert.match(String(url), /^bizsim\/final\?run=/);
     return { ok: true, text: async () => JSON.stringify({ content: '# Decision Final One Pager\nGo with pilot.' }) };
   };
   try {
@@ -1083,7 +1083,7 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
   const runtime = hooksRuntime();
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/bizsim/cases')) {
+    if (String(url).includes('bizsim/cases')) {
       return {
         ok: true,
         status: 200,

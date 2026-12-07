@@ -117,10 +117,10 @@ export function stubFetch({ settings, calls = [] }) {
     const method = options.method ?? 'GET';
     calls.push({ url: String(url), method, body: options.body ? JSON.parse(options.body) : null });
     const ok = (body) => ({ ok: true, status: 200, json: async () => body });
-    if (method === 'GET' && String(url).startsWith('/bizsim/run-settings?workspace=')) {
+    if (method === 'GET' && String(url).startsWith('bizsim/run-settings?workspace=')) {
       return ok({ settings });
     }
-    if (method === 'POST' && String(url) === '/bizsim/run-settings') {
+    if (method === 'POST' && String(url) === 'bizsim/run-settings') {
       const body = JSON.parse(options.body);
       return ok({ settings: body.settings });
     }

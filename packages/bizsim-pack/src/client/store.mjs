@@ -106,7 +106,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
     }
     export function pause(key) { var current = store[key]; if (!current) return; if (current.timer) clearTimeout(current.timer); current.timer = null; }
     export function projectionUrl(key, detail) {
-      var base = /^session:/.test(key) ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length)) : '/bizsim/projection?run=' + encodeURIComponent(key);
+      var base = /^session:/.test(key) ? 'bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length)) : 'bizsim/projection?run=' + encodeURIComponent(key);
       return detail ? base + '&detail=' + detail : base;
     }
     export function load(key) {
@@ -318,7 +318,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
         var seq = { value: 0 };
         var token = begin(seq, storeGeneration);
         setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun }; });
-        fetch('/bizsim/cases', {
+        fetch('bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(sessionId ? { paths: paths, session: sessionId } : { paths: paths }),

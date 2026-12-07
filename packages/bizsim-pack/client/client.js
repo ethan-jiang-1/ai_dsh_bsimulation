@@ -854,7 +854,7 @@ function FinalLink(props) {
 	return React.createElement("a", {
 		className: "bsim-link",
 		title: props.docPath || "deliverables/FINAL.md",
-		href: props.sessionId && !props.preferRunHref ? "/bizsim/final?session=" + encodeURIComponent(props.sessionId) : "/bizsim/final?run=" + encodeURIComponent(props.cwd),
+		href: props.sessionId && !props.preferRunHref ? "bizsim/final?session=" + encodeURIComponent(props.sessionId) : "bizsim/final?run=" + encodeURIComponent(props.cwd),
 		target: "_blank",
 		rel: "noreferrer",
 		onClick: handleClick
@@ -1351,7 +1351,7 @@ function pause(key) {
 	current.timer = null;
 }
 function projectionUrl(key, detail) {
-	var base = /^session:/.test(key) ? "/bizsim/projection?session=" + encodeURIComponent(key.slice(8)) : "/bizsim/projection?run=" + encodeURIComponent(key);
+	var base = /^session:/.test(key) ? "bizsim/projection?session=" + encodeURIComponent(key.slice(8)) : "bizsim/projection?run=" + encodeURIComponent(key);
 	return detail ? base + "&detail=" + detail : base;
 }
 function load(key) {
@@ -1631,7 +1631,7 @@ function useCases(workspaces, refresh, sessionId) {
 				currentRun: current.currentRun
 			};
 		});
-		fetch("/bizsim/cases", {
+		fetch("bizsim/cases", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(sessionId ? {
@@ -2047,7 +2047,7 @@ onStoreReset(function() {
 	notifyComposerBlockSyncers();
 });
 function postSessionEnter(body) {
-	return fetch("/bizsim/session/enter", {
+	return fetch("bizsim/session/enter", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
@@ -2599,7 +2599,7 @@ function importFolderForSession(opts) {
 		setSessionState(sessionId, { status: "importing" });
 		if (typeof fetch !== "function") return failIntake(sessionId, "no-fetch", "fetch is unavailable");
 		return action.run(function(ctrl) {
-			return fetch("/bizsim/intake/import", {
+			return fetch("bizsim/intake/import", {
 				method: "POST",
 				cache: "no-store",
 				headers: { "Content-Type": "application/json" },
@@ -3075,7 +3075,7 @@ function useDefaultWorkspaceName(enabled) {
 		if (!enabled || cachedDefaultWorkspaceName || typeof fetch !== "function") return void 0;
 		var alive = true;
 		var gen = defaultWorkspaceNameGen;
-		if (!defaultWorkspaceNameRequest) defaultWorkspaceNameRequest = fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
+		if (!defaultWorkspaceNameRequest) defaultWorkspaceNameRequest = fetch("bizsim/workspace", { cache: "no-store" }).then(function(response) {
 			if (!response || !response.ok) return null;
 			return response.json();
 		}).then(function(data) {
@@ -3196,7 +3196,7 @@ function useSessionWorkspace(props) {
 	React.useEffect(function() {
 		if (workspace || typeof fetch !== "function") return void 0;
 		var alive = true;
-		fetch("/bizsim/workspace", { cache: "no-store" }).then(function(response) {
+		fetch("bizsim/workspace", { cache: "no-store" }).then(function(response) {
 			return response.ok ? response.json() : null;
 		}).then(function(data) {
 			if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
@@ -3333,7 +3333,7 @@ function loadSettings(workspace) {
 	current.loading = true;
 	current.error = null;
 	notifySettings(current);
-	return fetch("/bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
+	return fetch("bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
 		if (!response.ok) return settingsFailure(response);
 		return response.json();
 	}).then(function(data) {
@@ -3390,7 +3390,7 @@ function saveSettings(workspace, next, patch) {
 		};
 		var postSettings = function(payload) {
 			if (generation !== settingsGeneration.value) return null;
-			return fetch("/bizsim/run-settings", {
+			return fetch("bizsim/run-settings", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -3418,7 +3418,7 @@ function saveSettings(workspace, next, patch) {
 			}).catch(handleSaveError);
 		};
 		if (!patch) return postSettings(next);
-		return fetch("/bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
+		return fetch("bizsim/run-settings?workspace=" + encodeURIComponent(current.workspace), { cache: "no-store" }).then(function(response) {
 			if (!response.ok) return settingsFailure(response);
 			return response.json();
 		}).then(function(data) {
@@ -5037,7 +5037,7 @@ function chooseProject(ctx) {
 /** Ensure and switch to `default-bsim-workspace` via the host route. */
 function useDefaultBsimWorkspace(ctx) {
 	if (typeof fetch !== "function") return Promise.reject(/* @__PURE__ */ new Error("fetch is unavailable"));
-	return fetch("/bizsim/workspace/default", {
+	return fetch("bizsim/workspace/default", {
 		method: "POST",
 		cache: "no-store"
 	}).then(function(response) {
@@ -6622,7 +6622,7 @@ function Brief(props) {
 			}, POLL_MS);
 			if (retryTimer && typeof retryTimer.unref === "function") retryTimer.unref();
 		};
-		fetch("/bizsim/cases", {
+		fetch("bizsim/cases", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ paths: [cwd] }),
@@ -6645,7 +6645,7 @@ function Brief(props) {
 			var token = props.sessionId + "|" + match.path;
 			if (bindRef.current === token) return void 0;
 			bindRef.current = token;
-			return fetch("/bizsim/session/enter", {
+			return fetch("bizsim/session/enter", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -7837,7 +7837,7 @@ function cachedFallbackResult(runRoot) {
 }
 function readFinalOnePager(runRoot) {
 	if (typeof fetch !== "function") return Promise.resolve(cachedFallbackResult(runRoot));
-	return fetch("/bizsim/final?run=" + encodeURIComponent(runRoot), { cache: "no-store" }).then(function(response) {
+	return fetch("bizsim/final?run=" + encodeURIComponent(runRoot), { cache: "no-store" }).then(function(response) {
 		if (response.status === 404) return cachedFallbackResult(runRoot);
 		if (!response.ok) return {
 			status: "failed",

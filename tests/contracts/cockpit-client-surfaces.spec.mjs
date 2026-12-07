@@ -144,7 +144,7 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
   globalThis.fetch = async (url) => {
     const target = String(url);
     if (target.includes('detail=process')) return { ok: false, status: 500, json: async () => ({}) };
-    if (target.startsWith('/bizsim/projection')) {
+    if (target.startsWith('bizsim/projection')) {
       return {
         ok: true,
         status: 200,
@@ -342,7 +342,7 @@ test('BUG-549: blank read-only viewer reaches DecisionView via CaseProgressDock 
         }),
       };
     }
-    if (target.includes('/bizsim/projection')) {
+    if (target.includes('bizsim/projection')) {
       return { ok: true, status: 200, json: async () => sampleProj };
     }
     return { ok: true, status: 200, json: async () => ({}) };
@@ -423,7 +423,7 @@ test('BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on no
   } });
   const drafts = [];
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/bizsim/projection')) {
+    if (String(url).includes('bizsim/projection')) {
       return {
         ok: true,
         status: 200,
@@ -847,7 +847,7 @@ test('Brief auto-bind warns on /bizsim/cases lookup failure and schedules retry 
   let mode = 'cases-reject';
   globalThis.fetch = async (url) => {
     const str = String(url);
-    if (str.includes('/bizsim/cases')) {
+    if (str.includes('bizsim/cases')) {
       if (mode === 'cases-reject') throw new Error('cases network down');
       return {
         ok: true,
@@ -857,7 +857,7 @@ test('Brief auto-bind warns on /bizsim/cases lookup failure and schedules retry 
         }),
       };
     }
-    if (str.includes('/bizsim/session/enter')) {
+    if (str.includes('bizsim/session/enter')) {
       if (mode === 'enter-400') return { ok: false, status: 400, json: async () => ({ error: 'busy' }) };
       throw new Error('enter network down');
     }
@@ -1032,7 +1032,7 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
     const blocksSet = [];
     const inserted = [];
     globalThis.fetch = async (url) => {
-      if (String(url).includes('/bizsim/session/enter')) {
+      if (String(url).includes('bizsim/session/enter')) {
         return { ok: true, status: 200, json: async () => ({ retired: ['s-old-blank'] }) };
       }
       return { ok: true, status: 200, json: async () => ({}) };

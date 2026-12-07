@@ -808,7 +808,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     workspaces: {},
   };
   window.fetch = function (url) {
-    if (String(url).indexOf('/bizsim/run-settings') >= 0) {
+    if (String(url).indexOf('bizsim/run-settings') >= 0) {
       return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
@@ -1055,16 +1055,16 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
   };
   window.fetch = function (url) {
     var u = String(url);
-    if (u.indexOf('/bizsim/run-settings') >= 0) {
+    if (u.indexOf('bizsim/run-settings') >= 0) {
       return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'custom', pace_text: 'Custom 48h board prep', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
     }
     if (u.indexOf('detail=process') >= 0 && u.indexOf('s-proc') >= 0) {
       return Promise.resolve({ ok: false, status: 500, json: function () { return Promise.resolve({ error: 'process log corrupt' }); } });
     }
-    if (u.indexOf('/bizsim/projection') >= 0 && u.indexOf('s-proc') >= 0) {
+    if (u.indexOf('bizsim/projection') >= 0 && u.indexOf('s-proc') >= 0) {
       return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: { id: 'case-proc-err', path: '/fixture/ws/runs/case-proc-err', type: 'decision_review', schema: 11, iteration: 0 }, readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] }, process: { steps: [{ id: 'basis', state: 'ran' }] }, errors: [], missing: [] }); } });
     }
-    if (u.indexOf('/bizsim/projection') >= 0 && (u.indexOf('s-brief') >= 0 || u.indexOf('s-settings') >= 0 || u.indexOf('case-hitl') >= 0)) {
+    if (u.indexOf('bizsim/projection') >= 0 && (u.indexOf('s-brief') >= 0 || u.indexOf('s-settings') >= 0 || u.indexOf('case-hitl') >= 0)) {
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -1089,7 +1089,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
         },
       });
     }
-    if (u.indexOf('/bizsim/cases') >= 0) {
+    if (u.indexOf('bizsim/cases') >= 0) {
       return Promise.resolve({
         ok: true,
         status: 200,

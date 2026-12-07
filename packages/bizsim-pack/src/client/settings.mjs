@@ -82,7 +82,7 @@ export { SETTINGS_FIELDS, persistedFieldValue, settingsForSave, settingsLocalePa
       current.loading = true;
       current.error = null;
       notifySettings(current);
-      return fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+      return fetch('bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
         .then(function (response) {
           if (!response.ok) return settingsFailure(response);
           return response.json();
@@ -147,7 +147,7 @@ export { SETTINGS_FIELDS, persistedFieldValue, settingsForSave, settingsLocalePa
         };
         var postSettings = function (payload) {
           if (generation !== settingsGeneration.value) return null;
-          return fetch('/bizsim/run-settings', {
+          return fetch('bizsim/run-settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ workspace: current.workspace, settings: payload }),
@@ -175,7 +175,7 @@ export { SETTINGS_FIELDS, persistedFieldValue, settingsForSave, settingsLocalePa
             .catch(handleSaveError);
         };
         if (!patch) return postSettings(next);
-        return fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+        return fetch('bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
           .then(function (response) {
             if (!response.ok) return settingsFailure(response);
             return response.json();

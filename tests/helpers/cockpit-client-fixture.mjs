@@ -207,7 +207,7 @@ export const CASE_ROWS = [
 
 export function casesFetch() {
   return async (url) => {
-    if (String(url) === '/bizsim/cases') {
+    if (String(url) === 'bizsim/cases') {
       return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws', isWorkspace: true, runs: CASE_ROWS }] }) };
     }
     return { ok: true, status: 200, json: async () => ({}) };

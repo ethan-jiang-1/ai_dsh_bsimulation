@@ -181,11 +181,11 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
   let casesCount = 0;
   globalThis.fetch = async (url) => {
     const target = String(url);
-    if (target.startsWith('/bizsim/projection')) {
+    if (target.startsWith('bizsim/projection')) {
       projCount += 1;
       return ok({ code: 'no-run', run: null });
     }
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       casesCount += 1;
       return ok({ cases: [{ path: '/ws', isWorkspace: true, runs: [] }] });
     }
@@ -222,16 +222,16 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
   let staleReloads = 0;
   globalThis.fetch = (url) => {
     const target = String(url);
-    if (target.startsWith('/bizsim/projection')) {
+    if (target.startsWith('bizsim/projection')) {
       staleReloads += 1;
       return Promise.resolve(ok({ code: 'no-run', run: null }));
     }
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return Promise.resolve(ok({
         cases: [{ path: '/ws', isWorkspace: true, runs: [{ isRun: true, path: '/ws/runs/c1', sessionId: 'sess-unmount' }] }],
       }));
     }
-    if (target === '/bizsim/session/enter') return enterSlot.promise;
+    if (target === 'bizsim/session/enter') return enterSlot.promise;
     return Promise.resolve(ok({}));
   };
   try {

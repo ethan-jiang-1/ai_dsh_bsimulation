@@ -160,7 +160,7 @@ function objectRows(value) {
           }, POLL_MS);
           if (retryTimer && typeof retryTimer.unref === 'function') retryTimer.unref();
         };
-        fetch('/bizsim/cases', {
+        fetch('bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ paths: [cwd] }),
@@ -182,7 +182,7 @@ function objectRows(value) {
             var token = props.sessionId + '|' + match.path;
             if (bindRef.current === token) return undefined;
             bindRef.current = token;
-            return fetch('/bizsim/session/enter', {
+            return fetch('bizsim/session/enter', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sessionId: props.sessionId, run: match.path }),

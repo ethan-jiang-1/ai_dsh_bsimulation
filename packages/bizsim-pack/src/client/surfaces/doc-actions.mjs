@@ -67,7 +67,7 @@ function cachedFallbackResult(runRoot) {
 
 function readFinalOnePager(runRoot) {
   if (typeof fetch !== 'function') return Promise.resolve(cachedFallbackResult(runRoot));
-  return fetch('/bizsim/final?run=' + encodeURIComponent(runRoot), { cache: 'no-store' })
+  return fetch('bizsim/final?run=' + encodeURIComponent(runRoot), { cache: 'no-store' })
     .then(function (response) {
       if (response.status === 404) return cachedFallbackResult(runRoot);
       if (!response.ok) return { status: 'failed', text: null };

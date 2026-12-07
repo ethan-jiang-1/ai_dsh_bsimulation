@@ -98,7 +98,7 @@ test('a viewer-opened run is marked current', async () => {
     error: null,
   });
   globalThis.fetch = async (url, options = {}) => {
-    if (String(url) === '/bizsim/cases') {
+    if (String(url) === 'bizsim/cases') {
       const body = JSON.parse(options.body);
       return {
         ok: true,
@@ -175,7 +175,7 @@ test('clicking a case passes its run path and view mode to openCase', async () =
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return {
         ok: true,
         status: 200,
@@ -191,7 +191,7 @@ test('clicking a case passes its run path and view mode to openCase', async () =
         }),
       };
     }
-    if (target === '/bizsim/session/enter') {
+    if (target === 'bizsim/session/enter') {
       entered.push(JSON.parse(options.body));
       return { ok: true, status: 200, json: async () => ({}) };
     }
@@ -277,10 +277,10 @@ test('a malformed case row renders its error and does not offer a failing open',
   };
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
-    if (target === '/bizsim/cases') {
+    if (target === 'bizsim/cases') {
       return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws', isWorkspace: true, runs: [badRow, goodRow] }] }) };
     }
-    if (target === '/bizsim/session/enter') {
+    if (target === 'bizsim/session/enter') {
       entered.push(JSON.parse(options.body));
       return { ok: true, status: 200, json: async () => ({}) };
     }
@@ -448,9 +448,9 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
     ]);
     const found = trees.map((tree) => hrefs(tree));
     assert.deepEqual(found, [
-      ['/bizsim/final?session=session-audit'],
-      ['/bizsim/final?session=session-audit'],
-      ['/bizsim/final?session=session-audit'],
+      ['bizsim/final?session=session-audit'],
+      ['bizsim/final?session=session-audit'],
+      ['bizsim/final?session=session-audit'],
     ]);
   } finally {
     globalThis.fetch = previousFetch;

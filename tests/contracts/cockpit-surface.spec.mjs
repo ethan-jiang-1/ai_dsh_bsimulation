@@ -341,7 +341,7 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
   const prevFetch = globalThis.fetch;
   let round = 1;
   globalThis.fetch = async (url) => {
-    if (String(url).includes('/bizsim/cases')) {
+    if (String(url).includes('bizsim/cases')) {
       const payload = round === 1
         ? [
           {

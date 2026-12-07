@@ -168,8 +168,8 @@ test('buildStudioDetail and detail=studio route return bounded visuals without c
       });
       return { status: out.status, json: JSON.parse(out.body) };
     };
-    const std = invoke(`/bizsim/projection?run=${encodeURIComponent(runDir)}`);
-    const stu = invoke(`/bizsim/projection?run=${encodeURIComponent(runDir)}&detail=studio`);
+    const std = invoke(`bizsim/projection?run=${encodeURIComponent(runDir)}`);
+    const stu = invoke(`bizsim/projection?run=${encodeURIComponent(runDir)}&detail=studio`);
     assert.equal(std.status, 200);
     assert.equal(stu.status, 200);
     assert.equal(std.json.schema, undefined);

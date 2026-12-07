@@ -109,7 +109,7 @@ export function useSessionWorkspace(props) {
   React.useEffect(function () {
     if (workspace || typeof fetch !== 'function') return undefined;
     var alive = true;
-    fetch('/bizsim/workspace', { cache: 'no-store' })
+    fetch('bizsim/workspace', { cache: 'no-store' })
       .then(function (response) { return response.ok ? response.json() : null; })
       .then(function (data) {
         if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
