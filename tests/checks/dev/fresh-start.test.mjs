@@ -588,7 +588,7 @@ test('gui launcher survives missing GUI_WORKSPACE in partial state and reuses no
   }
 });
 
-import { dshInvocation } from '../../../packages/bizsim-pack/scripts/bsim/env.mjs';
+import { dshInvocation } from '../../../packages/bizsim-pack/scripts/bsim/env.ts';
 
 const PACK_CLI = 'packages/bizsim-pack/scripts/bsim/cli.mjs';
 const RUN_RESOLVER = 'packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs';

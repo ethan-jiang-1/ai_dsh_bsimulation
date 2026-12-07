@@ -1,4 +1,4 @@
-import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
+import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.ts';
 import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.ts';
 import { readState, withLock } from '../../../src/lib/state.ts';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.ts';

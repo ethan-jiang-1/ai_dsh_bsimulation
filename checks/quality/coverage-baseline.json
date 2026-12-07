@@ -5,7 +5,7 @@
   "lineAllowance": 2,
   "clientLineAllowance": 5,
   "files": {
-    "packages/bizsim-pack/scripts/bsim/args.mjs": {
+    "packages/bizsim-pack/scripts/bsim/args.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/cli-main.ts": {
@@ -14,34 +14,34 @@
     "packages/bizsim-pack/scripts/bsim/cli.mjs": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/scripts/bsim/commands/adopt.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/adopt.ts": {
       "maxUncovered": 4
     },
-    "packages/bizsim-pack/scripts/bsim/commands/archive.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/archive.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/brief.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/brief.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/calc.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/calc.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/check.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/check.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/clean.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/clean.ts": {
       "maxUncovered": 3
     },
-    "packages/bizsim-pack/scripts/bsim/commands/compat.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/compat.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
       "maxUncovered": 6
     },
-    "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/export.ts": {
       "maxUncovered": 3
     },
-    "packages/bizsim-pack/scripts/bsim/commands/ingest.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/ingest.ts": {
       "maxUncovered": 9
     },
     "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
@@ -53,10 +53,10 @@
     "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/pack.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/pack.ts": {
       "maxUncovered": 2
     },
-    "packages/bizsim-pack/scripts/bsim/commands/rerun.mjs": {
+    "packages/bizsim-pack/scripts/bsim/commands/rerun.ts": {
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/research.mjs": {
@@ -74,13 +74,13 @@
     "packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs": {
       "maxUncovered": 8
     },
-    "packages/bizsim-pack/scripts/bsim/env.mjs": {
+    "packages/bizsim-pack/scripts/bsim/env.ts": {
       "maxUncovered": 6
     },
-    "packages/bizsim-pack/scripts/bsim/profile-patch.mjs": {
+    "packages/bizsim-pack/scripts/bsim/profile-patch.ts": {
       "maxUncovered": 12
     },
-    "packages/bizsim-pack/scripts/bsim/workspace.mjs": {
+    "packages/bizsim-pack/scripts/bsim/workspace.ts": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/basis-counts.ts": {

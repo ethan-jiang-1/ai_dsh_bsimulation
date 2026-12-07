@@ -4,7 +4,7 @@ import {
   findBlockRow,
   hasBlockRow,
   removeRows,
-} from '../../packages/bizsim-pack/scripts/bsim/profile-patch.mjs';
+} from '../../packages/bizsim-pack/scripts/bsim/profile-patch.ts';
 
 const base = '[]\n';
 

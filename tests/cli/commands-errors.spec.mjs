@@ -8,7 +8,7 @@ import { advance, init, publish, status } from '../../packages/bizsim-pack/scrip
 import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
-import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.mjs';
+import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.ts';
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
 import { freshRun, runCliInProcess } from '../helpers/run.mjs';
 

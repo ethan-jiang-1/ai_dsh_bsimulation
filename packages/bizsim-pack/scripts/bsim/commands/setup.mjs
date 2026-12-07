@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { optionalText, validateFlags } from '../args.mjs';
-import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.mjs';
+import { optionalText, validateFlags } from '../args.ts';
+import { assertWorkspace, assertWorkspaceBoundary } from '../workspace.ts';
 import { canonicalPath } from '../../../src/lib/paths.ts';
 import { packIdentity } from '../../../src/lib/pack-id.ts';
 import {
@@ -20,7 +20,7 @@ import {
   runDsh,
   skillRootCheck,
   writeSetup,
-} from '../env.mjs';
+} from '../env.ts';
 
 const SHIPPED_WEB_PROFILES = new Set(['web']);
 const RESERVED_PROFILES = new Set(['desktop']);

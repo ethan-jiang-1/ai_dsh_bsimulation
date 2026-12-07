@@ -1,0 +1,50 @@
+import path from 'node:path'
+import { requireDir, validateFlags, type CliCommand } from '../args.ts'
+import { GATES, runGate } from '../../../src/lib/check.ts'
+import { appendCheckLog } from '../../../src/lib/ledger.ts'
+import { caseFiles } from '../../../src/lib/read.ts'
+import { withLock } from '../../../src/lib/state.ts'
+import { errorMessageOf } from '../../../src/lib/value.ts'
+
+/** CLI command for `bsim check <runDir> --gate <gate>`. */
+export const check = {
+  usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,
+  positionalMax: 1,
+  flags: {
+    gate: { type: 'string', missingMessage: `missing --gate; one of ${GATES.join(', ')}` },
+  },
+  run({ positional, flags }) {
+    validateFlags(flags, check.flags)
+    const runDir = requireDir(positional[1])
+    const gate = flags.gate
+    if (typeof gate !== 'string' || gate === '') {
+      throw new Error(`missing --gate; one of ${GATES.join(', ')}`)
+    }
+    const result = runGate(runDir, gate)
+    if (result.legacy === true) {
+      process.stdout.write(`LEGACY ${gate} (${result.note ?? ''})\n`)
+      return 0
+    }
+    if (result.ok) {
+      const skipped = Array.isArray(result.legacy) && result.legacy.length ? ` (legacy: ${result.legacy.join(',')})` : ''
+      process.stdout.write(result.note ? `PASS ${gate} (${result.note})\n` : `PASS ${gate}${skipped}\n`)
+      return 0
+    }
+    process.stdout.write(`FAIL ${gate}\n`)
+    for (const error of result.errors) process.stdout.write(`  - ${error}\n`)
+    // A failed inspection is a symptom the bundle must remember; a pass adds
+    // nothing that advance will not re-evaluate. Never writes state. A typo
+    // path is not a bundle: do not create <missing>/logs/ just to audit it.
+    try {
+      if (caseFiles(runDir).exists('state.json')) {
+        withLock(runDir, () => {
+          appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '))
+        })
+        process.stderr.write(`bsim: audit row check:${gate} written to ${path.join(runDir, 'logs/checks.md')}\n`)
+      }
+    } catch (error) {
+      process.stderr.write(`bsim: could not append the check audit row: ${errorMessageOf(error)}\n`)
+    }
+    return 1
+  },
+} satisfies CliCommand

@@ -19,7 +19,7 @@ import {
   setupProfiles,
   writeProfilePatch,
   writeSetup,
-} from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
+} from '../../packages/bizsim-pack/scripts/bsim/env.ts';
 
 function home() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-env-'));

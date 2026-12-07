@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { brief } from '../../packages/bizsim-pack/scripts/bsim/commands/brief.mjs';
-import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.mjs';
+import { brief } from '../../packages/bizsim-pack/scripts/bsim/commands/brief.ts';
+import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.ts';
 import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
-import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.mjs';
-import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.mjs';
+import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.ts';
+import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.ts';
 import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
-import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.mjs';
-import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.mjs';
-import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.mjs';
+import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.ts';
+import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.ts';
+import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.ts';
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios, bsim } from '../helpers/run.mjs';
 
 test('calc names a missing dir, a missing model, and a missing formula input', () => {

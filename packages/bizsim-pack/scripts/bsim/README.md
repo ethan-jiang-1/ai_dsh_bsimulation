@@ -3,7 +3,7 @@
 > Read when: you need to find, add, or change one `bsim` verb.
 
 `cli.mjs` is the permanent bare-Node entry shell; `cli-main.ts` holds the **command table and nothing else**: `parse` → lookup → `command.run`.
-All argument handling is `args.mjs`; all behavior is in `src/lib/`. One module per
+All argument handling is `args.ts`; all behavior is in `src/lib/`. One module per
 verb group keeps the table readable, but it also means **a verb's file is not
 always named after the verb**. This table is that mapping.
 
@@ -11,20 +11,20 @@ always named after the verb**. This table is that mapping.
 |---|---|
 | `ledger.mjs` | block, decide, feedback, session, trace |
 | `lifecycle.mjs` | advance, init, publish, status |
-| `archive.mjs` | archive, purge, restore |
+| `archive.ts` | archive, purge, restore |
 | `runs.mjs` | digest, index, list |
-| `export.mjs` | export, import |
-| `adopt.mjs` | adopt |
-| `brief.mjs` | brief |
-| `calc.mjs` | calc |
-| `check.mjs` | check |
-| `clean.mjs` | clean |
-| `compat.mjs` | accept-pack |
+| `export.ts` | export, import |
+| `adopt.ts` | adopt |
+| `brief.ts` | brief |
+| `calc.ts` | calc |
+| `check.ts` | check |
+| `clean.ts` | clean |
+| `compat.ts` | accept-pack |
 | `doctor.mjs` | doctor |
-| `ingest.mjs` | ingest |
+| `ingest.ts` | ingest |
 | `migrate.mjs` | migrate-case |
-| `pack.mjs` | pack |
-| `rerun.mjs` | rerun |
+| `pack.ts` | pack |
+| `rerun.ts` | rerun |
 | `research.mjs` | research |
 | `setup.mjs` | setup |
 | `start.mjs` | start |
@@ -33,9 +33,9 @@ always named after the verb**. This table is that mapping.
 Not verbs:
 
 - `cli-main.ts` — the command table and dispatcher loaded live in checkout or compiled into `lib/bsim-cli.js` when installed under `node_modules/`;
-- `env.mjs` — profile/home/workspace resolution and the shared setup record readers;
-- `profile-patch.mjs` — a small, read-only view of the profile's block-YAML patch;
-- `workspace.mjs` — a stable re-export of `src/lib/workspace.ts` for CLI imports.
+- `env.ts` — profile/home/workspace resolution and the shared setup record readers;
+- `profile-patch.ts` — a small, read-only view of the profile's block-YAML patch;
+- `workspace.ts` — a stable re-export of `src/lib/workspace.ts` for CLI imports.
 
 Two traps this table exists to close:
 

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { statusOf, validateFlags } from '../args.mjs';
+import { statusOf, validateFlags } from '../args.ts';
 import {
   copyCaseTree,
   copyKernelFile,

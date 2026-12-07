@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { optionalText, validateFlags } from '../args.mjs';
-import { hasBlockRow, removeRows } from '../profile-patch.mjs';
+import { optionalText, validateFlags } from '../args.ts';
+import { hasBlockRow, removeRows } from '../profile-patch.ts';
 import {
   DEFAULT_PROFILE,
   isGlobalHome,
@@ -10,7 +10,7 @@ import {
   removeSetup,
   resolveHome,
   writeProfilePatch,
-} from '../env.mjs';
+} from '../env.ts';
 
 /** The exact blocks 0.3.x `bsim setup` wrote for a dedicated profile. */
 function legacyRows(home) {

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
+import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { basisDigest } from '../../../src/lib/digest.ts';
@@ -22,7 +22,7 @@ import {
   ensureRunsDir,
   writeRunSetMarker,
 } from '../../../src/lib/case-create.ts';
-import { assertWorkspace, runSetDir } from '../workspace.mjs';
+import { assertWorkspace, runSetDir } from '../workspace.ts';
 import { assertContainedInbox, assertSafeTextBpBuffer } from '../../../src/lib/ingest.ts';
 
 export const init = {
@@ -59,7 +59,7 @@ export const init = {
     let inboxDir = null;
     if (rawInbox) {
       inboxDir = assertContainedInbox(workspace, rawInbox);
-    } else {
+    } else if (rawBp) {
       bpPath = path.resolve(rawBp);
       // bizsim-lint-allow no-raw-case-fs: validates user-supplied external --bp input file before initRun
       if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);

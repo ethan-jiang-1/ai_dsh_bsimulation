@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, assertWorkspaceBoundary, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
+import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, assertWorkspaceBoundary, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.ts';
 import { tempDir } from '../helpers/paths.mjs';
 
 function tmp() {

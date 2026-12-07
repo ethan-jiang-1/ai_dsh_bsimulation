@@ -42,10 +42,10 @@ export const DSH_HOME_DEPLOY_FILES = new Set([
   'packages/bizsim-pack/src/lib/session-log.ts',
   'packages/bizsim-pack/src/lib/setup-record.ts',
   'packages/bizsim-pack/scripts/bsim/cli.mjs',
-  'packages/bizsim-pack/scripts/bsim/env.mjs',
+  'packages/bizsim-pack/scripts/bsim/env.ts',
   'packages/bizsim-pack/scripts/bsim/commands/setup.mjs',
   'packages/bizsim-pack/scripts/bsim/commands/doctor.mjs',
-  'packages/bizsim-pack/scripts/bsim/commands/clean.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/clean.ts',
   'packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs',
   'packages/bizsim-pack/scripts/bsim/commands/start.mjs',
 ]);

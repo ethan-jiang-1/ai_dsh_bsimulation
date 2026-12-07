@@ -47,7 +47,7 @@ test('every command declares the arity its usage line shows', () => {
 
 test('every registered command declares and enforces its flag schema', async () => {
   const cli = await import('../../packages/bizsim-pack/scripts/bsim/cli.mjs');
-  const args = await import('../../packages/bizsim-pack/scripts/bsim/args.mjs');
+  const args = await import('../../packages/bizsim-pack/scripts/bsim/args.ts');
   assert.equal(typeof cli.COMMANDS, 'object', 'cli.mjs must export COMMANDS');
   assert.equal(typeof args.parseCommand, 'function', 'args.mjs must export parseCommand');
   assert.equal(args.BOOLEAN_FLAGS, undefined, 'global BOOLEAN_FLAGS must be retired');

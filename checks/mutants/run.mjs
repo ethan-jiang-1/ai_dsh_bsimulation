@@ -177,11 +177,11 @@ export const MUTANTS = [
   {
     id: 'M15',
     name: 'valueless flag coerced to boolean',
-    file: 'packages/bizsim-pack/scripts/bsim/args.mjs',
-    from: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      throw missingValueError(key, spec);\n    }`,
-    to: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      flags[key] = true;\n      continue;\n    }`,
-    alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
-    alsoTo: `    if (typeof value === 'boolean') continue;`,
+    file: 'packages/bizsim-pack/scripts/bsim/args.ts',
+    from: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      throw missingValueError(key, spec)\n    }`,
+    to: `    if (next === undefined || next.trim() === '' || isKnownFlag) {\n      flags[key] = true\n      continue\n    }`,
+    alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec)`,
+    alsoTo: `    if (typeof value === 'boolean') continue`,
     suite: 'tests/cli/command-matrix.spec.mjs',
   },
   {

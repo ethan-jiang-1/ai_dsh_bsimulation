@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateFlags } from '../args.mjs';
+import { validateFlags } from '../args.ts';
 import { packIdentity } from '../../../src/lib/pack-id.ts';
 import {
   DEFAULT_PORT,
@@ -21,8 +21,8 @@ import {
   setupPath,
   setupProfiles,
   skillRootCheck,
-} from '../env.mjs';
-import { AGENT_TEAM_PROFILE_BUNDLE } from '../env.mjs';
+} from '../env.ts';
+import { AGENT_TEAM_PROFILE_BUNDLE } from '../env.ts';
 
 import { workspaceOfInput } from '../../../src/lib/workspace.ts';
 
@@ -225,10 +225,11 @@ function checkProfileSurface({ home, profile, add }) {
       ? 'the profile selects @deepseek-ai/dsh-web-app'
       : 'the profile has no @deepseek-ai/dsh-web-app; bsim start cannot open the Web surface');
   }
-  const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
+  const deps = manifest?.dependencies;
+  const dependency = Boolean(deps && Object.hasOwn(deps, 'dsh-bizsim-pack'));
   add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
-  if (dependency) {
-    const depSpec = manifest.dependencies['dsh-bizsim-pack'];
+  if (dependency && deps) {
+    const depSpec = deps['dsh-bizsim-pack'];
     const sourceTarget = localDepTarget(depSpec, dir);
     if (sourceTarget !== null) {
       const exists = fs.existsSync(sourceTarget);

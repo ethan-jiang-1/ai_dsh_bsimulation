@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { expandHome, isGlobalHome, resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
+import { expandHome, isGlobalHome, resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env.ts';
 
 function withEnv(env, fn) {
   const previous = { BSIM_HOME: process.env.BSIM_HOME, DSH_HOME: process.env.DSH_HOME };

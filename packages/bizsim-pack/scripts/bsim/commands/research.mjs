@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { optionalText, requireDir, requireText, validateFlags } from '../args.mjs';
+import { optionalText, requireDir, requireText, validateFlags } from '../args.ts';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.ts';
 import { appendDecision, appendJournal } from '../../../src/lib/ledger.ts';
 import {

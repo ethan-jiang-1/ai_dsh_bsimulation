@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { optionalText, validateFlags } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.ts';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -12,8 +12,8 @@ import {
   resolveHome,
   resolveSetupProfile,
   setupProfiles,
-} from '../env.mjs';
-import { assertWorkspace } from '../workspace.mjs';
+} from '../env.ts';
+import { assertWorkspace } from '../workspace.ts';
 
 function resolveStartWorkspace({ explicit, envWorkspace, recordPath, home }) {
   const bounds = { packRoot: currentPack().root, home };

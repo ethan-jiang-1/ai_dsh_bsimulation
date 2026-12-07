@@ -99,8 +99,8 @@ implementation-level ones are:
    | private copy | module | DSH service it stands in for | why unreachable |
    |---|---|---|---|
    | session log layout, generations, zstd framing | `src/lib/session-log.ts` | `ctx.sessionPersistence` / `ctx.sessionQuery` | `dsh` CLI has no session read |
-   | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.mjs` | settings / `Config.volatile()` | `dsh` CLI has no config write |
-   | home/profile resolution | `scripts/bsim/env.mjs` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
+   | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.ts` | settings / `Config.volatile()` | `dsh` CLI has no config write |
+   | home/profile resolution | `scripts/bsim/env.ts` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
    | run receipt write | `src/host/receipts.ts` | `ctx.fs.writeText` | no atomic append; the run is the bound working directory, not the session's header workspace |
    | `.credentials.yaml` `refs:` scan + detached `LocalCredentialProvider` mount | `src/host/credentials.ts` | cross-home `ctx.credentials` enumeration | `credentials-local` exposes `describe(name)`/`resolve(name)` on the active home only, with no key-list API |
 

@@ -89,11 +89,11 @@ test('a bare case read or write in any case-domain module fails no-raw-case-fs',
     /no-raw-case-fs/,
   );
   assert.match(
-    violationsIn("import { readFileSync } from 'node:fs';\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.mjs').join('; '),
+    violationsIn("import { readFileSync } from 'node:fs';\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.ts').join('; '),
     /no-raw-case-fs/,
   );
   assert.match(
-    violationsIn("import { readFileSync as r } from 'node:fs';\nr(file);\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.mjs').join('; '),
+    violationsIn("import { readFileSync as r } from 'node:fs';\nr(file);\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.ts').join('; '),
     /no-raw-case-fs/,
   );
   assert.match(
@@ -144,17 +144,17 @@ test('AST domain rules ignore comments and catch TOCTOU, destructive ambient def
     '};',
   ].join('\n');
   assert.match(
-    violationsIn(destructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    violationsIn(destructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.ts').join('; '),
     /no-ambient-default-in-destructive-cli/,
   );
   const namedDestructive = 'export const clean = { run() { return process.env.DSH_HOME; } };\n';
   assert.match(
-    violationsIn(namedDestructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    violationsIn(namedDestructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.ts').join('; '),
     /no-ambient-default-in-destructive-cli/,
   );
   const missingDestructiveFlag = 'export const clean = { usage: "bsim clean", run() { return 0; } };\n';
   assert.match(
-    violationsIn(missingDestructiveFlag, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    violationsIn(missingDestructiveFlag, 'packages/bizsim-pack/scripts/bsim/commands/clean.ts').join('; '),
     /destructive:\s*true/,
   );
 

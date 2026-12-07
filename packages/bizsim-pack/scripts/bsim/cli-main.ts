@@ -1,52 +1,28 @@
 import path from 'node:path'
 import { packRoot } from '../../src/lib/paths.ts'
-import { assertPositionalLimit, parseCommand } from './args.mjs'
-import { brief } from './commands/brief.mjs'
-import { calc } from './commands/calc.mjs'
-import { check } from './commands/check.mjs'
+import { assertPositionalLimit, parseCommand, type CliCommand, type CliFlagSpec } from './args.ts'
+import { brief } from './commands/brief.ts'
+import { calc } from './commands/calc.ts'
+import { check } from './commands/check.ts'
 import { advance, init, publish, status } from './commands/lifecycle.mjs'
 import { decide, block, feedback, session, trace } from './commands/ledger.mjs'
 import { research } from './commands/research.mjs'
 import { digest, index, list } from './commands/runs.mjs'
-import { clean } from './commands/clean.mjs'
+import { clean } from './commands/clean.ts'
 import { uninstall } from './commands/uninstall.mjs'
 import { doctor } from './commands/doctor.mjs'
 import { setup } from './commands/setup.mjs'
-import { rerun } from './commands/rerun.mjs'
-import { acceptPack } from './commands/compat.mjs'
-import { exportCaseCommand, importCaseCommand } from './commands/export.mjs'
-import { archive, purge, restore } from './commands/archive.mjs'
+import { rerun } from './commands/rerun.ts'
+import { acceptPack } from './commands/compat.ts'
+import { exportCaseCommand, importCaseCommand } from './commands/export.ts'
+import { archive, purge, restore } from './commands/archive.ts'
 import { migrateCase } from './commands/migrate.mjs'
-import { adopt } from './commands/adopt.mjs'
+import { adopt } from './commands/adopt.ts'
 import { start } from './commands/start.mjs'
-import { pack } from './commands/pack.mjs'
-import { ingest } from './commands/ingest.mjs'
+import { pack } from './commands/pack.ts'
+import { ingest } from './commands/ingest.ts'
 
-/**
- * Declaration for one CLI flag schema entry read by `parseCommand`.
- */
-export interface CliFlagSpec {
-  readonly type: string
-  readonly role?: string
-  readonly missingMessage?: string
-  readonly message?: string
-  readonly allowNumber?: boolean
-}
-
-/**
- * Declaration for one `bsim` CLI command or nested subcommand.
- */
-export interface CliCommand {
-  readonly usage: string
-  readonly destructive?: boolean
-  readonly positionalMax?: number
-  readonly flags?: Readonly<Record<string, CliFlagSpec>>
-  readonly subcommands?: Readonly<Record<string, CliCommand>>
-  readonly run?: (args: {
-    positional: string[]
-    flags: Record<string, string | boolean | undefined>
-  }) => number | Promise<number>
-}
+export type { CliCommand, CliFlagSpec }
 
 export const COMMANDS: Readonly<Record<string, CliCommand>> = {
   init,

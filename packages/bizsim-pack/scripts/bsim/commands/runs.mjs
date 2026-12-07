@@ -1,14 +1,14 @@
 import os from 'node:os';
 import path from 'node:path';
-import { requireDir, validateFlags } from '../args.mjs';
+import { requireDir, validateFlags } from '../args.ts';
 import { basisDigest } from '../../../src/lib/digest.ts';
 import { readQuestion } from '../../../src/lib/navigation.ts';
 import { assertCaseRoot } from '../../../src/lib/paths.ts';
 import { caseFiles } from '../../../src/lib/read.ts';
 import { readState } from '../../../src/lib/state.ts';
 import { writeAtomic } from '../../../src/lib/write.ts';
-import { expandHome, readSetup, setupProfiles } from '../env.mjs';
-import { qualifiesAsWorkspace, readRunSetEntries, runSetDir, workspaceOfInput } from '../workspace.mjs';
+import { expandHome, readSetup, setupProfiles } from '../env.ts';
+import { qualifiesAsWorkspace, readRunSetEntries, runSetDir, workspaceOfInput } from '../workspace.ts';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 

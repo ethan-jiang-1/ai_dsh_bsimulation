@@ -339,7 +339,7 @@ test('the CLI verb map equals the command table', () => {
 
   const page = read('packages/bizsim-pack/scripts/bsim/README.md');
   const rows = new Map();
-  for (const match of page.matchAll(/^\| `([a-z-]+)\.mjs` \| ([^|]+) \|$/gm)) {
+  for (const match of page.matchAll(/^\| `([a-z-]+)\.(?:mjs|ts)` \| ([^|]+) \|$/gm)) {
     rows.set(match[1], match[2].split(',').map((verb) => verb.trim()).filter(Boolean).sort());
   }
   const byModule = new Map();

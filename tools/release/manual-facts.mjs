@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { DEFAULT_PORT, DEFAULT_PROFILE, SETUP_DIR } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
+import { DEFAULT_PORT, DEFAULT_PROFILE, SETUP_DIR } from '../../packages/bizsim-pack/scripts/bsim/env.ts';
 import { RUN_SET_MARKER } from '../../packages/bizsim-pack/src/lib/paths.ts';
 
 /**
