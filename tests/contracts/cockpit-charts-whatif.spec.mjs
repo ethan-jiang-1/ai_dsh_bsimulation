@@ -1,15 +1,26 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
-import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { EVIDENCE_VALUES, LOCALE_VALUES, OUTPUT_VALUES, PACE_VALUES } from '../../packages/bizsim-pack/src/lib/run-settings.mjs';
+import {
+  DECISION_OPTIONS as SHARED_DECISION_OPTIONS,
+  DECISION_PHASES as SHARED_DECISION_PHASES,
+  EVIDENCE_VALUES as SHARED_EVIDENCE_VALUES,
+  LOCALE_VALUES as SHARED_LOCALE_VALUES,
+  OUTPUT_VALUES as SHARED_OUTPUT_VALUES,
+  PACE_VALUES as SHARED_PACE_VALUES,
+} from '../../packages/bizsim-pack/src/shared/contracts.ts';
+import { SHARED_DOMAIN_CHECKS, SHARED_FORMULAS, formulaUnitError, parseUnitSpec } from '../../packages/bizsim-pack/src/shared/what-if.ts';
+import { WHAT_IF_FORMULAS, computeWhatIfMetric, evaluateWhatIf, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
-import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/studio-styles.mjs';
-import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { elementReact, textOf } from '../helpers/client-bundle.mjs';
+import { STUDIO_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
+import { EvidenceCoverageBar, PanelSpectrumMatrix, SensitivityTornado, parseEffect } from '../../packages/bizsim-pack/src/client/decision/charts.tsx';
+import { childrenOf } from '../helpers/client-hooks.mjs';
+import { textOf } from '../helpers/client-bundle.mjs';
 
 const t = (key, fallback) => fallback ?? key;
 
@@ -20,7 +31,7 @@ function findAll(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  for (const child of childrenOf(node)) findAll(child, predicate, out);
   return out;
 }
 
@@ -50,7 +61,6 @@ test('parseEffect parses legitimate scalar numbers and strictly rejects multi-nu
 });
 
 test('SensitivityTornado renders uncomputed fallback for prose effects and never draws fabricated SVG bars', () => {
-  setReact(elementReact);
   const tree = SensitivityTornado({
     t,
     change: [
@@ -150,7 +160,6 @@ test('extractWhatIfDrivers produces valid slider bounds across zero, fractional,
 });
 
 test('EvidenceCoverageBar and PanelSpectrumMatrix degrade cleanly on empty, partial, and extreme inputs', () => {
-  setReact(elementReact);
   assert.equal(EvidenceCoverageBar({ t, evidence: { total: 0 } }), null);
   const cov = EvidenceCoverageBar({ t, evidence: { total: 10, usable: 4, conditional: 3, missing: 2 } });
   const segs = findAll(cov, (n) => typeof n.props?.className === 'string' && n.props.className.includes('bsim-cov-seg--'));
@@ -280,7 +289,6 @@ test('parseEffect scales k/M/B/万/亿 magnitude suffixes and supports plus-minu
   assert.equal(parseEffect('-3.2 months'), -3.2);
   assert.equal(parseEffect('+10bp'), 10);
 
-  setReact(elementReact);
   const tree = SensitivityTornado({
     t,
     change: [
@@ -331,7 +339,6 @@ test('parseEffect supports Chinese currency and slash rate suffixes while preser
 });
 
 test('BUG-559: SensitivityTornado omits fabricated threshold line, groups bars by unit, avoids duplicate units, and formats boolean not_computed or prose effects cleanly', () => {
-  setReact(elementReact);
   const change = [
     { variable: 'Churn shock', effect: '-15%', unit: '%', period: 'Q1' },
     { variable: 'FX headwind', effect: -200000, unit: 'EUR' },
@@ -414,4 +421,59 @@ test('BUG-564: studio.mjs and what-if-calc refuse mismatched units, exclude nega
   const zeroMarginDriver = extractWhatIfDrivers(zeroMarginStudio).find((d) => d.id === 'B-MARGIN');
   assert.ok(zeroMarginDriver && zeroMarginDriver.min === 0 && zeroMarginDriver.max === 1);
   assert.ok(zeroMarginDriver.step > 0 && zeroMarginDriver.step < 1);
+});
+
+test('shared contracts and what-if helpers match lib/calc, decisions, and run-settings across all unit/domain branches', () => {
+  assert.deepEqual(SHARED_PACE_VALUES, PACE_VALUES);
+  assert.deepEqual(SHARED_EVIDENCE_VALUES, EVIDENCE_VALUES);
+  assert.deepEqual(SHARED_OUTPUT_VALUES, OUTPUT_VALUES);
+  assert.deepEqual(SHARED_LOCALE_VALUES, LOCALE_VALUES);
+  assert.deepEqual(SHARED_DECISION_OPTIONS, DECISION_OPTIONS);
+  assert.deepEqual(SHARED_DECISION_PHASES, DECISION_PHASES);
+
+  assert.deepEqual(Object.keys(SHARED_FORMULAS).sort(), Object.keys(FORMULAS).sort());
+  const sampleArgs = {
+    'calc.revenue.v1': { customers: 100, arpu: 20 },
+    'calc.cac.v1': { spend: 500, customers: 10 },
+    'calc.ltv.v1': { arpu: 50, margin: 0.8, lifetime_months: 12 },
+    'calc.runway.v1': { cash: 10000, monthly_burn: 2000 },
+    'calc.human_efficiency.v1': { revenue: 100000, headcount: 10 },
+  };
+  for (const [id, spec] of Object.entries(SHARED_FORMULAS)) {
+    assert.deepEqual(spec.params, FORMULAS[id].params);
+    assert.equal(spec.unit, FORMULAS[id].unit);
+    assert.equal(spec.decimals, FORMULAS[id].decimals);
+    assert.equal(spec.compute(sampleArgs[id]), FORMULAS[id].compute(sampleArgs[id]));
+    assert.equal(Number.isNaN(spec.compute({})), true);
+    assert.equal(SHARED_DOMAIN_CHECKS[id](sampleArgs[id]), null);
+  }
+
+  assert.match(SHARED_DOMAIN_CHECKS['calc.revenue.v1']({ customers: -1, arpu: 10 }), /customers/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.revenue.v1']({ customers: 1, arpu: -1 }), /arpu/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.cac.v1']({ spend: -1, customers: 1 }), /spend/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.cac.v1']({ spend: 1, customers: 0 }), /customers/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.ltv.v1']({ arpu: -1, margin: 0.5, lifetime_months: 1 }), /arpu/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.ltv.v1']({ arpu: 1, margin: 1.5, lifetime_months: 1 }), /margin/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.ltv.v1']({ arpu: 1, margin: 0.5, lifetime_months: -1 }), /lifetime_months/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.runway.v1']({ cash: -1, monthly_burn: 10 }), /cash/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.runway.v1']({ cash: 10, monthly_burn: 0 }), /monthly_burn/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.human_efficiency.v1']({ revenue: -1, headcount: 2 }), /revenue/);
+  assert.match(SHARED_DOMAIN_CHECKS['calc.human_efficiency.v1']({ revenue: 10, headcount: 0 }), /headcount/);
+
+  assert.deepEqual(parseUnitSpec(null), { raw: '', currency: null, scale: 'base', period: null });
+  assert.equal(parseUnitSpec('EUR/year').period, 'year');
+  assert.equal(parseUnitSpec('USD/qtr').period, 'quarter');
+  assert.equal(parseUnitSpec('GBP/week').period, 'week');
+  assert.equal(parseUnitSpec('JPY/day').period, 'day');
+  assert.equal(parseUnitSpec('CNY/month').period, 'month');
+
+  assert.equal(formulaUnitError('calc.runway.v1', null), null);
+  assert.match(formulaUnitError('calc.runway.v1', { cash: 'USD', monthly_burn: 'EUR' }), /currencies/);
+  assert.match(formulaUnitError('calc.runway.v1', { cash: 'kEUR', monthly_burn: 'EUR' }), /scales/);
+  assert.match(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: 'EUR/year' }), /not monthly/);
+  assert.equal(formulaUnitError('calc.runway.v1', { cash: 'EUR', monthly_burn: 'EUR/month' }), null);
+  assert.match(formulaUnitError('calc.cac.v1', { spend: 'USD', customers: 'users' }), /base EUR/);
+  assert.match(formulaUnitError('calc.ltv.v1', { arpu: 'EUR/year' }), /monthly/);
+  assert.match(formulaUnitError('calc.revenue.v1', { arpu: 'EUR', customers: '万' }), /base units/);
+  assert.equal(formulaUnitError('calc.revenue.v1', { arpu: 'EUR/month', customers: 'users' }), null);
 });

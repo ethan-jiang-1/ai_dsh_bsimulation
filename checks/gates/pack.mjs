@@ -210,10 +210,10 @@ export function checkPack(root) {
     }
   }
 
-  const clientEntry = path.join(pack, 'src/client/index.mjs');
+  const clientEntry = path.join(pack, 'src/client/index.ts');
   const clientBundle = path.join(pack, 'client/client.js');
   if (!isRegularFile(clientEntry)) {
-    errors.push('src/client/index.mjs missing');
+    errors.push('src/client/index.ts missing');
   }
   if (!isRegularFile(clientBundle)) {
     errors.push('client/client.js missing; run pnpm build:client');

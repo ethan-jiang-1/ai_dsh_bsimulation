@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import * as cordisMod from '@deepseek-ai/cordis';
 import { at } from '../helpers/paths.mjs';
 import { apply as applyHost } from '../../packages/bizsim-pack/src/index.js';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { apply as applyClient, inject as injectClient } from '../../packages/bizsim-pack/src/client/index.ts';
 
 const { Context } = cordisMod;
 const req = createRequire(at('package.json'));
@@ -54,7 +54,7 @@ const DSH_HOST_SLOTS = {
   'conversation.chat.turnTail': { kind: 'list' },
 };
 
-async function createRealDshClientBench() {
+async function createRealDshClientBench({ loadBundle = true } = {}) {
   const { JSDOM } = await import(req.resolve('jsdom', { paths: [at('.'), at('vendor/dsh')] }));
   const uiSlots = await import(at('vendor/dsh/packages/client/ui-slots/lib/index.js'));
   const rpkg = resolveReactBundle();
@@ -99,17 +99,20 @@ async function createRealDshClientBench() {
   new Function('window', fs.readFileSync(at('vendor/dsh/packages/client/ui-renderer/lib/client.js'), 'utf8'))(dom.window);
 
   // Load our shipped client bundle (`packages/bizsim-pack/client/client.js`).
-  let bizsimClient;
-  dom.window.__ModuleLoader__ = {
-    load: ({ factory }) => {
-      bizsimClient = factory((id) => {
-        if (id === 'react') return rpkg.react;
-        if (id === '@deepseek-ai/dsh-client-ui-primitives') return null;
-        throw new Error(`unexpected bizsim client require: ${id}`);
-      });
-    },
-  };
-  new Function('window', fs.readFileSync(at('packages/bizsim-pack/client/client.js'), 'utf8'))(dom.window);
+  let bizsimClient = null;
+  if (loadBundle) {
+    dom.window.__ModuleLoader__ = {
+      load: ({ factory }) => {
+        bizsimClient = factory((id) => {
+          if (id === 'react') return rpkg.react;
+          if (id === 'react/jsx-runtime') return rpkg.reactJsx;
+          if (id === '@deepseek-ai/dsh-client-ui-primitives') return null;
+          throw new Error(`unexpected bizsim client require: ${id}`);
+        });
+      },
+    };
+    new Function('window', fs.readFileSync(at('packages/bizsim-pack/client/client.js'), 'utf8'))(dom.window);
+  }
 
   const ctx = new Context();
   await ctx.plugin(uiRenderer.SlotRegistry).await();
@@ -203,15 +206,15 @@ test('client slot contributions withdraw cleanly on host slot collapse and re-re
 });
 
 test('source client module mounts cleanly into real DSH SlotRegistry and removes surface styles on HMR dispose', async () => {
-  const bench = await createRealDshClientBench();
+  const bench = await createRealDshClientBench({ loadBundle: false });
   try {
-    const sourceClient = createClient(bench.rpkg.react);
+    const sourceClient = { apply: applyClient, inject: injectClient };
     const fiber = bench.ctx.plugin(sourceClient);
     await fiber.await();
-    assert.equal(bench.dom.window.document.head.querySelectorAll('style').length, 1);
+    assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1);
     assert.equal(bench.ctx.slots.entries('tool.call.toolview').length, 4);
     await fiber.dispose();
-    assert.equal(bench.dom.window.document.head.querySelectorAll('style').length, 0, 'dispose must remove injected surface <style>');
+    assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"], #bizsim-surface').length, 0, 'dispose must remove injected surface <style>');
     assert.equal(bench.ctx.slots.entries('tool.call.toolview').length, 0, 'dispose must clear toolview slots');
   } finally {
     bench.restoreGlobals();
@@ -234,7 +237,8 @@ test('shipped client bundle mounts all 21 entries into real DSH SlotRegistry and
     assert.deepEqual([...bench.locales.keys()], ['bizsim']);
     assert.deepEqual([...bench.commands.keys()].sort(), ['bizsim', 'pace']);
     assert.deepEqual([...bench.shortcuts.keys()], ['bizsim.cockpit.open']);
-    assert.equal(bench.dom.window.document.head.querySelectorAll('style').length, 1);
+    assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1);
+    assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"]').length, 2);
 
     // DSH HMR safety rule: disposing the plugin fiber must leave zero dangling registrations or styles.
     await fiber1.dispose();
@@ -245,14 +249,15 @@ test('shipped client bundle mounts all 21 entries into real DSH SlotRegistry and
     assert.equal(bench.locales.size, 0, 'HMR leak: locale dictionary retained after dispose');
     assert.equal(bench.commands.size, 0, 'HMR leak: commandUi retained command after dispose');
     assert.equal(bench.shortcuts.size, 0, 'HMR leak: shortcuts retained binding after dispose');
-    assert.equal(bench.dom.window.document.head.querySelectorAll('style').length, 0, 'HMR leak: <style> node retained after dispose');
+    assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"], #bizsim-surface').length, 0, 'HMR leak: <style> node retained after dispose');
 
-    // Second HMR cycle: remounting after dispose must cleanly restore every contribution without duplicates.
+    // Second HMR cycle: remounting after dispose must cleanly restore every contribution and both style tags without duplicates.
     const fiber2 = bench.ctx.plugin(bench.bizsimClient);
     await fiber2.await();
     const totalAfterRemount = Object.keys(DSH_HOST_SLOTS).reduce((acc, s) => acc + bench.ctx.slots.entries(s).length, 0);
     assert.equal(totalAfterRemount, 21, 'remount must restore exact 21 slot entries');
-    assert.equal(bench.dom.window.document.head.querySelectorAll('style').length, 1);
+    assert.equal(bench.dom.window.document.head.querySelectorAll('#bizsim-surface').length, 1);
+    assert.equal(bench.dom.window.document.head.querySelectorAll('style[data-plugin="dsh-bizsim-pack"]').length, 2);
     assert.deepEqual([...bench.tabs.keys()], ['dsh-bizsim-pack']);
     await fiber2.dispose();
   } finally {

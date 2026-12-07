@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { entry as storeEntry, resetStore, store } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
-import { WHAT_IF_FORMULAS, computeWhatIfMetric } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
-import { EvidenceCoverageBar } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
-import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { entry as storeEntry, resetStore, store } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
+import { WHAT_IF_FORMULAS, computeWhatIfMetric } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts';
+import { EvidenceCoverageBar } from '../../packages/bizsim-pack/src/client/decision/charts.tsx';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
 import {
   EXPERT_TOOL_NAMES,
   ExpertToolCard,
@@ -15,19 +16,19 @@ import {
   extractSubagentId,
   parseToolCallArgs,
   registerExpertToolViews,
-} from '../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs';
+} from '../../packages/bizsim-pack/src/client/expert/tool-views.tsx';
 import {
   QuickstartDock,
   resetQuickstartState,
-  setOptionalRemote,
-} from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+} from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx';
+import { setOptionalRemote } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx';
 import {
   CaseDocActions,
   matchCaseDocPath,
-} from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { guardCordisCtx, hooksRuntime } from '../helpers/client-hooks.mjs';
-import { elementReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+} from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx';
+import { pathToFileURL } from 'node:url';
+import { childrenOf, guardCordisCtx, hooksRuntime, withInertHooks } from '../helpers/client-hooks.mjs';
+import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 import { at } from '../helpers/paths.mjs';
 
 const dshConvReal = fs.realpathSync(at('node_modules/@deepseek-ai/dsh-client-ui-conversation'));
@@ -37,18 +38,23 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 const t = (key) => key;
 const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
+const createClient = (_reactImpl, primitives) => {
+  setDshPrimitives(primitives);
+  return { apply, inject };
+};
 
 function renderFull(el) {
   if (el === null || el === undefined || typeof el !== 'object') return el;
   if (Array.isArray(el)) return el.map(renderFull);
   if (typeof el.type === 'function') {
-    const kids = el.kids ?? [];
+    const kids = childrenOf(el);
     const nextProps = kids.length
       ? Object.assign({}, el.props, { children: kids.length === 1 ? kids[0] : kids })
       : el.props;
-    return renderFull(el.type(nextProps));
+    return renderFull(withInertHooks(() => el.type(nextProps)));
   }
-  return { ...el, kids: (el.kids ?? []).map(renderFull) };
+  const kids = childrenOf(el).map(renderFull);
+  return { ...el, props: { ...(el.props ?? {}), children: kids }, kids };
 }
 
 function findAll(node, predicate, out = []) {
@@ -58,7 +64,7 @@ function findAll(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  for (const child of childrenOf(node)) findAll(child, predicate, out);
   return out;
 }
 
@@ -229,10 +235,10 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
   assert.equal(extractArtifactPath('Read ../../etc/passwd now'), null);
   assert.deepEqual(parseToolCallArgs({ phase: 'start', argsRaw: '{bad' }), {});
 
-  const prepTree = renderFull(ExpertToolCard({ t, toolName: 'analyst', phase: 'preparing', block: { phase: 'preparing', callId: 'c0', name: 'analyst' } }));
+  const prepTree = withInertHooks(() => renderFull(ExpertToolCard({ t, toolName: 'analyst', phase: 'preparing', block: { phase: 'preparing', callId: 'c0', name: 'analyst' } })));
   assert.match(textOf(prepTree), /tool\.role\.analyst/);
 
-  const startTree = renderFull(ExpertToolCard({
+  const startTree = withInertHooks(() => renderFull(ExpertToolCard({
     t,
     toolName: 'critic',
     phase: 'start',
@@ -244,13 +250,13 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
       argsRaw: JSON.stringify({ description: 'Stress-test churn', prompt: 'Inspect basis/BASIS.md and write panel/verdicts/critic.json' }),
     },
     openFile: () => {},
-  }));
+  })));
   assert.match(textOf(startTree), /Stress-test churn/);
   assert.ok(findAll(startTree, (n) => n.props?.className === 'mock-shimmer' && n.props['data-active'] === true).length >= 1);
 
   const openedResources = [];
   const openedFiles = [];
-  const resTree = renderFull(ExpertToolCard({
+  const resTree = withInertHooks(() => renderFull(ExpertToolCard({
     t,
     toolName: 'panelist',
     phase: 'result',
@@ -272,7 +278,7 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
     useSessions: (sel) => sel({ byId: { 'child-42': { status: 'idle', running: false } } }),
     openResource: (addr, opts) => openedResources.push({ addr, opts }),
     openFile: (file) => openedFiles.push(file),
-  }));
+  })));
   const txt = textOf(resTree);
   assert.match(txt, /CFO panel verdict/);
   assert.match(txt, /verdict\.conditional/);
@@ -284,12 +290,12 @@ test('ExpertToolCard safely handles preparing/start/result, malformed argsRaw, c
   assert.match(openedResources[0].addr, /^dsh-resource:\/\/subagentchat\/session\/child-42\?/);
   assert.equal(openedFiles[0], 'panel/verdicts/cfo.json');
 
-  const errTree = renderFull(ExpertToolCard({
+  const errTree = withInertHooks(() => renderFull(ExpertToolCard({
     t,
     toolName: 'validator',
     phase: 'result',
     block: { kind: 'tool_result', callId: 'c3', isError: true, call: { name: 'validator', argsRaw: '{bad' }, content: [{ type: 'text', text: 'boom' }] },
-  }));
+  })));
   assert.ok(findAll(errTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'error').length === 1);
 });
 
@@ -311,7 +317,7 @@ test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name 
   const opened = [];
 
   // 1. Text receipt `started subagent analyst-1` resolves to real UUID `sess-uuid-analyst-1` for status & openResource.
-  const namedTree = renderFull(ExpertToolCard({
+  const namedTree = withInertHooks(() => renderFull(ExpertToolCard({
     t,
     toolName: 'analyst',
     phase: 'result',
@@ -329,7 +335,7 @@ test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name 
     }),
     useSessionStatus: (sel) => sel(statuses),
     openResource: (addr, opts) => opened.push({ addr, opts }),
-  }));
+  })));
   assert.ok(
     findAll(namedTree, (n) => n.props?.className === 'mock-dot' && n.props['data-state'] === 'ongoing').length === 1,
     'short-name receipt must resolve real UUID status (ongoing dot)',
@@ -345,7 +351,7 @@ test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name 
   assert.match(opened[0].addr, /^dsh-resource:\/\/subagentchat\/session\/sess-uuid-analyst-1\?.*mode=continuable/);
 
   // 2. Top-level result `block.meta: { kind: 'activation', name: 'critic-2' }` resolves even when text is absent.
-  const metaTree = renderFull(ExpertToolCard({
+  const metaTree = withInertHooks(() => renderFull(ExpertToolCard({
     t,
     toolName: 'critic',
     phase: 'result',
@@ -363,7 +369,7 @@ test('ExpertToolCard resolves DSH 0.2.2 short-name receipts and block.meta.name 
       projectionsBySession: { 'sess-lead': { values: { subagentCatalog: catalog } } },
     }),
     openResource: (addr, opts) => opened.push({ addr, opts }),
-  }));
+  })));
   const btns2 = findAll(metaTree, (n) => n.type === 'button');
   assert.equal(btns2.length, 1);
   btns2[0].props.onClick();
@@ -508,7 +514,7 @@ test('CaseDocActions scopes strictly to case paths, opens Brief tab, and copies 
   assert.equal(matchCaseDocPath('/tmp/readme.md'), null);
   assert.ok(matchCaseDocPath('/ws/runs/case-alpha/deliverables/FINAL.md'));
 
-  assert.equal(CaseDocActions({ t, absolutePath: '/tmp/readme.md' }), null);
+  assert.equal(withInertHooks(() => CaseDocActions({ t, absolutePath: '/tmp/readme.md' })), null);
 
   const openedTabs = [];
   const basisTree = renderFull(runtime.render(() => CaseDocActions({
@@ -567,11 +573,11 @@ test('H1/H2 pending highlights brief sections, composer padding clears float, an
   assert.ok(WHAT_IF_FORMULAS['calc.runway.v1']);
   assert.equal(computeWhatIfMetric('calc.runway.v1', { cash: '   ', monthly_burn: 100 }), null);
 
-  createClient(elementReact, null);
-  const barTree = EvidenceCoverageBar({
+  createClient(null, null);
+  const barTree = renderFull(EvidenceCoverageBar({
     t,
     evidence: { total: 6, usable: 3, conditional: 1, missing: 1, conflicting: 0 },
-  });
+  }));
   assert.doesNotMatch(textOf(barTree), /studio\.covConflicting 1/);
 });
 
@@ -713,7 +719,7 @@ test('ExpertToolCard resolves open artifact against cached runPath on workspace 
 
     storeEntry('session:sess-cached-run').data = { run: { path: '/ws/runs/case-cached' } };
     const openedDocs = [];
-    const cachedTree = renderFull(ExpertToolCard({
+    const cachedTree = withInertHooks(() => renderFull(ExpertToolCard({
       t,
       toolName: 'panelist',
       sessionId: 'sess-cached-run',
@@ -727,14 +733,14 @@ test('ExpertToolCard resolves open artifact against cached runPath on workspace 
       openDocument: (sid, rPath, rel) => { openedDocs.push({ sid, rPath, rel }); return true; },
       openFile: () => { throw new Error('should prefer openDocument when runPath is available'); },
       openResource: () => {},
-    }));
+    })));
     const docButtons = findAll(cachedTree, (n) => n.type === 'button');
     assert.equal(docButtons.length, 2);
     docButtons[1].props.onClick();
     assert.deepEqual(openedDocs, [{ sid: 'sess-cached-run', rPath: '/ws/runs/case-cached', rel: 'basis/BASIS.md' }]);
 
     const openedFallback = [];
-    const fallbackTree = renderFull(ExpertToolCard({
+    const fallbackTree = withInertHooks(() => renderFull(ExpertToolCard({
       t,
       toolName: 'panelist',
       sessionId: 'sess-cached-run',
@@ -746,7 +752,7 @@ test('ExpertToolCard resolves open artifact against cached runPath on workspace 
         content: [{ type: 'text', text: 'started subagent child-cached' }],
       },
       openFile: (p) => openedFallback.push(p),
-    }));
+    })));
     findAll(fallbackTree, (n) => n.type === 'button')[0].props.onClick();
     assert.deepEqual(openedFallback, ['/ws/runs/case-cached/panel/verdicts/cfo.json']);
   } finally {
@@ -1059,7 +1065,7 @@ test('BUG-570: openCockpitTab focuses existing BizSim pane before openTab across
     assert.equal(events[1]?.op, 'openTab');
 
     // CockpitHub mounts assign unique tab/panel ARIA ids across dual mounts
-    const { CockpitHub } = await import('../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs');
+    const { CockpitHub } = await import('../../packages/bizsim-pack/src/client/contract/cockpit-hub.tsx');
     const runtime2 = hooksRuntime();
     try {
       renderFull(runtime.render(CockpitHub, { sessionId: 's-1', t }));
@@ -1114,7 +1120,7 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
     assert.equal(extractArtifactPath('read basis/../secrets.json'), null);
 
     // Populate passiveBySession via /bizsim/cases so ExpertToolCard resolves cachedRunPathOf passive branch
-    const { useCases } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+    const { useCases } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
     const { settle } = await import('../helpers/client-hooks.mjs');
     const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } };
     const CasesTrigger = () => { useCases(workspaces, 1, 's-tv'); return null; };
@@ -1150,8 +1156,8 @@ test('ExpertToolCard and helpers exercise PartialArguments value fallback, trave
 });
 
 test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en and keeps raw relative path on title', async () => {
-  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
-  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts');
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts');
   const runtime = hooksRuntime();
   createClient(runtime.React, {
     Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
@@ -1161,7 +1167,7 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
   });
   try {
     const opened = [];
-    const zhCard = renderFull(ExpertToolCard({
+    const zhCard = withInertHooks(() => renderFull(ExpertToolCard({
       t: (k) => ZH[k] ?? k,
       toolName: 'panelist',
       phase: 'result',
@@ -1176,7 +1182,7 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
       },
       openResource: () => {},
       openDocument: (sid, rp, rel) => { opened.push({ sid, rp, rel }); return true; },
-    }));
+    })));
     const btns = findAll(zhCard, (n) => n.type === 'button');
     assert.equal(btns.length, 2);
     assert.equal(sharedTextOf(btns[0], { separator: ' ', props: false }), '查看完整推理过程');
@@ -1185,7 +1191,7 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
     btns[1].props.onClick();
     assert.deepEqual(opened, [{ sid: 'sess-art', rp: '/ws/runs/case-art', rel: 'panel/verdicts/cfo.json' }]);
 
-    const enCard = renderFull(ExpertToolCard({
+    const enCard = withInertHooks(() => renderFull(ExpertToolCard({
       t: (k) => EN[k] ?? k,
       toolName: 'analyst',
       phase: 'result',
@@ -1199,12 +1205,12 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
         content: [],
       },
       openDocument: () => true,
-    }));
+    })));
     const enBtn = findAll(enCard, (n) => n.type === 'button')[0];
     assert.equal(sharedTextOf(enBtn, { separator: ' ', props: false }), 'Read basis');
     assert.equal(enBtn.props.title, 'basis/BASIS.md');
 
-    const { artifactLabelKey } = await import('../../packages/bizsim-pack/src/client/surfaces/tool-views.mjs');
+    const { artifactLabelKey } = await import('../../packages/bizsim-pack/src/client/expert/tool-views.tsx');
     assert.equal(artifactLabelKey('scenarios/SCENARIOS.md'), 'tool.artifact.scenarios');
     assert.equal(artifactLabelKey('assessment/ASSESSMENT.md'), 'tool.artifact.assessment');
     assert.equal(artifactLabelKey('panel/PANEL.md'), 'tool.artifact.panel');
@@ -1222,9 +1228,9 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
 
 // BUG-626 regression
 test('ExpertToolCard reactively reveals artifact open button and panelist verdict badge when projection and studio hydrate after mount', async () => {
-  const { load: loadProjection } = await import('../../packages/bizsim-pack/src/client/store.mjs');
-  const { useStudio } = await import('../../packages/bizsim-pack/src/client/studio-store.mjs');
-  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  const { load: loadProjection } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts');
+  const { EN } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts');
   const { settle } = await import('../helpers/client-hooks.mjs');
   resetStore();
   const runtime = hooksRuntime();
@@ -1269,11 +1275,8 @@ test('ExpertToolCard reactively reveals artifact open button and panelist verdic
     await loadProjection('session:sess-hydrate');
     const studioRt = hooksRuntime();
     const StudioHydrator = () => { useStudio('session:sess-hydrate'); return null; };
-    const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
-    setReact(studioRt.React);
     await settle(studioRt, StudioHydrator, {});
     studioRt.dispose();
-    setReact(runtime.React);
 
     // Trigger check: ExpertToolCard must have subscribed and received update notification (dirty / re-render).
     assert.equal(runtime.dirty(), true, 'ExpertToolCard must subscribe so cache hydration schedules a re-render');

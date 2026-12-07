@@ -1,0 +1,293 @@
+/**
+ * Zero-Node shared domain contracts: enums, constants, error codes, and DTOs.
+ * Compiled identically by host (`tsconfig.host.json`) and browser client (`tsconfig.client.json`).
+ */
+
+export type LocaleId = 'zh' | 'en'
+export type PaceId = 'auto' | 'fast' | 'medium' | 'slow' | 'custom'
+export type EvidencePrefId = 'auto' | 'bp_only' | 'public_research' | 'internal_data' | 'named_human' | 'custom'
+export type OutputFormatId = 'auto' | 'brief' | 'one_pager' | 'board_memo' | 'custom'
+
+export type RunPhase = 'intake' | 'framed' | 'basis' | 'scenarios' | 'assessed' | 'reviewed' | 'candidates' | 'validated' | 'closed'
+export type RunStatus = 'active' | 'blocked' | 'superseded' | 'completed'
+export type RunType = 'quick_review' | 'stress_test' | 'decision_review'
+export type ReadinessState = 'ready' | 'ready_with_gaps' | 'not_ready' | 'legacy'
+export type PanelVerdictBucket = 'support' | 'conditional' | 'oppose' | 'other'
+export type ConfidenceBucket = 'high' | 'medium' | 'low'
+
+export const PACE_VALUES: readonly string[] = ['auto', 'fast', 'medium', 'slow', 'custom']
+export const EVIDENCE_VALUES: readonly string[] = [
+  'auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom',
+]
+export const OUTPUT_VALUES: readonly string[] = ['auto', 'brief', 'one_pager', 'board_memo', 'custom']
+export const LOCALE_VALUES: readonly string[] = ['zh', 'en']
+
+/** Finite closed option set for each human checkpoint type. */
+export const DECISION_OPTIONS: Readonly<Record<string, readonly string[]>> = {
+  frame_run: ['confirm', 'revise', 'stop'],
+  basis_authorize: ['approve', 'revise', 'stop'],
+  review_route: ['finalize', 'candidates', 'stop'],
+  research_approve: ['approve', 'revise', 'reject'],
+  block_disposition: ['block', 'resume', 'supersede'],
+  candidate_selection: ['select', 'build_alternatives', 'revise'],
+  candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
+}
+
+/** Run phase windows where each checkpoint decision may be recorded. */
+export const DECISION_PHASES: Readonly<Record<string, string[]>> = {
+  frame_run: ['intake'],
+  basis_authorize: ['basis'],
+  review_route: ['reviewed'],
+  research_approve: ['intake', 'framed', 'basis'],
+  candidate_selection: ['reviewed', 'candidates'],
+  candidate_disposition: ['reviewed', 'validated'],
+}
+
+/** Structured policy & boundary codes emitted by host egress and HTTP handlers. */
+export const BIZSIM_ERROR_CODES = {
+  SHELL_WORKDIR_ESCAPE: 'BIZSIM_SHELL_WORKDIR_ESCAPE',
+  SHELL_CWD_OUTSIDE_RUN: 'BIZSIM_SHELL_CWD_OUTSIDE_RUN',
+  SHELL_CHAIN_DENIED: 'BIZSIM_SHELL_CHAIN_DENIED',
+  SHELL_NON_CLI_DENIED: 'BIZSIM_SHELL_NON_CLI_DENIED',
+  ASK_UNBOUNDED_DENY: 'BIZSIM_ASK_UNBOUNDED_DENY',
+  HITL_WRITE_DENIED: 'BIZSIM_HITL_WRITE_DENIED',
+  CLI_WRAPPER_WRITE_DENIED: 'BIZSIM_CLI_WRAPPER_WRITE_DENIED',
+  HITL_SHELL_WRITE_DENIED: 'BIZSIM_HITL_SHELL_WRITE_DENIED',
+  CLI_WRAPPER_SHELL_WRITE_DENIED: 'BIZSIM_CLI_WRAPPER_SHELL_WRITE_DENIED',
+  EGRESS_FAIL_CLOSED: 'BIZSIM_EGRESS_FAIL_CLOSED',
+} as const
+
+export interface HitlSpec {
+  type?: string | undefined
+  phase?: string | undefined
+  options?: string | undefined
+  reason?: string | undefined
+  question?: string | undefined
+}
+
+export interface RecordedDecision {
+  option?: string | undefined
+  owner?: string | undefined
+  note?: string | undefined
+}
+
+export interface AskOptionItem {
+  label?: string | undefined
+  labelKey?: string | undefined
+  protocol_option?: string | undefined
+  consequence?: string | undefined
+  consequenceKey?: string | undefined
+}
+
+export interface AskSpec {
+  question?: string | null | undefined
+  options?: readonly AskOptionItem[] | undefined
+  recommended?: string | null | undefined
+  hitl?: HitlSpec | null | undefined
+  recorded?: RecordedDecision | null | undefined
+}
+
+export interface ValidationCondition {
+  id?: string | undefined
+  severity?: string | undefined
+  status?: string | undefined
+  text?: string | undefined
+}
+
+export interface MissingFieldItem {
+  field?: string | undefined
+  why?: string | undefined
+  owner_file?: string | undefined
+  next_action?: string | undefined
+}
+
+export interface ReliabilitySummary {
+  evidence?: {
+    state?: string | undefined
+    usable?: number | undefined
+    conditional?: number | undefined
+    missing?: number | undefined
+    conflicting?: number | undefined
+    total?: number | undefined
+  } | undefined
+  panel?: {
+    state?: string | undefined
+    seats?: number | undefined
+    distribution?: Readonly<Record<string, number>> | undefined
+  } | undefined
+  validation?: {
+    state?: string | undefined
+    verdict?: string | undefined
+    iteration?: string | undefined
+    lane?: string | undefined
+    candidate?: string | undefined
+  } | undefined
+}
+
+export interface ProjectionStep {
+  id: string
+  state: string
+}
+
+export interface SensitivityRow {
+  variable?: string | undefined
+  current?: string | number | undefined
+  threshold?: string | number | undefined
+  effect?: string | number | undefined
+  effect_kind?: string | undefined
+  unit?: string | undefined
+  period?: string | undefined
+  source?: string | undefined
+  verification_step?: string | undefined
+  not_computed?: boolean | string | undefined
+  reason?: string | undefined
+}
+
+export interface BriefCruxItem {
+  id?: string | undefined
+  claim?: string | undefined
+  why?: string | undefined
+  falsifier?: string | undefined
+  status?: string | undefined
+  refs?: readonly string[] | undefined
+  formula_ref?: string | undefined
+  owner?: string | undefined
+  route?: string | undefined
+}
+
+export interface BriefGapItem {
+  gap?: string | undefined
+  impact?: string | undefined
+  why?: string | undefined
+  route?: string | undefined
+  route_kind?: string | undefined
+  owner?: string | undefined
+  due?: string | undefined
+  critical?: boolean | undefined
+}
+
+export interface DissentRow {
+  lens?: string | undefined
+  claim?: string | undefined
+  what_would_resolve?: string | undefined
+  resolved_by?: string | undefined
+}
+
+export interface RedTeamRow {
+  failure_mode?: string | undefined
+  kill_criterion?: string | undefined
+}
+
+export interface ProjectionCall {
+  recommendation?: string | undefined
+  confidence?: string | undefined
+  confidence_reason?: string | undefined
+  owner?: string | undefined
+  clock?: string | undefined
+  reversibility?: string | undefined
+  review_date?: string | undefined
+  trigger?: string | undefined
+}
+
+export interface ProjectionBrief {
+  schema?: string | undefined
+  call?: ProjectionCall | undefined
+  criteria?: {
+    opposite_branch?: string | undefined
+    used?: readonly string[] | undefined
+    risk_posture?: string | undefined
+  } | undefined
+  crux?: readonly BriefCruxItem[] | undefined
+  against?: {
+    dissent?: readonly DissentRow[] | undefined
+    red_team?: readonly RedTeamRow[] | undefined
+  } | undefined
+  gaps?: readonly BriefGapItem[] | undefined
+  change?: readonly SensitivityRow[] | undefined
+  instrument?: {
+    inputs?: string | undefined
+    analysis?: string | undefined
+    not_done?: string | undefined
+    panel?: {
+      nature?: string | undefined
+      confidence?: number | undefined
+      scale?: string | undefined
+    } | undefined
+    validation?: {
+      assessment?: string | undefined
+      candidate?: string | undefined
+      conditions?: readonly ValidationCondition[] | undefined
+    } | undefined
+  } | undefined
+  ask?: AskSpec | undefined
+  provenance?: {
+    as_of?: string | undefined
+    decisions_recorded?: readonly string[] | undefined
+    source_iteration?: number | undefined
+    source_basis_digest?: string | null | undefined
+  } | undefined
+}
+
+export interface ProjectionData {
+  code?: string | undefined
+  error?: unknown
+  legacy?: boolean | undefined
+  session?: string | undefined
+  run?: {
+    id?: string | undefined
+    path?: string | undefined
+    type?: string | undefined
+    phase?: string | undefined
+    question?: string | null | undefined
+    iteration?: number | undefined
+    schema?: number | null | undefined
+    updated_at?: string | null | undefined
+    as_of?: string | null | undefined
+  } | undefined
+  readiness?: {
+    state?: ReadinessState | (string & {}) | undefined
+    completeness?: string | undefined
+    evidence?: string | undefined
+    judgments?: string | undefined
+  } | undefined
+  missing?: readonly MissingFieldItem[] | undefined
+  brief?: ProjectionBrief | null | undefined
+  process?: {
+    level?: string | undefined
+    steps?: readonly ProjectionStep[] | undefined
+    refusals?: readonly string[] | undefined
+    gates?: readonly string[] | undefined
+    conditions?: readonly ValidationCondition[] | undefined
+  } | undefined
+  ask?: AskSpec | null | undefined
+  final?: {
+    path?: string | undefined
+    exists?: boolean | undefined
+  } | undefined
+  reliability?: ReliabilitySummary | undefined
+  provenance?: {
+    source_digest?: string | null | undefined
+    sources?: readonly string[] | undefined
+    reviewed_by?: string | null | undefined
+    as_of?: string | null | undefined
+  } | undefined
+  audit?: {
+    dids?: number | undefined
+    sources?: number | undefined
+    decisions?: number | undefined
+    checks?: number | undefined
+  } | undefined
+  errors?: readonly string[] | undefined
+}
+
+export interface RunSettingsDto {
+  readonly v?: number
+  readonly pace: PaceId
+  readonly pace_text: string
+  readonly evidence: EvidencePrefId
+  readonly evidence_text: string
+  readonly output: OutputFormatId
+  readonly output_text: string
+  readonly locale: LocaleId | null
+  readonly updatedAt?: string | null
+}

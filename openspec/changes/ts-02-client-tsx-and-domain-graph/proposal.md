@@ -4,7 +4,7 @@
 
 ## Why
 
-The web client under `packages/bizsim-pack/src/client/` still runs 39 `.mjs` files (`var`, manual `createElement`/`h()`, global `setReact` hack in `packages/bizsim-pack/src/client/react.mjs`, and `45.2 KiB` inline CSS strings in `packages/bizsim-pack/src/client/shell.mjs` & `studio-styles.mjs`), relies on a shallow `400`-line cutoff in `tests/contracts/client-modules.spec.mjs` instead of architectural boundaries (`20` cross-layer/sibling edges and `4` cycles currently frozen in `checks/quality/client-domain-graph.baseline.json`), shares DTOs manually across client/host via `checks/types/dsh-client-bridge.d.ts`, and keeps `4,491L` in `tests/contracts/dsh-whole-client.vitest.ts`.
+The web client under `packages/bizsim-pack/src/client/` still runs 39 `.mjs` files (`var`, manual `createElement`/`h()`, global `setReact` hack in former `react.mjs`, and `45.2 KiB` inline CSS strings in former `shell.mjs` & `studio-styles.mjs`), relies on a shallow `400`-line cutoff in `tests/contracts/client-modules.spec.mjs` instead of architectural boundaries (`20` cross-layer/sibling edges and `4` cycles currently frozen in `checks/quality/client-domain-graph.baseline.json`), shares DTOs manually across client/host via former `dsh-client-bridge.d.ts`, and keeps `4,491L` in former `dsh-whole-client.vitest.ts`.
 
 ## 可观察断言
 
@@ -16,9 +16,9 @@ The web client under `packages/bizsim-pack/src/client/` still runs 39 `.mjs` fil
 
 - Extract zero-`node:*` shared projection DTO types, state/readiness/decision enums, and isomorphic validators/constants under `packages/bizsim-pack/src/` shared cleanly by `tsconfig.host.json` and `tsconfig.client.json`.
 - Upgrade `tools/build/client.mjs` to `tsdown` + `lightningcss` CSS Modules compilation (preserving `window.__ModuleLoader__.load`, `{ apply, inject }` exports, `<style data-plugin="dsh-bizsim-pack">` HMR cleanup, and `packages/bizsim-pack/client/client.js` output target for now).
-- Refactor all modules in `packages/bizsim-pack/src/client/` into a 3-layer strict DAG (`contract` <- orthogonal domain directories <- assembly), delete `packages/bizsim-pack/src/client/react.mjs`, move all `shell.mjs` / `studio-styles.mjs` styles into multi-line CSS stylesheets/modules, and zero out `checks/quality/client-domain-graph.baseline.json`.
-- After the structural guards pass with zero debt, remove the obsolete 400L line-count cap in `tests/contracts/client-modules.spec.mjs` and retire `checks/types/dsh-client-bridge.d.ts`.
-- Split `tests/contracts/dsh-whole-client.vitest.ts` into reusable `tests/helpers/` harness + domain-scoped Vitest suites, upgrade `checks/test/run.mjs` & `vitest.config.ts` to execute Vitest client suites + `@vitest/coverage-v8`, migrate direct client `.spec` consumers to TSX/Vitest, and rewire all 10 client mutants in `checks/mutants/run.mjs`.
+- Refactor all modules in `packages/bizsim-pack/src/client/` into a 3-layer strict DAG (`contract` <- orthogonal domain directories <- assembly), delete former `react.mjs`, move all former `shell.mjs` / `studio-styles.mjs` styles into multi-line CSS stylesheets/modules, and zero out `checks/quality/client-domain-graph.baseline.json`.
+- After the structural guards pass with zero debt, remove the obsolete 400L line-count cap in `tests/contracts/client-modules.spec.mjs` and retire former `dsh-client-bridge.d.ts` (see `docs/reference/surface-redirects.md`).
+- Split former `dsh-whole-client.vitest.ts` into reusable `tests/helpers/whole-client-harness.ts` + domain-scoped `tests/contracts/dsh-whole-client-*.vitest.ts` suites, upgrade `checks/test/run.mjs` & `vitest.config.ts` to execute Vitest client suites + `@vitest/coverage-v8`, migrate direct client `.spec` consumers to TSX/Vitest, and rewire all 10 client mutants in `checks/mutants/run.mjs`.
 - 明确不做：不改变驾驶舱任何对外 UI/UX 交互与双语字典语义；不改变 `packages/bizsim-pack/package.json` 对外分发入口（不撤出 `packages/bizsim-pack/client/client.js` 与不改 `behaviorDigest`，留待 Issue 3 独占 `class: protected` 切点）；不拆解 `probes/e2e/dom-replay.mjs`（仅做最小兼容适配，留待 Issue 4）；绝对不碰 `vendor/dsh/`。
 
 ## Capabilities
@@ -43,7 +43,7 @@ The web client under `packages/bizsim-pack/src/client/` still runs 39 `.mjs` fil
 - change_count: 1
 - this_change: none
 - carried_issues: none
-- why_this_many: Client TSX conversion, CSS Modules extraction, 3-layer domain-graph clearance, zero-Node shared core extraction, 400L cliff retirement, `dsh-whole-client.vitest.ts` split, and 10 client mutant rewiring form one cohesive UI/tooling conformance slice (`cockpit/ui` + `cockpit/projection`) without modifying the external tarball distribution surface.
+- why_this_many: Client TSX conversion, CSS Modules extraction, domain-layer cycle removal, zero-Node shared core extraction, 400L-rule retirement, former `dsh-whole-client.vitest.ts` decomposition, and 10 client mutant rewiring form one cohesive UI/tooling conformance slice (`cockpit/ui` + `cockpit/projection`) without modifying the external tarball distribution surface.
 - not_split_because: Removing the 400L cliff requires zero `verify-client-domain-graph` debt and CSS Modules separation in the same change ("new guard before retiring the old cliff"), and migrating 39 client modules plus coverage/mutant baselines together avoids settling client baselines twice.
 - landing_order: `ts-02-client-tsx-and-domain-graph` (1/1)
 

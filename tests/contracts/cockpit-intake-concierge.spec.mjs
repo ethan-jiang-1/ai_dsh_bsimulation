@@ -1,36 +1,41 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { QuickstartDock, HeroOptionsEntry, resetQuickstartState } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
-import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
-import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
-import { briefNotReady } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
-import { chooseProject } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
-import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { BizSimHeroMark } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { QuickstartDock, HeroOptionsEntry, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
+import { CaseProgressDock } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx';
+import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx';
+import { ImportFolderEntry, getIntakeState, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx';
+import { chooseProject } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
+import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs';
 import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { ROOT } from '../helpers/paths.mjs';
 
-const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
+const createClient = (_reactImpl, primitives) => {
+  setDshPrimitives(primitives);
+  return { apply, inject };
+};
 
 function renderFull(el) {
   if (el === null || el === undefined || typeof el !== 'object') return el;
   if (Array.isArray(el)) return el.map(renderFull);
   if (typeof el.type === 'function') {
-    const kids = el.kids ?? [];
+    const kids = childrenOf(el);
     const nextProps = kids.length
       ? Object.assign({}, el.props, { children: kids.length === 1 ? kids[0] : kids })
       : el.props;
-    return renderFull(el.type(nextProps));
+    return renderFull(withInertHooks(() => el.type(nextProps)));
   }
-  return { ...el, kids: (el.kids ?? []).map(renderFull) };
+  const kids = childrenOf(el).map(renderFull);
+  return { ...el, props: { ...(el.props ?? {}), children: kids }, kids };
 }
 
 function findAll(node, predicate, out = []) {
@@ -40,22 +45,26 @@ function findAll(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  for (const child of childrenOf(node)) findAll(child, predicate, out);
   return out;
 }
 
 test('BizSimHeroMark renders calm bilingual manager subtitle without internal jargon', () => {
   const runtime = hooksRuntime();
   createClient(runtime.React, null);
-  for (const [dict, expectRe] of [
-    [ZH, /商业计划|资料文件夹/],
-    [EN, /business plan|folder/i],
-  ]) {
-    const t = (key) => dict[key] ?? key;
-    const tree = renderFull(BizSimHeroMark({ t, size: 34 }));
-    const txt = textOf(tree);
-    assert.match(txt, expectRe);
-    assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/);
+  try {
+    for (const [dict, expectRe] of [
+      [ZH, /商业计划|资料文件夹/],
+      [EN, /business plan|folder/i],
+    ]) {
+      const t = (key) => dict[key] ?? key;
+      const tree = renderFull(runtime.render(BizSimHeroMark, { t, size: 34 }));
+      const txt = textOf(tree);
+      assert.match(txt, expectRe);
+      assert.doesNotMatch(txt, /\b(H0|SRC-1|Lead)\b/);
+    }
+  } finally {
+    runtime.dispose();
   }
 });
 
@@ -482,8 +491,8 @@ test('briefNotReady renders a live active-run progress card with business questi
 
     // Verify right-sidebar additive guide is promoted to order: 5 (R-041 compliant)
     const registeredTabs = [];
-    const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
-    apply({
+    const { apply: applyReg } = await import('../../packages/bizsim-pack/src/client/registration.tsx');
+    applyReg({
       effect: (fn) => fn(),
       locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'zh' }), subscribe: () => () => {} },
       sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
@@ -766,7 +775,7 @@ test('folder import entries use valid DSH IconFolderOpenOutlineRegular icon, now
       onImportFolder: () => {},
     }));
     assert.match(String(cueOnlyTree?.props?.className ?? ''), /\bbsim-intake-strip--cue-only\b/);
-    const shellSrc = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/shell.mjs'), 'utf8');
+    const shellSrc = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/contract/surface.css'), 'utf8');
     assert.match(shellSrc, /\.bsim-toolbar-entry\b[^}]*white-space:\s*nowrap/);
     assert.match(shellSrc, /\.bsim-intake-strip--cue-only\b[^}]*border:\s*0/);
   } finally {
@@ -1075,11 +1084,11 @@ test('BUG-561: importFolderForSession enters picking busy state before picker re
   }
 });
 
-test('BUG-594: default folder pick waits for a human decision instead of timing out at 10s', async (t) => {
+test('BUG-594: default folder pick waits for a human decision instead of timing out at 10s', async () => {
   resetIntakeState();
   resetQuickstartState();
   resetStore();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const origFetch = globalThis.fetch;
   let resolvePick;
   const drafts = [];
@@ -1115,7 +1124,7 @@ test('BUG-594: default folder pick waits for a human decision instead of timing 
     });
     assert.equal(getIntakeState('s594-wait')?.status, 'picking');
 
-    t.mock.timers.tick(30_000);
+    vi.advanceTimersByTime(30_000);
     await Promise.resolve();
     await Promise.resolve();
 
@@ -1134,7 +1143,7 @@ test('BUG-594: default folder pick waits for a human decision instead of timing 
     assert.equal(fetchCalls[0].body.sourcePath, '/tmp/slow-bp');
     assert.ok(drafts.some((line) => line.includes('runs/_inbox-01/manifest.json')));
   } finally {
-    t.mock.timers.reset();
+    vi.useRealTimers();
     globalThis.fetch = origFetch;
     resetIntakeState();
     resetQuickstartState();
@@ -1142,11 +1151,11 @@ test('BUG-594: default folder pick waits for a human decision instead of timing 
   }
 });
 
-test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported environment"', async (t) => {
+test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported environment"', async () => {
   resetIntakeState();
   resetQuickstartState();
   resetStore();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const runtime = hooksRuntime();
   createClient(runtime.React, null);
   const origFetch = globalThis.fetch;
@@ -1181,7 +1190,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
       t: (k) => ZH[k] ?? k,
       pickTimeoutMs: 40,
     });
-    t.mock.timers.tick(50);
+    vi.advanceTimersByTime(50);
     const timedOutRes = await pTimedOut;
     assert.equal(timedOutRes.ok, false);
     assert.equal(timedOutRes.code, 'picker-timeout');
@@ -1211,7 +1220,7 @@ test('BUG-594: explicit picker timeout is a retryable timeout, not "unsupported 
     assert.equal(getIntakeState('s594-timeout')?.status, 'ready');
     assert.ok(drafts.some((line) => line.includes('runs/_inbox-02/manifest.json')));
   } finally {
-    t.mock.timers.reset();
+    vi.useRealTimers();
     globalThis.fetch = origFetch;
     runtime.dispose();
     resetIntakeState();
@@ -1408,7 +1417,7 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
 
 // BUG-627 regression
 test('CaseDocActions compact menu surfaces copied, failed, and empty feedback after menu closes', async () => {
-  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
+  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx');
   resetStore();
   const runtime = hooksRuntime();
   const origWindow = globalThis.window;

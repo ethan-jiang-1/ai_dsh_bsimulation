@@ -1,23 +1,125 @@
+import * as ReactModule from 'react';
 import { loadClientBundle } from './client-bundle.mjs';
 
+const React = ReactModule.default ?? ReactModule;
+const ReactInternals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+
+/** Flatten React children (arrays, booleans, null/undefined) into a linear list. */
+export function toChildArray(raw) {
+  const out = [];
+  const push = (item) => {
+    if (item === null || item === undefined || typeof item === 'boolean') return;
+    if (Array.isArray(item)) {
+      for (const inner of item) push(inner);
+    } else {
+      out.push(item);
+    }
+  };
+  push(raw);
+  return out;
+}
+
+/** Read element children from either `.kids` or `.props.children` without double-counting. */
+export function childrenOf(node) {
+  if (node === null || node === undefined || typeof node !== 'object') return [];
+  if (Array.isArray(node)) return toChildArray(node);
+  if (Array.isArray(node.kids) && node.kids.length > 0) return toChildArray(node.kids);
+  return toChildArray(node.props?.children);
+}
+
+/** Adapt React JSX elements `{ type, props }` so `.kids`, `.tag`, and `.props` coexist cleanly. */
+export function normalizeTree(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return node;
+  if (typeof node === 'string' || typeof node === 'number') return node;
+  if (Array.isArray(node)) return node.map(normalizeTree);
+  if (typeof node !== 'object') return node;
+  const kids = childrenOf(node).map(normalizeTree);
+  const props = node.props && typeof node.props === 'object' ? node.props : {};
+  return {
+    ...node,
+    ...(typeof node.type === 'string' ? { tag: node.type } : {}),
+    props,
+    kids,
+  };
+}
+
+function areDepsEqual(prev, next) {
+  if (prev === undefined || next === undefined) return false;
+  if (prev.length !== next.length) return false;
+  return next.every((dep, idx) => Object.is(dep, prev[idx]));
+}
+
+const INERT_DISPATCHER = {
+  readContext: (ctx) => ctx?._currentValue,
+  useContext: (ctx) => ctx?._currentValue,
+  useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+  useReducer: (reducer, initialArg, init) => [
+    typeof init === 'function' ? init(initialArg) : initialArg,
+    () => {},
+  ],
+  useEffect: () => {},
+  useLayoutEffect: () => {},
+  useInsertionEffect: () => {},
+  useMemo: (fn) => fn(),
+  useCallback: (fn) => fn,
+  useRef: (initial) => ({ current: initial }),
+  useId: () => 'r-inert',
+  useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+  useTransition: () => [false, (cb) => cb()],
+  useDeferredValue: (value) => value,
+  useImperativeHandle: () => {},
+  useDebugValue: () => {},
+};
+
+/** Install a temporary React 18 dispatcher on ReactCurrentDispatcher around `fn`. */
+export function withHookDispatcher(dispatcher, fn) {
+  const holder = ReactInternals?.ReactCurrentDispatcher;
+  if (!holder) return fn();
+  const prev = holder.current;
+  holder.current = dispatcher;
+  try {
+    return fn();
+  } finally {
+    holder.current = prev;
+  }
+}
+
+/** Run `fn` with inert React hooks unless a stateful dispatcher is already active. */
+export function withInertHooks(fn) {
+  const holder = ReactInternals?.ReactCurrentDispatcher;
+  if (!holder || holder.current) return fn();
+  return withHookDispatcher(INERT_DISPATCHER, fn);
+}
+
+let nextHookIdSeq = 0;
+
 /**
- * A minimal function-component runtime: enough of `useState`/`useEffect`/
- * `useMemo`/`useRef` to mount a client part outside a browser and let its
- * effects run. It is deliberately small: one mounted component, initial state,
- * dependency-checked effects, and a render loop that settles promise-driven
- * state updates. It is not React and proves no rendering fidelity — only that
- * the component's data flow runs. Its tests are `accepted-contract consistency`,
- * not the `ui` seam's deterministic proof; that proof is
+ * A minimal React 18 dispatcher runtime: enough of `useState`/`useReducer`/
+ * `useEffect`/`useMemo`/`useRef`/`useId`/`useSyncExternalStore` to mount TSX
+ * components outside a full ReactDOM root and settle promise-driven updates.
+ * Real rendering fidelity lives in `dsh-whole-client*.vitest.ts` and
  * `probes/e2e/dom-replay.mjs`.
  */
-export function hooksRuntime() {
+export function hooksRuntime({ onUseRef } = {}) {
   const slotsByComponent = new Map();
   const queue = [];
   let slots = [];
   let cursor = 0;
+  let refCursor = 0;
   let dirty = false;
-  const React = {
-    createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
+
+  const scheduleEffect = (fn, deps) => {
+    const index = cursor;
+    cursor += 1;
+    const slot = slots[index] ?? (slots[index] = {});
+    if (!areDepsEqual(slot.deps, deps)) {
+      queue.push({ slot, fn, deps });
+    }
+  };
+
+  const dispatcher = {
+    readContext: (ctx) => ctx?._currentValue,
+    useContext: (ctx) => ctx?._currentValue,
     useState(initial) {
       const index = cursor;
       cursor += 1;
@@ -27,31 +129,88 @@ export function hooksRuntime() {
       const slot = slots[index];
       const set = (next) => {
         const value = typeof next === 'function' ? next(slot.value) : next;
-        if (value !== slot.value) {
+        if (!Object.is(value, slot.value)) {
           slot.value = value;
           dirty = true;
         }
       };
       return [slot.value, set];
     },
-    useEffect(fn, deps) {
+    useReducer(reducer, initialArg, init) {
       const index = cursor;
       cursor += 1;
-      const slot = slots[index] ?? (slots[index] = {});
-      const previous = slot.deps;
-      const changed = previous === undefined || deps === undefined
-        || deps.some((dep, offset) => dep !== previous[offset]);
-      if (changed) queue.push({ slot, fn, deps });
+      if (slots[index] === undefined) {
+        slots[index] = {
+          value: typeof init === 'function' ? init(initialArg) : initialArg,
+        };
+      }
+      const slot = slots[index];
+      const dispatch = (action) => {
+        const value = reducer(slot.value, action);
+        if (!Object.is(value, slot.value)) {
+          slot.value = value;
+          dirty = true;
+        }
+      };
+      return [slot.value, dispatch];
     },
-    useMemo(fn) { return fn(); },
-    useCallback(fn) { return fn; },
+    useEffect: scheduleEffect,
+    useLayoutEffect: scheduleEffect,
+    useInsertionEffect: scheduleEffect,
+    useMemo(fn, deps) {
+      const index = cursor;
+      cursor += 1;
+      const slot = slots[index];
+      if (!slot || !areDepsEqual(slot.deps, deps)) {
+        const value = fn();
+        slots[index] = { value, deps };
+        return value;
+      }
+      return slot.value;
+    },
+    useCallback(fn, deps) {
+      return dispatcher.useMemo(() => fn, deps);
+    },
     useRef(value) {
       const index = cursor;
       cursor += 1;
-      if (slots[index] === undefined) slots[index] = { current: value };
+      const refIndex = refCursor;
+      refCursor += 1;
+      if (slots[index] === undefined) {
+        slots[index] = { current: value };
+        if (typeof onUseRef === 'function') onUseRef(refIndex, slots[index]);
+      }
       return slots[index];
     },
+    useId() {
+      const index = cursor;
+      cursor += 1;
+      if (slots[index] === undefined) {
+        nextHookIdSeq += 1;
+        slots[index] = { id: `:r${nextHookIdSeq}:` };
+      }
+      return slots[index].id;
+    },
+    useSyncExternalStore(subscribe, getSnapshot) {
+      const index = cursor;
+      cursor += 1;
+      const slot = slots[index] ?? (slots[index] = {});
+      if (slot.subscribe !== subscribe) {
+        if (typeof slot.cleanup === 'function') slot.cleanup();
+        slot.subscribe = subscribe;
+        const cleanup = typeof subscribe === 'function'
+          ? subscribe(() => { dirty = true; })
+          : undefined;
+        slot.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
+      }
+      return getSnapshot();
+    },
+    useTransition: () => [false, (cb) => cb()],
+    useDeferredValue: (value) => value,
+    useImperativeHandle: () => {},
+    useDebugValue: () => {},
   };
+
   const runQueue = () => {
     while (queue.length > 0) {
       const { slot, fn, deps } = queue.shift();
@@ -61,15 +220,17 @@ export function hooksRuntime() {
       slot.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
     }
   };
+
   return {
     React,
     render(Component, props) {
       if (!slotsByComponent.has(Component)) slotsByComponent.set(Component, []);
       slots = slotsByComponent.get(Component);
       cursor = 0;
-      const tree = Component(props);
+      refCursor = 0;
+      const raw = withHookDispatcher(dispatcher, () => Component(props ?? {}));
       runQueue();
-      return tree;
+      return normalizeTree(raw);
     },
     dirty: () => dirty,
     clearDirty: () => { dirty = false; },

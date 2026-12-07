@@ -17,7 +17,7 @@ Not every script in `probes/e2e/` is a gate. Only `dom-replay.mjs` blocks CI; ev
 | `session.mjs` | **On-demand live-turn probe** | `node probes/e2e/session.mjs …` | Built Web client + Chrome + model | Sends one real model turn and joins UI text to the session log |
 | `cdp-harness.mjs`, `preflight.mjs`, `report.mjs` | Shared helpers | imported by probes | — | Reusable isolated-DSH + Chrome exploratory CDP driver (`openExploratorySession`, atomic `--remote-debugging-port=0`, `status >= 400` capture, 4-in-1 oracle), prerequisite checks, and dated JSON report writer |
 
-> For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client.vitest.ts`) instead of launching Chrome.
+> For zero-browser 66-plugin DSH Web + BizSim client assembly (slot wiring, locale switching, Cases navigation, `RemoteMock.assertNoUnmatched()`, and HMR `dispose()`), run `pnpm test:client:whole` (`tests/contracts/dsh-whole-client-*.vitest.ts`) instead of launching Chrome.
 
 ---
 

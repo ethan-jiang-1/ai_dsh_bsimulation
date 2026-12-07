@@ -1,0 +1,199 @@
+/**
+ * Isomorphic deterministic formulas, domain bounds, and unit consistency validators.
+ * Shared across `src/lib/calc` (host/CLI) and `src/client/` (What-If lab). Zero `node:*` imports.
+ */
+
+export interface FormulaDefinition {
+  readonly params: readonly string[]
+  readonly unit: string
+  readonly decimals: number
+  readonly compute: (args: Readonly<Record<string, number>>) => number
+}
+
+export interface DriverDomainRule {
+  readonly min?: number
+  readonly max?: number
+  readonly strictPositive?: boolean
+}
+
+export interface UnitSpec {
+  readonly raw: string
+  readonly currency: string | null
+  readonly scale: string
+  readonly period: 'year' | 'quarter' | 'week' | 'day' | 'month' | null
+}
+
+function n(args: Readonly<Record<string, number>>, key: string): number {
+  return args[key] ?? Number.NaN
+}
+
+export const SHARED_FORMULAS: Readonly<Record<string, FormulaDefinition>> = {
+  'calc.revenue.v1': {
+    params: ['customers', 'arpu'],
+    unit: 'EUR',
+    decimals: 2,
+    compute: a => n(a, 'customers') * n(a, 'arpu'),
+  },
+  'calc.cac.v1': {
+    params: ['spend', 'customers'],
+    unit: 'EUR',
+    decimals: 2,
+    compute: a => n(a, 'spend') / n(a, 'customers'),
+  },
+  'calc.ltv.v1': {
+    params: ['arpu', 'margin', 'lifetime_months'],
+    unit: 'EUR',
+    decimals: 2,
+    compute: a => n(a, 'arpu') * n(a, 'margin') * n(a, 'lifetime_months'),
+  },
+  'calc.runway.v1': {
+    params: ['cash', 'monthly_burn'],
+    unit: 'months',
+    decimals: 2,
+    compute: a => n(a, 'cash') / n(a, 'monthly_burn'),
+  },
+  'calc.human_efficiency.v1': {
+    params: ['revenue', 'headcount'],
+    unit: 'CNY/person',
+    decimals: 0,
+    compute: a => n(a, 'revenue') / n(a, 'headcount'),
+  },
+}
+
+export const SHARED_DOMAIN_CHECKS: Readonly<Record<string, (args: Readonly<Record<string, number>>) => string | null>> = {
+  'calc.revenue.v1': (args) => {
+    if (n(args, 'customers') < 0) return 'parameter customers must be >= 0'
+    if (n(args, 'arpu') < 0) return 'parameter arpu must be >= 0'
+    return null
+  },
+  'calc.cac.v1': (args) => {
+    if (n(args, 'spend') < 0) return 'parameter spend must be >= 0'
+    if (n(args, 'customers') <= 0) return 'parameter customers must be > 0'
+    return null
+  },
+  'calc.ltv.v1': (args) => {
+    if (n(args, 'arpu') < 0) return 'parameter arpu must be >= 0'
+    if (n(args, 'margin') < 0 || n(args, 'margin') > 1) return 'parameter margin must be within 0..1'
+    if (n(args, 'lifetime_months') < 0) return 'parameter lifetime_months must be >= 0'
+    return null
+  },
+  'calc.runway.v1': (args) => {
+    if (n(args, 'cash') < 0) return 'parameter cash must be >= 0'
+    if (n(args, 'monthly_burn') <= 0) return 'parameter monthly_burn must be > 0'
+    return null
+  },
+  'calc.human_efficiency.v1': (args) => {
+    if (n(args, 'revenue') < 0) return 'parameter revenue must be >= 0'
+    if (n(args, 'headcount') <= 0) return 'parameter headcount must be > 0'
+    return null
+  },
+}
+
+export const DRIVER_DOMAIN_RULES: Readonly<Record<string, DriverDomainRule>> = {
+  'calc.revenue.v1:customers': { min: 0 },
+  'calc.revenue.v1:arpu': { min: 0 },
+  'calc.cac.v1:spend': { min: 0 },
+  'calc.cac.v1:customers': { min: 0, strictPositive: true },
+  'calc.ltv.v1:arpu': { min: 0 },
+  'calc.ltv.v1:margin': { min: 0, max: 1 },
+  'calc.ltv.v1:lifetime_months': { min: 0 },
+  'calc.runway.v1:cash': { min: 0 },
+  'calc.runway.v1:monthly_burn': { min: 0, strictPositive: true },
+  'calc.human_efficiency.v1:revenue': { min: 0 },
+  'calc.human_efficiency.v1:headcount': { min: 0, strictPositive: true },
+}
+
+export const UNIT_CURRENCY_PATTERNS: readonly (readonly [string, RegExp])[] = [
+  ['EUR', /\bEUR\b|€|欧元/i],
+  ['JPY', /\bJPY\b|日元/i],
+  ['USD', /\bUSD\b|\$|美元/i],
+  ['GBP', /\bGBP\b|£|英镑/i],
+  ['HKD', /\bHKD\b|港币|港元/i],
+  ['SGD', /\bSGD\b|新元/i],
+  ['CHF', /\bCHF\b/i],
+  ['CNY', /\b(?:CNY|RMB)\b|人民币|(?<![美欧日港英加澳新韩台])元/i],
+]
+
+const MILLION_UNIT_RE = new RegExp(
+  '(?:^|[\\s0-9$€£¥])(?:M|m(?=\\s*(?:EUR|USD|CNY|RMB|JPY|GBP|HKD|\\$|€|¥)))'
+  + '(?=$|[\\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\\b(?:[mM][nN]|[mM]illion)\\b|百万',
+)
+const BILLION_UNIT_RE =
+  /(?:^|[\s0-9$€£¥])B(?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[bB][nN]|[bB]illion)\b|十亿/
+const THOUSAND_UNIT_RE =
+  /(?:^|[\s0-9$€£¥])[kK](?=$|[\s/$€£¥]|EUR|USD|CNY|RMB|JPY|GBP|HKD)|\b(?:[tT]housand)\b|千/
+
+export const UNIT_SCALE_PATTERNS: readonly (readonly [string, RegExp])[] = [
+  ['yi', /亿/],
+  ['wan', /万/],
+  ['B', BILLION_UNIT_RE],
+  ['M', MILLION_UNIT_RE],
+  ['K', THOUSAND_UNIT_RE],
+]
+
+export const UNIT_MONEY_PIN: Readonly<Record<string, readonly [string, string]>> = {
+  'calc.human_efficiency.v1': ['revenue', 'CNY'],
+  'calc.revenue.v1': ['arpu', 'EUR'],
+  'calc.cac.v1': ['spend', 'EUR'],
+  'calc.ltv.v1': ['arpu', 'EUR'],
+}
+
+export const UNIT_COUNT_PIN: Readonly<Record<string, string>> = {
+  'calc.human_efficiency.v1': 'headcount',
+  'calc.revenue.v1': 'customers',
+  'calc.cac.v1': 'customers',
+}
+
+export function parseUnitSpec(raw: unknown): UnitSpec {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text) return { raw: '', currency: null, scale: 'base', period: null }
+  const currency = UNIT_CURRENCY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null
+  const scale = UNIT_SCALE_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? 'base'
+  let period: UnitSpec['period'] = null
+  if (/\/\s*(?:year|yr)\b|\b(?:year|annual)\b|(?:\/|每)\s*年/i.test(text)) period = 'year'
+  else if (/\/\s*(?:quarter|qtr)\b|(?:\/|每)\s*季/i.test(text)) period = 'quarter'
+  else if (/\/\s*(?:week|wk)\b|\bweek\b|(?:\/|每)\s*周/i.test(text)) period = 'week'
+  else if (/\/\s*(?:day|d)\b|\b(?:day|daily)\b|(?:\/|每)\s*[日天]/i.test(text)) period = 'day'
+  else if (/\/\s*(?:month|mo)\b|\bmonth\b|(?:\/|每)\s*月/i.test(text)) period = 'month'
+  return { raw: text, currency, scale, period }
+}
+
+/** Return the unit mismatch reason for a formula invocation, or `null` when consistent. */
+export function formulaUnitError(formulaRef: string, inputUnits: Readonly<Record<string, unknown>> | null | undefined): string | null {
+  if (!inputUnits || typeof inputUnits !== 'object') return null
+  if (formulaRef === 'calc.runway.v1') {
+    const cash = parseUnitSpec(inputUnits.cash)
+    const burn = parseUnitSpec(inputUnits.monthly_burn)
+    if (cash.currency && burn.currency && cash.currency !== burn.currency) {
+      return `${formulaRef} mismatched input currencies: cash (${cash.currency}) vs monthly_burn (${burn.currency})`
+    }
+    if (cash.raw && burn.raw && cash.scale !== burn.scale) {
+      return `${formulaRef} mismatched input unit scales: cash (${cash.scale}) vs monthly_burn (${burn.scale})`
+    }
+    if (burn.period && burn.period !== 'month') {
+      return `${formulaRef} monthly_burn unit "${burn.raw}" is not monthly`
+    }
+    return null
+  }
+  const pinned = UNIT_MONEY_PIN[formulaRef]
+  if (pinned) {
+    const [param, expectedCurrency] = pinned
+    const spec = parseUnitSpec(inputUnits[param])
+    if (spec.raw) {
+      if ((spec.currency && spec.currency !== expectedCurrency) || spec.scale !== 'base') {
+        return `${formulaRef} requires ${param} in base ${expectedCurrency} (got "${spec.raw}")`
+      }
+      if (formulaRef === 'calc.ltv.v1' && spec.period && spec.period !== 'month') {
+        return `${formulaRef} arpu unit "${spec.raw}" must be monthly to match lifetime_months`
+      }
+    }
+  }
+  const countParam = UNIT_COUNT_PIN[formulaRef]
+  if (countParam) {
+    const countSpec = parseUnitSpec(inputUnits[countParam])
+    if (countSpec.raw && countSpec.scale !== 'base') {
+      return `${formulaRef} requires ${countParam} in base units without magnitude scaling (got "${countSpec.raw}")`
+    }
+  }
+  return null
+}

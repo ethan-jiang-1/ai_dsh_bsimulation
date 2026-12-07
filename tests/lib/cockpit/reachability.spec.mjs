@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,21 +20,21 @@ import {
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
-import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { ZH } from '../../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { setReact } from '../../../packages/bizsim-pack/src/client/react.mjs';
-import { Brief } from '../../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { ProcessTab } from '../../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { SettingsTab } from '../../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { ZH } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { Brief } from '../../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { ProcessTab } from '../../../packages/bizsim-pack/src/client/process/process.tsx';
+import { CaseCard } from '../../../packages/bizsim-pack/src/client/cases/case-card.tsx';
+import { Cases } from '../../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { SettingsTab } from '../../../packages/bizsim-pack/src/client/settings/settings.tsx';
 import { loadClientBundle, textOf } from '../../helpers/client-bundle.mjs';
-import { hooksRuntime, settle } from '../../helpers/client-hooks.mjs';
+import { childrenOf, hooksRuntime, withHookDispatcher, withInertHooks } from '../../helpers/client-hooks.mjs';
 import { BP } from '../../helpers/run.mjs';
-import { tempDir, writeFile } from '../../helpers/paths.mjs';
+import { at, tempDir, writeFile } from '../../helpers/paths.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 
-const VALID_BRIEF = fileURLToPath(new URL('../../fixtures/brief/valid.json', import.meta.url));
+const VALID_BRIEF = at('tests/fixtures/brief/valid.json');
 const EN_T = (key) => EN[key] ?? key;
 
 function renderExpanded(runtime, node) {
@@ -42,7 +42,7 @@ function renderExpanded(runtime, node) {
   if (typeof node === 'string' || typeof node === 'number') return node;
   if (Array.isArray(node)) return node.map((child) => renderExpanded(runtime, child));
   if (typeof node.type === 'function') {
-    const kids = node.kids ?? [];
+    const kids = childrenOf(node);
     const mergedProps = {
       ...(node.props ?? {}),
       ...(node.props?.children !== undefined
@@ -51,10 +51,11 @@ function renderExpanded(runtime, node) {
     };
     return renderExpanded(runtime, runtime.render(node.type, mergedProps));
   }
+  const kids = childrenOf(node).map((child) => renderExpanded(runtime, child));
   return {
     type: node.type,
-    props: node.props ?? {},
-    kids: (node.kids ?? []).map((child) => renderExpanded(runtime, child)),
+    props: { ...(node.props ?? {}), children: kids },
+    kids,
   };
 }
 
@@ -65,7 +66,7 @@ function findNodes(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findNodes(child, predicate, out);
+  for (const child of childrenOf(node)) findNodes(child, predicate, out);
   return out;
 }
 
@@ -98,7 +99,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
       writeFile(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(brief, null, 2));
       const projection = buildProjection(runDir);
       assert.equal(projection.readiness.state, 'ready_with_gaps');
-      const tree = renderExpanded(runtime, exported.briefDocument({ t: EN_T, p: projection, cwd: runDir }));
+      const tree = renderExpanded(runtime, withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection, cwd: runDir })));
       const rendered = textOf(tree, { separator: ' ', props: true });
       assert.ok(rendered.includes(EN[`recommendation.${recommendation}`]), `renders ${recommendation}`);
     }
@@ -114,7 +115,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
       const status = briefStatus(runDir);
       assert.equal(status.readiness.completeness, 'complete');
       const projection = buildProjection(runDir);
-      const tree = renderExpanded(runtime, exported.briefDocument({ t: EN_T, p: projection, cwd: runDir }));
+      const tree = renderExpanded(runtime, withInertHooks(() => exported.briefDocument({ t: EN_T, p: projection, cwd: runDir })));
       const rendered = textOf(tree, { separator: ' ', props: true });
       assert.ok(!rendered.includes(EN['brief.unreadable']), 'empty ask.recommended renders cleanly');
     }
@@ -135,7 +136,7 @@ test('Brief validator and renderer align across recommendations, empty recommend
     const blockedProj = buildProjection(blockedDir);
     assert.equal(blockedProj.ask.hitl?.type, 'blocked');
     const blockedText = textOf(
-      renderExpanded(runtime, exported.briefDocument({ t: EN_T, p: blockedProj, cwd: blockedDir })),
+      renderExpanded(runtime, withInertHooks(() => exported.briefDocument({ t: EN_T, p: blockedProj, cwd: blockedDir }))),
       { separator: ' ', props: true },
     );
     assert.ok(blockedText.includes(EN['hitl.blocked']), 'blocked state renders hitl.blocked');
@@ -147,14 +148,14 @@ test('Brief validator and renderer align across recommendations, empty recommend
     assert.equal(badProjection.readiness.state, 'not_ready');
     assert.equal(badProjection.readiness.completeness, 'unreadable:brief');
     const badText = textOf(
-      renderExpanded(runtime, exported.briefNotReady({ t: EN_T, p: badProjection, cwd: badDir })),
+      renderExpanded(runtime, withInertHooks(() => exported.briefNotReady({ t: EN_T, p: badProjection, cwd: badDir }))),
       { separator: ' ', props: true },
     );
     assert.ok(badText.includes(EN['brief.unreadable']));
     assert.ok(badText.includes(EN['brief.unreadableHint']));
 
     // No-workspace branch in Brief surface
-    const noWsText = textOf(renderExpanded(runtime, Brief({ t: EN_T })), { separator: ' ', props: true });
+    const noWsText = textOf(renderExpanded(runtime, runtime.render(Brief, { t: EN_T })), { separator: ' ', props: true });
     assert.ok(noWsText.includes(EN['brief.noWorkspace']));
   } finally {
     runtime.dispose();
@@ -217,7 +218,7 @@ test('Process projection scopes, blocked exceptions, and truncation reach Proces
         assert.ok(detail.phases.some((p) => p.exception?.key === 'blocked'));
       }
       const rendered = textOf(
-        renderExpanded(runtime, exported.processDocument({ t: EN_T, p: projection, d: detail, cwd: runDir })),
+        renderExpanded(runtime, withInertHooks(() => exported.processDocument({ t: EN_T, p: projection, d: detail, cwd: runDir }))),
         { separator: ' ', props: true },
       );
       assert.ok(rendered.includes(scenario.expectLabel), `expected ${scenario.expectLabel} in rendered output`);
@@ -227,7 +228,7 @@ test('Process projection scopes, blocked exceptions, and truncation reach Proces
       }
     }
 
-    const noWs = textOf(renderExpanded(runtime, ProcessTab({ t: EN_T })), { separator: ' ', props: true });
+    const noWs = textOf(renderExpanded(runtime, runtime.render(ProcessTab, { t: EN_T })), { separator: ' ', props: true });
     assert.ok(noWs.includes(EN['brief.noWorkspace']));
   } finally {
     runtime.dispose();
@@ -253,12 +254,12 @@ test('Cases reader and CaseCard render corrupt/unreadable rows as disabled unrea
     assert.ok(goodRow && goodRow.error === null);
     assert.ok(badRow && typeof badRow.error === 'string' && badRow.error.length > 0);
 
-    const goodTree = renderExpanded(runtime, CaseCard({ t: EN_T, row: goodRow, workspace: { title: 'ws' }, busy: false }));
+    const goodTree = renderExpanded(runtime, runtime.render(CaseCard, { t: EN_T, row: goodRow, workspace: { title: 'ws' }, busy: false }));
     const goodButtons = findNodes(goodTree, (n) => n.type === 'button');
     assert.equal(goodButtons.length, 1);
     assert.equal(goodButtons[0].props.disabled, false);
 
-    const badTree = renderExpanded(runtime, CaseCard({ t: EN_T, row: badRow, workspace: { title: 'ws' }, busy: false }));
+    const badTree = renderExpanded(runtime, runtime.render(CaseCard, { t: EN_T, row: badRow, workspace: { title: 'ws' }, busy: false }));
     const badText = textOf(badTree, { separator: ' ', props: true });
     assert.ok(badText.includes(EN['cases.unreadable']));
     assert.ok(badText.includes(EN['cases.unreadableHint']));
@@ -270,7 +271,7 @@ test('Cases reader and CaseCard render corrupt/unreadable rows as disabled unrea
     assert.equal(legacyRunView.legacyRun, true);
     assert.equal(legacyRunView.isWorkspace, false);
 
-    const noServiceTree = renderExpanded(runtime, Cases({ t: EN_T, workspaces: null }));
+    const noServiceTree = renderExpanded(runtime, runtime.render(Cases, { t: EN_T, workspaces: null }));
     assert.ok(textOf(noServiceTree, { separator: ' ', props: true }).includes(EN['cases.noService']));
   } finally {
     runtime.dispose();
@@ -322,7 +323,7 @@ test('RunSettings enums align with POSTURE_MAP and unreadable settings reach Set
     });
     assert.equal(localeLostLabel, EN['settings.entryLocaleLost'].replace('{entry}', EN['settings.entry']));
 
-    const noWsSettings = renderExpanded(runtime, SettingsTab({ t: EN_T }));
+    const noWsSettings = renderExpanded(runtime, runtime.render(SettingsTab, { t: EN_T }));
     assert.ok(textOf(noWsSettings, { separator: ' ', props: true }).includes(EN['settings.noWorkspace']));
   } finally {
     runtime.dispose();
@@ -363,28 +364,37 @@ test('SettingsTab and ProcessTab render without throwing when settings or readin
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) { node.forEach(walkRendered); return; }
     if (typeof node.type === 'function') { walkRendered(node.type(node.props || {})); return; }
-    if (node.props?.children !== undefined) walkRendered(node.props.children);
+    for (const child of childrenOf(node)) walkRendered(child);
   };
-  const makeOverrideReact = (override) => ({
+  const makeOverrideDispatcher = (override) => ({
+    readContext: (ctx) => ctx?._currentValue,
+    useContext: (ctx) => ctx?._currentValue,
     useState: (init) => [override(typeof init === 'function' ? init() : init), () => {}],
+    useReducer: (_r, init, fn) => [typeof fn === 'function' ? fn(init) : init, () => {}],
     useEffect: () => {},
+    useLayoutEffect: () => {},
+    useInsertionEffect: () => {},
     useMemo: (fn) => fn(),
+    useCallback: (fn) => fn,
     useRef: (v) => ({ current: v }),
-    createElement: (type, props, ...children) => {
-      const ch = children.length > 0 ? (children.length === 1 ? children[0] : children) : props?.children;
-      return { type, props: { ...(props || {}), ...(ch !== undefined ? { children: ch } : {}) } };
-    },
+    useId: () => 'r-override',
+    useSyncExternalStore: (_sub, getSnapshot) => getSnapshot(),
+    useTransition: () => [false, (cb) => cb()],
+    useDeferredValue: (v) => v,
+    useImperativeHandle: () => {},
+    useDebugValue: () => {},
   });
 
-  setReact(makeOverrideReact((v) => (
+  withHookDispatcher(makeOverrideDispatcher((v) => (
     v === '' ? '/tmp/ws' : (v && typeof v === 'object' && 'settings' in v
       ? { ...v, loading: false, settings: null, error: null }
       : v)
-  )));
-  walkRendered(SettingsTab({ t: EN_T, locale: 'en' }));
+  )), () => {
+    walkRendered(SettingsTab({ t: EN_T, locale: 'en' }));
+  });
 
   let dataHookIndex = 0;
-  setReact(makeOverrideReact((v) => {
+  withHookDispatcher(makeOverrideDispatcher((v) => {
     if (v && typeof v === 'object' && 'data' in v && 'loading' in v) {
       dataHookIndex += 1;
       if (dataHookIndex === 1) {
@@ -393,8 +403,9 @@ test('SettingsTab and ProcessTab render without throwing when settings or readin
       return { loading: false, failure: null, error: null, data: null };
     }
     return v;
-  }));
-  walkRendered(ProcessTab({ t: EN_T, sessionId: 's1', useSessions: (s) => s({ byId: { s1: { cwd: '/ws' } } }) }));
+  }), () => {
+    walkRendered(ProcessTab({ t: EN_T, sessionId: 's1', useSessions: (s) => s({ byId: { s1: { cwd: '/ws' } } }) }));
+  });
 });
 
 test('CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json', () => {
@@ -420,7 +431,7 @@ test('CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json',
 
     for (const [label, tFn, dict] of [['en', EN_T, EN], ['zh', ZH_T, ZH]]) {
       const decBody = textOf(
-        renderExpanded(runtime, CaseCard({ t: tFn, row: badDecRow, workspace: { title: 'ws' }, busy: false })),
+        renderExpanded(runtime, runtime.render(CaseCard, { t: tFn, row: badDecRow, workspace: { title: 'ws' }, busy: false })),
         { separator: ' ', props: false },
       );
       assert.equal(typeof dict['cases.unreadableDecisionsHint'], 'string', `${label} defines cases.unreadableDecisionsHint`);
@@ -428,7 +439,7 @@ test('CaseCard distinguishes unreadable decisions/DECISIONS.md from state.json',
       assert.ok(!decBody.includes('state.json'), `${label} CaseCard must not blame state.json for bad decisions/DECISIONS.md`);
 
       const stateBody = textOf(
-        renderExpanded(runtime, CaseCard({ t: tFn, row: badStateRow, workspace: { title: 'ws' }, busy: false })),
+        renderExpanded(runtime, runtime.render(CaseCard, { t: tFn, row: badStateRow, workspace: { title: 'ws' }, busy: false })),
         { separator: ' ', props: false },
       );
       assert.ok(stateBody.includes(dict['cases.unreadableHint']), `${label} CaseCard keeps state.json hint for bad state.json`);

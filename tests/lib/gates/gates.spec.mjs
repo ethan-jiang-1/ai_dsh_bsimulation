@@ -264,38 +264,6 @@ test('BUG-572: checkPanel enforces 1..5 confidence range and Process/PanelSpectr
   vOk.confidence = 3;
   fs.writeFileSync(okPath, JSON.stringify(vOk, null, 2));
   assert.equal(runGate(okDir, 'panel').ok, true, 'confidence in 1..5 must pass');
-
-  // UI boundary: historical 0.6 verdicts must NOT display as "0.6/5" / "0.6 / 5" or "low"
-  const { PanelSpectrumMatrix } = await import('../../../packages/bizsim-pack/src/client/surfaces/charts.mjs');
-  const { processDocument } = await import('../../../packages/bizsim-pack/src/client/surfaces/process.mjs');
-  const { elementReact, textOf } = await import('../../helpers/client-bundle.mjs');
-  const { setReact } = await import('../../../packages/bizsim-pack/src/client/react.mjs');
-  setReact(elementReact);
-  const t = (k) => k;
-  const matrixTxt = textOf(PanelSpectrumMatrix({
-    t,
-    verdicts: [
-      { lens: 'cfo', verdict: 'conditional', bucket: 'conditional', confidence: 0.6 },
-      { lens: 'ops', verdict: 'support', bucket: 'support', confidence: 4 },
-    ],
-  }));
-  assert.doesNotMatch(matrixTxt, /0\.6\s*\/\s*5/, 'PanelSpectrumMatrix must not format 0.6 as 0.6/5');
-  assert.match(matrixTxt, /60%/, 'legacy 0.6 formats cleanly as 60%');
-  assert.match(matrixTxt, /4\/5/, 'canonical 1..5 confidence renders as 4/5');
-  const procTxt = textOf(processDocument({
-    t,
-    p: { brief: {} },
-    d: {
-      phases: [], gates: [], checks: { total: 0, shown: 0, rows: [] },
-      verdicts: [
-        { lens: 'cfo', verdict: 'conditional', confidence: 0.6 },
-        { lens: 'ops', verdict: 'support', confidence: 4 },
-      ],
-    },
-  }));
-  assert.doesNotMatch(procTxt, /0\.6\s*\/\s*5/, 'processDocument must not format 0.6 as 0.6 / 5');
-  assert.match(procTxt, /60%/);
-  assert.match(procTxt, /4\s*\/\s*5/);
 });
 
 test('BUG-586: a read-only cat/sed with 2>/dev/null mentioning VALIDATE.md is not tampering', () => {

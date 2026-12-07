@@ -1,10 +1,10 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
-import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
+import { childrenOf, hooksRuntime, settle, settleAll, withInertHooks } from '../helpers/client-hooks.mjs';
 import {
   BUNDLE,
   CASE_ROWS,
@@ -22,12 +22,14 @@ import {
   loadBundle,
   mountTab,
 } from '../helpers/cockpit-client-fixture.mjs';
-import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
+import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { askWithRecorded, openCockpitTab, relativeTime } from '../../packages/bizsim-pack/src/client/contract/format.ts';
+import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import {
   getViewSessionsMap,
   installReadOnlyViewerComposerLock,
@@ -37,19 +39,25 @@ import {
   resumePendingCaseInChat,
   retireWorkspaceViewers,
   syncRetiredSessions,
-} from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
-import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts';
+import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
-import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { Brief, DecisionView, briefNotReady } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { useCases } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { ProcessTab } from '../../packages/bizsim-pack/src/client/process/process.tsx';
+import { SettingsTab } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';
+import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { groupCases } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
+import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { DecisionView } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
+import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx';
+import { useCases } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+
+const createClient = (_reactImpl, primitives) => {
+  setDshPrimitives(primitives);
+  return { apply, inject };
+};
 
 test('DshButton call sites avoid bsim-button override, Settings uses card radios, and CockpitHub renders a single header', async () => {
   const clientDir = at('packages/bizsim-pack/src/client');
@@ -58,19 +66,19 @@ test('DshButton call sites avoid bsim-button override, Settings uses card radios
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.mjs')) files.push(full);
+      else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(full);
     }
   })(clientDir);
   for (const file of files) {
     const rel = path.relative(clientDir, file).split(path.sep).join('/');
-    if (rel === 'dsh-primitives.mjs' || rel === 'shell.mjs') continue;
+    if (rel === 'contract/dsh-primitives.tsx' || rel === 'contract/shell.tsx') continue;
     const text = fs.readFileSync(file, 'utf8');
     assert.doesNotMatch(text, /\bbsim-button\b/, `${rel} must not pass bsim-button override class to DshButton`);
   }
-  const settingsSrc = fs.readFileSync(path.join(clientDir, 'surfaces/settings.mjs'), 'utf8');
-  assert.doesNotMatch(settingsSrc, /type:\s*['"]radio['"]/, 'SettingsGroup must use card-radio buttons instead of native radio inputs');
-  assert.match(settingsSrc, /role:\s*['"]radiogroup['"]/, 'SettingsGroup exposes accessible radiogroup');
-  assert.match(settingsSrc, /role:\s*['"]radio['"]/, 'SettingsGroup exposes accessible radio buttons');
+  const settingsSrc = fs.readFileSync(path.join(clientDir, 'settings/settings.tsx'), 'utf8');
+  assert.doesNotMatch(settingsSrc, /type=['"]radio['"]/, 'SettingsGroup must use card-radio buttons instead of native radio inputs');
+  assert.match(settingsSrc, /role=['"]radiogroup['"]/, 'SettingsGroup exposes accessible radiogroup');
+  assert.match(settingsSrc, /role=['"]radio['"]/, 'SettingsGroup exposes accessible radio buttons');
 
   const zh = boot('zh');
   const en = boot('en');
@@ -105,13 +113,16 @@ test('DshButton call sites avoid bsim-button override, Settings uses card radios
       if (!node || typeof node !== 'object') return node;
       if (Array.isArray(node)) return node.map(expandAll);
       if (typeof node.type === 'function') {
-        const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-        return expandAll(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+        const ch = childrenOf(node);
+        return expandAll(withInertHooks(() => node.type({
+          ...(node.props ?? {}),
+          ...(node.props?.children !== undefined ? {} : (ch.length === 1 ? { children: ch[0] } : ch.length > 1 ? { children: ch } : {})),
+        })));
       }
       const nextProps = node.props && node.props.children !== undefined
         ? { ...node.props, children: expandAll(node.props.children) }
         : node.props;
-      return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandAll) };
+      return { ...node, props: nextProps, kids: childrenOf(node).map(expandAll) };
     };
     const tree = expandAll(await settle(runtime, el.type, el.props));
     const headers = [];
@@ -119,8 +130,7 @@ test('DshButton call sites avoid bsim-button override, Settings uses card radios
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(walk); return; }
       if (n.props && n.props.className === 'bsim-header-id') headers.push(n);
-      if (n.props && n.props.children) walk(n.props.children);
-      (n.kids ?? []).forEach(walk);
+      childrenOf(n).forEach(walk);
     })(tree);
     assert.equal(headers.length, 1, 'CockpitHub renders a single SurfaceHeader without nested embedded headers');
   } finally {
@@ -169,7 +179,6 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
     resetStore();
     resetSettings();
     try {
-      setReact(rtProcess.React);
       const procTree = expand(await settle(rtProcess, ProcessTab, {
         t,
         locale: () => locale,
@@ -180,7 +189,6 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
       assert.doesNotMatch(procText, /\bHTTP\s*500\b|process HTTP/i, `ProcessTab (${locale}) leaked HTTP status: ${procText}`);
       assert.ok(procText.includes(dict['process.error']), `ProcessTab (${locale}) should show localized process.error`);
 
-      setReact(rtSettings.React);
       const setTree = expand(await settle(rtSettings, SettingsTab, {
         t,
         locale: () => locale,
@@ -191,7 +199,6 @@ test('ProcessTab, SettingsTab, and Cases never render raw HTTP 500 strings on se
       assert.doesNotMatch(setText, /\bHTTP\s*500\b|settings HTTP/i, `SettingsTab (${locale}) leaked HTTP status: ${setText}`);
       assert.ok(setText.includes(dict['settings.error']), `SettingsTab (${locale}) should show localized settings.error`);
 
-      setReact(rtCases.React);
       const casesTree = expand(await settle(rtCases, Cases, {
         t,
         locale: () => locale,
@@ -228,7 +235,6 @@ test('groupCases sorts null and undefined updatedAt rows after valid ISO timesta
 
 test('Brief and DecisionView fall back cleanly when projection payload omits readiness', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async () => ({
@@ -281,12 +287,12 @@ test('openCasesHub and slash command bizsim cases call layout selectPanel instea
       slots: { inject: (_n, cb) => cb(), register: (o, c) => { regs.push({ ...o, component: c }); return () => {}; } },
     });
 
-    const headerReg = regs.find((r) => r.name === 'conversation.session.header.utilities');
+    const heroReg = regs.find((r) => r.name === 'conversation.hero.options' && r.id === 'bizsim-hero-options');
     const quickstartReg = regs.find((r) => r.name === 'conversation.input.dock' && r.id === 'bizsim-quickstart');
-    assert.ok(headerReg && quickstartReg, 'header utilities and quickstart dock register');
-    const headerEl = headerReg.component({ sessionId: 's-cases' });
+    assert.ok(heroReg && quickstartReg, 'hero options and quickstart dock register');
+    const heroEl = heroReg.component({ sessionId: 's-cases' });
     const qsEl = quickstartReg.component({ sessionId: 's-cases' });
-    headerEl.props.openCases();
+    heroEl.props.onOpenCases();
     qsEl.props.onOpenCases();
 
     const bizsimCmd = cmds.find((c) => c.name === 'bizsim');
@@ -469,7 +475,7 @@ test('BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on no
     const roHub = await settle(runtime, roHubNode.type, roHubNode.props);
     const roBriefNode = findDeep(roHub, (n) => n && n.type && n.type.name === 'Brief');
     assert.ok(roBriefNode, 'CockpitHub mounts Brief');
-    const roTree = await settle(runtime, roBriefNode.type, roBriefNode.props);
+    const roTree = expand(await settle(runtime, roBriefNode.type, roBriefNode.props));
     assert.doesNotMatch(JSON.stringify(roTree), /brief\.askInChat/, 'blank read-only viewer must suppress write-intent askInChat button');
 
     const activeWrapper = await settle(runtime, hubReg.component, {
@@ -480,7 +486,7 @@ test('BUG-562: blank read-only viewer suppresses brief.askInChat write CTA on no
     const activeHubNode = findDeep(activeWrapper, (n) => n && n.type && n.type.name === 'CockpitHub') || activeWrapper;
     const activeHub = await settle(runtime, activeHubNode.type, activeHubNode.props);
     const activeBriefNode = findDeep(activeHub, (n) => n && n.type && n.type.name === 'Brief');
-    const activeTree = await settle(runtime, activeBriefNode.type, activeBriefNode.props);
+    const activeTree = expand(await settle(runtime, activeBriefNode.type, activeBriefNode.props));
     const askBtn = findDeep(activeTree, (n) => typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('brief.askInChat'));
     assert.ok(askBtn, 'active non-blank session preserves brief.askInChat CTA');
     askBtn.props.onClick();
@@ -501,22 +507,20 @@ test('BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footn
     return runtime.React.createElement('div', { 'data-host-md': 'true' }, p.text);
   };
   const { ZH, EN } = await Promise.all([
-    import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs'),
-    import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs'),
+    import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts'),
+    import('../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts'),
   ]).then(([z, e]) => ({ ZH: z.ZH, EN: e.EN }));
   const zh = ZH;
   const en = EN;
   assert.ok(zh['md.code.copy'] && zh['md.code.copied'] && zh['md.footnotes'], 'zh dictionary supplies markdown code/footnotes labels');
   assert.ok(en['md.code.copy'] && en['md.code.copied'] && en['md.footnotes'], 'en dictionary supplies markdown code/footnotes labels');
 
-  const { DshMarkdown, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
-  setReact(runtime.React);
+  const { DshMarkdown, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx');
   setDshPrimitives({ MarkdownText: HostMarkdownText });
   try {
     const t = (k) => zh[k] || k;
     const tree = await settle(runtime, DshMarkdown, { text: '```js\n1\n```\n$10', className: 'bsim-studio-headline', t });
-    const hostEl = tree?.kids?.find?.((k) => k && k.type === HostMarkdownText) || (tree?.type === HostMarkdownText ? tree : null);
+    const hostEl = childrenOf(tree).find((k) => k && k.type === HostMarkdownText) || (tree?.type === HostMarkdownText ? tree : null);
     assert.ok(hostEl, 'Host MarkdownText receives DshMarkdown props');
     const hostProps = hostEl.props;
     assert.equal(typeof hostProps.labels.code, 'object', 'labels.code must be MarkdownCodeLabels object, not string');
@@ -531,10 +535,9 @@ test('BUG-556: DshMarkdown passes MarkdownLabels shape with bilingual code/footn
 });
 
 test('BUG-555: watchWorkspaceFiles watches bound runPath artifact targets rather than shallow workspace root depth-0', async () => {
-  const { hooksRuntime, settle } = await import('../helpers/client-hooks.mjs');
-  const { resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
-  const { mountEnhancements } = await import('../../packages/bizsim-pack/src/client/enhancements.mjs');
-  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
+  const { mountEnhancements } = await import('../../packages/bizsim-pack/src/client/contract/enhancements.tsx');
+  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/ambient/ambient.tsx');
   resetStore();
   const runtime = hooksRuntime();
   const watchedPaths = [];
@@ -613,48 +616,35 @@ test('BUG-555: watchWorkspaceFiles watches bound runPath artifact targets rather
 });
 
 test('recorded candidate_disposition renders as a recorded row instead of vanishing', async () => {
-  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/primitives.mjs');
-  const { askWithRecorded } = await import('../../packages/bizsim-pack/src/client/helpers.mjs');
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
-  const stub = {
-    createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
-    useState: (init) => [typeof init === 'function' ? init() : init, () => {}],
-    useRef: (v) => ({ current: v }),
-    useEffect: () => {},
-  };
-  setReact(stub);
-  try {
-    const t = (key) => ({
-      'view.recorded': 'Recorded',
-      'ask.noRecommendation': 'No recommendation given',
-      'hitl.option.adopt': 'Adopt',
-      'hitl.owner.operator': 'Simulated',
-    }[key] ?? key);
-    const ask = askWithRecorded({
-      ask: {
-        question: 'Should we scale?',
-        options: [
-          { label: 'Proceed capped', protocol_option: 'proceed_capped', consequence: 'Cap burn' },
-          { label: 'Hold', protocol_option: 'hold', consequence: 'Wait' },
-        ],
-      },
-    }, {
-      ask: {
-        hitl: null,
-        recorded: { option: 'adopt', owner: 'operator', note: 'Approved under cap' },
-      },
-    });
-    const rendered = JSON.stringify(AskOptions({ t, ask, expanded: true }));
-    assert.match(rendered, /✓.*Recorded|Recorded.*Adopt|Approved under cap/, 'unmatched taxonomy recorded decision must render visibly instead of vanishing');
-  } finally {
-    setReact(hookedReact);
-  }
+  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/contract/primitives.tsx');
+  const { askWithRecorded } = await import('../../packages/bizsim-pack/src/client/contract/format.ts');
+  const t = (key) => ({
+    'view.recorded': 'Recorded',
+    'ask.noRecommendation': 'No recommendation given',
+    'hitl.option.adopt': 'Adopt',
+    'hitl.owner.operator': 'Simulated',
+  }[key] ?? key);
+  const ask = askWithRecorded({
+    ask: {
+      question: 'Should we scale?',
+      options: [
+        { label: 'Proceed capped', protocol_option: 'proceed_capped', consequence: 'Cap burn' },
+        { label: 'Hold', protocol_option: 'hold', consequence: 'Wait' },
+      ],
+    },
+  }, {
+    ask: {
+      hitl: null,
+      recorded: { option: 'adopt', owner: 'operator', note: 'Approved under cap' },
+    },
+  });
+  const rendered = JSON.stringify(withInertHooks(() => expand(AskOptions({ t, ask, expanded: true }))));
+  assert.match(rendered, /✓.*Recorded|Recorded.*Adopt|Approved under cap/, 'unmatched taxonomy recorded decision must render visibly instead of vanishing');
 });
 
 test('390px split document actions stay inside the viewport', async () => {
-  const { STUDIO_CSS } = await import('../../packages/bizsim-pack/src/client/studio-styles.mjs');
-  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const { STUDIO_CSS } = await import('../../packages/bizsim-pack/src/client/contract/shell.tsx');
+  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx');
   const barRule = /\.bsim-doc-actions-bar\s*\{[^}]*\}/.exec(STUDIO_CSS)?.[0] ?? '';
   assert.match(barRule, /flex-shrink:\s*0\b/, 'desktop doc-actions bar must stay flex-shrink: 0 alongside PathLabel (1 1 auto)');
   assert.match(barRule, /flex-wrap:\s*nowrap/, 'doc-actions bar stays single-row within DSH 38px header');
@@ -666,12 +656,11 @@ test('390px split document actions stay inside the viewport', async () => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   try {
     globalThis.window = { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} };
-    setReact(runtimeNarrow.React);
     const props = {
       t: (k) => k,
       absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
@@ -698,7 +687,6 @@ test('390px split document actions stay inside the viewport', async () => {
   } finally {
     runtimeNarrow.dispose();
     globalThis.window = prevWindow;
-    setReact(hookedReact);
   }
 
   // Desktop (>480px) renders inline unless the resolved non-contents header is < 300px
@@ -707,7 +695,6 @@ test('390px split document actions stay inside the viewport', async () => {
   const prevGetComputedStyle = globalThis.getComputedStyle;
   try {
     globalThis.window = { innerWidth: 1280, addEventListener: () => {}, removeEventListener: () => {} };
-    setReact(runtimeDesktop.React);
     const desktopTree = await settle(runtimeDesktop, CaseDocActions, {
       t: (k) => k,
       absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
@@ -732,18 +719,11 @@ test('390px split document actions stay inside the viewport', async () => {
       absolutePath: '/ws/runs/case-1/deliverables/FINAL.md',
       sidebarRight: { openTab: () => {} },
     };
-    const runtimeObs = hooksRuntime();
-    let refCall = 0;
-    const obsReact = {
-      ...runtimeObs.React,
-      useRef: (init) => {
-        const ref = runtimeObs.React.useRef(init);
-        refCall += 1;
-        if (refCall === 1 && !ref.current) ref.current = { parentElement: slotNode };
-        return ref;
+    const runtimeObs = hooksRuntime({
+      onUseRef: (index, ref) => {
+        if (index === 0 && !ref.current) ref.current = { parentElement: slotNode };
       },
-    };
-    setReact(obsReact);
+    });
     const obsSettled = await settle(runtimeObs, CaseDocActions, propsNarrowPane);
     assert.equal(observedTarget, headerNode, 'ResizeObserver skips display:contents slot outlet to observe real header element');
     assert.ok(findAll(obsSettled, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0], 'desktop header < 300px behind display:contents folds cleanly');
@@ -757,21 +737,18 @@ test('390px split document actions stay inside the viewport', async () => {
     globalThis.ResizeObserver = prevResizeObserver;
     globalThis.getComputedStyle = prevGetComputedStyle;
     globalThis.window = prevWindow;
-    setReact(hookedReact);
   }
 });
 
 test('ask fold keeps focus on the replacement control and closes on Escape', async () => {
-  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/primitives.mjs');
-  const { DshButton, PRIMITIVES, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+  const { AskOptions } = await import('../../packages/bizsim-pack/src/client/contract/primitives.tsx');
+  const { DshButton, PRIMITIVES, setDshPrimitives } = await import('../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx');
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   const ask = {
@@ -789,12 +766,12 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
     // Verify DshButton forwards onKeyDown in both HostButton and fallback button modes
     const keySpy = () => {};
     setDshPrimitives(null);
-    const fallbackEl = DshButton({ onKeyDown: keySpy }, 'btn');
+    const fallbackEl = DshButton({ onKeyDown: keySpy, children: 'btn' });
     assert.equal(fallbackEl.props.onKeyDown, keySpy, 'fallback DshButton forwards onKeyDown');
     const HostButton = () => null;
     HostButton.$$typeof = Symbol.for('react.element');
     setDshPrimitives({ Button: HostButton });
-    const hostEl = DshButton({ onKeyDown: keySpy }, 'btn');
+    const hostEl = DshButton({ onKeyDown: keySpy, children: 'btn' });
     assert.equal(hostEl.props.onKeyDown, keySpy, 'HostButton DshButton forwards onKeyDown');
     setDshPrimitives(origPrimitives);
 
@@ -812,7 +789,7 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
     const expandedToggle = findAll(expandedRaw, (n) => n.props && 'aria-expanded' in n.props)[0];
     assert.ok(expandedToggle, 'expanded AskOptions renders toggle button');
     assert.equal(expandedToggle.props['aria-expanded'], true);
-    assert.equal(expandedToggle.props.key ?? expandedToggle.key, collapsedToggle.props.key ?? collapsedToggle.key, 'expanded toggle must keep the same React key so DOM focus is never dropped to body');
+    assert.equal(expandedToggle.key ?? expandedToggle.props.key, collapsedToggle.key ?? collapsedToggle.props.key, 'expanded toggle must keep the same React key so DOM focus is never dropped to body');
 
     let prevented = false;
     let stopped = false;
@@ -833,13 +810,11 @@ test('ask fold keeps focus on the replacement control and closes on Escape', asy
   } finally {
     setDshPrimitives(origPrimitives);
     runtime.dispose();
-    setReact(hookedReact);
   }
 });
 
 test('Brief auto-bind warns on /bizsim/cases lookup failure and schedules retry when session/enter rejects', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   const prevFetch = globalThis.fetch;
   const prevWarn = console.warn;
@@ -952,7 +927,7 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ settings: { run_type: 'quick_review', locale: 'zh' } }) });
   try {
     resetSettings();
-    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts');
     const unsub = subscribeSettings('/tmp/ws-vis', () => {});
     for (const fn of docListeners.visibilitychange || []) fn();
     await flushMicro();
@@ -968,7 +943,6 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
 
   // 3. doc-actions: readFinalOnePager JSON parse, markdown/text/raw, and fetch reject branches
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   const responses = [
     async () => ({ ok: true, status: 200, text: async () => '{bad-json' }),
     async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ markdown: '# MD' }) }),
@@ -1112,7 +1086,6 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
 // BUG-622 regression
 test('useCases passive seeding preserves run.question for SessionRowHover and hitl.human_review is localized in zh and en', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -1176,14 +1149,12 @@ test('useCases passive seeding preserves run.question for SessionRowHover and hi
     runtime.dispose();
     resetStore();
     globalThis.fetch = prevFetch;
-    setReact(hookedReact);
   }
 });
 
 // BUG-623 regression
 test('briefNotReady does not claim simulation is in progress when rendered in readonly mode', () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   const tZh = (k) => ZH[k] ?? k;
   const tEn = (k) => EN[k] ?? k;
   const proj = {
@@ -1197,10 +1168,12 @@ test('briefNotReady does not claim simulation is in progress when rendered in re
       if (node === null || node === undefined || typeof node !== 'object') return node;
       if (Array.isArray(node)) return node.map(expandTree);
       if (typeof node.type === 'function') {
-        const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-        return expandTree(node.type(merged));
+        const ch = childrenOf(node);
+        const merged = ch.length ? { ...(node.props || {}), children: ch.length === 1 ? ch[0] : ch } : (node.props || {});
+        return expandTree(withInertHooks(() => node.type(merged)));
       }
-      return { ...node, kids: (node.kids ?? []).map(expandTree) };
+      const kids = childrenOf(node).map(expandTree);
+      return { ...node, props: { ...(node.props || {}), children: kids }, kids };
     };
     const renderText = (p) => JSON.stringify(expandTree(runtime.render(briefNotReady, p)));
     const readonlyZh = renderText({ t: tZh, p: proj, cwd: '/ws', readonly: true });
@@ -1216,15 +1189,14 @@ test('briefNotReady does not claim simulation is in progress when rendered in re
     assert.match(liveZh, new RegExp(ZH['brief.inProgress']), 'active non-readonly session keeps brief.inProgress');
   } finally {
     runtime.dispose();
-    setReact(hookedReact);
   }
 });
 
 // BUG-629 regression
 test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip flips on narrow left edge, and usePopoverDismiss respects host dialogs', async () => {
-  const { CaseProgressDock, SessionHeaderChip } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
-  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/shell.mjs');
-  const { usePopoverDismiss } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
+  const { CaseProgressDock, SessionHeaderChip } = await import('../../packages/bizsim-pack/src/client/ambient/ambient.tsx');
+  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/contract/shell.tsx');
+  const { usePopoverDismiss } = await import('../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx');
   const runtime = hooksRuntime();
   resetStore();
   const prevDoc = globalThis.document;
@@ -1255,16 +1227,18 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
     if (node === null || node === undefined || typeof node !== 'object') return node;
     if (Array.isArray(node)) return node.map(expandTree);
     if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expandTree(node.type(merged));
+      const ch = childrenOf(node);
+      const merged = ch.length ? { ...(node.props || {}), children: ch.length === 1 ? ch[0] : ch } : (node.props || {});
+      return expandTree(withInertHooks(() => node.type(merged)));
     }
-    return { ...node, kids: (node.kids ?? []).map(expandTree) };
+    const kids = childrenOf(node).map(expandTree);
+    return { ...node, props: { ...(node.props || {}), children: kids }, kids };
   };
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   try {
@@ -1298,8 +1272,9 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
     assert.match(SURFACE_CSS, /\.bsim-header-popover--start\s*\{[^}]*left:\s*0[^}]*right:\s*auto/);
     const chipProps = { t: (k) => ZH[k] ?? k, sessionId: 's-dock-a11y', cwd: '/ws', session: { id: 's-dock-a11y', blank: false, cwd: '/ws' } };
     let chipTree = expandTree(await settle(runtime, SessionHeaderChip, chipProps));
-    if (chipTree && chipTree.props && chipTree.props.ref) {
-      chipTree.props.ref.current = { getBoundingClientRect: () => ({ left: 12, right: 120, width: 108 }), querySelector: () => null };
+    const chipRef = chipTree?.ref ?? chipTree?.props?.ref;
+    if (chipRef) {
+      chipRef.current = { getBoundingClientRect: () => ({ left: 12, right: 120, width: 108 }), querySelector: () => null };
     }
     const triggerBtn = findAll(chipTree, (n) => n.type === 'button' && String(n.props?.className || '').includes('bsim-header-trigger'))[0];
     assert.ok(triggerBtn, 'SessionHeaderChip renders trigger');
@@ -1311,7 +1286,6 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
 
     // 3. usePopoverDismiss ignores Escape when event.defaultPrevented or a host [role="dialog"] is open
     const popRt = hooksRuntime();
-    setReact(popRt.React);
     let closedCount = 0;
     const PopHarness = () => {
       const cRef = popRt.React.useRef(null);
@@ -1332,7 +1306,6 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
   } finally {
     runtime.dispose();
     resetStore();
-    setReact(hookedReact);
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
     if (prevWin === undefined) delete globalThis.window;
@@ -1341,7 +1314,6 @@ test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip f
 });
 
 test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears status after 3500ms', async () => {
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
   resetStore();
   const runtime = hooksRuntime();
   const prevWin = globalThis.window;
@@ -1375,7 +1347,7 @@ test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
 
@@ -1398,7 +1370,6 @@ test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears
     return prevClearTimeout(id);
   };
 
-  setReact(runtime.React);
   const props = {
     t: (k) => k,
     absolutePath: '/ws/runs/case-clamp/deliverables/FINAL.md',
@@ -1406,8 +1377,9 @@ test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears
   };
   try {
     let tree = await settle(runtime, CaseDocActions, props);
-    assert.ok(tree?.props?.ref, 'compact bar exposes ref');
-    tree.props.ref.current = fakeBar;
+    const barRef = tree?.ref ?? tree?.props?.ref;
+    assert.ok(barRef, 'compact bar exposes ref');
+    barRef.current = fakeBar;
 
     // 1. Right-clip clamp (rect.right 396 > maxRight 372 -> positive right offset) + menu-brief navigation
     const trigger1 = findAll(tree, (n) => n.props && String(n.props.className || '').includes('bsim-doc-actions-trigger'))[0];
@@ -1449,7 +1421,6 @@ test('CaseDocActions compact clamp offsets clip bounds and setTimedStatus clears
   } finally {
     runtime.dispose();
     resetStore();
-    setReact(hookedReact);
     globalThis.setTimeout = prevSetTimeout;
     globalThis.clearTimeout = prevClearTimeout;
     globalThis.fetch = prevFetch;

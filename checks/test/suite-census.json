@@ -111,7 +111,7 @@
     },
     "tests/checks/gates/baseline-guard.test.mjs": {
       "lane": "checks",
-      "tests": 7
+      "tests": 8
     },
     "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
@@ -271,7 +271,7 @@
     },
     "tests/checks/test/coverage-scope.test.mjs": {
       "lane": "checks",
-      "tests": 8
+      "tests": 9
     },
     "tests/checks/test/executed-guard.test.mjs": {
       "lane": "checks",
@@ -463,11 +463,11 @@
     },
     "tests/contracts/client-modules.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/contracts/client-route-resolution.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/contracts/cockpit-async-interleaving.spec.mjs": {
       "lane": "spec",
@@ -479,7 +479,7 @@
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
-      "tests": 15
+      "tests": 16
     },
     "tests/contracts/cockpit-client-interactions.spec.mjs": {
       "lane": "spec",
@@ -491,11 +491,11 @@
     },
     "tests/contracts/cockpit-client-surfaces.spec.mjs": {
       "lane": "spec",
-      "tests": 21
+      "tests": 22
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 42
+      "tests": 44
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -545,9 +545,13 @@
       "lane": "spec",
       "tests": 4
     },
-    "tests/contracts/defensive-coverage.spec.mjs": {
+    "tests/contracts/defensive-coverage-client.spec.ts": {
       "lane": "spec",
       "tests": 8
+    },
+    "tests/contracts/defensive-coverage.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/contracts/distribution-contract.spec.mjs": {
       "lane": "spec",
@@ -559,7 +563,7 @@
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",
-      "tests": 25
+      "tests": 26
     },
     "tests/contracts/dsh-bundle-composition.spec.mjs": {
       "lane": "spec",
@@ -567,7 +571,7 @@
     },
     "tests/contracts/dsh-client-contracts.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/contracts/dsh-host-contracts.spec.mjs": {
       "lane": "spec",
@@ -735,7 +739,7 @@
     },
     "tests/lib/case/pack-id.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/case/portability.e2e.mjs": {
       "lane": "e2e",

@@ -29,11 +29,11 @@ const REQUEST_CALLS = new Set(['fetch', 'fetcher']);
 const REQUEST_CTORS = new Set(['Request', 'EventSource', 'WebSocket', 'URL']);
 const RESOURCE_PROPS = new Set(['href', 'src']);
 
-function walkMjs(dir, out = []) {
+function walkClientSources(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walkMjs(full, out);
-    else if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(full);
+    if (entry.isDirectory()) walkClientSources(full, out);
+    else if (entry.isFile() && /\.(?:ts|tsx|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(full);
   }
   return out;
 }
@@ -75,7 +75,10 @@ function calleeName(expr) {
  * every root-absolute, absolute, or location-based app route violation.
  */
 export function scanClientRoutes(fileLabel, sourceText) {
-  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const kind = fileLabel.endsWith('.tsx')
+    ? ts.ScriptKind.TSX
+    : (fileLabel.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS);
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, kind);
   const violations = [];
 
   function report(node, rule, pattern) {
@@ -138,7 +141,7 @@ export function scanClientRoutes(fileLabel, sourceText) {
 
 test('all client source modules and shipped client.js use document-relative bizsim/* routes (zero root-absolute routes)', () => {
   const clientDir = at('packages/bizsim-pack/src/client');
-  const files = walkMjs(clientDir).sort();
+  const files = walkClientSources(clientDir).sort();
   assert.ok(files.length >= 20, `expected >= 20 client source modules, found ${files.length}`);
 
   const allViolations = [];

@@ -25,7 +25,7 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 ### Slot 3 — 纯重构通道、测试发现配置与基线棘轮
 - **变更通道**：`pnpm openspec:new <change> --issue <card> --conforms-to <cap>::<req>`（`R-049` 禁按文件/层建变更工厂）。
 - **联动配置与守卫**：
-  - `checks/test/whole-client.vitest.config.ts`（第 25 行硬编码了单文件 `dsh-whole-client.vitest.ts`，拆 `.vitest.ts` 必改其 `include` 并同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`）；
+  - 原 `whole-client.vitest.config.ts`（第 25 行硬编码了单文件 `dsh-whole-client.vitest.ts`，拆为 `tests/contracts/dsh-whole-client-*.vitest.ts` 后已并入根 `vitest.config.ts`，同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`）；
   - `checks/test/lanes.mjs` + `checks/test/suite-census.json`（仅管 `node:test` 四车道，拆 `.spec.mjs` 须跑 `pnpm test:census` 并同步 `docs/reference/spec-trace.md` 与 `tests/contracts/README.md`）；
   - `R-051`（`checks/`=judge、`probes/`=show、`tools/`=operate）、`R-052`（公共 seam 证明与 `executed_tests > 0`）、`R-053`（禁松动 `checks/quality/complexity-budget.json`、`checks/quality/coverage-baseline.json`、`checks/mutants/baseline.json`、`checks/test/suite-census.json`）；
   - 客户端改模块边界同步更新 `packages/bizsim-pack/src/client/README.md` 与 `pnpm build:client`（400 行预算出自 `tests/contracts/client-modules.spec.mjs` 与 `src/client/README.md`，并非 `R-NNN` 禁区）。
@@ -40,8 +40,8 @@ intent: 将泛化手册的 4 个本地槽位填入 BizSim 本仓宪章、vendor/
 
 ### 2.1 真该治（按活跃热点税与阻断紧迫度排序）
 
-1. **`tests/contracts/dsh-whole-client.vitest.ts`（4,491L / 16x / 3,082 KiB 热点税，P0 #1）**
-   - **合流动作**：先用 `dsh-find-simplifications` 清理重复断言与冗余装配 → 再用 **`/improve-codebase-architecture`（显式点名此文件）+ `/codebase-design`** 抽出共享 DSH `TestClient`/`RemoteMock` 深模块（登记进 `tests/helpers/README.md`）→ 将 `checks/test/whole-client.vitest.config.ts` 的单文件 `include` 改为 glob，按正交 UI 契约域拆为多份 `.vitest.ts`，并同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`。
+1. **原 `dsh-whole-client.vitest.ts`（4,491L / 16x / 3,082 KiB 热点税，P0 #1）**
+   - **合流动作**：先用 `dsh-find-simplifications` 清理重复断言与冗余装配 → 再用 **`/improve-codebase-architecture`（显式点名此文件）+ `/codebase-design`** 抽出共享 DSH `TestClient`/`RemoteMock` 深模块（`tests/helpers/whole-client-harness.ts`，登记进 `tests/helpers/README.md`）→ 退役原 `whole-client.vitest.config.ts` 并转由根 `vitest.config.ts` 按正交 UI 契约域拆为 `tests/contracts/dsh-whole-client-*.vitest.ts`，同步更新 `tests/contracts/README.md` 与 `docs/engineering/testing.md`。
 2. **`probes/e2e/dom-replay.mjs`（1,947L / 4x / 376 KiB 热点税，活跃增长，P0 #2）**
    - **合流动作**：`dsh-find-simplifications` + **`/improve-codebase-architecture` + `/codebase-design`**：剥离 Chrome/CDP 生命周期底座与纯函数几何评估器（`evaluateComposerGeometry` 等），按回放场景解耦，并同步更新 `probes/e2e/README.md`。
 3. **`packages/bizsim-pack/src/client/` 400 行悬崖与 CSS 压行（3 份 `.mjs` 当前已 RED + 17 份贴线 + `shell.mjs` 1,160ch，P0 #3）**

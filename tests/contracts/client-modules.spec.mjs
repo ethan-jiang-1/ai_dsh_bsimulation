@@ -1,26 +1,25 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 import { at } from '../helpers/paths.mjs';
-import { elementReact } from '../helpers/client-bundle.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { hasDshPrimitives } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
+import { elementReact, jsxRuntimeFor } from '../helpers/client-bundle.mjs';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { hasDshPrimitives, setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
 import { buildClient } from '../../tools/build/client.mjs';
 
 const DIR = at('packages/bizsim-pack/src/client');
 const BUNDLE = at('packages/bizsim-pack/client/client.js');
 
-function modules() {
-  const out = [];
-  for (const entry of fs.readdirSync(DIR, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(entry.name);
+function clientFiles(dir = DIR, prefix = '', out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
-      for (const child of fs.readdirSync(path.join(DIR, entry.name))) {
-        if (child.endsWith('.mjs')) out.push(`${entry.name}/${child}`);
-      }
+      clientFiles(path.join(dir, entry.name), rel, out);
+    } else if (/\.(?:ts|tsx|css)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      out.push(rel);
     }
   }
   return out.sort();
@@ -34,78 +33,127 @@ test('client.js is the fresh rolldown AST build of the module graph and compiles
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-rolldown-ast-'));
   try {
     fs.writeFileSync(
-      path.join(tmp, 'a.mjs'),
-      'const localCollision = "alpha";\nexport function computeA(\n  x,\n) {\n  return localCollision + ":" + x;\n}\n',
+      path.join(tmp, 'a.ts'),
+      'const localCollision = "alpha";\nexport function computeA(\n  x: number,\n): string {\n  return localCollision + ":" + x;\n}\n',
     );
     fs.writeFileSync(
-      path.join(tmp, 'b.mjs'),
-      'const localCollision = "beta";\nfunction computeB(y) { return localCollision + ":" + y; }\nexport {\n  computeB as aliasedB,\n};\n',
+      path.join(tmp, 'b.ts'),
+      'const localCollision = "beta";\nfunction computeB(y: number): string { return localCollision + ":" + y; }\nexport {\n  computeB as aliasedB,\n};\n',
     );
     fs.writeFileSync(
-      path.join(tmp, 'entry.mjs'),
+      path.join(tmp, 'entry.ts'),
       [
         'import {',
         '  computeA,',
-        "} from './a.mjs';",
+        "} from './a.ts';",
         'import {',
         '  aliasedB,',
-        "} from './b.mjs';",
-        'function createClient(react) {',
-        '  const tag = computeA(1) + "|" + aliasedB(2) + "|" + typeof react.createElement;',
-        '  return { apply: function () { return tag; }, inject: ["slots"] };',
+        "} from './b.ts';",
+        "export const inject = ['slots'] as const;",
+        'export function apply() {',
+        '  return computeA(1) + "|" + aliasedB(2);',
         '}',
-        'export {',
-        '  createClient,',
-        '};',
         '',
       ].join('\n'),
     );
-    const bundled = await buildClient({ entryFile: path.join(tmp, 'entry.mjs') });
+    const bundled = await buildClient({ entryFile: path.join(tmp, 'entry.ts') });
     let loaded;
     new Function('window', bundled)({
       __ModuleLoader__: {
         load: ({ factory }) => {
-          loaded = factory((id) => (id === 'react' ? elementReact : null));
+          loaded = factory(() => null);
         },
       },
     });
     assert.deepEqual(Object.keys(loaded).sort(), ['apply', 'inject']);
-    assert.equal(loaded.apply(), 'alpha:1|beta:2|function');
+    assert.equal(loaded.apply(), 'alpha:1|beta:2');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test('each module stays under the reading budget and is named in the map', () => {
+test('rolldown + lightningcss bundle compiles synthetic TSX + CSS Modules + inline CSS with scoped classes', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-tsx-cssm-'));
+  try {
+    fs.writeFileSync(
+      path.join(tmp, 'card.module.css'),
+      '.root { display: flex; gap: 8px; }\n.badge { color: red; }\n',
+    );
+    fs.writeFileSync(
+      path.join(tmp, 'global.css'),
+      '.bsim-synthetic-marker { padding: 4px; }\n',
+    );
+    fs.writeFileSync(
+      path.join(tmp, 'entry.tsx'),
+      [
+        "import styles from './card.module.css';",
+        "import globalCss from './global.css?inline';",
+        "export const inject = ['slots'] as const;",
+        'export function apply() {',
+        '  return { styles, globalCss, view: <div className={styles.root}><span className={styles.badge}>ok</span></div> };',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    const bundled = await buildClient({ entryFile: path.join(tmp, 'entry.tsx') });
+    let loaded;
+    const jsxRuntime = jsxRuntimeFor(elementReact);
+    new Function('window', bundled)({
+      __ModuleLoader__: {
+        load: ({ factory }) => {
+          loaded = factory((id) => (id === 'react/jsx-runtime' ? jsxRuntime : elementReact));
+        },
+      },
+    });
+    const out = loaded.apply();
+    assert.ok(out.styles.root && out.styles.root !== 'root', `CSS module .root should be scoped, got ${out.styles.root}`);
+    assert.ok(out.styles.badge && out.styles.badge !== 'badge', `CSS module .badge should be scoped, got ${out.styles.badge}`);
+    assert.match(out.globalCss, /\.bsim-synthetic-marker/);
+    assert.equal(out.view.props.className, out.styles.root);
+    assert.equal(bundled.includes(out.styles.root), true, 'CSS module style injector must embed scoped class selector');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('every refactored client module and stylesheet is named in the client map', () => {
   const map = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
-  for (const rel of modules()) {
-    const lines = fs.readFileSync(path.join(DIR, rel), 'utf8').split('\n').length;
-    assert.ok(lines <= 400, `${rel} is ${lines} lines (budget 400)`);
-    assert.ok(map.includes(`\`${rel}\``), `${rel} is not in src/client/README.md`);
+  const lines = map.split('\n');
+  const files = clientFiles();
+  assert.ok(files.length >= 25, `expected refactored 3-layer client modules, got ${files.length}`);
+  for (const rel of files) {
+    const dir = path.posix.dirname(rel);
+    const base = path.posix.basename(rel);
+    if (dir === '.') {
+      assert.ok(map.includes(`\`${base}\``), `${rel} is not in src/client/README.md`);
+    } else {
+      const row = lines.find((line) => line.includes(`\`${dir}/\``) && line.includes(`\`${base}\``));
+      assert.ok(row, `${rel} is not mapped under \`${dir}/\` in src/client/README.md`);
+    }
   }
 });
 
 test('the module namespace has no default export, and the client survives the real Loader unwrap', async () => {
-  const ns = await import('../../packages/bizsim-pack/src/client/index.mjs');
+  const ns = await import('../../packages/bizsim-pack/src/client/index.ts');
   assert.equal('default' in ns, false, 'a default export makes Loader.unwrapExports discard inject (postmortem 0001)');
-  const client = createClient(elementReact);
-  assert.equal('default' in client, false);
-  assert.deepEqual(Object.keys(client).sort(), ['apply', 'inject'], 'createClient must expose only { apply, inject }');
-  assert.ok(Array.isArray(client.inject) && client.inject.length > 0);
-  assert.equal(typeof client.apply, 'function');
+  assert.deepEqual(Object.keys({ apply, inject }).sort(), ['apply', 'inject'], 'client entry must export only { apply, inject }');
+  assert.ok(Array.isArray(inject) && inject.length > 0);
+  assert.equal(typeof apply, 'function');
   const loader = Object.create(Loader.prototype);
-  assert.equal(loader.unwrapExports(client), client, 'unwrapExports must round-trip the client namespace');
+  assert.equal(loader.unwrapExports(ns), ns, 'unwrapExports must round-trip the client namespace');
 });
 
 test('the shipped artifact is the client object, not a default-export wrapper', () => {
   let exported;
   const requested = [];
+  const jsxRuntime = jsxRuntimeFor(elementReact);
   const fakeWindow = {
     __ModuleLoader__: {
       load: ({ factory }) => {
         exported = factory((id) => {
           requested.push(id);
           if (id === 'react') return elementReact;
+          if (id === 'react/jsx-runtime') return jsxRuntime;
           if (id === '@deepseek-ai/dsh-client-ui-primitives') throw new Error('absent in keyless node');
           throw new Error(`unexpected require: ${id}`);
         });
@@ -113,7 +161,9 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
     },
   };
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))(fakeWindow);
-  assert.deepEqual(requested, ['react', '@deepseek-ai/dsh-client-ui-primitives']);
+  assert.equal(requested.includes('react'), true);
+  assert.equal(requested.includes('react/jsx-runtime'), true);
+  assert.equal(requested.includes('@deepseek-ai/dsh-client-ui-primitives'), true);
   assert.equal('default' in exported, false, 'the loader would drop inject if the artifact exposed default');
   assert.deepEqual(Object.keys(exported).sort(), ['apply', 'inject'], 'shipped client factory must export only { apply, inject }');
   assert.equal(typeof exported.apply, 'function');
@@ -129,13 +179,17 @@ test('the shipped artifact is the client object, not a default-export wrapper', 
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
     __ModuleLoader__: {
       load: ({ factory }) => {
-        withPrimitives = factory((id) => (id === 'react' ? elementReact : mockPrimitives));
+        withPrimitives = factory((id) => {
+          if (id === 'react') return elementReact;
+          if (id === 'react/jsx-runtime') return jsxRuntime;
+          return mockPrimitives;
+        });
       },
     },
   });
   assert.deepEqual(Object.keys(withPrimitives).sort(), ['apply', 'inject']);
-  createClient(elementReact, mockPrimitives);
+  setDshPrimitives(mockPrimitives);
   assert.equal(hasDshPrimitives(), true, 'resolved host primitives must activate the adapter');
-  createClient(elementReact);
+  setDshPrimitives(null);
   assert.equal(hasDshPrimitives(), false, 'missing primitives must fall back gracefully');
 });

@@ -31,9 +31,14 @@ test('the identity digest covers only the files the artifact ships', () => {
   const shipped = packIdentity(root);
   // A file `files` excludes (the client build inputs) is not part of the artifact,
   // so it is not part of the installed identity either.
-  for (const rel of fs.readdirSync(path.join(root, 'src/client')).filter((name) => name.endsWith('.mjs') && name !== 'client.js')) {
-    fs.rmSync(path.join(root, 'src/client', rel));
+  let removed = 0;
+  for (const entry of fs.readdirSync(path.join(root, 'src/client'), { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name === 'client.js') continue;
+    if (!/\.(?:ts|tsx|css|mjs)$/.test(entry.name)) continue;
+    fs.rmSync(path.join(entry.parentPath ?? path.join(root, 'src/client'), entry.name));
+    removed += 1;
   }
+  assert.ok(removed > 0, 'pack-id test must remove at least one excluded src/client build input');
   fs.rmSync(path.join(root, 'CHANGELOG.md'), { force: true });
   const sameArtifact = packIdentity(root);
   assert.equal(sameArtifact.digest, shipped.digest, 'an excluded file must not move the identity');

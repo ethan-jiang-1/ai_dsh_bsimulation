@@ -1,22 +1,27 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpers/client-hooks.mjs';
+import { childrenOf, hooksRuntime, loadBundle, settle, settleAll, stubFetch, withInertHooks } from '../helpers/client-hooks.mjs';
 import { textOf } from '../helpers/client-bundle.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
-import { settingsLocalePatch } from '../../packages/bizsim-pack/src/client/settings-sync.mjs';
-import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
-import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
-import { mountEnhancements } from '../../packages/bizsim-pack/src/client/enhancements.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
+import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';
+import { settingsLocalePatch } from '../../packages/bizsim-pack/src/client/contract/settings-sync.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
+import { mountEnhancements } from '../../packages/bizsim-pack/src/client/contract/enhancements.tsx';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+
+const createClient = (_reactImpl, primitives) => {
+  setDshPrimitives(primitives);
+  return { apply, inject };
+};
 
 /** Flush the promise microtasks a fetch/response chain schedules. */
 async function flushSettings() {
@@ -103,7 +108,7 @@ function boot({ locale = 'zh', uiWorkspace = undefined, omitSwitchHandler = fals
           return null;
         }
         if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
-        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+        return findEmbedded(childrenOf(node));
       };
       const target = findEmbedded(hubTree);
       if (!target) return hubTree;
@@ -151,13 +156,15 @@ function expand(node) {
   if (node === null || node === undefined || typeof node !== 'object') return node;
   if (Array.isArray(node)) return node.map(expand);
   if (typeof node.type === 'function') {
-    const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-    return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+    const ch = childrenOf(node);
+    const props = {
+      ...(node.props ?? {}),
+      ...(node.props?.children !== undefined ? {} : (ch.length === 1 ? { children: ch[0] } : ch.length > 1 ? { children: ch } : {})),
+    };
+    return expand(withInertHooks(() => node.type(props)));
   }
-  const nextProps = node.props && node.props.children !== undefined
-    ? { ...node.props, children: expand(node.props.children) }
-    : node.props;
-  return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
+  const kids = childrenOf(node).map(expand);
+  return { ...node, props: { ...(node.props ?? {}), children: kids }, kids };
 }
 
 function nodes(tree) {
@@ -169,7 +176,7 @@ function nodes(tree) {
       return;
     }
     out.push(node);
-    for (const kid of node.kids ?? []) walk(kid);
+    for (const kid of childrenOf(node)) walk(kid);
   };
   walk(tree);
   return out;
@@ -339,8 +346,8 @@ test('a settings save updates the composer entry without a remount', async () =>
   }
 });
 
-test('a locale write that fails after unmount does not retry', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a locale write that fails after unmount does not retry', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let rejectWrite;
@@ -362,16 +369,17 @@ test('a locale write that fails after unmount does not retry', async (t) => {
     b.runtime.dispose();
     rejectWrite(new Error('write failed after unmount'));
     await flushSettings();
-    t.mock.timers.tick(650);
+    vi.advanceTimersByTime(650);
     await flushSettings();
     assert.equal(posts.length, 1, 'an unmounted consumer must not retry the failed write');
   } finally {
+    vi.useRealTimers();
     b.runtime.dispose();
   }
 });
 
-test('a failed settings read retries and recovers while mounted', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a failed settings read retries and recovers while mounted', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const b = boot({ locale: 'en' });
   let gets = 0;
   globalThis.fetch = async (url, options = {}) => {
@@ -390,17 +398,18 @@ test('a failed settings read retries and recovers while mounted', async (t) => {
     });
     await settle(b.runtime, element.type, element.props);
     assert.equal(gets, 1, 'the first read fails');
-    t.mock.timers.tick(320);
+    vi.advanceTimersByTime(320);
     const tree = await settle(b.runtime, element.type, element.props);
     assert.equal(gets, 2, 'the bounded retry reads again');
     assert.match(textOf(expand(tree)), /Settings · Auto/, 'the recovered settings drive the entry');
   } finally {
+    vi.useRealTimers();
     b.runtime.dispose();
   }
 });
 
-test('a failed locale write retries and records the interface locale', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a failed locale write retries and records the interface locale', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let failures = 1;
@@ -422,17 +431,18 @@ test('a failed locale write retries and records the interface locale', async (t)
     await settle(b.runtime, element.type, element.props);
     assert.ok(posts.length >= 1, 'the first locale write is attempted');
     assert.equal(posts[0].locale, 'en');
-    t.mock.timers.tick(620);
+    vi.advanceTimersByTime(620);
     await settle(b.runtime, element.type, element.props);
     assert.ok(posts.length >= 2, 'the failed locale write is retried');
     assert.equal(posts[posts.length - 1].locale, 'en', 'the retry still records the interface locale');
   } finally {
+    vi.useRealTimers();
     b.runtime.dispose();
   }
 });
 
-test('a stale locale retry does not overwrite a newer locale', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a stale locale retry does not overwrite a newer locale', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let fail = true;
@@ -452,11 +462,12 @@ test('a stale locale retry does not overwrite a newer locale', async (t) => {
     b.setLocale('zh');
     await settle(b.runtime, element.type, element.props);
     fail = false;
-    t.mock.timers.tick(650);
+    vi.advanceTimersByTime(650);
     await settle(b.runtime, element.type, element.props);
     const last = posts[posts.length - 1];
     assert.equal(last.locale, 'zh', 'the stale en retry must not win after the locale switch');
   } finally {
+    vi.useRealTimers();
     b.runtime.dispose();
   }
 });
@@ -594,8 +605,8 @@ test('clearing the session cwd clears the settings workspace', async () => {
   }
 });
 
-test('a failed locale write is visible until a retry records it', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a failed locale write is visible until a retry records it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const b = boot({ locale: 'en' });
   const posts = [];
   let fail = true;
@@ -630,7 +641,7 @@ test('a failed locale write is visible until a retry records it', async (t) => {
     );
 
     fail = false;
-    t.mock.timers.tick(620);
+    vi.advanceTimersByTime(620);
     await flushSettings();
     [entryTree, tabTree] = await settleAll(b.runtime, entries);
     assert.ok(posts.length >= 2, 'the retry records the locale');
@@ -638,6 +649,7 @@ test('a failed locale write is visible until a retry records it', async (t) => {
     assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'the entry returns to the pace after the locale is recorded');
     assert.doesNotMatch(textOf(expand(tabTree)), /The interface language was not written/);
   } finally {
+    vi.useRealTimers();
     b.runtime.dispose();
   }
 });
@@ -695,8 +707,8 @@ test('the real DSH locale snapshot shape records en', async () => {
   }
 });
 
-test('a failed save still hands the pending locale off', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a failed save still hands the pending locale off', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const requests = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
@@ -712,7 +724,7 @@ test('a failed save still hands the pending locale off', async (t) => {
     await flushSettings();
     requests[1].resolve({ ok: false, status: 500, json: async () => ({ error: 'boom' }) });
     await save;
-    t.mock.timers.tick(650);
+    vi.advanceTimersByTime(650);
     await flushSettings();
     const localePosts = requests.filter((request) => request.method === 'POST'
       && request.body && request.body.settings && request.body.settings.locale === 'en');
@@ -724,6 +736,7 @@ test('a failed save still hands the pending locale off', async (t) => {
     }
     await flushSettings();
   } finally {
+    vi.useRealTimers();
     off();
     globalThis.fetch = previousFetch;
   }
@@ -1195,7 +1208,7 @@ test('SettingsEntry pace menu flips to right-aligned placement when opened near 
     const findToggle = (node) => {
       if (!node || typeof node !== 'object') return null;
       if (node.props && String(node.props.className || '').includes('bsim-pace-toggle')) return node;
-      for (const child of node.kids ?? []) {
+      for (const child of childrenOf(node)) {
         const hit = findToggle(child);
         if (hit) return hit;
       }
@@ -1204,7 +1217,7 @@ test('SettingsEntry pace menu flips to right-aligned placement when opened near 
     const findMenu = (node) => {
       if (!node || typeof node !== 'object') return null;
       if (node.props && String(node.props.className || '').includes('bsim-pace-menu')) return node;
-      for (const child of node.kids ?? []) {
+      for (const child of childrenOf(node)) {
         const hit = findMenu(child);
         if (hit) return hit;
       }
@@ -1213,15 +1226,12 @@ test('SettingsEntry pace menu flips to right-aligned placement when opened near 
 
     // Place container near right edge of 390px viewport (left: 253, right: 353 -> left+152=405 > 390)
     const tree0 = runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} });
-    const expandTree = (el) => {
-      if (!el || typeof el !== 'object') return el;
-      if (typeof el.type === 'function') return expandTree(el.type({ ...el.props, children: el.kids }));
-      return { ...el, kids: (el.kids ?? []).map(expandTree) };
-    };
+    const expandTree = expand;
     const root0 = expandTree(tree0);
     // Attach mocked getBoundingClientRect onto the ref captured on root span
-    assert.ok(root0.props.ref, 'SettingsEntry root must hold containerRef');
-    root0.props.ref.current = { getBoundingClientRect: () => ({ left: 253, right: 353, top: 700, bottom: 728, width: 100 }) };
+    const rootRef = root0.ref ?? root0.props?.ref;
+    assert.ok(rootRef, 'SettingsEntry root must hold containerRef');
+    rootRef.current = { getBoundingClientRect: () => ({ left: 253, right: 353, top: 700, bottom: 728, width: 100 }) };
     const toggle = findToggle(root0);
     assert.ok(toggle);
     toggle.props.onClick();
@@ -1232,7 +1242,7 @@ test('SettingsEntry pace menu flips to right-aligned placement when opened near 
     assert.match(String(menu.props.className), /\bbsim-pace-menu--end\b/, 'pace menu near right edge must flip to bsim-pace-menu--end');
 
     // Boundary: near left edge (left: 16, right: 116) stays default left-aligned without --end
-    root0.props.ref.current = { getBoundingClientRect: () => ({ left: 16, right: 116, top: 700, bottom: 728, width: 100 }) };
+    rootRef.current = { getBoundingClientRect: () => ({ left: 16, right: 116, top: 700, bottom: 728, width: 100 }) };
     findToggle(treeOpen).props.onClick(); // close
     let closedTree = expandTree(runtime.render(SettingsEntry, { t, session: { id: 's-edge', cwd: WORKSPACE }, open: () => {} }));
     findToggle(closedTree).props.onClick(); // re-open at left edge
@@ -1385,18 +1395,13 @@ test('pace slash command and SettingsEntry.choosePace send partial pace update b
         return null;
       }
       if (node.props && String(node.props.className || '').includes(cls)) return node;
-      for (const child of node.kids ?? []) {
+      for (const child of childrenOf(node)) {
         const hit = findByClass(child, cls);
         if (hit) return hit;
       }
       return null;
     };
-    const expandTree = (el) => {
-      if (!el || typeof el !== 'object') return el;
-      if (Array.isArray(el)) return el.map(expandTree);
-      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-      return { ...el, kids: (el.kids ?? []).map(expandTree) };
-    };
+    const expandTree = expand;
     const t = (key) => EN[key] ?? key;
     const useEntrySessions = (fn) => fn({ byId: { s2: { cwd: entryWs } } });
     const entryTree0 = expandTree(runtime.render(SettingsEntry, { t, sessionId: 's2', useSessions: useEntrySessions, open: () => {} }));
@@ -1408,7 +1413,7 @@ test('pace slash command and SettingsEntry.choosePace send partial pace update b
       if (!node || typeof node !== 'object') return out;
       if (Array.isArray(node)) { node.forEach((n) => collectButtons(n, out)); return out; }
       if (node.type === 'button') out.push(node);
-      (node.kids ?? []).forEach((k) => collectButtons(k, out));
+      childrenOf(node).forEach((k) => collectButtons(k, out));
       return out;
     };
     const menuButtons = collectButtons(menu);
@@ -1455,17 +1460,12 @@ test('BUG-550: settingsEntryLabel keeps persisted pace until POST succeeds and E
   };
   try {
     createClient(runtime.React, { Input: (p) => runtime.React.createElement('input', p) });
-    const expandTree = (el) => {
-      if (!el || typeof el !== 'object') return el;
-      if (Array.isArray(el)) return el.map(expandTree);
-      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-      return { ...el, kids: (el.kids ?? []).map(expandTree) };
-    };
+    const expandTree = expand;
     const findAllNodes = (node, pred, out = []) => {
       if (!node || typeof node !== 'object') return out;
       if (Array.isArray(node)) { node.forEach((n) => findAllNodes(n, pred, out)); return out; }
       if (pred(node)) out.push(node);
-      (node.kids ?? []).forEach((k) => findAllNodes(k, pred, out));
+      childrenOf(node).forEach((k) => findAllNodes(k, pred, out));
       return out;
     };
     const useSess = (fn) => fn({ byId: { s550: { cwd: '/tmp/ws-550' } } });
@@ -1506,12 +1506,7 @@ test('BUG-558: SettingsTab custom DshInput omits bsim-input double padding and s
   try {
     createClient(runtime.React, { Input: (p) => { inputPropsSeen.push(p); return runtime.React.createElement('span', { className: p.className }, runtime.React.createElement('input', { value: p.value })); } });
     const useSess = (fn) => fn({ byId: { s558: { cwd: '/tmp/ws-558' } } });
-    const expandTree = (el) => {
-      if (!el || typeof el !== 'object') return el;
-      if (Array.isArray(el)) return el.map(expandTree);
-      if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-      return { ...el, kids: (el.kids ?? []).map(expandTree) };
-    };
+    const expandTree = expand;
     await settle(runtime, SettingsTab, { t: (k) => k, sessionId: 's558', useSessions: useSess });
     await flushSettings();
     expandTree(await settle(runtime, SettingsTab, { t: (k) => k, sessionId: 's558', useSessions: useSess }));
@@ -1544,17 +1539,12 @@ test('BUG-571: SettingsTab rolls back failed POST selection and renders error ba
     if (failGet) return { ok: false, status: 500, json: async () => ({ error: 'read err' }) };
     return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'auto' }) }) };
   };
-  const expandTree = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (Array.isArray(el)) return el.map(expandTree);
-    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-    return { ...el, kids: (el.kids ?? []).map(expandTree) };
-  };
+  const expandTree = expand;
   const findAllNodes = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAllNodes(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAllNodes(k, pred, out));
+    childrenOf(node).forEach((k) => findAllNodes(k, pred, out));
     return out;
   };
   const tEn = (k) => EN[k] ?? k;
@@ -1616,17 +1606,12 @@ test('empty custom pace rolls the checked radio back to the persisted value', as
     }
     return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast' }) }) };
   };
-  const expandTree = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (Array.isArray(el)) return el.map(expandTree);
-    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-    return { ...el, kids: (el.kids ?? []).map(expandTree) };
-  };
+  const expandTree = expand;
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   const tEn = (k) => EN[k] ?? k;
@@ -1673,17 +1658,12 @@ test("BUG-584: a stale tab save cannot revert another tab's persisted field", as
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
-  const expandTree = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (Array.isArray(el)) return el.map(expandTree);
-    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-    return { ...el, kids: (el.kids ?? []).map(expandTree) };
-  };
+  const expandTree = expand;
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   const tEn = (k) => EN[k] ?? k;
@@ -1718,7 +1698,7 @@ test("BUG-584: a stale tab save cannot revert another tab's persisted field", as
 
 test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch cross-tab retry, overlapping writeChain rollback, hydrated choosePace, and cross-tab listeners', async () => {
   const { readRunSettingsResult, writeRunSettings } = await import('../../packages/bizsim-pack/src/lib/run-settings.mjs');
-  const { updateSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+  const { updateSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts');
   resetSettings();
   const origFetch = globalThis.fetch;
   const origWindow = globalThis.window;
@@ -1726,17 +1706,12 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-580-584-edge-'));
   writeRunSettings(ws, { pace: 'custom', pace_text: '3 days', evidence: 'auto', output: 'auto', locale: 'zh' });
 
-  const expandTree = (el) => {
-    if (!el || typeof el !== 'object') return el;
-    if (Array.isArray(el)) return el.map(expandTree);
-    if (typeof el.type === 'function') return expandTree(el.type(el.kids?.length ? { ...el.props, children: el.kids } : el.props));
-    return { ...el, kids: (el.kids ?? []).map(expandTree) };
-  };
+  const expandTree = expand;
   const findAll = (node, pred, out = []) => {
     if (!node || typeof node !== 'object') return out;
     if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
     if (pred(node)) out.push(node);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    childrenOf(node).forEach((k) => findAll(k, pred, out));
     return out;
   };
   const tEn = (k) => EN[k] ?? k;
@@ -1844,7 +1819,7 @@ test('BUG-580/584 boundaries: whitespace/event.target blur rollback, failedPatch
 
     // Subsequent updateSettings clears saveError & failedPatch
     let snapshot;
-    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/settings.mjs');
+    const { subscribeSettings } = await import('../../packages/bizsim-pack/src/client/contract/settings.ts');
     const unsub = subscribeSettings(ws, (next) => { snapshot = next; });
     assert.ok(snapshot.saveError && snapshot.failedPatch);
     updateSettings(ws, { ...snapshot.persisted });
@@ -2001,8 +1976,8 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
       sidebarRight: { openTab: () => {} },
       get: () => undefined,
     };
-    const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
-    apply(ctx);
+    const { apply: applyReg } = await import('../../packages/bizsim-pack/src/client/registration.tsx');
+    applyReg(ctx);
     // Live locale change syncs headlessly without SettingsEntry mounted
     localeListeners.slice().forEach((fn) => fn());
     await flushSettings();

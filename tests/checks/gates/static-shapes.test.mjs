@@ -79,7 +79,7 @@ test('the product file list excludes the client half from the coverage floor', (
 
 test('the shape gate checks the client modules but not the generated bundle', () => {
   const files = checkedFiles(ROOT);
-  assert.ok(files.includes('packages/bizsim-pack/src/client/index.mjs'), 'the module graph is shipped source');
+  assert.ok(files.includes('packages/bizsim-pack/src/client/index.ts'), 'the module graph is shipped source');
   assert.equal(files.includes('packages/bizsim-pack/client/client.js'), false, 'the bundle is an artifact');
   assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'no bundle under src/client');
 });
@@ -116,9 +116,9 @@ test('strictFiles check catches unguarded nullable dereferences and fails on mis
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.mjs'));
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.mjs'));
   for (const required of [
-    'packages/bizsim-pack/src/client/surfaces/settings.mjs',
-    'packages/bizsim-pack/src/client/surfaces/process.mjs',
-    'packages/bizsim-pack/src/client/surfaces/actions.mjs',
+    'packages/bizsim-pack/src/client/settings/settings.tsx',
+    'packages/bizsim-pack/src/client/process/process.tsx',
+    'packages/bizsim-pack/src/client/contract/actions.ts',
     'packages/bizsim-pack/src/lib/digest.mjs',
     'packages/bizsim-pack/src/lib/manual.mjs',
     'packages/bizsim-pack/src/lib/ledger.mjs',

@@ -49,8 +49,8 @@ stay in English. This page is the one owner of that boundary.
 
 ## Adding a string
 
-1. Add the key to `packages/bizsim-pack/src/client/dictionaries-zh.mjs` and
-   `packages/bizsim-pack/src/client/dictionaries-en.mjs` in the same edit; both
+1. Add the key to `packages/bizsim-pack/src/client/contract/dictionaries-zh.ts` and
+   `packages/bizsim-pack/src/client/contract/dictionaries-en.ts` in the same edit; both
    values are real copy, never a key echo.
 2. Read it with `tr(t, 'key')` (or `t('key')`); never write the text directly in
    a component.

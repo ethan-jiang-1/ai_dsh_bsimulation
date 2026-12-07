@@ -1,14 +1,15 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settleAll } from '../helpers/client-hooks.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { TOKENS } from '../../packages/bizsim-pack/src/client/style.mjs';
-import { getCachedProjection, resetStore, subscribe, useCases, usePassiveProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
+import { childrenOf, hooksRuntime, settleAll } from '../helpers/client-hooks.mjs';
+import { apply } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { TOKENS } from '../../packages/bizsim-pack/src/client/contract/style.ts';
+import { getCachedProjection, resetStore, subscribe, useCases, usePassiveProjection } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { SessionHeaderChip } from '../../packages/bizsim-pack/src/client/ambient/ambient.tsx';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../helpers/paths.mjs';
@@ -105,7 +106,7 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   const cockpitChip = chips.find((entry) => entry.key === 'dsh-bizsim-pack');
   const node = cockpitChip.component();
   assert.equal(textOf(node), 'BizSim');
-  const mark = node.kids[0];
+  const mark = childrenOf(node)[0];
   assert.equal(mark.props.size, 16, 'the chip mark must be 16px');
   assert.equal(typeof mark.type, 'function');
   const panellist = registrations.find((entry) => entry.name === 'sidebar.panellist' && entry.id === 'dsh-bizsim-cases');
@@ -198,10 +199,10 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
     };
   };
   try {
-    const mod = createClient(runtime.React, {
+    setDshPrimitives({
       Tag: (p) => ({ type: 'dsh-tag', props: p }),
     });
-    mod.apply({
+    apply({
       effect: (fn) => fn(),
       get: () => undefined,
       locale: {
@@ -244,9 +245,10 @@ test('SessionRowMark re-renders reactively when passive cache populates after mo
     assert.ok(updatedHover && String(updatedHover.props?.className || '').includes('bsim-row-hover'), 'SessionRowHover renders without tree remount');
     assert.doesNotMatch(textOf(updatedHover), /case-reactive/, 'SessionRowHover must not leak raw case slug in visible text');
     assert.match(textOf(updatedHover), /Framing pending/);
-    const hoverTitleNode = (updatedHover.kids || updatedHover.children || updatedHover.props?.children || [])[0];
+    const hoverTitleNode = childrenOf(updatedHover)[0];
     assert.equal(hoverTitleNode?.props?.title, 'case-reactive', 'raw case slug stays on title tooltip');
   } finally {
+    setDshPrimitives(null);
     globalThis.fetch = prevFetch;
     runtime.dispose();
     resetStore();
@@ -320,7 +322,7 @@ test('BUG-568: cases briefMetaOf and ambient callSummaryTag suppress recommendat
       }),
     });
     try {
-      createClient(runtime.React, null);
+      setDshPrimitives(null);
       const t = (k) => ({ 'recommendation.go': 'Go', 'readiness.not_ready': 'Not ready' }[k] ?? k);
       const [chipTree] = await settleAll(runtime, [{ Component: SessionHeaderChip, props: { t, sessionId: 's568', cwd: ws } }]);
       assert.doesNotMatch(textOf(chipTree), /\bGo\b/, 'SessionHeaderChip must not show Go when readiness is not_ready');
@@ -379,7 +381,7 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
   };
   let notifications = 0;
   try {
-    createClient(runtime.React, null);
+    setDshPrimitives(null);
     const PassiveWatcher = ({ sid }) => { usePassiveProjection(sid); notifications += 1; return null; };
     const workspaces = { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }), subscribe: () => () => {} } };
     const CasesHarness = ({ refresh }) => { useCases(workspaces, refresh, 's-upd'); return null; };
@@ -411,7 +413,7 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
 
 // BUG-628 regression
 test('SURFACE_CSS aligns QuickstartDock and CaseProgressDock with DSH 0.2.2 --dsh-composer-side-clearance', async () => {
-  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/shell.mjs');
+  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/contract/shell.tsx');
   assert.match(
     SURFACE_CSS,
     /\.bsim-intake-strip\s*\{[^}]*padding:\s*0\s+var\(--dsh-composer-side-clearance/,

@@ -57,6 +57,7 @@ function runTsc(root, tsc, files, { types = ['node'], strictNullChecks = false }
     '--noUnusedLocals',
     '--noUnusedParameters',
     '--skipLibCheck',
+    '--allowImportingTsExtensions',
     '--module', 'nodenext',
     '--moduleResolution', 'nodenext',
     '--target', 'es2022',

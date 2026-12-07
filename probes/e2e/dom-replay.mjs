@@ -17,10 +17,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { decisionDocument as studioDecisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
-import { CockpitShell, SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
 import { writeProbeReport } from './report.mjs';
@@ -71,13 +67,65 @@ function clientModule(React) {
   const source = CLIENT_SOURCE;
   let factory = null;
   const window = { __ModuleLoader__: { load: ({ factory: loaded }) => { factory = loaded; } } };
+  const jsxRuntime = createRequire(path.join(ROOT, 'package.json'))('react/jsx-runtime');
   const require = (id) => {
     if (id === 'react') return React;
+    if (id === 'react/jsx-runtime') return jsxRuntime;
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return {};
     throw new Error(`unexpected client require: ${id}`);
   };
   new Function('window', 'document', 'require', source)(window, {}, require);
   if (!factory) throw new Error('client factory was not registered');
   return factory(require);
+}
+
+function clientFactoryScript(primitivesExpr = '{}') {
+  return [
+    'var jsxRuntime = (function () {',
+    '  function jsx(type, props, key) {',
+    '    var next = key === undefined ? props : Object.assign({}, props, { key: key });',
+    '    return React.createElement(type, next);',
+    '  }',
+    '  return { Fragment: React.Fragment, jsx: jsx, jsxs: jsx };',
+    '})();',
+    'var client = window.__MODULE__.factory(function (id) {',
+    "  if (id === 'react') return React;",
+    "  if (id === 'react/jsx-runtime') return jsxRuntime;",
+    `  if (id === '@deepseek-ai/dsh-client-ui-primitives') return ${primitivesExpr};`,
+    "  throw new Error('unexpected require: ' + id);",
+    '});',
+  ].join('\n  ');
+}
+
+async function loadClientSsrModules() {
+  const rootReq = createRequire(path.join(ROOT, 'package.json'));
+  const viteEntry = createRequire(rootReq.resolve('vitest/package.json')).resolve('vite');
+  const { createServer } = await import(pathToFileURL(viteEntry).href);
+  const vite = await createServer({
+    configFile: false,
+    root: ROOT,
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+    esbuild: { jsx: 'automatic' },
+  });
+  try {
+    const [briefMod, studioMod, shellMod, docActionsMod] = await Promise.all([
+      vite.ssrLoadModule('/packages/bizsim-pack/src/client/decision/brief.tsx'),
+      vite.ssrLoadModule('/packages/bizsim-pack/src/client/decision/decision-studio.tsx'),
+      vite.ssrLoadModule('/packages/bizsim-pack/src/client/contract/shell.tsx'),
+      vite.ssrLoadModule('/packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx'),
+    ]);
+    return {
+      briefDocument: briefMod.briefDocument,
+      studioDecisionDocument: studioMod.decisionDocument,
+      CockpitShell: shellMod.CockpitShell,
+      SURFACE_CSS: shellMod.SURFACE_CSS,
+      CaseDocActions: docActionsMod.CaseDocActions,
+    };
+  } finally {
+    await vite.close();
+  }
 }
 
 /**
@@ -419,10 +467,7 @@ async function settingsReplay({ css, expected, renderView }) {
     sidebarRight: { openTab: function () {} },
     workspaces: {},
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript()}
   client.apply(ctx);
   if (!entry) {
     document.body.setAttribute('data-probe', 'settings-entry-missing');
@@ -495,7 +540,17 @@ async function settingsReplay({ css, expected, renderView }) {
  * horizontal overflow on `.bsim-studio` / `.bsim-sens-row` and no fabricated
  * SVG tornado bar for multi-number prose).
  */
-async function studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) {
+async function studioNarrowReplay({
+  css,
+  renderToStaticMarkup,
+  React,
+  t,
+  projection,
+  renderView,
+  studioDecisionDocument,
+  CockpitShell,
+  CaseDocActions,
+}) {
   const proseBrief = {
     ...projection.brief,
     change: [
@@ -538,16 +593,15 @@ async function studioNarrowReplay({ css, renderToStaticMarkup, React, t, project
     criteria: [],
     errors: [],
   };
-  const node = studioDecisionDocument({
+  const node = React.createElement(studioDecisionDocument, {
     t,
     p: { ...projection, brief: proseBrief },
     studio,
     cwd: '/fixture/case-fixture',
     locale: active,
   });
-  const surface = CockpitShell({ kind: 'decision', wide: true, children: node });
+  const surface = React.createElement(CockpitShell, { kind: 'decision' }, node);
   const markup = renderToStaticMarkup(surface);
-  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
   const docActionsMarkup = renderToStaticMarkup(
     React.createElement(CaseDocActions, {
       t,
@@ -981,10 +1035,7 @@ async function composerNarrow390Replay({ css, renderView }) {
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript()}
   client.apply(ctx);
   var useSessions = function (select) { return select({ byId: { 's-390': blankSessionObj, 's-chat-390': chatSessionObj, 's-active-390': activeSessionObj } }); };
   var missingSlots = [];
@@ -1363,11 +1414,7 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ run: null, errors: [], missing: [] }); } });
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return hostPrimitives;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript('hostPrimitives')}
   client.apply(ctx);
   var useSessions = function (select) { return select(sessionsSnap); };
   if (!hubComp || !casesComp) {
@@ -1638,10 +1685,7 @@ html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript()}
   client.apply(ctx);
   var t = function (key, fallback) {
     var table = dictionaries && dictionaries.${active} || {};
@@ -1809,10 +1853,7 @@ html, body { margin: 0; padding: 0; width: 390px; }
     }
     return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript()}
   client.apply(ctx);
   ReactDOM.createRoot(document.getElementById('slot-doc-actions-390')).render(React.createElement(docActionsComp, {
     absolutePath: '/fixture/ws/runs/case-390/deliverables/FINAL.md',
@@ -1908,10 +1949,10 @@ html, body { margin: 0; padding: 0; width: 390px; }
  * opens left-edge header chip and right-edge doc/settings popovers at 390x820 and
  * verifies error alert visibility, interactive nesting freedom, and dark+coarse media matching.
  */
-async function anchoredPanelsStressReplay({ renderView }) {
+async function anchoredPanelsStressReplay({ surfaceCss, renderView }) {
   const darkThemeCss = themeCss(true);
   const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
-  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${String(SURFACE_CSS)}${darkThemeCss}
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${String(surfaceCss)}${darkThemeCss}
 .edge-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px; box-sizing: border-box; width: 100%; }
 </style></head><body>
 <div class="edge-bar">
@@ -1990,10 +2031,7 @@ async function anchoredPanelsStressReplay({ renderView }) {
       },
     });
   };
-  var client = window.__MODULE__.factory(function (id) {
-    if (id === 'react') return React;
-    throw new Error('unexpected require: ' + id);
-  });
+  ${clientFactoryScript()}
   client.apply(ctx);
   if (slots['bizsim-status']) ReactDOM.createRoot(document.getElementById('ap-header')).render(React.createElement(slots['bizsim-status'], { session: activeSessionObj, sessionId: 's-ap', cwd: '/fixture/ws/runs/case-ap', useSessions: useSessions }));
   if (slots['bizsim-settings-entry']) ReactDOM.createRoot(document.getElementById('ap-left')).render(React.createElement(slots['bizsim-settings-entry'], { session: chatSessionObj, sessionId: 's-ap-chat', cwd: '/fixture/ws', useSessions: useSessions }));
@@ -2125,9 +2163,15 @@ async function run() {
     ask: null,
     legacy: false,
   };
-  setReact(React);
-  const document = decisionDocument({ t, p: projection, cwd: '/fixture/case-fixture', locale: active });
-  const surface = CockpitShell({ kind: 'decision', children: document });
+  const {
+    briefDocument,
+    studioDecisionDocument,
+    CockpitShell,
+    SURFACE_CSS,
+    CaseDocActions,
+  } = await loadClientSsrModules();
+  const document = React.createElement(briefDocument, { t, p: projection, cwd: '/fixture/case-fixture', locale: active });
+  const surface = React.createElement(CockpitShell, { kind: 'decision' }, document);
   const css = String(SURFACE_CSS) + THEME;
   const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head><body>${renderToStaticMarkup(surface)}</body></html>`;
   const dir = path.dirname(out);
@@ -2143,12 +2187,22 @@ async function run() {
   const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix, casesMobileError, docActionsCompact390, anchoredPanels } = await withChromeSession(async ({ renderView }) => ({
     docView: want('doc') ? await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 }) : null,
     settings: want('settings') ? await settingsReplay({ css, expected, renderView }) : null,
-    studioNarrow: want('studioNarrow') ? await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) : null,
+    studioNarrow: want('studioNarrow') ? await studioNarrowReplay({
+      css,
+      renderToStaticMarkup,
+      React,
+      t,
+      projection,
+      renderView,
+      studioDecisionDocument,
+      CockpitShell,
+      CaseDocActions,
+    }) : null,
     composerNarrow390: want('composerNarrow390') ? await composerNarrow390Replay({ css, renderView }) : null,
     surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
     casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
     docActionsCompact390: want('docActionsCompact390') ? await docActionsCompact390Replay({ css, renderView }) : null,
-    anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ css, renderView }) : null,
+    anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ surfaceCss: SURFACE_CSS, renderView }) : null,
   }));
 
   let checks = null;

@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { assignLane, isSuiteFile } from '../test/lanes.mjs';
+import { assignLane, isSuiteFile, isVitestSuite } from '../test/lanes.mjs';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -219,11 +219,9 @@ export const MUTANTS = [
   {
     id: 'M20',
     name: 'useProcess sequence guard removed',
-    file: 'packages/bizsim-pack/src/client/store.mjs',
-    from: `              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
-              setView({ loading: false, data: data, error: null });`,
-    to: `              if (!alive) return;
-              setView({ loading: false, data: data, error: null });`,
+    file: 'packages/bizsim-pack/src/client/contract/store.ts',
+    from: `          if (!alive || !isCurrent(seq, storeGeneration, token)) return\n          setView({ loading: false, data, error: null })`,
+    to: `          if (!alive) return\n          setView({ loading: false, data, error: null })`,
     suite: 'tests/contracts/cockpit-async-interleaving.spec.mjs',
   },
   {
@@ -357,9 +355,9 @@ export const MUTANTS = [
   {
     id: 'M35',
     name: 'corrupt case row Open button remains enabled in CaseCard',
-    file: 'packages/bizsim-pack/src/client/surfaces/case-card.mjs',
-    from: `type: 'button', disabled: true, variant: 'ghost',`,
-    to: `type: 'button', disabled: false, variant: 'ghost',`,
+    file: 'packages/bizsim-pack/src/client/cases/case-card.tsx',
+    from: `<DshButton type="button" disabled variant="ghost" size="sm" className="bsim-ml-auto">`,
+    to: `<DshButton type="button" disabled={false} variant="ghost" size="sm" className="bsim-ml-auto">`,
     suite: 'tests/lib/cockpit/reachability.spec.mjs',
   },
   {
@@ -421,31 +419,31 @@ export const MUTANTS = [
   {
     id: 'M43',
     name: 'charts parseEffect concatenates unrelated digits in prose',
-    file: 'packages/bizsim-pack/src/client/surfaces/charts.mjs',
-    from: `  var match = normalized.match(/^([+\\-\\u00b1]?)\\s*(?:[$€£¥]|EUR|USD|CNY|RMB)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:(k|m|b|\\u4e07|\\u4ebf)(?=$|[\\s/$€£¥%\\u5143\\u4eba])(?:\\u5143|\\u4eba\\u6c11\\u5e01)?\\s*)?(?:(?:%|pp|bp|x|×|EUR|USD|CNY|RMB|\\u4eba\\u6c11\\u5e01|\\u5143)\\s*)?(?:(?:\\/|\\u6bcf)?\\s*(?:months?|mo|days?|yrs?|years?|\\u4e2a?\\u6708|\\u5e74|\\u5929|\\u65e5))?$/i);
-  if (!match) return null;
-  var sign = match[1] === '-' ? '-' : '';
-  var mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] || 1) : 1;
-  var num = Number(sign + match[2]) * mult;`,
-    to: `  var digits = normalized.replace(/[^0-9.+-]/g, '');
-  if (!digits) return null;
-  var num = Number(digits);`,
+    file: 'packages/bizsim-pack/src/client/decision/charts.tsx',
+    from: `  const match = normalized.match(EFFECT_PATTERN)
+  if (!match) return null
+  const sign = match[1] === '-' ? '-' : ''
+  const mult = match[3] ? (EFFECT_MULTIPLIERS[match[3].toLowerCase()] ?? 1) : 1
+  const num = Number(\`\${sign}\${match[2] ?? ''}\`) * mult`,
+    to: `  const digits = normalized.replace(/[^0-9.+-]/g, '')
+  if (!digits) return null
+  const num = Number(digits)`,
     suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
   },
   {
     id: 'M44',
     name: 'studio-styles reintroduces nowrap overflow on sensitivity value',
-    file: 'packages/bizsim-pack/src/client/studio-styles.mjs',
-    from: `  '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }',`,
-    to: `  '.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }',`,
+    file: 'packages/bizsim-pack/src/client/contract/studio.css',
+    from: `.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }`,
+    to: `.bsim-sens-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }`,
     suite: 'tests/contracts/cockpit-charts-whatif.spec.mjs',
   },
   {
     id: 'M45',
     name: 'client registration leaks injected styles on HMR dispose',
-    file: 'packages/bizsim-pack/src/client/registration.mjs',
-    from: `          if (typeof disposeStyles === 'function') disposeStyles();`,
-    to: `          /* leaked style on dispose */`,
+    file: 'packages/bizsim-pack/src/client/registration.tsx',
+    from: `      if (typeof disposeStyles === 'function') disposeStyles()`,
+    to: `      /* leaked style on dispose */`,
     suite: 'tests/contracts/dsh-plugin-lifecycle.spec.mjs',
   },
   {
@@ -537,25 +535,25 @@ export const MUTANTS = [
   {
     id: 'M56',
     name: 'intake-actions insertReferenceIntoComposer omits captureInsertion TokenSpan',
-    file: 'packages/bizsim-pack/src/client/surfaces/intake-actions.mjs',
-    from: `      var span = inputActions.captureInsertion();\n      if (span && inputActions.insertText(refLine, span) !== false) return true;`,
-    to: `      if (inputActions.insertText(refLine) !== false) return true;`,
+    file: 'packages/bizsim-pack/src/client/contract/intake-actions.tsx',
+    from: `      const span = inputActions.captureInsertion()\n      if (span && inputActions.insertText(refLine, span) !== false) return true`,
+    to: `      if (inputActions.insertText(refLine) !== false) return true`,
     suite: 'tests/contracts/cockpit-intake-concierge.spec.mjs',
   },
   {
     id: 'M57',
     name: 'decision-studio WhatIfLab skips overrides reset when switching runPath',
-    file: 'packages/bizsim-pack/src/client/surfaces/decision-studio.mjs',
-    from: `      if (runPathRef.current !== props.runPath) {\n        runPathRef.current = props.runPath;\n        setOverrides({});\n      }`,
-    to: `      if (runPathRef.current !== props.runPath) {\n        runPathRef.current = props.runPath;\n      }`,
+    file: 'packages/bizsim-pack/src/client/decision/decision-studio.tsx',
+    from: `    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n      setOverrides({})\n    }`,
+    to: `    if (runPathRef.current !== props.runPath) {\n      runPathRef.current = props.runPath\n    }`,
     suite: 'tests/contracts/cockpit-studio.spec.mjs',
   },
   {
     id: 'M58',
     name: 'tool-views openExpertArtifact drops runPath prefix on openFile fallback',
-    file: 'packages/bizsim-pack/src/client/surfaces/tool-views.mjs',
-    from: `  props.openFile(runPath ? runPath + '/' + artifactRel : artifactRel);`,
-    to: `  props.openFile(artifactRel);`,
+    file: 'packages/bizsim-pack/src/client/expert/tool-views.tsx',
+    from: `  props.openFile(runPath ? \`\${runPath}/\${artifactRel}\` : artifactRel)`,
+    to: `  props.openFile(artifactRel)`,
     suite: 'tests/contracts/cockpit-expert-onboarding.spec.mjs',
   },
   {
@@ -569,7 +567,7 @@ export const MUTANTS = [
   {
     id: 'M60',
     name: 'view-model sessionCapabilities drops resumable HITL handoff on readonly_resumable_hitl',
-    file: 'packages/bizsim-pack/src/client/view-model.mjs',
+    file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
     from: `  readonly_resumable_hitl: Object.freeze({\n    mode: 'readonly_resumable_hitl',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: true,`,
     to: `  readonly_resumable_hitl: Object.freeze({\n    mode: 'readonly_resumable_hitl',\n    readonly: true,\n    lockComposer: true,\n    canDraft: false,\n    canResumePendingHitl: false,`,
     suite: 'tests/contracts/cockpit-view-model.spec.mjs',
@@ -577,9 +575,9 @@ export const MUTANTS = [
   {
     id: 'M61',
     name: 'view-model deriveCaseViewModel leaks recommendation on not_ready and legacy runs',
-    file: 'packages/bizsim-pack/src/client/view-model.mjs',
-    from: `  var canShowRecommendation = Boolean(\n    proj && !proj.legacy && (hasReadiness\n      ? (readinessState === 'ready' || readinessState === 'ready_with_gaps')\n      : Boolean(opts.allowImplicitReadiness)),\n  );`,
-    to: `  var canShowRecommendation = Boolean(proj);`,
+    file: 'packages/bizsim-pack/src/client/contract/view-model.ts',
+    from: `  const canShowRecommendation = Boolean(\n    proj && !proj.legacy && (hasReadiness\n      ? (readinessState === 'ready' || readinessState === 'ready_with_gaps')\n      : Boolean(opts.allowImplicitReadiness)),\n  )`,
+    to: `  const canShowRecommendation = Boolean(proj)`,
     suite: 'tests/contracts/cockpit-view-model.spec.mjs',
   },
 ];
@@ -593,7 +591,21 @@ function cleanTree() {
   return status.status === 0 && status.stdout.trim() === '';
 }
 
+function resolveVitestBin() {
+  return process.platform === 'win32'
+    ? path.join(ROOT, 'node_modules', '.bin', 'vitest.cmd')
+    : path.join(ROOT, 'node_modules', '.bin', 'vitest');
+}
+
 function runSuite(suite) {
+  if (isVitestSuite(ROOT, suite)) {
+    const result = spawnSync(
+      resolveVitestBin(),
+      ['run', '--config', path.join(ROOT, 'vitest.config.ts'), '--project', 'client', suite],
+      { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' },
+    );
+    return result.status === 0;
+  }
   const result = spawnSync(process.execPath, ['--test', suite], { cwd: ROOT, encoding: 'utf8' });
   return result.status === 0;
 }

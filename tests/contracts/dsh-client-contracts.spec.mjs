@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { ROOT } from '../helpers/paths.mjs';
+import { dshIcon, setDshPrimitives, setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(path.join(ROOT, 'package.json'));
 const ts = require('typescript');
 
@@ -17,13 +17,19 @@ function readRequired(relPath) {
   return { full, text: fs.readFileSync(full, 'utf8') };
 }
 
-function walkMjs(dir, out = []) {
+function walkClientCode(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walkMjs(full, out);
-    else if (entry.name.endsWith('.mjs')) out.push(full);
+    if (entry.isDirectory()) walkClientCode(full, out);
+    else if (/\.(ts|tsx|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) out.push(full);
   }
   return out.sort();
+}
+
+function scriptKindFor(fileLabel) {
+  if (fileLabel.endsWith('.tsx')) return ts.ScriptKind.TSX;
+  if (fileLabel.endsWith('.ts')) return ts.ScriptKind.TS;
+  return ts.ScriptKind.JS;
 }
 
 /** Collect every exported value symbol name from a TS/TSX file (following local re-exports one hop). */
@@ -113,7 +119,7 @@ function collectTsTypeMembers(relPath, typeNames) {
  * 3) Direct method calls on named DSH service receivers (`layout`, `inputActions`, `sidebarRight`, `sidebarRightTabs`, `commandUi`, `uiWorkspace`)
  */
 function findClientBoundaryViolations(fileLabel, sourceText, { primitivesExports, serviceContracts }) {
-  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, scriptKindFor(fileLabel));
   const violations = [];
 
   function receiverServiceName(expr) {
@@ -235,7 +241,7 @@ const SERVICE_CONTRACTS = new Map([
 
 test('every dshIcon, PRIMITIVES property, and DSH client service call in src/client/ matches real vendor/dsh contracts', () => {
   assert.ok(PRIMITIVES_EXPORTS.size >= 40, `expected >= 40 real ui-primitives exports, got ${PRIMITIVES_EXPORTS.size}`);
-  const files = walkMjs(CLIENT_SRC_DIR);
+  const files = walkClientCode(CLIENT_SRC_DIR);
   assert.ok(files.length >= 20, `expected >= 20 client source modules, got ${files.length}`);
 
   const allViolations = [];
@@ -304,25 +310,34 @@ test('host Config schema accepts real DSH credentials and defaultWorkspace confi
 
 let cachedBridgeConfig = null;
 let cachedBridgeProgram = null;
+let cachedBaseHost = null;
+const cachedSourceFiles = new Map();
 function compileVirtualBridgeProbe(probeName, probeSource) {
   if (!cachedBridgeConfig) {
-    const cfgPath = path.join(ROOT, 'checks/types/tsconfig.client-bridge.json');
+    const cfgPath = path.join(ROOT, 'packages/bizsim-pack/tsconfig.client.json');
     const read = ts.readConfigFile(cfgPath, ts.sys.readFile);
-    assert.equal(read.error, undefined, 'tsconfig.client-bridge.json must load cleanly');
+    assert.equal(read.error, undefined, 'packages/bizsim-pack/tsconfig.client.json must load cleanly');
     cachedBridgeConfig = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(cfgPath));
   }
   const parsed = cachedBridgeConfig;
-  const virtualPath = path.join(ROOT, 'checks/types', probeName).replaceAll('\\', '/');
-  const baseHost = ts.createCompilerHost(parsed.options, true);
+  if (!cachedBaseHost) cachedBaseHost = ts.createCompilerHost(parsed.options, true);
+  const baseHost = cachedBaseHost;
+  const virtualPath = path.join(ROOT, 'packages/bizsim-pack/src/client/contract', probeName).replaceAll('\\', '/');
   const host = {
     ...baseHost,
     fileExists: (fileName) => fileName.replaceAll('\\', '/') === virtualPath || baseHost.fileExists(fileName),
     readFile: (fileName) => (fileName.replaceAll('\\', '/') === virtualPath ? probeSource : baseHost.readFile(fileName)),
     getSourceFile: (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
-      if (fileName.replaceAll('\\', '/') === virtualPath) {
+      const normalized = fileName.replaceAll('\\', '/');
+      if (normalized === virtualPath) {
         return ts.createSourceFile(fileName, probeSource, languageVersion, true, ts.ScriptKind.TS);
       }
-      return baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
+      if (!cachedSourceFiles.has(normalized)) {
+        const sf = baseHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
+        if (sf) cachedSourceFiles.set(normalized, sf);
+        return sf;
+      }
+      return cachedSourceFiles.get(normalized);
     },
   };
   const program = ts.createProgram([...parsed.fileNames, virtualPath], parsed.options, host, cachedBridgeProgram ?? undefined);
@@ -334,63 +349,71 @@ function compileVirtualBridgeProbe(probeName, probeSource) {
   }));
 }
 
-test('real vendor/dsh TS bridge compiles with zero errors and catches ToolResultNode, MarkdownLabels, PartialArguments, and conversation shape regressions', () => {
+test('real vendor/dsh TS contracts compile against client tsconfig and catch ToolResultNode, MarkdownLabels, PartialArguments, and conversation shape regressions', () => {
   const okDiags = compileVirtualBridgeProbe('__probe-ok.ts', `
-    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
-    export function verifyOk(b: BizSimDshClientBridge, sid: Parameters<BizSimDshClientBridge['composerBlocks']['set']>[0], ac: AbortSignal) {
-      const t: number | null = b.toolResultNode.callTime;
-      const desc: string | undefined = b.partialArguments.text('description');
-      const labels: BizSimDshClientBridge['markdownLabels'] = {
+    import type { StartedToolCall, ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client';
+    import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives';
+    import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client';
+    import type { WorkspaceFilesNamespace } from '../../../../../vendor/dsh/packages/api/workspace-files/lib/types/client/remote.d.ts';
+    export function verifyOk(
+      node: ToolResultNode,
+      call: StartedToolCall,
+      blocks: IConversation['blocks'],
+      conv: IConversation,
+      wf: WorkspaceFilesNamespace,
+      sid: Parameters<IConversation['blocks']['set']>[0],
+      ac: AbortSignal,
+    ) {
+      const t: number | null = node.callTime;
+      const desc: string | undefined = call.args.text('description');
+      const labels: MarkdownLabels = {
         code: { copyLabel: 'Copy', copiedLabel: 'Copied' },
         footnotes: 'Footnotes',
       };
-      b.conversation.blocks.set(sid, { reason: 'Read-only viewer' });
-      const stream = b.workspaceFiles.changes(sid as never, '/ws', ac);
-      return { t, desc, labels, stream };
+      blocks.set(sid, { reason: 'Read-only viewer' });
+      const stream = wf.changes(sid as never, '/ws', ac);
+      return { t, desc, labels, conv, stream };
     }
   `);
   assert.deepEqual(okDiags, [], `valid DSH TS bridge probe must have 0 diagnostics:\n${JSON.stringify(okDiags, null, 2)}`);
 
   const badCallTime = compileVirtualBridgeProbe('__probe-bad-calltime.ts', `
-    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
-    export function bad(node: BizSimDshClientBridge['toolResultNode']) {
+    import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client';
+    export function bad(node: ToolResultNode) {
       return node.call?.time;
     }
   `);
   assert.ok(badCallTime.some((d) => /time/.test(d.message)), `expected TS error on ToolResultNode.call.time, got ${JSON.stringify(badCallTime)}`);
 
   const badMdLabels = compileVirtualBridgeProbe('__probe-bad-mdlabels.ts', `
-    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
-    export const labels: BizSimDshClientBridge['markdownLabels'] = { code: 'Copy', footnotes: 'Footnotes' };
+    import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives';
+    export const labels: MarkdownLabels = { code: 'Copy', footnotes: 'Footnotes' };
   `);
   assert.ok(badMdLabels.some((d) => /code|string/i.test(d.message)), `expected TS error on string MarkdownLabels.code, got ${JSON.stringify(badMdLabels)}`);
 
   const badPartialArgs = compileVirtualBridgeProbe('__probe-bad-partialargs.ts', `
-    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
-    export function bad(call: BizSimDshClientBridge['startedToolCall']) {
+    import type { StartedToolCall } from '@deepseek-ai/dsh-client-ui-chat/client';
+    export function bad(call: StartedToolCall) {
       return call.args.description;
     }
   `);
   assert.ok(badPartialArgs.some((d) => /description/.test(d.message)), `expected TS error on raw PartialArguments property access, got ${JSON.stringify(badPartialArgs)}`);
 
   const badConv = compileVirtualBridgeProbe('__probe-bad-conv.ts', `
-    import type { BizSimDshClientBridge } from './dsh-client-bridge.d.ts';
-    export function bad(conv: BizSimDshClientBridge['conversation']) {
+    import type { IConversation } from '@deepseek-ai/dsh-client-ui-conversation/client';
+    export function bad(conv: IConversation) {
       return conv.nonexistent();
     }
   `);
   assert.ok(badConv.some((d) => /nonexistent/.test(d.message)), `expected TS error on missing IConversation method, got ${JSON.stringify(badConv)}`);
-});
+}, 90_000);
 
-test('client sources use MarkdownCodeLabels object and primary block.callTime, and strict primitives mode fails loud on unknown icons', async () => {
-  const primSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/dsh-primitives.mjs'), 'utf8');
-  assert.match(primSource, /var MD_LABELS = \{\s*code:\s*\{\s*copyLabel:/, 'MD_LABELS.code must be a MarkdownCodeLabels object');
-  const toolViewsSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/surfaces/tool-views.mjs'), 'utf8');
+test('client sources use MarkdownCodeLabels object and primary block.callTime, and strict primitives mode fails loud on unknown icons', () => {
+  const primSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/contract/dsh-primitives.tsx'), 'utf8');
+  assert.match(primSource, /const MD_LABELS = \{\s*code:\s*\{\s*copyLabel:/, 'MD_LABELS.code must be a MarkdownCodeLabels object');
+  const toolViewsSource = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/expert/tool-views.tsx'), 'utf8');
   assert.match(toolViewsSource, /typeof block\.callTime === 'number'/, 'ExpertToolCard elapsedLabel must read primary ToolResultNode.callTime');
 
-  const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
-  const { dshIcon, setDshPrimitives, setStrictPrimitivesCheck } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
-  setReact({ createElement: (type, props) => ({ type, props }) });
   setDshPrimitives({ Button: () => null, Tag: () => null, StateDot: () => null });
   try {
     setStrictPrimitivesCheck(false);
@@ -439,7 +462,7 @@ function collectDshSlotMap() {
 
 /** Check every `slots.register` and `slots.inject` call in a client module against DSH's merged `SlotMap`. */
 function findClientSlotViolations(fileLabel, sourceText, slotMap) {
-  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, scriptKindFor(fileLabel));
   const violations = [];
   const registered = [];
 
@@ -501,7 +524,7 @@ test('recursive vendor/dsh SlotMap walk validates every client slot registration
 
   const allViolations = [];
   const seenSlots = new Set();
-  for (const file of walkMjs(CLIENT_SRC_DIR)) {
+  for (const file of walkClientCode(CLIENT_SRC_DIR)) {
     const rel = path.relative(ROOT, file).replaceAll('\\', '/');
     const res = findClientSlotViolations(rel, fs.readFileSync(file, 'utf8'), slotMap);
     allViolations.push(...res.violations);

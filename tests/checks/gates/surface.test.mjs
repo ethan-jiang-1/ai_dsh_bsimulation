@@ -39,6 +39,7 @@ const GROUPS = `## Groups
 | Group | Face |
 |---|---|
 | \`checks/gates/\` | judge |
+| \`checks/verify/\` | judge |
 | \`checks/test/\` | 非面 |
 | \`probes/e2e/\` | show |
 | \`tools/dev/\` | operate |
@@ -61,6 +62,11 @@ const PRESET_MOUNT_PREFIX = 'probes/session/preset-mount-probe.mjs';
 const PRESET_MOUNT_TARGET = 'probes/e2e/dsh-page.mjs';
 const LEDGER_ROUTING_PREFIX = 'checks/gates/ledger-routing.mjs';
 const LEDGER_ROUTING_TARGET = 'checks/gates/rejected.mjs';
+const TSCONFIG_CLIENT_BRIDGE_PREFIX = 'checks/types/tsconfig.client-bridge.json';
+const CLIENT_BRIDGE_PREFIX = 'checks/types/dsh-client-bridge.d.ts';
+const TYPECHECK_TARGET = 'checks/verify/typecheck.mjs';
+const WHOLE_CLIENT_CFG_PREFIX = 'checks/test/whole-client.vitest.config.ts';
+const WHOLE_CLIENT_RUNNER_TARGET = 'checks/test/run-whole-client.mjs';
 const targetOf = (prefix) => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : RETIRED_TARGETS[prefix]
@@ -70,7 +76,11 @@ const targetOf = (prefix) => (prefix.endsWith('/')
         ? PRESET_MOUNT_TARGET
         : prefix === LEDGER_ROUTING_PREFIX
           ? LEDGER_ROUTING_TARGET
-          : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
+          : prefix === TSCONFIG_CLIENT_BRIDGE_PREFIX || prefix === CLIENT_BRIDGE_PREFIX
+            ? TYPECHECK_TARGET
+            : prefix === WHOLE_CLIENT_CFG_PREFIX
+              ? WHOLE_CLIENT_RUNNER_TARGET
+              : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
@@ -88,7 +98,11 @@ function validRoot({ withRenamed = false } = {}) {
       ? ' (replaced; run `pnpm test:page:dsh`)'
       : p === LEDGER_ROUTING_PREFIX
         ? ' (replaced; run `pnpm verify:fast`)'
-        : '');
+        : p === TSCONFIG_CLIENT_BRIDGE_PREFIX || p === CLIENT_BRIDGE_PREFIX
+          ? ' (replaced; run `pnpm typecheck`)'
+          : p === WHOLE_CLIENT_CFG_PREFIX
+            ? ' (replaced; run `pnpm test:client:whole`)'
+            : '');
   const rows = prefixes.map((p) => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n');
   write(root, 'docs/reference/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
   for (const prefix of prefixes) {
@@ -98,7 +112,7 @@ function validRoot({ withRenamed = false } = {}) {
   for (const [dir, face] of [['checks', 'judge'], ['probes', 'show'], ['tools', 'operate']]) {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`);
   }
-  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
+  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
     write(root, `${group}/entry.mjs`, '// entry\n');
   }
   // The renamed row's successor command: its entry statically imports the target.
@@ -106,6 +120,8 @@ function validRoot({ withRenamed = false } = {}) {
     'openspec:check': 'node checks/test/successor.mjs',
     'test:page:dsh': 'node probes/e2e/dsh-page.mjs',
     'verify:fast': 'node checks/gates/rejected.mjs',
+    typecheck: 'node checks/verify/typecheck.mjs',
+    'test:client:whole': 'node checks/test/run-whole-client.mjs',
     test: 'node checks/test/entry.mjs',
   } }, null, 2));
   write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.mjs';\n");
@@ -362,7 +378,7 @@ test('a missing Groups table is caught', () => {
 test('an empty Groups table is caught even when the roots have no groups', () => {
   const root = validRoot();
   editContract(root, GROUPS, '## Groups\n\n| Group | Face |\n|---|---|\n');
-  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
+  for (const group of ['checks/gates', 'checks/verify', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
     fs.rmSync(path.join(root, group), { recursive: true });
   }
   expectError(checkSurface(root), /Groups table is empty/, 'empty classification');

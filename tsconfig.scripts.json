@@ -9,10 +9,13 @@
     "rewriteRelativeImportExtensions": false,
     "allowJs": true,
     "checkJs": false,
+    "jsx": "react-jsx",
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "paths": {},
     "types": ["node"]
   },
   "include": [
+    "packages/bizsim-pack/css-modules.d.ts",
     "checks/**/*.ts",
     "tools/**/*.ts",
     "probes/**/*.ts",
@@ -22,9 +25,6 @@
   ],
   "exclude": [
     "checks/types/**",
-    "checks/test/whole-client.vitest.config.ts",
-    "tests/contracts/dsh-whole-client.vitest.ts",
-    "tests/contracts/dsh-slot-runtime.vitest.ts",
     "vitest.config.ts",
     "vendor/**"
   ]

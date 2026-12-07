@@ -1,10 +1,10 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+import { childrenOf, hooksRuntime, settle, settleAll, withInertHooks } from '../helpers/client-hooks.mjs';
 import {
   BUNDLE,
   CASE_ROWS,
@@ -22,12 +22,13 @@ import {
   loadBundle,
   mountTab,
 } from '../helpers/cockpit-client-fixture.mjs';
-import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
+import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { settingsCache, settingsEntry, loadSettings, saveSettings, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { askWithRecorded, openCockpitTab, relativeTime } from '../../packages/bizsim-pack/src/client/contract/format.ts';
+import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import {
   getViewSessionsMap,
   installReadOnlyViewerComposerLock,
@@ -37,18 +38,17 @@ import {
   resumePendingCaseInChat,
   retireWorkspaceViewers,
   syncRetiredSessions,
-} from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
-import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts';
+import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
-import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { Brief, DecisionView } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { ProcessTab } from '../../packages/bizsim-pack/src/client/process/process.tsx';
+import { SettingsTab } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';
+import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { groupCases } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
+import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { DecisionView } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
 
 test('the composer entry names the current pace in both locales', () => {
   const zh = boot('zh');
@@ -148,16 +148,14 @@ test('a viewer-opened run is marked current', async () => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(walk); return; }
       if (node.props && node.props.row && typeof node.props.open === 'function') cards.push(node);
-      const children = node.props && node.props.children;
-      const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
-      for (const kid of kids) walk(kid);
+      for (const kid of childrenOf(node)) walk(kid);
     };
     walk(tree);
     assert.equal(cards.length, 2, 'both runs render');
     const [first] = cards;
     assert.equal(first.props.row.path, '/ws/runs/case-a', 'the bound run sorts first');
     assert.equal(first.props.current, true, 'the viewer-opened run is current');
-    assert.match(flatText(first.type(first.props)), /cases\.current/, 'the card carries the current tag');
+    assert.match(flatText(withInertHooks(() => first.type(first.props))), /cases\.current/, 'the card carries the current tag');
     assert.equal(cards[1].props.current, false, 'the unrelated run is not current');
   } finally {
     globalThis.fetch = previousFetch;
@@ -236,9 +234,7 @@ test('clicking a case passes its run path and view mode to openCase', async () =
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) { node.forEach(walk); return; }
       if (node.props && node.props.row && typeof node.props.open === 'function') cards.push(node);
-      const children = node.props && node.props.children;
-      const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
-      for (const kid of kids) walk(kid);
+      for (const kid of childrenOf(node)) walk(kid);
     };
     walk(tree);
     assert.equal(cards.length, 2, 'the Cases page rendered both runs');
@@ -396,13 +392,7 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
       return out;
     }
     if (node.type === 'a' && node.props && node.props.href) out.push(node.props.href);
-    if (typeof node.type === 'function' && node.type.name === 'FinalLink') {
-      const rendered = node.type(node.props);
-      if (rendered && rendered.props && rendered.props.href) out.push(rendered.props.href);
-    }
-    const children = node.props && node.props.children;
-    const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
-    for (const kid of kids) hrefs(kid, out);
+    for (const kid of childrenOf(node)) hrefs(kid, out);
     return out;
   };
   try {
@@ -431,7 +421,7 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
           return null;
         }
         if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
-        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+        return findEmbedded(childrenOf(node));
       };
       const target = findEmbedded(hubTree);
       return target ? target.type(target.props) : hubTree;
@@ -446,7 +436,7 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
       { Component: decision.component, props },
       { Component: hubSectionComponent(processSurface.type), props: processSurface.props },
     ]);
-    const found = trees.map((tree) => hrefs(tree));
+    const found = trees.map((tree) => hrefs(expand(tree)));
     assert.deepEqual(found, [
       ['bizsim/final?session=session-audit'],
       ['bizsim/final?session=session-audit'],
@@ -479,7 +469,7 @@ test('two runs in one workspace render distinct keys and one busy card', async (
     assert.equal(cards.length, 2);
     const bySlug = Object.fromEntries(cards.map((card) => [card.props.row.slug, card]));
     assert.deepEqual(
-      Object.fromEntries(cards.map((card) => [card.props.row.slug, card.props.key])),
+      Object.fromEntries(cards.map((card) => [card.props.row.slug, card.key ?? card.props.key])),
       { 'case-a': '/ws/runs/case-a', 'case-b': '/ws/runs/case-b' },
     );
     bySlug['case-a'].props.open();
@@ -828,7 +818,7 @@ test('the sidebar and Process tab render a session projection without a cwd', as
           return null;
         }
         if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
-        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+        return findEmbedded(childrenOf(node));
       };
       const target = findEmbedded(hubTree);
       return target ? target.type(target.props) : hubTree;

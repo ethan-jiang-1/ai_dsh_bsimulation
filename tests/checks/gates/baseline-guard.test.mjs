@@ -297,3 +297,30 @@ test('baseline-guard CLI exits 0 on pass/--help, 1 on diff relaxation, and 2 on 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('baselineRelaxationProblems tracks 3-layer client move continuity and rejects +1 maxUncovered on moved files', () => {
+  const base = sampleBaselines();
+  base.coverage.client.files = {
+    'packages/bizsim-pack/src/client/cases.mjs': { maxUncovered: 6 },
+    'packages/bizsim-pack/src/client/surfaces/cases.mjs': { maxUncovered: 17 },
+    'packages/bizsim-pack/src/client/surfaces/actions.mjs': { maxUncovered: 30 },
+    'packages/bizsim-pack/src/client/registration.mjs': { maxUncovered: 17 },
+  };
+  const movedClean = structuredClone(base);
+  movedClean.coverage.client.files = {
+    'packages/bizsim-pack/src/client/contract/cases.ts': { maxUncovered: 6 },
+    'packages/bizsim-pack/src/client/cases/cases.tsx': { maxUncovered: 17 },
+    'packages/bizsim-pack/src/client/contract/actions.ts': { maxUncovered: 30 },
+    'packages/bizsim-pack/src/client/registration.tsx': { maxUncovered: 17 },
+  };
+  assert.deepEqual(baselineRelaxationProblems({ base, current: movedClean }), []);
+
+  const movedRelaxed = structuredClone(movedClean);
+  movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/contract/cases.ts'].maxUncovered = 7;
+  movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/cases/cases.tsx'].maxUncovered = 18;
+  movedRelaxed.coverage.client.files['packages/bizsim-pack/src/client/contract/actions.ts'].maxUncovered = 31;
+  const errs = baselineRelaxationProblems({ base, current: movedRelaxed }).join('\n');
+  assert.match(errs, /cases\.mjs -> .*contract\/cases\.ts\): maxUncovered raised 6 -> 7/);
+  assert.match(errs, /surfaces\/cases\.mjs -> .*cases\/cases\.tsx\): maxUncovered raised 17 -> 18/);
+  assert.match(errs, /surfaces\/actions\.mjs -> .*contract\/actions\.ts\): maxUncovered raised 30 -> 31/);
+});

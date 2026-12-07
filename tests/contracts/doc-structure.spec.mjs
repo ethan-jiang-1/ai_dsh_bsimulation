@@ -101,7 +101,7 @@ test('the src map names every source module', () => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const child = path.join(rel, entry.name);
       if (entry.isDirectory()) walk(child);
-      else if (/\.(mjs|js)$/.test(entry.name)) files.push(child);
+      else if (/\.(mjs|js|ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(child);
     }
   };
   walk(source);
@@ -110,7 +110,7 @@ test('the src map names every source module', () => {
     .map((file) => file.slice(source.length + 1))
     .filter((inner) => {
       if (inner.startsWith('lib/gates/') && map.includes('gates/*.mjs')) return false;
-      if (inner.startsWith('client/') && map.includes('client/**/*.mjs')) return false;
+      if (inner.startsWith('client/') && /client\/\*\*\/\*\.(?:mjs|ts|tsx|\{ts,tsx\})/.test(map)) return false;
       return !map.includes(inner) && !map.includes(path.basename(inner));
     });
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);

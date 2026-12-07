@@ -1,10 +1,1 @@
-{
-  "tests/contracts/dsh-slot-runtime.vitest.ts": {
-    "105ccb9736c93c618f8bb4fd162143e0daad132ebf975dd6ab0d25224ff162c8": 1,
-    "9590502ace5516e65a3616adb91b6afec7b095e1324b9dd6d54b328a7f787844": 1
-  },
-  "tests/contracts/dsh-whole-client.vitest.ts": {
-    "9098992ba5261e0bb8f6332cbdb25b4432e9d8ca2811647220459fbb388dbbe0": 21,
-    "fa3768236314d7740deff228d598ef87280c2ab83961f9778132e808ebf89a0b": 1
-  }
-}
+{}

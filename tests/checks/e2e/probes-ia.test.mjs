@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
 
 const readProbe = (name) => fs.readFileSync(new URL(`../../../probes/e2e/${name}`, import.meta.url), 'utf8');
 

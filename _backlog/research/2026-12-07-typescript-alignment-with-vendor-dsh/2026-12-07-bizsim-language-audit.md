@@ -42,9 +42,9 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 [package.json](../../../package.json) 早已安装 `typescript ^6.0.3`、`tsdown ^0.22.2`、`tsx ^4` 与全部 `@deepseek-ai/dsh-*` `workspace:*` 包，且根 [tsconfig.json](../../../tsconfig.json) 已继承 [vendor/dsh/tsconfig.base.json](../../../vendor/dsh/tsconfig.base.json)；但 [checks/verify/typecheck.mjs](../../../checks/verify/typecheck.mjs) 实际调度的 [checks/gates/static-shapes.mjs](../../../checks/gates/static-shapes.mjs) 存在四个结构性盲区：
 
 1. **`--ignoreConfig` 切断了与 `vendor/dsh` 真实类型的连线**：`static-shapes.mjs` 硬编码 `--ignoreConfig` 绕开根 `tsconfig.json`，仅带 `--types node` 扫描产品 `.mjs`/`.js`——产品源码里调用 `ctx`、`MarkdownText`、`ToolResultNode`、`SessionObservation` 时对宿主真类型**完全盲视**。
-2. **`--noImplicitAny false` 让“未标类型即 `any`”合法化**：虽然打开了 `--strictNullChecks`，但未写 JSDoc 的参数/返回值/组件 props 全部静默退化为 `any`；`src/client/` 全树 39 文件仅 12 条 JSDoc 标签（其中 7 条还是 `@type {any}`，包括 `src/client/react.mjs` 与 `src/client/dsh-primitives.mjs`），实效接近零类型检查。
+2. **`--noImplicitAny false` 让“未标类型即 `any`”合法化**：虽然打开了 `--strictNullChecks`，但未写 JSDoc 的参数/返回值/组件 props 全部静默退化为 `any`；`packages/bizsim-pack/src/client/` 时点 39 文件仅 12 条 JSDoc 标签（其中 7 条还是 `@type {any}`，包括原 `react.mjs` 与原 `dsh-primitives.mjs`），实效接近零类型检查。
 3. **同一文件列表连续跑两遍 `tsc` 的冗余开销**：`STRICT_FILES = checkedFiles(repoRoot())` 与 `strictTargets = checked` 完全重合，导致每次 `pnpm typecheck` / `pnpm verify` 先用 `strictNullChecks: false` 跑一遍全量 140 个文件，紧接着再用 `strictNullChecks: true` 原地再跑一遍。
-4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库在 [checks/types/dsh-client-bridge.d.ts](../../../checks/types/dsh-client-bridge.d.ts)、[checks/types/dsh-host-bridge.d.ts](../../../checks/types/dsh-host-bridge.d.ts) 与 [tests/contracts/dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.mjs)（164L）里维护了虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
+4. **外置类型桥只能保虚拟探针，管不到产品源码每一行**：为了弥补 `checkJs` 盲区，仓库曾维护[type-redirects](../../../docs/reference/surface-redirects.md)所列原 `dsh-client-bridge.d.ts`、[checks/types/dsh-host-bridge.d.ts](../../../checks/types/dsh-host-bridge.d.ts) 与 [tests/contracts/dsh-client-contracts.spec.mjs](../../../tests/contracts/dsh-client-contracts.spec.mjs)（529L）/[dsh-host-contracts.spec.mjs](../../../tests/contracts/dsh-host-contracts.spec.mjs)（164L）里的虚拟编译探针与 AST 导出匹配。它们能拦截“桥声明本身和 `vendor/dsh` 不兼容”，却**管不住产品源码写错字段名或漏传 prop**。
 
 ### 2.5 对照 `vendor/dsh` 全套工程基线的工具链与脚本缺口
 
@@ -52,7 +52,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 
 1. **零 Oxlint 全家桶与 `pre-commit` 分级 Lint**：本仓既未引入 `oxlint`，更缺少 [`vendor/dsh/.oxlintrc.json`](../../../vendor/dsh/.oxlintrc.json) 的 `oxlint-tsgolint`（`typeAware: true`、`no-floating-promises` / `no-misused-promises` / `switch-exhaustiveness-check`）、`eslint-plugin-sonarjs`、`@stylistic/eslint-plugin` 与 [`vendor/dsh/.oxlintrc.staged.json`](../../../vendor/dsh/.oxlintrc.staged.json)。
 2. **109 份维护脚本游离在 TS 与 Oxlint 射程之外**：`checks/`（57 `.mjs`）、`tools/`（24 `.mjs` + 5 `.sh` + 2 无后缀 hook）、`probes/`（28 `.mjs`）合计 `109 .mjs + 3 .ts`（`27,818L`），与 `vendor/dsh/scripts/` 的 94.8% TS 化差距明显。
-3. **测试双跑器割裂（279 份 `.mjs` vs 2 份 Vitest `.ts`）及迁移可行性实测**：Client/whole-client 在 [checks/test/whole-client.vitest.config.ts](../../../checks/test/whole-client.vitest.config.ts) 跑 Vitest，其余 `279` 份（`74,338L`）在 `node:test` 跑 `.mjs`。实测扫描该 `279` 份测试发现：**`258` 份仅用最基础的 `node:test` + `node:assert/strict`，仅 `9` 份使用了 `t.test`/`t.after`/`t.mock`，`0` 份使用 `node:test` 的 `mock.method`/`mock.fn`，另有 `47` 份通过 `child_process` 拉起子进程**——这意味着迁入 Vitest 时可直接保留 `node:assert/strict` 断言，无需重写 `2,733` 条断言。
+3. **测试双跑器割裂（279 份 `.mjs` vs 2 份 Vitest `.ts`）及迁移可行性实测**：Client/whole-client 当时在[重定向登记](../../../docs/reference/surface-redirects.md)所列原 `whole-client.vitest.config.ts` 跑 Vitest，其余 `279` 份（`74,338L`）在 `node:test` 跑 `.mjs`。实测扫描该 `279` 份测试发现：**`258` 份仅用最基础的 `node:test` + `node:assert/strict`，仅 `9` 份使用了 `t.test`/`t.after`/`t.mock`，`0` 份使用 `node:test` 的 `mock.method`/`mock.fn`，另有 `47` 份通过 `child_process` 拉起子进程**——这意味着迁入 Vitest 时可直接保留 `node:assert/strict` 断言，无需重写 `2,733` 条断言。
 4. **缺少 `vendor/dsh` 六项程序/结构门禁**：尚未引入 `verify-plugin-entry-exports`、`verify-no-unknown-casts`（只减不增 AST 棘轮）、`verify-node-next-types`（`.d.ts` `NodeNext` 消费实测）、`verify-export-jsdoc`、`.jscpd.json` 与 `verify-client-domain-graph`。
 
 ### 2.6 对照 `vendor/dsh` 六项程序/结构门禁与覆盖率标准的本仓实测缺口
@@ -75,12 +75,12 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
 
 | 缺陷卡 | 出错点与运行时症状 | 为什么当前 `checkJs` 放过了它 | 对齐 DSH TS 后如何当场拦死 |
 |---|---|---|---|
-| [BUG-554](../../_archive/bugs/BUG-554-expert-card-elapsed-reads-wrong-field-never-renders.md) | `packages/bizsim-pack/src/client/surfaces/tool-views.mjs` 读取不存在的 `block.call.time`，专家卡片耗时永远不显示 | `block` 为隐式 `any`；DSH 真实 `ToolResultNode` 把耗时起点放在顶层 `block.callTime` | 直连 `@deepseek-ai/dsh-client-ui-conversation` 后 **`TS2339`**（`time` does not exist on `{ name, argsRaw }`） |
-| [BUG-556](../../_archive/bugs/BUG-556-dsh-markdown-wrong-labels-shape-and-dropped-classname.md) | `packages/bizsim-pack/src/client/dsh-primitives.mjs` 给 `MarkdownText` 传错 `labels.code = ''`（且漏 `footnotes`）并误传 `className` | `HostMd` 为隐式 `any`、`React.createElement` 无 props 校验 | TSX + 直连 `@deepseek-ai/dsh-client-ui-primitives` 的 `MarkdownLabels` 后 **`TS2322`** 编译期秒杀 |
+| [BUG-554](../../_archive/bugs/BUG-554-expert-card-elapsed-reads-wrong-field-never-renders.md) | 原 `surfaces/` 下 `tool-views.mjs` 读取不存在的 `block.call.time`，专家卡片耗时永远不显示 | `block` 为隐式 `any`；DSH 真实 `ToolResultNode` 把耗时起点放在顶层 `block.callTime` | 直连 `@deepseek-ai/dsh-client-ui-conversation` 后 **`TS2339`**（`time` does not exist on `{ name, argsRaw }`） |
+| [BUG-556](../../_archive/bugs/BUG-556-dsh-markdown-wrong-labels-shape-and-dropped-classname.md) | 原 `client/` 下 `dsh-primitives.mjs` 给 `MarkdownText` 传错 `labels.code = ''`（且漏 `footnotes`）并误传 `className` | `HostMd` 为隐式 `any`、`React.createElement` 无 props 校验 | TSX + 直连 `@deepseek-ai/dsh-client-ui-primitives` 的 `MarkdownLabels` 后 **`TS2322`** 编译期秒杀 |
 | [BUG-631](../../_archive/bugs/BUG-631-dormant-session-observation-wrong-projection-field.md) | DSH `0.2.2` 将 `SessionObservation` 从 `projectionValues` 迁至 `projections.values`；`packages/bizsim-pack/src/host/workspace.mjs` 读取旧字段静默失效 | `findPersistedBinding` 形参 `observed` 无类型、`ctx: any` | 直连 `@deepseek-ai/dsh-session-query` 类型后，DSH 升版首跑 `typecheck` 即红 |
 | [BUG-503](../../_archive/bugs/BUG-503-host-config-default-workspace-env-typed-string-instead-of-object.md) | `packages/bizsim-pack/src/index.js` 将 `defaultWorkspace.env` 校验成 `'string'`，消费侧 `default-workspace.mjs` 当字典对象读取 | 校验定义与消费侧无共享 `HostConfig` 契约 | 共享配置接口绑定 `checkLeaf` 与消费者后，字段类型漂移直接红灯 |
-| [BUG-575](../../_archive/bugs/BUG-575-recorded-decision-badge-taxonomy-mismatch.md) | `src/cockpit/projection.mjs` 输出 `CandidateDisposition`（`'adopt'`），`src/client/helpers.mjs` 拿它和 `RecommendationOption`（`'proceed_capped'` 等）做 `===` 比较永远为 `false` | 两个枚举均是无类型裸 `string` | 共享 DTO 用独立字面量联合类型后，跨分类法 `===` 比较触发 **`TS2367`**（无交集） |
-| [BUG-625](../../_archive/bugs/BUG-625-process-and-studio-hooks-frozen-on-live-updates-and-null-crash.md) | `packages/bizsim-pack/src/client/surfaces/process.mjs` 对部分快照中缺失的 `d.checks.total` 与 `d.pev.findings.total` 直接解引用抛 `TypeError` | 客户端视图参数 `d` 为隐式 `any`，`strictNullChecks` 根本碰不到 `any` 属性 | 共享 `ProcessProjection` 标注可选字段 + 真 `strict` 下 **`TS18048`/`TS2532`** 直接拦截 |
+| [BUG-575](../../_archive/bugs/BUG-575-recorded-decision-badge-taxonomy-mismatch.md) | `packages/bizsim-pack/src/cockpit/projection.mjs` 输出 `CandidateDisposition`（`'adopt'`），原 `helpers.mjs` 拿它和 `RecommendationOption`（`'proceed_capped'` 等）做 `===` 比较永远为 `false` | 两个枚举均是无类型裸 `string` | 共享 DTO 用独立字面量联合类型后，跨分类法 `===` 比较触发 **`TS2367`**（无交集） |
+| [BUG-625](../../_archive/bugs/BUG-625-process-and-studio-hooks-frozen-on-live-updates-and-null-crash.md) | 原 `surfaces/` 下 `process.mjs` 对部分快照中缺失的 `d.checks.total` 与 `d.pev.findings.total` 直接解引用抛 `TypeError` | 客户端视图参数 `d` 为隐式 `any`，`strictNullChecks` 根本碰不到 `any` 属性 | 共享 `ProcessProjection` 标注可选字段 + 真 `strict` 下 **`TS18048`/`TS2532`** 直接拦截 |
 
 ---
 
@@ -101,7 +101,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
      - [checks/gates/complexity.mjs](../../../checks/gates/complexity.mjs)（当前用 `ts.ScriptKind.JS` 解析）
      - [checks/gates/document-only.mjs](../../../checks/gates/document-only.mjs)（`CHANNEL_FILES` / `CASE_IO_KERNEL_FILES` / `DSH_HOME_DEPLOY_FILES` / `PACK_META_FILES` 硬编码 `.mjs` 集合，且用 `ts.ScriptKind.JS` 解析）
      - [checks/gates/static-shapes.mjs](../../../checks/gates/static-shapes.mjs)
-     - [checks/gates/pack.mjs](../../../checks/gates/pack.mjs)（当前硬编码检查 `src/client/index.mjs` 与 `client/client.js`）
+     - [checks/gates/pack.mjs](../../../checks/gates/pack.mjs)（当前硬编码检查原 `index.mjs` 与 `client/client.js`）
      - [checks/release/artifact.mjs](../../../checks/release/artifact.mjs)（**高影响**：当前强制 tarball 里所有非 npm 默认文件都必须在 `git ls-files` 已跟踪集合中！如果构建产物 `lib/` 按规范进 `.gitignore`，必须修改此门禁改为校验“干净构建产物清单”）
      - [packages/bizsim-pack/src/lib/pack-id.mjs](../../../packages/bizsim-pack/src/lib/pack-id.mjs)（`behaviorDigest` 读取 `package.json#files` 算字节摘要）
      - [tools/build/client.mjs](../../../tools/build/client.mjs)（由手写 `rolldown` 包装向 `tsdown` 演进）
@@ -109,7 +109,7 @@ intent: 基于基线 bd8c2d7c 量化盘点 BizSim 全仓语言分布、假严格
    - **已天然兼容的底座（无需推翻）**：
      - [checks/gates/hygiene.mjs](../../../checks/gates/hygiene.mjs) 已把 `packages/*/lib/` 和 `*.tsbuildinfo` 列为构建产物，且禁止直接入库；
      - [checks/gates/host-boundary.mjs](../../../checks/gates/host-boundary.mjs) 已同时扫描 `.mjs|.js|.ts|.tsx`；
-     - [checks/test/whole-client.vitest.config.ts](../../../checks/test/whole-client.vitest.config.ts) 已跑通 `standardDecoratorPlugin` + `jsdom` + Vitest；
+     - [vitest.config.ts](../../../vitest.config.ts) 已跑通 `standardDecoratorPlugin` + `jsdom` + Vitest；
      - [package.json](../../../package.json) 已锁定 `typescript ^6.0.3`、`tsdown ^0.22.2`、`tsx ^4` 与全部 DSH `workspace:*`。
 5. **与 `openspec/rejected/` 既有宪章红线完全自洽**
    - `R-003`（[openspec/rejected/platform.md](../../../openspec/rejected/platform.md#r-003)）：编译/打包/lint 工具全部仅放根 `devDependencies`（或仅构建期使用），保持 `packages/bizsim-pack` 零第三方 runtime `dependencies`。

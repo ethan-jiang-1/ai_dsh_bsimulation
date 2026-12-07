@@ -1,0 +1,8 @@
+.studioSurface {
+  display: grid;
+  gap: 16px;
+}
+
+.studioSection {
+  min-width: 0;
+}

@@ -1,14 +1,13 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PHASES, RUN_TYPES } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { DECISION_TYPES } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { at } from '../helpers/paths.mjs';
+import { ROOT, at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+import { childrenOf, hooksRuntime, settle, settleAll, withInertHooks } from '../helpers/client-hooks.mjs';
 import {
   BUNDLE,
   CASE_ROWS,
@@ -26,13 +25,16 @@ import {
   loadBundle,
   mountTab,
 } from '../helpers/cockpit-client-fixture.mjs';
-import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
-import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { settingsCache, settingsEntry, loadSettings, saveSettings, resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { askWithRecorded, openCockpitTab, relativeTime } from '../../packages/bizsim-pack/src/client/contract/format.ts';
+import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { DecisionView } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
 import {
   getViewSessionsMap,
   installReadOnlyViewerComposerLock,
@@ -42,18 +44,16 @@ import {
   resumePendingCaseInChat,
   retireWorkspaceViewers,
   syncRetiredSessions,
-} from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
-import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts';
+import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
-import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { Brief, DecisionView } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { ProcessTab } from '../../packages/bizsim-pack/src/client/process/process.tsx';
+import { SettingsTab } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';
+import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { groupCases } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
+import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
 
 test('the pack declares the client bundle and its package edges', () => {
   const pkg = JSON.parse(fs.readFileSync(PACKAGE, 'utf8'));
@@ -385,18 +385,18 @@ test('the cases page offers prior blank workspace members for retirement', async
 test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50|paths\.length === 50/);
-  const fetches = [...source.matchAll(/fetch\(['"]([^'"]+)['"]/g)].map((match) => match[1]);
+  const fetches = [...source.matchAll(/fetch\((['"`])([^'"`$]+?)(?:\$\{|\1)/g)].map((match) => match[2]);
   assert.deepEqual([...new Set(fetches)].sort(), ['bizsim/cases', 'bizsim/final?run=', 'bizsim/intake/import', 'bizsim/run-settings', 'bizsim/run-settings?workspace=', 'bizsim/session/enter', 'bizsim/workspace', 'bizsim/workspace/default']);
   assert.doesNotMatch(source, /\/?bizsim\/cases\/new|\bonCreate\b|\bcreateNewCase\b/, 'the shipped UI bundle must not expose bizsim/cases/new, dead onCreate, or createNewCase');
-  assert.match(source, /['"]bizsim\/projection\?run=/, 'the projection helper still builds the document-relative run form');
-  assert.match(source, /['"]bizsim\/projection\?session=/, 'and the document-relative session form');
+  assert.match(source, /['"`]bizsim\/projection\?run=/, 'the projection helper still builds the document-relative run form');
+  assert.match(source, /['"`]bizsim\/projection\?session=/, 'and the document-relative session form');
   assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 7);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   // The cases request carries the bounded paths plus, when the page knows it, the
   // caller's own session id so the host can answer which run is current.
   assert.match(
     source,
-    /body:\s*JSON\.stringify\(sessionId\s*\?\s*\{\s*paths(?::\s*paths)?,\s*session:\s*sessionId,?\s*\}\s*:\s*\{\s*paths(?::\s*paths)?\s*\}\)/,
+    /body:\s*JSON\.stringify\(sessionId\s*\?\s*\{\s*paths(?::\s*\w+)?,\s*session:\s*sessionId,?\s*\}\s*:\s*\{\s*paths(?::\s*\w+)?\s*\}\)/,
     'the cases request posts its paths and only the optional session id',
   );
   assert.match(source, /openSession\(sessionId\)/);
@@ -405,7 +405,7 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
 test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer path', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /POLL_MS = (?:2000|2e3)/);
-  assert.match(source, /var store = \{\}/);
+  assert.match(source, /(?:var|let|const) store = \{\}/);
   assert.doesNotMatch(source, /#[0-9a-f]{3,8}\b/i, 'the client must use ui-primitives tokens, not hex');
   assert.doesNotMatch(source, /\bruns\//, 'the client must not scan a runs root');
   assert.doesNotMatch(source, /ask_user_question/, 'the client must not answer HITL');
@@ -418,20 +418,20 @@ test('the client section map names every section and pins the public exports', (
   const source = fs.readFileSync(BUNDLE, 'utf8');
   const regions = [...source.matchAll(/^\/\/#region\s+packages\/bizsim-pack\/src\/client\/(.+)$/gm)].map((match) => match[1].trim());
   for (const required of [
-    'dictionaries-zh.mjs',
-    'dictionaries-en.mjs',
-    'style.mjs',
-    'store.mjs',
-    'helpers.mjs',
-    'surfaces/brief.mjs',
-    'surfaces/settings.mjs',
-    'registration.mjs',
-    'index.mjs',
+    'contract/dictionaries-zh.ts',
+    'contract/dictionaries-en.ts',
+    'contract/style.ts',
+    'contract/store.ts',
+    'contract/helpers.tsx',
+    'decision/brief.tsx',
+    'settings/settings.tsx',
+    'registration.tsx',
+    'index.ts',
   ]) {
     assert.ok(regions.includes(required), `rolldown bundle missing region for ${required}`);
   }
 
-  assert.deepEqual(Object.keys(createClient(hookedReact)).sort(), ['apply', 'inject']);
+  assert.deepEqual(Object.keys({ apply, inject }).sort(), ['apply', 'inject']);
 
   const exported = Object.keys(loadBundle()).sort();
   assert.deepEqual(exported, [
@@ -535,16 +535,28 @@ test('every cockpit panel has the no-case branch wired', () => {
   // delivered failure state is not reachable in a pure render. This pins that all
   // cockpit projection panels consult the classifier; the classifier itself is tested above.
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  const panels = ['function Brief(props)', 'function DecisionView(props)', 'function ProcessTab(props)', 'function CaseDetailPane(props)'];
   assert.match(source, /function deriveCaseViewModel[\s\S]*?projectionState\(/, 'deriveCaseViewModel must consult projectionState');
-  for (const panel of panels) {
+  const guardFn = source.match(/function renderCaseGuardState\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(guardFn, /brief\.noCase/, 'renderCaseGuardState must handle brief.noCase');
+  assert.match(guardFn, /run-set/, 'renderCaseGuardState must handle run-set');
+  assert.match(source, /function renderCaseStatusOrNotReady[\s\S]*?renderCaseGuardState\(/, 'renderCaseStatusOrNotReady must delegate guard states');
+
+  const panels = [
+    ['function Brief(props)', /(?:renderCaseStatusOrNotReady|renderCaseGuardState)\(/],
+    ['function DecisionView(props)', /(?:renderCaseStatusOrNotReady|renderCaseGuardState)\(/],
+    ['function ProcessTab(props)', /renderCaseGuardState\(/],
+    ['function CaseDetailPane(props)', /brief\.noCase/],
+  ];
+  for (const [panel, branchRe] of panels) {
     const start = source.indexOf(panel);
     assert.ok(start >= 0, `missing ${panel}`);
     const nextFn = source.indexOf('\nfunction ', start + 10);
     const body = source.slice(start, nextFn >= 0 ? nextFn : undefined);
     assert.match(body, /(?:projectionState|deriveCaseViewModel)\(/, `${panel} does not consult projectionState/deriveCaseViewModel`);
-    assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
-    assert.match(body, /run-set/, `${panel} has no run-set branch: a session opened on the case directory reads as empty`);
+    assert.match(body, branchRe, `${panel} has no shared no-case/run-set guard branch`);
+    if (panel === 'function CaseDetailPane(props)') {
+      assert.match(body, /run-set/, `${panel} has no run-set branch: a session opened on the case directory reads as empty`);
+    }
   }
 });
 
@@ -577,7 +589,7 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.mjs')) files.push(full);
+      else if (/\.(ts|tsx|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(full);
     }
   })(dir);
   const keys = new Set();
@@ -599,11 +611,11 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
   }
   for (const file of files) {
     const rel = path.relative(dir, file).split(path.sep).join('/');
-    if (rel === 'dictionaries-zh.mjs' || rel === 'dictionaries-zh-intake.mjs') continue;
+    if (rel === 'contract/dictionaries-zh.ts' || rel === 'contract/dictionaries-zh-intake.ts') continue;
     let text = fs.readFileSync(file, 'utf8');
     // A language name is self-described; the English dictionary carries "中文"
     // for the selector. Nothing else outside the zh dictionary may be CJK.
-    if (rel === 'dictionaries-en.mjs') text = text.replace("'language.zh': '中文',", '');
+    if (rel === 'contract/dictionaries-en.ts') text = text.replace("'language.zh': '中文',", '');
     assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${rel} has a CJK literal outside the zh dictionary`);
   }
 });
@@ -651,8 +663,9 @@ test('conversation.hero.brand.mark renders BizSimMark and localized hero title/b
 
 test('the bundle binds a run by the session id, not by option labels', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  assert.match(source, /runs\[j\]\.sessionId === props\.sessionId/);
-  assert.match(source, /run: match\.path/);
+  assert.match(source, /run\.sessionId === props\.sessionId/);
+  assert.match(source, /matchPath = run\.path/);
+  assert.match(source, /run: matchPath/);
   assert.match(source, /sessionId: props\.sessionId/);
 });
 
@@ -732,12 +745,13 @@ test('Ambient perception slots render read-only BizSim status and return null on
   const regs = [];
   let mountedSession = 's-amb';
   const mountedListeners = new Set();
-  const mod = createClient(runtime.React, {
+  setDshPrimitives({
     Button: (p) => ({ type: 'dsh-btn', props: p }),
     Tag: (p) => ({ type: 'dsh-tag', props: p }),
     StateDot: (p) => ({ type: 'dsh-dot', props: p }),
     MenuSurface: (p) => ({ type: 'dsh-menu-surface', props: p }),
   });
+  const mod = { apply, inject };
   const readyProj = {
     run: { id: 'case-1', path: '/ws/runs/case-1', as_of: '2026-11-26T00:00:00Z' },
     readiness: { state: 'ready' },
@@ -806,8 +820,8 @@ test('Ambient perception slots render read-only BizSim status and return null on
     const plainDock = await settle(runtime, dock.component({ sessionId: 's-plain' }).type, dock.component({ sessionId: 's-plain' }).props);
     const plainLeadEl = rowLead.component({ sessionId: 's-plain' });
     const plainHoverEl = rowHover.component({ sessionId: 's-plain' });
-    const plainLead = plainLeadEl.type(plainLeadEl.props);
-    const plainHover = plainHoverEl.type(plainHoverEl.props);
+    const plainLead = await settle(runtime, plainLeadEl.type, plainLeadEl.props);
+    const plainHover = await settle(runtime, plainHoverEl.type, plainHoverEl.props);
     const plainTail = await settle(runtime, turnTail.component({ sessionId: 's-plain', turn: 1, seq: 1 }).type, turnTail.component({ sessionId: 's-plain', turn: 1, seq: 1 }).props);
     assert.equal(plainHdr, null);
     assert.equal(plainDock, null);
@@ -816,18 +830,7 @@ test('Ambient perception slots render read-only BizSim status and return null on
     assert.equal(plainTail, null);
     assert.equal(openedTabs.length, 0, 'non-BizSim session must never auto-open sidebar');
 
-    const expandAll = (node) => {
-      if (node === null || node === undefined || typeof node !== 'object') return node;
-      if (Array.isArray(node)) return node.map(expandAll);
-      if (typeof node.type === 'function') {
-        const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-        return expandAll(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
-      }
-      const nextProps = node.props && node.props.children !== undefined
-        ? { ...node.props, children: expandAll(node.props.children) }
-        : node.props;
-      return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandAll) };
-    };
+    const expandAll = (node) => expand(node);
 
     // Bound BizSim session renders header chip (and triggers strict one-shot auto-open), dock, turnTail (latest seq only), and passive sidebar row cache
     const hProps = { sessionId: 's-amb' };
@@ -881,8 +884,8 @@ test('Ambient perception slots render read-only BizSim status and return null on
     const beforeRowFetch = fetchCalls;
     const leadEl = rowLead.component({ sessionId: 's-amb' });
     const hoverEl = rowHover.component({ sessionId: 's-amb' });
-    const leadTree = leadEl.type(leadEl.props);
-    const hoverTree = hoverEl.type(hoverEl.props);
+    const leadTree = await settle(runtime, leadEl.type, leadEl.props);
+    const hoverTree = await settle(runtime, hoverEl.type, hoverEl.props);
     assert.equal(fetchCalls, beforeRowFetch, 'sidebar row indicators must not fetch');
     assert.ok(leadTree && hoverTree, 'cached BizSim session populates sidebar row mark and hover preview');
 
@@ -1004,11 +1007,10 @@ test('UX v8 (3/3): 14 commercial vocabulary purifications ship symmetrically in 
 });
 
 test('briefDocument readonly pending-HITL forwards resolved ask.question on resumePendingCase and hides composer guidance', () => {
-  const runtime = hooksRuntime();
-  createClient(runtime.React, null);
+  setDshPrimitives(null);
   const t = (key) => ZH[key] || key;
   const resumed = [];
-  const tree = briefDocument({
+  const tree = expand(briefDocument({
     t,
     cwd: '/ws',
     sessionId: 's-ro-brief',
@@ -1028,7 +1030,7 @@ test('briefDocument readonly pending-HITL forwards resolved ask.question on resu
       ask: { hitl: { type: 'candidate_disposition' } },
       final: { exists: false },
     },
-  });
+  }));
   const text = flatText(tree);
   assert.doesNotMatch(text, new RegExp(ZH['brief.answer']));
   assert.doesNotMatch(text, new RegExp(ZH['brief.answerInChat']));
@@ -1039,7 +1041,6 @@ test('briefDocument readonly pending-HITL forwards resolved ask.question on resu
     runPath: '/ws/runs/case-h2',
     hitl: { type: 'candidate_disposition', question: 'Should we approve the capped DACH pilot?' },
   }]);
-  runtime.dispose();
 });
 
 test('canonical enum exports map completely into both ZH and EN client dictionaries without shadow allowlists', () => {
@@ -1064,7 +1065,7 @@ test('canonical enum exports map completely into both ZH and EN client dictionar
   assert.deepEqual(missing, [], `canonical enums missing localized keys:\n${missing.join('\n')}`);
 });
 
-const AST_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const AST_REPO_ROOT = ROOT;
 const tsCompiler = createRequire(path.join(AST_REPO_ROOT, 'package.json'))('typescript');
 
 /**
@@ -1072,7 +1073,12 @@ const tsCompiler = createRequire(path.join(AST_REPO_ROOT, 'package.json'))('type
  * inside JSX/createElement children or UI label props outside bilingual dictionaries.
  */
 export function findHardcodedEnglishUiLiterals(fileLabel, sourceText) {
-  const sf = tsCompiler.createSourceFile(fileLabel, sourceText, tsCompiler.ScriptTarget.Latest, true, tsCompiler.ScriptKind.JS);
+  const kind = fileLabel.endsWith('.tsx')
+    ? tsCompiler.ScriptKind.TSX
+    : fileLabel.endsWith('.ts')
+      ? tsCompiler.ScriptKind.TS
+      : tsCompiler.ScriptKind.JS;
+  const sf = tsCompiler.createSourceFile(fileLabel, sourceText, tsCompiler.ScriptTarget.Latest, true, kind);
   const findings = [];
   const UI_LABEL_PROPS = new Set(['title', 'placeholder', 'aria-label', 'label', 'emptyText', 'subtitle', 'description']);
   const ALLOW_LITERALS = new Set(['BizSim', 'Business Simulation', 'DshButton', 'DshInput', 'What-If', 'Decision Brief']);
@@ -1086,6 +1092,27 @@ export function findHardcodedEnglishUiLiterals(fileLabel, sourceText) {
   };
 
   function visit(node) {
+    if (tsCompiler.isJsxAttribute(node)) {
+      const attrName = tsCompiler.isIdentifier(node.name) ? node.name.text : '';
+      if (UI_LABEL_PROPS.has(attrName) && node.initializer) {
+        const lit = tsCompiler.isStringLiteral(node.initializer)
+          ? node.initializer.text
+          : tsCompiler.isJsxExpression(node.initializer) && node.initializer.expression && tsCompiler.isStringLiteral(node.initializer.expression)
+            ? node.initializer.expression.text
+            : null;
+        if (lit !== null && isSuspiciousProse(lit)) {
+          findings.push(`${fileLabel}: JSX prop ${attrName} holds hardcoded English UI prose ${JSON.stringify(lit)}`);
+        }
+      }
+    }
+    if (tsCompiler.isJsxText(node)) {
+      const tag = tsCompiler.isJsxElement(node.parent)
+        ? node.parent.openingElement.tagName.getText(sf).toLowerCase()
+        : '';
+      if (tag !== 'style' && tag !== 'script' && isSuspiciousProse(node.text)) {
+        findings.push(`${fileLabel}: JSX child holds hardcoded English UI prose ${JSON.stringify(node.text.trim())}`);
+      }
+    }
     if (tsCompiler.isCallExpression(node)) {
       const callee = node.expression.getText(sf);
       const isEl = callee === 'React.createElement' || callee === 'createElement' || callee === 'h';
@@ -1124,14 +1151,14 @@ test('AST i18n guard detects zero hardcoded English UI prose outside dictionarie
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.mjs')) files.push(full);
+      else if (/\.(ts|tsx|mjs)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(full);
     }
   })(clientDir);
 
   const findings = [];
   for (const file of files.sort()) {
     const rel = path.relative(clientDir, file).replaceAll('\\', '/');
-    if (rel.startsWith('dictionaries-')) continue;
+    if (rel.startsWith('contract/dictionaries-') || rel.startsWith('dictionaries-')) continue;
     findings.push(...findHardcodedEnglishUiLiterals(rel, fs.readFileSync(file, 'utf8')));
   }
   assert.deepEqual(findings, [], `hardcoded English UI literals found outside dictionaries:\n${findings.join('\n')}`);

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { at } from './paths.mjs';
 import { hookedReact, loadClientBundle } from './client-bundle.mjs';
-import { hooksRuntime, settle } from './client-hooks.mjs';
-import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { childrenOf, hooksRuntime, normalizeTree, settle, withInertHooks } from './client-hooks.mjs';
+import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
 
 /** Flush the promise microtasks a fetch/response chain schedules. */
 export async function flushMicro() {
@@ -23,7 +23,7 @@ export function findNode(node, predicate) {
     return null;
   }
   if (predicate(node)) return node;
-  for (const kid of node.kids ?? []) {
+  for (const kid of childrenOf(node)) {
     const hit = findNode(kid, predicate);
     if (hit) return hit;
   }
@@ -31,16 +31,24 @@ export function findNode(node, predicate) {
 }
 
 /**
- * Expand function components into the element tree they return. The fake React
- * produces a bare element for a component, so a render assertion has to call it
- * the way the renderer would. Hooks keep their initial state (one render).
+ * Expand function components into the element tree they return. TSX elements
+ * store children under `props.children` and hooks inside child components run
+ * under inert hook slots so pure tree assertions remain synchronous.
  */
 export function expand(node) {
-  if (node === null || node === undefined) return node;
-  if (typeof node === 'string' || typeof node === 'number') return node;
-  if (Array.isArray(node)) return node.map(expand);
-  if (typeof node.type === 'function') return expand(node.type(node.props));
-  return { ...node, kids: (node.kids ?? []).map(expand) };
+  const walk = (item) => {
+    if (item === null || item === undefined || typeof item === 'boolean') return item;
+    if (typeof item === 'string' || typeof item === 'number') return item;
+    if (Array.isArray(item)) return item.map(walk);
+    if (typeof item.type === 'function') return walk(item.type(item.props ?? {}));
+    return {
+      ...item,
+      ...(typeof item.type === 'string' ? { tag: item.type } : {}),
+      props: item.props ?? {},
+      kids: childrenOf(item).map(walk),
+    };
+  };
+  return withInertHooks(() => walk(node));
 }
 
 export const loadBundle = () => loadClientBundle({ react: hookedReact }).exported;
@@ -100,12 +108,10 @@ export function boot(active = 'zh') {
 }
 
 export function flatText(node) {
-  if (node === null || node === undefined) return '';
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(flatText).join(' ');
-  const children = node.props && node.props.children;
-  const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
-  return kids.map(flatText).join(' ');
+  return childrenOf(node).map(flatText).join(' ');
 }
 
 export function findElement(node, predicate) {
@@ -118,9 +124,7 @@ export function findElement(node, predicate) {
     return null;
   }
   if (predicate(node)) return node;
-  const children = node.props && node.props.children;
-  const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
-  for (const kid of kids) {
+  for (const kid of childrenOf(node)) {
     const found = findElement(kid, predicate);
     if (found) return found;
   }
@@ -169,7 +173,7 @@ export function mountTab(harness, key, props) {
   const element = registration.component(props);
   if (key === 'dsh-bizsim-pack') {
     const Unwrapped = function UnwrappedHubTab(p) {
-      const hubTree = element.type(p);
+      const hubTree = normalizeTree(element.type(p));
       const findEmbedded = (node) => {
         if (!node || typeof node !== 'object') return null;
         if (Array.isArray(node)) {
@@ -177,10 +181,10 @@ export function mountTab(harness, key, props) {
           return null;
         }
         if (typeof node.type === 'function' && node.props && node.props.embedded) return node;
-        return findEmbedded(node.kids) || findEmbedded(node.props && node.props.children);
+        return findEmbedded(childrenOf(node));
       };
       const target = findEmbedded(hubTree);
-      return target ? target.type(target.props) : hubTree;
+      return target ? normalizeTree(target.type(target.props ?? {})) : hubTree;
     };
     return settle(harness.runtime, Unwrapped, element.props);
   }
@@ -191,12 +195,7 @@ export function cardNodes(node, out = []) {
   if (!node || typeof node !== 'object') return out;
   if (Array.isArray(node)) { node.forEach((child) => cardNodes(child, out)); return out; }
   if (node.props && node.props.row && node.props.workspace) out.push(node);
-  for (const kid of node.kids ?? []) cardNodes(kid, out);
-  const children = node.props && node.props.children;
-  if (children !== undefined && children !== node.kids) {
-    if (Array.isArray(children)) children.forEach((child) => cardNodes(child, out));
-    else cardNodes(children, out);
-  }
+  for (const kid of childrenOf(node)) cardNodes(kid, out);
   return out;
 }
 

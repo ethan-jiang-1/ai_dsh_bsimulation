@@ -15,6 +15,7 @@ const ASSEMBLY_FILES = new Set([
   'index.tsx',
   'index.mjs',
   'registration.ts',
+  'registration.tsx',
   'registration.mjs',
 ]);
 

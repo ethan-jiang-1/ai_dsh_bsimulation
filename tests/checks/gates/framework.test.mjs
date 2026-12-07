@@ -95,8 +95,8 @@ test('checkPack rejects missing/stale client bundle and baseline, malformed, or 
 
     assert.equal(checkPack(tmp).ok, true);
 
-    // 1. Mutate an active constant in src/client/constants.mjs without rebuilding client/client.js -> RED
-    const constantsPath = path.join(tmp, 'packages/bizsim-pack/src/client/constants.mjs');
+    // 1. Mutate an active constant in src/client/contract/constants.ts without rebuilding client/client.js -> RED
+    const constantsPath = path.join(tmp, 'packages/bizsim-pack/src/client/contract/constants.ts');
     const origConstants = fs.readFileSync(constantsPath, 'utf8');
     fs.writeFileSync(constantsPath, origConstants.replace('bizsim-decision', 'bizsim-decision-stale'));
     const stale = checkPack(tmp);
@@ -112,13 +112,13 @@ test('checkPack rejects missing/stale client bundle and baseline, malformed, or 
     assert.equal(missingBundle.ok, false, 'missing client/client.js must fail checkPack');
     assert.match(missingBundle.errors.join('; '), /client\/client\.js missing/);
 
-    // 3. Missing both src/client/index.mjs and client/client.js -> fail closed (RED)
-    const entryPath = path.join(tmp, 'packages/bizsim-pack/src/client/index.mjs');
+    // 3. Missing both src/client/index.ts and client/client.js -> fail closed (RED)
+    const entryPath = path.join(tmp, 'packages/bizsim-pack/src/client/index.ts');
     const origEntry = fs.readFileSync(entryPath, 'utf8');
     fs.unlinkSync(entryPath);
     const missingBoth = checkPack(tmp);
-    assert.equal(missingBoth.ok, false, 'missing src/client/index.mjs must fail closed');
-    assert.match(missingBoth.errors.join('; '), /src\/client\/index\.mjs missing/);
+    assert.equal(missingBoth.ok, false, 'missing src/client/index.ts must fail closed');
+    assert.match(missingBoth.errors.join('; '), /src\/client\/index\.ts missing/);
     assert.match(missingBoth.errors.join('; '), /client\/client\.js missing/);
     fs.writeFileSync(entryPath, origEntry);
     fs.writeFileSync(bundlePath, origBundle);

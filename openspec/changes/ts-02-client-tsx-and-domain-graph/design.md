@@ -10,8 +10,8 @@
   - Establish a zero-`node:*` shared projection/enum/error-code layer compiled by both `tsconfig.host.json` and `tsconfig.client.json`.
   - Upgrade `tools/build/client.mjs` to bundle `packages/bizsim-pack/src/client/` TSX + CSS Modules with `lightningcss`, injecting `<style data-plugin="dsh-bizsim-pack">` tags cleanly cleaned on HMR `dispose()`.
   - Eliminate all `20` cross-layer/sibling edges and `4` cycles recorded in `checks/quality/client-domain-graph.baseline.json` via strict 3-layer topology (`contract/` <- `<domain>/` <- assembly).
-  - Delete `packages/bizsim-pack/src/client/react.mjs`, eliminate manual `createElement` and `var`, extract `45.2 KiB` inline CSS to external stylesheets/modules, retire `checks/types/dsh-client-bridge.d.ts`, and retire the 400-line cliff in `tests/contracts/client-modules.spec.mjs`.
-  - Split `tests/contracts/dsh-whole-client.vitest.ts` into modular suites + shared `tests/helpers/`, wire Vitest 4 `@vitest/coverage-v8` client coverage into `checks/test/run.mjs`, and rewire the `10` client mutants to Vitest.
+  - Delete former `react.mjs`, eliminate manual `createElement` and `var`, extract `45.2 KiB` inline CSS to external stylesheets/modules, retire former `dsh-client-bridge.d.ts` (see `docs/reference/surface-redirects.md`), and retire the 400-line cliff in `tests/contracts/client-modules.spec.mjs`.
+  - Split former `dsh-whole-client.vitest.ts` into modular suites + `tests/helpers/whole-client-harness.ts`, wire Vitest 4 `@vitest/coverage-v8` client coverage into `checks/test/run.mjs`, and rewire the `10` client mutants to Vitest.
 - Non-Goals:
   - No behavioral changes to cockpit views, endpoints, or bilingual copy (`--conforms-to` `cockpit/ui` + `cockpit/projection`).
   - No edits to `vendor/dsh/` (`R-001`), no runtime dependencies in `packages/bizsim-pack/package.json` (`R-003`), and no `behaviorDigest` or `packages/bizsim-pack/package.json` `files`/`exports` cutover (Issue 3B).
@@ -28,7 +28,7 @@
    - **Layer 2 (Assembly root)**: `cockpit-hub`, `enhancements`, `registration` (`apply`), and slim `index.ts` exporting ONLY `{ apply, inject }`. Cross-domain slots (`Cases` rendering read-only `DecisionView` preview) are injected as React render props or components at the Layer 2 assembly boundary!
 4. **Vitest 4 migration for Client contracts + coverage**:
    - Route client unit/contract `.spec.tsx`/`.spec.ts` suites importing `'vitest'` through root `vitest.config.ts` inside `checks/test/run.mjs` (`--coverage` uses `@vitest/coverage-v8` writing client LCOV so `posttest:coverage:client` checks every migrated `.ts`/`.tsx` client module continuously via `baseline-guard`!).
-   - Isolate `TestClient` / `RemoteMock` / in-memory host fetch harness into `tests/helpers/` and split `tests/contracts/dsh-whole-client.vitest.ts` into orthogonal domain suites (`retiring` `checks/test/whole-client.vitest.config.ts`).
+   - Isolate `TestClient` / `RemoteMock` / in-memory host fetch harness into `tests/helpers/whole-client-harness.ts` and split former `dsh-whole-client.vitest.ts` into orthogonal domain suites `tests/contracts/dsh-whole-client-*.vitest.ts` (`retiring` former `whole-client.vitest.config.ts`).
 
 ## UI/UX Contract
 

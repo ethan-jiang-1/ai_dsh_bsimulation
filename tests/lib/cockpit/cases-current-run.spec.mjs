@@ -1,8 +1,8 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { setReact } from '../../../packages/bizsim-pack/src/client/react.mjs';
-import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { hooksRuntime, settle } from '../../helpers/client-hooks.mjs';
+import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/cases/case-card.tsx';
+import { Cases as CasesView } from '../../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { childrenOf, hooksRuntime, settle } from '../../helpers/client-hooks.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
 const EN_T = (key) => key;
@@ -14,8 +14,7 @@ function findNodes(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findNodes(child, predicate, out);
-  if (node.props && node.props.children) findNodes(node.props.children, predicate, out);
+  for (const child of childrenOf(node)) findNodes(child, predicate, out);
   return out;
 }
 
@@ -33,7 +32,6 @@ async function currentSlugs({ bound }) {
   ];
   const body = { currentRun: bound ? `${base}/runs/case-b` : null, cases: [{ path: base, isWorkspace: true, runs }] };
   globalThis.fetch = async () => ({ ok: true, json: async () => body });
-  setReact(runtime.React);
   try {
     const props = {
       t: EN_T,
@@ -41,7 +39,7 @@ async function currentSlugs({ bound }) {
       useSessions: (select) => select({ byId: { 'session-1': { cwd: base } } }),
       workspaces,
     };
-    const tree = await settle(runtime, Cases, props);
+    const tree = await settle(runtime, CasesView, props);
     return findNodes(tree, (node) => node.type === CaseCard)
       .filter((node) => node.props && node.props.row)
       .filter((node) => node.props.current)

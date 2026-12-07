@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { at } from '../../helpers/paths.mjs';
 import { discoverSpecFiles } from '../../../checks/gates/lib.mjs';
-import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { EN } from '../../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
 
 /**
  * The retirement fact has one owner (the live registration and its dictionary);
@@ -91,8 +91,8 @@ test('the retired entry has no live carrier', () => {
   });
   assert.deepEqual(hits, [], `retired entry in live carriers: ${hits.join(', ')}`);
 
-  const casesRow = clientReadme.split('\n').find((line) => line.includes('`surfaces/cases.mjs`'));
-  assert.ok(casesRow, 'the client module table has a surfaces/cases.mjs row');
+  const casesRow = clientReadme.split('\n').find((line) => line.includes('`cases/`'));
+  assert.ok(casesRow, 'the client module table has a cases/ row');
   assert.doesNotMatch(casesRow, /create form/i, 'the module table describes a create form');
 
   const retiredProse = /\bnew-simulation\s+(?:screen|route|form|page|entry|first screen)\b|\bfour\s+(?:right-sidebar\s+|sidebar\s+)?tabs\b|\*\*BizSim Cockpit\*\*\s*\/\s*\*\*(?:案件|Cases)\*\*\s*\/\s*\*\*(?:过程|Run process)\*\*/i;

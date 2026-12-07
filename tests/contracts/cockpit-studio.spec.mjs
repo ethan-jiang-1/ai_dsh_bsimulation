@@ -1,23 +1,22 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { FORMULAS, computeMetric } from '../../packages/bizsim-pack/src/lib/calc.mjs';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
-import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/what-if-calc.mjs';
-import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
-import { briefDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { BasisRefChip } from '../../packages/bizsim-pack/src/client/surfaces/charts.mjs';
-import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { elementReact, hookedReact, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
+import { WHAT_IF_FORMULAS, computeWhatIfMetric, extractWhatIfDrivers } from '../../packages/bizsim-pack/src/client/contract/what-if-calc.ts';
+import { WhatIfLab, decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { BasisRefChip } from '../../packages/bizsim-pack/src/client/decision/charts.tsx';
+import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs';
+import { expand } from '../helpers/cockpit-client-fixture.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
 import { writeRunSetMarker } from '../../packages/bizsim-pack/src/lib/case-create.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
@@ -32,7 +31,7 @@ function findAll(node, predicate, out = []) {
     return out;
   }
   if (predicate(node)) out.push(node);
-  for (const child of node.kids ?? []) findAll(child, predicate, out);
+  for (const child of childrenOf(node)) findAll(child, predicate, out);
   return out;
 }
 
@@ -124,7 +123,7 @@ function seedStudioCase() {
   return runDir;
 }
 
-test('what-if-calc.mjs mirrors calc.mjs closed formulas exactly and hides missing models', () => {
+test('what-if-calc.ts mirrors calc.mjs closed formulas exactly and hides missing models', () => {
   assert.deepEqual(Object.keys(WHAT_IF_FORMULAS).sort(), Object.keys(FORMULAS).sort());
   const vectors = [
     ['calc.revenue.v1', { customers: 120, arpu: 232 }],
@@ -197,7 +196,7 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
     return runtime.React.createElement('span', { className: 'mock-hc', 'data-inline': props.inline, 'data-grouped': props.grouped }, props.anchor, props.content);
   };
   const MockHoverGroup = (props) => runtime.React.createElement('div', { className: props.className }, props.children);
-  createClient(runtime.React, { HoverCard: MockHoverCard, HoverCardGroup: MockHoverGroup });
+  setDshPrimitives({ HoverCard: MockHoverCard, HoverCardGroup: MockHoverGroup });
 
   const drafts = [];
   const views = [];
@@ -247,14 +246,15 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
   const expandTree = async (node) => {
     if (node === null || node === undefined || typeof node !== 'object') return node;
     if (Array.isArray(node)) return Promise.all(node.map(expandTree));
+    const kids = childrenOf(node);
     if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      const merged = kids.length ? { ...(node.props || {}), children: kids } : (node.props || {});
       return expandTree(await settle(runtime, node.type, merged));
     }
     return {
       ...node,
       props: node.props ? { ...node.props } : node.props,
-      kids: await Promise.all((node.kids ?? []).map(expandTree)),
+      kids: await Promise.all(kids.map(expandTree)),
     };
   };
 
@@ -286,7 +286,7 @@ test('decisionDocument renders SVG tornado, panel matrix, HoverCard(inline,group
     assert.deepEqual(views, [{ view: 'chat', arg: '' }]);
   } finally {
     runtime.dispose();
-    createClient(elementReact, null);
+    setDshPrimitives(null);
   }
 });
 
@@ -348,16 +348,7 @@ test('buildStudioDetail derives readable basis label fallback and strips Markdow
 
 test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities localize cleanly in zh and en', () => {
   const runtime = hooksRuntime();
-  const expandSync = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expandSync);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expandSync(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expandSync) };
-  };
-  createClient(runtime.React, {
+  setDshPrimitives({
     HoverCard: (props) => runtime.React.createElement('span', {}, props.anchor, props.content),
     HoverCardGroup: (props) => runtime.React.createElement('div', {}, props.children),
   });
@@ -403,7 +394,7 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
   const zhT = trFrom(ZH);
   const enT = trFrom(EN);
 
-  const zhStudioText = textOf(expandSync(decisionDocument({ t: zhT, p, studio: {}, locale: () => 'zh' })));
+  const zhStudioText = textOf(expand(decisionDocument({ t: zhT, p, studio: {}, locale: () => 'zh' })));
   assert.doesNotMatch(zhStudioText, /\(critical\)/, `Decision Studio zh must not render raw (critical): ${zhStudioText}`);
   assert.match(zhStudioText, /\(关键\)/);
 
@@ -413,24 +404,24 @@ test('Decision Studio gaps, BasisRefChip materiality, and Process PEV severities
     ['supporting', '支撑性', 'Supporting'],
   ]) {
     const basisMap = { 'B-1': { id: 'B-1', label: 'Cash', value: '100', status: 'usable', materiality: mat } };
-    const zhChip = textOf(expandSync(BasisRefChip({ t: zhT, refId: 'B-1', basisMap, sourceMap: {} })));
-    const enChip = textOf(expandSync(BasisRefChip({ t: enT, refId: 'B-1', basisMap, sourceMap: {} })));
+    const zhChip = textOf(expand(BasisRefChip({ t: zhT, refId: 'B-1', basisMap, sourceMap: {} })));
+    const enChip = textOf(expand(BasisRefChip({ t: enT, refId: 'B-1', basisMap, sourceMap: {} })));
     assert.ok(!zhChip.includes(mat) && zhChip.includes(zhLabel), `BasisRefChip zh must translate ${mat} -> ${zhLabel}, got: ${zhChip}`);
     assert.ok(!enChip.includes(mat) && enChip.includes(enLabel), `BasisRefChip en must translate ${mat} -> ${enLabel}, got: ${enChip}`);
   }
 
-  const zhProcText = textOf(expandSync(processDocument({ t: zhT, p, d, locale: () => 'zh' })));
+  const zhProcText = textOf(expand(processDocument({ t: zhT, p, d, locale: () => 'zh' })));
   assert.doesNotMatch(zhProcText, /\b(minor|major|critical)\b/i, `Process PEV zh must not render raw English severities: ${zhProcText}`);
   assert.match(zhProcText, /1 轻微 \/ 2 重要 \/ 1 关键/);
   assert.match(zhProcText, /F-1 关键 —/);
   assert.match(zhProcText, /F-2 重要 —/);
   assert.match(zhProcText, /F-3 轻微 —/);
   assert.match(zhProcText, /F-4 CUSTOM_NOTE —/);
+  setDshPrimitives(null);
 });
 
 test('WhatIfLab resets stale slider overrides when switching runPath while preserving same-case polling updates', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   const studioA = {
     basis: { items: [{ id: 'B-1', label: 'Cash', unit: 'EUR' }, { id: 'B-2', label: 'Burn', unit: 'EUR' }] },
     model: {
@@ -464,7 +455,7 @@ test('WhatIfLab resets stale slider overrides when switching runPath while prese
 });
 
 test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOptions renders view.recorded badge', () => {
-  setReact(hookedReact);
+  setDshPrimitives(null);
   try {
     const proj = {
       run: { id: 'case-rec', path: '/ws/runs/case-rec', phase: 'reviewed', as_of: '2026-12-05T00:00:00Z' },
@@ -487,29 +478,19 @@ test('BUG-565: briefDocument and decisionDocument merge p.ask.recorded so AskOpt
       errors: [],
       missing: [],
     };
-    const expand = (node) => {
-      if (!node || typeof node !== 'object') return node;
-      if (Array.isArray(node)) return node.map(expand);
-      if (typeof node.type === 'function') {
-        return expand(node.type({ ...(node.props || {}), children: node.kids ?? node.props?.children }));
-      }
-      const kids = node.kids ?? node.props?.children;
-      return kids ? { ...node, kids: (Array.isArray(kids) ? kids : [kids]).map(expand) } : node;
-    };
     const briefTxt = textOf(expand(briefDocument({ t, p: proj, cwd: '/ws' })));
     const decisionTxt = textOf(expand(decisionDocument({ t, p: proj, studio: {}, cwd: '/ws' })));
     assert.match(briefTxt, /view\.recorded/, 'briefDocument must render recorded badge when p.ask.recorded is present');
     assert.match(decisionTxt, /view\.recorded/, 'decisionDocument must render recorded badge when p.ask.recorded is present');
   } finally {
-    setReact(elementReact);
+    setDshPrimitives(null);
   }
 });
 
 test('BUG-569: DecisionView surfaces studioView.error and studio.errors warnings visibly instead of swallowing failures', async () => {
   const runtime = hooksRuntime();
-  const { resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
-  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
-  setReact(runtime.React);
+  const { resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx');
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const s = String(url);
@@ -562,10 +543,9 @@ test('BUG-564: buildStudioDetail validates formula input units and fails closed 
 });
 
 test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches and readonly resumePendingInChat callbacks', async () => {
-  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs');
+  const { DecisionView, decisionDocument } = await import('../../packages/bizsim-pack/src/client/decision/decision-studio.tsx');
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  const { entry: storeEntry, resetStore } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { entry: storeEntry, resetStore } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const s = String(url);
@@ -586,14 +566,7 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
     }
     return { ok: true, status: 200, json: async () => ({ code: 'no-run', run: null }) };
   };
-  const expandTree = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expandTree);
-    if (typeof node.type === 'function') {
-      return expandTree(node.type({ ...(node.props ?? {}), children: node.kids }));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expandTree) };
-  };
+  const expandTree = (node) => expand(node);
   try {
     const noWs = await settle(runtime, DecisionView, { t, locale: 'en' });
     assert.match(textOf(expandTree(noWs)), /brief\.noWorkspace/);
@@ -615,7 +588,7 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
 
     const resumed = [];
     const hitl = { type: 'basis_authorize', question: 'Authorize?' };
-    const docTree = decisionDocument({
+    const docTree = expand(decisionDocument({
       t,
       cwd: '/ws',
       readonly: true,
@@ -625,12 +598,12 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
         ask: { hitl },
         brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
       },
-    });
+    }));
     const docBtn = findAll(docTree, (n) => n.props && typeof n.props.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0];
     assert.ok(docBtn, 'readonly decisionDocument with pending HITL renders resumePendingInChat button');
     docBtn.props.onClick();
 
-    const nrTree = decisionDocument({
+    const nrTree = expand(decisionDocument({
       t,
       cwd: '/ws',
       readonly: true,
@@ -641,7 +614,7 @@ test('decision-studio DecisionView renders empty/run-set/no-case/legacy branches
         ask: { hitl },
         brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x' }, ask: { hitl } },
       },
-    });
+    }));
     const nrBtn = findAll(nrTree, (n) => n.props && typeof n.props.onClick === 'function' && /resumePendingInChat/.test(textOf(n)))[0];
     if (nrBtn) nrBtn.props.onClick();
     assert.ok(resumed.some((r) => r.kind === 'doc' && r.rp === '/ws/runs/c'));
@@ -705,20 +678,19 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
     assert.equal(studioAuthored.model.derived[1].label, '首年月营收');
 
     // Client WhatIfLab + decisionDocument in zh
-    setReact(elementReact);
     const tZh = (key) => ZH[key] ?? key;
     const tEn = (key) => EN[key] ?? key;
-    const kpiTreeZh = WhatIfLab({ t: tZh, studio: studioDefault, runPath: runDir });
+    const kpiTreeZh = withInertHooks(() => WhatIfLab({ t: tZh, studio: studioDefault, runPath: runDir }));
     const kpiLabelsZh = findAll(kpiTreeZh, (n) => n.props?.className === 'bsim-kpi-label');
     assert.equal(kpiLabelsZh.length, 2);
-    assert.equal(kpiLabelsZh[0].kids.join(''), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly');
+    assert.equal(sharedTextOf(kpiLabelsZh[0]), '资金跑道', 'zh WhatIfLab localizes default runway formula cleanly');
     assert.equal(kpiLabelsZh[0].props.title, 'M-RUNWAY (calc.runway.v1)', 'raw metric_id and formula_ref move to title tooltip');
-    assert.equal(kpiLabelsZh[1].kids.join(''), '营收规模');
+    assert.equal(sharedTextOf(kpiLabelsZh[1]), '营收规模');
 
-    const kpiTreeCustom = WhatIfLab({ t: tZh, studio: studioAuthored, runPath: runDir });
+    const kpiTreeCustom = withInertHooks(() => WhatIfLab({ t: tZh, studio: studioAuthored, runPath: runDir }));
     const kpiLabelsCustom = findAll(kpiTreeCustom, (n) => n.props?.className === 'bsim-kpi-label');
-    assert.equal(kpiLabelsCustom[0].kids.join(''), '现金跑道（月）', 'authored custom label wins over default formula label');
-    assert.equal(kpiLabelsCustom[1].kids.join(''), '首年月营收');
+    assert.equal(sharedTextOf(kpiLabelsCustom[0]), '现金跑道（月）', 'authored custom label wins over default formula label');
+    assert.equal(sharedTextOf(kpiLabelsCustom[1]), '首年月营收');
 
     const docZh = decisionDocument({
       t: tZh,
@@ -766,11 +738,10 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
 
 // BUG-625 regression
 test('useProcess and useStudio refresh when projection advances without polling storms and ProcessTab tolerates missing checks or pev.findings', async () => {
-  const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/store.mjs');
-  const { useStudio } = await import('../../packages/bizsim-pack/src/client/studio-store.mjs');
+  const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/contract/store.ts');
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/contract/studio-store.ts');
   resetStore();
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   const origFetch = globalThis.fetch;
   let projUpdatedAt = '2026-12-07T01:00:00Z';
   let projPhase = 'frame';
@@ -828,7 +799,6 @@ test('useProcess and useStudio refresh when projection advances without polling 
     assert.equal(lastStudio?.data?.basis?.counts?.total, 2);
 
     // 3. ProcessTab tolerates missing d.checks and d.pev.findings without throwing TypeError.
-    setReact(elementReact);
     assert.doesNotThrow(() => {
       processDocument({
         t: (k) => EN[k] ?? k,
@@ -846,6 +816,5 @@ test('useProcess and useStudio refresh when projection advances without polling 
     globalThis.fetch = origFetch;
     runtime.dispose();
     resetStore();
-    setReact(hookedReact);
   }
 });

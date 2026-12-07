@@ -67,6 +67,22 @@ export const SUFFIXES = LANES.flatMap((lane) => lane.suffixes ?? (lane.suffix ? 
 const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed|bootAndReplay)\s*\(/;
 /** Direct child-process use, static import or dynamic import. */
 const CHILD_PROCESS = /from\s+['"](?:node:)?child_process['"]|import\(\s*['"](?:node:)?child_process['"]\s*\)/;
+const VITEST_IMPORT = /\bfrom\s+['"]vitest['"]|\bimport\s*\(\s*['"]vitest['"]\s*\)/;
+
+/** True when a suite imports Vitest or uses `.tsx` (must execute via Vitest). */
+export function isVitestSuite(root, rel) {
+  const file = String(rel).split(path.sep).join('/').replace(/^\.\//, '');
+  if (file.endsWith('.tsx')) return true;
+  const full = path.join(root, file);
+  if (!fs.existsSync(full)) return false;
+  return VITEST_IMPORT.test(stripComments(fs.readFileSync(full, 'utf8')));
+}
+
+/** Return all repo-relative suite paths in `discover(root)` handled by Vitest. */
+export function discoverVitestSuites(root) {
+  const { files } = discover(root);
+  return files.map((entry) => entry.rel).filter((rel) => isVitestSuite(root, rel));
+}
 
 export function isSuiteFile(name) {
   return SUFFIXES.some((suffix) => name.endsWith(suffix));
@@ -196,10 +212,14 @@ export function laneViolations(root) {
 /** Count skipped cases per file from the JUnit report. */
 export function skippedByFile(xml) {
   const out = new Map();
-  const pattern = /<testcase\b[^>]*classname="([^"]+)"[^>]*>\s*<skipped\s*\/>/g;
+  const pattern = /<testcase\b[^>]*classname="([^"]+)"[^>]*?(?:\/>|>([\s\S]*?)<\/testcase>)/g;
   let match;
   while ((match = pattern.exec(String(xml)))) {
-    out.set(match[1], (out.get(match[1]) ?? 0) + 1);
+    const body = match[2] ?? '';
+    if (/<skipped\b/.test(body)) {
+      const file = match[1].replace(/^\.\//, '');
+      out.set(file, (out.get(file) ?? 0) + 1);
+    }
   }
   return out;
 }

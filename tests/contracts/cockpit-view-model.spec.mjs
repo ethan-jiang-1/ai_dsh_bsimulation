@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   SESSION_MODES,
@@ -6,12 +6,12 @@ import {
   deriveSessionMode,
   isRunBoundWorkingDir,
   sessionCapabilities,
-} from '../../packages/bizsim-pack/src/client/view-model.mjs';
-import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/view-model.ts';
+import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../../packages/bizsim-pack/src/client/contract/async-guard.ts';
 import {
   importFolderForSession,
   resetIntakeState,
-} from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx';
 
 test('sessionCapabilities enforces closed 4-state SessionMode table and fails closed on unknown modes', () => {
   assert.deepEqual([...SESSION_MODES], [

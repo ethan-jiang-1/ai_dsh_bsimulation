@@ -1,10 +1,11 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import * as ReactModule from 'react';
 import { at } from '../helpers/paths.mjs';
-import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
-import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+import { jsxRuntimeFor, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
+import { childrenOf, hooksRuntime, settle, settleAll, withHookDispatcher, withInertHooks } from '../helpers/client-hooks.mjs';
 import {
   BUNDLE,
   CASE_ROWS,
@@ -22,12 +23,14 @@ import {
   loadBundle,
   mountTab,
 } from '../helpers/cockpit-client-fixture.mjs';
-import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { askWithRecorded, openCockpitTab, relativeTime, RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
-import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
-import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
+import { entry, getCachedProjection, hasAutoOpenedSession, load, markAutoOpenedSession, resetStore, store, subscribe } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { settingsCache, settingsEntry, loadSettings, saveSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { apply, inject } from '../../packages/bizsim-pack/src/client/index.ts';
+import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/contract/dsh-primitives.tsx';
+import { askWithRecorded, openCockpitTab, relativeTime } from '../../packages/bizsim-pack/src/client/contract/format.ts';
+import { RunSetState } from '../../packages/bizsim-pack/src/client/contract/helpers.tsx';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/doc-actions/doc-actions.tsx';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
 import {
   getViewSessionsMap,
   installReadOnlyViewerComposerLock,
@@ -37,18 +40,24 @@ import {
   resumePendingCaseInChat,
   retireWorkspaceViewers,
   syncRetiredSessions,
-} from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
-import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
+} from '../../packages/bizsim-pack/src/client/contract/viewer-lock.ts';
+import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
 import { DECISION_OPTIONS } from '../../packages/bizsim-pack/src/lib/decisions.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
-import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
-import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { Brief, DecisionView } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { ProcessTab } from '../../packages/bizsim-pack/src/client/process/process.tsx';
+import { SettingsTab } from '../../packages/bizsim-pack/src/client/settings/settings.tsx';
+import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { groupCases } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
+import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { DecisionView } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
+import { resetSettings } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+
+const React = ReactModule.default ?? ReactModule;
+const createClient = (_reactImpl, primitives) => {
+  setDshPrimitives(primitives);
+  return { apply, inject };
+};
 
 test('openCase and createNewCase fall back to HTTP status when error response body is not JSON', async () => {
   const previousFetch = globalThis.fetch;
@@ -185,19 +194,23 @@ test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRe
     StateDot: (p) => ({ type: 'dsh-dot-stub', props: p }),
     MarkdownText: memoExotic((p) => ({ type: 'dsh-md-stub', props: p })),
   };
-  const withDsh = loadClientBundle({ react: hookedReact }).exported;
+  const withDsh = loadClientBundle().exported;
   assert.equal(withDsh.hasDshPrimitives(), false);
 
   let bundleExported;
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
     __ModuleLoader__: {
       load: ({ factory }) => {
-        bundleExported = factory((id) => id === 'react' ? hookedReact : mockPrimitives);
+        bundleExported = factory((id) => {
+          if (id === 'react') return React;
+          if (id === 'react/jsx-runtime') return jsxRuntimeFor(React);
+          return mockPrimitives;
+        });
       },
     },
   });
   assert.deepEqual(Object.keys(bundleExported).sort(), ['apply', 'inject']);
-  const modExported = loadClientBundle({ react: hookedReact, primitives: mockPrimitives }).exported;
+  const modExported = loadClientBundle({ primitives: mockPrimitives }).exported;
   assert.equal(modExported.hasDshPrimitives(), true);
   const openCalls = [];
   const openDoc = (sid, rpath, rel) => { openCalls.push({ sid, rpath, rel }); return true; };
@@ -229,11 +242,17 @@ test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRe
   const expandWithKids = (node) => {
     if (node === null || node === undefined || typeof node === 'string' || typeof node === 'number') return node;
     if (Array.isArray(node)) return node.map(expandWithKids);
+    if (typeof node !== 'object') return node;
     if (typeof node.type === 'function') {
-      const children = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
-      return expandWithKids(node.type({ ...(node.props ?? {}), children }));
+      const ch = childrenOf(node);
+      const children = ch.length === 1 ? ch[0] : ch;
+      return expandWithKids(withInertHooks(() => node.type({
+        ...(node.props ?? {}),
+        ...(node.props?.children !== undefined ? {} : { children }),
+      })));
     }
-    return { ...node, kids: (node.kids ?? []).map(expandWithKids) };
+    const kids = childrenOf(node).map(expandWithKids);
+    return { ...node, props: { ...(node.props ?? {}), children: kids }, kids };
   };
   const procTree = expandWithKids(modExported.processDocument({
     t: (k) => k,
@@ -286,7 +305,7 @@ test('createClient delegates Button/Tag/StateDot/MarkdownText to React.forwardRe
     runtime.dispose();
     resetStore();
   }
-  loadClientBundle({ react: hookedReact });
+  loadClientBundle();
 });
 
 test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, and Cases main hub filters, previews, and starts Lead sessions', async () => {
@@ -371,11 +390,12 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
       if (Array.isArray(node)) return node.map(expandShell);
       const tname = node.type && node.type.name;
       if (typeof node.type === 'function' && tname !== 'Brief' && tname !== 'ProcessTab' && tname !== 'SettingsTab') {
-        const hasKids = (node.kids ?? []).length > 0;
-        const children = hasKids ? (node.kids.length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-        return expandShell(node.type({ ...(node.props ?? {}), ...(children !== undefined ? { children } : {}) }));
+        const ch = childrenOf(node);
+        const children = ch.length > 0 ? (ch.length === 1 ? ch[0] : ch) : node.props?.children;
+        return expandShell(withInertHooks(() => node.type({ ...(node.props ?? {}), ...(children !== undefined ? { children } : {}) })));
       }
-      return { ...node, kids: (node.kids ?? []).map(expandShell) };
+      const kids = childrenOf(node).map(expandShell);
+      return { ...node, props: { ...(node.props ?? {}), children: kids }, kids };
     };
     const hubTree = expandShell(await settle(runtime, hubEl.type, hubEl.props));
     assert.equal(findNode(hubTree, (n) => n.type === 'dsh-segtabs'), null, 'secondary settings view hides brief|process segmented tabs');
@@ -399,11 +419,17 @@ test('CockpitHub SegmentedTabs switch sections, deep-link from SettingsEntry, an
     const expandHubTree = (node) => {
       if (node === null || node === undefined || typeof node === 'string' || typeof node === 'number') return node;
       if (Array.isArray(node)) return node.map(expandHubTree);
+      if (typeof node !== 'object') return node;
       if (typeof node.type === 'function') {
-        const children = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
-        return expandHubTree(node.type({ ...(node.props ?? {}), children }));
+        const ch = childrenOf(node);
+        const children = ch.length === 1 ? ch[0] : ch;
+        return expandHubTree(withInertHooks(() => node.type({
+          ...(node.props ?? {}),
+          ...(node.props?.children !== undefined ? {} : { children }),
+        })));
       }
-      return { ...node, kids: (node.kids ?? []).map(expandHubTree) };
+      const kids = childrenOf(node).map(expandHubTree);
+      return { ...node, props: { ...(node.props ?? {}), children: kids }, kids };
     };
     const casesMain = regs.find((r) => r.name === 'main' && r.key === 'dsh-bizsim-cases');
     assert.ok(casesMain, 'Cases must register in main slot');
@@ -612,7 +638,7 @@ test('Optional commandUi, shortcuts, quick-pace menu, file-change invalidation, 
       if (!n || typeof n !== 'object') return;
       if (Array.isArray(n)) { n.forEach(collectMenuBtns); return; }
       if ((n.type === 'button' || n.type === 'dsh-btn' || (typeof n.type === 'function' && n.type.name === 'DshButton')) && n.props?.onClick) paceMenuBtns.push(n);
-      for (const k of n.kids ?? []) collectMenuBtns(k);
+      for (const k of childrenOf(n)) collectMenuBtns(k);
     };
     const menu1 = findNode(eOpenTree, (n) => String(n.props?.className || '').includes('bsim-pace-menu'));
     collectMenuBtns(menu1);
@@ -831,24 +857,27 @@ test('DshMarkdown preserves currency dollar signs without hijacking prose boldin
   new Function('window', fs.readFileSync(BUNDLE, 'utf8'))({
     __ModuleLoader__: {
       load: ({ factory }) => {
-        bundleWithHost = factory((id) => (id === 'react' ? hookedReact : mockPrimitives));
+        bundleWithHost = factory((id) => {
+          if (id === 'react') return React;
+          if (id === 'react/jsx-runtime') return jsxRuntimeFor(React);
+          return mockPrimitives;
+        });
       },
     },
   });
   assert.deepEqual(Object.keys(bundleWithHost).sort(), ['apply', 'inject']);
-  const modWithHost = loadClientBundle({ react: hookedReact, primitives: mockPrimitives }).exported;
+  const modWithHost = loadClientBundle({ primitives: mockPrimitives }).exported;
 
   const expandTree = (node) => {
     if (node === null || node === undefined || typeof node !== 'object') return node;
     if (Array.isArray(node)) return node.map(expandTree);
     if (typeof node.type === 'function') {
-      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-      return expandTree(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
+      const ch = childrenOf(node);
+      const children = ch.length > 0 ? (ch.length === 1 ? ch[0] : ch) : node.props?.children;
+      return expandTree(withInertHooks(() => node.type({ ...(node.props ?? {}), ...(children !== undefined ? { children } : {}) })));
     }
-    const nextProps = node.props && node.props.children !== undefined
-      ? { ...node.props, children: expandTree(node.props.children) }
-      : node.props;
-    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expandTree) };
+    const kids = childrenOf(node).map(expandTree);
+    return { ...node, props: { ...(node.props ?? {}), children: kids }, kids };
   };
 
   const makeProj = (reason) => ({
@@ -894,7 +923,7 @@ test('DshMarkdown preserves currency dollar signs without hijacking prose boldin
   );
 
   // Fallback <p> without host MarkdownText renders unescaped currency prose
-  const noHost = loadClientBundle({ react: hookedReact }).exported;
+  const noHost = loadClientBundle().exported;
   const fallbackTree = expandTree(noHost.briefDocument({ t: (k) => k, cwd: '/ws/runs/case-fx', sessionId: 's-md', p: makeProj(reasons[0]) }));
   assert.ok(
     textOf(fallbackTree).includes('Cash runway supports a capped pilot ($12k/mo)'),
@@ -1128,11 +1157,16 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     let hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
     assert.ok(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), 'header popover opens');
 
-    const hdrInside = { id: 'inside-hdr' };
-    const hdrOutside = { id: 'outside-hdr' };
+    const makeDomNode = (id) => Object.assign(
+      typeof prevDocument?.createElement === 'function' ? prevDocument.createElement('div') : {},
+      { id },
+    );
+    const hdrInside = makeDomNode('inside-hdr');
+    const hdrOutside = makeDomNode('outside-hdr');
     let hdrFocused = 0;
-    if (hdrTree1.props?.ref) hdrTree1.props.ref.current = { contains: (target) => target === hdrInside };
-    const hdrRef = hdrTriggerBtn.props?.buttonRef || hdrTriggerBtn.props?.ref;
+    const hdrContainerRef = hdrTree1.ref ?? hdrTree1.props?.ref;
+    if (hdrContainerRef) hdrContainerRef.current = { contains: (target) => target === hdrInside };
+    const hdrRef = hdrTriggerBtn.props?.buttonRef || hdrTriggerBtn.ref || hdrTriggerBtn.props?.ref;
     if (hdrRef) hdrRef.current = { focus: () => { hdrFocused += 1; } };
 
     for (const fn of listeners.pointerdown.slice()) fn({ target: hdrInside });
@@ -1147,7 +1181,8 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-trigger')).props.onClick();
     hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
     assert.ok(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')));
-    if (hdrTree1.props?.ref) hdrTree1.props.ref.current = { contains: (target) => target === hdrInside };
+    const hdrContainerRef2 = hdrTree1.ref ?? hdrTree1.props?.ref;
+    if (hdrContainerRef2) hdrContainerRef2.current = { contains: (target) => target === hdrInside };
     for (const fn of listeners.keydown.slice()) fn({ key: 'Escape' });
     hdrTree1 = runtime.render(hdrEl.type, hdrEl.props);
     assert.equal(findElement(hdrTree1, (n) => n.props?.className?.includes('bsim-header-popover')), null, 'Escape must close header popover');
@@ -1161,11 +1196,12 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
     let setTree1 = runtime.render(setEl.type, setEl.props);
     assert.ok(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), 'pace menu opens');
 
-    const paceInside = { id: 'inside-pace' };
-    const paceOutside = { id: 'outside-pace' };
+    const paceInside = makeDomNode('inside-pace');
+    const paceOutside = makeDomNode('outside-pace');
     let paceFocused = 0;
-    if (setTree1.props?.ref) setTree1.props.ref.current = { contains: (target) => target === paceInside };
-    const paceRef = paceBtn.props?.buttonRef || paceBtn.props?.ref;
+    const setContainerRef = setTree1.ref ?? setTree1.props?.ref;
+    if (setContainerRef) setContainerRef.current = { contains: (target) => target === paceInside };
+    const paceRef = paceBtn.props?.buttonRef || paceBtn.ref || paceBtn.props?.ref;
     if (paceRef) paceRef.current = { focus: () => { paceFocused += 1; } };
 
     for (const fn of listeners.pointerdown.slice()) fn({ target: paceInside });
@@ -1178,7 +1214,8 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
 
     findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-toggle')).props.onClick();
     setTree1 = runtime.render(setEl.type, setEl.props);
-    if (setTree1.props?.ref) setTree1.props.ref.current = { contains: (target) => target === paceInside };
+    const setContainerRef2 = setTree1.ref ?? setTree1.props?.ref;
+    if (setContainerRef2) setContainerRef2.current = { contains: (target) => target === paceInside };
     for (const fn of listeners.keydown.slice()) fn({ key: 'Escape' });
     setTree1 = runtime.render(setEl.type, setEl.props);
     assert.equal(findElement(setTree1, (n) => n.props?.className?.includes('bsim-pace-menu')), null, 'Escape must close pace menu');
@@ -1194,20 +1231,9 @@ test('SessionHeaderChip popover and SettingsEntry pace menu close on Escape and 
 test('DeliverableTurnCard hides earlier turn card when a later turn mounts in React render-then-effect order', async () => {
   resetStore();
   const runtime = hooksRuntime();
-  let renderingTurn1 = false;
   let turn1StateUpdates = 0;
-  const origUseState = runtime.React.useState.bind(runtime.React);
-  const trackedReact = {
-    ...runtime.React,
-    useState(initial) {
-      const [val, setVal] = origUseState(initial);
-      const ownedByTurn1 = renderingTurn1;
-      return [val, (...args) => {
-        if (ownedByTurn1) turn1StateUpdates += 1;
-        return setVal(...args);
-      }];
-    },
-  };
+  const internals = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+  const holder = internals.ReactCurrentDispatcher;
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async () => ({
     ok: true,
@@ -1222,7 +1248,7 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
   });
   try {
     const regs = [];
-    const mod = createClient(trackedReact);
+    const mod = createClient(runtime.React);
     mod.apply({
       effect: (fn) => fn(),
       locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
@@ -1244,12 +1270,19 @@ test('DeliverableTurnCard hides earlier turn card when a later turn mounts in Re
     const el1 = tailReg.component(sharedProps(1));
     const el2 = tailReg.component(sharedProps(2));
     const TurnCard1 = () => {
-      renderingTurn1 = true;
-      try {
-        return el1.type(el1.props);
-      } finally {
-        renderingTurn1 = false;
-      }
+      const active = holder.current;
+      const origUseState = active.useState;
+      const trackingDispatcher = {
+        ...active,
+        useState: (initial) => {
+          const [val, setVal] = origUseState.call(active, initial);
+          return [val, (...args) => {
+            turn1StateUpdates += 1;
+            return setVal(...args);
+          }];
+        },
+      };
+      return withHookDispatcher(trackingDispatcher, () => el1.type(el1.props));
     };
     const TurnCard2 = () => el2.type(el2.props);
 

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../../helpers/paths.mjs';
+import { lcovTotals, mergeLcovTexts } from '../../../checks/test/run.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const command = String(pkg.scripts['test:coverage'] ?? '');
 // The coverage flags moved out of package.json into the one test runner; this
 // test follows the flags to their new home instead of asserting a command string.
 const runner = fs.readFileSync(path.join(ROOT, 'checks/test/run.mjs'), 'utf8');
+const vitestCfg = fs.readFileSync(path.join(ROOT, 'vitest.config.ts'), 'utf8');
 
 test('the coverage command delegates to the test runner', () => {
   assert.match(command, /checks\/test\/run\.mjs --all --coverage/, 'test:coverage must run every lane through the runner');
@@ -28,20 +30,77 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
   assert.match(
     runner,
     /--test-coverage-exclude=packages\/bizsim-pack\/client\/\*\*/,
-    'the generated client bundle must remain excluded from instrumentation',
+    'the generated client bundle must remain excluded from Node instrumentation',
   );
   assert.match(
     runner,
     /--test-coverage-include=packages\/bizsim-pack\/src\/client\/\*\*/,
-    'test:coverage:client must instrument the client modules',
+    'test:coverage:client fallback must instrument the client modules',
+  );
+  assert.match(
+    runner,
+    /--test-coverage-exclude=packages\/bizsim-pack\/src\/shared\/\*\*/,
+    'shared TS modules must stay excluded from Node coverage when Vitest covers them',
+  );
+  assert.match(
+    vitestCfg,
+    /include:\s*\['packages\/bizsim-pack\/src\/\{client,shared\}\/\*\*\/\*\.\{mjs,js,ts,tsx\}'\]/,
+    'vitest coverage must scope instrumentation to the client and shared source halves',
+  );
+  assert.match(
+    vitestCfg,
+    /exclude:\s*\[[^\]]*'packages\/bizsim-pack\/client\/\*\*'/,
+    'vitest coverage must exclude the generated client bundle',
+  );
+  assert.doesNotMatch(
+    vitestCfg,
+    /coverage:\s*\{[^}]*include:[^\n]*tests\//s,
+    'vitest coverage must never instrument the test corpus',
   );
   assert.match(String(pkg.scripts['test:coverage:client'] ?? ''), /--coverage --client/);
 });
 
 test('the floor keeps all three thresholds', () => {
-  assert.match(runner, /--test-coverage-lines=90/);
-  assert.match(runner, /--test-coverage-branches=80/);
-  assert.match(runner, /--test-coverage-functions=90/);
+  assert.match(runner, /COVERAGE_THRESHOLDS\s*=\s*\{\s*lines:\s*90,\s*branches:\s*80,\s*functions:\s*90\s*\}/);
+});
+
+test('mergeLcovTexts union-merges duplicate SF entries and normalizes absolute paths', () => {
+  const repoRoot = '/repo/work';
+  const nodeLcov = [
+    'SF:/repo/work/packages/bizsim-pack/src/shared/contracts.ts',
+    'FN:1,parseValue',
+    'FNDA:2,parseValue',
+    'BRDA:3,0,0,1',
+    'BRDA:3,0,1,0',
+    'DA:1,2',
+    'DA:2,0',
+    'end_of_record',
+  ].join('\n');
+  const vitestLcov = [
+    'SF:packages/bizsim-pack/src/shared/contracts.ts',
+    'FN:1,parseValue',
+    'FNDA:3,parseValue',
+    'BRDA:3,0,0,0',
+    'BRDA:3,0,1,4',
+    'DA:1,1',
+    'DA:2,5',
+    'end_of_record',
+  ].join('\n');
+  const merged = mergeLcovTexts(repoRoot, [nodeLcov, vitestLcov]);
+  assert.match(merged, /^SF:packages\/bizsim-pack\/src\/shared\/contracts\.ts$/m);
+  assert.match(merged, /^FNDA:5,parseValue$/m);
+  assert.match(merged, /^DA:1,3$/m);
+  assert.match(merged, /^DA:2,5$/m);
+  assert.match(merged, /^BRDA:3,0,0,1$/m);
+  assert.match(merged, /^BRDA:3,0,1,4$/m);
+  assert.match(merged, /^LF:2$/m);
+  assert.match(merged, /^LH:2$/m);
+  assert.match(merged, /^BRF:2$/m);
+  assert.match(merged, /^BRH:2$/m);
+  assert.deepEqual(lcovTotals(merged), {
+    lf: 2, lh: 2, brf: 2, brh: 2, fnf: 1, fnh: 1,
+    linePct: 100, branchPct: 100, functionPct: 100,
+  });
 });
 
 test('the precise branch ratchets live in the baseline, not a decimal Node threshold', () => {

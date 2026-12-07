@@ -1,0 +1,399 @@
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { unrefTimer } from '../contract/async-guard.ts'
+import { DshButton, DshMenuSurface, dshIcon, dshWriteClipboard, usePopoverDismiss } from '../contract/dsh-primitives.tsx'
+import { openCockpitTab } from '../contract/format.ts'
+import { normalizePath, store } from '../contract/store.ts'
+import { tr } from '../contract/style.ts'
+import type { SidebarRightService, Translator } from '../contract/types.ts'
+
+const CASE_PATH_RE = /^((?:[\s\S]*[/\\])?runs[/\\](?![._])[^/\\]+)[/\\]/
+const FINAL_RE = /[/\\]deliverables[/\\]FINAL\.md$/i
+
+export function matchCaseDocPath(absolutePath: unknown): { runRoot: string; isFinal: boolean } | null {
+  if (typeof absolutePath !== 'string' || !absolutePath) return null
+  const m = absolutePath.match(CASE_PATH_RE)
+  if (!m?.[1]) return null
+  return {
+    runRoot: m[1],
+    isFinal: FINAL_RE.test(absolutePath),
+  }
+}
+
+function normalizeRunKey(value: unknown): string | null {
+  if (typeof value !== 'string' || value === '') return null
+  return normalizePath(value.replace(/\\/g, '/'))
+}
+
+function cachedBriefText(runRoot: string): string | null {
+  const target = normalizeRunKey(runRoot)
+  if (!target) return null
+  for (const [key, entry] of Object.entries(store)) {
+    const p = entry.data
+    if (!p?.brief?.call) continue
+    const runPath = normalizeRunKey(p.run?.path)
+    const keyPath = /^session:/.test(key) ? null : normalizeRunKey(key)
+    if (runPath !== target && keyPath !== target) continue
+    const summary = [
+      p.run?.id ?? '',
+      p.brief.call.recommendation ?? '',
+      p.brief.call.confidence_reason ?? '',
+    ].filter(Boolean).join('\n')
+    if (summary) return summary
+  }
+  return null
+}
+
+function parseFinalJson(raw: string): Record<string, unknown> | null {
+  try {
+    const val: unknown = JSON.parse(raw)
+    if (!val || typeof val !== 'object' || Array.isArray(val)) return null
+    return val as Record<string, unknown>
+  } catch (err: unknown) {
+    if (err instanceof SyntaxError) return null
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('bizsim: final json parse', err)
+    }
+    return null
+  }
+}
+
+function cachedFallbackResult(runRoot: string): { status: 'ok' | 'empty'; text: string | null } {
+  const fallback = cachedBriefText(runRoot)
+  return fallback ? { status: 'ok', text: fallback } : { status: 'empty', text: null }
+}
+
+function readFinalOnePager(runRoot: string): Promise<{ status: 'ok' | 'empty' | 'failed'; text: string | null }> {
+  if (typeof fetch !== 'function') return Promise.resolve(cachedFallbackResult(runRoot))
+  return fetch(`bizsim/final?run=${encodeURIComponent(runRoot)}`, { cache: 'no-store' })
+    .then(async (response) => {
+      if (response.status === 404) return cachedFallbackResult(runRoot)
+      if (!response.ok) return { status: 'failed' as const, text: null }
+      const raw = await response.text()
+      const trimmed = raw.trim()
+      if (!trimmed) return cachedFallbackResult(runRoot)
+      const obj = trimmed.startsWith('{') ? parseFinalJson(raw) : null
+      if (obj) {
+        if (obj.error || obj.code) return { status: 'failed' as const, text: null }
+        if (typeof obj.content === 'string') return obj.content.trim() ? { status: 'ok' as const, text: obj.content } : cachedFallbackResult(runRoot)
+        if (typeof obj.markdown === 'string') return obj.markdown.trim() ? { status: 'ok' as const, text: obj.markdown } : cachedFallbackResult(runRoot)
+        if (typeof obj.text === 'string') return obj.text.trim() ? { status: 'ok' as const, text: obj.text } : cachedFallbackResult(runRoot)
+      }
+      return { status: 'ok' as const, text: raw }
+    })
+    .catch((err: unknown) => {
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn('bizsim: final read failed', err)
+      }
+      return { status: 'failed' as const, text: null }
+    })
+}
+
+function resolveHeaderElement(node: HTMLElement | null): HTMLElement | null {
+  let cur = node?.parentElement ?? null
+  while (cur) {
+    const disp = typeof getComputedStyle === 'function'
+      ? (getComputedStyle(cur).display || '')
+      : (cur.style.display || '')
+    if (disp !== 'contents') return cur
+    cur = cur.parentElement ?? null
+  }
+  return null
+}
+
+function isCompactHeaderViewport(headerEl: HTMLElement | null): boolean {
+  if (headerEl && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) return true
+  return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth <= 480
+}
+
+function horizontalClipBounds(barEl: HTMLElement): { minLeft: number; maxRight: number } {
+  const vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0
+  let minLeft = vw > 0 ? 8 : -Infinity
+  let maxRight = vw > 0 ? vw - 8 : Infinity
+  for (let cur = barEl.parentElement; cur; cur = cur.parentElement) {
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(cur) : cur.style
+    const ox = style.overflowX || style.overflow
+    if (style.display !== 'contents' && (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') && typeof cur.getBoundingClientRect === 'function') {
+      const cr = cur.getBoundingClientRect()
+      if (cr.width >= 180) {
+        if (cr.left + 8 > minLeft) minLeft = cr.left + 8
+        if (cr.right - 8 < maxRight) maxRight = cr.right - 8
+      }
+    }
+  }
+  return minLeft <= maxRight ? { minLeft, maxRight } : { minLeft: vw > 0 ? 8 : 0, maxRight: vw > 0 ? vw - 8 : 390 }
+}
+
+function computeCompactRightOffset(barEl: HTMLElement, floatingEl: Element | null, fallbackWidth: number): number {
+  if (typeof barEl.getBoundingClientRect !== 'function') return 0
+  const rect = barEl.getBoundingClientRect()
+  const measuredWidth = floatingEl && typeof floatingEl.getBoundingClientRect === 'function' ? floatingEl.getBoundingClientRect().width : 0
+  const width = measuredWidth > 0 ? measuredWidth : fallbackWidth
+  const bounds = horizontalClipBounds(barEl)
+  if (!Number.isFinite(bounds.maxRight) || !Number.isFinite(bounds.minLeft)) return 0
+  let offset = 0
+  const leftEdge = rect.right - width
+  if (rect.right > bounds.maxRight) offset = rect.right - bounds.maxRight
+  else if (leftEdge < bounds.minLeft) offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right))
+  return Math.round(offset)
+}
+
+export function CaseDocActions(props: {
+  t?: Translator | undefined
+  absolutePath?: string | undefined
+  sidebarRight?: SidebarRightService | undefined
+}): ReactElement | null {
+  const t: Translator = props.t ?? (k => k)
+  const [statusState, setStatusState] = useState<{ runRoot: string | null; status: 'idle' | 'copied' | 'empty' | 'failed' }>({
+    runRoot: null,
+    status: 'idle',
+  })
+  const [compact, setCompact] = useState(() => isCompactHeaderViewport(null))
+  const [openMenu, setOpenMenu] = useState(false)
+  const [alignMenuStart, setAlignMenuStart] = useState(false)
+  const [menuRightOffset, setMenuRightOffset] = useState(0)
+  const [statusRightOffset, setStatusRightOffset] = useState(0)
+  const barRef = useRef<HTMLSpanElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const matched = matchCaseDocPath(props.absolutePath)
+
+  usePopoverDismiss(openMenu, () => { setOpenMenu(false) }, barRef, triggerRef)
+
+  const shouldAlignMenuStart = (): boolean => {
+    const el = barRef.current
+    if (!el || typeof el.getBoundingClientRect !== 'function') return false
+    const rect = el.getBoundingClientRect()
+    const vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0
+    if (vw <= 0) return false
+    const menuEl = 'querySelector' in el ? el.querySelector('.bsim-doc-actions-menu') : null
+    const menuWidth = (menuEl && typeof menuEl.getBoundingClientRect === 'function' ? menuEl.getBoundingClientRect().width : 0) || 210
+    return rect.right - menuWidth < 8 && rect.left + menuWidth <= vw - 8
+  }
+
+  const runRoot = matched ? matched.runRoot : null
+  const copyStatus = runRoot && statusState.runRoot === runRoot ? statusState.status : 'idle'
+
+  useEffect(() => () => {
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current)
+      statusTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const updateClamp = (): void => {
+      const el = barRef.current
+      if (!el || !('querySelector' in el)) return
+      if (openMenu) {
+        const menuEl = el.querySelector('.bsim-doc-actions-menu')
+        setAlignMenuStart(shouldAlignMenuStart())
+        setMenuRightOffset(computeCompactRightOffset(el, menuEl, 160))
+      }
+      if (copyStatus !== 'idle') {
+        const statusEl = el.querySelector('.bsim-doc-actions-status')
+        setStatusRightOffset(computeCompactRightOffset(el, statusEl, 84))
+      }
+    }
+    if (!openMenu && copyStatus === 'idle') return undefined
+    updateClamp()
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+    window.addEventListener('resize', updateClamp)
+    return () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', updateClamp)
+      }
+    }
+  }, [openMenu, copyStatus, compact])
+
+  useEffect(() => {
+    const update = (): void => {
+      const header = resolveHeaderElement(barRef.current)
+      setCompact(isCompactHeaderViewport(header))
+    }
+    update()
+    let observer: ResizeObserver | null = null
+    const header = resolveHeaderElement(barRef.current)
+    if (header && typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(update)
+      observer.observe(header)
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', update)
+    }
+    return () => {
+      observer?.disconnect()
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', update)
+      }
+    }
+  }, [])
+
+  if (!matched || !runRoot) return null
+
+  const setTimedStatus = (nextStatus: 'idle' | 'copied' | 'empty' | 'failed'): void => {
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current)
+      statusTimerRef.current = null
+    }
+    setStatusState({ runRoot, status: nextStatus })
+    if (nextStatus !== 'idle' && typeof setTimeout === 'function') {
+      statusTimerRef.current = setTimeout(() => {
+        statusTimerRef.current = null
+        setStatusState(prev => (prev.runRoot === runRoot ? { runRoot, status: 'idle' } : prev))
+      }, 3500)
+      unrefTimer(statusTimerRef.current)
+    }
+  }
+
+  const copyOnePager = (): void => {
+    void readFinalOnePager(runRoot).then((res) => {
+      if (res.status === 'failed') {
+        setTimedStatus('failed')
+        return
+      }
+      if (res.status !== 'ok' || !res.text) {
+        setTimedStatus('empty')
+        return
+      }
+      return dshWriteClipboard(res.text).then((ok) => {
+        setTimedStatus(ok ? 'copied' : 'failed')
+      })
+    })
+  }
+
+  const copyLabelKey = copyStatus === 'copied'
+    ? 'docActions.copied'
+    : (copyStatus === 'empty'
+      ? 'docActions.emptyFinal'
+      : (copyStatus === 'failed' ? 'docActions.copyFailed' : 'docActions.copyFinal'))
+
+  const canBackToBrief = Boolean(props.sidebarRight && typeof props.sidebarRight.openTab === 'function')
+  const hasCopyAction = matched.isFinal
+  const actionCount = (canBackToBrief ? 1 : 0) + (hasCopyAction ? 1 : 0)
+
+  if (compact && actionCount > 1) {
+    const focusTrigger = (): void => {
+      if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+        triggerRef.current.focus()
+      }
+    }
+    return (
+      <span
+        ref={barRef}
+        className="bsim-doc-actions-bar bsim-doc-actions-bar--compact"
+        onKeyDown={openMenu
+          ? (event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.stopPropagation()
+            setOpenMenu(false)
+            focusTrigger()
+          }
+          : undefined}
+      >
+        <DshButton
+          key="doc-actions-trigger"
+          buttonRef={triggerRef}
+          variant="ghost"
+          size="sm"
+          className="bsim-doc-actions-trigger"
+          title={tr(t, 'docActions.menuTitle')}
+          aria-label={tr(t, 'docActions.menuTitle')}
+          aria-haspopup="menu"
+          aria-expanded={openMenu}
+          onClick={() => {
+            if (!openMenu) setAlignMenuStart(shouldAlignMenuStart())
+            setOpenMenu(prev => !prev)
+          }}
+        >
+          {tr(t, 'docActions.menu')}
+        </DshButton>
+        {copyStatus !== 'idle'
+          ? (
+            <span
+              className="bsim-note bsim-doc-actions-status"
+              role="status"
+              style={statusRightOffset ? { margin: 0, right: `${statusRightOffset}px`, left: 'auto' } : { margin: 0 }}
+            >
+              {tr(t, copyLabelKey)}
+            </span>
+          )
+          : null}
+        {openMenu
+          ? (
+            <DshMenuSurface
+              className={`bsim-doc-actions-menu${alignMenuStart ? ' bsim-doc-actions-menu--start' : ''}`}
+              style={!alignMenuStart && menuRightOffset ? { right: `${menuRightOffset}px`, left: 'auto' } : undefined}
+            >
+              {canBackToBrief
+                ? (
+                  <DshButton
+                    key="menu-brief"
+                    role="menuitem"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setOpenMenu(false)
+                      openCockpitTab(props.sidebarRight, 'brief')
+                    }}
+                  >
+                    {tr(t, 'docActions.backToBriefTitle')}
+                  </DshButton>
+                )
+                : null}
+              {hasCopyAction
+                ? (
+                  <DshButton
+                    key="menu-copy"
+                    role="menuitem"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setOpenMenu(false)
+                      copyOnePager()
+                    }}
+                  >
+                    {dshIcon('IconCopyOutlineRegular', { size: 13 })}
+                    {copyStatus === 'idle' ? tr(t, 'docActions.copyFinalTitle') : tr(t, copyLabelKey)}
+                  </DshButton>
+                )
+                : null}
+            </DshMenuSurface>
+          )
+          : null}
+      </span>
+    )
+  }
+
+  return (
+    <span ref={barRef} className="bsim-doc-actions-bar">
+      {canBackToBrief
+        ? (
+          <DshButton
+            variant="ghost"
+            size="sm"
+            title={tr(t, 'docActions.backToBriefTitle')}
+            aria-label={tr(t, 'docActions.backToBriefTitle')}
+            onClick={() => { openCockpitTab(props.sidebarRight, 'brief') }}
+          >
+            {tr(t, 'docActions.backToBrief')}
+          </DshButton>
+        )
+        : null}
+      {hasCopyAction
+        ? (
+          <DshButton
+            variant="ghost"
+            size="sm"
+            title={tr(t, 'docActions.copyFinalTitle')}
+            aria-label={tr(t, 'docActions.copyFinalTitle')}
+            onClick={copyOnePager}
+          >
+            {dshIcon('IconCopyOutlineRegular', { size: 13 })}
+            {tr(t, copyLabelKey)}
+          </DshButton>
+        )
+        : null}
+    </span>
+  )
+}

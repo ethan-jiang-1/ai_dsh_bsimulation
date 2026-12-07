@@ -5,12 +5,12 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import { BP, tempDir, write } from '../helpers/paths.mjs';
-import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 
 import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.mjs';
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
 import { removeSetup, writeSetup } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
 import { installPresentReceipts } from '../../packages/bizsim-pack/src/host/receipts.mjs';
 import { installSessionLink } from '../../packages/bizsim-pack/src/host/session-link.mjs';
 import {
@@ -36,29 +36,6 @@ import { caseFiles } from '../../packages/bizsim-pack/src/lib/read.mjs';
 import { readRunSettingsResult, validateRunSettingsInput } from '../../packages/bizsim-pack/src/lib/run-settings.mjs';
 import { listChildSubagents, readSessionHeader } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { appendContained, rotateRunIterationDirs } from '../../packages/bizsim-pack/src/lib/write.mjs';
-
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import {
-  DshDisclosureRow,
-  DshHoverCard,
-  DshHoverCardGroup,
-  DshInput,
-  DshMenuSurface,
-  DshPathLabel,
-  DshSegmentedControl,
-  DshSegmentedTabs,
-  DshTextShimmer,
-  DshTooltip,
-  dshWriteClipboard,
-  openCaseDocument,
-  setDshPrimitives,
-  usePopoverDismiss,
-} from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
-import { cachedStudioVerdicts, useStudio } from '../../packages/bizsim-pack/src/client/studio-store.mjs';
-import { apply as applyRegistration } from '../../packages/bizsim-pack/src/client/registration.mjs';
-import { resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { chooseProject, createNewCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
-import { CaseProgressDock, DeliverableTurnCard } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 
 const nonRoot = typeof process.getuid === 'function' ? process.getuid() !== 0 : true;
 
@@ -256,6 +233,12 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
   const casesRows = readCases([badCasesWs]);
   assert.equal(casesRows[0].runs[0].ready, 'not_ready');
 
+  // cockpit/studio.mjs degrades corrupt scenarios/model.json cleanly
+  const { runDir: badStudioDir } = makeCase(root, 'badstudio');
+  write(badStudioDir, 'scenarios/model.json', '{bad-json');
+  const badStudio = buildStudioDetail(badStudioDir);
+  assert.ok(badStudio.errors.some((err) => err.includes('scenarios/model.json')));
+
   // present-receipt.mjs
   assert.throws(() => caseRelativePath(null, '/x'), /TypeError|path/i);
   const symRecordCase = path.join(root, 'sym-record-case');
@@ -307,6 +290,11 @@ test('env, doctor, case-create, present-receipt, publish, run-settings, session-
 
   // run-settings.mjs
   assert.throws(() => validateRunSettingsInput({ v: 2 }), /unsupported settings version/);
+  const wsDirSettings = path.join(root, 'ws-dir-settings');
+  fs.mkdirSync(path.join(wsDirSettings, 'runs/_run-settings.json'), { recursive: true });
+  const dirSettingsRes = readRunSettingsResult(wsDirSettings);
+  assert.equal(dirSettingsRes.ok, false);
+  assert.equal(dirSettingsRes.code, 'settings-unreadable');
   if (nonRoot) {
     const wsNoSearch = path.join(root, 'ws-nosearch');
     fs.mkdirSync(path.join(wsNoSearch, 'runs'), { recursive: true });
@@ -492,103 +480,6 @@ test('host receipts and workspace binding degrade cleanly on broken services and
   assert.match(outsideSym.error, /outside/);
 });
 
-test('client chooseProject, createNewCase, CaseProgressDock retry, and DeliverableTurnCard preview handle host edge cases', async () => {
-  await assert.rejects(() => chooseProject({}), /directory picker is unavailable/);
-  await assert.rejects(
-    () => chooseProject({ uiWorkspace: { pickDirectory: async () => '/ws' } }),
-    /workspaces\.create is unavailable/,
-  );
-  assert.equal(
-    await chooseProject({
-      uiWorkspace: { pickDirectory: async () => null },
-      workspaces: { create: async () => ({ id: 'w1' }) },
-    }),
-    null,
-  );
-  await assert.rejects(
-    () => chooseProject({
-      uiWorkspace: { pickDirectory: async () => '/ws' },
-      workspaces: { create: async () => ({}) },
-    }),
-    /workspace id is unavailable/,
-  );
-  assert.equal(
-    await chooseProject({
-      uiWorkspace: { pickDirectory: async () => '/ws' },
-      workspaces: { create: async () => ({ workspaceId: 'w1' }) },
-    }),
-    '/ws',
-  );
-
-  await assert.rejects(() => createNewCase({}, { workspace: '   ' }), /project workspace is required/);
-
-  const prevFetch = globalThis.fetch;
-  const runtime = hooksRuntime();
-  setReact(runtime.React);
-  try {
-    globalThis.fetch = async (url) => ({
-      ok: true,
-      status: 200,
-      json: async () => String(url).includes('bizsim/cases/new')
-        ? { run: '/ws/runs/case-a', slug: 'a' }
-        : {
-          run: { id: 'case-a', path: '/ws/runs/case-a', phase: 'closed' },
-          readiness: { state: 'ready' },
-          ask: { hitl: { type: 'H0' } },
-          final: { exists: true },
-        },
-    });
-
-    await assert.rejects(() => createNewCase({}, { workspace: '/ws' }), /workspaces\.create is unavailable/);
-    await assert.rejects(
-      () => createNewCase({ workspaces: { create: async () => ({ id: 'w1' }) } }, { workspace: '/ws' }),
-      /sessions\.create is unavailable/,
-    );
-    await assert.rejects(
-      () => createNewCase({
-        workspaces: { create: async () => ({ id: 'w1' }) },
-        sessions: { create: async () => ({ sessionId: 's1' }) },
-      }, { workspace: '/ws' }),
-      /uiWorkspace\.openSession is unavailable/,
-    );
-
-    const unsub = subscribe('session:s-retry', () => {});
-    for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
-
-    let resolveRetry;
-    const retryPromise = new Promise((resolve) => { resolveRetry = resolve; });
-    let attempts = 0;
-    const sidebarRight = {
-      mounted: { getSnapshot: () => 's-retry', subscribe: () => () => {} },
-      openTab() {
-        attempts += 1;
-        if (attempts === 1) throw new Error('not adopted yet');
-        resolveRetry();
-      },
-    };
-    await settle(runtime, CaseProgressDock, { sessionId: 's-retry', sidebarRight });
-    await retryPromise;
-    assert.ok(attempts >= 2, 'CaseProgressDock schedules retry after initial openTab failure');
-
-    const openedFiles = [];
-    const cardTree = await settle(runtime, DeliverableTurnCard, {
-      sessionId: 's-retry',
-      seq: 1,
-      openDocument: () => false,
-      openFile: (f) => openedFiles.push(f),
-    });
-    const actionsRow = cardTree.kids[1];
-    const previewBtn = actionsRow.kids[1];
-    previewBtn.props.onClick();
-    assert.deepEqual(openedFiles, ['/ws/runs/case-a/deliverables/FINAL.md']);
-    unsub();
-  } finally {
-    globalThis.fetch = prevFetch;
-    runtime.dispose();
-    resetStore();
-  }
-});
-
 test('host defensive branches: brief-render, brief/scenario gates, and session-link', () => {
   const root = tempDir('bsim-def-gates-');
   const { runDir } = makeCase(root, 'gates');
@@ -646,259 +537,4 @@ test('host defensive branches: brief-render, brief/scenario gates, and session-l
   handlers['session/created']?.({ header: { id: 'sess-unreadable-1', cwd: scenRun } });
   handlers['session/created']?.({ get header() { throw new Error('bad session header'); } });
   assert.ok(warnings.length >= 1, 'session-link emits pending warning when attempt throws');
-});
-
-test('client defensive branches: dsh-primitives delegation/fallbacks, popover dismiss, clipboard, and useStudio', async () => {
-  const runtime = hooksRuntime();
-  setReact(runtime.React);
-  const prevFetch = globalThis.fetch;
-  const prevDoc = globalThis.document;
-  const prevWin = globalThis.window;
-  try {
-    // 1. Fallback paths (PRIMITIVES = null)
-    setDshPrimitives(null);
-    let tabVal = '';
-    const segTabs = DshSegmentedTabs({
-      items: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }],
-      value: 'a',
-      onChange: (v) => { tabVal = v; },
-    });
-    segTabs.kids[0][1].props.onClick();
-    assert.equal(tabVal, 'b');
-
-    let ctrlVal = '';
-    const segCtrl = DshSegmentedControl({
-      id: 'ctrl',
-      options: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }],
-      value: 'x',
-      onChange: (v) => { ctrlVal = v; },
-    });
-    segCtrl.kids[0][1].props.onClick();
-    assert.equal(ctrlVal, 'y');
-
-    assert.equal(DshPathLabel({ path: 'basis/BASIS.md' }).type, 'code');
-    assert.equal(DshInput({ value: 'v', icon: 'x' }).type, 'input');
-    assert.equal(DshTooltip({ children: 'tip' }), 'tip');
-    assert.equal(DshMenuSurface({ children: 'm' }).type, 'div');
-    assert.equal(DshHoverCardGroup({ children: 'g' }).type, 'div');
-    assert.equal(DshHoverCard({ anchor: 'a', fallbackTitle: 'ft' }).type, 'span');
-    assert.equal(DshTextShimmer({ active: true, children: 'loading' }).type, 'span');
-    const discTree = runtime.render(DshDisclosureRow, { title: 'More', defaultOpen: false, children: 'body' });
-    assert.equal(discTree.type, 'details');
-
-    // 2. Host-primitive delegation paths
-    const Stub = (p) => ({ host: true, props: p });
-    let hostCopied = '';
-    setDshPrimitives({
-      PathLabel: Stub,
-      SegmentedTabs: Stub,
-      Input: Stub,
-      Tooltip: Stub,
-      MenuSurface: Stub,
-      SegmentedControl: Stub,
-      DisclosureRow: Stub,
-      HoverCardGroup: Stub,
-      HoverCard: Stub,
-      TextShimmer: Stub,
-      writeClipboard: async (val) => { hostCopied = val; return true; },
-    });
-    assert.equal(DshPathLabel({ path: 'a/b' }).type, Stub);
-    assert.equal(DshSegmentedTabs({ items: [], value: '', onChange: () => {} }).type, Stub);
-    assert.equal(DshInput({ value: '' }).type, Stub);
-    assert.equal(DshTooltip({ children: 't' }).type, Stub);
-    assert.equal(DshMenuSurface({ children: 'm' }).type, Stub);
-    assert.equal(DshSegmentedControl({ options: [], value: '', onChange: () => {} }).type, Stub);
-    assert.equal(runtime.render(DshDisclosureRow, { title: 'More', open: true }).type, Stub);
-    assert.equal(DshHoverCardGroup({ children: 'g' }).type, Stub);
-    assert.equal(DshHoverCard({ anchor: 'a', content: 'c', openDelayMs: 50 }).type, Stub);
-    assert.equal(DshTextShimmer({ active: false, children: 's' }).type, Stub);
-    assert.equal(await dshWriteClipboard('hello-host'), true);
-    assert.equal(hostCopied, 'hello-host');
-
-    // Clipboard fallback when host write rejects
-    setDshPrimitives({ writeClipboard: async () => { throw new Error('denied'); } });
-    globalThis.document = undefined;
-    assert.equal(await dshWriteClipboard('fallback'), false);
-
-    // openCaseDocument error path + success path
-    assert.equal(openCaseDocument(null, 's', '/r', 'a'), false);
-    assert.equal(openCaseDocument({ openResource() { throw new Error('boom'); } }, 's', '/r', 'a'), false);
-    let openedAddr = '';
-    assert.equal(openCaseDocument({ openResource(addr) { openedAddr = addr; } }, 's1', '/r/', '/basis/BASIS.md'), true);
-    assert.match(openedAddr, /^dsh-resource:\/\/file\/session\/s1\//);
-
-    // usePopoverDismiss Escape + outside pointerdown
-    const docListeners = {};
-    globalThis.document = {
-      addEventListener: (ev, fn) => { docListeners[ev] = fn; },
-      removeEventListener: (ev) => { delete docListeners[ev]; },
-    };
-    let closed = 0;
-    let focused = 0;
-    const containerRef = { current: { contains: (node) => node === 'inside' } };
-    const triggerRef = { current: { focus: () => { focused += 1; } } };
-    function PopTest(p) {
-      usePopoverDismiss(p.open, () => { closed += 1; }, containerRef, triggerRef);
-      return null;
-    }
-    runtime.render(PopTest, { open: true });
-    docListeners.keydown?.({ key: 'Escape' });
-    docListeners.pointerdown?.({ target: 'inside' });
-    docListeners.pointerdown?.({ target: 'outside' });
-    assert.equal(closed, 2);
-    assert.equal(focused, 1);
-
-    // useStudio: no-workspace, fetch error, success + cachedStudioVerdicts + focus refetch
-    resetStore();
-    const winListeners = {};
-    globalThis.window = {
-      addEventListener: (ev, fn) => { winListeners[ev] = fn; },
-      removeEventListener: (ev) => { delete winListeners[ev]; },
-    };
-    let studioState = null;
-    function StudioHost(p) {
-      studioState = useStudio(p.k);
-      return null;
-    }
-    await settle(runtime, StudioHost, { k: '' });
-    assert.equal(studioState.error, 'no-workspace');
-    assert.equal(cachedStudioVerdicts(''), null);
-
-    let studioCalls = 0;
-    globalThis.fetch = async () => {
-      studioCalls += 1;
-      if (studioCalls === 1) return { ok: false, status: 500, json: async () => ({}) };
-      return { ok: true, status: 200, json: async () => ({ verdicts: [{ id: 'V1' }] }) };
-    };
-    await settle(runtime, StudioHost, { k: 'run:/ws/runs/case-a' });
-    assert.match(String(studioState.error), /500/);
-    winListeners.focus?.();
-    await settle(runtime, StudioHost, { k: 'run:/ws/runs/case-a' });
-    assert.deepEqual(cachedStudioVerdicts('run:/ws/runs/case-a'), [{ id: 'V1' }]);
-
-    // registration.mjs: openResource delegation + fallback, and throwing locale.getLocale / locale.subscribe
-    const regSlots = [];
-    const openedResources = [];
-    const regCtx = {
-      effect: (fn) => fn(),
-      get: () => undefined,
-      locale: {
-        bind: () => (k) => k,
-        register: () => () => {},
-        getLocale: () => { throw new Error('locale unavailable'); },
-        subscribe: () => { throw new Error('subscribe unavailable'); },
-      },
-      sessions: { list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} } },
-      workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } },
-      sidebarRight: {
-        mounted: { getSnapshot: () => null, subscribe: () => () => {} },
-        openTab: () => {},
-        openResource: (addr, opts) => openedResources.push({ addr, opts }),
-      },
-      sidebarRightTabs: { register: () => () => {} },
-      slots: { inject: (_n, cb) => cb(), register: (opts, comp) => { regSlots.push({ opts, comp }); return () => {}; } },
-    };
-    applyRegistration(regCtx);
-    const cockpitSlot = regSlots.find((s) => s.opts.name === 'sidebar.right.pane.tab');
-    const tabEl = cockpitSlot.comp({ sessionId: 's1' });
-    assert.equal(tabEl.props.locale(), 'zh');
-    assert.equal(typeof tabEl.props.localeSubscribe(() => {}), 'function');
-    assert.equal(tabEl.props.openResource('dsh-resource://file/a'), true);
-    assert.equal(openedResources.length, 1);
-    regCtx.sidebarRight.openResource = null;
-    assert.equal(tabEl.props.openResource('dsh-resource://file/b'), false);
-  } finally {
-    runtime.dispose();
-    setDshPrimitives(null);
-    globalThis.fetch = prevFetch;
-    globalThis.document = prevDoc;
-    globalThis.window = prevWin;
-    resetStore();
-  }
-});
-
-test('viewer-tabs storage and blankWorkspaceMembers degrade safely under restricted localStorage or throwing snapshots', async () => {
-  const { setTabActiveViewer, otherTabActiveSessions, blankWorkspaceMembers } = await import('../../packages/bizsim-pack/src/client/viewer-tabs.mjs');
-  const prevStorage = globalThis.localStorage;
-  try {
-    Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true,
-      get() { throw new Error('storage blocked'); },
-    });
-    assert.equal(setTabActiveViewer('s1'), false);
-    assert.deepEqual(otherTabActiveSessions(), {});
-  } finally {
-    Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true,
-      writable: true,
-      value: prevStorage,
-    });
-  }
-  assert.deepEqual(
-    blankWorkspaceMembers({ list: { getSnapshot() { throw new Error('store corrupt'); } } }, {}, { sessionIds: ['s1'] }, '/ws'),
-    { candidates: [], activeSessions: [] },
-  );
-});
-
-test('viewer-tabs readonly hero detection and per-session decision view refcounting cover summary and decrement paths', async () => {
-  const {
-    isActiveReadonlyHeroViewer,
-    isDecisionViewActive,
-    retainDecisionView,
-    subscribeDecisionView,
-    resetDecisionViews,
-  } = await import('../../packages/bizsim-pack/src/client/viewer-tabs.mjs');
-  resetDecisionViews();
-
-  assert.equal(isActiveReadonlyHeroViewer({ sessionId: 's-view' }, (id) => id === 's-view'), true);
-  assert.equal(
-    isActiveReadonlyHeroViewer({
-      sessionId: 's-ro',
-      sessions: {
-        list: {
-          getSnapshot: () => ({
-            ids: ['s-ro'],
-            byId: {
-              's-ro': { blank: true, cwd: '/ws', projections: { values: { workingDirectory: '/ws/runs/case-1' } } },
-            },
-          }),
-        },
-      },
-    }, () => false),
-    true,
-  );
-  assert.equal(
-    isActiveReadonlyHeroViewer({
-      sessions: {
-        list: {
-          getSnapshot: () => ({
-            ids: ['s-main'],
-            byId: {
-              's-main': {
-                id: 's-main',
-                blank: true,
-                retainedBy: { mainView: 1 },
-                cwd: '/ws',
-                projectionValues: { workingDirectory: '/ws/runs/case-2' },
-              },
-            },
-          }),
-        },
-      },
-    }, () => false),
-    true,
-  );
-
-  const transitions = [];
-  const unsub = subscribeDecisionView('s-a', (active) => transitions.push(active));
-  const release1 = retainDecisionView('s-a');
-  const release2 = retainDecisionView('s-a');
-  assert.equal(isDecisionViewActive('s-a'), true);
-  release1();
-  assert.equal(isDecisionViewActive('s-a'), true);
-  release2();
-  assert.equal(isDecisionViewActive('s-a'), false);
-  assert.deepEqual(transitions, [true, false]);
-  unsub();
-  resetDecisionViews();
 });

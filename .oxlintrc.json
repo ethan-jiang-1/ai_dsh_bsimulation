@@ -23,9 +23,7 @@
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts",
-    "checks/types/**",
-    "tests/contracts/dsh-whole-client.vitest.ts",
-    "tests/contracts/dsh-slot-runtime.vitest.ts"
+    "checks/types/**"
   ],
   "overrides": [
     {

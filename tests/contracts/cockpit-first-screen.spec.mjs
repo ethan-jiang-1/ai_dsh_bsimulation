@@ -1,12 +1,10 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { projectionState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { at } from '../helpers/paths.mjs';
+import { projectionState } from '../../packages/bizsim-pack/src/client/contract/format.ts';
 
-const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const BUNDLE = path.join(ROOT, 'packages/bizsim-pack/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/client/client.js');
 
 /** Onboarding picker contract (unified intake entry, R-039). */
 test('onboarding reuses the DSH picker and cancels without writing', () => {
@@ -25,7 +23,7 @@ test('opening a run points its session at the run before opening it', () => {
   const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
   assert.ok(enter > 0, 'the client must call the enter route');
   assert.ok(open > enter, 'the session opens only after the binding request');
-  assert.match(source, /openSelected\(item\.workspace\.workspaceId,\s*item\.row\.path,\s*\{/);
+  assert.match(source, /openSelected\(item\.workspace\.workspaceId\s*\?\?\s*item\.workspace\.id\s*\?\?\s*['"]['"],\s*item\.row\.path,\s*\{/);
   assert.match(source, /workspacePath:\s*item\.workspace\.path/);
 });
 

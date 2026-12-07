@@ -1,12 +1,12 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { at } from '../helpers/paths.mjs';
 import { loadClientBundle } from '../helpers/client-bundle.mjs';
-import { SURFACE_CSS as SOURCE_SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
+import { normalizeTree } from '../helpers/client-hooks.mjs';
+import { SURFACE_CSS as SOURCE_SURFACE_CSS } from '../../packages/bizsim-pack/src/client/contract/shell.tsx';
 
-const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const ROOT = at();
 
 // The bundle is a browser module; evaluate the loader wrapper with a React stub
 // that records elements. The shell is a pure function, so the test can render it
@@ -37,11 +37,11 @@ test('the cockpit shell fills the pane and owns its scroll', () => {
 
 test('the cockpit shell renders a fixed header and a scrolling body', () => {
   const { exported } = loadBundle();
-  const tree = exported.CockpitShell({
+  const tree = normalizeTree(exported.CockpitShell({
     kind: 'cases',
     header: { type: 'header-stub' },
     children: { type: 'body-stub' },
-  });
+  }));
   assert.equal(tree.type, 'div');
   assert.equal(tree.props['data-bizsim-shell'], 'cases');
   assert.equal(tree.props.style, exported.SHELL.root);
@@ -56,7 +56,7 @@ test('the cockpit shell renders a fixed header and a scrolling body', () => {
 
 test('both sidebar tab bodies render through the shell', () => {
   const { source } = loadBundle();
-  const uses = [...source.matchAll(/createElement\(CockpitShell/g)];
+  const uses = [...source.matchAll(/jsx(?:s)?\)\(CockpitShell/g)];
   assert.equal(uses.length, 4, 'CockpitHub, Brief, Process, and Settings must render through CockpitShell');
   assert.doesNotMatch(source, /padding:\s*0\b[^}]*\}\s*,\s*React\.createElement\('div'/, 'the tab root must not render with zero inset');
 });
@@ -107,9 +107,9 @@ test('segmented tabs stay single-line and SurfaceHeader title wraps cleanly unde
 });
 
 test('the bundle hides non-BizSim Web UI chrome rows whose IDs exist in upstream web-app', () => {
-  const patch = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  const patch = fs.readFileSync(at('packages/bizsim-pack/cordis.patch.yml'), 'utf8');
   const upstreamWebApp = fs.readFileSync(
-    path.join(ROOT, 'vendor/dsh/packages/bundle/web-app/cordis.patch.yml'),
+    at('vendor/dsh/packages/bundle/web-app/cordis.patch.yml'),
     'utf8',
   );
   const hiddenChromeIds = [

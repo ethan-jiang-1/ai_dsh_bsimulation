@@ -1,14 +1,36 @@
-import test from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
+import { childrenOf, hooksRuntime, settle, withInertHooks } from '../helpers/client-hooks.mjs';
 import { loadClientBundle } from '../helpers/client-bundle.mjs';
-import { CASES_ID } from '../../packages/bizsim-pack/src/client/constants.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { setTabActiveViewer, trackTabMainView } from '../../packages/bizsim-pack/src/client/viewer-tabs.mjs';
+import { CASES_ID } from '../../packages/bizsim-pack/src/client/contract/constants.ts';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { Cases } from '../../packages/bizsim-pack/src/client/cases/cases.tsx';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx';
+import { resetStore } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { setTabActiveViewer, trackTabMainView } from '../../packages/bizsim-pack/src/client/contract/viewer-tabs.ts';
+
+function expand(node) {
+  if (node === null || node === undefined || typeof node !== 'object') return node;
+  if (Array.isArray(node)) return node.map(expand);
+  if (typeof node.type === 'function') {
+    const kids = childrenOf(node);
+    const ch = kids.length === 1 ? kids[0] : (kids.length > 1 ? kids : node.props?.children);
+    return expand(withInertHooks(() => node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) })));
+  }
+  const kids = childrenOf(node).map(expand);
+  const nextProps = node.props ? { ...node.props, children: kids } : node.props;
+  return { ...node, props: nextProps, kids };
+}
+
+function findAll(node, pred, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+  if (pred(node)) out.push(node);
+  for (const child of childrenOf(node)) findAll(child, pred, out);
+  return out;
+}
 
 // The Cases home is client state: these mount the surface with the hook runtime
 // and a fake fetch, so they are contracts (a fake React runtime is not an e2e
@@ -159,27 +181,6 @@ test('CaseDetailPane previews selected case by run path even when recorded sessi
     return { ok: true, status: 200, json: async () => ({}) };
   };
 
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
-    }
-    const nextProps = node.props && node.props.children !== undefined
-      ? { ...node.props, children: expand(node.props.children) }
-      : node.props;
-    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
-  };
-  const findAll = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
-    if (pred(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    if (ch !== undefined) findAll(ch, pred, out);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
-    return out;
-  };
 
   const items = [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }];
   let client;
@@ -258,27 +259,6 @@ test('Cases card supports keyboard activation and Escape dismisses preview witho
       }),
     };
   };
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
-    }
-    const nextProps = node.props && node.props.children !== undefined
-      ? { ...node.props, children: expand(node.props.children) }
-      : node.props;
-    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
-  };
-  const findAll = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
-    if (pred(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    if (ch !== undefined) findAll(ch, pred, out);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
-    return out;
-  };
   let client;
   try {
     assert.match(loadClientBundle().exported.SURFACE_CSS, /\.bsim-case:focus-visible\s*\{/, 'CSS defines .bsim-case:focus-visible focus ring');
@@ -317,8 +297,8 @@ test('Cases card supports keyboard activation and Escape dismisses preview witho
   }
 });
 
-test('pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('pickProject uses selection copy instead of new.submitting and recovers cleanly when picker stalls or fails', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   assert.equal(typeof ZH['cases.picking'], 'string');
   assert.ok(ZH['cases.picking'].length > 0 && ZH['cases.picking'] !== ZH['new.submitting'], 'zh has distinct cases.picking copy');
   assert.equal(typeof EN['cases.picking'], 'string');
@@ -335,28 +315,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ cases: [] }) });
 
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const ch = (node.kids ?? []).length > 0 ? ((node.kids ?? []).length === 1 ? node.kids[0] : node.kids) : node.props?.children;
-      return expand(node.type({ ...(node.props ?? {}), ...(ch !== undefined ? { children: ch } : {}) }));
-    }
-    const nextProps = node.props && node.props.children !== undefined
-      ? { ...node.props, children: expand(node.props.children) }
-      : node.props;
-    return { ...node, props: nextProps, kids: (node.kids ?? []).map(expand) };
-  };
-  const findAll = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
-    if (pred(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    if (ch !== undefined) findAll(ch, pred, out);
-    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
-    return out;
-  };
-  const buttonText = (btn) => JSON.stringify(btn?.kids ?? btn?.props?.children ?? '');
+  const buttonText = (btn) => JSON.stringify(childrenOf(btn));
   const findPickBtn = (tree) => findAll(tree, (n) => n.type === 'button' && /cases\.pickProject|cases\.picking|new\.submitting/.test(buttonText(n)))[0];
 
   try {
@@ -379,7 +338,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
         assert.match(buttonText(busyBtn), /cases\.picking/, 'busy button displays cases.picking');
         assert.doesNotMatch(buttonText(busyBtn), /new\.submitting/, 'busy button must not reuse new.submitting');
 
-        t.mock.timers.tick(80);
+        vi.advanceTimersByTime(80);
         const recoveredTree = expand(await settle(client.runtime, surface.type, props));
         const recoveredBtn = findPickBtn(recoveredTree);
         assert.equal(Boolean(recoveredBtn.props.disabled), false, 'stalled picker recovers button to enabled state');
@@ -437,7 +396,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
         const initial = expand(await settle(client.runtime, surface.type, props));
         findPickBtn(initial).props.onClick();
 
-        t.mock.timers.tick(30_000);
+        vi.advanceTimersByTime(30_000);
         const waitingTree = expand(await settle(client.runtime, surface.type, props));
         const waitingBtn = findPickBtn(waitingTree);
         assert.equal(waitingBtn.props.disabled, true, 'default pickProject must stay in picking state after 30s');
@@ -471,7 +430,7 @@ test('pickProject uses selection copy instead of new.submitting and recovers cle
       }
     }
   } finally {
-    t.mock.timers.reset();
+    vi.useRealTimers();
     globalThis.fetch = prevFetch;
   }
 });
@@ -741,13 +700,15 @@ test('apply activates cleanly on a strict Cordis Context proxy before uiWorkspac
     if (!node || typeof node !== 'object') return node;
     if (Array.isArray(node)) return Promise.all(node.map(renderAll));
     if (typeof node.type === 'function') {
-      const mergedProps = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      const ch = childrenOf(node);
+      const mergedProps = { ...(node.props || {}), ...(ch.length > 0 ? { children: ch.length === 1 ? ch[0] : ch } : {}) };
       return renderAll(await settle(runtime, node.type, mergedProps));
     }
+    const kids = await renderAll(childrenOf(node));
     return {
       ...node,
-      props: node.props ? { ...node.props, children: await renderAll(node.props.children) } : node.props,
-      kids: await renderAll(node.kids),
+      props: node.props ? { ...node.props, children: kids } : node.props,
+      kids,
     };
   };
   const toggleBtn = await renderAll(docTree);
@@ -802,17 +763,11 @@ test('CaseCard renders recommendation verdict badge when row.recommendation is p
   });
   const tab = registrations.find((e) => e.key === CASES_ID);
   const surface = tab.comp({ sessionId: 's1', t: (k) => (k === 'recommendation.conditional_go' ? 'Conditional go' : k), locale: () => 'en' });
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
   return settle(runtime, surface.type, surface.props).then((tree) => {
-    assert.match(JSON.stringify(expand(tree)), /"bsim-tag bsim-tag--warn"\},"kids":\[\[\["Conditional go"\]\]\]/, 'CaseCard shows verdict badge when present');
+    const expanded = expand(tree);
+    const badge = findAll(expanded, (n) => n.props?.className === 'bsim-tag bsim-tag--warn')[0];
+    assert.ok(badge, 'CaseCard renders warning verdict badge');
+    assert.match(JSON.stringify(badge), /Conditional go/, 'CaseCard shows verdict badge when present');
   }).finally(() => {
     globalThis.fetch = previousFetch;
     runtime.dispose();
@@ -849,22 +804,7 @@ test('Cases empty state offers one-click switch to default-bsim-workspace via PO
     }
     return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
   };
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
-  const findButtons = (node, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findButtons(child, out)); return out; }
-    if (node.type === 'button') out.push(node);
-    (node.kids ?? []).forEach((child) => findButtons(child, out));
-    return out;
-  };
+  const findButtons = (node, out = []) => findAll(node, (n) => n.type === 'button', out);
   try {
     const tab = registrations.find((e) => e.key === CASES_ID);
     const surface = tab.comp({ sessionId: 's1', locale: () => 'en' });
@@ -915,22 +855,7 @@ test('Cases empty state renders profile-configured defaultWorkspaceName from GET
     }
     return { ok: true, status: 200, json: async () => ({ cases: [], currentRun: null }) };
   };
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
-  const findButtons = (node, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findButtons(child, out)); return out; }
-    if (node.type === 'button') out.push(node);
-    (node.kids ?? []).forEach((child) => findButtons(child, out));
-    return out;
-  };
+  const findButtons = (node, out = []) => findAll(node, (n) => n.type === 'button', out);
   try {
     const tab = registrations.find((e) => e.key === CASES_ID);
     const surface = tab.comp({ sessionId: 's1', locale: () => 'zh' });
@@ -948,14 +873,6 @@ test('Cases empty state renders profile-configured defaultWorkspaceName from GET
 });
 
 test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead of empty briefDocument', async () => {
-  const findAll = (node, predicate, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
-    if (predicate(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
-    return out;
-  };
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
@@ -992,22 +909,12 @@ test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead
     return { ok: true, status: 200, json: async () => ({}) };
   };
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   const workspaces = {
     list: {
       getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
       subscribe: () => () => {},
     },
-  };
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
   };
   try {
     const props = { sessionId: 's1', t: (k) => k, locale: () => 'en', workspaces };
@@ -1029,24 +936,7 @@ test('CaseDetailPane renders legacy state and FINAL link for legacy runs instead
 });
 
 test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, and 200 no-run via projectionState', async () => {
-  const findAll = (node, predicate, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
-    if (predicate(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
-    return out;
-  };
   const prevFetch = globalThis.fetch;
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
   const renderCaseWithProjection = async (slug, projectionResponse) => {
     const runPath = `/ws/runs/${slug}`;
     globalThis.fetch = async (url) => {
@@ -1072,8 +962,7 @@ test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, an
       return { ok: true, status: 200, json: async () => ({}) };
     };
     const runtime = hooksRuntime();
-    setReact(runtime.React);
-    resetStore();
+        resetStore();
     const workspaces = {
       list: {
         getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
@@ -1116,23 +1005,6 @@ test('CaseDetailPane classifies HTTP 500, corrupt JSON, run-set-as-workspace, an
 
 // BUG-456 regression
 test('CaseDetailPane forwards non-null sessionId to FINAL and document links', async () => {
-  const findAll = (node, predicate, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
-    if (predicate(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
-    return out;
-  };
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const target = String(url);
@@ -1171,8 +1043,7 @@ test('CaseDetailPane forwards non-null sessionId to FINAL and document links', a
   };
   const openedDocs = [];
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   try {
     const workspaces = {
       list: {
@@ -1186,6 +1057,8 @@ test('CaseDetailPane forwards non-null sessionId to FINAL and document links', a
       locale: () => 'en',
       workspaces,
       openDocument: (sid, runPath, rel) => { openedDocs.push({ sid, runPath, rel }); return true; },
+      renderBriefDocument: briefDocument,
+      renderBriefNotReady: briefNotReady,
     };
     const first = await settle(runtime, Cases, props);
     findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0].props.onSelect('/ws/runs/case-doc-links');
@@ -1211,14 +1084,6 @@ test('CaseDetailPane forwards non-null sessionId to FINAL and document links', a
 
 // BUG-457 regression
 test('Cases filterTabs classify status=superseded under closed rather than active', async () => {
-  const findAll = (node, predicate, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((child) => findAll(child, predicate, out)); return out; }
-    if (predicate(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const child of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(child, predicate, out);
-    return out;
-  };
   const prevFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url) === 'bizsim/cases') {
@@ -1240,8 +1105,7 @@ test('Cases filterTabs classify status=superseded under closed rather than activ
     return { ok: true, status: 200, json: async () => ({}) };
   };
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   try {
     const workspaces = {
       list: {
@@ -1426,8 +1290,7 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
   const prevFetch = globalThis.fetch;
   const runtime = hooksRuntime();
   const { exported } = loadClientBundle({ react: runtime.React });
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   let mountedSid = null;
   const mountListeners = [];
   const openedResources = [];
@@ -1527,7 +1390,11 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
         return null;
       }
       if (pred(node)) return node;
-      return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+      for (const ch of childrenOf(node)) {
+        const hit = findDeep(ch, pred);
+        if (hit) return hit;
+      }
+      return null;
     };
     const outerCases = await settle(runtime, casesReg.component, { sessionId: 's0', t: (k) => k });
     const casesNode = findDeep(outerCases, (n) => n && n.type && n.type.name === 'Cases') || { type: casesReg.component, props: outerCases.props };
@@ -1538,17 +1405,8 @@ test('BUG-548: CaseDetailPane evidence button opens case session and previews do
     const selTree = await settle(runtime, casesNode.type, casesNode.props);
     const detailNode = findDeep(selTree, (n) => n && n.type && n.type.name === 'CaseDetailPane');
     assert.ok(detailNode, 'Cases mounts CaseDetailPane');
-    const expandTree = (node) => {
-      if (!node || typeof node !== 'object') return node;
-      if (Array.isArray(node)) return node.map(expandTree);
-      if (typeof node.type === 'function') {
-        const kids = (node.kids ?? []).length === 1 ? node.kids[0] : (node.kids ?? []);
-        return expandTree(node.type({ ...(node.props ?? {}), children: kids }));
-      }
-      return { ...node, kids: (node.kids ?? []).map(expandTree) };
-    };
-    const detailTree = expandTree(await settle(runtime, detailNode.type, detailNode.props));
-    const basisBtn = findDeep(detailTree, (n) => n && (n.type === 'button' || n.type === 'dsh-btn') && JSON.stringify(n.kids || n.props?.children || '').includes('doc.basis'));
+    const detailTree = expand(await settle(runtime, detailNode.type, detailNode.props));
+    const basisBtn = findDeep(detailTree, (n) => n && (n.type === 'button' || n.type === 'dsh-btn') && JSON.stringify(childrenOf(n)).includes('doc.basis'));
     assert.ok(basisBtn, 'CaseDetailPane renders doc.basis evidence button');
     basisBtn.props.onClick();
     await new Promise((r) => setTimeout(r, 30));
@@ -1596,11 +1454,11 @@ test('trackTabMainView tracks mainView retain transitions and binds window lifec
 });
 
 test('BUG-574: new session from a case viewer starts on the project workspace, not the case run', async () => {
-  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.tsx');
   const prevFetch = globalThis.fetch;
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
+  const cleanups = [];
   const regs = [];
   const enterCalls = [];
   const sessionsById = {
@@ -1656,7 +1514,7 @@ test('BUG-574: new session from a case viewer starts on the project workspace, n
     return { ok: true, status: 200, json: async () => ({}) };
   };
   const ctx = {
-    effect: (fn) => { const d = fn(); if (typeof d === 'function') test.after(d); return d; },
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') cleanups.push(d); return d; },
     locale: { bind: () => (k) => k, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
     sessions: { list: { getSnapshot: () => ({ ids, byId: sessionsById }), subscribe: () => () => {} }, create: async () => 'sess-fallback' },
     workspaces: {
@@ -1680,6 +1538,7 @@ test('BUG-574: new session from a case viewer starts on the project workspace, n
       'landed new session must have workingDirectory on project workspace, not case run',
     );
   } finally {
+    cleanups.splice(0).forEach((fn) => fn());
     globalThis.fetch = prevFetch;
     setTabActiveViewer('');
     runtime.dispose();
@@ -1688,7 +1547,7 @@ test('BUG-574: new session from a case viewer starts on the project workspace, n
 });
 
 test('BUG-583: a stale case open cannot activate over the latest one', async () => {
-  const { openCase } = await import('../../packages/bizsim-pack/src/client/surfaces/actions.mjs');
+  const { openCase } = await import('../../packages/bizsim-pack/src/client/contract/actions.ts');
   const prevFetch = globalThis.fetch;
   const opened = [];
   const resolvers = {};
@@ -1728,10 +1587,9 @@ test('BUG-583: a stale case open cannot activate over the latest one', async () 
 });
 
 test('BUG-591: a read-only case viewer locks the composer via conversation.blocks until retired or non-blank', async () => {
-  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.mjs');
+  const { apply } = await import('../../packages/bizsim-pack/src/client/registration.tsx');
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   const blockCalls = [];
   const blockState = new Map();
   let sessionsById = {
@@ -1786,13 +1644,12 @@ test('BUG-591: a read-only case viewer locks the composer via conversation.block
 });
 
 test('BUG-592: a pending HITL with a dead linked session offers a way to open and answer it', async () => {
-  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
-  const { briefNotReady } = await import('../../packages/bizsim-pack/src/client/surfaces/brief.mjs');
-  const { resumePendingCaseInChat } = await import('../../packages/bizsim-pack/src/client/surfaces/actions.mjs');
+  const { CaseProgressDock } = await import('../../packages/bizsim-pack/src/client/ambient/ambient.tsx');
+  const { briefNotReady } = await import('../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx');
+  const { resumePendingCaseInChat } = await import('../../packages/bizsim-pack/src/client/contract/actions.ts');
   const prevFetch = globalThis.fetch;
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   globalThis.fetch = async (url) => {
     if (String(url).includes('bizsim/projection')) {
       return {
@@ -1818,7 +1675,11 @@ test('BUG-592: a pending HITL with a dead linked session offers a way to open an
       return null;
     }
     if (pred(node)) return node;
-    return findDeep(node.kids, pred) || findDeep(node.props?.children, pred);
+    for (const ch of childrenOf(node)) {
+      const hit = findDeep(ch, pred);
+      if (hit) return hit;
+    }
+    return null;
   };
   try {
     const dockTree = await settle(runtime, CaseProgressDock, {
@@ -1829,13 +1690,13 @@ test('BUG-592: a pending HITL with a dead linked session offers a way to open an
       onResumePendingCase: (rp, hitl) => resumed.push({ rp, hitl }),
       onNewSimulation: () => {},
     });
-    const resumeBtn = findDeep(dockTree, (n) => n && typeof n.props?.onClick === 'function' && JSON.stringify(n.kids || n.props?.children || '').includes('viewer.resumePendingInChat'));
+    const resumeBtn = findDeep(dockTree, (n) => n && typeof n.props?.onClick === 'function' && JSON.stringify(childrenOf(n)).includes('viewer.resumePendingInChat'));
     assert.ok(resumeBtn, 'CaseProgressDock on orphaned pending HITL viewer offers viewer.resumePendingInChat');
     resumeBtn.props.onClick();
     assert.equal(resumed.length, 1);
     assert.equal(resumed[0].rp, '/ws/runs/case-h1');
 
-    const notReadyTree = briefNotReady({
+    const notReadyTree = withInertHooks(() => briefNotReady({
       t: (k) => k,
       readonly: true,
       p: {
@@ -1846,7 +1707,7 @@ test('BUG-592: a pending HITL with a dead linked session offers a way to open an
         final: { exists: false },
       },
       onResumePendingCase: (rp, hitl) => resumed.push({ rp, hitl }),
-    });
+    }));
     assert.match(JSON.stringify(notReadyTree), /viewer\.resumePendingInChat/, 'not_ready readonly brief also surfaces viewer.resumePendingInChat for pending HITL');
 
     const started = [];
@@ -1865,11 +1726,10 @@ test('BUG-592: a pending HITL with a dead linked session offers a way to open an
 });
 
 test('BUG-593: a dead linked session is not labelled linked in Cases', async () => {
-  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/surfaces/cases.mjs');
+  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/cases/case-card.tsx');
   const prevFetch = globalThis.fetch;
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   globalThis.fetch = async () => ({
     ok: true,
     status: 200,
@@ -1884,15 +1744,6 @@ test('BUG-593: a dead linked session is not labelled linked in Cases', async () 
       }],
     }),
   });
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
   try {
     const props = {
       t: (k) => k,
@@ -1907,8 +1758,7 @@ test('BUG-593: a dead linked session is not labelled linked in Cases', async () 
         const cls = node.className || node.props?.className || '';
         if (cls.includes('bsim-case') && !cls.includes('bsim-cases')) out.push(node);
       }
-      if (node.kids) findCards(node.kids, out);
-      if (node.props?.children) findCards(node.props.children, out);
+      for (const c of childrenOf(node)) findCards(c, out);
       return out;
     };
     const jsonText = JSON.stringify(tree);
@@ -1924,20 +1774,10 @@ test('BUG-593: a dead linked session is not labelled linked in Cases', async () 
 });
 
 test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title, shows workspace pill only when multi-workspace, and flags stale/unlinked', async () => {
-  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/surfaces/case-card.mjs');
-  const { ZH } = await import('../../packages/bizsim-pack/src/client/dictionaries-zh.mjs');
+  const { CaseCard } = await import('../../packages/bizsim-pack/src/client/cases/case-card.tsx');
+  const { ZH } = await import('../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts');
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  const expand = (node) => {
-    if (node === null || node === undefined || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(expand);
-    if (typeof node.type === 'function') {
-      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
-      return expand(node.type(merged));
-    }
-    return { ...node, kids: (node.kids ?? []).map(expand) };
-  };
-  const tZh = (k) => ZH[k] ?? k;
+    const tZh = (k) => ZH[k] ?? k;
   const row = {
     path: '/ws/runs/case-coffee-pilot',
     slug: 'case-coffee-pilot',
@@ -1951,7 +1791,7 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
     updatedAt: '2026-12-06T00:00:00.000Z',
   };
   try {
-    const singleWsCard = expand(CaseCard({
+    const singleWsCard = expand(withInertHooks(() => CaseCard({
       t: tZh,
       locale: 'zh',
       workspace: { workspaceId: 'w1', title: 'BizSim' },
@@ -1959,7 +1799,7 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
       showWorkspace: false,
       sessionLiveness: 'live',
       open: () => {},
-    }));
+    })));
     const singleJson = JSON.stringify(singleWsCard);
     assert.match(singleJson, /是否先开 3 家试点门店？/);
     assert.match(singleJson, /有条件进入/);
@@ -1970,7 +1810,7 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
     assert.doesNotMatch(singleJson, /会话已挂接/, 'healthy card omits noisy Session linked tag');
     assert.doesNotMatch(singleJson, /"完整"/, 'normal card omits redundant readiness pill');
 
-    const multiWsCard = expand(CaseCard({
+    const multiWsCard = expand(withInertHooks(() => CaseCard({
       t: tZh,
       locale: 'zh',
       workspace: { workspaceId: 'w2', title: '华东项目' },
@@ -1978,13 +1818,13 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
       showWorkspace: true,
       sessionLiveness: 'unlinked',
       open: () => {},
-    }));
+    })));
     const multiJson = JSON.stringify(multiWsCard);
     assert.match(multiJson, /bsim-case-ws-pill/, 'multi-workspace card keeps workspace pill');
     assert.match(multiJson, /华东项目/);
     assert.match(multiJson, /会话未挂接/, 'unlinked abnormal card still surfaces unlinked badge');
 
-    const { caseReadiness, joinCases } = await import('../../packages/bizsim-pack/src/client/cases.mjs');
+    const { caseReadiness, joinCases } = await import('../../packages/bizsim-pack/src/client/contract/cases.ts');
     assert.equal(caseReadiness(tZh, true), ZH['readiness.ready']);
     assert.equal(caseReadiness(tZh, false), ZH['readiness.not_ready']);
     assert.equal(caseReadiness(tZh, 'ready_with_gaps'), ZH['readiness.ready_with_gaps']);
@@ -2033,8 +1873,7 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
 // BUG-621 regression
 test('Cases always opens unlinked cases in view mode so prior blank viewers retire and composer locks immediately', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   const prevFetch = globalThis.fetch;
   const openCalls = [];
   const workspaces = {
@@ -2065,14 +1904,6 @@ test('Cases always opens unlinked cases in view mode so prior blank viewers reti
     }
     return { ok: true, status: 200, json: async () => ({}) };
   };
-  const findAll = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
-    if (pred(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const c of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(c, pred, out);
-    return out;
-  };
   try {
     const props = {
       sessionId: 's1',
@@ -2098,8 +1929,7 @@ test('Cases always opens unlinked cases in view mode so prior blank viewers reti
 // BUG-624 regression
 test('Cases clears split grid when cases empty out, honors host modal guard in section onKeyDown, and ignores stale openSelected rejections', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
-  resetStore();
+    resetStore();
   const prevFetch = globalThis.fetch;
   const prevDoc = globalThis.document;
   let hostDialogOpen = false;
@@ -2138,14 +1968,6 @@ test('Cases clears split grid when cases empty out, honors host modal guard in s
       };
     }
     return { ok: true, status: 200, json: async () => ({}) };
-  };
-  const findAll = (node, pred, out = []) => {
-    if (!node || typeof node !== 'object') return out;
-    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
-    if (pred(node)) out.push(node);
-    const ch = node.props && node.props.children;
-    for (const c of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(c, pred, out);
-    return out;
   };
   let rejectFirstOpen;
   let openSeq = 0;

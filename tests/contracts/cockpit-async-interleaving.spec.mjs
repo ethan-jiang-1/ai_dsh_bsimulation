@@ -1,12 +1,12 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { createGeneration, begin, isCurrent, bump } from '../../packages/bizsim-pack/src/client/async-guard.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { entry, getCachedProjection, load, markAutoOpenedSession, resetStore, store, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { loadSettings, resetSettings, saveSettings, settingsEntry, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { Brief } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
-import { QuickstartDock, resetQuickstartState, setOptionalRemote } from '../../packages/bizsim-pack/src/client/surfaces/quickstart.mjs';
+import { createGeneration, begin, isCurrent, bump } from '../../packages/bizsim-pack/src/client/contract/async-guard.ts';
+import { entry, getCachedProjection, load, markAutoOpenedSession, resetStore, store, useCases, useProcess, useProjection } from '../../packages/bizsim-pack/src/client/contract/store.ts';
+import { loadSettings, resetSettings, saveSettings, settingsEntry, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/contract/settings.ts';
+import { Brief } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { openCase } from '../../packages/bizsim-pack/src/client/contract/actions.ts';
+import { QuickstartDock, resetQuickstartState } from '../../packages/bizsim-pack/src/client/intake/quickstart.tsx';
+import { setOptionalRemote } from '../../packages/bizsim-pack/src/client/contract/intake-actions.tsx';
 import { hooksRuntime, settle } from '../helpers/client-hooks.mjs';
 
 function deferred() {
@@ -57,7 +57,6 @@ test('the projection store keeps the newest of two out-of-order responses', asyn
 
 test('useProjection keeps the last good data when a refresh fails', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   let captured;
   function Component() {
@@ -80,7 +79,6 @@ test('useProjection keeps the last good data when a refresh fails', async () => 
 
 test('useProcess keeps the newest response and the last good data on a late failure', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   let captured;
   let focusHandler = null;
@@ -128,7 +126,6 @@ test('useProcess keeps the newest response and the last good data on a late fail
 
 test('useCases keeps the last good rows on a failed refresh', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   let captured;
   const workspaces = {
     list: {
@@ -174,7 +171,6 @@ test('resetSettings drops an in-flight load that a reset cleared', async () => {
 
 test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s projection polls', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   const previous = globalThis.fetch;
   let projCount = 0;
@@ -216,7 +212,6 @@ test('Brief unbound session does not repoll POST /bizsim/cases on repeated 2s pr
 
   // Unmounting while POST /bizsim/session/enter is in flight must not reload stale projection.
   const rt2 = hooksRuntime();
-  setReact(rt2.React);
   resetStore();
   const enterSlot = deferred();
   let staleReloads = 0;
@@ -410,7 +405,6 @@ test('openCase pending sidebarRight.mounted auto-open cleans up on resetStore an
 
 test('useCases and QuickstartDock readHostDefaultPreset drop in-flight responses settled after reset', async () => {
   const runtime = hooksRuntime();
-  setReact(runtime.React);
   resetStore();
   const previous = globalThis.fetch;
   const casesSlot = deferred();

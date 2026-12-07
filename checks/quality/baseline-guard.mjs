@@ -42,7 +42,11 @@ function isTypeScriptFile(rel) {
   return /\.(?:ts|tsx)$/.test(String(rel));
 }
 
-/** Build 1:1 unique suffix-rename map (`newTsPath -> oldJsPath`) across removed JS and added TS entries. */
+const CLIENT_PREFIX = 'packages/bizsim-pack/src/client/';
+const CLIENT_TOP_RE = /^packages\/bizsim-pack\/src\/client\/([^/]+)\.mjs$/;
+const CLIENT_SURFACE_RE = /^packages\/bizsim-pack\/src\/client\/surfaces\/([^/]+)\.mjs$/;
+
+/** Build 1:1 unique rename map (`newTsPath -> oldJsPath`) across removed JS and added TS entries. */
 function buildRenameMap(baseKeys, currKeys) {
   const removedByStem = new Map();
   for (const oldKey of baseKeys) {
@@ -61,12 +65,60 @@ function buildRenameMap(baseKeys, currKeys) {
     addedByStem.set(stem, list);
   }
   const renamedToOld = new Map();
+  const matchedOld = new Set();
   for (const [stem, newList] of addedByStem) {
     const oldList = removedByStem.get(stem);
     if (newList.length === 1 && oldList?.length === 1) {
       renamedToOld.set(newList[0], oldList[0]);
+      matchedOld.add(oldList[0]);
     }
   }
+
+  // Pass 2: 3-layer client move continuity (`src/client/<stem>.mjs -> src/client/contract/<stem>.ts(x)`,
+  // then `src/client/surfaces/<stem>.mjs -> remaining unique src/client/<domain|contract>/<stem>.ts(x)`).
+  const unmatchedOld = [...baseKeys].filter((k) => !currKeys.has(k) && isLegacyScript(k) && !matchedOld.has(k));
+  const unmatchedNew = [...currKeys].filter((k) => !baseKeys.has(k) && isTypeScriptFile(k) && !renamedToOld.has(k));
+  const remainingNewSet = new Set(unmatchedNew);
+
+  for (const oldKey of unmatchedOld) {
+    const m = oldKey.match(CLIENT_TOP_RE);
+    if (!m) continue;
+    const contractMatches = [...remainingNewSet].filter((newKey) => (
+      newKey === `${CLIENT_PREFIX}contract/${m[1]}.ts` || newKey === `${CLIENT_PREFIX}contract/${m[1]}.tsx`
+    ));
+    if (contractMatches.length === 1) {
+      renamedToOld.set(contractMatches[0], oldKey);
+      matchedOld.add(oldKey);
+      remainingNewSet.delete(contractMatches[0]);
+    }
+  }
+
+  const remainingByBaseStem = new Map();
+  for (const newKey of remainingNewSet) {
+    if (!newKey.startsWith(CLIENT_PREFIX)) continue;
+    const baseStem = stripScriptExt(path.posix.basename(newKey));
+    const list = remainingByBaseStem.get(baseStem) ?? [];
+    list.push(newKey);
+    remainingByBaseStem.set(baseStem, list);
+  }
+  const surfaceOldByStem = new Map();
+  for (const oldKey of unmatchedOld) {
+    if (matchedOld.has(oldKey)) continue;
+    const m = oldKey.match(CLIENT_SURFACE_RE);
+    if (!m) continue;
+    const list = surfaceOldByStem.get(m[1]) ?? [];
+    list.push(oldKey);
+    surfaceOldByStem.set(m[1], list);
+  }
+  for (const [stem, oldList] of surfaceOldByStem) {
+    const newList = remainingByBaseStem.get(stem);
+    if (oldList.length === 1 && newList?.length === 1) {
+      renamedToOld.set(newList[0], oldList[0]);
+      matchedOld.add(oldList[0]);
+      remainingNewSet.delete(newList[0]);
+    }
+  }
+
   return renamedToOld;
 }
 

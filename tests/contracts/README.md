@@ -24,7 +24,7 @@ policy suites stay under `tests/checks/`.
 | `carrier-consistency.spec.mjs` | every phase is advance-reachable from a shipped skill and every gate template heading matches its gate constant |
 | `client-harness.spec.mjs` | every client contract suite imports the shared harness |
 | `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
-| `client-route-resolution.spec.mjs` | all `src/client/**/*.mjs` and built `client.js` use document-relative `bizsim/*` routes (TS AST guard + negative control + prefix-stripping reverse proxy test) |
+| `client-route-resolution.spec.mjs` | all `src/client/**/*.{ts,tsx}` and built `client.js` use document-relative `bizsim/*` routes (TS AST guard + negative control + prefix-stripping reverse proxy test) |
 | `code-view-default.spec.mjs` | the bundle defaults `ui-settings.enabled` to `false` and disables `ui-permission` while keeping `ui-open-in-app` and overrides |
 | `cockpit-client.spec.mjs` | the pack declares its client bundle, package edges, bilingual dictionaries, canonical enum completeness, AST hardcoded-English UI literal guard, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.mjs` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |
@@ -39,12 +39,13 @@ policy suites stay under `tests/checks/`.
 | `cockpit-first-screen.spec.mjs` | the first screen keeps the unified intake statement ([R-039](../../openspec/rejected/cockpit.md#r-039)) in both locales |
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
-| `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.mjs` formula isomorphism, and Decision Studio components |
+| `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.ts` formula isomorphism, and Decision Studio components |
 | `cockpit-surface-parity.spec.mjs` | cross-surface real-React parity & structural ARIA accessibility (`assertAccessibleMarkup`) oracle over canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
 | `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
 | `cockpit-view-model.spec.mjs` | closed 4-state `SessionMode` capability matrix, single `deriveCaseViewModel`, and `createLatestAction` latest-wins/timeout/fault paths |
 | `data-card.spec.mjs` | every card table carries the ten per-fact columns |
-| `defensive-coverage.spec.mjs` | host, CLI, and client fail-closed guards reject malformed inputs and degraded filesystem states |
+| `defensive-coverage.spec.mjs` | host and CLI fail-closed guards reject malformed inputs and degraded filesystem states |
+| `defensive-coverage-client.spec.ts` | client fail-closed branches: actions/dock/turn-card edge paths, primitives/studio fallbacks, viewer-tabs storage, subagent unavailable state, and legacy confidence formatting |
 | `distribution-contract.spec.mjs` | guide 68 names the six distribution axes with an owner each |
 | `doc-contract.spec.mjs` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
@@ -55,7 +56,11 @@ policy suites stay under `tests/checks/`.
 | `dsh-plugin-lifecycle.spec.mjs` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
 | `host-exports.spec.mjs` | the host module keeps `name`/`Config`/`apply` with no default export and survives `unwrapExports`; the `Config` predicate rejects a wrong type, an unknown key, a path leaf, and a non-string log dir |
 | `dsh-slot-runtime.vitest.ts` | in-memory `SlotTestRuntime` + live `registerCockpitRoutes` HTTP adapter (`in-memory-host-fetch.mjs`), HTTP 400 fail-closed UI checks, and multi-property `fast-check` route/state invariants (`pnpm test:client:whole`) |
-| `dsh-whole-client.vitest.ts` | whole-client DSH `webApp` + BizSim assembly (`pnpm test:client:whole`, Vitest + `jsdom` + `RemoteMock`): 66-plugin mount, disabled chrome rows, live `locale` switch, `Cases` nav, `/bizsim cases`, `/pace` pre-hydration, real `InputFacade` folder import, `ExpertToolCard` icons/`runPath`, `WhatIfLab` switch, missing-readiness degradation, zero unmatched RPCs, clean dispose |
+| `dsh-whole-client-assembly.vitest.ts` | whole-client DSH `webApp` + BizSim assembly (`pnpm test:client:whole`, Vitest + `jsdom` + `RemoteMock`): 66-plugin mount, disabled chrome rows, live `locale` switch, `Cases` nav, closed-world slots, `denied-access` mode, clean dispose |
+| `dsh-whole-client-cases.vitest.ts` | whole-client BizSim cases & viewer reuse lifecycle (`pnpm test:client:whole`): workspace archive/delete guards, search/filter/sort, error banners, preview routing (`brief` vs `Studio`), `installViewerReuseGuard` |
+| `dsh-whole-client-intake-expert.vitest.ts` | whole-client BizSim intake & expert panel (`pnpm test:client:whole`): `QuickstartDock`, `HeroOptionsEntry`, `ExpertPanel` / `ExpertToolCard`, workspace file preview |
+| `dsh-whole-client-settings-locale.vitest.ts` | whole-client BizSim settings & 8-locale sync (`pnpm test:client:whole`): `SettingsEntry` unpersisted drafts/rollback, `/pace` pre-hydration, cold-cache single-field writes, `SHIPPED_LOCALE_IDS` coverage |
+| `dsh-whole-client-decision.vitest.ts` | whole-client BizSim decision studio, `/bizsim` commands & real-seam flows (`pnpm test:client:whole`): `WhatIfLab` switch, `openCockpitTab`, `ExpertToolCard`, readonly composer lock, `fast-check` state fuzzing |
 | `engine-range-authority.spec.mjs` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.mjs` | the five presets carry the case-language rule |
 | `install-surface.spec.mjs` | the README opens its install section with the three host commands |

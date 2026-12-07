@@ -4,8 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-/** Repository root, independent of the process cwd. */
-export const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+/** Repository root, independent of the process cwd (works under both Node and Vitest jsdom). */
+export const ROOT = process.env.BSIM_REPO_ROOT
+  ? path.resolve(process.env.BSIM_REPO_ROOT)
+  : typeof import.meta.dirname === 'string' && path.isAbsolute(import.meta.dirname)
+    ? path.resolve(import.meta.dirname, '../..')
+    : path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md');
 
 export function at(...parts) {
@@ -23,7 +27,12 @@ export function tempRoot(prefix = 'bsim-test-') {
 /** A temp root registered for cleanup after the suite. */
 export function tempDir(prefix = 'bsim-test-') {
   const dir = tempRoot(prefix);
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const registerCleanup = globalThis.__BSIM_REGISTER_CLEANUP__;
+  if (typeof registerCleanup === 'function') {
+    registerCleanup(() => fs.rmSync(dir, { recursive: true, force: true }));
+  } else {
+    test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  }
   return dir;
 }
 

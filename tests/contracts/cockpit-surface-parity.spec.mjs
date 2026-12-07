@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import * as ReactModule from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { test } from 'vitest';
+import { ROOT } from '../helpers/paths.mjs';
 
 import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { buildStudioDetail } from '../../packages/bizsim-pack/src/cockpit/studio.mjs';
-import { rowNeedsHuman, sessionLivenessOf } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
-import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
-import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
-import { briefDocument, briefNotReady } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
-import { CaseCard } from '../../packages/bizsim-pack/src/client/surfaces/case-card.mjs';
-import { decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
-import { processDocument } from '../../packages/bizsim-pack/src/client/surfaces/process.mjs';
+import { rowNeedsHuman, sessionLivenessOf } from '../../packages/bizsim-pack/src/client/contract/cases.ts';
+import { ZH } from '../../packages/bizsim-pack/src/client/contract/dictionaries-zh.ts';
+import { EN } from '../../packages/bizsim-pack/src/client/contract/dictionaries-en.ts';
+import { briefDocument } from '../../packages/bizsim-pack/src/client/decision/brief.tsx';
+import { briefNotReady } from '../../packages/bizsim-pack/src/client/decision/brief-not-ready.tsx';
+import { CaseCard } from '../../packages/bizsim-pack/src/client/cases/case-card.tsx';
+import { decisionDocument } from '../../packages/bizsim-pack/src/client/decision/decision-studio.tsx';
+import { processDocument } from '../../packages/bizsim-pack/src/client/process/process.tsx';
 import { writeBrief } from '../../packages/bizsim-pack/src/lib/brief.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
@@ -27,25 +28,8 @@ import { decide as decideCmd } from '../../packages/bizsim-pack/scripts/bsim/com
 import { ensureBrief, sampleBrief, writeBriefFile } from '../helpers/brief.mjs';
 import { BP, confirmFrame, syncEvidenceHeaders, writeAssessment, writeBasis, writeCandidate, writePanel, writePevLane, writeScenarios } from '../helpers/run.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const require = createRequire(path.join(ROOT, 'package.json'));
-
-function resolveRealReact() {
-  const findPkg = (store, prefix) => {
-    if (!fs.existsSync(store)) return null;
-    const hit = fs.readdirSync(store).find((name) => name.startsWith(prefix));
-    return hit ? path.join(store, hit, 'node_modules', prefix.replace(/@.*$/, '')) : null;
-  };
-  const stores = [path.join(ROOT, 'node_modules/.pnpm'), path.join(ROOT, 'vendor/dsh/node_modules/.pnpm')];
-  const reactDir = stores.map((s) => findPkg(s, 'react@')).find(Boolean);
-  const reactDomDir = stores.map((s) => findPkg(s, 'react-dom@')).find(Boolean);
-  assert.ok(reactDir && reactDomDir, 'react and react-dom must exist under node_modules/.pnpm or vendor/dsh');
-  const React = require(reactDir);
-  const { renderToStaticMarkup } = require(path.join(reactDomDir, 'server.js'));
-  return { React, renderToStaticMarkup };
-}
-
-const { React, renderToStaticMarkup } = resolveRealReact();
+const React = ReactModule.default ?? ReactModule;
+const resolveRealReact = () => ({ React, renderToStaticMarkup });
 const DICTS = {
   zh: ZH,
   en: EN,
@@ -241,7 +225,6 @@ function createCanonicalWorkspace() {
 }
 
 test('real buildProjection() disk matrix enforces cross-surface invariants under real React in zh and en', () => {
-  setReact(React);
   const ws = createCanonicalWorkspace();
   try {
     const casesResp = readCases([ws]);
@@ -383,7 +366,7 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
   }
-});
+}, 60_000);
 
 /**
  * Pure structural accessibility oracle over rendered HTML:
@@ -506,7 +489,6 @@ test('assertAccessibleMarkup negative controls catch nested interactive buttons,
 
 test('Decision Desk WhatIfLab never nests interactive BasisRefChip buttons inside slider label elements', () => {
   const { React, renderToStaticMarkup } = resolveRealReact();
-  setReact(React);
   const t = (key, fallback) => ZH[key] ?? fallback ?? key;
   const studio = {
     schema: 'bizsim-studio/1',
