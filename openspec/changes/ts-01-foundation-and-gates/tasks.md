@@ -36,10 +36,10 @@
 - 失败类: rule drift / compiler config mismatch / dual-React runtime / baseline relaxation false pass
 - 选层理由: L0 gates, TypeScript `tsc -b`, real `oxlint`/`jscpd` subprocesses, Vitest jsdom whole-client, and node:test policy suites directly exercise every config, AST guard, and runner seam without requiring live LLM calls.
 - 台阶: n/a
-- 实际跑了什么: `pnpm verify:fast` (25 gates PASS), `pnpm lint` (0 warnings, 0 errors), `pnpm dup` (0 clones), `pnpm typecheck` (PASS), `pnpm test:client:whole` (41/41 PASS), `node --import ./checks/test/preload.mjs --test tests/checks/gates/language-discipline.test.ts tests/checks/gates/lint-and-dup.test.ts tests/checks/gates/ts-structural-guards.test.ts tests/checks/backlog/prove-red.test.mjs tests/contracts/checks-layout.spec.mjs` (21/21 PASS); post-commit settlement runs full `pnpm verify --strict-warnings`, `pnpm test`, and `pnpm test:mutants`
-- 证据坐标: `tests/checks/gates/language-discipline.test.ts`, `tests/checks/gates/lint-and-dup.test.ts`, `tests/checks/gates/ts-structural-guards.test.ts`, `tests/checks/backlog/prove-red.test.mjs`, `tests/contracts/checks-layout.spec.mjs`
+- 实际跑了什么: `pnpm verify --strict-warnings` (27 gates PASS), `pnpm lint` (0 warnings, 0 errors), `pnpm dup` (0 clones), `pnpm typecheck` (PASS), `pnpm test:client:whole` (2 files, 41/41 passed), `pnpm test` (260 files, 2497 executed cases PASS), `pnpm test:mutants` (61/61 killed)
+- 证据坐标: `tests/checks/gates/language-discipline.test.ts`, `tests/checks/gates/lint-and-dup.test.ts`, `tests/checks/gates/ts-structural-guards.test.ts`, `tests/checks/backlog/prove-red.test.mjs`, `tests/contracts/checks-layout.spec.mjs`, `tests/contracts/dsh-whole-client.vitest.ts`, `tests/contracts/dsh-slot-runtime.vitest.ts`
 - 先红检查: Verified via `tests/checks/gates/` (untracked `.mjs`, >140 char `max-len` + `sonarjs`, floating promise, 6-line duplicate, new `as unknown`, forbidden index export/default, cross-domain/contract/top-level/cycle client imports, raised `maxUncovered` across rename, `.ts`/`.tsx` lane & gate rejections)
-- 未执行的检查: full post-commit `pnpm verify --strict-warnings && pnpm test && pnpm test:mutants` pending commit + `pnpm export-dist` settlement
+- 未执行的检查: none
 
 ## Deviation Register
 
