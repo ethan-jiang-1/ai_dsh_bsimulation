@@ -66,4 +66,4 @@ type: Task
 
 ## 落地关联
 
-- change: `dsh-022-round2-contracts-oracles-and-replay` (proposed)
+- change: `dsh-022-round2-contracts-oracles-and-replay` (archived 2026-12-07)
