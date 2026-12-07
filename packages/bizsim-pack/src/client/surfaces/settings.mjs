@@ -18,9 +18,10 @@ import { fill, tr } from '../style.mjs';
     export function settingsEntryLabel(t, view) {
       var base = tr(t, 'settings.entry');
       if (!view) return base;
+      if (view.unavailable) return base;
       // A failed read outranks the empty snapshot: a first-load failure has no
       // settings object, and the entry must still say the file was not read.
-      if (view.error) return tr(t, 'settings.entryUnread', base);
+      if (view.error && view.error !== 'no-workspace') return tr(t, 'settings.entryUnread', base);
       if (!view.settings) return base;
       // H0 falls back to zh when the locale write never lands; the entry says so
       // instead of pretending the language will follow the interface.
@@ -45,7 +46,7 @@ import { fill, tr } from '../style.mjs';
 
     export function heroPaceLabel(t, entry) {
       var base = tr(t, 'settings.entry');
-      if (entry && entry.unavailable) return base;
+      if (entry && (entry.unavailable || entry.error === 'no-workspace')) return base;
       if (entry && entry.error) return tr(t, 'settings.entryUnread', base);
       if (entry && entry.localeError) return tr(t, 'settings.entryLocaleLost', base);
       if (entry && entry.saveError) return base;
@@ -295,9 +296,10 @@ import { fill, tr } from '../style.mjs';
           return;
         }
         var loaded = view && (view.persisted || view.settings);
-        var next = loaded ? Object.assign({}, loaded, { pace: pace, pace_text: '' }) : { pace: pace };
+        var patch = { pace: pace, pace_text: '' };
+        var next = loaded ? Object.assign({}, loaded, patch) : patch;
         if (loaded) updateSettings(workspace, next);
-        saveSettingsDraft(workspace, next, loaded ? { pace: pace, pace_text: '' } : null);
+        saveSettingsDraft(workspace, next, loaded ? patch : null);
       };
       return React.createElement('span', { className: 'bsim-entry-split', ref: containerRef },
         React.createElement(DshButton, {

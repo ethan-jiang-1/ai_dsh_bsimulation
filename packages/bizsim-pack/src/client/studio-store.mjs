@@ -2,15 +2,23 @@
 
 import { React } from './react.mjs';
 import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
-import { onStoreReset, projectionUrl } from './store.mjs';
+import { onStoreData, onStoreReset, projectionFingerprint, projectionUrl } from './store.mjs';
 
 var studioGeneration = createGeneration();
 var studioVerdictsByKey = {};
+var verdictListeners = [];
 
 onStoreReset(function () {
   bump(studioGeneration);
   studioVerdictsByKey = {};
+  verdictListeners = [];
 });
+
+export function onStudioVerdicts(fn) {
+  if (typeof fn !== 'function') return function () {};
+  if (verdictListeners.indexOf(fn) < 0) verdictListeners.push(fn);
+  return function () { verdictListeners = verdictListeners.filter(function (item) { return item !== fn; }); };
+}
 
 export function cachedStudioVerdicts(key) {
   return key && Array.isArray(studioVerdictsByKey[key]) ? studioVerdictsByKey[key] : null;
@@ -43,7 +51,10 @@ export function useStudio(key) {
         })
         .then(function (data) {
           if (!alive || !isCurrent(seq, studioGeneration, token)) return;
-          if (data && Array.isArray(data.verdicts)) studioVerdictsByKey[key] = data.verdicts;
+          if (data && Array.isArray(data.verdicts)) {
+            studioVerdictsByKey[key] = data.verdicts;
+            verdictListeners.slice().forEach(function (fn) { fn(key); });
+          }
           setView({ loading: false, data: data, error: null });
         })
         .catch(function (error) {
@@ -57,13 +68,25 @@ export function useStudio(key) {
           });
         });
     };
+    var lastFp = projectionFingerprint(key);
     fetchStudio();
+    var offData = onStoreData(function (changedKey) {
+      if (changedKey !== key) return;
+      var nextFp = projectionFingerprint(key);
+      if (!nextFp) return;
+      if (!lastFp) { lastFp = nextFp; return; }
+      if (nextFp !== lastFp) {
+        lastFp = nextFp;
+        fetchStudio();
+      }
+    });
     var onFocus = function () { fetchStudio(); };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('focus', onFocus);
     }
     return function () {
       alive = false;
+      offData();
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('focus', onFocus);
       }

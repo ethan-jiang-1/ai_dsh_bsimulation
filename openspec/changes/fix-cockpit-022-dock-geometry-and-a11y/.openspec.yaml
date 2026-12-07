@@ -1,0 +1,5 @@
+schema: bizsim
+created: 2026-12-07
+skip_specs: true
+x-conforms-to: "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+x-schema-rev: 4

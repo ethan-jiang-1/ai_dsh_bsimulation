@@ -285,7 +285,8 @@ export function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
   React.useEffect(function () {
     if (!open || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
     var onKeyDown = function (event) {
-      if (!event || event.key !== 'Escape') return;
+      if (!event || event.key !== 'Escape' || event.defaultPrevented) return;
+      if (typeof document.querySelector === 'function' && document.querySelector('[data-shortcut-modal], [role="dialog"]')) return;
       if (typeof closeRef.current === 'function') closeRef.current();
       var trigger = triggerRef && triggerRef.current;
       if (trigger && typeof trigger.focus === 'function') trigger.focus();

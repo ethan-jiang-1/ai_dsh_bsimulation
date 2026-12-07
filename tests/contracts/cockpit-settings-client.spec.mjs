@@ -9,7 +9,8 @@ import { textOf } from '../helpers/client-bundle.mjs';
 import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { saveSettings, subscribeSettings, syncSettingsLocale, resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { entry as storeEntry, resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
-import { SettingsEntry, SettingsTab, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { SettingsEntry, SettingsTab, heroPaceLabel, settingsEntryLabel } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
+import { settingsLocalePatch } from '../../packages/bizsim-pack/src/client/settings-sync.mjs';
 import { setDshPrimitives } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
 import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
 import { mountEnhancements } from '../../packages/bizsim-pack/src/client/enhancements.mjs';
@@ -2068,5 +2069,164 @@ test('headless locale sync writes _run-settings.json without SettingsEntry mount
     globalThis.fetch = origFetch;
     fs.rmSync(ws, { recursive: true, force: true });
   }
+});
+
+// BUG-618 regression
+test('settingsLocalePatch maps DSH 0.2.2 non-Chinese locales (ja/es/fr/de/ru/pt) to en instead of zh', () => {
+  const persistedEn = settings({ locale: 'en', pace: 'fast' });
+  const persistedZh = settings({ locale: 'zh', pace: 'fast' });
+
+  for (const locale of ['en', 'en-US', 'ja', 'es', 'fr', 'de', 'ru', 'pt']) {
+    assert.equal(
+      settingsLocalePatch(persistedEn, locale),
+      null,
+      `locale=${locale} must keep persisted en without overwriting to zh`,
+    );
+    const patched = settingsLocalePatch(persistedZh, locale);
+    assert.equal(patched && patched.locale, 'en', `locale=${locale} must patch zh -> en to match DSH 0.2.2 fallback`);
+  }
+
+  for (const zhLocale of ['zh', 'zh-CN', 'zh-TW', '', null, undefined]) {
+    assert.equal(
+      settingsLocalePatch(persistedZh, zhLocale),
+      null,
+      `locale=${String(zhLocale)} must stay zh`,
+    );
+    const patched = settingsLocalePatch(persistedEn, zhLocale);
+    assert.equal(patched && patched.locale, 'zh', `locale=${String(zhLocale)} must patch en -> zh`);
+  }
+});
+
+// BUG-619 regression
+test('/pace and SettingsEntry cold-cache quick switch clear stale pace_text and fail loud on error', async () => {
+  resetSettings();
+  const rt = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  let disk = settings({ pace: 'custom', pace_text: 'Finish in 2 hours', evidence: 'public_research', output: 'board_memo', locale: 'en' });
+  let failNextPost = false;
+
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method || 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET' && String(url).includes('bizsim/run-settings')) {
+      return { ok: true, status: 200, json: async () => ({ settings: { ...disk } }) };
+    }
+    if (method === 'POST' && String(url).includes('bizsim/run-settings')) {
+      if (failNextPost) {
+        failNextPost = false;
+        return { ok: false, status: 500, json: async () => ({ error: 'disk write failed' }) };
+      }
+      // Mimic real host writeRunSettings merge semantics: `{ ...recordedSettings, ...input }`.
+      disk = settings({ ...disk, ...(body.settings || {}) });
+      return { ok: true, status: 200, json: async () => ({ settings: { ...disk } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+
+  try {
+    createClient(rt.React, {
+      Button: (p) => rt.React.createElement('button', { type: 'button', className: p.className, onClick: p.onClick }, p.children),
+      MenuSurface: (p) => rt.React.createElement('div', { className: p.className }, p.children),
+    });
+
+    const registered = [];
+    const ctx = {
+      effect: (fn) => { fn(); },
+      inject: (deps, cb) => {
+        if (deps.includes('commandUi')) {
+          cb({
+            effect: (fn) => fn(),
+            get: (name) => (name === 'commandUi' ? { register: (cmd) => { registered.push(cmd); return () => {}; } } : null),
+          });
+        }
+      },
+      sessions: { list: { getSnapshot: () => ({ byId: { s1: { cwd: WORKSPACE } } }) } },
+      get: () => null,
+    };
+    mountEnhancements(ctx, (k) => EN[k] ?? k);
+    const paceCmd = registered.find((c) => c.name === 'pace');
+    assert.ok(paceCmd, '/pace command must register');
+
+    resetSettings();
+    await paceCmd.ui.onSelect({ id: 'fast' }, { sessionId: 's1', cwd: WORKSPACE });
+    await flushSettings();
+    assert.equal(disk.pace, 'fast');
+    assert.equal(disk.pace_text, '', '/pace on cold cache must clear stale custom pace_text');
+    assert.equal(disk.evidence, 'public_research', '/pace on cold cache must preserve evidence');
+    assert.equal(disk.output, 'board_memo', '/pace on cold cache must preserve output');
+    assert.equal(disk.locale, 'en', '/pace on cold cache must preserve locale');
+
+    failNextPost = true;
+    await assert.rejects(
+      () => paceCmd.ui.onSelect({ id: 'slow' }, { sessionId: 's1', cwd: WORKSPACE }),
+      /disk write failed|save|error|无法|失败/i,
+      '/pace must reject when POST /bizsim/run-settings fails',
+    );
+
+    resetSettings();
+    disk = settings({ pace: 'custom', pace_text: 'Old custom rule', evidence: 'public_research', output: 'board_memo', locale: 'en' });
+    let resolveInitialGet;
+    const initialGetGate = new Promise((resolve) => { resolveInitialGet = resolve; });
+    let getCount = 0;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) => {
+      const method = options.method || 'GET';
+      if (method === 'GET' && String(url).includes('bizsim/run-settings')) {
+        getCount += 1;
+        if (getCount === 1) {
+          await initialGetGate;
+          return { ok: true, status: 200, json: async () => ({ settings: { ...disk } }) };
+        }
+      }
+      return prevFetch(url, options);
+    };
+    const entryProps = {
+      t: (k) => EN[k] ?? k,
+      sessionId: 's-cold',
+      session: { id: 's-cold', blank: false, cwd: WORKSPACE },
+      useSessions: (sel) => sel({ byId: { 's-cold': { cwd: WORKSPACE, blank: false } } }),
+      locale: () => 'en',
+      open: () => {},
+    };
+    let tree = expand(rt.render(SettingsEntry, entryProps));
+    const toggle = nodes(tree).find((n) => n.type === 'button' && String(n.props?.className || '').includes('bsim-pace-toggle'));
+    assert.ok(toggle, 'SettingsEntry pace toggle must render');
+    toggle.props.onClick();
+    tree = expand(rt.render(SettingsEntry, entryProps));
+    const mediumBtn = nodes(tree).find((n) => n.type === 'button' && textOf(n).trim() === EN['settings.pace.medium']);
+    assert.ok(mediumBtn, 'medium pace menu item must render');
+    mediumBtn.props.onClick();
+    resolveInitialGet();
+    await flushSettings();
+    assert.equal(disk.pace, 'medium');
+    assert.equal(disk.pace_text, '', 'SettingsEntry cold-cache switch must clear stale custom pace_text');
+    assert.equal(disk.evidence, 'public_research', 'SettingsEntry cold-cache switch must preserve evidence');
+    assert.equal(disk.output, 'board_memo', 'SettingsEntry cold-cache switch must preserve output');
+    assert.equal(disk.locale, 'en', 'SettingsEntry cold-cache switch must preserve locale');
+  } finally {
+    rt.dispose();
+    resetSettings();
+    globalThis.fetch = origFetch;
+  }
+});
+
+// BUG-620 regression
+test('settingsEntryLabel and heroPaceLabel render bare settings entry on no-workspace instead of unread error', () => {
+  const tZh = (k) => ZH[k] ?? k;
+  const tEn = (k) => EN[k] ?? k;
+  const noWs = { loading: false, settings: null, error: 'no-workspace', unavailable: null, saveError: null, localeError: null };
+
+  assert.equal(settingsEntryLabel(tZh, noWs), ZH['settings.entry'], 'settingsEntryLabel must show bare Settings on no-workspace (zh)');
+  assert.equal(settingsEntryLabel(tEn, noWs), EN['settings.entry'], 'settingsEntryLabel must show bare Settings on no-workspace (en)');
+  assert.equal(heroPaceLabel(tZh, noWs), ZH['settings.entry'], 'heroPaceLabel must show bare Settings on no-workspace (zh)');
+  assert.equal(heroPaceLabel(tEn, noWs), EN['settings.entry'], 'heroPaceLabel must show bare Settings on no-workspace (en)');
+
+  const realErr = { loading: false, settings: null, error: 'HTTP 500', unavailable: null, saveError: null, localeError: null };
+  assert.equal(settingsEntryLabel(tZh, realErr), ZH['settings.entryUnread']);
+  assert.equal(heroPaceLabel(tZh, realErr), ZH['settings.entryUnread']);
+
+  const unavail = { loading: false, settings: null, error: null, unavailable: 'dsh-default-workspace', saveError: null, localeError: null };
+  assert.equal(settingsEntryLabel(tZh, unavail), ZH['settings.entry']);
+  assert.equal(heroPaceLabel(tZh, unavail), ZH['settings.entry']);
 });
 

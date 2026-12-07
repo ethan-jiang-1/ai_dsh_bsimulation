@@ -247,6 +247,7 @@ export var ZH = Object.assign({
       'hitl.block_disposition': '阻塞处置',
       'hitl.candidate_selection': '候选方案选择',
       'hitl.candidate_disposition': '采纳决定',
+      'hitl.human_review': '待人工复核',
       'hitl.blocked': '已阻塞，待人工复核',
       'hitl.option.confirm': '确认',
       'hitl.option.approve': '批准',

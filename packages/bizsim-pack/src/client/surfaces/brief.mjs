@@ -52,7 +52,7 @@ function objectRows(value) {
       });
       if (humanItems.length === 0) humanItems.push('brief.missingOther');
       var phase = p.run && p.run.phase ? tr(t, 'phase.' + p.run.phase, p.run.phase) : null;
-      var isLive = Boolean(p.run && p.run.phase && p.run.phase !== 'closed');
+      var isLive = !props.readonly && Boolean(p.run && p.run.phase && p.run.phase !== 'closed');
       var question = p.run && typeof p.run.question === 'string' && p.run.question.trim() ? p.run.question.trim() : null;
       var rawSteps = p.process && Array.isArray(p.process.steps) ? p.process.steps : [];
       var liveSteps = rawSteps.filter(function (step) { return step && step.state !== 'n/a'; });

@@ -668,7 +668,8 @@ test('the client records the interface locale through the settings route', () =>
   assert.equal(current.locale, null, 'the patch does not mutate the snapshot');
   assert.equal(b.exported.settingsLocalePatch({ ...current, locale: 'en' }, 'en'), null, 'no write when the locale already matches');
   assert.equal(b.exported.settingsLocalePatch({ ...current, locale: 'en' }, 'zh').locale, 'zh');
-  assert.equal(b.exported.settingsLocalePatch(current, 'ja').locale, 'zh', 'only `en` maps to the en delivery language');
+  assert.equal(b.exported.settingsLocalePatch(current, 'ja').locale, 'en', 'DSH 0.2.2 non-Chinese locales fall back to en delivery language matching UI fallback');
+  assert.equal(b.exported.settingsLocalePatch({ ...current, locale: 'en' }, 'zh-CN').locale, 'zh', 'Chinese locale tags map to zh');
   assert.equal(b.exported.settingsLocalePatch(null, 'en'), null, 'no snapshot, no patch');
   assert.match(b.source, /useSessionWorkspace\(props\)/, 'the composer entry mounts the locale handoff');
   assert.match(b.source, /useRunSettings\(workspace, locale\)/);

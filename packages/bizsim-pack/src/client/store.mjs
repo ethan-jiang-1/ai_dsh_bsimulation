@@ -79,6 +79,19 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       if (dataHooks.indexOf(fn) < 0) dataHooks.push(fn);
       return function () { dataHooks = dataHooks.filter(function (item) { return item !== fn; }); };
     }
+    export function projectionFingerprint(key) {
+      var cur = key && store[key];
+      var data = cur && cur.data;
+      if (!data || data.code === 'no-run' || !data.run) return '';
+      return [
+        data.run.path || '',
+        data.run.phase || '',
+        data.run.iteration != null ? String(data.run.iteration) : '',
+        data.run.updated_at || data.run.as_of || '',
+        data.readiness && data.readiness.state ? data.readiness.state : '',
+        data.ask && data.ask.hitl && data.ask.hitl.type ? data.ask.hitl.type : '',
+      ].join('|');
+    }
     export function getCachedProjection(sessionId) {
       if (!sessionId) return null;
       if (passiveBySession[sessionId]) return passiveBySession[sessionId];
@@ -279,11 +292,23 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
               });
             });
         };
+        var lastFp = projectionFingerprint(cwd);
         fetchProcess();
+        var offData = onStoreData(function (changedKey) {
+          if (changedKey !== cwd) return;
+          var nextFp = projectionFingerprint(cwd);
+          if (!nextFp) return;
+          if (!lastFp) { lastFp = nextFp; return; }
+          if (nextFp !== lastFp) {
+            lastFp = nextFp;
+            fetchProcess();
+          }
+        });
         var focus = function () { fetchProcess(); };
         if (typeof window !== 'undefined') window.addEventListener('focus', focus);
         return function () {
           alive = false;
+          offData();
           if (typeof window !== 'undefined') window.removeEventListener('focus', focus);
         };
       }, [cwd]);
@@ -346,7 +371,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
                 passiveBySession[run.sessionId] = {
                   noCase: false,
                   data: {
-                    run: { id: run.slug, path: run.path },
+                    run: { id: run.slug, path: run.path, question: run.question || null },
                     readiness: { state: run.ready || 'not_ready' },
                     brief: canRec && run.recommendation ? { call: { recommendation: run.recommendation } } : null,
                     ask: { hitl: run.pending ? { type: run.pending } : null },

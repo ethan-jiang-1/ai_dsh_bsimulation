@@ -451,7 +451,7 @@
     },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
-      "tests": 28
+      "tests": 30
     },
     "tests/contracts/cockpit-charts-whatif.spec.mjs": {
       "lane": "spec",
@@ -467,7 +467,7 @@
     },
     "tests/contracts/cockpit-client-surfaces.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 20
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
@@ -479,7 +479,7 @@
     },
     "tests/contracts/cockpit-expert-onboarding.spec.mjs": {
       "lane": "spec",
-      "tests": 19
+      "tests": 20
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",
@@ -487,11 +487,11 @@
     },
     "tests/contracts/cockpit-intake-concierge.spec.mjs": {
       "lane": "spec",
-      "tests": 33
+      "tests": 35
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 38
+      "tests": 41
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -499,7 +499,7 @@
     },
     "tests/contracts/cockpit-studio.spec.mjs": {
       "lane": "spec",
-      "tests": 15
+      "tests": 16
     },
     "tests/contracts/cockpit-surface-parity.spec.mjs": {
       "lane": "spec",
@@ -507,7 +507,7 @@
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/contracts/cockpit-view-model.spec.mjs": {
       "lane": "spec",

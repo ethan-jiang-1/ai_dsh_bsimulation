@@ -132,9 +132,25 @@ export function SessionHeaderChip(props) {
   var openState = React.useState(false);
   var menuOpen = openState[0];
   var setMenuOpen = openState[1];
+  var alignState = React.useState(false);
+  var alignStart = alignState[0];
+  var setAlignStart = alignState[1];
   var containerRef = React.useRef(null);
   var triggerRef = React.useRef(null);
   usePopoverDismiss(menuOpen, function () { setMenuOpen(false); }, containerRef, triggerRef);
+  var shouldFlipPopoverStart = function () {
+    if (!containerRef.current || typeof containerRef.current.getBoundingClientRect !== 'function') return false;
+    var rect = containerRef.current.getBoundingClientRect();
+    var vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+    if (!rect || vw <= 0) return false;
+    var popEl = typeof containerRef.current.querySelector === 'function' ? containerRef.current.querySelector('.bsim-header-popover') : null;
+    var popWidth = (popEl && typeof popEl.getBoundingClientRect === 'function' ? popEl.getBoundingClientRect().width : 0) || 188;
+    return rect.right - popWidth < 8 && rect.left + popWidth <= vw - 8;
+  };
+  React.useEffect(function () {
+    if (!menuOpen) return;
+    setAlignStart(shouldFlipPopoverStart());
+  }, [menuOpen]);
   if (!isBizSimView(view, props)) return null;
   var p = view.data;
   var summary = callSummaryTag(t, p);
@@ -149,13 +165,16 @@ export function SessionHeaderChip(props) {
       className: 'bsim-header-trigger',
       buttonRef: triggerRef,
       'aria-expanded': menuOpen,
-      onClick: function () { setMenuOpen(!menuOpen); },
+      onClick: function () {
+        if (!menuOpen) setAlignStart(shouldFlipPopoverStart());
+        setMenuOpen(!menuOpen);
+      },
     },
     React.createElement(DshStateDot, { state: activeDotState(p), size: 7 }),
     React.createElement('span', null, tr(t, 'tab.title')),
     React.createElement(DshTag, { tone: summary.tone }, summary.label)),
     menuOpen
-      ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' },
+      ? React.createElement(DshMenuSurface, { className: 'bsim-header-popover' + (alignStart ? ' bsim-header-popover--start' : '') },
         React.createElement('div', { className: 'bsim-popover-meta', title: text(p.run.id, '') }, caseHeadline(t, p, '')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('brief'); } }, tr(t, 'ambient.openBrief')),
         React.createElement(DshButton, { variant: 'ghost', size: 'sm', onClick: function () { openSection('process'); } }, tr(t, 'ambient.openProcess')),
@@ -242,11 +261,15 @@ export function CaseProgressDock(props) {
           : null,
         React.createElement(DshButton, {
           variant: 'ghost', size: 'sm',
+          'aria-expanded': !collapsed,
           onClick: function () { setCollapsed(!collapsed); },
         }, tr(t, collapsed ? 'ambient.expand' : 'ambient.collapse')))),
     !collapsed && steps.length
       ? React.createElement('div', { className: 'bsim-dock-steps' }, steps.map(function (step) {
-        var dotState = step.state === 'ran' ? 'done' : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked' : 'pending';
+        var dotState = step.state === 'ran' ? 'done'
+          : (step.state === 'running' || step.state === 'active') ? 'active'
+            : (step.state === 'blocked' || step.state === 'unreadable') ? 'blocked'
+              : 'pending';
         var label = stepLabel(t, step.id);
         return React.createElement('span', { key: step.id, className: 'bsim-dock-step', title: label },
           React.createElement(DshStateDot, { state: dotState, size: 6 }),

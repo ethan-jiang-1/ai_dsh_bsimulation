@@ -154,19 +154,23 @@ export function ProcessTab(props) {
                   });
                 }));
             }),
-            React.createElement('div', null,
-              React.createElement('span', { className: 'bsim-note' }, d.checks.total + ' → ' + d.checks.shown),
-              d.truncated ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'process.truncated')) : null),
-            d.checks.rows && d.checks.rows.length
-              ? React.createElement('div', { style: { marginTop: 4 } },
-                d.checks.rows.slice(-10).reverse().map(function (row) {
-                  return React.createElement(Row, {
-                    key: row.at + row.gate + row.result,
-                    label: row.gate,
-                    value: row.result + ' · ' + (relativeTime(row.at, localeOf(props)) || row.at),
-                  });
-                }))
-              : React.createElement(Paragraph, { muted: true }, tr(t, 'process.noChecks')))),
+            (function () {
+              var checks = d.checks || { total: 0, shown: 0, rows: [] };
+              return React.createElement(React.Fragment || 'div', null,
+                React.createElement('div', null,
+                  React.createElement('span', { className: 'bsim-note' }, (checks.total || 0) + ' → ' + (checks.shown || 0)),
+                  d.truncated ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'process.truncated')) : null),
+                checks.rows && checks.rows.length
+                  ? React.createElement('div', { style: { marginTop: 4 } },
+                    checks.rows.slice(-10).reverse().map(function (row) {
+                      return React.createElement(Row, {
+                        key: row.at + row.gate + row.result,
+                        label: row.gate,
+                        value: row.result + ' · ' + (relativeTime(row.at, localeOf(props)) || row.at),
+                      });
+                    }))
+                  : React.createElement(Paragraph, { muted: true }, tr(t, 'process.noChecks')));
+            }()))),
         d.verdicts && d.verdicts.length
           ? React.createElement(Section, { title: tr(t, 'process.verdicts') },
             d.verdicts.map(function (verdict) {
@@ -187,11 +191,14 @@ export function ProcessTab(props) {
           ? React.createElement(Section, { title: tr(t, 'process.pev') },
             React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
               React.createElement(Tag, { tone: d.pev.verdict === 'pass' ? 'success' : 'danger' }, tr(t, 'process.verdict.' + d.pev.verdict, d.pev.verdict || '—')),
-              React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
-                d.pev.iteration + ' · ' + tr(t, 'process.findings') + ' ' + d.pev.findings.total
-                + ' (' + d.pev.findings.minor + ' ' + tr(t, 'process.minor', 'minor')
-                + ' / ' + d.pev.findings.major + ' ' + tr(t, 'process.major', 'major')
-                + ' / ' + d.pev.findings.critical + ' ' + tr(t, 'process.critical', 'critical') + ')')),
+              (function () {
+                var findings = (d.pev && d.pev.findings) || { total: 0, minor: 0, major: 0, critical: 0 };
+                return React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
+                  d.pev.iteration + ' · ' + tr(t, 'process.findings') + ' ' + (findings.total || 0)
+                  + ' (' + (findings.minor || 0) + ' ' + tr(t, 'process.minor', 'minor')
+                  + ' / ' + (findings.major || 0) + ' ' + tr(t, 'process.major', 'major')
+                  + ' / ' + (findings.critical || 0) + ' ' + tr(t, 'process.critical', 'critical') + ')');
+              }())),
             d.pev.items && d.pev.items.length
               ? React.createElement('div', { style: { marginTop: 6 } }, d.pev.items.map(function (item) {
                 var sev = item && item.severity ? String(item.severity) : '';

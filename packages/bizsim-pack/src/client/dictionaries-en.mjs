@@ -247,6 +247,7 @@ export var EN = Object.assign({
       'hitl.block_disposition': 'block disposition',
       'hitl.candidate_selection': 'candidate selection',
       'hitl.candidate_disposition': 'adoption',
+      'hitl.human_review': 'human review',
       'hitl.blocked': 'Blocked, needs human review',
       'hitl.option.confirm': 'Confirm',
       'hitl.option.approve': 'Approve',

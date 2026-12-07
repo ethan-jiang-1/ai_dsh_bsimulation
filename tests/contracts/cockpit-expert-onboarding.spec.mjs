@@ -1219,3 +1219,73 @@ test('UX v8 (3/3): ExpertToolCard renders commercial artifact labels in zh/en an
     runtime.dispose();
   }
 });
+
+// BUG-626 regression
+test('ExpertToolCard reactively reveals artifact open button and panelist verdict badge when projection and studio hydrate after mount', async () => {
+  const { load: loadProjection } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/studio-store.mjs');
+  const { EN } = await import('../../packages/bizsim-pack/src/client/dictionaries-en.mjs');
+  const { settle } = await import('../helpers/client-hooks.mjs');
+  resetStore();
+  const runtime = hooksRuntime();
+  const origFetch = globalThis.fetch;
+  createClient(runtime.React, {
+    TextShimmer: (props) => runtime.React.createElement('span', null, props.children),
+    Button: (props) => runtime.React.createElement('button', { type: 'button', title: props.title, onClick: props.onClick }, props.children),
+    Tag: (props) => runtime.React.createElement('span', { className: 'mock-tag', 'data-tone': props.tone }, props.children),
+    StateDot: (props) => runtime.React.createElement('span', null),
+  });
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('detail=studio')) {
+      return { ok: true, status: 200, json: async () => ({ verdicts: [{ lens: 'cfo', verdict: 'strong_support', confidence: 4 }] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ run: { id: 'case-late', path: '/ws/runs/case-late' }, readiness: { state: 'ready' } }) };
+  };
+  const openedDocs = [];
+  const cardProps = {
+    t: (k) => EN[k] ?? k,
+    toolName: 'panelist',
+    phase: 'result',
+    sessionId: 'sess-hydrate',
+    cwd: '/ws',
+    block: {
+      kind: 'tool-result',
+      callId: 'c-late',
+      isError: false,
+      call: { name: 'panelist', argsRaw: JSON.stringify({ description: 'CFO review', prompt: 'Write panel/verdicts/cfo.json' }) },
+      content: [],
+    },
+    openDocument: (sid, rPath, rel) => { openedDocs.push({ sid, rPath, rel }); return true; },
+  };
+  try {
+    // 1. Before caches hydrate: no artifact button and no verdict badge.
+    const initialTree = renderFull(runtime.render(ExpertToolCard, cardProps));
+    runtime.clearDirty();
+    assert.equal(findAll(initialTree, (n) => n.type === 'button').length, 0, 'before hydration, openDocument cannot fire without runPath');
+    assert.doesNotMatch(textOf(initialTree), /Support|支持/);
+
+    // 2. Hydrate projection and studio caches AFTER ExpertToolCard has mounted.
+    await loadProjection('session:sess-hydrate');
+    const studioRt = hooksRuntime();
+    const StudioHydrator = () => { useStudio('session:sess-hydrate'); return null; };
+    const { setReact } = await import('../../packages/bizsim-pack/src/client/react.mjs');
+    setReact(studioRt.React);
+    await settle(studioRt, StudioHydrator, {});
+    studioRt.dispose();
+    setReact(runtime.React);
+
+    // Trigger check: ExpertToolCard must have subscribed and received update notification (dirty / re-render).
+    assert.equal(runtime.dirty(), true, 'ExpertToolCard must subscribe so cache hydration schedules a re-render');
+    const hydratedTree = renderFull(runtime.render(ExpertToolCard, cardProps));
+    const btns = findAll(hydratedTree, (n) => n.type === 'button');
+    assert.equal(btns.length, 1, 'hydrated ExpertToolCard reveals artifact open button');
+    assert.match(textOf(hydratedTree), new RegExp(EN['verdict.support']), 'hydrated ExpertToolCard reveals panelist verdict badge');
+    btns[0].props.onClick();
+    assert.deepEqual(openedDocs, [{ sid: 'sess-hydrate', rPath: '/ws/runs/case-late', rel: 'panel/verdicts/cfo.json' }]);
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetStore();
+  }
+});

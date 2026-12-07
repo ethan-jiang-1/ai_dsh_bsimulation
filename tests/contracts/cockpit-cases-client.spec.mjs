@@ -2030,5 +2030,179 @@ test('UX v8 (3/3): CaseCard declutters to 4 commercial cues, keeps slug on title
   }
 });
 
+// BUG-621 regression
+test('Cases always opens unlinked cases in view mode so prior blank viewers retire and composer locks immediately', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const prevFetch = globalThis.fetch;
+  const openCalls = [];
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'Project' }], phase: 'ready', state: 'idle', error: null }),
+      subscribe: () => () => {},
+    },
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url) === 'bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              {
+                path: '/ws/runs/case-unlinked-1', isRun: true, slug: 'case-unlinked-1',
+                question: 'Historical unlinked question', phase: 'reviewed', updatedAt: '2026-12-06T00:00:00Z',
+                ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null,
+              },
+            ],
+          }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const c of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(c, pred, out);
+    return out;
+  };
+  try {
+    const props = {
+      sessionId: 's1',
+      t: (k) => EN[k] ?? k,
+      locale: () => 'en',
+      workspaces,
+      openCase: async (wsId, runPath, opts) => { openCalls.push({ wsId, runPath, opts }); },
+    };
+    const tree = await settle(runtime, Cases, props);
+    const card = findAll(tree, (n) => n.props && typeof n.props.open === 'function')[0];
+    assert.ok(card, 'Cases renders unlinked CaseCard');
+    card.props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(openCalls.length, 1);
+    assert.equal(openCalls[0].opts.view, true, 'opening an unlinked case from Cases must pass view: true');
+  } finally {
+    runtime.dispose();
+    resetStore();
+    globalThis.fetch = prevFetch;
+  }
+});
+
+// BUG-624 regression
+test('Cases clears split grid when cases empty out, honors host modal guard in section onKeyDown, and ignores stale openSelected rejections', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const prevFetch = globalThis.fetch;
+  const prevDoc = globalThis.document;
+  let hostDialogOpen = false;
+  globalThis.document = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    querySelector: (sel) => (hostDialogOpen && String(sel).includes('[role="dialog"]') ? {} : null),
+  };
+  let rowsMode = 'one';
+  const wsListeners = [];
+  let wsItems = [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'Project' }];
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({ items: wsItems, phase: 'ready', state: 'idle', error: null }),
+      subscribe: (fn) => { wsListeners.push(fn); return () => {}; },
+    },
+  };
+  globalThis.fetch = async (url) => {
+    if (String(url) === 'bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: rowsMode === 'one'
+            ? [{
+              path: '/ws',
+              isWorkspace: true,
+              runs: [{
+                path: '/ws/runs/case-a', isRun: true, slug: 'case-a',
+                question: 'Case A?', phase: 'reviewed', updatedAt: '2026-12-06T00:00:00Z',
+                ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null,
+              }],
+            }]
+            : [{ path: '/ws', isWorkspace: true, runs: [] }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    const ch = node.props && node.props.children;
+    for (const c of [...(node.kids ?? []), ...(Array.isArray(ch) ? ch : ch ? [ch] : [])]) findAll(c, pred, out);
+    return out;
+  };
+  let rejectFirstOpen;
+  let openSeq = 0;
+  const openCase = () => {
+    openSeq += 1;
+    if (openSeq === 1) {
+      return new Promise((_res, rej) => { rejectFirstOpen = rej; });
+    }
+    return Promise.resolve();
+  };
+  try {
+    const props = { sessionId: 's1', t: (k) => EN[k] ?? k, locale: () => 'en', workspaces, openCase };
+    const first = await settle(runtime, Cases, props);
+    const card = findAll(first, (n) => n.props && typeof n.props.onSelect === 'function')[0];
+    card.props.onSelect('/ws/runs/case-a');
+    let selectedTree = await settle(runtime, Cases, props);
+    assert.match(String(selectedTree.props?.className || ''), /bsim-cases-page--detail/);
+
+    // 1. React section onKeyDown must respect host modal overlay on Escape.
+    hostDialogOpen = true;
+    selectedTree.props.onKeyDown({ key: 'Escape', defaultPrevented: false });
+    selectedTree = await settle(runtime, Cases, props);
+    assert.match(
+      String(selectedTree.props?.className || ''),
+      /bsim-cases-page--detail/,
+      'Cases section onKeyDown must not close CaseDetailPane while a host dialog is open',
+    );
+
+    // 2. Stale openSelected rejection must not clobber a newer successful open.
+    const cardAgain = findAll(selectedTree, (n) => n.props && typeof n.props.open === 'function')[0];
+    cardAgain.props.open(); // seq 1 (pending)
+    cardAgain.props.open(); // seq 2 (resolves)
+    await new Promise((resolve) => setImmediate(resolve));
+    rejectFirstOpen(new Error('stale open failure'));
+    await new Promise((resolve) => setImmediate(resolve));
+    const afterRace = await settle(runtime, Cases, props);
+    assert.doesNotMatch(JSON.stringify(afterRace), /stale open failure/, 'stale openSelected rejection must not surface after a newer open');
+
+    // 3. When cases empty out while selectedPath is set, empty state must NOT keep bsim-cases-page--detail.
+    hostDialogOpen = false;
+    rowsMode = 'empty';
+    wsItems = [{ workspaceId: 'w2', id: 'w2', path: '/ws-empty', title: 'Empty' }];
+    wsListeners.forEach((fn) => fn());
+    const emptyTree = await settle(runtime, Cases, props);
+    assert.doesNotMatch(
+      String(emptyTree.props?.className || ''),
+      /bsim-cases-page--detail/,
+      'Cases empty state must not keep broken split grid class when selectedPath lingered',
+    );
+  } finally {
+    runtime.dispose();
+    resetStore();
+    globalThis.fetch = prevFetch;
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
 
 

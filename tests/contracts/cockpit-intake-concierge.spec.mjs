@@ -1405,3 +1405,73 @@ test('UX v7: ImportFolderEntry hides while QuickstartDock guide is open, 1-min d
     resetStore();
   }
 });
+
+// BUG-627 regression
+test('CaseDocActions compact menu surfaces copied, failed, and empty feedback after menu closes', async () => {
+  const { CaseDocActions } = await import('../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs');
+  resetStore();
+  const runtime = hooksRuntime();
+  const origWindow = globalThis.window;
+  const origFetch = globalThis.fetch;
+  let clipOk = true;
+  let fetchMode = 'ok';
+  globalThis.window = { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.fetch = async () => {
+    if (fetchMode === 'empty') return { ok: false, status: 404, text: async () => '' };
+    if (fetchMode === 'fail') return { ok: false, status: 500, text: async () => 'err' };
+    return { ok: true, status: 200, text: async () => '# Final One-Pager' };
+  };
+  createClient(runtime.React, {
+    Button: (p) => runtime.React.createElement('button', {
+      type: 'button',
+      className: p.className,
+      role: p.role,
+      'aria-expanded': p['aria-expanded'],
+      onClick: p.onClick,
+    }, p.children),
+    MenuSurface: (p) => runtime.React.createElement('div', { className: p.className }, p.children),
+    writeClipboard: async () => clipOk,
+  });
+  const docProps = {
+    t: (k) => ZH[k] ?? k,
+    absolutePath: '/ws/runs/case-compact/deliverables/FINAL.md',
+    sidebarRight: { openTab: () => {} },
+  };
+  const clickCompactCopy = async () => {
+    let tree = renderFull(await settle(runtime, CaseDocActions, docProps));
+    const trigger = findAll(tree, (n) => n.type === 'button' && String(n.props?.className || '').includes('bsim-doc-actions-trigger'))[0];
+    assert.ok(trigger, 'compact CaseDocActions renders trigger');
+    trigger.props.onClick();
+    tree = renderFull(runtime.render(CaseDocActions, docProps));
+    const copyItem = findAll(tree, (n) => n.type === 'button' && n.props?.role === 'menuitem' && /复制/.test(textOf(n)))[0];
+    assert.ok(copyItem, 'compact menu renders copy menuitem');
+    copyItem.props.onClick();
+    for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    return renderFull(runtime.render(CaseDocActions, docProps));
+  };
+  try {
+    // 1. Copied feedback visible even after compact menu closes
+    fetchMode = 'ok';
+    clipOk = true;
+    const afterOk = await clickCompactCopy();
+    assert.match(textOf(afterOk), new RegExp(ZH['docActions.copied']), 'compact CaseDocActions must surface copied feedback after menu closes');
+    const statusEl = findAll(afterOk, (n) => n.props && n.props.role === 'status')[0];
+    assert.ok(statusEl, 'compact feedback exposes role=status live region');
+
+    // 2. Copy failure feedback visible after menu closes
+    fetchMode = 'fail';
+    const afterFail = await clickCompactCopy();
+    assert.match(textOf(afterFail), new RegExp(ZH['docActions.copyFailed']), 'compact CaseDocActions must surface copyFailed feedback');
+
+    // 3. Empty FINAL feedback visible after menu closes
+    fetchMode = 'empty';
+    const afterEmpty = await clickCompactCopy();
+    assert.match(textOf(afterEmpty), new RegExp(ZH['docActions.emptyFinal']), 'compact CaseDocActions must surface emptyFinal feedback');
+  } finally {
+    globalThis.fetch = origFetch;
+    if (origWindow === undefined) delete globalThis.window;
+    else globalThis.window = origWindow;
+    runtime.dispose();
+    resetStore();
+  }
+});

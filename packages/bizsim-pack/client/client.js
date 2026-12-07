@@ -246,7 +246,8 @@ function usePopoverDismiss(open, onClose, containerRef, triggerRef) {
 	React.useEffect(function() {
 		if (!open || typeof document === "undefined" || typeof document.addEventListener !== "function") return void 0;
 		var onKeyDown = function(event) {
-			if (!event || event.key !== "Escape") return;
+			if (!event || event.key !== "Escape" || event.defaultPrevented) return;
+			if (typeof document.querySelector === "function" && document.querySelector("[data-shortcut-modal], [role=\"dialog\"]")) return;
 			if (typeof closeRef.current === "function") closeRef.current();
 			var trigger = triggerRef && triggerRef.current;
 			if (trigger && typeof trigger.focus === "function") trigger.focus();
@@ -652,9 +653,10 @@ var SURFACE_CSS = [
 	"@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }",
 	".bsim-header-chip { position: relative; display: inline-flex; align-items: center; }",
 	".bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }",
-	".bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; display: grid; gap: 4px; padding: 8px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
+	".bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; max-width: calc(100vw - 16px); display: grid; gap: 4px; padding: 8px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
+	".bsim-header-popover--start { left: 0; right: auto; }",
 	".bsim-popover-meta { font-size: 11px; color: var(--dsw-alias-label-tertiary); padding: 2px 4px; }",
-	".bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin-bottom: 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
+	".bsim-dock { display: grid; gap: 6px; padding: 6px 10px; margin: 0 var(--dsh-composer-side-clearance, 0px) 6px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); font-size: 12px; }",
 	":where(:has(> .bsim-view), main:has(.bsim-view)) .bsim-dock { display: none; }",
 	".bsim-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }",
 	".bsim-dock-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }",
@@ -683,8 +685,8 @@ var SURFACE_CSS = [
 	".bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }",
 	".bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }",
 	".bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }",
-	".bsim-intake-strip { display: grid; gap: 8px; padding: 0; margin-bottom: 10px; border: 0; background: transparent; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
-	".bsim-intake-strip--cue-only { border: 0; padding: 0; background: transparent; }",
+	".bsim-intake-strip { display: grid; gap: 8px; box-sizing: border-box; padding: 0 var(--dsh-composer-side-clearance, 0px); margin-bottom: 10px; border: 0; background: transparent; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+	".bsim-intake-strip--cue-only { border: 0; background: transparent; }",
 	".bsim-v7-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }",
 	".bsim-v7-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
 	".bsim-v7-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }",
@@ -1293,6 +1295,19 @@ function onStoreData(fn) {
 		});
 	};
 }
+function projectionFingerprint(key) {
+	var cur = key && store[key];
+	var data = cur && cur.data;
+	if (!data || data.code === "no-run" || !data.run) return "";
+	return [
+		data.run.path || "",
+		data.run.phase || "",
+		data.run.iteration != null ? String(data.run.iteration) : "",
+		data.run.updated_at || data.run.as_of || "",
+		data.readiness && data.readiness.state ? data.readiness.state : "",
+		data.ask && data.ask.hitl && data.ask.hitl.type ? data.ask.hitl.type : ""
+	].join("|");
+}
 function getCachedProjection(sessionId) {
 	if (!sessionId) return null;
 	if (passiveBySession[sessionId]) return passiveBySession[sessionId];
@@ -1565,13 +1580,28 @@ function useProcess(cwd) {
 				});
 			});
 		};
+		var lastFp = projectionFingerprint(cwd);
 		fetchProcess();
+		var offData = onStoreData(function(changedKey) {
+			if (changedKey !== cwd) return;
+			var nextFp = projectionFingerprint(cwd);
+			if (!nextFp) return;
+			if (!lastFp) {
+				lastFp = nextFp;
+				return;
+			}
+			if (nextFp !== lastFp) {
+				lastFp = nextFp;
+				fetchProcess();
+			}
+		});
 		var focus = function() {
 			fetchProcess();
 		};
 		if (typeof window !== "undefined") window.addEventListener("focus", focus);
 		return function() {
 			alive = false;
+			offData();
 			if (typeof window !== "undefined") window.removeEventListener("focus", focus);
 		};
 	}, [cwd]);
@@ -1658,7 +1688,8 @@ function useCases(workspaces, refresh, sessionId) {
 						data: {
 							run: {
 								id: run.slug,
-								path: run.path
+								path: run.path,
+								question: run.question || null
 							},
 							readiness: { state: run.ready || "not_ready" },
 							brief: canRec && run.recommendation ? { call: { recommendation: run.recommendation } } : null,
@@ -3136,7 +3167,8 @@ function settingsForSave(draft, persisted) {
 }
 function settingsLocalePatch(settings, locale) {
 	if (!settings) return null;
-	var want = locale === "en" ? "en" : "zh";
+	var rawLocale = typeof locale === "string" ? locale.trim() : "";
+	var want = !rawLocale || /^zh(?:-|$)/i.test(rawLocale) ? "zh" : "en";
 	if (settings.locale === want) return null;
 	var next = {};
 	for (var key in settings) if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
@@ -3620,7 +3652,8 @@ var SETTINGS_PACE_VALUES = [
 function settingsEntryLabel(t, view) {
 	var base = tr(t, "settings.entry");
 	if (!view) return base;
-	if (view.error) return tr(t, "settings.entryUnread", base);
+	if (view.unavailable) return base;
+	if (view.error && view.error !== "no-workspace") return tr(t, "settings.entryUnread", base);
 	if (!view.settings) return base;
 	if (view.localeError) return tr(t, "settings.entryLocaleLost", base);
 	if (view.saveError) return base;
@@ -3640,7 +3673,7 @@ function settingsEntryLabel(t, view) {
 }
 function heroPaceLabel(t, entry) {
 	var base = tr(t, "settings.entry");
-	if (entry && entry.unavailable) return base;
+	if (entry && (entry.unavailable || entry.error === "no-workspace")) return base;
 	if (entry && entry.error) return tr(t, "settings.entryUnread", base);
 	if (entry && entry.localeError) return tr(t, "settings.entryLocaleLost", base);
 	if (entry && entry.saveError) return base;
@@ -3912,15 +3945,13 @@ function SettingsEntry(props) {
 			return;
 		}
 		var loaded = view && (view.persisted || view.settings);
-		var next = loaded ? Object.assign({}, loaded, {
+		var patch = {
 			pace,
 			pace_text: ""
-		}) : { pace };
+		};
+		var next = loaded ? Object.assign({}, loaded, patch) : patch;
 		if (loaded) updateSettings(workspace, next);
-		saveSettingsDraft(workspace, next, loaded ? {
-			pace,
-			pace_text: ""
-		} : null);
+		saveSettingsDraft(workspace, next, loaded ? patch : null);
 	};
 	return React.createElement("span", {
 		className: "bsim-entry-split",
@@ -4401,16 +4432,20 @@ function registerCommands(ctx, commandUi, t) {
 				if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, "settings.dshDefaultWorkspace"));
 				var rec = settingsEntry(cwd);
 				var loaded = rec && (rec.persisted || rec.settings);
+				var patch = {
+					pace: option.id,
+					pace_text: ""
+				};
 				var base = loaded ? Object.assign({}, loaded) : null;
-				var next = base ? Object.assign(base, {
-					pace: option.id,
-					pace_text: ""
-				}) : { pace: option.id };
+				var next = base ? Object.assign(base, patch) : patch;
 				if (base) updateSettings(cwd, next);
-				return Promise.resolve(saveSettingsDraft(cwd, next, base ? {
-					pace: option.id,
-					pace_text: ""
-				} : null));
+				return Promise.resolve(saveSettingsDraft(cwd, next, base ? patch : null)).then(function(saved) {
+					if (!saved) {
+						var latest = settingsEntry(cwd);
+						throw new Error(latest && latest.saveError || tr(t, "settings.saveFailed", "save failed"));
+					}
+					return saved;
+				});
 			}
 		}
 	});
@@ -5188,11 +5223,27 @@ function SessionHeaderChip(props) {
 	var openState = React.useState(false);
 	var menuOpen = openState[0];
 	var setMenuOpen = openState[1];
+	var alignState = React.useState(false);
+	var alignStart = alignState[0];
+	var setAlignStart = alignState[1];
 	var containerRef = React.useRef(null);
 	var triggerRef = React.useRef(null);
 	usePopoverDismiss(menuOpen, function() {
 		setMenuOpen(false);
 	}, containerRef, triggerRef);
+	var shouldFlipPopoverStart = function() {
+		if (!containerRef.current || typeof containerRef.current.getBoundingClientRect !== "function") return false;
+		var rect = containerRef.current.getBoundingClientRect();
+		var vw = typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : 0;
+		if (!rect || vw <= 0) return false;
+		var popEl = typeof containerRef.current.querySelector === "function" ? containerRef.current.querySelector(".bsim-header-popover") : null;
+		var popWidth = (popEl && typeof popEl.getBoundingClientRect === "function" ? popEl.getBoundingClientRect().width : 0) || 188;
+		return rect.right - popWidth < 8 && rect.left + popWidth <= vw - 8;
+	};
+	React.useEffect(function() {
+		if (!menuOpen) return;
+		setAlignStart(shouldFlipPopoverStart());
+	}, [menuOpen]);
 	if (!isBizSimView(view, props)) return null;
 	var p = view.data;
 	var summary = callSummaryTag(t, p);
@@ -5210,12 +5261,13 @@ function SessionHeaderChip(props) {
 		buttonRef: triggerRef,
 		"aria-expanded": menuOpen,
 		onClick: function() {
+			if (!menuOpen) setAlignStart(shouldFlipPopoverStart());
 			setMenuOpen(!menuOpen);
 		}
 	}, React.createElement(DshStateDot, {
 		state: activeDotState(p),
 		size: 7
-	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" }, React.createElement("div", {
+	}), React.createElement("span", null, tr(t, "tab.title")), React.createElement(DshTag, { tone: summary.tone }, summary.label)), menuOpen ? React.createElement(DshMenuSurface, { className: "bsim-header-popover" + (alignStart ? " bsim-header-popover--start" : "") }, React.createElement("div", {
 		className: "bsim-popover-meta",
 		title: text(p.run.id, "")
 	}, caseHeadline(t, p, "")), React.createElement(DshButton, {
@@ -5310,11 +5362,12 @@ function CaseProgressDock(props) {
 	}, tr(t, "ambient.openBrief")) : null, React.createElement(DshButton, {
 		variant: "ghost",
 		size: "sm",
+		"aria-expanded": !collapsed,
 		onClick: function() {
 			setCollapsed(!collapsed);
 		}
 	}, tr(t, collapsed ? "ambient.expand" : "ambient.collapse")))), !collapsed && steps.length ? React.createElement("div", { className: "bsim-dock-steps" }, steps.map(function(step) {
-		var dotState = step.state === "ran" ? "done" : step.state === "blocked" || step.state === "unreadable" ? "blocked" : "pending";
+		var dotState = step.state === "ran" ? "done" : step.state === "running" || step.state === "active" ? "active" : step.state === "blocked" || step.state === "unreadable" ? "blocked" : "pending";
 		var label = stepLabel(t, step.id);
 		return React.createElement("span", {
 			key: step.id,
@@ -5639,10 +5692,21 @@ function PanelSpectrumMatrix(props) {
 //#region packages/bizsim-pack/src/client/studio-store.mjs
 var studioGeneration = createGeneration();
 var studioVerdictsByKey = {};
+var verdictListeners = [];
 onStoreReset(function() {
 	bump(studioGeneration);
 	studioVerdictsByKey = {};
+	verdictListeners = [];
 });
+function onStudioVerdicts(fn) {
+	if (typeof fn !== "function") return function() {};
+	if (verdictListeners.indexOf(fn) < 0) verdictListeners.push(fn);
+	return function() {
+		verdictListeners = verdictListeners.filter(function(item) {
+			return item !== fn;
+		});
+	};
+}
 function cachedStudioVerdicts(key) {
 	return key && Array.isArray(studioVerdictsByKey[key]) ? studioVerdictsByKey[key] : null;
 }
@@ -5685,7 +5749,12 @@ function useStudio(key) {
 				return response.json();
 			}).then(function(data) {
 				if (!alive || !isCurrent(seq, studioGeneration, token)) return;
-				if (data && Array.isArray(data.verdicts)) studioVerdictsByKey[key] = data.verdicts;
+				if (data && Array.isArray(data.verdicts)) {
+					studioVerdictsByKey[key] = data.verdicts;
+					verdictListeners.slice().forEach(function(fn) {
+						fn(key);
+					});
+				}
 				setView({
 					loading: false,
 					data,
@@ -5702,13 +5771,28 @@ function useStudio(key) {
 				});
 			});
 		};
+		var lastFp = projectionFingerprint(key);
 		fetchStudio();
+		var offData = onStoreData(function(changedKey) {
+			if (changedKey !== key) return;
+			var nextFp = projectionFingerprint(key);
+			if (!nextFp) return;
+			if (!lastFp) {
+				lastFp = nextFp;
+				return;
+			}
+			if (nextFp !== lastFp) {
+				lastFp = nextFp;
+				fetchStudio();
+			}
+		});
 		var onFocus = function() {
 			fetchStudio();
 		};
 		if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("focus", onFocus);
 		return function() {
 			alive = false;
+			offData();
 			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("focus", onFocus);
 		};
 	}, [key]);
@@ -6514,7 +6598,7 @@ function briefNotReady(props) {
 	});
 	if (humanItems.length === 0) humanItems.push("brief.missingOther");
 	var phase = p.run && p.run.phase ? tr(t, "phase." + p.run.phase, p.run.phase) : null;
-	var isLive = Boolean(p.run && p.run.phase && p.run.phase !== "closed");
+	var isLive = !props.readonly && Boolean(p.run && p.run.phase && p.run.phase !== "closed");
 	var question = p.run && typeof p.run.question === "string" && p.run.question.trim() ? p.run.question.trim() : null;
 	var liveSteps = (p.process && Array.isArray(p.process.steps) ? p.process.steps : []).filter(function(step) {
 		return step && step.state !== "n/a";
@@ -7093,11 +7177,14 @@ function Cases(props) {
 	var selectedState = React.useState(null);
 	var selectedPath = selectedState[0];
 	var setSelectedPath = selectedState[1];
+	var hasHostOverlay = function() {
+		return typeof document !== "undefined" && typeof document.querySelector === "function" && Boolean(document.querySelector("[data-shortcut-modal], [role=\"dialog\"], [role=\"menu\"], [role=\"listbox\"]"));
+	};
 	React.useEffect(function() {
 		if (!selectedPath || typeof document === "undefined" || typeof document.addEventListener !== "function") return void 0;
 		var onKey = function(event) {
 			if (!event || event.key !== "Escape" || event.defaultPrevented) return;
-			if (typeof document.querySelector === "function" && document.querySelector("[data-shortcut-modal], [role=\"dialog\"], [role=\"menu\"], [role=\"listbox\"]")) return;
+			if (hasHostOverlay()) return;
 			setSelectedPath(null);
 		};
 		document.addEventListener("keydown", onKey);
@@ -7112,16 +7199,17 @@ function Cases(props) {
 	var selectedItem = selectedPath ? filtered.find(function(item) {
 		return normalizePath(item.row.path) === normalizePath(selectedPath);
 	}) || null : null;
-	React.useEffect(function() {
-		if (selectedPath && joined.cases.length > 0 && !selectedItem) setSelectedPath(null);
-	}, [
-		selectedPath,
-		joined.cases.length,
-		selectedItem
-	]);
 	var snapshot = loaded.snapshot;
 	var workspaceError = snapshot && snapshot.error ? text(snapshot.error.message, String(snapshot.error)) : null;
 	var workspacePending = !snapshot || snapshot.phase !== "ready";
+	React.useEffect(function() {
+		if (selectedPath && !workspacePending && !view.loading && !selectedItem) setSelectedPath(null);
+	}, [
+		selectedPath,
+		workspacePending,
+		view.loading,
+		selectedItem
+	]);
 	var openState = React.useState({
 		id: null,
 		error: null
@@ -7162,6 +7250,7 @@ function Cases(props) {
 		size: "sm",
 		onClick: retry
 	}, tr(t, "cases.refresh")));
+	var openSeqRef = React.useRef(0);
 	function openSelected(workspaceId, runPath, options) {
 		if (typeof props.openCase !== "function") {
 			setOpening({
@@ -7170,16 +7259,19 @@ function Cases(props) {
 			});
 			return;
 		}
+		var seq = ++openSeqRef.current;
 		setOpening({
 			id: runPath || workspaceId,
 			error: null
 		});
 		props.openCase(workspaceId, runPath, options).then(function() {
+			if (!mountedRef.current || openSeqRef.current !== seq) return;
 			setOpening({
 				id: null,
 				error: null
 			});
 		}).catch(function(error) {
+			if (!mountedRef.current || openSeqRef.current !== seq) return;
 			setOpening({
 				id: null,
 				error: error && error.message ? error.message : String(error)
@@ -7220,10 +7312,10 @@ function Cases(props) {
 	}, tr(t, "cases.refresh")), newAction));
 	var wrapMaster = function(content) {
 		return React.createElement("section", {
-			className: "bsim-cases-page" + (selectedPath ? " bsim-cases-page--detail" : ""),
+			className: "bsim-cases-page",
 			"aria-label": tr(t, "cases.title"),
 			onKeyDown: function(event) {
-				if (event && event.key === "Escape" && selectedPath) setSelectedPath(null);
+				if (event && event.key === "Escape" && !event.defaultPrevented && !hasHostOverlay() && selectedPath) setSelectedPath(null);
 			}
 		}, React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, headBar, content)));
 	};
@@ -7329,7 +7421,7 @@ function Cases(props) {
 	var openItem = function(item, openDoc) {
 		if (!item || item.row.error) return;
 		openSelected(item.workspace.workspaceId, item.row.path, {
-			view: item.row.session === "linked",
+			view: true,
 			workspacePath: item.workspace.path,
 			sessionId: item.row.sessionId || void 0,
 			openDoc
@@ -7405,7 +7497,7 @@ function Cases(props) {
 		className: "bsim-cases-page" + (selectedItem ? " bsim-cases-page--detail" : ""),
 		"aria-label": tr(t, "cases.title"),
 		onKeyDown: function(event) {
-			if (event && event.key === "Escape" && !event.defaultPrevented && selectedItem) setSelectedPath(null);
+			if (event && event.key === "Escape" && !event.defaultPrevented && !hasHostOverlay() && selectedItem) setSelectedPath(null);
 		}
 	}, masterContent, selectedItem ? React.createElement(CaseDetailPane, {
 		t,
@@ -7592,13 +7684,20 @@ function processDocument(props) {
 				value: gate.last + " · " + gate.attempts + " / " + gate.fails
 			});
 		}));
-	}), React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, d.checks.total + " → " + d.checks.shown), d.truncated ? React.createElement(Tag, { tone: "warn" }, tr(t, "process.truncated")) : null), d.checks.rows && d.checks.rows.length ? React.createElement("div", { style: { marginTop: 4 } }, d.checks.rows.slice(-10).reverse().map(function(row) {
-		return React.createElement(Row, {
-			key: row.at + row.gate + row.result,
-			label: row.gate,
-			value: row.result + " · " + (relativeTime(row.at, localeOf(props)) || row.at)
-		});
-	})) : React.createElement(Paragraph, { muted: true }, tr(t, "process.noChecks")))), d.verdicts && d.verdicts.length ? React.createElement(Section, { title: tr(t, "process.verdicts") }, d.verdicts.map(function(verdict) {
+	}), function() {
+		var checks = d.checks || {
+			total: 0,
+			shown: 0,
+			rows: []
+		};
+		return React.createElement(React.Fragment || "div", null, React.createElement("div", null, React.createElement("span", { className: "bsim-note" }, (checks.total || 0) + " → " + (checks.shown || 0)), d.truncated ? React.createElement(Tag, { tone: "warn" }, tr(t, "process.truncated")) : null), checks.rows && checks.rows.length ? React.createElement("div", { style: { marginTop: 4 } }, checks.rows.slice(-10).reverse().map(function(row) {
+			return React.createElement(Row, {
+				key: row.at + row.gate + row.result,
+				label: row.gate,
+				value: row.result + " · " + (relativeTime(row.at, localeOf(props)) || row.at)
+			});
+		})) : React.createElement(Paragraph, { muted: true }, tr(t, "process.noChecks")));
+	}())), d.verdicts && d.verdicts.length ? React.createElement(Section, { title: tr(t, "process.verdicts") }, d.verdicts.map(function(verdict) {
 		return React.createElement("div", {
 			key: verdict.lens,
 			className: "bsim-verdict"
@@ -7619,10 +7718,18 @@ function processDocument(props) {
 		alignItems: "center",
 		gap: 8,
 		flexWrap: "wrap"
-	} }, React.createElement(Tag, { tone: d.pev.verdict === "pass" ? "success" : "danger" }, tr(t, "process.verdict." + d.pev.verdict, d.pev.verdict || "—")), React.createElement("span", {
-		className: "bsim-note",
-		style: { margin: 0 }
-	}, d.pev.iteration + " · " + tr(t, "process.findings") + " " + d.pev.findings.total + " (" + d.pev.findings.minor + " " + tr(t, "process.minor", "minor") + " / " + d.pev.findings.major + " " + tr(t, "process.major", "major") + " / " + d.pev.findings.critical + " " + tr(t, "process.critical", "critical") + ")")), d.pev.items && d.pev.items.length ? React.createElement("div", { style: { marginTop: 6 } }, d.pev.items.map(function(item) {
+	} }, React.createElement(Tag, { tone: d.pev.verdict === "pass" ? "success" : "danger" }, tr(t, "process.verdict." + d.pev.verdict, d.pev.verdict || "—")), function() {
+		var findings = d.pev && d.pev.findings || {
+			total: 0,
+			minor: 0,
+			major: 0,
+			critical: 0
+		};
+		return React.createElement("span", {
+			className: "bsim-note",
+			style: { margin: 0 }
+		}, d.pev.iteration + " · " + tr(t, "process.findings") + " " + (findings.total || 0) + " (" + (findings.minor || 0) + " " + tr(t, "process.minor", "minor") + " / " + (findings.major || 0) + " " + tr(t, "process.major", "major") + " / " + (findings.critical || 0) + " " + tr(t, "process.critical", "critical") + ")");
+	}()), d.pev.items && d.pev.items.length ? React.createElement("div", { style: { marginTop: 6 } }, d.pev.items.map(function(item) {
 		var sev = item && item.severity ? String(item.severity) : "";
 		var sevLabel = sev ? tr(t, "process." + sev.toLowerCase(), sev) : "";
 		return React.createElement(Paragraph, {
@@ -8003,7 +8110,11 @@ function CaseDocActions(props) {
 				if (!openMenu) setAlignMenuStart(shouldAlignMenuStart());
 				setOpenMenu(!openMenu);
 			}
-		}, tr(t, "docActions.menu")), openMenu ? React.createElement(DshMenuSurface, { className: "bsim-doc-actions-menu" + (alignMenuStart ? " bsim-doc-actions-menu--start" : "") }, canBackToBrief ? React.createElement(DshButton, {
+		}, tr(t, "docActions.menu")), copyStatus !== "idle" ? React.createElement("span", {
+			className: "bsim-note bsim-doc-actions-status",
+			role: "status",
+			style: { margin: 0 }
+		}, tr(t, copyLabelKey)) : null, openMenu ? React.createElement(DshMenuSurface, { className: "bsim-doc-actions-menu" + (alignMenuStart ? " bsim-doc-actions-menu--start" : "") }, canBackToBrief ? React.createElement(DshButton, {
 			key: "menu-brief",
 			role: "menuitem",
 			variant: "ghost",
@@ -8216,6 +8327,24 @@ function ExpertToolCard(props) {
 		return k;
 	};
 	var toolName = EXPERT_TOOL_NAMES.indexOf(props.toolName) !== -1 ? props.toolName : "analyst";
+	var cacheKey = cwdKey(props, props && props.cwd);
+	if (typeof React.useState === "function" && typeof React.useEffect === "function") {
+		var setCacheTick = React.useState(0)[1];
+		React.useEffect(function() {
+			if (!cacheKey) return void 0;
+			var bumpTick = function(changedKey) {
+				if (changedKey === cacheKey) setCacheTick(function(v) {
+					return v + 1;
+				});
+			};
+			var offData = onStoreData(bumpTick);
+			var offVerdicts = toolName === "panelist" ? onStudioVerdicts(bumpTick) : function() {};
+			return function() {
+				offData();
+				offVerdicts();
+			};
+		}, [cacheKey, toolName]);
+	}
 	var block = props.block || {};
 	var phase = props.phase || ("kind" in block ? "result" : block.phase === "preparing" ? "preparing" : "start");
 	var args = parseToolCallArgs(block);
@@ -8708,6 +8837,7 @@ var ZH = Object.assign({
 	"hitl.block_disposition": "阻塞处置",
 	"hitl.candidate_selection": "候选方案选择",
 	"hitl.candidate_disposition": "采纳决定",
+	"hitl.human_review": "待人工复核",
 	"hitl.blocked": "已阻塞，待人工复核",
 	"hitl.option.confirm": "确认",
 	"hitl.option.approve": "批准",
@@ -9227,6 +9357,7 @@ var EN = Object.assign({
 	"hitl.block_disposition": "block disposition",
 	"hitl.candidate_selection": "candidate selection",
 	"hitl.candidate_disposition": "adoption",
+	"hitl.human_review": "human review",
 	"hitl.blocked": "Blocked, needs human review",
 	"hitl.option.confirm": "Confirm",
 	"hitl.option.approve": "Approve",

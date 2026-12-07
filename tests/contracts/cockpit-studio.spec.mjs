@@ -763,3 +763,89 @@ test('UX v8 (3/3): buildStudioDetail returns readable derived metric labels, Wha
     fs.rmSync(runDir, { recursive: true, force: true });
   }
 });
+
+// BUG-625 regression
+test('useProcess and useStudio refresh when projection advances without polling storms and ProcessTab tolerates missing checks or pev.findings', async () => {
+  const { load: loadProjection, resetStore, useProcess } = await import('../../packages/bizsim-pack/src/client/store.mjs');
+  const { useStudio } = await import('../../packages/bizsim-pack/src/client/studio-store.mjs');
+  resetStore();
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const origFetch = globalThis.fetch;
+  let projUpdatedAt = '2026-12-07T01:00:00Z';
+  let projPhase = 'frame';
+  let processFetches = 0;
+  let studioFetches = 0;
+
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('detail=process')) {
+      processFetches += 1;
+      return { ok: true, status: 200, json: async () => ({ phase: projPhase, run: { id: 'c1', path: '/ws/runs/c1' }, checks: { total: processFetches, shown: processFetches, rows: [] }, steps: [] }) };
+    }
+    if (s.includes('detail=studio')) {
+      studioFetches += 1;
+      return { ok: true, status: 200, json: async () => ({ schema: 1, basis: { items: [], counts: { total: studioFetches } }, verdicts: [], scenarios: [] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        run: { id: 'c1', path: '/ws/runs/c1', phase: projPhase, iteration: 1, updated_at: projUpdatedAt },
+        readiness: { state: 'not_ready' },
+      }),
+    };
+  };
+
+  let lastProc = null;
+  let lastStudio = null;
+  const Harness = () => {
+    lastProc = useProcess('session:s-live');
+    lastStudio = useStudio('session:s-live');
+    return null;
+  };
+  try {
+    await settle(runtime, Harness, {});
+    assert.equal(processFetches, 1);
+    assert.equal(studioFetches, 1);
+
+    // 1. Same projection fingerprint on 2s poll must NOT trigger extra fetches.
+    await loadProjection('session:s-live');
+    await settle(runtime, Harness, {});
+    await loadProjection('session:s-live');
+    await settle(runtime, Harness, {});
+    assert.equal(processFetches, 1, 'unchanged projection fingerprint must not refetch process');
+    assert.equal(studioFetches, 1, 'unchanged projection fingerprint must not refetch studio');
+
+    // 2. Advancing projection phase / updated_at MUST refresh both useProcess and useStudio.
+    projPhase = 'scenarios';
+    projUpdatedAt = '2026-12-07T01:05:00Z';
+    await loadProjection('session:s-live');
+    await settle(runtime, Harness, {});
+    assert.equal(processFetches, 2, 'useProcess must refresh when live projection advances');
+    assert.equal(studioFetches, 2, 'useStudio must refresh when live projection advances');
+    assert.equal(lastProc?.data?.phase, 'scenarios');
+    assert.equal(lastStudio?.data?.basis?.counts?.total, 2);
+
+    // 3. ProcessTab tolerates missing d.checks and d.pev.findings without throwing TypeError.
+    setReact(elementReact);
+    assert.doesNotThrow(() => {
+      processDocument({
+        t: (k) => EN[k] ?? k,
+        p: { run: { id: 'c1', path: '/ws/runs/c1', phase: 'frame' }, final: { exists: false } },
+        d: {
+          run: { id: 'c1', path: '/ws/runs/c1', phase: 'frame' },
+          phases: [],
+          checks: null,
+          pev: { iteration: 1, verdict: 'pass', findings: null, items: [] },
+          conditions: [],
+        },
+      });
+    }, 'processDocument must not throw when checks or pev.findings is missing');
+  } finally {
+    globalThis.fetch = origFetch;
+    runtime.dispose();
+    resetStore();
+    setReact(hookedReact);
+  }
+});

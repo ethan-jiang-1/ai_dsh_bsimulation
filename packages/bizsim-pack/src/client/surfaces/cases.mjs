@@ -120,11 +120,16 @@ export function Cases(props) {
   var selectedState = React.useState(null);
   var selectedPath = selectedState[0];
   var setSelectedPath = selectedState[1];
+  var hasHostOverlay = function () {
+    return typeof document !== 'undefined'
+      && typeof document.querySelector === 'function'
+      && Boolean(document.querySelector('[data-shortcut-modal], [role="dialog"], [role="menu"], [role="listbox"]'));
+  };
   React.useEffect(function () {
     if (!selectedPath || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined;
     var onKey = function (event) {
       if (!event || event.key !== 'Escape' || event.defaultPrevented) return;
-      if (typeof document.querySelector === 'function' && document.querySelector('[data-shortcut-modal], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+      if (hasHostOverlay()) return;
       setSelectedPath(null);
     };
     document.addEventListener('keydown', onKey);
@@ -135,14 +140,14 @@ export function Cases(props) {
   var joined = joinCases(loaded.items, view.rows, loaded.paths);
   var filtered = filterItems(joined.cases, filter, search);
   var selectedItem = selectedPath ? filtered.find(function (item) { return normalizePath(item.row.path) === normalizePath(selectedPath); }) || null : null;
-  React.useEffect(function () {
-    if (selectedPath && joined.cases.length > 0 && !selectedItem) {
-      setSelectedPath(null);
-    }
-  }, [selectedPath, joined.cases.length, selectedItem]);
   var snapshot = loaded.snapshot;
   var workspaceError = snapshot && snapshot.error ? text(snapshot.error.message, String(snapshot.error)) : null;
   var workspacePending = !snapshot || snapshot.phase !== 'ready';
+  React.useEffect(function () {
+    if (selectedPath && !workspacePending && !view.loading && !selectedItem) {
+      setSelectedPath(null);
+    }
+  }, [selectedPath, workspacePending, view.loading, selectedItem]);
   var openState = React.useState({ id: null, error: null });
   var opening = openState[0];
   var setOpening = openState[1];
@@ -166,16 +171,20 @@ export function Cases(props) {
   var retry = function () { setRefresh(refresh + 1); };
   var retryButton = React.createElement('div', { style: { marginTop: 6 } },
     React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: retry }, tr(t, 'cases.refresh')));
+  var openSeqRef = React.useRef(0);
   function openSelected(workspaceId, runPath, options) {
     if (typeof props.openCase !== 'function') {
       setOpening({ id: null, error: tr(t, 'cases.noService') });
       return;
     }
+    var seq = ++openSeqRef.current;
     var token = runPath || workspaceId;
     setOpening({ id: token, error: null });
     props.openCase(workspaceId, runPath, options).then(function () {
+      if (!mountedRef.current || openSeqRef.current !== seq) return;
       setOpening({ id: null, error: null });
     }).catch(function (error) {
+      if (!mountedRef.current || openSeqRef.current !== seq) return;
       setOpening({ id: null, error: error && error.message ? error.message : String(error) });
     });
   }
@@ -205,10 +214,10 @@ export function Cases(props) {
       newAction));
   var wrapMaster = function (content) {
     return React.createElement('section', {
-      className: 'bsim-cases-page' + (selectedPath ? ' bsim-cases-page--detail' : ''),
+      className: 'bsim-cases-page',
       'aria-label': tr(t, 'cases.title'),
       onKeyDown: function (event) {
-        if (event && event.key === 'Escape' && selectedPath) setSelectedPath(null);
+        if (event && event.key === 'Escape' && !event.defaultPrevented && !hasHostOverlay() && selectedPath) setSelectedPath(null);
       },
     }, React.createElement('div', { className: 'bsim-cases-master' },
       React.createElement('div', { className: 'bsim-cases-inner' }, headBar, content)));
@@ -295,7 +304,7 @@ export function Cases(props) {
   var groups = groupCases(filtered, boundRun);
   var openItem = function (item, openDoc) {
     if (!item || item.row.error) return;
-    openSelected(item.workspace.workspaceId, item.row.path, { view: item.row.session === 'linked', workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
+    openSelected(item.workspace.workspaceId, item.row.path, { view: true, workspacePath: item.workspace.path, sessionId: item.row.sessionId || undefined, openDoc: openDoc });
   };
   var anyOpening = opening.id !== null;
   var showWorkspace = joined.workspaceCount > 1;
@@ -333,7 +342,7 @@ export function Cases(props) {
       renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
   return React.createElement('section', {
     className: 'bsim-cases-page' + (selectedItem ? ' bsim-cases-page--detail' : ''), 'aria-label': tr(t, 'cases.title'),
-    onKeyDown: function (event) { if (event && event.key === 'Escape' && !event.defaultPrevented && selectedItem) setSelectedPath(null); },
+    onKeyDown: function (event) { if (event && event.key === 'Escape' && !event.defaultPrevented && !hasHostOverlay() && selectedItem) setSelectedPath(null); },
   },
   masterContent,
   selectedItem

@@ -33,7 +33,8 @@ export function settingsForSave(draft, persisted) {
 
 export function settingsLocalePatch(settings, locale) {
   if (!settings) return null;
-  var want = locale === 'en' ? 'en' : 'zh';
+  var rawLocale = typeof locale === 'string' ? locale.trim() : '';
+  var want = (!rawLocale || /^zh(?:-|$)/i.test(rawLocale)) ? 'zh' : 'en';
   if (settings.locale === want) return null;
   var next = {};
   for (var key in settings) {

@@ -86,10 +86,17 @@ function registerCommands(ctx, commandUi, t) {
         if (isDshDefaultWorkspacePath(cwd)) throw new Error(tr(t, 'settings.dshDefaultWorkspace'));
         var rec = settingsEntry(cwd);
         var loaded = rec && (rec.persisted || rec.settings);
+        var patch = { pace: option.id, pace_text: '' };
         var base = loaded ? Object.assign({}, loaded) : null;
-        var next = base ? Object.assign(base, { pace: option.id, pace_text: '' }) : { pace: option.id };
+        var next = base ? Object.assign(base, patch) : patch;
         if (base) updateSettings(cwd, next);
-        return Promise.resolve(saveSettingsDraft(cwd, next, base ? { pace: option.id, pace_text: '' } : null));
+        return Promise.resolve(saveSettingsDraft(cwd, next, base ? patch : null)).then(function (saved) {
+          if (!saved) {
+            var latest = settingsEntry(cwd);
+            throw new Error((latest && latest.saveError) || tr(t, 'settings.saveFailed', 'save failed'));
+          }
+          return saved;
+        });
       },
     },
   });

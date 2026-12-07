@@ -2,8 +2,8 @@
 
 import { React } from '../react.mjs';
 import { DshButton, DshStateDot, DshTag, DshTextShimmer, dshIcon } from '../dsh-primitives.mjs';
-import { cwdKey, getCachedProjection, store } from '../store.mjs';
-import { cachedStudioVerdicts } from '../studio-store.mjs';
+import { cwdKey, getCachedProjection, onStoreData, store } from '../store.mjs';
+import { cachedStudioVerdicts, onStudioVerdicts } from '../studio-store.mjs';
 import { text, tr, verdictLabel } from '../style.mjs';
 import { subagentChatAddress } from './process.mjs';
 
@@ -204,6 +204,22 @@ function elapsedLabel(t, block, phase) {
 export function ExpertToolCard(props) {
   var t = props.t || function (k) { return k; };
   var toolName = EXPERT_TOOL_NAMES.indexOf(props.toolName) !== -1 ? props.toolName : 'analyst';
+  var cacheKey = cwdKey(props, props && props.cwd);
+  if (typeof React.useState === 'function' && typeof React.useEffect === 'function') {
+    var setCacheTick = React.useState(0)[1];
+    React.useEffect(function () {
+      if (!cacheKey) return undefined;
+      var bumpTick = function (changedKey) {
+        if (changedKey === cacheKey) setCacheTick(function (v) { return v + 1; });
+      };
+      var offData = onStoreData(bumpTick);
+      var offVerdicts = toolName === 'panelist' ? onStudioVerdicts(bumpTick) : function () {};
+      return function () {
+        offData();
+        offVerdicts();
+      };
+    }, [cacheKey, toolName]);
+  }
   var block = props.block || {};
   var phase = props.phase || ('kind' in block ? 'result' : (block.phase === 'preparing' ? 'preparing' : 'start'));
   var args = parseToolCallArgs(block);

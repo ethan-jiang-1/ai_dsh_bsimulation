@@ -408,3 +408,23 @@ test('BUG-573: useCases populates passiveBySession with ready recommendation and
     resetStore();
   }
 });
+
+// BUG-628 regression
+test('SURFACE_CSS aligns QuickstartDock and CaseProgressDock with DSH 0.2.2 --dsh-composer-side-clearance', async () => {
+  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/shell.mjs');
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-intake-strip\s*\{[^}]*padding:\s*0\s+var\(--dsh-composer-side-clearance/,
+    '.bsim-intake-strip must inset horizontally by --dsh-composer-side-clearance to align with DSH 0.2.2 composer card',
+  );
+  assert.doesNotMatch(
+    SURFACE_CSS,
+    /\.bsim-intake-strip--cue-only\s*\{[^}]*padding:\s*0\s*;/,
+    '.bsim-intake-strip--cue-only must not reset horizontal composer side clearance back to 0',
+  );
+  assert.match(
+    SURFACE_CSS,
+    /\.bsim-dock\s*\{[^}]*margin:\s*0\s+var\(--dsh-composer-side-clearance/,
+    '.bsim-dock must inset horizontally by --dsh-composer-side-clearance to align with DSH 0.2.2 composer card',
+  );
+});

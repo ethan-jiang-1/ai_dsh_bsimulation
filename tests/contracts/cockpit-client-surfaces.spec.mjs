@@ -46,7 +46,8 @@ import { ProcessTab } from '../../packages/bizsim-pack/src/client/surfaces/proce
 import { SettingsTab } from '../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
 import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
-import { Brief, DecisionView } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { Brief, DecisionView, briefNotReady } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
+import { useCases } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { resetSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
 import { setReact } from '../../packages/bizsim-pack/src/client/react.mjs';
 
@@ -1105,5 +1106,236 @@ test('client helpers, settings no-fetch fallback, doc-actions, case-card, and vi
   } finally {
     console.warn = prevWarn;
     globalThis.fetch = prevFetch;
+  }
+});
+
+// BUG-622 regression
+test('useCases passive seeding preserves run.question for SessionRowHover and hitl.human_review is localized in zh and en', async () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  resetStore();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url) === 'bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-coffee', isRun: true, slug: 'case-coffee',
+              question: 'Should we expand coffee stores to East China?',
+              phase: 'frame', updatedAt: '2026-12-06T00:00:00Z',
+              ready: 'not_ready', session: 'linked', sessionId: 'sess-linked-q',
+              pending: 'human_review', error: null,
+            }],
+          }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws', title: 'WS' }], phase: 'ready', state: 'idle', error: null }),
+      subscribe: () => () => {},
+    },
+  };
+  const Harness = () => {
+    useCases(workspaces, 0, 'sess-other');
+    return null;
+  };
+  try {
+    await settle(runtime, Harness, {});
+    const passive = getCachedProjection('sess-linked-q');
+    assert.equal(
+      passive?.data?.run?.question,
+      'Should we expand coffee stores to East China?',
+      'useCases passive seed must preserve run.question so SessionRowHover shows the real question',
+    );
+    assert.ok(typeof ZH['hitl.human_review'] === 'string' && ZH['hitl.human_review'].length > 0, 'ZH must define hitl.human_review');
+    assert.ok(typeof EN['hitl.human_review'] === 'string' && EN['hitl.human_review'].length > 0, 'EN must define hitl.human_review');
+    assert.doesNotMatch(ZH['hitl.human_review'], /human_review/);
+    assert.doesNotMatch(EN['hitl.human_review'], /human_review/);
+    const insertedDrafts = [];
+    await resumePendingCaseInChat(
+      {
+        workspaces: { list: { getSnapshot: () => ({ items: [{ workspaceId: 'w1', path: '/ws' }] }) } },
+        uiWorkspace: { openWorkspace: async (_ws, cb) => { if (cb) cb('s-res'); return 's-res'; } },
+        inputActions: { insertText: (_sid, text) => insertedDrafts.push(text) },
+        get: function (k) { return this[k]; },
+      },
+      '/ws/runs/case-coffee',
+      { type: 'human_review', question: 'Confirm?' },
+      (k) => ZH[k] ?? k,
+    );
+    assert.ok(insertedDrafts.length > 0 && !/human_review/.test(insertedDrafts[0]), 'resume draft in zh must not leak raw human_review enum');
+  } finally {
+    runtime.dispose();
+    resetStore();
+    globalThis.fetch = prevFetch;
+    setReact(hookedReact);
+  }
+});
+
+// BUG-623 regression
+test('briefNotReady does not claim simulation is in progress when rendered in readonly mode', () => {
+  const runtime = hooksRuntime();
+  setReact(runtime.React);
+  const tZh = (k) => ZH[k] ?? k;
+  const tEn = (k) => EN[k] ?? k;
+  const proj = {
+    run: { id: 'case-draft', path: '/ws/runs/case-draft', phase: 'frame', question: 'Expand stores?' },
+    readiness: { state: 'not_ready', missing: [{ field: 'brief.call' }] },
+    process: { steps: [{ id: 'frame', state: 'ran' }] },
+    final: { exists: false },
+  };
+  try {
+    const expandTree = (node) => {
+      if (node === null || node === undefined || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expandTree);
+      if (typeof node.type === 'function') {
+        const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+        return expandTree(node.type(merged));
+      }
+      return { ...node, kids: (node.kids ?? []).map(expandTree) };
+    };
+    const renderText = (p) => JSON.stringify(expandTree(runtime.render(briefNotReady, p)));
+    const readonlyZh = renderText({ t: tZh, p: proj, cwd: '/ws', readonly: true });
+    assert.match(readonlyZh, new RegExp(ZH['brief.notReady']), 'readonly not_ready case must show brief.notReady');
+    assert.doesNotMatch(readonlyZh, new RegExp(ZH['brief.inProgress']), 'readonly historical case must NOT claim simulation is in progress');
+
+    const readonlyEn = renderText({ t: tEn, p: proj, cwd: '/ws', readonly: true });
+    assert.match(readonlyEn, new RegExp(EN['brief.notReady']));
+    assert.doesNotMatch(readonlyEn, new RegExp(EN['brief.inProgress']));
+
+    // Boundary: non-readonly active session still reports inProgress
+    const liveZh = renderText({ t: tZh, p: proj, cwd: '/ws', readonly: false });
+    assert.match(liveZh, new RegExp(ZH['brief.inProgress']), 'active non-readonly session keeps brief.inProgress');
+  } finally {
+    runtime.dispose();
+    setReact(hookedReact);
+  }
+});
+
+// BUG-629 regression
+test('CaseProgressDock exposes aria-expanded and active dot, SessionHeaderChip flips on narrow left edge, and usePopoverDismiss respects host dialogs', async () => {
+  const { CaseProgressDock, SessionHeaderChip } = await import('../../packages/bizsim-pack/src/client/surfaces/ambient.mjs');
+  const { SURFACE_CSS } = await import('../../packages/bizsim-pack/src/client/shell.mjs');
+  const { usePopoverDismiss } = await import('../../packages/bizsim-pack/src/client/dsh-primitives.mjs');
+  const runtime = hooksRuntime();
+  resetStore();
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const keyListeners = [];
+  let hostDialogOpen = false;
+  globalThis.window = { innerWidth: 390, addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.document = {
+    addEventListener: (ev, fn) => { if (ev === 'keydown') keyListeners.push(fn); },
+    removeEventListener: (ev, fn) => {
+      const idx = keyListeners.indexOf(fn);
+      if (idx >= 0) keyListeners.splice(idx, 1);
+    },
+    querySelector: (sel) => (hostDialogOpen && String(sel).includes('[role="dialog"]') ? {} : null),
+  };
+  createClient(runtime.React, {
+    Button: (p) => runtime.React.createElement('button', {
+      type: 'button',
+      className: p.className,
+      'aria-expanded': p['aria-expanded'],
+      onClick: p.onClick,
+    }, p.children),
+    Tag: (p) => runtime.React.createElement('span', { className: 'mock-tag' }, p.children),
+    StateDot: (p) => runtime.React.createElement('span', { className: 'mock-dot', 'data-state': p.state }),
+    MenuSurface: (p) => runtime.React.createElement('div', { className: p.className }, p.children),
+  });
+  const expandTree = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expandTree);
+    if (typeof node.type === 'function') {
+      const merged = node.kids?.length ? { ...(node.props || {}), children: node.kids } : (node.props || {});
+      return expandTree(node.type(merged));
+    }
+    return { ...node, kids: (node.kids ?? []).map(expandTree) };
+  };
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((n) => findAll(n, pred, out)); return out; }
+    if (pred(node)) out.push(node);
+    (node.kids ?? []).forEach((k) => findAll(k, pred, out));
+    return out;
+  };
+  try {
+    // 1. CaseProgressDock collapse toggle exposes aria-expanded and running step shows active/ongoing dot.
+    const liveEntry = entry('session:s-dock-a11y');
+    liveEntry.started = true;
+    liveEntry.loading = false;
+    liveEntry.data = {
+      run: { id: 'c-dock', path: '/ws/runs/c-dock', phase: 'scenarios', question: 'Expand?' },
+      readiness: { state: 'not_ready' },
+      process: { steps: [{ id: 'frame', state: 'ran' }, { id: 'scenarios', state: 'running' }] },
+      ask: { hitl: null },
+    };
+    const dockProps = {
+      t: (k) => ZH[k] ?? k,
+      sessionId: 's-dock-a11y',
+      session: { id: 's-dock-a11y', blank: false, cwd: '/ws' },
+    };
+    let dockTree = expandTree(await settle(runtime, CaseProgressDock, dockProps));
+    const collapseBtn = findAll(dockTree, (n) => n.type === 'button' && /收起|展开/.test(JSON.stringify(n)))[0];
+    assert.ok(collapseBtn, 'CaseProgressDock renders collapse toggle');
+    assert.equal(collapseBtn.props['aria-expanded'], true, 'expanded CaseProgressDock toggle must expose aria-expanded=true');
+    const dots = findAll(dockTree, (n) => n.props?.className === 'mock-dot');
+    assert.ok(dots.some((d) => d.props['data-state'] === 'ongoing'), 'running step in CaseProgressDock must render active/ongoing StateDot');
+    collapseBtn.props.onClick();
+    dockTree = expandTree(await settle(runtime, CaseProgressDock, dockProps));
+    const expandBtn = findAll(dockTree, (n) => n.type === 'button' && /收起|展开/.test(JSON.stringify(n)))[0];
+    assert.equal(expandBtn.props['aria-expanded'], false, 'collapsed CaseProgressDock toggle must expose aria-expanded=false');
+
+    // 2. SessionHeaderChip popover CSS defines left-edge flip class .bsim-header-popover--start
+    assert.match(SURFACE_CSS, /\.bsim-header-popover--start\s*\{[^}]*left:\s*0[^}]*right:\s*auto/);
+    const chipProps = { t: (k) => ZH[k] ?? k, sessionId: 's-dock-a11y', cwd: '/ws', session: { id: 's-dock-a11y', blank: false, cwd: '/ws' } };
+    let chipTree = expandTree(await settle(runtime, SessionHeaderChip, chipProps));
+    if (chipTree && chipTree.props && chipTree.props.ref) {
+      chipTree.props.ref.current = { getBoundingClientRect: () => ({ left: 12, right: 120, width: 108 }), querySelector: () => null };
+    }
+    const triggerBtn = findAll(chipTree, (n) => n.type === 'button' && String(n.props?.className || '').includes('bsim-header-trigger'))[0];
+    assert.ok(triggerBtn, 'SessionHeaderChip renders trigger');
+    triggerBtn.props.onClick();
+    chipTree = expandTree(await settle(runtime, SessionHeaderChip, chipProps));
+    const pop = findAll(chipTree, (n) => String(n.props?.className || '').includes('bsim-header-popover'))[0];
+    assert.ok(pop, 'SessionHeaderChip renders popover');
+    assert.match(String(pop.props.className), /bsim-header-popover--start/, 'SessionHeaderChip flips popover to left-aligned when right-aligned would clip left viewport edge');
+
+    // 3. usePopoverDismiss ignores Escape when event.defaultPrevented or a host [role="dialog"] is open
+    const popRt = hooksRuntime();
+    setReact(popRt.React);
+    let closedCount = 0;
+    const PopHarness = () => {
+      const cRef = popRt.React.useRef(null);
+      const tRef = popRt.React.useRef({ focus: () => {} });
+      usePopoverDismiss(true, () => { closedCount += 1; }, cRef, tRef);
+      return null;
+    };
+    popRt.render(PopHarness, {});
+    hostDialogOpen = true;
+    keyListeners.slice().forEach((fn) => fn({ key: 'Escape', defaultPrevented: false }));
+    assert.equal(closedCount, 0, 'usePopoverDismiss must ignore Escape while a host dialog is open');
+    hostDialogOpen = false;
+    keyListeners.slice().forEach((fn) => fn({ key: 'Escape', defaultPrevented: true }));
+    assert.equal(closedCount, 0, 'usePopoverDismiss must ignore already-defaultPrevented Escape');
+    keyListeners.slice().forEach((fn) => fn({ key: 'Escape', defaultPrevented: false }));
+    assert.equal(closedCount, 1, 'usePopoverDismiss still closes on clean Escape without host dialog');
+    popRt.dispose();
+  } finally {
+    runtime.dispose();
+    resetStore();
+    setReact(hookedReact);
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window;
+    else globalThis.window = prevWin;
   }
 });

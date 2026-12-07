@@ -235,6 +235,9 @@ export function CaseDocActions(props) {
         setOpenMenu(!openMenu);
       },
     }, tr(t, 'docActions.menu')),
+    copyStatus !== 'idle'
+      ? React.createElement('span', { className: 'bsim-note bsim-doc-actions-status', role: 'status', style: { margin: 0 } }, tr(t, copyLabelKey))
+      : null,
     openMenu
       ? React.createElement(DshMenuSurface, { className: 'bsim-doc-actions-menu' + (alignMenuStart ? ' bsim-doc-actions-menu--start' : '') },
         canBackToBrief
