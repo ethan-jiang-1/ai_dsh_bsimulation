@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Fifty-five `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Fifty-six `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -26,7 +26,7 @@ policy suites stay under `tests/checks/`.
 | `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
 | `client-route-resolution.spec.mjs` | all `src/client/**/*.mjs` and built `client.js` use document-relative `bizsim/*` routes (TS AST guard + negative control + prefix-stripping reverse proxy test) |
 | `code-view-default.spec.mjs` | the bundle defaults `ui-settings.enabled` to `false` and disables `ui-permission` while keeping `ui-open-in-app` and overrides |
-| `cockpit-client.spec.mjs` | the pack declares its client bundle, package edges, bilingual dictionaries, ambient slots, and dispose cleanup |
+| `cockpit-client.spec.mjs` | the pack declares its client bundle, package edges, bilingual dictionaries, canonical enum completeness, AST hardcoded-English UI literal guard, ambient slots, and dispose cleanup |
 | `cockpit-client-store.spec.mjs` | client projection store polling, session-binding, latest-wins race guards, and FINAL links |
 | `cockpit-client-interactions.spec.mjs` | `openCase`/`createNewCase` error fallbacks, `ui-primitives` delegation, `CockpitHub` tabs, optional `commandUi`/`shortcuts`, and popovers |
 | `cockpit-client-surfaces.spec.mjs` | `Brief`/`DecisionView`/`ProcessTab`/`SettingsTab` rendering fallbacks, read-only viewer guards, narrow doc actions, and helper branches |
@@ -40,7 +40,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
 | `cockpit-studio.spec.mjs` | `detail=studio` projection, `what-if-calc.mjs` formula isomorphism, and Decision Studio components |
-| `cockpit-surface-parity.spec.mjs` | cross-surface real-React parity oracle over 10 canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
+| `cockpit-surface-parity.spec.mjs` | cross-surface real-React parity & structural ARIA accessibility (`assertAccessibleMarkup`) oracle over canonical disk cases (`Cases`, `Brief`, `Decision Studio`, `Process`) in `zh` and `en` |
 | `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
 | `cockpit-view-model.spec.mjs` | closed 4-state `SessionMode` capability matrix, single `deriveCaseViewModel`, and `createLatestAction` latest-wins/timeout/fault paths |
 | `data-card.spec.mjs` | every card table carries the ten per-fact columns |
@@ -49,10 +49,12 @@ policy suites stay under `tests/checks/`.
 | `doc-contract.spec.mjs` | every documented `--gate` list equals the gate registry |
 | `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
 | `dsh-bundle-composition.spec.mjs` | `cordis.patch.yml` composes over real upstream DSH bundles via `applyEntryPatches` with zero unmatched ids |
-| `dsh-client-contracts.spec.mjs` | every `dshIcon`, `PRIMITIVES` access, DSH client service call/arity, and host `Config` schema matches real `vendor/dsh` contracts |
+| `dsh-client-contracts.spec.mjs` | every `dshIcon`, `PRIMITIVES` access, DSH client service call/arity, recursive `SlotMap` slot signature, and host `Config` schema matches real `vendor/dsh` contracts |
+| `dsh-host-contracts.spec.mjs` | TS compiler host contract bridge (`checks/types/dsh-host-bridge.d.ts`) pins real `vendor/dsh` host `.d.ts` shapes (`PreToolDecision`, `WebRoute`, `WorkingDirectoryService`, `WorkspaceController`, `InspectorService`) and enforces optional-only `inspector` access |
 | `dsh-loader-composition.spec.mjs` | the `bizsim-hitl-answerer` row boots through the real Loader from a `cordis.yml`: its `Config` reaches the workspace leaf and the host log, and a wrong-typed or unknown key fails the load |
 | `dsh-plugin-lifecycle.spec.mjs` | shipped client and host entries mount into real DSH `SlotRegistry` / Cordis `Context` and clean up completely on HMR dispose |
 | `host-exports.spec.mjs` | the host module keeps `name`/`Config`/`apply` with no default export and survives `unwrapExports`; the `Config` predicate rejects a wrong type, an unknown key, a path leaf, and a non-string log dir |
+| `dsh-slot-runtime.vitest.ts` | in-memory `SlotTestRuntime` + live `registerCockpitRoutes` HTTP adapter (`in-memory-host-fetch.mjs`), HTTP 400 fail-closed UI checks, and multi-property `fast-check` route/state invariants (`pnpm test:client:whole`) |
 | `dsh-whole-client.vitest.ts` | whole-client DSH `webApp` + BizSim assembly (`pnpm test:client:whole`, Vitest + `jsdom` + `RemoteMock`): 66-plugin mount, disabled chrome rows, live `locale` switch, `Cases` nav, `/bizsim cases`, `/pace` pre-hydration, real `InputFacade` folder import, `ExpertToolCard` icons/`runPath`, `WhatIfLab` switch, missing-readiness degradation, zero unmatched RPCs, clean dispose |
 | `engine-range-authority.spec.mjs` | the distribution spec and the shipped manifest name the same engine range |
 | `executive-language.spec.mjs` | the five presets carry the case-language rule |

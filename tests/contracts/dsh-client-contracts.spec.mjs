@@ -402,3 +402,128 @@ test('client sources use MarkdownCodeLabels object and primary block.callTime, a
     setDshPrimitives(null);
   }
 });
+
+/** Recursively walk compiled `vendor/dsh/packages/.../lib/types/` `.d.ts` files and collect every merged `SlotMap` declaration. */
+function collectDshSlotMap() {
+  const packagesRoot = path.join(ROOT, 'vendor/dsh/packages');
+  const dtsFiles = [];
+  function walkTypes(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkTypes(full);
+      else if (full.replaceAll('\\', '/').includes('/lib/types/') && entry.name.endsWith('.d.ts')) dtsFiles.push(full);
+    }
+  }
+  walkTypes(packagesRoot);
+  const slotMap = new Map();
+  for (const file of dtsFiles.sort()) {
+    const sf = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if (ts.isInterfaceDeclaration(node) && node.name?.text === 'SlotMap') {
+        for (const member of node.members ?? []) {
+          if (!member.name || (!ts.isStringLiteral(member.name) && !ts.isIdentifier(member.name))) continue;
+          const slotName = member.name.text;
+          const bodyText = member.type ? member.type.getText(sf) : '';
+          const kind = bodyText.match(/\bkind\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+          const scope = bodyText.match(/\bscope\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? null;
+          slotMap.set(slotName, { kind, scope, file: path.relative(ROOT, file).replaceAll('\\', '/') });
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sf);
+  }
+  return slotMap;
+}
+
+/** Check every `slots.register` and `slots.inject` call in a client module against DSH's merged `SlotMap`. */
+function findClientSlotViolations(fileLabel, sourceText, slotMap) {
+  const sf = ts.createSourceFile(fileLabel, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const violations = [];
+  const registered = [];
+
+  function propStringOrExpr(objLit, keyName) {
+    for (const prop of objLit.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue;
+      const propKey = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : null;
+      if (propKey !== keyName) continue;
+      if (ts.isStringLiteral(prop.initializer)) return { present: true, value: prop.initializer.text };
+      return { present: true, value: prop.initializer.getText(sf) };
+    }
+    return { present: false, value: null };
+  }
+
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const recv = node.expression.expression.getText(sf);
+      const method = node.expression.name.text;
+      if ((recv === 'slots' || recv.endsWith('.slots')) && method === 'inject') {
+        const arg0 = node.arguments[0];
+        if (arg0 && ts.isStringLiteral(arg0) && !slotMap.has(arg0.text)) {
+          violations.push(`${fileLabel}: slots.inject('${arg0.text}') is absent from vendor/dsh SlotMap`);
+        }
+      }
+      if ((recv === 'slots' || recv.endsWith('.slots')) && method === 'register') {
+        const arg0 = node.arguments[0];
+        if (arg0 && ts.isObjectLiteralExpression(arg0)) {
+          const nameProp = propStringOrExpr(arg0, 'name');
+          const keyProp = propStringOrExpr(arg0, 'key');
+          const idProp = propStringOrExpr(arg0, 'id');
+          if (!nameProp.present || typeof nameProp.value !== 'string') {
+            violations.push(`${fileLabel}: slots.register(...) missing literal slot name`);
+          } else {
+            const spec = slotMap.get(nameProp.value);
+            if (!spec) {
+              violations.push(`${fileLabel}: slots.register({ name: '${nameProp.value}' }) is absent from vendor/dsh SlotMap`);
+            } else {
+              registered.push({ name: nameProp.value, kind: spec.kind, scope: spec.scope });
+              if (spec.kind === 'keyed' && !keyProp.present) {
+                violations.push(`${fileLabel}: keyed slot '${nameProp.value}' registered without required key property`);
+              }
+              if (spec.kind === 'list' && !idProp.present) {
+                violations.push(`${fileLabel}: list slot '${nameProp.value}' registered without stable id property`);
+              }
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sf);
+  return { violations, registered };
+}
+
+test('recursive vendor/dsh SlotMap walk validates every client slot registration and catches unknown or mis-keyed slots', () => {
+  const slotMap = collectDshSlotMap();
+  assert.ok(slotMap.size >= 100, `expected >= 100 merged SlotMap entries in compiled vendor/dsh types, got ${slotMap.size}`);
+
+  const allViolations = [];
+  const seenSlots = new Set();
+  for (const file of walkMjs(CLIENT_SRC_DIR)) {
+    const rel = path.relative(ROOT, file).replaceAll('\\', '/');
+    const res = findClientSlotViolations(rel, fs.readFileSync(file, 'utf8'), slotMap);
+    allViolations.push(...res.violations);
+    for (const item of res.registered) seenSlots.add(item.name);
+  }
+  assert.deepEqual(allViolations, [], `DSH SlotMap violations:\n${allViolations.join('\n')}`);
+  assert.ok(seenSlots.size >= 15, `expected >= 15 distinct registered client slots across src/client/, got ${seenSlots.size}`);
+
+  const negUnknown = findClientSlotViolations('synthetic/bad-slot.mjs', `
+    export function apply(ctx) {
+      ctx.slots.inject('conversation.hero.nonexistent', () => () => {});
+      ctx.slots.register({ name: 'conversation.hero.nonexistent', id: 'x' }, () => null);
+    }
+  `, slotMap);
+  assert.equal(negUnknown.violations.length, 2, `expected 2 unknown-slot violations, got ${JSON.stringify(negUnknown.violations)}`);
+
+  const negUnkeyed = findClientSlotViolations('synthetic/unkeyed-slot.mjs', `
+    export function apply(ctx) {
+      ctx.slots.register({ name: 'tool.call.toolview' }, () => null);
+    }
+  `, slotMap);
+  assert.equal(negUnkeyed.violations.length, 1, `expected unkeyed keyed-slot error, got ${JSON.stringify(negUnkeyed.violations)}`);
+  assert.match(negUnkeyed.violations[0], /without required key/);
+});
+

@@ -82,10 +82,11 @@ function extractSetCookieHeader(response) {
     .join('; ');
 }
 
-function cdpSessionQuery(wsUrl, { headers = {}, timeoutMs = 10000 } = {}) {
+function cdpSessionQuery(wsUrl, { headers = {}, timeoutMs = 10000, withNetwork = false, networkSettleMs = 150 } = {}) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl, headers && Object.keys(headers).length ? { headers } : undefined);
     const pending = new Map();
+    const networkEvents = [];
     let nextId = 0;
     let settled = false;
 
@@ -115,7 +116,13 @@ function cdpSessionQuery(wsUrl, { headers = {}, timeoutMs = 10000 } = {}) {
       } catch {
         return;
       }
-      if (!msg.id || !pending.has(msg.id)) return;
+      if (!msg.id) {
+        if (withNetwork && typeof msg.method === 'string' && msg.method.startsWith('Network.') && networkEvents.length < 50) {
+          networkEvents.push({ method: msg.method, params: msg.params ?? null });
+        }
+        return;
+      }
+      if (!pending.has(msg.id)) return;
       const entry = pending.get(msg.id);
       pending.delete(msg.id);
       if (msg.error) entry.reject(new Error(`CDP ${msg.error.message || 'error'} (${msg.error.code ?? 'unknown'})`));
@@ -128,10 +135,30 @@ function cdpSessionQuery(wsUrl, { headers = {}, timeoutMs = 10000 } = {}) {
     });
     ws.once('open', async () => {
       try {
+        let network = null;
+        if (withNetwork) {
+          try {
+            await call('Network.enable');
+            if (networkSettleMs > 0) await new Promise((r) => setTimeout(r, networkSettleMs));
+          } catch {
+            /* Network domain optional on older endpoints */
+          }
+        }
         const [sourcesRes, treeRes] = await Promise.all([
           call('DSHInspector.getSources'),
           call('DSHInspector.getCordisTree'),
         ]);
+        if (withNetwork) {
+          try { await call('Network.disable'); } catch { /* best effort */ }
+          const failed = networkEvents.filter((ev) => ev.method === 'Network.loadingFailed'
+            || (ev.method === 'Network.responseReceived' && Number(ev.params?.response?.status ?? 200) >= 400));
+          network = {
+            enabled: true,
+            count: networkEvents.length,
+            failedCount: failed.length,
+            events: networkEvents,
+          };
+        }
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -139,6 +166,7 @@ function cdpSessionQuery(wsUrl, { headers = {}, timeoutMs = 10000 } = {}) {
         resolve({
           sources: Array.isArray(sourcesRes?.sources) ? sourcesRes.sources : [],
           tree: treeRes?.tree ?? null,
+          ...(network ? { network } : {}),
         });
       } catch (err) {
         fail(err);
@@ -216,6 +244,8 @@ export async function fetchInspectorSnapshot({
   stateFile = '',
   timeoutMs = 10000,
   full = false,
+  withNetwork = false,
+  networkSettleMs = 150,
 } = {}) {
   let webUrl = url;
   if (!inspectorUrl && !webUrl && stateFile) {
@@ -229,9 +259,11 @@ export async function fetchInspectorSnapshot({
       ? await resolveDshWebInspectorConnection(webUrl, timeoutMs)
       : await resolveDirectInspectorConnection(`http://127.0.0.1:${inspectorPort}`, timeoutMs);
 
-  const { sources, tree } = await cdpSessionQuery(conn.wsUrl, {
+  const { sources, tree, network } = await cdpSessionQuery(conn.wsUrl, {
     headers: conn.headers,
     timeoutMs,
+    withNetwork,
+    networkSettleMs,
   });
   const summary = tree ? summarizeCordisTree(tree) : null;
   const payload = {
@@ -242,6 +274,7 @@ export async function fetchInspectorSnapshot({
     bootstrap: conn.bootstrap ? redactIncidentValue(conn.bootstrap) : null,
     sources: redactIncidentValue(sources),
     summary: summary ? redactIncidentValue(summary) : null,
+    ...(network ? { network: redactIncidentValue(network) } : {}),
     ...(full && tree ? { tree: redactIncidentValue(tree) } : {}),
   };
   return payload;
@@ -275,6 +308,7 @@ export function parseCliArgs(argv) {
     json: false,
     strict: false,
     full: false,
+    withNetwork: false,
     help: false,
     inspectorPort: 9230,
     inspectorUrl: '',
@@ -288,6 +322,7 @@ export function parseCliArgs(argv) {
     if (a === '--json') opts.json = true;
     else if (a === '--strict') opts.strict = true;
     else if (a === '--full') opts.full = true;
+    else if (a === '--with-network') opts.withNetwork = true;
     else if (a === '--from-gui-state') opts.fromGuiState = true;
     else if (a === '-h' || a === '--help') opts.help = true;
     else if (a === '--inspector-port' || a === '--inspector-url' || a === '--url' || a === '--out' || a === '--timeout-ms') {
@@ -324,7 +359,7 @@ async function main() {
   }
   if (opts.help) {
     process.stdout.write(
-      'Usage: pnpm probe:inspector -- [--url <dsh-token-url> | --from-gui-state | --inspector-url <url> | --inspector-port <port>] [--json] [--strict] [--full] [--out <file>]\n',
+      'Usage: pnpm probe:inspector -- [--url <dsh-token-url> | --from-gui-state | --inspector-url <url> | --inspector-port <port>] [--json] [--strict] [--full] [--with-network] [--out <file>]\n',
     );
     return;
   }
@@ -339,6 +374,7 @@ async function main() {
     stateFile: fs.existsSync(stateFile) ? stateFile : '',
     timeoutMs: opts.timeoutMs,
     full: opts.full,
+    withNetwork: opts.withNetwork,
   });
   if (opts.out) {
     const outPath = path.resolve(opts.out);

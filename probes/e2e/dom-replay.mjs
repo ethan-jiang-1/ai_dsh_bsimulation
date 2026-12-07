@@ -34,7 +34,7 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'));
 const timeoutMs = Number(flag('--timeout-ms', '60000'));
 const active = flag('--locale', 'zh');
 const dark = process.argv.includes('--dark');
-const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390'];
+const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390', 'anchoredPanels'];
 const hasOnlyFlag = process.argv.includes('--only');
 const onlyView = hasOnlyFlag ? flag('--only', '') : null;
 if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
@@ -238,17 +238,23 @@ async function stopChrome(child) {
  * while capturing real `Runtime.exceptionThrown` page errors per view.
  */
 async function withChromeSession(fn) {
-  const port = await allocatePort();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-chrome-'));
   const stderrChunks = [];
+  let boundPort = 0;
   const child = spawn(chromeBin, [
     '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     `--user-data-dir=${profile}`,
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => stderrChunks.push(chunk));
+  child.stderr.on('data', (chunk) => {
+    stderrChunks.push(chunk);
+    if (!boundPort) {
+      const m = stderrChunks.join('').match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\//i);
+      if (m) boundPort = Number(m[1]);
+    }
+  });
   let spawnError = null;
   child.on('error', (err) => { spawnError = err; });
 
@@ -261,16 +267,18 @@ async function withChromeSession(fn) {
       if (child.exitCode !== null) {
         throw new Error(`Chrome exited early (${child.exitCode}): ${stderrChunks.join('').slice(-400)}`);
       }
-      try {
-        const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-        if (res.ok) {
-          const targets = await res.json();
-          page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl) ?? null;
-        }
-      } catch { /* starting */ }
+      if (boundPort > 0) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${boundPort}/json/list`);
+          if (res.ok) {
+            const targets = await res.json();
+            page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl) ?? null;
+          }
+        } catch { /* starting */ }
+      }
       if (!page) await sleep(50);
     }
-    if (!page) throw new Error(`Chrome CDP did not answer on port ${port}`);
+    if (!page) throw new Error(`Chrome CDP did not answer (stderr: ${stderrChunks.join('').slice(-300)})`);
 
     ws = new WebSocket(page.webSocketDebuggerUrl);
     const pending = new Map();
@@ -302,33 +310,51 @@ async function withChromeSession(fn) {
     await send('Page.enable');
     await send('Runtime.enable');
 
-    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000, afterNavigate = null }) => {
+    const renderView = async ({ htmlFile, pngFile, width, height, waitUntil = null, waitTimeoutMs = 3000, emulateMedia = null, afterNavigate = null }) => {
       viewExceptions = [];
-      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-      const loaded = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`Timed out loading ${path.basename(htmlFile)}`)), Math.min(timeoutMs, 15000));
-        loadWaiters.push(() => { clearTimeout(timer); resolve(); });
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: Boolean(emulateMedia?.features?.some((f) => f.name === 'pointer' && f.value === 'coarse')),
       });
-      await send('Page.navigate', { url: pathToFileURL(htmlFile).href });
-      await loaded;
-      if (waitUntil) {
-        const untilDeadline = Date.now() + waitTimeoutMs;
-        while (Date.now() < untilDeadline) {
-          if (await evaluate(waitUntil)) break;
-          await sleep(20);
+      if (emulateMedia) {
+        await send('Emulation.setEmulatedMedia', emulateMedia);
+        if (emulateMedia.features?.some((f) => f.name === 'pointer' && f.value === 'coarse')) {
+          await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
         }
       }
-      const after = typeof afterNavigate === 'function' ? await afterNavigate({ send, evaluate }) : null;
-      const dom = String(await evaluate('document.documentElement.outerHTML') ?? '');
-      const shot = await send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(pngFile, Buffer.from(shot.data, 'base64'));
-      return {
-        ok: true,
-        dom,
-        after,
-        exceptions: viewExceptions.slice(),
-        stderr: stderrChunks.join('').split('\n').slice(-3).join('\n'),
-      };
+      try {
+        const loaded = new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`Timed out loading ${path.basename(htmlFile)}`)), Math.min(timeoutMs, 15000));
+          loadWaiters.push(() => { clearTimeout(timer); resolve(); });
+        });
+        await send('Page.navigate', { url: pathToFileURL(htmlFile).href });
+        await loaded;
+        if (waitUntil) {
+          const untilDeadline = Date.now() + waitTimeoutMs;
+          while (Date.now() < untilDeadline) {
+            if (await evaluate(waitUntil)) break;
+            await sleep(20);
+          }
+        }
+        const after = typeof afterNavigate === 'function' ? await afterNavigate({ send, evaluate }) : null;
+        const dom = String(await evaluate('document.documentElement.outerHTML') ?? '');
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(pngFile, Buffer.from(shot.data, 'base64'));
+        return {
+          ok: true,
+          dom,
+          after,
+          exceptions: viewExceptions.slice(),
+          stderr: stderrChunks.join('').split('\n').slice(-3).join('\n'),
+        };
+      } finally {
+        if (emulateMedia) {
+          await send('Emulation.setEmulatedMedia', { media: '', features: [] }).catch(() => {});
+          await send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
+        }
+      }
     };
 
     return await fn({ renderView });
@@ -781,6 +807,56 @@ export function evaluatePopoverBounds({ popovers = [], viewportWidth = 390, marg
     if (popover.right > viewportWidth - marginPx + 1) {
       problems.push(`popover "${name}" clips right viewport margin: right=${popover.right} > ${viewportWidth - marginPx}`);
     }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * Pure deterministic visibility evaluator for rendered error/alert banners:
+ * ensures errors never collapse, hide behind zero opacity/visibility, or clip offscreen.
+ */
+export function evaluateErrorVisibility({ alerts = [], viewportWidth = 390, viewportHeight = 820, requireAlert = true } = {}) {
+  const problems = [];
+  if (!Array.isArray(alerts) || alerts.length === 0) {
+    if (requireAlert) problems.push('expected >= 1 visible error/alert banner, got 0');
+    return { ok: problems.length === 0, problems };
+  }
+  for (const a of alerts) {
+    const label = a?.label || 'alert';
+    if (!a || a.display === 'none' || a.visibility === 'hidden' || Number(a.opacity ?? 1) <= 0) {
+      problems.push(`error banner "${label}" hidden via style`);
+      continue;
+    }
+    if ((a.width ?? 0) <= 10 || (a.height ?? 0) <= 10) {
+      problems.push(`error banner "${label}" collapsed (${a.width}x${a.height})`);
+    }
+    if (!String(a.text ?? '').trim()) {
+      problems.push(`error banner "${label}" rendered empty text`);
+    }
+    if (typeof a.left === 'number' && a.left < -1) {
+      problems.push(`error banner "${label}" clips left viewport: left=${a.left}`);
+    }
+    if (typeof a.right === 'number' && a.right > viewportWidth + 1) {
+      problems.push(`error banner "${label}" clips right viewport: right=${a.right} > ${viewportWidth}`);
+    }
+    if (typeof a.top === 'number' && a.top < -1) {
+      problems.push(`error banner "${label}" clips top viewport: top=${a.top}`);
+    }
+    if (typeof a.bottom === 'number' && a.bottom > viewportHeight + 1) {
+      problems.push(`error banner "${label}" clips bottom viewport: bottom=${a.bottom} > ${viewportHeight}`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * Fail if any interactive element (`button`, `a[href]`, `input`, `select`, `textarea`)
+ * is nested inside another interactive control or interactive `<label>` wrapper.
+ */
+export function evaluateInteractiveNesting(violations = []) {
+  const problems = [];
+  for (const v of Array.isArray(violations) ? violations : []) {
+    problems.push(`interactive nesting: <${v.childTag || 'unknown'}> inside <${v.ancestorTag || 'unknown'}> (${v.label || 'control'})`);
   }
   return { ok: problems.length === 0, problems };
 }
@@ -1827,6 +1903,200 @@ html, body { margin: 0; padding: 0; width: 390px; }
   };
 }
 
+/**
+ * Edge-stressed anchoredPanels + error banner + dark/coarse-pointer media query check:
+ * opens left-edge header chip and right-edge doc/settings popovers at 390x820 and
+ * verifies error alert visibility, interactive nesting freedom, and dark+coarse media matching.
+ */
+async function anchoredPanelsStressReplay({ renderView }) {
+  const darkThemeCss = themeCss(true);
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${String(SURFACE_CSS)}${darkThemeCss}
+.edge-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px; box-sizing: border-box; width: 100%; }
+</style></head><body>
+<div class="edge-bar">
+  <div data-slot="conversation.session.header.utilities" id="ap-header"></div>
+  <div data-slot="sidebar.right.tab.document.actions" id="ap-doc-actions"></div>
+</div>
+<div data-slot="conversation.input.left" id="ap-left" style="display:flex;justify-content:flex-end;padding:8px;"></div>
+<div data-slot="main" id="ap-cases"></div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var dictionaries = null;
+  var slots = {};
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_ns, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, cb) { return cb(); },
+      register: function (def, comp) {
+        if (def && (def.id || def.key)) slots[def.id || def.key] = comp;
+        return function () {};
+      },
+    },
+    sessions: { list: { getSnapshot: function () { return { byId: { 's-ap': { sessionId: 's-ap', cwd: '/fixture/ws/runs/case-ap', blank: false, projectionValues: { agentPreset: 'lead', workingDirectory: '/fixture/ws/runs/case-ap' } } } }; } } },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {
+      archiveSession: function () { return Promise.resolve(); },
+      list: {
+        getSnapshot: function () { return { items: [{ workspaceId: 'ws-1', id: 'ws-1', path: '/fixture/ws', title: 'WS' }], phase: 'ready', state: 'idle', error: null }; },
+        subscribe: function () { return function () {}; },
+      },
+    },
+  };
+  var activeSessionObj = { sessionId: 's-ap', cwd: '/fixture/ws/runs/case-ap', blank: false, projectionValues: { agentPreset: 'lead', workingDirectory: '/fixture/ws/runs/case-ap' } };
+  var chatSessionObj = { sessionId: 's-ap-chat', cwd: '/fixture/ws', blank: false, projectionValues: { agentPreset: 'lead' } };
+  var useSessions = function (select) { return select({ byId: { 's-ap': activeSessionObj, 's-ap-chat': chatSessionObj } }); };
+  window.fetch = function (url) {
+    var u = String(url);
+    if (u.indexOf('bizsim/cases') >= 0) {
+      return Promise.resolve({ ok: false, status: 500, json: function () { return Promise.resolve({ error: 'injected anchored outage' }); } });
+    }
+    if (u.indexOf('bizsim/run-settings') >= 0) {
+      return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ settings: { pace: 'auto', evidence: 'auto', output: 'auto', locale: '${active}' } }); } });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: function () {
+        return Promise.resolve({
+          legacy: false,
+          readiness: { state: 'ready', completeness: 'complete', evidence: 'supported', judgments: 'settled', missing: [], errors: [] },
+          run: { id: 'case-ap', path: '/fixture/ws/runs/case-ap', type: 'decision_review', phase: 'reviewed', question: 'Edge stress', schema: 11, iteration: 0 },
+          process: { steps: [{ id: 'basis', state: 'ran' }] },
+          ask: null,
+          errors: [],
+          missing: [],
+        });
+      },
+    });
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  if (slots['bizsim-status']) ReactDOM.createRoot(document.getElementById('ap-header')).render(React.createElement(slots['bizsim-status'], { session: activeSessionObj, sessionId: 's-ap', cwd: '/fixture/ws/runs/case-ap', useSessions: useSessions }));
+  if (slots['bizsim-settings-entry']) ReactDOM.createRoot(document.getElementById('ap-left')).render(React.createElement(slots['bizsim-settings-entry'], { session: chatSessionObj, sessionId: 's-ap-chat', cwd: '/fixture/ws', useSessions: useSessions }));
+  if (slots['dsh-bizsim-cases']) ReactDOM.createRoot(document.getElementById('ap-cases')).render(React.createElement(slots['dsh-bizsim-cases'], {}));
+  function measure(n) {
+    var statusBtn = document.querySelector('.bsim-header-trigger');
+    var paceBtn = document.querySelector('.bsim-pace-toggle');
+    var alertEl = document.querySelector('#ap-cases .bsim-state--error, [role="alert"]');
+    if (!statusBtn || !paceBtn || !alertEl) {
+      if (n < 60) return setTimeout(function () { measure(n + 1); }, 25);
+      document.body.setAttribute('data-anchored-panels', JSON.stringify({
+        error: 'controls or alert missing',
+        statusBtn: Boolean(statusBtn),
+        paceBtn: Boolean(paceBtn),
+        alertEl: Boolean(alertEl),
+        pageErrors: pageErrors,
+      }));
+      return;
+    }
+    statusBtn.click();
+    paceBtn.click();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var popovers = [];
+        var hpop = document.querySelector('.bsim-header-popover');
+        var pmenu = document.querySelector('.bsim-pace-menu');
+        if (hpop) { var r1 = hpop.getBoundingClientRect(); popovers.push({ name: 'header-popover', left: r1.left, right: r1.right, width: r1.width }); }
+        if (pmenu) { var r2 = pmenu.getBoundingClientRect(); popovers.push({ name: 'pace-menu', left: r2.left, right: r2.right, width: r2.width }); }
+        var alerts = Array.from(document.querySelectorAll('.bsim-state--error, [role="alert"]')).map(function (el) {
+          var r = el.getBoundingClientRect();
+          var cs = getComputedStyle(el);
+          return { label: el.className || 'alert', left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, display: cs.display, visibility: cs.visibility, opacity: Number(cs.opacity), text: (el.textContent || '').trim() };
+        });
+        var nesting = [];
+        document.querySelectorAll('button, a[href], input, select, textarea').forEach(function (el) {
+          var parent = el.parentElement && el.parentElement.closest('button, a[href]');
+          if (parent) nesting.push({ childTag: el.tagName.toLowerCase(), ancestorTag: parent.tagName.toLowerCase(), label: (el.textContent || '').trim().slice(0, 40) });
+        });
+        document.body.setAttribute('data-anchored-panels', JSON.stringify({
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          darkMatched: window.matchMedia('(prefers-color-scheme: dark)').matches,
+          coarseMatched: window.matchMedia('(pointer: coarse)').matches,
+          popovers: popovers,
+          alerts: alerts,
+          nesting: nesting,
+          pageErrors: pageErrors,
+        }));
+      });
+    });
+  }
+  setTimeout(function () { measure(0); }, 30);
+})();
+</script></body></html>`;
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-anchored-panels-${active}.html`);
+  const pngFile = out.replace(/\.png$/, `-anchored-panels-${active}.png`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+  const view = await renderView({
+    htmlFile,
+    pngFile,
+    width: 390,
+    height: 820,
+    emulateMedia: {
+      features: [
+        { name: 'prefers-color-scheme', value: 'dark' },
+        { name: 'pointer', value: 'coarse' },
+      ],
+    },
+    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-anchored-panels'))",
+    waitTimeoutMs: 5000,
+    afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-anchored-panels')"),
+  });
+  let m = null;
+  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
+  const popCheck = m ? evaluatePopoverBounds({ popovers: m.popovers, viewportWidth: 390 }) : { ok: false, problems: ['missing metrics'] };
+  const alertCheck = m ? evaluateErrorVisibility({ alerts: m.alerts, viewportWidth: 390, viewportHeight: 820 }) : { ok: false, problems: ['missing metrics'] };
+  const nestCheck = m ? evaluateInteractiveNesting(m.nesting) : { ok: false, problems: ['missing metrics'] };
+  const checks = {
+    exit: view.ok,
+    screenshot: fs.existsSync(pngFile),
+    hasMetrics: Boolean(m && !m.error),
+    darkAndCoarseMedia: Boolean(m && m.darkMatched && m.coarseMatched),
+    popoverBounds: popCheck.ok,
+    errorVisibility: alertCheck.ok,
+    interactiveNestingFree: nestCheck.ok,
+    noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
+  };
+  return {
+    png: pngFile,
+    report: {
+      ok: Object.values(checks).every(Boolean),
+      viewport: '390x820',
+      media: 'dark+coarse',
+      checks,
+      metrics: m,
+      problems: [...popCheck.problems, ...alertCheck.problems, ...nestCheck.problems],
+      exceptions: view.exceptions,
+    },
+  };
+}
+
 async function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
@@ -1870,7 +2140,7 @@ async function run() {
     .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
 
   const want = (viewName) => !onlyView || onlyView === viewName;
-  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix, casesMobileError, docActionsCompact390 } = await withChromeSession(async ({ renderView }) => ({
+  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix, casesMobileError, docActionsCompact390, anchoredPanels } = await withChromeSession(async ({ renderView }) => ({
     docView: want('doc') ? await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 }) : null,
     settings: want('settings') ? await settingsReplay({ css, expected, renderView }) : null,
     studioNarrow: want('studioNarrow') ? await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) : null,
@@ -1878,6 +2148,7 @@ async function run() {
     surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
     casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
     docActionsCompact390: want('docActionsCompact390') ? await docActionsCompact390Replay({ css, renderView }) : null,
+    anchoredPanels: want('anchoredPanels') ? await anchoredPanelsStressReplay({ css, renderView }) : null,
   }));
 
   let checks = null;
@@ -1911,7 +2182,8 @@ async function run() {
       && (!composerNarrow390 || composerNarrow390.report.ok)
       && (!surfaceMatrix || surfaceMatrix.report.ok)
       && (!casesMobileError || casesMobileError.report.ok)
-      && (!docActionsCompact390 || docActionsCompact390.report.ok),
+      && (!docActionsCompact390 || docActionsCompact390.report.ok)
+      && (!anchoredPanels || anchoredPanels.report.ok),
     mode: 'dom-replay',
     ...(onlyView ? { only: onlyView } : {}),
     chromeSpawns: 1,
@@ -1931,13 +2203,14 @@ async function run() {
     ...(surfaceMatrix ? { surfaceMatrix: surfaceMatrix.report } : {}),
     ...(casesMobileError ? { casesMobileError: casesMobileError.report } : {}),
     ...(docActionsCompact390 ? { docActionsCompact390: docActionsCompact390.report } : {}),
+    ...(anchoredPanels ? { anchoredPanels: anchoredPanels.report } : {}),
     leaked,
     exceptions: docView ? docView.exceptions : (surfaceMatrix ? surfaceMatrix.report.exceptions : []),
     stderr: docView ? docView.stderr : '',
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
+    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report, anchoredPanels: anchoredPanels?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }

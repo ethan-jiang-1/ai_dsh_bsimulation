@@ -71,6 +71,7 @@ test('parseCliArgs parses inspector-dump flags and rejects invalid options', () 
   assert.equal(defaults.json, false);
   assert.equal(defaults.strict, false);
   assert.equal(defaults.full, false);
+  assert.equal(defaults.withNetwork, false);
   assert.equal(defaults.inspectorPort, 9230);
 
   const custom = parseCliArgs([
@@ -78,6 +79,7 @@ test('parseCliArgs parses inspector-dump flags and rejects invalid options', () 
     '--json',
     '--strict',
     '--full',
+    '--with-network',
     '--inspector-port',
     '9444',
     '--url',
@@ -88,6 +90,7 @@ test('parseCliArgs parses inspector-dump flags and rejects invalid options', () 
   assert.equal(custom.json, true);
   assert.equal(custom.strict, true);
   assert.equal(custom.full, true);
+  assert.equal(custom.withNetwork, true);
   assert.equal(custom.inspectorPort, 9444);
   assert.equal(custom.url, 'http://127.0.0.1:4123/?token=secret');
   assert.equal(custom.timeoutMs, 7500);
@@ -124,6 +127,20 @@ async function withMockServers({ dshHandler, inspectorOnPort = false }, fn) {
   wss.on('connection', (ws) => {
     ws.on('message', (raw) => {
       const req = JSON.parse(String(raw));
+      if (req.method === 'Network.enable') {
+        ws.send(JSON.stringify({ id: req.id, result: {} }));
+        ws.send(JSON.stringify({
+          method: 'Network.responseReceived',
+          params: {
+            response: { url: 'http://127.0.0.1:4123/bizsim/cases?token=net-secret-tok', status: 400 },
+          },
+        }));
+        return;
+      }
+      if (req.method === 'Network.disable') {
+        ws.send(JSON.stringify({ id: req.id, result: {} }));
+        return;
+      }
       if (req.method === 'DSHInspector.getSources') {
         ws.send(JSON.stringify({ id: req.id, result: { sources } }));
         return;
@@ -223,5 +240,29 @@ test('fetchInspectorSnapshot connects directly to Inspector HTTP /json/list + CD
       fetchInspectorSnapshot({ url: `${baseUrl}/` }),
       /--inspector|not mounted|503/i,
     );
+  });
+});
+
+test('fetchInspectorSnapshot --with-network enables CDP Network domain, counts failures, and redacts query tokens', async () => {
+  await withMockServers({
+    inspectorOnPort: true,
+    dshHandler: (req, res, port) => {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname === '/json/list') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify([{ webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/cordis` }]));
+        return;
+      }
+      res.writeHead(404).end('not found');
+    },
+  }, async ({ baseUrl }) => {
+    const snap = await fetchInspectorSnapshot({ inspectorUrl: baseUrl, withNetwork: true, networkSettleMs: 30 });
+    assert.equal(snap.ok, true);
+    assert.equal(snap.network?.enabled, true);
+    assert.equal(snap.network?.count, 1);
+    assert.equal(snap.network?.failedCount, 1);
+    const dumped = JSON.stringify(snap);
+    assert.doesNotMatch(dumped, /net-secret-tok/);
+    assert.match(dumped, /\[REDACTED\]/);
   });
 });

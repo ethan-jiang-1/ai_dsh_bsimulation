@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PHASES, RUN_TYPES } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { DECISION_TYPES } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
@@ -1036,4 +1040,115 @@ test('briefDocument readonly pending-HITL forwards resolved ask.question on resu
     hitl: { type: 'candidate_disposition', question: 'Should we approve the capped DACH pilot?' },
   }]);
   runtime.dispose();
+});
+
+test('canonical enum exports map completely into both ZH and EN client dictionaries without shadow allowlists', () => {
+  const b = boot();
+  const dict = b.dictionaries();
+  const missing = [];
+  const check = (key) => {
+    if (!String(dict.zh[key] ?? '').trim()) missing.push(`zh:${key}`);
+    if (!String(dict.en[key] ?? '').trim()) missing.push(`en:${key}`);
+  };
+  for (const phase of PHASES) check(`phase.${phase}`);
+  for (const rt of RUN_TYPES) check(`level.${rt.split('_')[0]}`);
+  for (const dt of DECISION_TYPES) {
+    check(`hitl.${dt}`);
+    check(`hitl.question.${dt}`);
+  }
+  const actions = new Set(Object.values(DECISION_OPTIONS).flat());
+  for (const action of actions) {
+    check(`hitl.option.${action}`);
+    check(`hitl.consequence.${action}`);
+  }
+  assert.deepEqual(missing, [], `canonical enums missing localized keys:\n${missing.join('\n')}`);
+});
+
+const AST_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const tsCompiler = createRequire(path.join(AST_REPO_ROOT, 'package.json'))('typescript');
+
+/**
+ * AST detector for hardcoded untranslated multi-word English UI prose literals
+ * inside JSX/createElement children or UI label props outside bilingual dictionaries.
+ */
+export function findHardcodedEnglishUiLiterals(fileLabel, sourceText) {
+  const sf = tsCompiler.createSourceFile(fileLabel, sourceText, tsCompiler.ScriptTarget.Latest, true, tsCompiler.ScriptKind.JS);
+  const findings = [];
+  const UI_LABEL_PROPS = new Set(['title', 'placeholder', 'aria-label', 'label', 'emptyText', 'subtitle', 'description']);
+  const ALLOW_LITERALS = new Set(['BizSim', 'Business Simulation', 'DshButton', 'DshInput', 'What-If', 'Decision Brief']);
+  const isSuspiciousProse = (text) => {
+    const clean = text.trim();
+    if (!clean || clean.length < 4 || ALLOW_LITERALS.has(clean)) return false;
+    if (/^(?:bsim-|dsh-|rgba?\(|#[0-9a-f]+|\d|M\d|https?:|\/|\{|data:|var\()/i.test(clean)) return false;
+    if (/^[-a-z0-9_.:/*]+$/i.test(clean)) return false;
+    // Two or more alphabetic English words separated by whitespace indicates UI prose rather than a CSS token.
+    return /\b[A-Za-z]{2,}\s+[A-Za-z]{2,}\b/.test(clean) && !/[;{}()]/.test(clean);
+  };
+
+  function visit(node) {
+    if (tsCompiler.isCallExpression(node)) {
+      const callee = node.expression.getText(sf);
+      const isEl = callee === 'React.createElement' || callee === 'createElement' || callee === 'h';
+      if (isEl && node.arguments.length >= 2) {
+        const tagArg = node.arguments[0];
+        const tagName = tsCompiler.isStringLiteral(tagArg) ? tagArg.text.toLowerCase() : '';
+        if (tagName === 'style' || tagName === 'script') return;
+        const propsArg = node.arguments[1];
+        if (propsArg && tsCompiler.isObjectLiteralExpression(propsArg)) {
+          for (const prop of propsArg.properties) {
+            if (!tsCompiler.isPropertyAssignment(prop)) continue;
+            const key = tsCompiler.isIdentifier(prop.name) || tsCompiler.isStringLiteral(prop.name) ? prop.name.text : '';
+            if (UI_LABEL_PROPS.has(key) && tsCompiler.isStringLiteral(prop.initializer) && isSuspiciousProse(prop.initializer.text)) {
+              findings.push(`${fileLabel}: prop ${key} holds hardcoded English UI prose ${JSON.stringify(prop.initializer.text)}`);
+            }
+          }
+        }
+        for (let i = 2; i < node.arguments.length; i += 1) {
+          const child = node.arguments[i];
+          if (tsCompiler.isStringLiteral(child) && isSuspiciousProse(child.text)) {
+            findings.push(`${fileLabel}: element child holds hardcoded English UI prose ${JSON.stringify(child.text)}`);
+          }
+        }
+      }
+    }
+    tsCompiler.forEachChild(node, visit);
+  }
+  visit(sf);
+  return findings;
+}
+
+test('AST i18n guard detects zero hardcoded English UI prose outside dictionaries and catches injected literals', () => {
+  const clientDir = path.join(AST_REPO_ROOT, 'packages/bizsim-pack/src/client');
+  const files = [];
+  (function walk(d) {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.mjs')) files.push(full);
+    }
+  })(clientDir);
+
+  const findings = [];
+  for (const file of files.sort()) {
+    const rel = path.relative(clientDir, file).replaceAll('\\', '/');
+    if (rel.startsWith('dictionaries-')) continue;
+    findings.push(...findHardcodedEnglishUiLiterals(rel, fs.readFileSync(file, 'utf8')));
+  }
+  assert.deepEqual(findings, [], `hardcoded English UI literals found outside dictionaries:\n${findings.join('\n')}`);
+
+  const badChild = findHardcodedEnglishUiLiterals('synthetic/view.mjs', `
+    export function View() {
+      return React.createElement('span', null, 'Loading error');
+    }
+  `);
+  assert.equal(badChild.length, 1);
+  assert.match(badChild[0], /Loading error/);
+
+  const badProp = findHardcodedEnglishUiLiterals('synthetic/view.mjs', `
+    export function Input() {
+      return h('input', { placeholder: 'Enter company name' });
+    }
+  `);
+  assert.equal(badProp.length, 1);
+  assert.match(badProp[0], /Enter company name/);
 });

@@ -101,6 +101,8 @@ function waitForToken(child, output, timeoutMs = 60000) {
  * @param options.fixture - absolute path to the committed `session[.vN].jsonl` (optional when `mockLlm` + `promptOverride` are provided).
  * @param options.mountReplay - `false` breaks the replay mount (negative control).
  * @param options.childFiles - optional child-session fixtures for multi-session replay.
+ * @param options.paceMs - optional per-chunk delay in ms forwarded to `dsh-llm-replay` (`>= 0` integer).
+ * @param options.waitForChildren - when `true`, waits briefly for cataloged child sessions to persist terminal events.
  * @param options.overrideFile - optional `ReplayOverrideDoc` / `ReplayEntry[]` sidecar (`hang` / `throw`).
  * @param options.promptOverride - optional prompt text overriding the fixture's inbox task.
  * @param options.onPromptSent - optional async hook invoked right after `session/prompt` returns (e.g. deterministic `hang` cancellation).
@@ -116,6 +118,8 @@ export async function bootAndReplay(
     fixture = null,
     mountReplay = true,
     childFiles = [],
+    paceMs = undefined,
+    waitForChildren = false,
     overrideFile = null,
     promptOverride = null,
     onPromptSent = null,
@@ -200,6 +204,9 @@ export async function bootAndReplay(
     );
     if (overrideFile) {
       rows.push(`        overrideFile: ${overrideFile}`);
+    }
+    if (paceMs !== undefined) {
+      rows.push(`        paceMs: ${paceMs}`);
     }
     if (childFiles.length > 0) {
       rows.push('        childFiles:');
@@ -298,11 +305,43 @@ export async function bootAndReplay(
     const answer = (assistant?.data?.message?.content ?? []).filter((block) => block.type === 'text').map((block) => block.text ?? '').join(' ').trim();
     const turnEnd = events.find((event) => event.type === 'turn/end');
     const logText = events.map((event) => JSON.stringify(event)).join('\n');
+    const catalogIds = [...new Set(
+      events
+        .filter((event) => event.type === 'subagent/catalog' && typeof event.data?.childId === 'string')
+        .map((event) => event.data.childId),
+    )];
+    const childLogs = [];
+    if (catalogIds.length > 0) {
+      const childDeadline = waitForChildren ? Date.now() + 15000 : Date.now();
+      for (const childId of catalogIds) {
+        let childEvents = [];
+        let childLogPath = null;
+        let childDone = false;
+        while (!childDone) {
+          const childDir = findSessionDir(childId, sessionsRoot);
+          childLogPath = childDir ? resolveSessionLog(childDir) : null;
+          if (childLogPath) {
+            try {
+              childEvents = readEvents(childLogPath);
+              childDone = childEvents.some((e) => /turn\/(end|failed|aborted)/.test(String(e.type ?? '')));
+            } catch { /* mid-write */ }
+          }
+          if (childDone || Date.now() >= childDeadline) break;
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        childLogs.push({ childId, logPath: childLogPath, events: childEvents, settled: childDone });
+      }
+      // Refresh parent events in case reactive wakeup settled during child wait.
+      try {
+        events = readEvents(logPath);
+      } catch { /* ignore */ }
+    }
 
     return {
       answer,
       agentPreset: header?.agentPreset,
       catalogText,
+      childLogs,
       cwd: header?.cwd,
       events,
       initialWorkspace,

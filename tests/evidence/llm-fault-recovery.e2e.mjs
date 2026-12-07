@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { startMockLlmServer } from '../../vendor/dsh/packages/test-support/llm-mock-server/lib/index.js';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { diagnoseRun } from '../../packages/bizsim-pack/src/lib/trajectory-diagnose.mjs';
 import { bootAndReplay, captureWorkspaceSnapshot } from '../helpers/snapshot-replay.mjs';
-import { tempDir } from '../helpers/paths.mjs';
+import { BP, tempDir } from '../helpers/paths.mjs';
 
 /**
  * unit-blind-spot: real HTTP/SSE wire faults (partial disconnect, 429 rate
@@ -53,6 +57,18 @@ test('dsh-llm-mock-server (0.2.2): real DSH host + BizSim pack recovers across p
       'persisted session log must record all 4 llm/retry-started events',
     );
     assert.deepEqual(finalWorkspace, result.initialWorkspace, 'fault-recovery smoke turn must leave workspace untouched (Mb = 0)');
+
+    // Fault -> Trajectory round-trip closure: BizSim's own log reader & trajectory diagnostics must capture all 4 retries.
+    const logSummary = summarizeSessionLog(result.logPath);
+    assert.equal(logSummary.counts.retries, 4);
+    assert.equal(logSummary.turnEnded, true);
+    const diagRoot = tempDir('bsim-llm-fault-diag-');
+    const runDir = path.join(diagRoot, 'runs', 'case-fault-diag');
+    initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+    mutateState(runDir, (state) => { state.session_id = result.sessionId; });
+    const diagnosis = diagnoseRun(runDir, { home });
+    assert.equal(diagnosis.totals.retries, 4);
+    assert.equal(diagnosis.sessions[0]?.turnEnded, true);
   } finally {
     await server.close();
   }
@@ -79,6 +95,15 @@ test('dsh-llm-mock-server (0.2.2): non-retryable auth_error fails loud on attemp
     assert.equal(server.requests.length, 1, 'non-retryable auth_error must stop on attempt 1');
     assert.notEqual(result.answer, 'MUST_NOT_REACH');
     assert.notEqual(result.turnEndReason, 'completed', 'auth_error must never finish as completed');
+
+    const logSummary = summarizeSessionLog(result.logPath);
+    assert.equal(logSummary.turnEnded, false, 'summarizeSessionLog must record incomplete/error turn on auth_error');
+    const diagRoot = tempDir('bsim-llm-auth-diag-');
+    const runDir = path.join(diagRoot, 'runs', 'case-auth-diag');
+    initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+    mutateState(runDir, (state) => { state.session_id = result.sessionId; });
+    const diagnosis = diagnoseRun(runDir, { home });
+    assert.ok(diagnosis.totals.aborted >= 1, `diagnoseRun must surface aborted/failed turn on auth_error, got ${JSON.stringify(diagnosis.totals)}`);
   } finally {
     await server.close();
   }

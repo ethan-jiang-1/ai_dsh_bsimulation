@@ -205,6 +205,15 @@ export async function exchangeAuthCookie(tokenUrl, { timeoutMs = 10000 } = {}) {
   return { origin, cookie, fetchJson };
 }
 
+export function parseDevToolsListeningUrl(text) {
+  const match = String(text ?? '').match(/DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\/[^\s]+)/i);
+  if (!match) return null;
+  const port = Number(match[2]);
+  return Number.isInteger(port) && port > 0 && port <= 65535
+    ? { wsUrl: match[1], port }
+    : null;
+}
+
 /**
  * Launch one headless Chrome CDP controller capturing exceptions, console
  * events, `isBootWarning`, SSE warnings, and failed network responses.
@@ -216,7 +225,8 @@ export async function launchHeadlessChrome({
   viewport = { width: 1280, height: 800 },
   timeoutMs = 30000,
 } = {}) {
-  const port = cdpPort || await allocateFreePort();
+  const explicitPort = Number(cdpPort) > 0 ? Number(cdpPort) : 0;
+  const requestedPortArg = explicitPort || 0;
   const tempProfile = !userDataDir;
   const profileDir = userDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-explore-chrome-'));
   fs.mkdirSync(profileDir, { recursive: true });
@@ -227,15 +237,22 @@ export async function launchHeadlessChrome({
     '--no-sandbox',
     '--hide-scrollbars',
     '--disable-crash-reporter',
-    `--remote-debugging-port=${port}`,
+    `--remote-debugging-port=${requestedPortArg}`,
     `--user-data-dir=${profileDir}`,
     'about:blank',
   ], { detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
   child.stderr.setEncoding('utf8');
   let stderrTail = '';
   let spawnError = null;
+  let boundPort = explicitPort;
   child.on('error', (err) => { spawnError = err; });
-  child.stderr.on('data', (chunk) => { stderrTail = `${stderrTail}${chunk}`.slice(-1000); });
+  child.stderr.on('data', (chunk) => {
+    stderrTail = `${stderrTail}${chunk}`.slice(-2000);
+    if (!boundPort) {
+      const parsed = parseDevToolsListeningUrl(stderrTail);
+      if (parsed) boundPort = parsed.port;
+    }
+  });
 
   let ws = null;
   const exceptions = [];
@@ -254,16 +271,18 @@ export async function launchHeadlessChrome({
       if (child.exitCode !== null) {
         throw new Error(`Chrome exited early (${child.exitCode}): ${stderrTail}`);
       }
-      try {
-        const res = await fetch(`http://127.0.0.1:${port}/json/list`);
-        if (res.ok) {
-          const list = await res.json();
-          target = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl) ?? null;
-        }
-      } catch { /* wait for CDP */ }
+      if (boundPort > 0) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${boundPort}/json/list`);
+          if (res.ok) {
+            const list = await res.json();
+            target = list.find((item) => item.type === 'page' && item.webSocketDebuggerUrl) ?? null;
+          }
+        } catch { /* wait for CDP */ }
+      }
       if (!target) await sleep(80);
     }
-    if (!target) throw new Error(`Chrome CDP did not answer on port ${port}`);
+    if (!target) throw new Error(`Chrome CDP did not answer (stderr: ${stderrTail.slice(-300)})`);
 
     ws = new WebSocket(target.webSocketDebuggerUrl);
     ws.on('message', (raw) => {
@@ -292,8 +311,12 @@ export async function launchHeadlessChrome({
       } else if (msg.method === 'Network.responseReceived') {
         const status = msg.params?.response?.status ?? 200;
         const url = msg.params?.response?.url ?? '';
-        if (status >= 500) {
-          failedRequests.push({ status, url: redactIncidentText(url) });
+        if (status >= 400) {
+          failedRequests.push({
+            status,
+            class: status >= 500 ? '5xx' : '4xx',
+            url: redactIncidentText(url),
+          });
         }
       }
     });

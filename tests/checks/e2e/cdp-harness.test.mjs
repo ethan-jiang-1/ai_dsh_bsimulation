@@ -8,6 +8,7 @@ import {
   allocateFreePort,
   buildFourInOneOracle,
   exchangeAuthCookie,
+  parseDevToolsListeningUrl,
   readDiskOracle,
   startIsolatedDsh,
 } from '../../../probes/e2e/cdp-harness.mjs';
@@ -141,4 +142,25 @@ test('buildFourInOneOracle combines DOM, disk, inspector, and diagnostics into p
   assert.ok(fail.problems.some((p) => /header-popover.*clips left/i.test(p)));
   assert.ok(fail.problems.some((p) => /page exception/i.test(p)));
   assert.ok(fail.problems.some((p) => /boot warning/i.test(p)));
+});
+
+test('parseDevToolsListeningUrl parses atomic Chrome --remote-debugging-port=0 stderr output and buildFourInOneOracle surfaces 4xx requests', () => {
+  const parsed = parseDevToolsListeningUrl('\nDevTools listening on ws://127.0.0.1:49321/devtools/browser/abc-123\n');
+  assert.deepEqual(parsed, {
+    wsUrl: 'ws://127.0.0.1:49321/devtools/browser/abc-123',
+    port: 49321,
+  });
+  assert.equal(parseDevToolsListeningUrl('no devtools line yet'), null);
+  assert.equal(parseDevToolsListeningUrl('DevTools listening on ws://127.0.0.1:0/devtools/browser/bad'), null);
+
+  const fourOhFour = buildFourInOneOracle({
+    diagnostics: {
+      exceptions: [],
+      bootWarnings: [],
+      sseWarnings: [],
+      failedRequests: [{ status: 400, class: '4xx', url: 'http://127.0.0.1:4123/bizsim/intake/import' }],
+    },
+  });
+  assert.equal(fourOhFour.ok, false);
+  assert.ok(fourOhFour.problems.some((p) => /HTTP 400:/.test(p)));
 });

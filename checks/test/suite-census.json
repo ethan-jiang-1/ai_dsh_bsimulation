@@ -11,7 +11,7 @@
     },
     "tests/checks/analyze/dev-incident.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 4
     },
     "tests/checks/analyze/escape-rate.test.mjs": {
       "lane": "checks",
@@ -67,11 +67,11 @@
     },
     "tests/checks/e2e/cdp-harness.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 12
     },
     "tests/checks/e2e/dom-replay-geometry.test.mjs": {
       "lane": "checks",
-      "tests": 24
+      "tests": 28
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",
@@ -79,7 +79,7 @@
     },
     "tests/checks/e2e/inspector-dump.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 5
     },
     "tests/checks/e2e/page-fixture.test.mjs": {
       "lane": "checks",
@@ -483,7 +483,7 @@
     },
     "tests/contracts/cockpit-client.spec.mjs": {
       "lane": "spec",
-      "tests": 36
+      "tests": 42
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
@@ -515,7 +515,7 @@
     },
     "tests/contracts/cockpit-surface-parity.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 3
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -555,7 +555,11 @@
     },
     "tests/contracts/dsh-client-contracts.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
+    },
+    "tests/contracts/dsh-host-contracts.spec.mjs": {
+      "lane": "spec",
+      "tests": 6
     },
     "tests/contracts/dsh-loader-composition.spec.mjs": {
       "lane": "spec",
@@ -668,6 +672,10 @@
     "tests/evidence/snapshot-scenarios.e2e.mjs": {
       "lane": "e2e",
       "tests": 3
+    },
+    "tests/evidence/subagent-replay.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 1
     },
     "tests/hitl/egress.spec.mjs": {
       "lane": "spec",
@@ -811,7 +819,7 @@
     },
     "tests/lib/evidence/trajectory-diagnose.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/evidence/trajectory-interrupted.spec.mjs": {
       "lane": "spec",

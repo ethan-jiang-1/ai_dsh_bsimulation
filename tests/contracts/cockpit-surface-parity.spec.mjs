@@ -271,9 +271,10 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
         }
         const liveness = sessionLivenessOf(row, liveSessionSnap, wsSnap);
 
-        const cardText = stripTags(renderToStaticMarkup(React.createElement(CaseCard, {
+        const cardHtml = renderToStaticMarkup(React.createElement(CaseCard, {
           t, row, workspace: workspaceMeta, locale, sessionLiveness: liveness, open: () => {},
-        })));
+        }));
+        const cardText = stripTags(cardHtml);
         const briefEl = p.legacy
           ? React.createElement('div', null, t('brief.legacy'))
           : p.readiness?.state === 'not_ready'
@@ -293,7 +294,7 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
           }))
           : '';
         const processText = stripTags(processHtml);
-        return { row, p, d, studio, liveness, cardText, briefHtml, briefText, studioHtml, studioText, processHtml, processText };
+        return { row, p, d, studio, liveness, cardHtml, cardText, briefHtml, briefText, studioHtml, studioText, processHtml, processText };
       };
 
       // Invariant 1: not_ready and legacy never leak recommendation labels on CaseCard/Brief/Studio
@@ -369,10 +370,138 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
       assert.equal(dead.liveness, 'stale', 'dead session_id must resolve to stale');
       assert.equal(dead.cardText.includes(t('cases.linked')), false, `CaseCard (${locale}) must not label dead session linked`);
       assert.ok(dead.cardText.includes(t('cases.sessionStale')), `CaseCard (${locale}) must label stale session`);
+
+      // Invariant 10: structural a11y parity across all rendered surfaces in both locales
+      for (const slug of ['case-intake-h0', 'case-h1-illegal-opt', 'case-h2-pending', 'case-degraded-errors']) {
+        const s = renderAll(slug);
+        assertAccessibleMarkup(s.cardHtml, `${slug} (${locale}) CaseCard`);
+        assertAccessibleMarkup(s.briefHtml, `${slug} (${locale}) Brief`);
+        assertAccessibleMarkup(s.studioHtml, `${slug} (${locale}) DecisionStudio`);
+        assertAccessibleMarkup(s.processHtml, `${slug} (${locale}) Process`);
+      }
     }
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
   }
+});
+
+/**
+ * Pure structural accessibility oracle over rendered HTML:
+ * - Zero nested interactive controls (<button> inside <button>/<a href>, or <a href> inside <button>)
+ * - Every <button> has an accessible name (text, aria-label, aria-labelledby, or title)
+ * - Every <input> (excluding hidden), <select>, and <textarea> has an associated label or aria-label
+ * - Any present aria-expanded uses strictly "true" or "false"
+ */
+export function assertAccessibleMarkup(html, surfaceLabel = 'surface') {
+  const src = String(html ?? '');
+  const tagRe = /<\/?([a-zA-Z0-9-]+)\b([^>]*)>/g;
+  const buttonStack = [];
+  const anchorStack = [];
+  const labelStack = [];
+  const explicitForIds = new Set(
+    [...src.matchAll(/<label\b[^>]*\bfor\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]),
+  );
+  const attr = (attrs, name) => {
+    const m = String(attrs).match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'));
+    return m ? (m[1] ?? m[2] ?? '') : null;
+  };
+  const VOID_TAGS = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+
+  for (const match of src.matchAll(tagRe)) {
+    const raw = match[0];
+    const tag = match[1].toLowerCase();
+    const attrs = match[2] ?? '';
+    const isClose = raw.startsWith('</');
+    const selfClose = raw.endsWith('/>') || VOID_TAGS.has(tag);
+
+    if (isClose) {
+      if (tag === 'button' && buttonStack.length > 0) {
+        const opened = buttonStack.pop();
+        const innerText = stripTags(src.slice(opened.contentStart, match.index));
+        const hasName = Boolean(
+          innerText
+          || opened.ariaLabel?.trim()
+          || opened.ariaLabelledBy?.trim()
+          || opened.title?.trim(),
+        );
+        assert.ok(hasName, `${surfaceLabel}: <button> missing accessible name (text, aria-label, aria-labelledby, or title): ${src.slice(opened.tagStart, Math.min(src.length, opened.tagStart + 160))}`);
+      } else if (tag === 'a' && anchorStack.length > 0) {
+        anchorStack.pop();
+      } else if (tag === 'label' && labelStack.length > 0) {
+        labelStack.pop();
+      }
+      continue;
+    }
+
+    const ariaExpanded = attr(attrs, 'aria-expanded');
+    if (ariaExpanded !== null) {
+      assert.ok(
+        ariaExpanded === 'true' || ariaExpanded === 'false',
+        `${surfaceLabel}: invalid aria-expanded="${ariaExpanded}" on <${tag}>`,
+      );
+    }
+
+    const isHrefAnchor = tag === 'a' && attr(attrs, 'href') !== null;
+    if (tag === 'button' || isHrefAnchor || tag === 'input' || tag === 'select' || tag === 'textarea') {
+      if (buttonStack.length > 0) {
+        assert.fail(`${surfaceLabel}: nested interactive <${tag}> inside <button>`);
+      }
+      if ((tag === 'button' || isHrefAnchor) && anchorStack.length > 0) {
+        assert.fail(`${surfaceLabel}: nested interactive <${tag}> inside <a href>`);
+      }
+    }
+
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+      const inputType = (attr(attrs, 'type') ?? '').toLowerCase();
+      if (tag === 'input' && inputType === 'hidden') continue;
+      const ariaLabel = attr(attrs, 'aria-label');
+      const ariaLabelledBy = attr(attrs, 'aria-labelledby');
+      const id = attr(attrs, 'id');
+      const labelled = Boolean(
+        ariaLabel?.trim()
+        || ariaLabelledBy?.trim()
+        || (id && explicitForIds.has(id))
+        || labelStack.length > 0,
+      );
+      assert.ok(labelled, `${surfaceLabel}: <${tag}> missing label (aria-label, aria-labelledby, or <label>): ${raw}`);
+    }
+
+    if (!selfClose) {
+      if (tag === 'button') {
+        buttonStack.push({
+          tagStart: match.index,
+          contentStart: match.index + raw.length,
+          ariaLabel: attr(attrs, 'aria-label'),
+          ariaLabelledBy: attr(attrs, 'aria-labelledby'),
+          title: attr(attrs, 'title'),
+        });
+      } else if (isHrefAnchor) {
+        anchorStack.push(match.index);
+      } else if (tag === 'label') {
+        labelStack.push(match.index);
+      }
+    }
+  }
+}
+
+test('assertAccessibleMarkup negative controls catch nested interactive buttons, unlabelled inputs, icon-only nameless buttons, and bad aria-expanded', () => {
+  assert.throws(
+    () => assertAccessibleMarkup('<button type="button">Outer <button type="button">Inner</button></button>', 'neg'),
+    /nested interactive <button> inside <button>/,
+  );
+  assert.throws(
+    () => assertAccessibleMarkup('<input type="text" placeholder="Only placeholder">', 'neg'),
+    /<input> missing label/,
+  );
+  assert.throws(
+    () => assertAccessibleMarkup('<button type="button"><svg></svg></button>', 'neg'),
+    /<button> missing accessible name/,
+  );
+  assert.throws(
+    () => assertAccessibleMarkup('<button type="button" aria-expanded="open">Menu</button>', 'neg'),
+    /invalid aria-expanded="open"/,
+  );
+  assertAccessibleMarkup('<label for="f1">Burn</label><input id="f1" type="number"><button type="button" aria-expanded="false">Save</button>', 'pos');
 });
 
 test('Decision Desk WhatIfLab never nests interactive BasisRefChip buttons inside slider label elements', () => {

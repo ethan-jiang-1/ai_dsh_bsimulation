@@ -22,7 +22,10 @@ export default {
   ],
   test: {
     environment: 'jsdom',
-    include: [path.join(ROOT, 'tests/contracts/dsh-whole-client.vitest.ts')],
+    include: [
+      path.join(ROOT, 'tests/contracts/dsh-whole-client.vitest.ts'),
+      path.join(ROOT, 'tests/contracts/dsh-slot-runtime.vitest.ts'),
+    ],
     testTimeout: 60000,
   },
 };

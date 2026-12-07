@@ -180,3 +180,33 @@ test('AC3: probe is strictly read-only on empty isolated home and does not touch
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('AC4: --with-inspector degrades softly when inspector is absent and attaches redacted snapshot when live', async () => {
+  const { collectDevIncidentSnapshotWithInspector, formatDevIncidentReport } = await import('../../../probes/analyze/dev-incident.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-incident-ac4-'));
+  const home = path.join(tmp, 'harness-home');
+  fs.mkdirSync(home, { recursive: true });
+  try {
+    const down = await collectDevIncidentSnapshotWithInspector({
+      home,
+      stateFile: path.join(tmp, 'missing.state'),
+      guiLog: path.join(tmp, 'missing.log'),
+      withInspector: true,
+      inspectorPort: 1,
+      inspectorTimeoutMs: 500,
+    });
+    assert.equal(down.inspector?.ok, false);
+    assert.match(formatDevIncidentReport(down), /Inspector: unavailable/);
+
+    const cliDown = spawnSync(
+      process.execPath,
+      [PROBE, '--home', home, '--state', path.join(tmp, 'missing.state'), '--gui-log', path.join(tmp, 'missing.log'), '--with-inspector', '--inspector-url', 'http://127.0.0.1:1', '--json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    assert.equal(cliDown.status, 0, cliDown.stderr);
+    const parsed = JSON.parse(cliDown.stdout);
+    assert.equal(parsed.inspector?.ok, false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

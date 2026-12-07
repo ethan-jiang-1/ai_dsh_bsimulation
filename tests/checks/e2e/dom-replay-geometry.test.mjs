@@ -4,6 +4,8 @@ import {
   evaluateComposerGeometry,
   evaluateDockAlignment,
   evaluateDocActionsGeometry,
+  evaluateErrorVisibility,
+  evaluateInteractiveNesting,
   evaluateOcclusionChecks,
   evaluatePopoverBounds,
 } from '../../../probes/e2e/dom-replay.mjs';
@@ -189,4 +191,31 @@ test('evaluatePopoverBounds enforces safe viewport margins and catches left/righ
   });
   assert.equal(clippedRight.ok, false);
   assert.ok(clippedRight.problems.some((p) => /doc-actions-menu.*clips right/i.test(p)), JSON.stringify(clippedRight.problems));
+});
+
+test('evaluateErrorVisibility catches hidden/collapsed/clipped alert banners and passes visible banners', () => {
+  const clean = evaluateErrorVisibility({
+    viewportWidth: 390,
+    viewportHeight: 820,
+    alerts: [{ label: '.bsim-state--error', left: 16, right: 374, top: 80, bottom: 132, width: 358, height: 52, display: 'block', visibility: 'visible', opacity: 1, text: 'Connection failed' }],
+  });
+  assert.equal(clean.ok, true, JSON.stringify(clean.problems));
+
+  const missing = evaluateErrorVisibility({ alerts: [] });
+  assert.equal(missing.ok, false);
+
+  const hidden = evaluateErrorVisibility({
+    viewportWidth: 390,
+    viewportHeight: 820,
+    alerts: [{ label: 'hidden-err', left: 16, right: 200, top: 20, bottom: 50, width: 184, height: 30, display: 'none', visibility: 'visible', opacity: 1, text: 'Invisible' }],
+  });
+  assert.equal(hidden.ok, false);
+  assert.ok(hidden.problems.some((p) => /hidden via style/.test(p)));
+});
+
+test('evaluateInteractiveNesting fails when nested interactive elements exist and passes when empty', () => {
+  assert.equal(evaluateInteractiveNesting([]).ok, true);
+  const nested = evaluateInteractiveNesting([{ childTag: 'button', ancestorTag: 'button', label: 'Chip' }]);
+  assert.equal(nested.ok, false);
+  assert.ok(nested.problems.some((p) => /<button> inside <button>/.test(p)));
 });

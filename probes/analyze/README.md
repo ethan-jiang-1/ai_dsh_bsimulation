@@ -115,12 +115,13 @@ KV-Cache prefix invalidation risks. Always exits 0 unless CLI flags are invalid.
 ## Dev live incident snapshot
 
 ```sh
-pnpm probe:dev-incident -- [--json] [--strict] [--window-min 15]
+pnpm probe:dev-incident -- [--json] [--strict] [--with-inspector] [--with-network] [--window-min 15]
 ```
 
 Read-only (`show` surface). Reuses `tools/dev/lib/dev-instance.mjs` to correlate
 `runtime/gui.state`, live processes (separating `recorded` vs `ghosts`), active
 `$DSH_HOME/sessions/**/session.lock` holders/conflicts, recent sessions, and
-redacted alerts from `runtime/gui.log`, `startup-*.log`, and `bizsim-host.jsonl`.
+redacted alerts from `runtime/gui.log`, `startup-*.log`, and `bizsim-host.jsonl`
+(plus fail-soft `--with-inspector` / `--with-network` snapshots when active).
 Exits `0` by default (`--strict` exits `1` when findings exist; global DSH home or
 invalid flags exit `2`; missing `lsof` reports explicit `degraded: true`).

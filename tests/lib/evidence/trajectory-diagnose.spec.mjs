@@ -419,3 +419,74 @@ test('a recorded Lead turn that searches the host home tree is flagged and an at
   assert.equal(sourceFishing.length, 0, `the pack's own shipped directory must not be source-tree-fishing, got: ${JSON.stringify(sourceFishing)}`);
   assert.ok(!report.smells.some((item) => item.kind === 'host-home-fishing' && /find .*runs -name/.test(item.detail ?? '')), 'a search inside the session workspace must stay clean of host-home fishing');
 });
+
+test('cold descriptorless subagent sessions (both v4 catalog without descriptor and v3 pre-catalog fallback) attribute cleanly with label null', () => {
+  const home = makeTempDir('bizsim-cold-sub-home-');
+  const workspace = makeTempDir('bizsim-cold-sub-ws-');
+  const runV4 = path.join(workspace, 'runs', 'case-cold-v4');
+  const runV3 = path.join(workspace, 'runs', 'case-cold-v3');
+  const leadV4Id = 'session-lead-cold-001';
+  const childV4Id = 'session-child-cold-001';
+  const leadV3Id = 'session-lead-v3-001';
+  const childV3Id = 'session-child-v3-001';
+  const t = (sec) => Date.parse('2026-12-07T08:00:00.000Z') + sec * 1000;
+
+  try {
+    // 1. DSH v4 cataloged child with omitted label & zero subagent/descriptor events
+    fs.mkdirSync(path.join(runV4, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(runV4, 'state.json'), JSON.stringify({
+      ...newState({ runId: 'case-cold-v4', runType: 'quick_review', bpSha256: 'b'.repeat(64) }),
+      phase: 'basis',
+      session_id: leadV4Id,
+    }));
+    writeJsonl(path.join(home, 'sessions', '--cold-v4--', leadV4Id, 'session.v4.jsonl'), [
+      { type: 'session', id: leadV4Id, formatVersion: 4, createdAt: t(0), cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+      { type: 'turn/start', seq: 1, time: t(1), data: { turn: 1 } },
+      { type: 'subagent/catalog', seq: 2, time: t(2), version: 3, data: { childId: childV4Id, mode: 'continuable' } },
+      { type: 'turn/end', seq: 3, time: t(4), data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+    writeJsonl(path.join(home, 'sessions', '--cold-v4--', childV4Id, 'session.v4.jsonl'), [
+      { type: 'session', id: childV4Id, parentSession: leadV4Id, formatVersion: 4, createdAt: t(2), cwd: workspace, agentPreset: 'analyst', origin: 'subagent', delegationDepth: 1 },
+      { type: 'turn/start', seq: 1, time: t(2), data: { turn: 1 } },
+      { type: 'tool/call', seq: 2, time: t(3), data: { turn: 1, step: 1, callId: 'read-1', name: 'read', arguments: JSON.stringify({ file_path: path.join(runV4, 'basis/BASIS.md') }) } },
+      { type: 'tool/result', seq: 3, time: t(4), data: { turn: 1, step: 1, message: { source: { callId: 'read-1' }, isError: false, content: [{ type: 'text', text: 'ok' }] } } },
+      { type: 'turn/end', seq: 4, time: t(5), data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+
+    const repV4 = diagnoseRun(runV4, { home });
+    assert.equal(repV4.sessions.length, 2);
+    const childV4 = repV4.sessions.find((s) => s.sessionId === childV4Id);
+    assert.ok(childV4, 'v4 descriptorless child must be attributed');
+    assert.equal(childV4.role, 'analyst');
+    assert.equal(childV4.label, null);
+    assert.equal(childV4.toolCalls, 1);
+
+    // 2. Pre-catalog v3 fallback without subagent/catalog or subagent/descriptor
+    fs.mkdirSync(path.join(runV3, 'logs'), { recursive: true });
+    fs.writeFileSync(path.join(runV3, 'state.json'), JSON.stringify({
+      ...newState({ runId: 'case-cold-v3', runType: 'quick_review', bpSha256: 'c'.repeat(64) }),
+      phase: 'basis',
+      session_id: leadV3Id,
+    }));
+    writeJsonl(path.join(home, 'sessions', '--cold-v3--', leadV3Id, 'session.v3.jsonl'), [
+      { type: 'session', id: leadV3Id, version: 3, createdAt: t(0), cwd: workspace, agentPreset: 'lead', origin: 'user', delegationDepth: 0 },
+      { type: 'turn/start', seq: 1, time: t(1), data: { turn: 1 } },
+      { type: 'turn/end', seq: 2, time: t(4), data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+    writeJsonl(path.join(home, 'sessions', '--cold-v3--', childV3Id, 'session.v3.jsonl'), [
+      { type: 'session', id: childV3Id, parentSession: leadV3Id, version: 3, createdAt: t(2), cwd: workspace, agentPreset: 'critic', origin: 'subagent', delegationDepth: 1 },
+      { type: 'turn/start', seq: 1, time: t(2), data: { turn: 1 } },
+      { type: 'turn/end', seq: 2, time: t(3), data: { turn: 1, reason: { kind: 'completed' } } },
+    ]);
+
+    const repV3 = diagnoseRun(runV3, { home });
+    assert.equal(repV3.sessions.length, 2);
+    const childV3 = repV3.sessions.find((s) => s.sessionId === childV3Id);
+    assert.ok(childV3, 'legacy v3 descriptorless child must be attributed via fallback');
+    assert.equal(childV3.role, 'critic');
+    assert.equal(childV3.label, null);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});

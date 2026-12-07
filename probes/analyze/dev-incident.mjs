@@ -15,6 +15,7 @@ import {
   canonicalPath,
   inspectHomeLocksAndProcesses,
 } from '../../tools/dev/lib/dev-instance.mjs';
+import { fetchInspectorSnapshot } from '../e2e/inspector-dump.mjs';
 
 const SENSITIVE_KEY_RE = /token|secret|password|passwd|api[-_]?key|authorization|cookie|credential/i;
 const ALERT_LINE_RE = /\b(?:error|warn|warning|fatal|failed|eperm|eacces|eaddrinuse)\b|session\/writer-held|timed out/i;
@@ -316,6 +317,14 @@ export function formatDevIncidentReport(snapshot) {
     lines.push(`  - ${s.bucket}/${s.sessionId} (lock=${s.hasLock}, updated=${s.updatedAt})`);
   }
   lines.push(`Logs (${snapshot.logs.hostJsonl.windowMin}m window): host_errors=${snapshot.logs.hostJsonl.counts.error} host_warns=${snapshot.logs.hostJsonl.counts.warn} gui_alerts=${snapshot.logs.guiLog.alerts.length} startup_alerts=${snapshot.logs.startupLog.alerts.length}`);
+  if (snapshot.inspector) {
+    if (snapshot.inspector.ok) {
+      const h = snapshot.inspector.summary?.host;
+      lines.push(`Inspector (${snapshot.inspector.mode}): ok host=${h?.sourceId ?? 'unknown'} state=${h?.connection?.state ?? 'unknown'} clients=${snapshot.inspector.summary?.clientCount ?? 0}`);
+    } else {
+      lines.push(`Inspector: unavailable (${redactIncidentText(snapshot.inspector.error ?? 'disconnected')})`);
+    }
+  }
   if (snapshot.findings.length === 0) {
     lines.push('Findings: none');
   } else {
@@ -327,21 +336,47 @@ export function formatDevIncidentReport(snapshot) {
   return `${lines.join('\n')}\n`;
 }
 
+export async function collectDevIncidentSnapshotWithInspector(options = {}) {
+  const snapshot = collectDevIncidentSnapshot(options);
+  if (!options.withInspector) return snapshot;
+  const resolvedState = options.stateFile || path.join(options.root ?? repoRoot(), 'runtime/gui.state');
+  let inspector;
+  try {
+    inspector = await fetchInspectorSnapshot({
+      inspectorUrl: options.inspectorUrl ?? '',
+      inspectorPort: options.inspectorPort ?? 9230,
+      url: options.inspectorTargetUrl ?? '',
+      stateFile: fs.existsSync(resolvedState) ? resolvedState : '',
+      timeoutMs: options.inspectorTimeoutMs ?? 3000,
+      withNetwork: Boolean(options.withNetwork),
+    });
+  } catch (err) {
+    inspector = {
+      ok: false,
+      error: redactIncidentText(err?.message ?? String(err)),
+    };
+  }
+  return { ...snapshot, inspector };
+}
+
 function parseCliArgs(argv) {
   const args = argv[0] === '--' ? argv.slice(1) : [...argv];
-  const opts = { json: false, strict: false, help: false, home: '', stateFile: '', guiLog: '', windowMin: 15, tail: 20 };
+  const opts = { json: false, strict: false, withInspector: false, withNetwork: false, help: false, home: '', stateFile: '', guiLog: '', inspectorUrl: '', windowMin: 15, tail: 20 };
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === '--json') opts.json = true;
     else if (a === '--strict') opts.strict = true;
+    else if (a === '--with-inspector') opts.withInspector = true;
+    else if (a === '--with-network') opts.withNetwork = true;
     else if (a === '-h' || a === '--help') opts.help = true;
-    else if (a === '--home' || a === '--state' || a === '--gui-log' || a === '--window-min' || a === '--tail') {
+    else if (a === '--home' || a === '--state' || a === '--gui-log' || a === '--inspector-url' || a === '--window-min' || a === '--tail') {
       const val = args[i + 1];
       if (!val || val.startsWith('-')) throw new Error(`missing value for ${a}`);
       i += 1;
       if (a === '--home') opts.home = val;
       else if (a === '--state') opts.stateFile = val;
       else if (a === '--gui-log') opts.guiLog = val;
+      else if (a === '--inspector-url') opts.inspectorUrl = val;
       else if (a === '--window-min') {
         const n = Number(val);
         if (!Number.isFinite(n) || n <= 0) throw new Error(`invalid --window-min: ${val}`);
@@ -358,13 +393,15 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-function main() {
+async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.help) {
-    process.stdout.write('usage: node probes/analyze/dev-incident.mjs [--json] [--strict] [--home <dir>] [--state <file>] [--gui-log <file>] [--window-min <n>] [--tail <n>]\n');
+    process.stdout.write('usage: node probes/analyze/dev-incident.mjs [--json] [--strict] [--with-inspector] [--with-network] [--inspector-url <url>] [--home <dir>] [--state <file>] [--gui-log <file>] [--window-min <n>] [--tail <n>]\n');
     process.exit(0);
   }
-  const snapshot = collectDevIncidentSnapshot(opts);
+  const snapshot = opts.withInspector
+    ? await collectDevIncidentSnapshotWithInspector(opts)
+    : collectDevIncidentSnapshot(opts);
   if (opts.json) {
     process.stdout.write(`${JSON.stringify(snapshot, null, 2)}\n`);
   } else {
@@ -379,10 +416,8 @@ const isMain = Boolean(
   process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url)),
 );
 if (isMain) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error) => {
     process.stderr.write(`dev-incident: ${error?.message ?? String(error)}\n`);
     process.exit(2);
-  }
+  });
 }
