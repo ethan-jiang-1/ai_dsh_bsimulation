@@ -291,6 +291,7 @@ export var ZH = Object.assign({
       'cases.needsYou': '待你决定',
       'cases.active': '进行中',
       'cases.closed': '已关闭',
+      'cases.unreadableGroup': '无法读取',
       'cases.pending': '待你决定',
       'cases.humanReview': '待人工复核',
       'cases.blocked': '已阻塞',

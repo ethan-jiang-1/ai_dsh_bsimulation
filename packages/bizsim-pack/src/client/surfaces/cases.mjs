@@ -3,8 +3,9 @@
 import { React } from '../react.mjs';
 import { classifyPickerError, createLatestAction, resolvePickerTimeoutMs } from '../async-guard.mjs';
 import { DshButton, DshInput, PRIMITIVES, hasDshPrimitives, isHostPrimitive } from '../dsh-primitives.mjs';
-import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf } from '../cases.mjs';
+import { caseQuestion, groupCases, isClosedCaseRow, joinCases, rowNeedsHuman, sessionLivenessOf, unreadableRowHint } from '../cases.mjs';
 import { RunSetState, projectionState, useDefaultWorkspaceName } from '../helpers.mjs';
+import { isDshDefaultWorkspacePath } from './intake-actions.mjs';
 import { CaseCard, CasesNavIcon } from './case-card.mjs';
 export { CaseCard, CasesNavIcon };
 import { FinalLink, Section, Skeleton, StateBox } from '../primitives.mjs';
@@ -12,41 +13,53 @@ import { normalizePath, useCases, useProjection } from '../store.mjs';
 import { fill, text, tr } from '../style.mjs';
 import { briefDocument, briefNotReady } from './brief.mjs';
 
+function unreadableDetailBody(t, row) {
+  return React.createElement(StateBox, { error: true },
+    React.createElement('div', null, unreadableRowHint(t, row)),
+    row && row.error
+      ? React.createElement('p', { className: 'bsim-note bsim-note--muted', style: { marginTop: 6 } }, String(row.error))
+      : null);
+}
+
 function CaseDetailPane(props) {
   var t = props.t;
   var selected = props.selected;
-  var key = selected ? selected.row.path : null;
+  var rowError = selected && selected.row && selected.row.error ? String(selected.row.error) : '';
+  var key = selected && !rowError ? selected.row.path : null;
   var view = useProjection(key);
   if (!selected) return null;
   var docSessionId = (selected.row && selected.row.sessionId) || props.sessionId || null;
-  var openDetailDocument = typeof props.openDocument === 'function'
-    ? function (sid, rpath, rel) {
-      if (props.openDocument(sid, rpath, rel) !== false) return true;
-      if (typeof props.openWithDoc === 'function') { props.openWithDoc(rel); return true; }
-      return false;
-    }
-    : undefined;
+  var openDetailDocument = typeof props.openWithDoc === 'function'
+    ? function (_sid, _rpath, rel) { props.openWithDoc(rel); return true; }
+    : (typeof props.openDocument === 'function'
+      ? function (sid, rpath, rel) { return props.openDocument(sid, rpath, rel) !== false; }
+      : undefined);
   var p = view.data;
   var state = projectionState(view);
-  var body = view.loading && !p
-    ? React.createElement(Skeleton, null)
-    : state.kind === 'run-set'
-      ? React.createElement(RunSetState, { t: t, workspace: state.workspace, runSet: selected.row.path })
-      : state.kind === 'no-case'
-        ? React.createElement(StateBox, null, React.createElement('div', null, tr(t, 'brief.noCase')), React.createElement('div', null, tr(t, 'brief.noCaseHint')))
-        : !p
-          ? React.createElement(StateBox, { error: true }, tr(t, 'brief.error'))
-          : p.legacy
-            ? React.createElement(StateBox, null,
-              React.createElement('div', null, tr(t, 'brief.legacy')),
-              React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: openDetailDocument, label: tr(t, 'brief.final') }))
-            : p.readiness && p.readiness.state === 'not_ready'
-              ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, readonly: true, openDocument: openDetailDocument })
-              : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, readonly: true, openDocument: openDetailDocument });
+  var body = rowError
+    ? unreadableDetailBody(t, selected.row)
+    : view.loading && !p
+      ? React.createElement(Skeleton, null)
+      : state.kind === 'run-set'
+        ? React.createElement(RunSetState, { t: t, workspace: state.workspace, runSet: selected.row.path })
+        : state.kind === 'no-case'
+          ? React.createElement(StateBox, null, React.createElement('div', null, tr(t, 'brief.noCase')), React.createElement('div', null, tr(t, 'brief.noCaseHint')))
+          : !p
+            ? React.createElement(StateBox, { error: true }, tr(t, 'brief.error'))
+            : p.legacy
+              ? React.createElement(StateBox, null,
+                React.createElement('div', null, tr(t, 'brief.legacy')),
+                React.createElement(FinalLink, { cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, runPath: p.run ? p.run.path : selected.row.path, finalExists: Boolean(p.final && p.final.exists === true), openDocument: openDetailDocument, label: tr(t, 'brief.final') }))
+              : p.readiness && p.readiness.state === 'not_ready'
+                ? briefNotReady({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, readonly: true, openDocument: openDetailDocument })
+                : briefDocument({ t: t, p: p, cwd: selected.row.path, sessionId: docSessionId, preferRunHref: true, readonly: true, openDocument: openDetailDocument });
+  var detailTitle = rowError
+    ? text(selected.row.slug, tr(t, 'cases.unreadable'))
+    : caseQuestion(t, selected.row.question);
   return React.createElement('aside', { className: 'bsim-cases-detail', 'aria-label': selected.row.slug || tr(t, 'brief.title') },
     React.createElement('div', { className: 'bsim-cases-detail-head' },
       React.createElement('div', { style: { minWidth: 0, flex: '1 1 200px', overflowWrap: 'anywhere' } },
-        React.createElement('div', { className: 'bsim-case-question-title', style: { marginBottom: 4 }, title: text(selected.row.slug, '') || undefined }, caseQuestion(t, selected.row.question)),
+        React.createElement('div', { className: 'bsim-case-question-title', style: { marginBottom: 4 }, title: text(selected.row.slug, '') || undefined }, detailTitle),
         props.showWorkspace
           ? React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
             React.createElement('span', { className: 'bsim-case-ws-pill' }, text(selected.workspace.title, selected.workspace.workspaceId)))
@@ -54,19 +67,35 @@ function CaseDetailPane(props) {
       React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
         React.createElement(DshButton, { type: 'button', variant: 'primary', size: 'sm', disabled: Boolean(selected.row.error) || props.busy || props.disableOpen, onClick: props.open }, props.busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')),
         React.createElement(DshButton, { type: 'button', variant: 'ghost', size: 'sm', onClick: props.close }, tr(t, 'cases.closePreview')))),
+    props.openError
+      ? React.createElement('div', { className: 'bsim-state bsim-state--error bsim-cases-detail-error', role: 'alert', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + props.openError)
+      : null,
     body);
 }
 
 function filterItems(items, filter, query) {
   var q = String(query || '').trim().toLowerCase();
   return items.filter(function (item) {
-    if (filter === 'needsYou' && !rowNeedsHuman(item.row)) return false;
-    if (filter === 'active' && (isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
-    if (filter === 'closed' && !isClosedCaseRow(item.row)) return false;
+    var hasRowError = Boolean(item.row && item.row.error);
+    if (filter === 'needsYou' && (hasRowError || !rowNeedsHuman(item.row))) return false;
+    if (filter === 'active' && (hasRowError || isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
+    if (filter === 'closed' && (hasRowError || !isClosedCaseRow(item.row))) return false;
     if (!q) return true;
     var hay = [item.workspace.title, item.workspace.workspaceId, item.row.slug, item.row.question].join(' ').toLowerCase();
     return hay.indexOf(q) >= 0;
   });
+}
+
+function resolveEmptyStatePrimary(t, hasCustomWorkspace, defaultWsName, busy, props) {
+  var action = hasCustomWorkspace
+    ? (typeof props.onNewSimulation === 'function' ? props.onNewSimulation : (typeof props.onUseDefaultWorkspace === 'function' ? props.onUseDefaultWorkspace : null))
+    : (typeof props.onUseDefaultWorkspace === 'function' ? props.onUseDefaultWorkspace : (typeof props.onNewSimulation === 'function' ? props.onNewSimulation : null));
+  var label = busy
+    ? tr(t, 'settings.switchingWorkspace')
+    : (!hasCustomWorkspace && defaultWsName && defaultWsName !== 'default-bsim-workspace'
+      ? fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName })
+      : tr(t, 'cases.startFirst'));
+  return { action: action, label: label };
 }
 
 export function Cases(props) {
@@ -157,7 +186,13 @@ export function Cases(props) {
   var defaultWsState = React.useState({ busy: false, error: null });
   var switchingDefault = defaultWsState[0];
   var setSwitchingDefault = defaultWsState[1];
-  var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === 'function');
+  var hasCustomWorkspace = loaded.items.some(function (w) {
+    return Boolean(w && w.path && !isDshDefaultWorkspacePath(w.path));
+  });
+  var hasAbnormalEmptyRow = Array.isArray(view.rows) && view.rows.some(function (r) {
+    return Boolean(r && (r.error || r.legacyRun));
+  });
+  var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && !hasCustomWorkspace && typeof props.onUseDefaultWorkspace === 'function');
   var pickActionRef = React.useRef(null);
   if (!pickActionRef.current) pickActionRef.current = createLatestAction();
   var mountedRef = React.useRef(true);
@@ -200,19 +235,22 @@ export function Cases(props) {
       });
     },
   }, tr(t, 'cases.newSession'));
-  var headBar = React.createElement('div', { className: 'bsim-cases-head' },
-    React.createElement('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10 } },
-      React.createElement('h1', null, tr(t, 'cases.title')),
-      count ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'cases.found').replace('{n}', String(count))) : null),
-    React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
-      React.createElement(DshButton, {
-        type: 'button',
-        variant: 'ghost',
-        size: 'sm',
-        onClick: retry,
-      }, tr(t, 'cases.refresh')),
-      newAction));
-  var wrapMaster = function (content) {
+  var renderHeadBar = function (showNewAction) {
+    return React.createElement('div', { className: 'bsim-cases-head' },
+      React.createElement('div', { style: { display: 'flex', alignItems: 'baseline', gap: 10 } },
+        React.createElement('h1', null, tr(t, 'cases.title')),
+        count ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'cases.found').replace('{n}', String(count))) : null),
+      React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+        React.createElement(DshButton, {
+          type: 'button',
+          variant: 'ghost',
+          size: 'sm',
+          onClick: retry,
+        }, tr(t, 'cases.refresh')),
+        showNewAction ? newAction : null));
+  };
+  var headBar = renderHeadBar(count > 0);
+  var wrapMaster = function (content, showNewAction) {
     return React.createElement('section', {
       className: 'bsim-cases-page',
       'aria-label': tr(t, 'cases.title'),
@@ -220,21 +258,16 @@ export function Cases(props) {
         if (event && event.key === 'Escape' && !event.defaultPrevented && !hasHostOverlay() && selectedPath) setSelectedPath(null);
       },
     }, React.createElement('div', { className: 'bsim-cases-master' },
-      React.createElement('div', { className: 'bsim-cases-inner' }, headBar, content)));
+      React.createElement('div', { className: 'bsim-cases-inner' }, renderHeadBar(showNewAction !== false), content)));
   };
   if (!props.workspaces) return wrapMaster(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
   if (workspaceError) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)));
-  if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
-  if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)));
+  if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null), false);
+  if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement('div', null, React.createElement(StateBox, { error: true }, tr(t, 'cases.error'), retryButton)), false);
   if (joined.cases.length === 0) {
-    var primaryStart = typeof props.onUseDefaultWorkspace === 'function'
-      ? props.onUseDefaultWorkspace
-      : (typeof props.onNewSimulation === 'function' ? props.onNewSimulation : null);
-    var primaryLabel = switchingDefault.busy
-      ? tr(t, 'settings.switchingWorkspace')
-      : (defaultWsName && defaultWsName !== 'default-bsim-workspace'
-        ? fill(tr(t, 'settings.useDefaultBsimWorkspace'), { name: defaultWsName })
-        : tr(t, 'cases.startFirst'));
+    var emptyPrimary = resolveEmptyStatePrimary(t, hasCustomWorkspace, defaultWsName, switchingDefault.busy, props);
+    var primaryStart = emptyPrimary.action;
+    var primaryLabel = emptyPrimary.label;
     return wrapMaster(React.createElement('div', null,
       React.createElement(StateBox, null, tr(t, 'cases.empty')),
       React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.entryHint')),
@@ -289,7 +322,7 @@ export function Cases(props) {
       switchingDefault.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.switchFailed') + ': ' + switchingDefault.error) : null,
       picking.canceled ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickCanceled')) : null,
       picking.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'cases.pickFailed') + ': ' + picking.error) : null,
-      joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
+      joined.notRun && hasAbnormalEmptyRow ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null), false);
   }
   var hostBound = !!view && view.currentRun !== undefined;
   var boundRun = hostBound ? view.currentRun : currentCwd;
@@ -339,7 +372,8 @@ export function Cases(props) {
       filtered.length === 0 ? React.createElement(StateBox, null, tr(t, 'cases.noMatches')) : null,
       renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),
       renderGroup('active', tr(t, 'cases.active'), groups.active),
-      renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
+      renderGroup('closed', tr(t, 'cases.closed'), groups.closed),
+      renderGroup('unreadable', tr(t, 'cases.unreadableGroup'), groups.unreadable)));
   return React.createElement('section', {
     className: 'bsim-cases-page' + (selectedItem ? ' bsim-cases-page--detail' : ''), 'aria-label': tr(t, 'cases.title'),
     onKeyDown: function (event) { if (event && event.key === 'Escape' && !event.defaultPrevented && !hasHostOverlay() && selectedItem) setSelectedPath(null); },
@@ -352,7 +386,8 @@ export function Cases(props) {
       showWorkspace: showWorkspace,
       sessionId: (selectedItem.row && selectedItem.row.sessionId) || resolvedSessionId || fallbackSessionId || null,
       openDocument: props.openDocument,
-      openWithDoc: function (rel) { openItem(selectedItem, rel); },
+      openWithDoc: typeof props.openCase === 'function' ? function (rel) { openItem(selectedItem, rel); } : undefined,
+      openError: opening.error,
       busy: Boolean(opening.id === selectedItem.row.path),
       disableOpen: anyOpening && opening.id !== selectedItem.row.path,
       open: function () { openItem(selectedItem); },

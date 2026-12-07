@@ -14,9 +14,9 @@ import { RemoteMock, ok, openStream } from '../../vendor/dsh/packages/test-suppo
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { CASES_ID, KIND } from '../../packages/bizsim-pack/src/client/constants.mjs';
 import { setStrictPrimitivesCheck } from '../../packages/bizsim-pack/src/client/dsh-primitives.mjs';
-import { openCockpitTab } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { BizSimHeroMark, openCockpitTab } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 import { resetSettings, saveSettingsDraft, updateSettings } from '../../packages/bizsim-pack/src/client/settings.mjs';
-import { resetStore } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { resetStore, retainDecisionView } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { SessionInputShell } from '../../vendor/dsh/packages/client/ui-conversation/src/client/input/facade.ts';
 import { PartialArguments } from '../../vendor/dsh/packages/util/values/src/partial-json.ts';
 import { ImportFolderEntry, importFolderForSession, resetIntakeState } from '../../packages/bizsim-pack/src/client/surfaces/intake-actions.mjs';
@@ -26,11 +26,15 @@ import { ExpertToolCard, EXPERT_TOOL_NAMES } from '../../packages/bizsim-pack/sr
 import { DecisionView, WhatIfLab } from '../../packages/bizsim-pack/src/client/surfaces/decision-studio.mjs';
 import { briefDocument, decisionDocument } from '../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { Cases } from '../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
+import { CaseDocActions } from '../../packages/bizsim-pack/src/client/surfaces/doc-actions.mjs';
+import { SURFACE_CSS } from '../../packages/bizsim-pack/src/client/shell.mjs';
+import { groupCases } from '../../packages/bizsim-pack/src/client/cases.mjs';
 import { CaseProgressDock, DeliverableTurnCard, SessionHeaderChip, SessionRowHover } from '../../packages/bizsim-pack/src/client/surfaces/ambient.mjs';
 import { CockpitHub } from '../../packages/bizsim-pack/src/client/surfaces/cockpit-hub.mjs';
 import { ZH } from '../../packages/bizsim-pack/src/client/dictionaries-zh.mjs';
 import { EN } from '../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
 import { markViewSession, resumePendingCaseInChat } from '../../packages/bizsim-pack/src/client/surfaces/viewer-lock.mjs';
+import { openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 import * as settingsGeneralLocales from '../../vendor/dsh/packages/client/ui-settings-general/src/client/locales.ts';
 import { SHIPPED_LOCALE_IDS } from '../../vendor/dsh/scripts/shipped-locales.ts';
 
@@ -3722,6 +3726,683 @@ describe('Whole-Client DSH Web + BizSim assembly (TestClient.start + RemoteMock)
       mountEl.remove();
       globalThis.fetch = prevFetch;
       resetSettings();
+      resetStore();
+    }
+  });
+
+  it('openCase archives newly created blank session when enter fails or a newer openCase supersedes it', async () => {
+    resetStore();
+    const prevFetch = globalThis.fetch;
+    try {
+      const archived: string[] = [];
+      let nextCreated = 0;
+      const resolvers: Array<(id: string) => void> = [];
+      const openedSessions: string[] = [];
+      const ctx = {
+        get: (name: string) => (ctx as Record<string, unknown>)[name],
+        sessions: {
+          list: { getSnapshot: () => ({ byId: {}, ids: [] }) },
+          create: () => {
+            const idx = ++nextCreated;
+            if (idx === 1) {
+              return new Promise<string>((resolve) => {
+                resolvers.push(resolve);
+              });
+            }
+            return Promise.resolve(`session-new-${idx}`);
+          },
+        },
+        workspaces: {
+          list: { getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', id: 'ws-1', path: '/ws', sessionIds: [] }] }) },
+          archiveSession: async (id: string) => { archived.push(id); },
+        },
+        uiWorkspace: {
+          openSession: (id: string) => { openedSessions.push(id); },
+        },
+      };
+
+      // Case 1: first openCase is pending sessions.create; second openCase supersedes it before first resolves.
+      let enterShouldFail = false;
+      globalThis.fetch = (async (input: string | URL) => {
+        const url = String(input);
+        if (url.includes('bizsim/session/enter')) {
+          if (enterShouldFail) {
+            return new Response(JSON.stringify({ error: 'enter refused' }), { status: 500, headers: { 'content-type': 'application/json' } });
+          }
+          return new Response(JSON.stringify({ run: '/ws/runs/case-b', retired: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return makeBizSimFetchStub([])(input);
+      }) as typeof fetch;
+
+      const p1 = openCase(ctx, 'ws-1', '/ws/runs/case-a', { view: true, workspacePath: '/ws' });
+      const p2 = openCase(ctx, 'ws-1', '/ws/runs/case-b', { view: true, workspacePath: '/ws' });
+      const res2 = await p2;
+      expect(res2).toBe('session-new-2');
+      resolvers[0]('session-new-1');
+      const res1 = await p1;
+      expect(res1).toEqual({ superseded: true });
+      expect(archived).toContain('session-new-1');
+      expect(openedSessions).toEqual(['session-new-2']);
+
+      // Case 2: openCase creates a session, then POST /bizsim/session/enter fails (HTTP 500) -> newly created session must be archived.
+      enterShouldFail = true;
+      await expect(openCase(ctx, 'ws-1', '/ws/runs/case-c', { view: true, workspacePath: '/ws' })).rejects.toThrow(/enter refused/);
+      expect(archived).toContain('session-new-3');
+    } finally {
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('Cases mobile detail pane surfaces openError visibly at 390px when master is hidden', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('bizsim/cases')) {
+        return new Response(JSON.stringify({
+          currentRun: null,
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-m1',
+              isRun: true,
+              slug: 'case-m1',
+              question: 'Mobile open failure visibility test?',
+              phase: 'reviewed',
+              updatedAt: '2026-12-07T00:00:00Z',
+              ready: 'ready',
+              session: 'unlinked',
+              sessionId: null,
+              pending: null,
+              error: null,
+            }],
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('bizsim/projection')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-m1', path: '/ws/runs/case-m1', phase: 'reviewed', question: 'Mobile open failure visibility test?' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence_reason: 'ok' }, crux: [], against: {}, gaps: [], ask: null },
+          process: { steps: [] },
+          final: { exists: false },
+          legacy: false,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const workspaces = {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', id: 'ws-1', path: '/ws', title: 'Workspace' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      };
+      root.render(React.createElement(Cases, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-mobile',
+        workspaces,
+        openCase: async () => { throw new Error('enter-boom-390'); },
+      }));
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-case')), 3000, 'Cases card renders');
+      mountEl.querySelector<HTMLElement>('.bsim-case')!.click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-cases-detail')), 3000, 'CaseDetailPane opens');
+
+      const detailBtn = mountEl.querySelector<HTMLButtonElement>('.bsim-cases-detail-head button');
+      expect(detailBtn).toBeTruthy();
+      detailBtn!.click();
+
+      await waitForCondition(
+        () => Boolean(mountEl.querySelector('.bsim-cases-detail .bsim-cases-detail-error')),
+        3000,
+        'CaseDetailPane renders .bsim-cases-detail-error when openCase fails',
+      );
+      const detailErr = mountEl.querySelector('.bsim-cases-detail .bsim-cases-detail-error')!;
+      expect(detailErr.getAttribute('role')).toBe('alert');
+      expect(detailErr.textContent ?? '').toContain('enter-boom-390');
+      expect(SURFACE_CSS).toMatch(/@media\s*\(min-width:\s*821px\)\s*\{\s*\.bsim-cases-detail-error\s*\{\s*display:\s*none;/);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('Cases isolates unreadable cases from Active and CaseDetailPane attributes failing artifact without firing HTTP 400 projection', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    const projectionRequests: string[] = [];
+
+    const badStateRow = {
+      path: '/ws/runs/case-bad-state',
+      isRun: true,
+      slug: 'case-bad-state',
+      question: null,
+      phase: null,
+      updatedAt: '2026-12-07T00:00:00Z',
+      ready: null,
+      session: 'unlinked',
+      sessionId: null,
+      pending: null,
+      error: 'state.json: Unexpected token { in JSON',
+    };
+    const badDecisionsRow = {
+      path: '/ws/runs/case-bad-dec',
+      isRun: true,
+      slug: 'case-bad-dec',
+      question: null,
+      phase: null,
+      updatedAt: '2026-12-07T01:00:00Z',
+      ready: null,
+      session: 'unlinked',
+      sessionId: null,
+      pending: null,
+      error: 'decisions/DECISIONS.md: corrupt ledger header',
+    };
+    const goodActiveRow = {
+      path: '/ws/runs/case-good',
+      isRun: true,
+      slug: 'case-good',
+      question: 'Healthy active case question',
+      phase: 'simulated',
+      updatedAt: '2026-12-07T02:00:00Z',
+      ready: 'not_ready',
+      session: 'unlinked',
+      sessionId: null,
+      pending: null,
+      error: null,
+    };
+
+    const grouped = groupCases([
+      { workspace: { workspaceId: 'w1', title: 'WS', path: '/ws' }, row: badStateRow },
+      { workspace: { workspaceId: 'w1', title: 'WS', path: '/ws' }, row: goodActiveRow },
+    ], '');
+    expect(grouped.active.map((x: { row: { slug: string } }) => x.row.slug)).toEqual(['case-good']);
+    expect((grouped as { unreadable?: Array<{ row: { slug: string } }> }).unreadable?.map((x) => x.row.slug)).toEqual(['case-bad-state']);
+
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('bizsim/cases')) {
+        return new Response(JSON.stringify({
+          currentRun: null,
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [badStateRow, badDecisionsRow, goodActiveRow],
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('bizsim/projection')) {
+        projectionRequests.push(url);
+        return new Response(JSON.stringify({ error: 'corrupt', code: 'error' }), { status: 400, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const workspaces = {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'WS' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      };
+      root.render(React.createElement(Cases, { t, locale: 'zh', sessionId: 'sess-unread', workspaces }));
+      await waitForCondition(() => mountEl.querySelectorAll('.bsim-case').length === 3, 3000, 'all 3 cases render');
+
+      const sectionHeadings = Array.from(mountEl.querySelectorAll('.bsim-section-title')).map((el) => el.textContent ?? '');
+      expect(sectionHeadings).toContain(ZH['cases.unreadableGroup']);
+
+      // Filter Active must exclude unreadable rows.
+      const activePill = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('.bsim-filter-pill'))
+        .find((b) => (b.textContent ?? '') === ZH['cases.filterActive']);
+      activePill!.click();
+      await waitForCondition(() => mountEl.querySelectorAll('.bsim-case').length === 1, 2000, 'Active filter hides unreadable rows');
+      expect(mountEl.querySelector('.bsim-case')?.textContent ?? '').toContain('Healthy active case question');
+
+      // Back to All and select bad DECISIONS.md row: zero projection GET 400 requests, preview attributes DECISIONS.md!
+      const allPill = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('.bsim-filter-pill'))
+        .find((b) => (b.textContent ?? '') === ZH['cases.filterAll']);
+      allPill!.click();
+      await waitForCondition(() => mountEl.querySelectorAll('.bsim-case').length === 3, 2000, 'All restores 3 rows');
+
+      const decCard = Array.from(mountEl.querySelectorAll<HTMLElement>('.bsim-case'))
+        .find((el) => (el.textContent ?? '').includes('decisions/DECISIONS.md'));
+      expect(decCard).toBeTruthy();
+      decCard!.click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-cases-detail')), 2000, 'Detail pane opens for unreadable DECISIONS row');
+      await new Promise((r) => setTimeout(r, 40));
+
+      expect(projectionRequests).toEqual([]);
+      const detailText = mountEl.querySelector('.bsim-cases-detail')?.textContent ?? '';
+      expect(detailText).toContain(ZH['cases.unreadableDecisionsHint']);
+      expect(detailText).not.toContain(ZH['cases.pendingQuestion']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('Cases empty state shows single primary CTA honoring registered custom workspace and hides workspace-not-a-case jargon', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('bizsim/cases')) {
+        return new Response(JSON.stringify({
+          currentRun: null,
+          cases: [{
+            path: '/custom/project-empty',
+            isWorkspace: false,
+            runs: [],
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('bizsim/workspace')) {
+        return new Response(JSON.stringify({ defaultWorkspaceName: 'default-bsim-workspace' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      let newSimCalls = 0;
+      let defaultWsCalls = 0;
+      const workspaces = {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'ws-custom', id: 'ws-custom', path: '/custom/project-empty', title: 'CustomEmptyProject' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      };
+      root.render(React.createElement(Cases, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-empty-custom',
+        workspaces,
+        onNewSimulation: async () => { newSimCalls += 1; },
+        onUseDefaultWorkspace: async () => { defaultWsCalls += 1; },
+      }));
+
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['cases.startFirst']), 3000, 'Cases empty state renders startFirst');
+      // Only 1 primary button in the empty state (no competing headBar newAction).
+      const buttons = Array.from(mountEl.querySelectorAll<HTMLButtonElement>('button'));
+      const startFirstButtons = buttons.filter((b) => (b.textContent ?? '').includes(ZH['cases.startFirst']));
+      const newSessionButtons = buttons.filter((b) => (b.textContent ?? '').includes(ZH['cases.newSession']));
+      expect(startFirstButtons).toHaveLength(1);
+      expect(newSessionButtons).toHaveLength(0);
+      expect(mountEl.textContent ?? '').not.toContain(ZH['cases.notRun']);
+
+      startFirstButtons[0].click();
+      await waitForCondition(() => newSimCalls === 1, 2000, 'empty state CTA invokes onNewSimulation for custom workspace');
+      expect(defaultWsCalls).toBe(0);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('CaseDetailPane document links route via openWithDoc without calling unmounted sidebarRight.openResource', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('bizsim/cases')) {
+        return new Response(JSON.stringify({
+          currentRun: null,
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [{
+              path: '/ws/runs/case-doc-nav',
+              isRun: true,
+              slug: 'case-doc-nav',
+              question: 'Navigate doc from Cases detail preview cleanly?',
+              phase: 'reviewed',
+              updatedAt: '2026-12-07T00:00:00Z',
+              ready: 'ready',
+              session: 'linked',
+              sessionId: 'sess-linked-nav',
+              pending: null,
+              error: null,
+            }],
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url.includes('bizsim/projection')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-doc-nav', path: '/ws/runs/case-doc-nav', phase: 'reviewed', question: 'Navigate doc from Cases detail preview cleanly?' },
+          readiness: { state: 'ready' },
+          brief: { call: { recommendation: 'go', confidence_reason: 'ok' }, crux: [], against: {}, gaps: [], ask: null },
+          process: { steps: [{ id: 'basis', state: 'ran' }] },
+          final: { exists: true, path: 'deliverables/FINAL.md' },
+          legacy: false,
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const openDocCalls: unknown[] = [];
+      const openCaseCalls: unknown[] = [];
+      const workspaces = {
+        list: {
+          getSnapshot: () => ({ items: [{ workspaceId: 'w1', id: 'w1', path: '/ws', title: 'WS' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      };
+      root.render(React.createElement(Cases, {
+        t,
+        locale: 'zh',
+        sessionId: 'sess-cases',
+        workspaces,
+        openDocument: (sid: unknown, rpath: unknown, rel: unknown) => {
+          openDocCalls.push({ sid, rpath, rel });
+          return true;
+        },
+        openCase: async (wsId: unknown, rpath: unknown, opts: unknown) => {
+          openCaseCalls.push({ wsId, rpath, opts });
+          return 'sess-linked-nav';
+        },
+      }));
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-case')), 3000, 'Cases card renders');
+      mountEl.querySelector<HTMLElement>('.bsim-case')!.click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-cases-detail a.bsim-link')), 3000, 'FINAL link renders in CaseDetailPane');
+
+      const finalLink = mountEl.querySelector<HTMLAnchorElement>('.bsim-cases-detail a.bsim-link');
+      expect(finalLink).toBeTruthy();
+      finalLink!.click();
+      await waitForCondition(() => openCaseCalls.length === 1, 2000, 'CaseDetailPane routes FINAL click via openCase/openWithDoc');
+      expect(openDocCalls).toEqual([]);
+      expect((openCaseCalls[0] as { opts?: { openDoc?: string } }).opts?.openDoc).toBe('deliverables/FINAL.md');
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetStore();
+    }
+  });
+
+  it('CaseDocActions compact status feedback floats without widening nowrap header and clamps menu inside narrow viewport', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    const prevClip = navigator.clipboard;
+    const prevInnerWidth = window.innerWidth;
+    globalThis.fetch = (async (input: string | URL) => {
+      if (String(input).includes('bizsim/final')) {
+        return new Response('# Executive One-Pager', { status: 200, headers: { 'content-type': 'text/plain' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => {} },
+    });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const styleEl = document.createElement('style');
+      styleEl.textContent = SURFACE_CSS;
+      mountEl.appendChild(styleEl);
+
+      const host = document.createElement('div');
+      mountEl.appendChild(host);
+      root.render(React.createElement(CaseDocActions, {
+        t,
+        absolutePath: '/ws/runs/case-doc-compact/deliverables/FINAL.md',
+        sidebarRight: { openTab: () => {} },
+      }));
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-doc-actions-trigger')), 2000, 'Compact CaseDocActions mounts at 390px');
+      const bar = mountEl.querySelector<HTMLElement>('.bsim-doc-actions-bar')!;
+      bar.getBoundingClientRect = () => ({ left: 320, right: 386, top: 8, bottom: 30, width: 66, height: 22, x: 320, y: 8, toJSON: () => ({}) });
+
+      const trigger = mountEl.querySelector<HTMLButtonElement>('.bsim-doc-actions-trigger')!;
+      trigger.click();
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-doc-actions-menu')), 2000, 'Compact menu opens');
+      const menu = mountEl.querySelector<HTMLElement>('.bsim-doc-actions-menu')!;
+      expect(menu.style.right).toBe('4px');
+      menu.getBoundingClientRect = () => ({ left: 230, right: 382, top: 34, bottom: 110, width: 152, height: 76, x: 230, y: 34, toJSON: () => ({}) });
+
+      const copyBtn = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => (b.textContent ?? '').includes(ZH['docActions.copyFinalTitle']));
+      expect(copyBtn).toBeTruthy();
+      copyBtn!.click();
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-doc-actions-status')), 2000, 'role=status feedback renders');
+      const statusEl = mountEl.querySelector<HTMLElement>('.bsim-doc-actions-status')!;
+      expect(statusEl.getAttribute('role')).toBe('status');
+      expect(statusEl.textContent ?? '').toBe(ZH['docActions.copied']);
+      expect(statusEl.style.right).toBe('4px');
+      // Floating CSS guarantees status does not expand nowrap flex bar width.
+      expect(SURFACE_CSS).toContain('.bsim-doc-actions-bar--compact .bsim-doc-actions-status { position: absolute;');
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: prevClip });
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevInnerWidth });
+      resetStore();
+    }
+  });
+
+  it('SettingsTab reverts abandoned empty custom draft on unmount and restores cross-tab sync', async () => {
+    resetStore();
+    resetSettings();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    let loadCount = 0;
+    const ws = '/ws-settings-unmount';
+    globalThis.fetch = (async (input: string | URL) => {
+      if (String(input).includes('bizsim/run-settings')) {
+        loadCount += 1;
+        return new Response(JSON.stringify({
+          settings: { pace: 'fast', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'zh' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      const useSessions = (sel: (s: unknown) => unknown) =>
+        sel({ byId: { 's-set-1': { id: 's-set-1', cwd: ws, blank: false } } });
+
+      // Keep SettingsEntry mounted on the same workspace (like DSH chat toolbar does while user
+      // switches Brief <-> SettingsTab in right sidebar), so listeners stay > 0 across SettingsTab unmount.
+      function Harness({ showTab }: { showTab: boolean }) {
+        return React.createElement('div', null,
+          React.createElement(SettingsEntry, {
+            t,
+            sessionId: 's-set-1',
+            session: { id: 's-set-1', cwd: ws, blank: false },
+            useSessions,
+            locale: () => 'zh',
+            open: () => {},
+          }),
+          showTab ? React.createElement(SettingsTab, {
+            t,
+            sessionId: 's-set-1',
+            useSessions,
+            locale: () => 'zh',
+            embedded: true,
+          }) : null,
+        );
+      }
+
+      root.render(React.createElement(Harness, { showTab: true }));
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('[data-field="pace"][data-value="custom"]')), 3000, 'SettingsTab renders pace options');
+      mountEl.querySelector<HTMLButtonElement>('[data-field="pace"][data-value="custom"]')!.click();
+      await waitForCondition(() => (mountEl.textContent ?? '').includes(ZH['settings.customRequired']), 2000, 'custom validation hint appears while mounted');
+
+      // Unmount SettingsTab WITHOUT blurring custom input while SettingsEntry keeps workspace cache alive.
+      root.render(React.createElement(Harness, { showTab: false }));
+      await new Promise((r) => setTimeout(r, 20));
+
+      // Cross-tab focus refresh must NOT be permanently blocked by abandoned custom draft.
+      const beforeFocusLoads = loadCount;
+      window.dispatchEvent(new Event('focus'));
+      await waitForCondition(() => loadCount > beforeFocusLoads, 1500, 'cross-tab focus sync fires after empty custom draft revert');
+
+      // Remount SettingsTab: persisted 'fast' must be restored with zero sticky custom error!
+      root.render(React.createElement(Harness, { showTab: true }));
+      await waitForCondition(() => Boolean(mountEl.querySelector('[data-field="pace"][data-value="fast"]')), 3000, 'SettingsTab remounts');
+      expect(mountEl.querySelector('[data-field="pace"][data-value="fast"]')?.getAttribute('aria-checked')).toBe('true');
+      expect(mountEl.textContent ?? '').not.toContain(ZH['settings.customRequired']);
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
+      resetSettings();
+      resetStore();
+    }
+  });
+
+  it('Readonly historical viewer hides new-simulation hero subtitle and uses device-neutral readonlyHint copy', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+
+    // 1. Both ZH and EN readonlyHint must be device-neutral (no hardcoded right-side spatial direction).
+    expect(ZH['ambient.readonlyHint']).not.toContain('右侧');
+    expect(EN['ambient.readonlyHint'].toLowerCase()).not.toContain('on the right');
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      // Normal blank Lead session keeps hero.subtitle.
+      const sessionsSnap = {
+        byId: {
+          's-lead-hero': { id: 's-lead-hero', cwd: '/ws', blank: true, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'lead' } },
+          's-view-hero': { id: 's-view-hero', cwd: '/ws', blank: true, retainedBy: { mainView: 0 }, projectionValues: { agentPreset: 'lead', workingDirectory: '/ws/runs/case-1' } },
+        },
+      };
+      const sessionsList = { getSnapshot: () => sessionsSnap, subscribe: () => () => {} };
+
+      root.render(React.createElement(BizSimHeroMark, {
+        t,
+        size: 34,
+        trackPreset: true,
+        sessionId: 's-lead-hero',
+        sessions: { list: sessionsList },
+      }));
+      // Simulate blank Lead active state? Even with explicit preset: 'lead', non-view keeps subtitle, view hides it:
+      root.render(React.createElement(BizSimHeroMark, {
+        t,
+        size: 34,
+        preset: 'lead',
+        sessionId: 's-lead-hero',
+        sessions: { list: sessionsList },
+      }));
+      await waitForCondition(() => Boolean(mountEl.querySelector('.bsim-hero-brand-headline, .bsim-hero-brand-title-group')), 2000, 'Lead hero renders');
+      expect(mountEl.querySelector('.bsim-hero-brand-subtitle')?.textContent ?? '').toContain(ZH['hero.subtitle']);
+
+      // Mark session as readonly historical viewer -> hero.subtitle hides immediately!
+      markViewSession('s-view-hero', true);
+      root.render(React.createElement(BizSimHeroMark, {
+        t,
+        size: 34,
+        preset: 'lead',
+        sessionId: 's-view-hero',
+        sessions: { list: sessionsList },
+      }));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(mountEl.querySelector('.bsim-hero-brand-subtitle')).toBeNull();
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      resetStore();
+    }
+  });
+
+  it('retainDecisionView scopes Decision view suppression per session so CaseProgressDock stays visible in other sessions', async () => {
+    resetStore();
+    createClient(React, realPrimitives);
+    const t = (key: string) => (ZH as Record<string, string>)[key] ?? key;
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('bizsim/projection')) {
+        return new Response(JSON.stringify({
+          run: { id: 'case-scope', path: '/ws/runs/case-scope', phase: 'reviewed', question: 'Scoped dock test?' },
+          readiness: { state: 'ready' },
+          process: { steps: [{ id: 'basis', state: 'ran' }] },
+          brief: { call: { recommendation: 'go', confidence_reason: 'ok' } },
+          errors: [],
+          missing: [],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return makeBizSimFetchStub([])(input);
+    }) as typeof fetch;
+
+    const mountEl = document.createElement('div');
+    document.body.appendChild(mountEl);
+    const root = ReactDOMClient.createRoot(mountEl);
+    try {
+      // Session A opens DecisionView (retained per sessionId 's-A').
+      const releaseA = retainDecisionView('s-A');
+
+      // Session B mounts CaseProgressDock in chat: must NOT be suppressed by Session A's DecisionView!
+      root.render(React.createElement('div', null,
+        React.createElement('div', { 'data-dock-b': '' }, React.createElement(CaseProgressDock, {
+          t,
+          sessionId: 's-B',
+          session: { id: 's-B', cwd: '/ws/runs/case-scope', blank: false },
+        })),
+        React.createElement('div', { 'data-dock-a': '' }, React.createElement(CaseProgressDock, {
+          t,
+          sessionId: 's-A',
+          session: { id: 's-A', cwd: '/ws/runs/case-scope', blank: false },
+        })),
+      ));
+
+      await waitForCondition(() => Boolean(mountEl.querySelector('[data-dock-b] .bsim-dock')), 3000, 'Session B CaseProgressDock renders while Session A DecisionView is active');
+      expect(mountEl.querySelector('[data-dock-a] .bsim-dock')).toBeNull();
+
+      releaseA();
+      await waitForCondition(() => Boolean(mountEl.querySelector('[data-dock-a] .bsim-dock')), 2000, 'Session A CaseProgressDock returns when Session A DecisionView releases');
+    } finally {
+      root.unmount();
+      mountEl.remove();
+      globalThis.fetch = prevFetch;
       resetStore();
     }
   });

@@ -1,0 +1,11 @@
+schema: bizsim
+created: 2026-12-07
+skip_specs: true
+x-conforms-to:
+  - "cockpit/ui::Case session binding, viewer retirement, and new-case entry stay isolated"
+  - "cockpit/projection::Single host projection store stays read-only and race-safe"
+  - "cockpit/ui::Cases hub lists, groups, previews, and opens cases read-only"
+  - "cockpit/ui::Client uses DSH native primitives, brand identity, and accessible responsive layout"
+  - "cockpit/ui::Unified right-sidebar tab is read-only, discoverable, and session-local"
+  - "cockpit/ui::Ambient conversation slots stay read-only, reactive, and silent on non-BizSim sessions"
+x-schema-rev: 4

@@ -8,6 +8,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { installSessionLink } from '../../../packages/bizsim-pack/src/host/session-link.mjs';
+import { enterSession } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 const EVENTS = [
@@ -342,4 +343,58 @@ test('installSessionLink tolerates failing workingDirectory/logger and detaches 
   });
   dispose();
   assert.equal(disposed, 2);
+});
+
+test('view-mode enterSession never links unlinked state.json or logs session.link.pending, and startup blank session/created skips spurious session.link.refused', async () => {
+  // 1. Unlinked case opened in view mode: neither without log (pending) nor with log (hijack)
+  // may write state.json or log session.link.* warnings.
+  const { workspace, run, home } = project();
+  assert.equal(readState(run).session_id ?? null, null);
+  let effectiveDir = workspace;
+  const viewerId = 'session-view-only-1';
+  const agent = { session: { id: viewerId, header: { id: viewerId, cwd: workspace } } };
+  const handlers = new Map();
+  const warnings = [];
+  const ctx = {
+    on: (event, handler) => handlers.set(event, handler),
+    logger: { warn: (text) => warnings.push(text) },
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === viewerId ? agent : null) };
+      if (name === 'workingDirectory') {
+        return {
+          get: () => effectiveDir,
+          set: async (_agent, target) => {
+            effectiveDir = target;
+            await handlers.get('session/event')?.(agent.session, { type: 'working-directory/change', data: { cwd: target } });
+            return target;
+          },
+        };
+      }
+      return undefined;
+    },
+  };
+  installSessionLink(ctx);
+
+  await withHome(home, async () => {
+    const res = await enterSession(ctx, { sessionId: viewerId, run, mode: 'view' });
+    assert.equal(res.error, undefined);
+    assert.equal(res.run, run);
+    assert.equal(readState(run).session_id ?? null, null, 'view-mode open without log must not link');
+    assert.equal(warnings.length, 0, `view-mode open must not log session.link.pending: ${JSON.stringify(warnings)}`);
+
+    // Flush valid viewer log + trigger a subsequent event: state.json must remain unlinked!
+    writeSessionLog(home, viewerId, workspace, run);
+    await handlers.get('session/event')(agent.session, { type: 'working-directory/change', data: { cwd: run } });
+    assert.equal(readState(run).session_id ?? null, null, 'flushed viewer log + working-directory/change must not hijack unlinked case');
+    assert.equal(warnings.length, 0, `view-mode session must never log session.link.*: ${JSON.stringify(warnings)}`);
+  });
+
+  // 2. Startup blank session/created in a workspace with 1 existing owned run must NOT log spurious session.link.refused.
+  mutateState(run, (state) => { state.session_id = 'session-real-owner-1'; });
+  effectiveDir = workspace;
+  const blankStartupSession = { header: { id: 'session-blank-startup-1', cwd: workspace } };
+  withHome(home, () => {
+    handlers.get('session/created')(blankStartupSession);
+  });
+  assert.equal(warnings.length, 0, `startup blank session/created must not log spurious session.link.refused: ${JSON.stringify(warnings)}`);
 });

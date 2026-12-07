@@ -250,6 +250,7 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
       if (owner === id) continue;
       try {
         await registry.archiveSession(id);
+        clearHostViewSession(ctx, id);
         retired.push(id);
       } catch {
         // Best-effort: a failed archive must not make the read-only view fail.
@@ -265,10 +266,52 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
   return retired;
 }
 
+/** @type {WeakMap<object, Set<string>>} */
+const hostViewSessionsByCtx = new WeakMap();
+const fallbackViewSessions = new Set();
+
+function viewSessionSetFor(ctx) {
+  if (ctx && typeof ctx === 'object') {
+    let set = hostViewSessionsByCtx.get(ctx);
+    if (!set) {
+      set = new Set();
+      hostViewSessionsByCtx.set(ctx, set);
+    }
+    return set;
+  }
+  return fallbackViewSessions;
+}
+
+/** Record a session as a read-only viewer in host memory so session-link never claims ownership. */
+export function markHostViewSession(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return;
+  viewSessionSetFor(ctx).add(sessionId);
+}
+
+/** Clear read-only viewer status once a session binds, resets, or retires. */
+export function clearHostViewSession(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return;
+  if (ctx && typeof ctx === 'object') {
+    hostViewSessionsByCtx.get(ctx)?.delete(sessionId);
+    return;
+  }
+  fallbackViewSessions.delete(sessionId);
+}
+
+/** True when the host opened this session in read-only view mode on the given Context. */
+export function isHostViewSession(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return false;
+  if (ctx && typeof ctx === 'object') return hostViewSessionsByCtx.get(ctx)?.has(sessionId) ?? false;
+  return fallbackViewSessions.has(sessionId);
+}
+
 function findPersistedBinding(observed, workspace) {
   const events = Array.isArray(observed?.events) ? observed.events : [];
   const change = events.findLast((event) => event?.type === 'working-directory/change');
-  const raw = change?.data?.cwd ?? observed?.projectionValues?.workingDirectory ?? null;
+  const raw = change?.data?.cwd
+    ?? observed?.projections?.values?.workingDirectory
+    ?? observed?.projectionValues?.workingDirectory
+    ?? null;
   const target = canonicalOrNull(raw);
   if (!target || target === canonicalOrNull(workspace)) return null;
   return path.resolve(String(raw));
@@ -356,6 +399,7 @@ async function retireWorkspaceMode(ctx, requestedWorkspace, candidates, activeSe
 }
 
 async function resetSessionWorkspace(ctx, sessionId, requestedWorkspace) {
+  clearHostViewSession(ctx, sessionId);
   const agent = hostService(ctx, 'agents')?.get?.(sessionId) ?? null;
   const rawWs = agent?.session?.header?.cwd ?? (typeof requestedWorkspace === 'string' && requestedWorkspace.trim() !== '' ? requestedWorkspace.trim() : null);
   const workspace = canonicalOrNull(rawWs);
@@ -417,10 +461,14 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
   if (check.error) return { error: check.error };
   const service = ctx?.get?.('workingDirectory');
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' };
+  const wasView = isHostViewSession(ctx, sessionId);
+  if (mode === 'view') markHostViewSession(ctx, sessionId);
+  else clearHostViewSession(ctx, sessionId);
   let bound;
   try {
     bound = await service.set(agent, run);
   } catch (error) {
+    if (mode === 'view' && !wasView) clearHostViewSession(ctx, sessionId);
     return { error: `could not bind ${run}: ${error?.message ?? error}` };
   }
   let retired = [];

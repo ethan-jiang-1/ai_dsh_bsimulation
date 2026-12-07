@@ -80,6 +80,7 @@ export var STUDIO_CSS = [
   '.bsim-doc-actions-menu { position: absolute; top: 100%; right: 0; left: auto; margin-top: 4px; z-index: 20; min-width: 148px; max-width: calc(100vw - 16px); display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }',
   '.bsim-doc-actions-menu--start { left: 0; right: auto; }',
   '.bsim-doc-actions-menu button { width: 100%; justify-content: flex-start; text-align: left; }',
+  '.bsim-doc-actions-bar--compact .bsim-doc-actions-status { position: absolute; top: calc(100% + 4px); right: 0; left: auto; z-index: 21; margin: 0; padding: 3px 8px; white-space: nowrap; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); pointer-events: none; }',
   '@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',
   '@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }',
   '@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }',

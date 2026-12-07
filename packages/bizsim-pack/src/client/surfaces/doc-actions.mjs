@@ -111,6 +111,49 @@ function isCompactHeaderViewport(headerEl) {
   return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0 && window.innerWidth <= 480;
 }
 
+function horizontalClipBounds(barEl) {
+  var vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+  var minLeft = vw > 0 ? 8 : -Infinity;
+  var maxRight = vw > 0 ? vw - 8 : Infinity;
+  var cur = barEl && barEl.parentElement ? barEl.parentElement : null;
+  while (cur) {
+    var style = typeof getComputedStyle === 'function' ? getComputedStyle(cur) : (cur.style || null);
+    var disp = style && style.display;
+    var ox = style && (style.overflowX || style.overflow);
+    if (disp !== 'contents' && (ox === 'hidden' || ox === 'clip' || ox === 'auto' || ox === 'scroll') && typeof cur.getBoundingClientRect === 'function') {
+      var cr = cur.getBoundingClientRect();
+      if (cr && cr.width >= 180) {
+        if (cr.left + 8 > minLeft) minLeft = cr.left + 8;
+        if (cr.right - 8 < maxRight) maxRight = cr.right - 8;
+      }
+    }
+    cur = cur.parentElement || null;
+  }
+  return minLeft <= maxRight
+    ? { minLeft: minLeft, maxRight: maxRight }
+    : { minLeft: vw > 0 ? 8 : 0, maxRight: vw > 0 ? vw - 8 : 390 };
+}
+
+function computeCompactRightOffset(barEl, floatingEl, fallbackWidth) {
+  if (!barEl || typeof barEl.getBoundingClientRect !== 'function') return 0;
+  var rect = barEl.getBoundingClientRect();
+  if (!rect) return 0;
+  var measuredWidth = floatingEl && typeof floatingEl.getBoundingClientRect === 'function'
+    ? floatingEl.getBoundingClientRect().width
+    : 0;
+  var width = measuredWidth > 0 ? measuredWidth : fallbackWidth;
+  var bounds = horizontalClipBounds(barEl);
+  if (!Number.isFinite(bounds.maxRight) || !Number.isFinite(bounds.minLeft)) return 0;
+  var offset = 0;
+  var leftEdge = rect.right - width;
+  if (rect.right > bounds.maxRight) {
+    offset = rect.right - bounds.maxRight;
+  } else if (leftEdge < bounds.minLeft) {
+    offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right));
+  }
+  return Math.round(offset);
+}
+
 export function CaseDocActions(props) {
   var t = props.t || function (k) { return k; };
   var statusState = React.useState({ runRoot: null, status: 'idle' });
@@ -126,8 +169,15 @@ export function CaseDocActions(props) {
   var alignStartState = typeof React.useState === 'function' ? React.useState(false) : [false, function () {}];
   var alignMenuStart = alignStartState[0];
   var setAlignMenuStart = alignStartState[1];
+  var menuRightState = typeof React.useState === 'function' ? React.useState(0) : [0, function () {}];
+  var menuRightOffset = menuRightState[0];
+  var setMenuRightOffset = menuRightState[1];
+  var statusRightState = typeof React.useState === 'function' ? React.useState(0) : [0, function () {}];
+  var statusRightOffset = statusRightState[0];
+  var setStatusRightOffset = statusRightState[1];
   var barRef = typeof React.useRef === 'function' ? React.useRef(null) : { current: null };
   var triggerRef = typeof React.useRef === 'function' ? React.useRef(null) : { current: null };
+  var statusTimerRef = typeof React.useRef === 'function' ? React.useRef(null) : { current: null };
   var matched = matchCaseDocPath(props && props.absolutePath);
   if (typeof usePopoverDismiss === 'function') {
     usePopoverDismiss(openMenu, function () { setOpenMenu(false); }, barRef, triggerRef);
@@ -141,10 +191,42 @@ export function CaseDocActions(props) {
     var menuWidth = (menuEl && typeof menuEl.getBoundingClientRect === 'function' ? menuEl.getBoundingClientRect().width : 0) || 210;
     return rect.right - menuWidth < 8 && rect.left + menuWidth <= vw - 8;
   };
+  var runRoot = matched ? matched.runRoot : null;
+  var copyStatus = runRoot && statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : 'idle';
+  var updateCompactClamp = function () {
+    if (!barRef.current || typeof barRef.current.querySelector !== 'function') return;
+    if (openMenu) {
+      var menuEl = barRef.current.querySelector('.bsim-doc-actions-menu');
+      setAlignMenuStart(shouldAlignMenuStart());
+      setMenuRightOffset(computeCompactRightOffset(barRef.current, menuEl, 160));
+    }
+    if (copyStatus !== 'idle') {
+      var statusEl = barRef.current.querySelector('.bsim-doc-actions-status');
+      setStatusRightOffset(computeCompactRightOffset(barRef.current, statusEl, 84));
+    }
+  };
   if (typeof React.useEffect === 'function') {
     React.useEffect(function () {
-      if (openMenu) setAlignMenuStart(shouldAlignMenuStart());
-    }, [openMenu]);
+      return function () {
+        if (statusTimerRef.current) {
+          clearTimeout(statusTimerRef.current);
+          statusTimerRef.current = null;
+        }
+      };
+    }, []);
+  }
+  if (typeof React.useEffect === 'function') {
+    React.useEffect(function () {
+      if (!openMenu && copyStatus === 'idle') return undefined;
+      updateCompactClamp();
+      if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+      window.addEventListener('resize', updateCompactClamp);
+      return function () {
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('resize', updateCompactClamp);
+        }
+      };
+    }, [openMenu, copyStatus, compact]);
   }
   if (typeof React.useEffect === 'function') {
     React.useEffect(function () {
@@ -171,22 +253,39 @@ export function CaseDocActions(props) {
     }, []);
   }
   if (!matched) return null;
-  var runRoot = matched.runRoot;
-  var copyStatus = statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : 'idle';
+
+  var setTimedStatus = function (nextStatus) {
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+    setStatusState({ runRoot: runRoot, status: nextStatus });
+    if (nextStatus !== 'idle' && typeof setTimeout === 'function') {
+      statusTimerRef.current = setTimeout(function () {
+        statusTimerRef.current = null;
+        setStatusState(function (prev) {
+          return prev && prev.runRoot === runRoot ? { runRoot: runRoot, status: 'idle' } : prev;
+        });
+      }, 3500);
+      if (statusTimerRef.current && typeof statusTimerRef.current.unref === 'function') {
+        statusTimerRef.current.unref();
+      }
+    }
+  };
 
   var copyOnePager = function () {
     readFinalOnePager(runRoot)
       .then(function (res) {
         if (!res || res.status === 'failed') {
-          setStatusState({ runRoot: runRoot, status: 'failed' });
+          setTimedStatus('failed');
           return;
         }
         if (res.status !== 'ok' || !res.text) {
-          setStatusState({ runRoot: runRoot, status: 'empty' });
+          setTimedStatus('empty');
           return;
         }
         return Promise.resolve(dshWriteClipboard(res.text)).then(function (ok) {
-          setStatusState({ runRoot: runRoot, status: ok ? 'copied' : 'failed' });
+          setTimedStatus(ok ? 'copied' : 'failed');
         });
       });
   };
@@ -236,10 +335,17 @@ export function CaseDocActions(props) {
       },
     }, tr(t, 'docActions.menu')),
     copyStatus !== 'idle'
-      ? React.createElement('span', { className: 'bsim-note bsim-doc-actions-status', role: 'status', style: { margin: 0 } }, tr(t, copyLabelKey))
+      ? React.createElement('span', {
+        className: 'bsim-note bsim-doc-actions-status',
+        role: 'status',
+        style: statusRightOffset ? { margin: 0, right: statusRightOffset + 'px', left: 'auto' } : { margin: 0 },
+      }, tr(t, copyLabelKey))
       : null,
     openMenu
-      ? React.createElement(DshMenuSurface, { className: 'bsim-doc-actions-menu' + (alignMenuStart ? ' bsim-doc-actions-menu--start' : '') },
+      ? React.createElement(DshMenuSurface, {
+        className: 'bsim-doc-actions-menu' + (alignMenuStart ? ' bsim-doc-actions-menu--start' : ''),
+        style: !alignMenuStart && menuRightOffset ? { right: menuRightOffset + 'px', left: 'auto' } : undefined,
+      },
         canBackToBrief
           ? React.createElement(DshButton, {
             key: 'menu-brief',

@@ -291,6 +291,7 @@ export var EN = Object.assign({
       'cases.needsYou': 'Needs you',
       'cases.active': 'In progress',
       'cases.closed': 'Closed',
+      'cases.unreadableGroup': 'Unreadable',
       'cases.pending': 'Needs you',
       'cases.humanReview': 'Needs human review',
       'cases.blocked': 'Blocked',

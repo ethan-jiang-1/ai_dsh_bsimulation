@@ -76,14 +76,20 @@ export function WhatIfLab(props) {
     })),
     React.createElement('div', { className: 'bsim-slider-grid' }, drivers.map(function (d) {
       var current = d.id in overrides ? overrides[d.id] : d.base;
-      return React.createElement('label', { key: d.id, className: 'bsim-slider-item' },
+      var sliderId = 'bsim-whatif-' + String(d.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      return React.createElement('div', { key: d.id, className: 'bsim-slider-item' },
         React.createElement('div', { className: 'bsim-slider-head' },
-          React.createElement('span', null, d.label + ' ', React.createElement(BasisRefChip, {
-            t: t, refId: d.id, basisMap: props.basisMap, sourceMap: props.sourceMap,
-            sessionId: props.sessionId, runPath: props.runPath, openDocument: props.openDocument,
-          })),
+          React.createElement('span', { className: 'bsim-slider-label-wrap' },
+            React.createElement('label', { htmlFor: sliderId }, d.label),
+            ' ',
+            React.createElement(BasisRefChip, {
+              t: t, refId: d.id, basisMap: props.basisMap, sourceMap: props.sourceMap,
+              sessionId: props.sessionId, runPath: props.runPath, openDocument: props.openDocument,
+            })),
           React.createElement('strong', null, String(current) + (d.unit ? ' ' + d.unit : ''))),
         React.createElement('input', {
+          id: sliderId,
+          'aria-label': d.label,
           type: 'range',
           'data-driver': d.id,
           min: String(d.min),
@@ -324,7 +330,7 @@ export function DecisionView(props) {
       return state && state.byId ? state.byId[props.sessionId] : undefined;
     })
     : undefined;
-  React.useEffect(function () { return props.embedded ? undefined : retainDecisionView(); }, [props.embedded]);
+  React.useEffect(function () { return props.embedded ? undefined : retainDecisionView(props.sessionId); }, [props.embedded, props.sessionId]);
   var p = view.data;
   var vm = deriveCaseViewModel({
     view: view,

@@ -98,7 +98,11 @@ import { resetSettings } from './settings.mjs';
       ctx.effect(function () {
         return ctx.slots.inject('conversation.hero.brand.mark', function () {
           return ctx.slots.register({ name: 'conversation.hero.brand.mark', priority: -1 }, function (props) {
-            return React.createElement(BizSimHeroMark, Object.assign({}, props, { t: t, trackPreset: true }));
+            return React.createElement(BizSimHeroMark, Object.assign({}, props, {
+              t: t,
+              trackPreset: true,
+              sessions: ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined),
+            }));
           });
         });
       }, 'bizsim: hero brand mark');

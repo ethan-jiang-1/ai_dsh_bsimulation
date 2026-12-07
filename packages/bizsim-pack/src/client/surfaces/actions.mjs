@@ -135,12 +135,20 @@ export function openCase(ctx, workspaceId, runPath, options) {
       var request = resolvedWorkspaceId
         ? { workspaceId: resolvedWorkspaceId, agentPreset: 'lead' }
         : { cwd: workspacePath, agentPreset: 'lead' };
+      var createdSessionId = null;
+      var archiveAbandonedSession = function (sid) {
+        if (!sid) return Promise.resolve();
+        return syncRetiredSessions(workspaces, [sid]);
+      };
       return Promise.resolve()
         .then(function () {
           return sessions.create(request);
         })
         .then(function (sessionId) {
-          if (myGen !== openGeneration) return null;
+          createdSessionId = sessionId;
+          if (myGen !== openGeneration) {
+            return archiveAbandonedSession(sessionId).then(function () { return null; });
+          }
           // Point the session at its run before opening, so the host resolves
           // the projection from the working directory rather than guessing
           // among runs. A case owned by another session opens in view mode:
@@ -154,7 +162,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
           }
           return postSessionEnter(body).then(function (response) {
             if (!response.ok) {
-              return readHttpError(response);
+              return archiveAbandonedSession(sessionId).then(function () {
+                return readHttpError(response);
+              });
             }
             if (mode === 'view') {
               markViewSession(sessionId, true);
@@ -167,10 +177,20 @@ export function openCase(ctx, workspaceId, runPath, options) {
             return response.json().then(function (body) {
               return syncRetiredSessions(workspaces, body && body.retired).then(function () { return sessionId; });
             }, function () { return sessionId; });
+          }, function (error) {
+            return archiveAbandonedSession(sessionId).then(function () {
+              throw error;
+            });
           });
         })
         .then(function (sessionId) {
-          if (!sessionId || myGen !== openGeneration) return { superseded: true };
+          if (!sessionId || myGen !== openGeneration) {
+            if (createdSessionId && sessionId === createdSessionId && myGen !== openGeneration) {
+              markViewSession(createdSessionId, false);
+              return archiveAbandonedSession(createdSessionId).then(function () { return { superseded: true }; });
+            }
+            return { superseded: true };
+          }
           return activateCaseSession(ctx, sessionId, runPath, options);
         });
     }

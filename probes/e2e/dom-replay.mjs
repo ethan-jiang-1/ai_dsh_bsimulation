@@ -34,7 +34,7 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'));
 const timeoutMs = Number(flag('--timeout-ms', '60000'));
 const active = flag('--locale', 'zh');
 const dark = process.argv.includes('--dark');
-const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix'];
+const VALID_VIEWS = ['doc', 'settings', 'studioNarrow', 'composerNarrow390', 'surfaceMatrix', 'casesMobileError', 'docActionsCompact390'];
 const hasOnlyFlag = process.argv.includes('--only');
 const onlyView = hasOnlyFlag ? flag('--only', '') : null;
 if (hasOnlyFlag && (!onlyView || !VALID_VIEWS.includes(onlyView) || onlyView.startsWith('--'))) {
@@ -1474,6 +1474,359 @@ body { margin: 0; padding: 0; font-family: system-ui, sans-serif; background: va
   };
 }
 
+async function casesMobileErrorReplay({ css, renderView }) {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
+html, body, #root { margin: 0; padding: 0; height: 100%; width: 100%; }
+</style></head><body><div id="root"></div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var dictionaries = null;
+  var casesComp = null;
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_ns, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, cb) { return cb(); },
+      register: function (def, comp) {
+        if (def && def.name === 'main' && def.key === 'dsh-bizsim-cases') casesComp = comp;
+        return function () {};
+      },
+    },
+    sessions: {
+      create: function () { return Promise.resolve('s-m-new'); },
+      list: { getSnapshot: function () { return { byId: {} }; } },
+    },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {
+      archiveSession: function () { return Promise.resolve(); },
+      list: {
+        getSnapshot: function () { return { items: [{ workspaceId: 'ws-1', id: 'ws-1', path: '/fixture/ws', title: 'Workspace' }], phase: 'ready', state: 'idle', error: null }; },
+        subscribe: function () { return function () {}; },
+      },
+    },
+  };
+  window.fetch = function (url) {
+    var u = String(url);
+    if (u.indexOf('bizsim/session/enter') >= 0) {
+      return Promise.resolve({
+        ok: false,
+        status: 500,
+        json: function () { return Promise.resolve({ error: 'enter-boom-390' }); },
+      });
+    }
+    if (u.indexOf('bizsim/cases') >= 0) {
+      return Promise.resolve({
+        ok: true, status: 200,
+        json: function () {
+          return Promise.resolve({
+            currentRun: null,
+            cases: [{ path: '/fixture/ws', isWorkspace: true, runs: [{ path: '/fixture/ws/runs/case-m-390', isRun: true, slug: 'case-m-390', question: 'Mobile detail error visibility at 390px?', phase: 'reviewed', updatedAt: '2026-12-07T00:00:00Z', ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null }] }],
+          });
+        },
+      });
+    }
+    if (u.indexOf('bizsim/projection') >= 0) {
+      return Promise.resolve({
+        ok: true, status: 200,
+        json: function () {
+          return Promise.resolve({
+            run: { id: 'case-m-390', path: '/fixture/ws/runs/case-m-390', phase: 'reviewed', question: 'Mobile detail error visibility at 390px?' },
+            readiness: { state: 'ready' },
+            brief: { call: { recommendation: 'go', confidence_reason: 'ok' }, crux: [], against: {}, gaps: [], ask: null },
+            process: { steps: [] },
+            final: { exists: false },
+            legacy: false,
+          });
+        },
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  var t = function (key, fallback) {
+    var table = dictionaries && dictionaries.${active} || {};
+    return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+  };
+  window.__triggerOpenFail = function () {
+    return new Promise(function () {});
+  };
+  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(casesComp, {
+    t: t,
+    locale: '${active}',
+    workspaces: ctx.workspaces,
+    openCase: function () { return Promise.reject(new Error('enter-boom-390')); },
+  }));
+  function stepSelect(n) {
+    var card = document.querySelector('.bsim-case');
+    if (!card) {
+      if (n < 60) return setTimeout(function () { stepSelect(n + 1); }, 25);
+      document.body.setAttribute('data-cases-mobile-390', JSON.stringify({ error: 'no case card', pageErrors: pageErrors }));
+      return;
+    }
+    card.click();
+    stepOpen(0);
+  }
+  function stepOpen(n) {
+    var openBtn = document.querySelector('.bsim-cases-detail-head button');
+    if (!openBtn) {
+      if (n < 60) return setTimeout(function () { stepOpen(n + 1); }, 25);
+      document.body.setAttribute('data-cases-mobile-390', JSON.stringify({ error: 'no detail button', pageErrors: pageErrors }));
+      return;
+    }
+    openBtn.click();
+    stepMeasure(0);
+  }
+  function stepMeasure(n) {
+    var errEl = document.querySelector('.bsim-cases-detail .bsim-cases-detail-error');
+    if (!errEl) {
+      if (n < 60) return setTimeout(function () { stepMeasure(n + 1); }, 25);
+      document.body.setAttribute('data-cases-mobile-390', JSON.stringify({
+        error: 'missing .bsim-cases-detail-error',
+        masterHidden: getComputedStyle(document.querySelector('.bsim-cases-master')).display === 'none',
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        pageErrors: pageErrors,
+      }));
+      return;
+    }
+    requestAnimationFrame(function () {
+      var r = errEl.getBoundingClientRect();
+      var masterEl = document.querySelector('.bsim-cases-master');
+      var headBtns = Array.from(document.querySelectorAll('.bsim-cases-detail-head button'));
+      var closeBtn = headBtns[headBtns.length - 1] || null;
+      var cr = closeBtn ? closeBtn.getBoundingClientRect() : null;
+      var hit = cr ? document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2) : null;
+      document.body.setAttribute('data-cases-mobile-390', JSON.stringify({
+        viewportWidth: window.innerWidth,
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        masterHidden: masterEl ? getComputedStyle(masterEl).display === 'none' : false,
+        detailError: { text: (errEl.textContent || '').trim(), width: r.width, height: r.height, left: r.left, right: r.right, bottom: r.bottom },
+        closeBtnHit: Boolean(closeBtn && hit && (hit === closeBtn || closeBtn.contains(hit))),
+        pageErrors: pageErrors,
+      }));
+    });
+  }
+  setTimeout(function () { stepSelect(0); }, 30);
+})();
+</script></body></html>`;
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-cases-mobile-390-${active}.html`);
+  const pngFile = out.replace(/\.png$/, `-cases-mobile-390-${active}.png`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+  const view = await renderView({
+    htmlFile,
+    pngFile,
+    width: 390,
+    height: 820,
+    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-cases-mobile-390'))",
+    waitTimeoutMs: 5000,
+    afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-cases-mobile-390')"),
+  });
+  let m = null;
+  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
+  const de = m?.detailError;
+  const checks = {
+    exit: view.ok,
+    screenshot: fs.existsSync(pngFile),
+    hasMetrics: Boolean(m && !m.error),
+    zeroDocOverflow: Boolean(m && !m.docOverflow),
+    masterHidden: Boolean(m && m.masterHidden),
+    detailErrorVisible: Boolean(de && de.width > 20 && de.height > 15 && de.left >= -1 && de.right <= 391 && de.text.includes('enter-boom-390')),
+    closeBtnHit: Boolean(m && m.closeBtnHit),
+    noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
+  };
+  return {
+    png: pngFile,
+    report: {
+      ok: Object.values(checks).every(Boolean),
+      viewport: '390x820',
+      checks,
+      metrics: m,
+      exceptions: view.exceptions,
+    },
+  };
+}
+
+async function docActionsCompact390Replay({ css, renderView }) {
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}
+html, body { margin: 0; padding: 0; width: 390px; }
+.dsh-preview-frame { width: 390px; height: 320px; overflow: hidden; box-sizing: border-box; background: var(--dsw-alias-bg-base); }
+.dsh-preview-frame-header { display: flex; align-items: center; gap: 4px; width: 390px; height: 38px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); }
+.dsh-preview-path { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+</style></head><body>
+<div class="dsh-preview-frame">
+<div class="dsh-preview-frame-header">
+  <span class="dsh-preview-path">/fixture/workspaces/acme-series-a/project/runs/case-long-title-preview-390/deliverables/FINAL.md</span>
+  <div data-slot="sidebar.right.tab.document.actions" id="slot-doc-actions-390" style="display:contents"></div>
+  <button type="button" style="flex-shrink:0;">⋯</button>
+</div>
+</div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var pageErrors = [];
+  window.addEventListener('error', function (e) { pageErrors.push(String(e && e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { pageErrors.push(String(e && e.reason || e)); });
+  var dictionaries = null;
+  var docActionsComp = null;
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: function () { return Promise.resolve(); } },
+  });
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_ns, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, cb) { return cb(); },
+      register: function (def, comp) {
+        if (def && def.id === 'bizsim-doc-actions') docActionsComp = comp;
+        return function () {};
+      },
+    },
+    sessions: { list: { getSnapshot: function () { return { byId: {} }; } } },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {},
+  };
+  window.fetch = function (url) {
+    if (String(url).indexOf('bizsim/final') >= 0) {
+      return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve('# Executive One-Pager'); } });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  ReactDOM.createRoot(document.getElementById('slot-doc-actions-390')).render(React.createElement(docActionsComp, {
+    absolutePath: '/fixture/ws/runs/case-390/deliverables/FINAL.md',
+  }));
+  function openAndMeasure(n) {
+    var trigger = document.querySelector('.bsim-doc-actions-trigger');
+    if (!trigger) {
+      if (n < 60) return setTimeout(function () { openAndMeasure(n + 1); }, 25);
+      document.body.setAttribute('data-doc-compact-390', JSON.stringify({ error: 'trigger missing', pageErrors: pageErrors }));
+      return;
+    }
+    trigger.click();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        var menu = document.querySelector('.bsim-doc-actions-menu');
+        var mr = menu ? menu.getBoundingClientRect() : null;
+        var items = menu ? Array.from(menu.querySelectorAll('button')) : [];
+        var copyBtn = items[items.length - 1] || null;
+        var cr = copyBtn ? copyBtn.getBoundingClientRect() : null;
+        var menuHitEl = cr ? document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2) : null;
+        var menuItemHit = Boolean(copyBtn && menuHitEl && (menuHitEl === copyBtn || copyBtn.contains(menuHitEl)));
+        if (copyBtn) copyBtn.click();
+        waitStatus(0, mr ? { left: mr.left, right: mr.right, top: mr.top, bottom: mr.bottom, width: mr.width } : null, menuItemHit);
+      });
+    });
+  }
+  function waitStatus(n, menuRect, menuItemHit) {
+    var statusEl = document.querySelector('.bsim-doc-actions-status');
+    if (!statusEl) {
+      if (n < 60) return setTimeout(function () { waitStatus(n + 1, menuRect, menuItemHit); }, 25);
+      document.body.setAttribute('data-doc-compact-390', JSON.stringify({ error: 'status missing', menuRect: menuRect, menuItemHit: menuItemHit, pageErrors: pageErrors }));
+      return;
+    }
+    requestAnimationFrame(function () {
+      var header = document.querySelector('.dsh-preview-frame-header');
+      var sr = statusEl.getBoundingClientRect();
+      document.body.setAttribute('data-doc-compact-390', JSON.stringify({
+        viewportWidth: window.innerWidth,
+        headerClientW: header ? header.clientWidth : 0,
+        headerScrollW: header ? header.scrollWidth : 0,
+        menuRect: menuRect,
+        menuItemHit: menuItemHit,
+        statusRect: { left: sr.left, right: sr.right, top: sr.top, bottom: sr.bottom, width: sr.width, height: sr.height, text: (statusEl.textContent || '').trim() },
+        pageErrors: pageErrors,
+      }));
+    });
+  }
+  setTimeout(function () { openAndMeasure(0); }, 30);
+})();
+</script></body></html>`;
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-doc-actions-390-${active}.html`);
+  const pngFile = out.replace(/\.png$/, `-doc-actions-390-${active}.png`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+  const view = await renderView({
+    htmlFile,
+    pngFile,
+    width: 390,
+    height: 820,
+    waitUntil: "Boolean(document.body && document.body.hasAttribute('data-doc-compact-390'))",
+    waitTimeoutMs: 5000,
+    afterNavigate: async ({ evaluate }) => evaluate("document.body.getAttribute('data-doc-compact-390')"),
+  });
+  let m = null;
+  try { m = view.after ? JSON.parse(view.after) : null; } catch { m = null; }
+  const mr = m?.menuRect;
+  const sr = m?.statusRect;
+  const checks = {
+    exit: view.ok,
+    screenshot: fs.existsSync(pngFile),
+    hasMetrics: Boolean(m && !m.error),
+    headerNoHorizontalOverflow: Boolean(m && m.headerClientW > 10 && m.headerScrollW <= m.headerClientW + 1),
+    menuInsideViewport: Boolean(mr && mr.width > 60 && mr.left >= 0 && mr.right <= 390),
+    menuItemHit: Boolean(m && m.menuItemHit),
+    statusVisibleInsideViewport: Boolean(sr && sr.width > 10 && sr.height > 10 && sr.left >= 0 && sr.right <= 390),
+    noPageErrors: Boolean(m && Array.isArray(m.pageErrors) && m.pageErrors.length === 0) && view.exceptions.length === 0,
+  };
+  return {
+    png: pngFile,
+    report: {
+      ok: Object.values(checks).every(Boolean),
+      viewport: '390x820',
+      checks,
+      metrics: m,
+      exceptions: view.exceptions,
+    },
+  };
+}
+
 async function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
@@ -1517,12 +1870,14 @@ async function run() {
     .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
 
   const want = (viewName) => !onlyView || onlyView === viewName;
-  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix } = await withChromeSession(async ({ renderView }) => ({
+  const { docView, settings, studioNarrow, composerNarrow390, surfaceMatrix, casesMobileError, docActionsCompact390 } = await withChromeSession(async ({ renderView }) => ({
     docView: want('doc') ? await renderView({ htmlFile, pngFile: out, width: 900, height: 1800 }) : null,
     settings: want('settings') ? await settingsReplay({ css, expected, renderView }) : null,
     studioNarrow: want('studioNarrow') ? await studioNarrowReplay({ css, renderToStaticMarkup, React, t, projection, renderView }) : null,
     composerNarrow390: want('composerNarrow390') ? await composerNarrow390Replay({ css, renderView }) : null,
     surfaceMatrix: want('surfaceMatrix') ? await surfaceMatrixReplay({ css, renderView }) : null,
+    casesMobileError: want('casesMobileError') ? await casesMobileErrorReplay({ css, renderView }) : null,
+    docActionsCompact390: want('docActionsCompact390') ? await docActionsCompact390Replay({ css, renderView }) : null,
   }));
 
   let checks = null;
@@ -1554,7 +1909,9 @@ async function run() {
       && (!settings || settings.report.ok)
       && (!studioNarrow || studioNarrow.report.ok)
       && (!composerNarrow390 || composerNarrow390.report.ok)
-      && (!surfaceMatrix || surfaceMatrix.report.ok),
+      && (!surfaceMatrix || surfaceMatrix.report.ok)
+      && (!casesMobileError || casesMobileError.report.ok)
+      && (!docActionsCompact390 || docActionsCompact390.report.ok),
     mode: 'dom-replay',
     ...(onlyView ? { only: onlyView } : {}),
     chromeSpawns: 1,
@@ -1572,13 +1929,15 @@ async function run() {
     ...(studioNarrow ? { studioNarrow: studioNarrow.report } : {}),
     ...(composerNarrow390 ? { composerNarrow390: composerNarrow390.report } : {}),
     ...(surfaceMatrix ? { surfaceMatrix: surfaceMatrix.report } : {}),
+    ...(casesMobileError ? { casesMobileError: casesMobileError.report } : {}),
+    ...(docActionsCompact390 ? { docActionsCompact390: docActionsCompact390.report } : {}),
     leaked,
     exceptions: docView ? docView.exceptions : (surfaceMatrix ? surfaceMatrix.report.exceptions : []),
     stderr: docView ? docView.stderr : '',
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
+    throw new Error(`real DOM replay failed: ${JSON.stringify({ checks, settings: settings?.report.checks, studioNarrow: studioNarrow?.report.checks, composerNarrow390: composerNarrow390?.report.checks, surfaceMatrix: surfaceMatrix?.report, casesMobileError: casesMobileError?.report, docActionsCompact390: docActionsCompact390?.report })} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }

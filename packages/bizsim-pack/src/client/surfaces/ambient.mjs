@@ -192,7 +192,7 @@ export function CaseProgressDock(props) {
   var cwd = hookSession ? hookSession.cwd : (props.session && props.session.cwd) || props.cwd;
   var view = useProjection(cwdKey(props, cwd));
   useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
-  var decisionActive = useDecisionViewActive();
+  var decisionActive = useDecisionViewActive(props.sessionId);
   var collapsedState = React.useState(false);
   var collapsed = collapsedState[0];
   var setCollapsed = collapsedState[1];

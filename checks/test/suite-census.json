@@ -515,7 +515,7 @@
     },
     "tests/contracts/cockpit-surface-parity.spec.mjs": {
       "lane": "spec",
-      "tests": 1
+      "tests": 2
     },
     "tests/contracts/cockpit-surface.spec.mjs": {
       "lane": "spec",
@@ -911,7 +911,7 @@
     },
     "tests/lib/host/host-session-link.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/host/host-trace-log.spec.mjs": {
       "lane": "spec",
@@ -919,7 +919,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 25
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

@@ -4,7 +4,7 @@ import { React } from '../react.mjs';
 import { DshButton, DshInput, DshMenuSurface, usePopoverDismiss } from '../dsh-primitives.mjs';
 import { useDefaultWorkspaceName } from '../helpers.mjs';
 import { SurfaceHeader } from '../primitives.mjs';
-import { loadSettings, revertSettingsField, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
+import { loadSettings, revertPendingCustomDrafts, revertSettingsField, saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
 import { usePassiveProjection } from '../store.mjs';
 import { CockpitShell } from '../shell.mjs';
 import { fill, tr } from '../style.mjs';
@@ -130,11 +130,19 @@ import { fill, tr } from '../style.mjs';
       var view = useRunSettings(workspace, locale);
       var settings = view.settings;
 
+      React.useEffect(function () {
+        return function () {
+          if (workspace) revertPendingCustomDrafts(workspace);
+        };
+      }, [workspace]);
+
       var save = function (next, patch) { saveSettingsDraft(workspace, next, patch); };
       var revert = function (field) { revertSettingsField(workspace, field); };
       var change = function (field, value, defer) {
         var next = Object.assign({}, settings || {}, {});
+        var baseField = field.replace(/_text$/, '');
         next[field] = value;
+        if (!defer && value !== 'custom') next[baseField + '_text'] = '';
         updateSettings(workspace, next);
         if (defer) return;
         // Selecting custom opens the requirement field; nothing is saved until
@@ -142,7 +150,6 @@ import { fill, tr } from '../style.mjs';
         // persisted value).
         if (value === 'custom') return;
         var patch = {};
-        var baseField = field.replace(/_text$/, '');
         patch[baseField] = value;
         patch[baseField + '_text'] = '';
         save(next, patch);

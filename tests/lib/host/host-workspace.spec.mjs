@@ -598,6 +598,44 @@ test('enterSession mode=reset clears a blank viewer run binding back to its proj
   assert.match(refused.error, /must not be a run directory/);
 });
 
+test('resolveSessionRun reads DSH 0.2.2 SessionObservation.projections.values.workingDirectory when events omit working-directory/change', async () => {
+  const ws = tmp();
+  const caseBound = run(ws, 'case-dormant-proj');
+  const ctx = {
+    get: (name) => ctx[name] ?? null,
+    agents: { get: () => null },
+    sessionQuery: {
+      observeSession: async () => ({
+        source: 'prepared',
+        header: { id: 'session-dormant-022', cwd: ws },
+        events: [],
+        projections: { values: { workingDirectory: caseBound } },
+        [Symbol.dispose]() {},
+      }),
+    },
+  };
+  const resolved = await resolveSessionRun(ctx, 'session-dormant-022', { allowSingle: false });
+  assert.equal(resolved?.run, caseBound, 'resolveSessionRun must read DSH 0.2.2 projections.values.workingDirectory');
+  assert.equal(resolved?.source, 'binding');
+
+  // Boundary: when workingDirectory equals project workspace, returns null run.
+  const ctxWorkspaceOnly = {
+    get: (name) => ctxWorkspaceOnly[name] ?? null,
+    agents: { get: () => null },
+    sessionQuery: {
+      observeSession: async () => ({
+        source: 'prepared',
+        header: { id: 'session-dormant-ws', cwd: ws },
+        events: [],
+        projections: { values: { workingDirectory: ws } },
+        [Symbol.dispose]() {},
+      }),
+    },
+  };
+  const unbound = await resolveSessionRun(ctxWorkspaceOnly, 'session-dormant-ws', { allowSingle: false });
+  assert.equal(unbound?.run, undefined);
+});
+
 function canonicalOrResolved(p) {
   return fs.realpathSync(p);
 }

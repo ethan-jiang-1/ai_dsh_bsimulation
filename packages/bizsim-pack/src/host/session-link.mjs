@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describeSessionLookup } from '../lib/session-log.mjs';
 import { attachSession } from '../lib/trace.mjs';
 import { emitHostTrace } from './trace-log.mjs';
-import { resolveRunForSession, sessionOwnerOf } from './workspace.mjs';
+import { isHostViewSession, resolveRunForSession, sessionOwnerOf } from './workspace.mjs';
 
 const LEAD_SESSION_ID = /^session-[A-Za-z0-9-]+$/;
 /** Events that can plausibly introduce a newly created case or a working-directory binding. */
@@ -83,8 +83,8 @@ export function installSessionLink(ctx) {
     let caseDir = null;
     try {
       sessionId = sessionIdOf(session);
-      // Skip bare-UUID child subagents and already-linked sessions immediately.
-      if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId)) return;
+      // Skip bare-UUID child subagents, read-only view sessions, and already-linked sessions immediately.
+      if (!sessionId || !LEAD_SESSION_ID.test(sessionId) || linked.has(sessionId) || isHostViewSession(ctx, sessionId)) return;
       if (event && typeof event.type === 'string' && !LINK_TRIGGER_EVENTS.has(event.type)) return;
       const resolved = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) });
       caseDir = resolved.run ?? null;
@@ -102,6 +102,9 @@ export function installSessionLink(ctx) {
       const owner = sessionOwnerOf(candidateDir);
       const refusalKey = `${sessionId}\u0000${candidateDir}`;
       if (owner && owner !== sessionId) {
+        // A newly created blank session whose working directory still sits on the
+        // project workspace is not trying to claim the sibling owned run.
+        if (!remember && !caseDir) return;
         // Do not settle the session: a later event may resolve a run created
         // by this session. Only this (session, run) pair is refused, once.
         if (!refused.has(refusalKey)) {

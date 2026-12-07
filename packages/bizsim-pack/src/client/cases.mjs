@@ -98,17 +98,25 @@ export function isClosedCaseRow(row) {
       return hasLoadedRoster ? 'stale' : (row.session === 'linked' ? 'live' : 'unlinked');
     }
 
+    export function unreadableRowHint(t, row) {
+      var err = row && row.error ? String(row.error) : '';
+      return /^decisions\/DECISIONS\.md:/i.test(err)
+        ? tr(t, 'cases.unreadableDecisionsHint')
+        : tr(t, 'cases.unreadableHint');
+    }
+
     export function rowNeedsHuman(row) {
       return Boolean(row && (row.pending || (!isClosedCaseRow(row) && row.status === 'human_review_needed')));
     }
 
     export function groupCases(cases, currentCwd) {
-      /** @type {{ needsYou: any[], active: any[], closed: any[] }} */
-      var groups = { needsYou: [], active: [], closed: [] };
+      /** @type {{ needsYou: any[], active: any[], closed: any[], unreadable: any[] }} */
+      var groups = { needsYou: [], active: [], closed: [], unreadable: [] };
       var current = normalizePath(currentCwd);
       for (var index = 0; index < cases.length; index += 1) {
         var item = cases[index];
-        if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
+        if (item && item.row && item.row.error) groups.unreadable.push(item);
+        else if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
         else if (isClosedCaseRow(item.row)) groups.closed.push(item);
         else groups.active.push(item);
       }

@@ -44,7 +44,7 @@ export var ZH_INTAKE = {
   'intake.err.noPicker': '当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。',
   'intake.err.pickerTimeout': '选择目录等待超时，请重试；若系统弹窗在后台，请先关闭或切换回去后再试。',
   'ambient.readonlyTag': '历史案件 · 只读复盘',
-  'ambient.readonlyHint': '右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。',
+  'ambient.readonlyHint': '点「打开简报」可浏览决策简报与过程；如需开始新推演，请点「开启全新商业推演」。',
   'ambient.startNewSim': '开启全新商业推演',
   'ambient.openStudio': '决策台',
   'studio.loadError': '推演工作台详细数据暂时无法加载；下方简报仍可浏览。',

@@ -5,7 +5,9 @@ import { KIND } from './constants.mjs';
 import { DshPathLabel, hasDshPrimitives } from './dsh-primitives.mjs';
 import { StateBox } from './primitives.mjs';
 import { useHeroLeadActive } from './surfaces/intake-actions.mjs';
+import { isViewSession, subscribeViewSessions } from './surfaces/viewer-lock.mjs';
 import { text, tr, trParams } from './style.mjs';
+import { currentTabViewer } from './viewer-tabs.mjs';
 
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     export var ASK_LIMIT = 3;
@@ -296,6 +298,54 @@ export function localeOf(props) {
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
 
+    function isSummaryReadonlyViewer(id, summary) {
+      if (id && isViewSession(id)) return true;
+      if (!summary || summary.blank !== true) return false;
+      var wd = (summary.projections && summary.projections.values && summary.projections.values.workingDirectory)
+        || (summary.projectionValues && summary.projectionValues.workingDirectory)
+        || '';
+      return Boolean(typeof wd === 'string' && wd !== '' && summary.cwd && wd !== summary.cwd);
+    }
+
+    function isActiveReadonlyHeroViewer(props) {
+      if (!props) return false;
+      var list = props.sessions && props.sessions.list;
+      var snap = list && typeof list.getSnapshot === 'function' ? list.getSnapshot() : null;
+      var byId = snap && snap.byId ? snap.byId : null;
+      if (props.sessionId) {
+        return isSummaryReadonlyViewer(props.sessionId, byId ? byId[props.sessionId] : null);
+      }
+      var tabViewer = currentTabViewer();
+      if (tabViewer && isViewSession(tabViewer)) return true;
+      if (!byId) return false;
+      var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+      for (var i = 0; i < ids.length; i += 1) {
+        var id = ids[i];
+        var s = byId[id];
+        if (!s || s.blank !== true) continue;
+        var isMain = Boolean(s.retainedBy && s.retainedBy.mainView > 0);
+        var isCurrent = Boolean(tabViewer && (s.id || id) === tabViewer);
+        if (isMain || isCurrent || ids.length === 1) {
+          return isSummaryReadonlyViewer(s.id || id, s);
+        }
+      }
+      return false;
+    }
+
+    function useViewHeroSync(sessions) {
+      var setTick = React.useState(0)[1];
+      React.useEffect(function () {
+        var bumpView = function () { setTick(function (v) { return v + 1; }); };
+        var unsubView = subscribeViewSessions(bumpView);
+        var list = sessions && sessions.list;
+        var unsubSessions = list && typeof list.subscribe === 'function' ? list.subscribe(bumpView) : null;
+        return function () {
+          unsubView();
+          if (typeof unsubSessions === 'function') unsubSessions();
+        };
+      }, [sessions]);
+    }
+
     /**
      * Blank-session Hero occupant: renders the BizSim mark and bilingual
      * headline/badge while CSS anchored on `[data-slot="conversation.hero.brand.mark"]`
@@ -305,9 +355,12 @@ export function localeOf(props) {
       var t = props && props.t;
       var size = props && props.size ? props.size : 34;
       var trackedLead = useHeroLeadActive();
+      useViewHeroSync(props && props.sessions);
       var showSubtitle = true;
       if (props && props.showSubtitle !== undefined) {
         showSubtitle = Boolean(props.showSubtitle);
+      } else if (isActiveReadonlyHeroViewer(props)) {
+        showSubtitle = false;
       } else if (props && typeof props.preset === 'string' && props.preset) {
         showSubtitle = props.preset === 'lead';
       } else if (props && props.trackPreset) {

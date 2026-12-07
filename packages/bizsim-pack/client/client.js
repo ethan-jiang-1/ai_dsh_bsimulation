@@ -425,6 +425,7 @@ var STUDIO_CSS = [
 	".bsim-doc-actions-menu { position: absolute; top: 100%; right: 0; left: auto; margin-top: 4px; z-index: 20; min-width: 148px; max-width: calc(100vw - 16px); display: grid; gap: 3px; padding: 6px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
 	".bsim-doc-actions-menu--start { left: 0; right: auto; }",
 	".bsim-doc-actions-menu button { width: 100%; justify-content: flex-start; text-align: left; }",
+	".bsim-doc-actions-bar--compact .bsim-doc-actions-status { position: absolute; top: calc(100% + 4px); right: 0; left: auto; z-index: 21; margin: 0; padding: 3px 8px; white-space: nowrap; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); pointer-events: none; }",
 	"@container (max-width: 780px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }",
 	"@container (max-width: 560px) { .bsim-sens-row { grid-template-columns: minmax(0, 1fr); } .bsim-sens-val { text-align: left; } }",
 	"@media (max-width: 960px) { .bsim-studio-hero, .bsim-studio-grid-2, .bsim-slider-grid { grid-template-columns: 1fr; } }"
@@ -651,6 +652,7 @@ var SURFACE_CSS = [
 	".bsim-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); padding: 6px 10px; }",
 	".bsim-case--selected { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }",
 	"@media (max-width: 820px) { .bsim-cases-page { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 12px; } .bsim-cases-master, .bsim-cases-detail { flex: 0 0 auto; min-height: max-content; overflow: visible; padding: 0; } .bsim-cases-page--detail .bsim-cases-master { display: none; } }",
+	"@media (min-width: 821px) { .bsim-cases-detail-error { display: none; } }",
 	".bsim-header-chip { position: relative; display: inline-flex; align-items: center; }",
 	".bsim-header-trigger { display: inline-flex; align-items: center; gap: 6px; }",
 	".bsim-header-popover { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 20; min-width: 180px; max-width: calc(100vw - 16px); display: grid; gap: 4px; padding: 8px; border: 0; border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-panel); }",
@@ -684,6 +686,7 @@ var SURFACE_CSS = [
 	".bsim-hero-brand-title-group { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 7px; row-gap: 4px; min-width: 0; }",
 	".bsim-hero-brand-badge { align-self: flex-start; margin-top: 2px; padding: 1px 7px 0; border: 0.5px solid var(--dsw-alias-interactive-bg-hover); border-radius: 999px; corner-shape: round; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary-bluish); font-family: var(--ds-font-family-code); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; }",
 	".bsim-hero-brand-subtitle { text-align: center; text-wrap: balance; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--dsw-alias-label-secondary); max-width: 560px; }",
+	"[data-phase=\"hero\"]:has(.bsim-dock--readonly) .bsim-hero-brand-subtitle { display: none; }",
 	".bsim-dock-title--nowrap { flex-wrap: wrap; white-space: nowrap; }",
 	".bsim-intake-strip { display: grid; gap: 8px; box-sizing: border-box; padding: 0 var(--dsh-composer-side-clearance, 0px); margin-bottom: 10px; border: 0; background: transparent; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
 	".bsim-intake-strip--cue-only { border: 0; background: transparent; }",
@@ -1201,34 +1204,46 @@ var passiveBySession = {};
 var passiveSeeded = {};
 var passiveListeners = {};
 var autoOpenedSessions = {};
-var decisionViewCount = 0;
-var decisionViewListeners = [];
+var decisionViewCounts = {};
+var decisionViewListeners = {};
 var resetHooks = [];
 var subscribeHooks = [];
 var dataHooks = [];
-function retainDecisionView() {
-	decisionViewCount += 1;
-	if (decisionViewCount === 1) decisionViewListeners.slice().forEach(function(fn) {
+function decisionViewKey(sessionId) {
+	return sessionId ? String(sessionId) : "*";
+}
+function retainDecisionView(sessionId) {
+	var key = decisionViewKey(sessionId);
+	var prev = decisionViewCounts[key] || 0;
+	decisionViewCounts[key] = prev + 1;
+	if (prev === 0 && decisionViewListeners[key]) decisionViewListeners[key].slice().forEach(function(fn) {
 		fn(true);
 	});
 	return function() {
-		if (decisionViewCount > 0) decisionViewCount -= 1;
-		if (decisionViewCount === 0) decisionViewListeners.slice().forEach(function(fn) {
-			fn(false);
-		});
+		var cur = decisionViewCounts[key] || 0;
+		if (cur > 1) decisionViewCounts[key] = cur - 1;
+		else if (cur === 1) {
+			delete decisionViewCounts[key];
+			if (decisionViewListeners[key]) decisionViewListeners[key].slice().forEach(function(fn) {
+				fn(false);
+			});
+		}
 	};
 }
-function useDecisionViewActive() {
-	var s = React.useState(decisionViewCount > 0);
+function useDecisionViewActive(sessionId) {
+	var key = decisionViewKey(sessionId);
+	var s = React.useState(Boolean(decisionViewCounts[key] > 0));
 	React.useEffect(function() {
-		decisionViewListeners.push(s[1]);
-		s[1](decisionViewCount > 0);
+		(decisionViewListeners[key] = decisionViewListeners[key] || []).push(s[1]);
+		s[1](Boolean(decisionViewCounts[key] > 0));
 		return function() {
-			decisionViewListeners = decisionViewListeners.filter(function(fn) {
+			if (!decisionViewListeners[key]) return;
+			decisionViewListeners[key] = decisionViewListeners[key].filter(function(fn) {
 				return fn !== s[1];
 			});
+			if (decisionViewListeners[key].length === 0) delete decisionViewListeners[key];
 		};
-	}, []);
+	}, [key]);
 	return s[0];
 }
 function hasAutoOpenedSession(sessionId) {
@@ -1742,8 +1757,8 @@ function resetStore() {
 	passiveSeeded = {};
 	passiveListeners = {};
 	autoOpenedSessions = {};
-	decisionViewCount = 0;
-	decisionViewListeners = [];
+	decisionViewCounts = {};
+	decisionViewListeners = {};
 	subscribeHooks = [];
 	dataHooks = [];
 	resetHooks.forEach(function(fn) {
@@ -3070,6 +3085,49 @@ function BizSimName() {
 		letterSpacing: "0.01em"
 	} }, "BizSim");
 }
+function isSummaryReadonlyViewer(id, summary) {
+	if (id && isViewSession(id)) return true;
+	if (!summary || summary.blank !== true) return false;
+	var wd = summary.projections && summary.projections.values && summary.projections.values.workingDirectory || summary.projectionValues && summary.projectionValues.workingDirectory || "";
+	return Boolean(typeof wd === "string" && wd !== "" && summary.cwd && wd !== summary.cwd);
+}
+function isActiveReadonlyHeroViewer(props) {
+	if (!props) return false;
+	var list = props.sessions && props.sessions.list;
+	var snap = list && typeof list.getSnapshot === "function" ? list.getSnapshot() : null;
+	var byId = snap && snap.byId ? snap.byId : null;
+	if (props.sessionId) return isSummaryReadonlyViewer(props.sessionId, byId ? byId[props.sessionId] : null);
+	var tabViewer = currentTabViewer();
+	if (tabViewer && isViewSession(tabViewer)) return true;
+	if (!byId) return false;
+	var ids = Array.isArray(snap.ids) ? snap.ids : Object.keys(byId);
+	for (var i = 0; i < ids.length; i += 1) {
+		var id = ids[i];
+		var s = byId[id];
+		if (!s || s.blank !== true) continue;
+		var isMain = Boolean(s.retainedBy && s.retainedBy.mainView > 0);
+		var isCurrent = Boolean(tabViewer && (s.id || id) === tabViewer);
+		if (isMain || isCurrent || ids.length === 1) return isSummaryReadonlyViewer(s.id || id, s);
+	}
+	return false;
+}
+function useViewHeroSync(sessions) {
+	var setTick = React.useState(0)[1];
+	React.useEffect(function() {
+		var bumpView = function() {
+			setTick(function(v) {
+				return v + 1;
+			});
+		};
+		var unsubView = subscribeViewSessions(bumpView);
+		var list = sessions && sessions.list;
+		var unsubSessions = list && typeof list.subscribe === "function" ? list.subscribe(bumpView) : null;
+		return function() {
+			unsubView();
+			if (typeof unsubSessions === "function") unsubSessions();
+		};
+	}, [sessions]);
+}
 /**
 * Blank-session Hero occupant: renders the BizSim mark and bilingual
 * headline/badge while CSS anchored on `[data-slot="conversation.hero.brand.mark"]`
@@ -3079,8 +3137,10 @@ function BizSimHeroMark(props) {
 	var t = props && props.t;
 	var size = props && props.size ? props.size : 34;
 	var trackedLead = useHeroLeadActive();
+	useViewHeroSync(props && props.sessions);
 	var showSubtitle = true;
 	if (props && props.showSubtitle !== void 0) showSubtitle = Boolean(props.showSubtitle);
+	else if (isActiveReadonlyHeroViewer(props)) showSubtitle = false;
 	else if (props && typeof props.preset === "string" && props.preset) showSubtitle = props.preset === "lead";
 	else if (props && props.trackPreset) showSubtitle = trackedLead === true;
 	return React.createElement("span", {
@@ -3471,6 +3531,22 @@ function revertSettingsField(workspace, field) {
 	next[field + "_text"] = restored.text;
 	updateSettings(workspace, next);
 }
+function revertPendingCustomDrafts(workspace) {
+	var key = normalizePath(workspace);
+	var current = key ? settingsCache[key] : null;
+	if (!current || !current.settings || current.saving) return;
+	var changed = false;
+	var next = Object.assign({}, current.settings, {});
+	for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+		var field = SETTINGS_FIELDS[i];
+		if (next[field] !== "custom" || String(next[field + "_text"] || "").trim() !== "") continue;
+		var restored = persistedFieldValue(current.persisted, field);
+		next[field] = restored.value;
+		next[field + "_text"] = restored.text;
+		changed = true;
+	}
+	if (changed) updateSettings(workspace, next);
+}
 function saveSettingsDraft(workspace, draft, patch) {
 	var current = settingsEntry(workspace);
 	if (!current) return Promise.resolve(null);
@@ -3748,6 +3824,11 @@ function SettingsTab(props) {
 	var workspace = useSessionWorkspace(props);
 	var view = useRunSettings(workspace, useLocaleValue(props.locale, props.localeSubscribe));
 	var settings = view.settings;
+	React.useEffect(function() {
+		return function() {
+			if (workspace) revertPendingCustomDrafts(workspace);
+		};
+	}, [workspace]);
 	var save = function(next, patch) {
 		saveSettingsDraft(workspace, next, patch);
 	};
@@ -3756,12 +3837,13 @@ function SettingsTab(props) {
 	};
 	var change = function(field, value, defer) {
 		var next = Object.assign({}, settings || {}, {});
+		var baseField = field.replace(/_text$/, "");
 		next[field] = value;
+		if (!defer && value !== "custom") next[baseField + "_text"] = "";
 		updateSettings(workspace, next);
 		if (defer) return;
 		if (value === "custom") return;
 		var patch = {};
-		var baseField = field.replace(/_text$/, "");
 		patch[baseField] = value;
 		patch[baseField + "_text"] = "";
 		save(next, patch);
@@ -4852,20 +4934,26 @@ function sessionLivenessOf(row, sessionSnapshot, listed) {
 	if (summary) return summary.blank !== true && !summary.archived ? "live" : "stale";
 	return Array.isArray(sessionSnapshot.ids) || sessionSnapshot.phase === "ready" || Object.keys(sessionSnapshot.byId).length > 0 ? "stale" : row.session === "linked" ? "live" : "unlinked";
 }
+function unreadableRowHint(t, row) {
+	var err = row && row.error ? String(row.error) : "";
+	return /^decisions\/DECISIONS\.md:/i.test(err) ? tr(t, "cases.unreadableDecisionsHint") : tr(t, "cases.unreadableHint");
+}
 function rowNeedsHuman(row) {
 	return Boolean(row && (row.pending || !isClosedCaseRow(row) && row.status === "human_review_needed"));
 }
 function groupCases(cases, currentCwd) {
-	/** @type {{ needsYou: any[], active: any[], closed: any[] }} */
+	/** @type {{ needsYou: any[], active: any[], closed: any[], unreadable: any[] }} */
 	var groups = {
 		needsYou: [],
 		active: [],
-		closed: []
+		closed: [],
+		unreadable: []
 	};
 	var current = normalizePath(currentCwd);
 	for (var index = 0; index < cases.length; index += 1) {
 		var item = cases[index];
-		if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
+		if (item && item.row && item.row.error) groups.unreadable.push(item);
+		else if (rowNeedsHuman(item.row)) groups.needsYou.push(item);
 		else if (isClosedCaseRow(item.row)) groups.closed.push(item);
 		else groups.active.push(item);
 	}
@@ -5017,10 +5105,18 @@ function openCase(ctx, workspaceId, runPath, options) {
 		cwd: workspacePath,
 		agentPreset: "lead"
 	};
+	var createdSessionId = null;
+	var archiveAbandonedSession = function(sid) {
+		if (!sid) return Promise.resolve();
+		return syncRetiredSessions(workspaces, [sid]);
+	};
 	return Promise.resolve().then(function() {
 		return sessions.create(request);
 	}).then(function(sessionId) {
-		if (myGen !== openGeneration) return null;
+		createdSessionId = sessionId;
+		if (myGen !== openGeneration) return archiveAbandonedSession(sessionId).then(function() {
+			return null;
+		});
 		if (!runPath) return sessionId;
 		var body = {
 			sessionId,
@@ -5033,7 +5129,9 @@ function openCase(ctx, workspaceId, runPath, options) {
 			if (selection.activeSessions.length > 0) body.activeSessions = selection.activeSessions;
 		}
 		return postSessionEnter(body).then(function(response) {
-			if (!response.ok) return readHttpError(response);
+			if (!response.ok) return archiveAbandonedSession(sessionId).then(function() {
+				return readHttpError(response);
+			});
 			if (mode === "view") {
 				markViewSession(sessionId, true);
 				notifyComposerBlockSyncers();
@@ -5045,9 +5143,21 @@ function openCase(ctx, workspaceId, runPath, options) {
 			}, function() {
 				return sessionId;
 			});
+		}, function(error) {
+			return archiveAbandonedSession(sessionId).then(function() {
+				throw error;
+			});
 		});
 	}).then(function(sessionId) {
-		if (!sessionId || myGen !== openGeneration) return { superseded: true };
+		if (!sessionId || myGen !== openGeneration) {
+			if (createdSessionId && sessionId === createdSessionId && myGen !== openGeneration) {
+				markViewSession(createdSessionId, false);
+				return archiveAbandonedSession(createdSessionId).then(function() {
+					return { superseded: true };
+				});
+			}
+			return { superseded: true };
+		}
 		return activateCaseSession(ctx, sessionId, runPath, options);
 	});
 }
@@ -5299,7 +5409,7 @@ function CaseProgressDock(props) {
 	var cwd = hookSession ? hookSession.cwd : props.session && props.session.cwd || props.cwd;
 	var view = useProjection(cwdKey(props, cwd));
 	useOneShotAutoOpen(props.sessionId, view, props.sidebarRight);
-	var decisionActive = useDecisionViewActive();
+	var decisionActive = useDecisionViewActive(props.sessionId);
 	var collapsedState = React.useState(false);
 	var collapsed = collapsedState[0];
 	var setCollapsed = collapsedState[1];
@@ -6256,10 +6366,11 @@ function WhatIfLab(props) {
 		}, formatWhatIfMetricLabel(t, r)), React.createElement("div", { className: "bsim-kpi-num" }, String(r.currentValue) + (r.unit ? " " + r.unit : "")), React.createElement("div", { className: "bsim-kpi-delta" }, deltaStr + " " + tr(t, "studio.vsBase")));
 	})), React.createElement("div", { className: "bsim-slider-grid" }, drivers.map(function(d) {
 		var current = d.id in overrides ? overrides[d.id] : d.base;
-		return React.createElement("label", {
+		var sliderId = "bsim-whatif-" + String(d.id).replace(/[^a-zA-Z0-9_-]/g, "_");
+		return React.createElement("div", {
 			key: d.id,
 			className: "bsim-slider-item"
-		}, React.createElement("div", { className: "bsim-slider-head" }, React.createElement("span", null, d.label + " ", React.createElement(BasisRefChip, {
+		}, React.createElement("div", { className: "bsim-slider-head" }, React.createElement("span", { className: "bsim-slider-label-wrap" }, React.createElement("label", { htmlFor: sliderId }, d.label), " ", React.createElement(BasisRefChip, {
 			t,
 			refId: d.id,
 			basisMap: props.basisMap,
@@ -6268,6 +6379,8 @@ function WhatIfLab(props) {
 			runPath: props.runPath,
 			openDocument: props.openDocument
 		})), React.createElement("strong", null, String(current) + (d.unit ? " " + d.unit : ""))), React.createElement("input", {
+			id: sliderId,
+			"aria-label": d.label,
 			type: "range",
 			"data-driver": d.id,
 			min: String(d.min),
@@ -6490,8 +6603,8 @@ function DecisionView(props) {
 		return state && state.byId ? state.byId[props.sessionId] : void 0;
 	}) : void 0;
 	React.useEffect(function() {
-		return props.embedded ? void 0 : retainDecisionView();
-	}, [props.embedded]);
+		return props.embedded ? void 0 : retainDecisionView(props.sessionId);
+	}, [props.embedded, props.sessionId]);
 	var p = view.data;
 	var vm = deriveCaseViewModel({
 		view,
@@ -6997,7 +7110,7 @@ function CaseCard(props) {
 		onKeyDown: handleKeyDown
 	} : { className: cls };
 	if (row.error) {
-		var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error)) ? tr(t, "cases.unreadableDecisionsHint") : tr(t, "cases.unreadableHint");
+		var errorHint = unreadableRowHint(t, row);
 		return React.createElement("div", cardProps, React.createElement("p", {
 			className: "bsim-case-question-title",
 			title: String(row.error)
@@ -7034,23 +7147,28 @@ function CaseCard(props) {
 
 //#endregion
 //#region packages/bizsim-pack/src/client/surfaces/cases.mjs
+function unreadableDetailBody(t, row) {
+	return React.createElement(StateBox, { error: true }, React.createElement("div", null, unreadableRowHint(t, row)), row && row.error ? React.createElement("p", {
+		className: "bsim-note bsim-note--muted",
+		style: { marginTop: 6 }
+	}, String(row.error)) : null);
+}
 function CaseDetailPane(props) {
 	var t = props.t;
 	var selected = props.selected;
-	var view = useProjection(selected ? selected.row.path : null);
+	var rowError = selected && selected.row && selected.row.error ? String(selected.row.error) : "";
+	var view = useProjection(selected && !rowError ? selected.row.path : null);
 	if (!selected) return null;
 	var docSessionId = selected.row && selected.row.sessionId || props.sessionId || null;
-	var openDetailDocument = typeof props.openDocument === "function" ? function(sid, rpath, rel) {
-		if (props.openDocument(sid, rpath, rel) !== false) return true;
-		if (typeof props.openWithDoc === "function") {
-			props.openWithDoc(rel);
-			return true;
-		}
-		return false;
+	var openDetailDocument = typeof props.openWithDoc === "function" ? function(_sid, _rpath, rel) {
+		props.openWithDoc(rel);
+		return true;
+	} : typeof props.openDocument === "function" ? function(sid, rpath, rel) {
+		return props.openDocument(sid, rpath, rel) !== false;
 	} : void 0;
 	var p = view.data;
 	var state = projectionState(view);
-	var body = view.loading && !p ? React.createElement(Skeleton, null) : state.kind === "run-set" ? React.createElement(RunSetState, {
+	var body = rowError ? unreadableDetailBody(t, selected.row) : view.loading && !p ? React.createElement(Skeleton, null) : state.kind === "run-set" ? React.createElement(RunSetState, {
 		t,
 		workspace: state.workspace,
 		runSet: selected.row.path
@@ -7079,6 +7197,7 @@ function CaseDetailPane(props) {
 		readonly: true,
 		openDocument: openDetailDocument
 	});
+	var detailTitle = rowError ? text(selected.row.slug, tr(t, "cases.unreadable")) : caseQuestion(t, selected.row.question);
 	return React.createElement("aside", {
 		className: "bsim-cases-detail",
 		"aria-label": selected.row.slug || tr(t, "brief.title")
@@ -7090,7 +7209,7 @@ function CaseDetailPane(props) {
 		className: "bsim-case-question-title",
 		style: { marginBottom: 4 },
 		title: text(selected.row.slug, "") || void 0
-	}, caseQuestion(t, selected.row.question)), props.showWorkspace ? React.createElement("div", { style: {
+	}, detailTitle), props.showWorkspace ? React.createElement("div", { style: {
 		display: "flex",
 		alignItems: "center",
 		gap: 6,
@@ -7110,14 +7229,19 @@ function CaseDetailPane(props) {
 		variant: "ghost",
 		size: "sm",
 		onClick: props.close
-	}, tr(t, "cases.closePreview")))), body);
+	}, tr(t, "cases.closePreview")))), props.openError ? React.createElement("div", {
+		className: "bsim-state bsim-state--error bsim-cases-detail-error",
+		role: "alert",
+		style: { marginBottom: 10 }
+	}, tr(t, "cases.openFailed") + ": " + props.openError) : null, body);
 }
 function filterItems(items, filter, query) {
 	var q = String(query || "").trim().toLowerCase();
 	return items.filter(function(item) {
-		if (filter === "needsYou" && !rowNeedsHuman(item.row)) return false;
-		if (filter === "active" && (isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
-		if (filter === "closed" && !isClosedCaseRow(item.row)) return false;
+		var hasRowError = Boolean(item.row && item.row.error);
+		if (filter === "needsYou" && (hasRowError || !rowNeedsHuman(item.row))) return false;
+		if (filter === "active" && (hasRowError || isClosedCaseRow(item.row) || rowNeedsHuman(item.row))) return false;
+		if (filter === "closed" && (hasRowError || !isClosedCaseRow(item.row))) return false;
 		if (!q) return true;
 		return [
 			item.workspace.title,
@@ -7126,6 +7250,12 @@ function filterItems(items, filter, query) {
 			item.row.question
 		].join(" ").toLowerCase().indexOf(q) >= 0;
 	});
+}
+function resolveEmptyStatePrimary(t, hasCustomWorkspace, defaultWsName, busy, props) {
+	return {
+		action: hasCustomWorkspace ? typeof props.onNewSimulation === "function" ? props.onNewSimulation : typeof props.onUseDefaultWorkspace === "function" ? props.onUseDefaultWorkspace : null : typeof props.onUseDefaultWorkspace === "function" ? props.onUseDefaultWorkspace : typeof props.onNewSimulation === "function" ? props.onNewSimulation : null,
+		label: busy ? tr(t, "settings.switchingWorkspace") : !hasCustomWorkspace && defaultWsName && defaultWsName !== "default-bsim-workspace" ? fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }) : tr(t, "cases.startFirst")
+	};
 }
 function Cases(props) {
 	var t = props.t || function(key) {
@@ -7229,7 +7359,13 @@ function Cases(props) {
 	});
 	var switchingDefault = defaultWsState[0];
 	var setSwitchingDefault = defaultWsState[1];
-	var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && typeof props.onUseDefaultWorkspace === "function");
+	var hasCustomWorkspace = loaded.items.some(function(w) {
+		return Boolean(w && w.path && !isDshDefaultWorkspacePath(w.path));
+	});
+	var hasAbnormalEmptyRow = Array.isArray(view.rows) && view.rows.some(function(r) {
+		return Boolean(r && (r.error || r.legacyRun));
+	});
+	var defaultWsName = useDefaultWorkspaceName(!workspacePending && !view.loading && !view.error && joined.cases.length === 0 && !hasCustomWorkspace && typeof props.onUseDefaultWorkspace === "function");
 	var pickActionRef = React.useRef(null);
 	if (!pickActionRef.current) pickActionRef.current = createLatestAction();
 	var mountedRef = React.useRef(true);
@@ -7292,39 +7428,43 @@ function Cases(props) {
 			});
 		}
 	}, tr(t, "cases.newSession"));
-	var headBar = React.createElement("div", { className: "bsim-cases-head" }, React.createElement("div", { style: {
-		display: "flex",
-		alignItems: "baseline",
-		gap: 10
-	} }, React.createElement("h1", null, tr(t, "cases.title")), count ? React.createElement("span", {
-		className: "bsim-note",
-		style: { margin: 0 }
-	}, tr(t, "cases.found").replace("{n}", String(count))) : null), React.createElement("div", { style: {
-		display: "flex",
-		gap: 8,
-		alignItems: "center"
-	} }, React.createElement(DshButton, {
-		type: "button",
-		variant: "ghost",
-		size: "sm",
-		onClick: retry
-	}, tr(t, "cases.refresh")), newAction));
-	var wrapMaster = function(content) {
+	var renderHeadBar = function(showNewAction) {
+		return React.createElement("div", { className: "bsim-cases-head" }, React.createElement("div", { style: {
+			display: "flex",
+			alignItems: "baseline",
+			gap: 10
+		} }, React.createElement("h1", null, tr(t, "cases.title")), count ? React.createElement("span", {
+			className: "bsim-note",
+			style: { margin: 0 }
+		}, tr(t, "cases.found").replace("{n}", String(count))) : null), React.createElement("div", { style: {
+			display: "flex",
+			gap: 8,
+			alignItems: "center"
+		} }, React.createElement(DshButton, {
+			type: "button",
+			variant: "ghost",
+			size: "sm",
+			onClick: retry
+		}, tr(t, "cases.refresh")), showNewAction ? newAction : null));
+	};
+	var headBar = renderHeadBar(count > 0);
+	var wrapMaster = function(content, showNewAction) {
 		return React.createElement("section", {
 			className: "bsim-cases-page",
 			"aria-label": tr(t, "cases.title"),
 			onKeyDown: function(event) {
 				if (event && event.key === "Escape" && !event.defaultPrevented && !hasHostOverlay() && selectedPath) setSelectedPath(null);
 			}
-		}, React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, headBar, content)));
+		}, React.createElement("div", { className: "bsim-cases-master" }, React.createElement("div", { className: "bsim-cases-inner" }, renderHeadBar(showNewAction !== false), content)));
 	};
 	if (!props.workspaces) return wrapMaster(React.createElement(StateBox, { error: true }, tr(t, "cases.noService")));
 	if (workspaceError) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
-	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null));
-	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)));
+	if ((workspacePending || view.loading) && joined.cases.length === 0) return wrapMaster(React.createElement(Skeleton, null), false);
+	if (view.error && joined.cases.length === 0) return wrapMaster(React.createElement("div", null, React.createElement(StateBox, { error: true }, tr(t, "cases.error"), retryButton)), false);
 	if (joined.cases.length === 0) {
-		var primaryStart = typeof props.onUseDefaultWorkspace === "function" ? props.onUseDefaultWorkspace : typeof props.onNewSimulation === "function" ? props.onNewSimulation : null;
-		var primaryLabel = switchingDefault.busy ? tr(t, "settings.switchingWorkspace") : defaultWsName && defaultWsName !== "default-bsim-workspace" ? fill(tr(t, "settings.useDefaultBsimWorkspace"), { name: defaultWsName }) : tr(t, "cases.startFirst");
+		var emptyPrimary = resolveEmptyStatePrimary(t, hasCustomWorkspace, defaultWsName, switchingDefault.busy, props);
+		var primaryStart = emptyPrimary.action;
+		var primaryLabel = emptyPrimary.label;
 		return wrapMaster(React.createElement("div", null, React.createElement(StateBox, null, tr(t, "cases.empty")), React.createElement("p", { className: "bsim-note" }, tr(t, "cases.entryHint")), primaryStart ? React.createElement("div", { style: {
 			marginTop: 10,
 			display: "flex",
@@ -7406,7 +7546,7 @@ function Cases(props) {
 					});
 				});
 			}
-		}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject")))), switchingDefault.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switchingDefault.error) : null, picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null));
+		}, picking.busy ? tr(t, "cases.picking") : tr(t, "cases.pickProject")))), switchingDefault.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "settings.switchFailed") + ": " + switchingDefault.error) : null, picking.canceled ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.pickCanceled")) : null, picking.error ? React.createElement("p", { className: "bsim-state bsim-state--error" }, tr(t, "cases.pickFailed") + ": " + picking.error) : null, joined.notRun && hasAbnormalEmptyRow ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null), false);
 	}
 	var hostBound = !!view && view.currentRun !== void 0;
 	var boundRun = hostBound ? view.currentRun : currentCwd;
@@ -7491,7 +7631,7 @@ function Cases(props) {
 	}, tr(t, "cases.error"), retryButton) : null, opening.error ? React.createElement("div", {
 		className: "bsim-state bsim-state--error",
 		style: { marginBottom: 10 }
-	}, tr(t, "cases.openFailed") + ": " + opening.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null, filtered.length === 0 ? React.createElement(StateBox, null, tr(t, "cases.noMatches")) : null, renderGroup("needsYou", tr(t, "cases.needsYou"), groups.needsYou), renderGroup("active", tr(t, "cases.active"), groups.active), renderGroup("closed", tr(t, "cases.closed"), groups.closed)));
+	}, tr(t, "cases.openFailed") + ": " + opening.error) : null, joined.notRun ? React.createElement("p", { className: "bsim-note" }, tr(t, "cases.notRun") + ": " + joined.notRun) : null, filtered.length === 0 ? React.createElement(StateBox, null, tr(t, "cases.noMatches")) : null, renderGroup("needsYou", tr(t, "cases.needsYou"), groups.needsYou), renderGroup("active", tr(t, "cases.active"), groups.active), renderGroup("closed", tr(t, "cases.closed"), groups.closed), renderGroup("unreadable", tr(t, "cases.unreadableGroup"), groups.unreadable)));
 	return React.createElement("section", {
 		className: "bsim-cases-page" + (selectedItem ? " bsim-cases-page--detail" : ""),
 		"aria-label": tr(t, "cases.title"),
@@ -7504,9 +7644,10 @@ function Cases(props) {
 		showWorkspace,
 		sessionId: selectedItem.row && selectedItem.row.sessionId || resolvedSessionId || fallbackSessionId || null,
 		openDocument: props.openDocument,
-		openWithDoc: function(rel) {
+		openWithDoc: typeof props.openCase === "function" ? function(rel) {
 			openItem(selectedItem, rel);
-		},
+		} : void 0,
+		openError: opening.error,
 		busy: Boolean(opening.id === selectedItem.row.path),
 		disableOpen: anyOpening && opening.id !== selectedItem.row.path,
 		open: function() {
@@ -7996,6 +8137,46 @@ function isCompactHeaderViewport(headerEl) {
 	if (headerEl && typeof headerEl.clientWidth === "number" && headerEl.clientWidth > 0 && headerEl.clientWidth < 300) return true;
 	return typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth <= 480;
 }
+function horizontalClipBounds(barEl) {
+	var vw = typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : 0;
+	var minLeft = vw > 0 ? 8 : -Infinity;
+	var maxRight = vw > 0 ? vw - 8 : Infinity;
+	var cur = barEl && barEl.parentElement ? barEl.parentElement : null;
+	while (cur) {
+		var style = typeof getComputedStyle === "function" ? getComputedStyle(cur) : cur.style || null;
+		var disp = style && style.display;
+		var ox = style && (style.overflowX || style.overflow);
+		if (disp !== "contents" && (ox === "hidden" || ox === "clip" || ox === "auto" || ox === "scroll") && typeof cur.getBoundingClientRect === "function") {
+			var cr = cur.getBoundingClientRect();
+			if (cr && cr.width >= 180) {
+				if (cr.left + 8 > minLeft) minLeft = cr.left + 8;
+				if (cr.right - 8 < maxRight) maxRight = cr.right - 8;
+			}
+		}
+		cur = cur.parentElement || null;
+	}
+	return minLeft <= maxRight ? {
+		minLeft,
+		maxRight
+	} : {
+		minLeft: vw > 0 ? 8 : 0,
+		maxRight: vw > 0 ? vw - 8 : 390
+	};
+}
+function computeCompactRightOffset(barEl, floatingEl, fallbackWidth) {
+	if (!barEl || typeof barEl.getBoundingClientRect !== "function") return 0;
+	var rect = barEl.getBoundingClientRect();
+	if (!rect) return 0;
+	var measuredWidth = floatingEl && typeof floatingEl.getBoundingClientRect === "function" ? floatingEl.getBoundingClientRect().width : 0;
+	var width = measuredWidth > 0 ? measuredWidth : fallbackWidth;
+	var bounds = horizontalClipBounds(barEl);
+	if (!Number.isFinite(bounds.maxRight) || !Number.isFinite(bounds.minLeft)) return 0;
+	var offset = 0;
+	var leftEdge = rect.right - width;
+	if (rect.right > bounds.maxRight) offset = rect.right - bounds.maxRight;
+	else if (leftEdge < bounds.minLeft) offset = -Math.min(bounds.minLeft - leftEdge, Math.max(0, bounds.maxRight - rect.right));
+	return Math.round(offset);
+}
 function CaseDocActions(props) {
 	var t = props.t || function(k) {
 		return k;
@@ -8016,8 +8197,15 @@ function CaseDocActions(props) {
 	var alignStartState = typeof React.useState === "function" ? React.useState(false) : [false, function() {}];
 	var alignMenuStart = alignStartState[0];
 	var setAlignMenuStart = alignStartState[1];
+	var menuRightState = typeof React.useState === "function" ? React.useState(0) : [0, function() {}];
+	var menuRightOffset = menuRightState[0];
+	var setMenuRightOffset = menuRightState[1];
+	var statusRightState = typeof React.useState === "function" ? React.useState(0) : [0, function() {}];
+	var statusRightOffset = statusRightState[0];
+	var setStatusRightOffset = statusRightState[1];
 	var barRef = typeof React.useRef === "function" ? React.useRef(null) : { current: null };
 	var triggerRef = typeof React.useRef === "function" ? React.useRef(null) : { current: null };
+	var statusTimerRef = typeof React.useRef === "function" ? React.useRef(null) : { current: null };
 	var matched = matchCaseDocPath(props && props.absolutePath);
 	if (typeof usePopoverDismiss === "function") usePopoverDismiss(openMenu, function() {
 		setOpenMenu(false);
@@ -8031,9 +8219,41 @@ function CaseDocActions(props) {
 		var menuWidth = (menuEl && typeof menuEl.getBoundingClientRect === "function" ? menuEl.getBoundingClientRect().width : 0) || 210;
 		return rect.right - menuWidth < 8 && rect.left + menuWidth <= vw - 8;
 	};
+	var runRoot = matched ? matched.runRoot : null;
+	var copyStatus = runRoot && statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : "idle";
+	var updateCompactClamp = function() {
+		if (!barRef.current || typeof barRef.current.querySelector !== "function") return;
+		if (openMenu) {
+			var menuEl = barRef.current.querySelector(".bsim-doc-actions-menu");
+			setAlignMenuStart(shouldAlignMenuStart());
+			setMenuRightOffset(computeCompactRightOffset(barRef.current, menuEl, 160));
+		}
+		if (copyStatus !== "idle") {
+			var statusEl = barRef.current.querySelector(".bsim-doc-actions-status");
+			setStatusRightOffset(computeCompactRightOffset(barRef.current, statusEl, 84));
+		}
+	};
 	if (typeof React.useEffect === "function") React.useEffect(function() {
-		if (openMenu) setAlignMenuStart(shouldAlignMenuStart());
-	}, [openMenu]);
+		return function() {
+			if (statusTimerRef.current) {
+				clearTimeout(statusTimerRef.current);
+				statusTimerRef.current = null;
+			}
+		};
+	}, []);
+	if (typeof React.useEffect === "function") React.useEffect(function() {
+		if (!openMenu && copyStatus === "idle") return void 0;
+		updateCompactClamp();
+		if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+		window.addEventListener("resize", updateCompactClamp);
+		return function() {
+			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") window.removeEventListener("resize", updateCompactClamp);
+		};
+	}, [
+		openMenu,
+		copyStatus,
+		compact
+	]);
 	if (typeof React.useEffect === "function") React.useEffect(function() {
 		var update = function() {
 			setCompact(isCompactHeaderViewport(resolveHeaderElement(barRef.current)));
@@ -8052,29 +8272,40 @@ function CaseDocActions(props) {
 		};
 	}, []);
 	if (!matched) return null;
-	var runRoot = matched.runRoot;
-	var copyStatus = statusState[0] && statusState[0].runRoot === runRoot ? statusState[0].status : "idle";
+	var setTimedStatus = function(nextStatus) {
+		if (statusTimerRef.current) {
+			clearTimeout(statusTimerRef.current);
+			statusTimerRef.current = null;
+		}
+		setStatusState({
+			runRoot,
+			status: nextStatus
+		});
+		if (nextStatus !== "idle" && typeof setTimeout === "function") {
+			statusTimerRef.current = setTimeout(function() {
+				statusTimerRef.current = null;
+				setStatusState(function(prev) {
+					return prev && prev.runRoot === runRoot ? {
+						runRoot,
+						status: "idle"
+					} : prev;
+				});
+			}, 3500);
+			if (statusTimerRef.current && typeof statusTimerRef.current.unref === "function") statusTimerRef.current.unref();
+		}
+	};
 	var copyOnePager = function() {
 		readFinalOnePager(runRoot).then(function(res) {
 			if (!res || res.status === "failed") {
-				setStatusState({
-					runRoot,
-					status: "failed"
-				});
+				setTimedStatus("failed");
 				return;
 			}
 			if (res.status !== "ok" || !res.text) {
-				setStatusState({
-					runRoot,
-					status: "empty"
-				});
+				setTimedStatus("empty");
 				return;
 			}
 			return Promise.resolve(dshWriteClipboard(res.text)).then(function(ok) {
-				setStatusState({
-					runRoot,
-					status: ok ? "copied" : "failed"
-				});
+				setTimedStatus(ok ? "copied" : "failed");
 			});
 		});
 	};
@@ -8112,8 +8343,18 @@ function CaseDocActions(props) {
 		}, tr(t, "docActions.menu")), copyStatus !== "idle" ? React.createElement("span", {
 			className: "bsim-note bsim-doc-actions-status",
 			role: "status",
-			style: { margin: 0 }
-		}, tr(t, copyLabelKey)) : null, openMenu ? React.createElement(DshMenuSurface, { className: "bsim-doc-actions-menu" + (alignMenuStart ? " bsim-doc-actions-menu--start" : "") }, canBackToBrief ? React.createElement(DshButton, {
+			style: statusRightOffset ? {
+				margin: 0,
+				right: statusRightOffset + "px",
+				left: "auto"
+			} : { margin: 0 }
+		}, tr(t, copyLabelKey)) : null, openMenu ? React.createElement(DshMenuSurface, {
+			className: "bsim-doc-actions-menu" + (alignMenuStart ? " bsim-doc-actions-menu--start" : ""),
+			style: !alignMenuStart && menuRightOffset ? {
+				right: menuRightOffset + "px",
+				left: "auto"
+			} : void 0
+		}, canBackToBrief ? React.createElement(DshButton, {
 			key: "menu-brief",
 			role: "menuitem",
 			variant: "ghost",
@@ -8494,7 +8735,7 @@ var ZH_INTAKE = {
 	"intake.err.noPicker": "当前环境暂不支持目录选择器，可将单份计划书直接拖入输入框。",
 	"intake.err.pickerTimeout": "选择目录等待超时，请重试；若系统弹窗在后台，请先关闭或切换回去后再试。",
 	"ambient.readonlyTag": "历史案件 · 只读复盘",
-	"ambient.readonlyHint": "右侧可浏览决策简报与过程；如需开始新推演请点击「开启全新商业推演」。",
+	"ambient.readonlyHint": "点「打开简报」可浏览决策简报与过程；如需开始新推演，请点「开启全新商业推演」。",
 	"ambient.startNewSim": "开启全新商业推演",
 	"ambient.openStudio": "决策台",
 	"studio.loadError": "推演工作台详细数据暂时无法加载；下方简报仍可浏览。",
@@ -8880,6 +9121,7 @@ var ZH = Object.assign({
 	"cases.needsYou": "待你决定",
 	"cases.active": "进行中",
 	"cases.closed": "已关闭",
+	"cases.unreadableGroup": "无法读取",
 	"cases.pending": "待你决定",
 	"cases.humanReview": "待人工复核",
 	"cases.blocked": "已阻塞",
@@ -9014,7 +9256,7 @@ var EN_INTAKE = {
 	"intake.err.noPicker": "Directory picker is unavailable here; drag a single plan file directly into the input box.",
 	"intake.err.pickerTimeout": "Directory selection timed out. Please try again; if a system dialog is still open in the background, close or switch to it first.",
 	"ambient.readonlyTag": "Historical Case · Read-Only",
-	"ambient.readonlyHint": "Browse the brief and process on the right, or start a new simulation.",
+	"ambient.readonlyHint": "Open Brief to review the decision brief and process, or start a new simulation.",
 	"ambient.startNewSim": "Start new simulation",
 	"ambient.openStudio": "Decision Desk",
 	"studio.loadError": "Detailed studio data could not be loaded right now; the brief below remains readable.",
@@ -9400,6 +9642,7 @@ var EN = Object.assign({
 	"cases.needsYou": "Needs you",
 	"cases.active": "In progress",
 	"cases.closed": "Closed",
+	"cases.unreadableGroup": "Unreadable",
 	"cases.pending": "Needs you",
 	"cases.humanReview": "Needs human review",
 	"cases.blocked": "Blocked",
@@ -9573,7 +9816,8 @@ function apply(ctx) {
 			}, function(props) {
 				return React.createElement(BizSimHeroMark, Object.assign({}, props, {
 					t,
-					trackPreset: true
+					trackPreset: true,
+					sessions: ctx.sessions || (typeof ctx.get === "function" ? ctx.get("sessions") : void 0)
 				}));
 			});
 		});

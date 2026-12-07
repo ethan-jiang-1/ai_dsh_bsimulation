@@ -203,6 +203,22 @@ export { SETTINGS_FIELDS, persistedFieldValue, settingsForSave, settingsLocalePa
       next[field + '_text'] = restored.text;
       updateSettings(workspace, next);
     }
+    export function revertPendingCustomDrafts(workspace) {
+      var key = normalizePath(workspace);
+      var current = key ? settingsCache[key] : null;
+      if (!current || !current.settings || current.saving) return;
+      var changed = false;
+      var next = Object.assign({}, current.settings, {});
+      for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+        var field = SETTINGS_FIELDS[i];
+        if (next[field] !== 'custom' || String(next[field + '_text'] || '').trim() !== '') continue;
+        var restored = persistedFieldValue(current.persisted, field);
+        next[field] = restored.value;
+        next[field + '_text'] = restored.text;
+        changed = true;
+      }
+      if (changed) updateSettings(workspace, next);
+    }
     export function saveSettingsDraft(workspace, draft, patch) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve(null);

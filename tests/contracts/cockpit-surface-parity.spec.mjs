@@ -374,3 +374,49 @@ test('real buildProjection() disk matrix enforces cross-surface invariants under
     fs.rmSync(ws, { recursive: true, force: true });
   }
 });
+
+test('Decision Desk WhatIfLab never nests interactive BasisRefChip buttons inside slider label elements', () => {
+  const { React, renderToStaticMarkup } = resolveRealReact();
+  setReact(React);
+  const t = (key, fallback) => ZH[key] ?? fallback ?? key;
+  const studio = {
+    schema: 'bizsim-studio/1',
+    basis: {
+      counts: { total: 2, usable: 2, conditional: 0, missing: 0, conflicting: 0 },
+      items: [
+        { id: 'B-1', label: 'Initial cash', value: '600000', unit: 'CNY', status: 'usable', materiality: 'decision_critical' },
+        { id: 'B-2', label: 'Monthly burn', value: '50000', unit: 'CNY', status: 'usable', materiality: 'decision_critical' },
+      ],
+    },
+    sources: [],
+    model: {
+      numericBasis: { 'B-1': 600000, 'B-2': 50000 },
+      derived: [{ metric_id: 'M-RUNWAY', formula_ref: 'calc.runway.v1', inputs: { cash: 'B-1', monthly_burn: 'B-2' }, output: 12, unit: 'months' }],
+    },
+    scenarios: [],
+    verdicts: [],
+    criteria: [],
+    errors: [],
+  };
+  const p = {
+    run: { id: 'case-whatif-a11y', path: '/ws/runs/case-whatif-a11y', question: 'Runway?', phase: 'reviewed', as_of: '2026-12-07T00:00:00Z' },
+    readiness: { state: 'ready', missing: [], errors: [] },
+    brief: { call: { recommendation: 'go', confidence: 'high', confidence_reason: 'ok' }, change: [], crux: [], gaps: [], against: {}, ask: null },
+    process: { level: 'standard', steps: [{ id: 'basis', state: 'ran' }] },
+    final: { exists: false },
+  };
+  const html = renderToStaticMarkup(React.createElement(decisionDocument, {
+    t,
+    p,
+    studio,
+    cwd: '/ws/runs/case-whatif-a11y',
+    locale: 'zh',
+  }));
+  const labelBlocks = [...html.matchAll(/<label\b[^>]*>[\s\S]*?<\/label>/gi)].map((m) => m[0]);
+  assert.ok(labelBlocks.length >= 2, 'WhatIfLab renders dedicated <label for="..."> elements for numeric drivers');
+  for (const block of labelBlocks) {
+    assert.doesNotMatch(block, /<button\b/i, 'slider <label> must never nest interactive <button> such as BasisRefChip');
+    assert.match(block, /\bfor="bsim-whatif-/i, 'slider <label> must associate to range input via for/id');
+  }
+  assert.match(html, /class="bsim-ref-chip"/, 'BasisRefChip still renders alongside slider label');
+});

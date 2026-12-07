@@ -2,7 +2,7 @@
 
 import { React } from '../react.mjs';
 import { DshButton } from '../dsh-primitives.mjs';
-import { caseQuestion, rowNeedsHuman } from '../cases.mjs';
+import { caseQuestion, rowNeedsHuman, unreadableRowHint } from '../cases.mjs';
 import { BizSimMark, localeOf, relativeTime, toneForRecommendation } from '../helpers.mjs';
 import { Tag } from '../primitives.mjs';
 import { text, tr } from '../style.mjs';
@@ -32,9 +32,7 @@ export function CaseCard(props) {
     ? { className: cls, role: 'button', tabIndex: 0, 'aria-pressed': Boolean(props.selected), onClick: select, onKeyDown: handleKeyDown }
     : { className: cls };
   if (row.error) {
-    var errorHint = /^decisions\/DECISIONS\.md:/i.test(String(row.error))
-      ? tr(t, 'cases.unreadableDecisionsHint')
-      : tr(t, 'cases.unreadableHint');
+    var errorHint = unreadableRowHint(t, row);
     return React.createElement('div', cardProps,
       React.createElement('p', { className: 'bsim-case-question-title', title: String(row.error) }, errorHint),
       React.createElement('div', { className: 'bsim-case-head' },

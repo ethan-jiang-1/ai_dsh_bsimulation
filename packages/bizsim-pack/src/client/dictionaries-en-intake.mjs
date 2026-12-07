@@ -44,7 +44,7 @@ export var EN_INTAKE = {
   'intake.err.noPicker': 'Directory picker is unavailable here; drag a single plan file directly into the input box.',
   'intake.err.pickerTimeout': 'Directory selection timed out. Please try again; if a system dialog is still open in the background, close or switch to it first.',
   'ambient.readonlyTag': 'Historical Case · Read-Only',
-  'ambient.readonlyHint': 'Browse the brief and process on the right, or start a new simulation.',
+  'ambient.readonlyHint': 'Open Brief to review the decision brief and process, or start a new simulation.',
   'ambient.startNewSim': 'Start new simulation',
   'ambient.openStudio': 'Decision Desk',
   'studio.loadError': 'Detailed studio data could not be loaded right now; the brief below remains readable.',
